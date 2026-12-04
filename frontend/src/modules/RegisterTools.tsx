@@ -237,9 +237,11 @@ export function Register<T extends { id: number }>({
   summary?: (rows: T[], total: number) => ReactNode
 }) {
   const [page, setPage] = useState(1)
-  const size = 25
-  const result = useQuery({
-    queryKey: ['register', url, page],
+  const [size, setSize] = useState(25)
+  const result = useQuery<Awaited<ReturnType<typeof apiRequest<T[]>>>>({
+    queryKey: ['register', url, page, size],
+    // Keep the current rows on screen while another page of the same register loads.
+    placeholderData: (previous, query) => (query?.queryKey[1] === url ? previous : undefined),
     queryFn: ({ signal }) =>
       apiRequest<T[]>(url + (url.includes('?') ? '&' : '?') + 'per_page=' + size + '&page=' + page, {
         signal,
@@ -250,7 +252,7 @@ export function Register<T extends { id: number }>({
     if (total !== undefined && page > Math.max(1, Math.ceil(total / size))) {
       setPage(Math.max(1, Math.ceil(total / size)))
     }
-  }, [page, total])
+  }, [page, size, total])
   if (result.isPending)
     return (
       <div className="panel p-6" role="status" aria-busy="true">
@@ -269,7 +271,8 @@ export function Register<T extends { id: number }>({
         rowId={(row) => row.id}
         empty={empty}
         actions={actions}
-        serverPage={{ page, size, total: total ?? result.data.data.length, change: setPage }}
+        serverPage={{ page, size, total: total ?? result.data.data.length, change: setPage, busy: result.isPlaceholderData,
+          resize: (next) => { setSize(next); setPage(1) } }}
       />
     </>
   )

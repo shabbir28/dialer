@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ApiError, apiRequest } from '../../workspace-api'
 import { Button, ErrorState, Field, Modal, Status } from '../../ui'
+import { Pagination, usePaged } from '../../Pagination'
 
 type Preview = {accepted:number; skipped:number; rows:{number:string;description:string;status:'ready'|'duplicate'|'imported'}[]}
 
@@ -9,7 +10,8 @@ export function NumberImport({mode,base,close,saved}:{mode:'paste'|'file';base:s
   const [preview,setPreview] = useState<Preview|null>(null)
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState('')
-  function update(text:string) {setCsv(text);setPreview(null);setError('')}
+  const rows=usePaged(preview?.rows??[],10)
+  function update(text:string) {rows.setPage(1);setCsv(text);setPreview(null);setError('')}
   async function send(apply:boolean) {
     setBusy(true)
     try {
@@ -37,10 +39,11 @@ export function NumberImport({mode,base,close,saved}:{mode:'paste'|'file';base:s
       {preview&&<><p role="status">{preview.accepted} to add · {preview.skipped} skipped</p>
         <div className="table-scroll max-h-52" tabIndex={0} aria-label="Import preview"><table>
           <thead><tr><th>Number</th><th>Description</th><th>Result</th></tr></thead>
-          <tbody>{preview.rows.map((row,index)=><tr key={row.number+':'+index}>
+          <tbody>{rows.rows.map((row,index)=><tr key={row.number+':'+index}>
             <td>{row.number}</td><td>{row.description||'—'}</td><td><Status tone={row.status==='ready'?'good':'neutral'}>{row.status==='ready'?'Ready':'Duplicate'}</Status></td>
           </tr>)}</tbody>
-        </table></div></>}
+        </table></div>
+        <Pagination {...rows.pager} records="numbers"/></>}
       {error&&<ErrorState message={error}/>}
       <div className="flex justify-end gap-2"><Button disabled={busy} onClick={close}>Cancel</Button>
         <Button variant="primary" disabled={busy||!csv.trim()||preview?.accepted===0} onClick={()=>void send(!!preview)}>

@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { ToggleGroup, ToggleGroupItem } from './components/ui/toggle-group'
+import { Pagination, usePaged } from './Pagination'
 
 const shortDate = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' })
 const formatDay = (day: string) => shortDate.format(new Date(day + 'T00:00:00Z'))
@@ -8,6 +9,7 @@ export function CallTraffic({ days }: { days: { day: string; count: number }[] }
   const [view, setView] = useState('trend')
   const fillId = useId()
   const [hovered, setHovered] = useState<number | null>(null)
+  const table = usePaged(days, 10)
   const total = days.reduce((sum, day) => sum + day.count, 0)
   const maximum = Math.max(1, ...days.map((d) => d.count))
   const targetStep = Math.max(1, maximum / 4)
@@ -49,6 +51,7 @@ export function CallTraffic({ days }: { days: { day: string; count: number }[] }
         <span>calls observed</span>
       </div>
       {view === 'table' ? (
+        <>
         <table className="traffic-values">
           <caption className="sr-only">Daily call observations in UTC</caption>
           <thead>
@@ -58,7 +61,7 @@ export function CallTraffic({ days }: { days: { day: string; count: number }[] }
             </tr>
           </thead>
           <tbody>
-            {days.map((d) => (
+            {table.rows.map((d) => (
               <tr key={d.day}>
                 <td>{formatDay(d.day)}</td>
                 <td>{d.count.toLocaleString()}</td>
@@ -66,6 +69,8 @@ export function CallTraffic({ days }: { days: { day: string; count: number }[] }
             ))}
           </tbody>
         </table>
+        <Pagination {...table.pager} records="days" step="days" />
+        </>
       ) : (
         <figure
           className={'traffic-figure' + (total === 0 ? ' no-traffic' : '')}

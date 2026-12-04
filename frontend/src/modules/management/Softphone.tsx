@@ -1,0 +1,352 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Delete, Grid3x3, Mic, MicOff, Pause, Phone, PhoneForwarded, PhoneIncoming, PhoneOff, PhoneOutgoing, Play, RefreshCw, Volume2, VolumeX } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Button, DirtyFormGuard, ErrorState, Field, PageHeader, Skeleton, Status } from '../../ui'
+import { DataTable } from '../../DataTable'
+import { apiRequest } from '../../workspace-api'
+import { useWorkspace } from '../../workspace-context'
+import { readDirectory } from '../organizations/directory'
+import './softphone.css'
+
+type Outcome = 'completed' | 'missed' | 'declined' | 'cancelled' | 'busy' | 'no_answer'
+type Direction = 'inbound' | 'outbound'
+type Phase = 'idle' | 'dialing' | 'ringing' | 'incoming' | 'connected' | 'wrapup'
+type FarEnd = 'answers' | 'busy' | 'no_answer'
+type ActiveCall = {
+  ref: string; direction: Direction; number: string; startedAt: string; answeredAt: number | null
+  outcome: Outcome | null; duration: number; transferredTo: string | null
+}
+type SavedCall = {
+  id: number; direction: Direction; number: string; extension: string | null; outcome: Outcome; duration_seconds: number
+  disposition: string | null; notes: string | null; transferred_to: string | null; started_at: string
+}
+
+const NUMBER = /^(\+?[0-9*#]{1,24}|ext_[A-Za-z0-9_]{1,32})$/
+const keys: [string, string][] = [['1', ''], ['2', 'ABC'], ['3', 'DEF'], ['4', 'GHI'], ['5', 'JKL'], ['6', 'MNO'], ['7', 'PQRS'], ['8', 'TUV'], ['9', 'WXYZ'], ['*', ''], ['0', '+'], ['#', '']]
+const tones: Record<string, [number, number]> = {
+  '1': [697, 1209], '2': [697, 1336], '3': [697, 1477], '4': [770, 1209], '5': [770, 1336], '6': [770, 1477],
+  '7': [852, 1209], '8': [852, 1336], '9': [852, 1477], '*': [941, 1209], '0': [941, 1336], '#': [941, 1477],
+}
+const outcomes: Record<Outcome, string> = { completed: 'Completed', missed: 'Missed', declined: 'Declined', cancelled: 'Cancelled', busy: 'Busy', no_answer: 'No answer' }
+const dispositions = {
+  information_provided: 'Information provided', callback_requested: 'Callback requested', not_interested: 'Not interested',
+  wrong_number: 'Wrong number', voicemail_left: 'Voicemail left',
+}
+const clock = (seconds: number) => String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0')
+const stamp = () => new Date().toISOString().slice(0, 19) + 'Z'
+
+// Local tones only: generated in this browser and never sent anywhere.
+function useTones(enabled: boolean) {
+  const context = useRef<AudioContext | null>(null)
+  useEffect(() => () => { void context.current?.close() }, [])
+  return (frequencies: number[], milliseconds: number) => {
+    if (!enabled || typeof AudioContext === 'undefined') return
+    const audio = (context.current ??= new AudioContext())
+    void audio.resume()
+    const gain = audio.createGain()
+    gain.gain.value = 0.04
+    gain.connect(audio.destination)
+    for (const frequency of frequencies) {
+      const oscillator = audio.createOscillator()
+      oscillator.frequency.value = frequency
+      oscillator.connect(gain)
+      oscillator.start()
+      oscillator.stop(audio.currentTime + milliseconds / 1000)
+    }
+  }
+}
+
+function MicrophoneCheck({ muted }: { muted: boolean }) {
+  const [stream, setStream] = useState<MediaStream | null>(null)
+  const [level, setLevel] = useState(0)
+  const [problem, setProblem] = useState('')
+  useEffect(() => {
+    if (!stream) return
+    const audio = new AudioContext()
+    const analyser = audio.createAnalyser()
+    audio.createMediaStreamSource(stream).connect(analyser)
+    const data = new Uint8Array(analyser.fftSize)
+    const timer = window.setInterval(() => {
+      analyser.getByteTimeDomainData(data)
+      setLevel(Math.min(100, Math.max(...data.map((value) => Math.abs(value - 128))) * 2))
+    }, 100)
+    return () => {
+      window.clearInterval(timer)
+      stream.getTracks().forEach((track) => track.stop())
+      void audio.close()
+    }
+  }, [stream])
+  async function toggle() {
+    setProblem('')
+    if (stream) return setStream(null)
+    try {
+      setStream(await navigator.mediaDevices.getUserMedia({ audio: true }))
+    } catch {
+      setProblem('The microphone is unavailable or permission was denied.')
+    }
+  }
+  return (
+    <div className="phone-mic">
+      <Button onClick={() => void toggle()}><Mic />{stream ? 'Stop microphone test' : 'Test microphone'}</Button>
+      {stream && <meter aria-label="Microphone level" min={0} max={100} value={muted ? 0 : level} />}
+      <small>{problem || 'The level is measured on this computer. Audio is not recorded or transmitted.'}</small>
+    </div>
+  )
+}
+
+export function Softphone() {
+  const { orgId } = useWorkspace()
+  return orgId ? <Phoneset key={orgId} org={orgId} /> : <Skeleton />
+}
+
+function Phoneset({ org }: { org: number }) {
+  const { session, notify } = useWorkspace()
+  const cache = useQueryClient()
+  const base = '/api/v1/organizations/' + org + '/softphone'
+  const assignment = useQuery({
+    queryKey: ['softphone', org, session?.id],
+    queryFn: ({ signal }) => apiRequest<{ extension: { name: string; number: string } | null }>(base + '/extension', { signal }),
+  })
+  const history = useQuery({
+    queryKey: ['softphone-calls', org, session?.id],
+    queryFn: ({ signal }) => readDirectory<SavedCall>(base + '/calls', signal),
+  })
+  const [phase, setPhase] = useState<Phase>('idle')
+  const [number, setNumber] = useState('')
+  const [call, setCall] = useState<ActiveCall | null>(null)
+  const [farEnd, setFarEnd] = useState<FarEnd>('answers')
+  const [muted, setMuted] = useState(false)
+  const [held, setHeld] = useState(false)
+  const [panel, setPanel] = useState<'none' | 'keypad' | 'transfer'>('none')
+  const [sent, setSent] = useState('')
+  const [transfer, setTransfer] = useState('')
+  const [dnd, setDnd] = useState(false)
+  const [sound, setSound] = useState(true)
+  const [seconds, setSeconds] = useState(0)
+  const [disposition, setDisposition] = useState('')
+  const [notes, setNotes] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const play = useTones(sound)
+  const extension = assignment.data?.data.extension
+
+  function reset() {
+    setPhase('idle'); setCall(null); setMuted(false); setHeld(false); setPanel('none'); setSent('')
+    setTransfer(''); setSeconds(0); setDisposition(''); setNotes(''); setError('')
+  }
+  function start(direction: Direction, target: string) {
+    reset()
+    setCall({ ref: crypto.randomUUID(), direction, number: target, startedAt: stamp(), answeredAt: null, outcome: null, duration: 0, transferredTo: null })
+    setPhase(direction === 'outbound' ? 'dialing' : 'incoming')
+  }
+  function finish(outcome: Outcome, transferredTo: string | null = null) {
+    setCall((current) => current && {
+      ...current, outcome, transferredTo,
+      duration: outcome === 'completed' && current.answeredAt ? Math.round((Date.now() - current.answeredAt) / 1000) : 0,
+    })
+    setPhase('wrapup'); setPanel('none')
+  }
+  function answer() {
+    setCall((current) => current && { ...current, answeredAt: Date.now() })
+    setSeconds(0); setPhase('connected')
+  }
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    const target = number.trim()
+    if (!NUMBER.test(target)) return setError('Enter digits (up to 24, with optional +, * or #) or an ext_ reference.')
+    start('outbound', target)
+  }
+  function press(key: string) {
+    play(tones[key]!, 140)
+    if (phase === 'connected') setSent((value) => (value + key).slice(-24))
+    else setNumber((value) => (value + key).slice(0, 24))
+    setError('')
+  }
+
+  // The simulated network: progress, answer and time-outs.
+  useEffect(() => {
+    if (phase === 'dialing') {
+      const timer = window.setTimeout(() => setPhase('ringing'), 700)
+      return () => window.clearTimeout(timer)
+    }
+    if (phase === 'ringing' || phase === 'incoming') {
+      play([440, 480], 900)
+      const ring = window.setInterval(() => play([440, 480], 900), 2500)
+      const timer = window.setTimeout(
+        () => (phase === 'incoming' ? finish('missed') : farEnd === 'answers' ? answer() : finish(farEnd)),
+        phase === 'incoming' ? 20000 : farEnd === 'no_answer' ? 6000 : 2200,
+      )
+      return () => { window.clearInterval(ring); window.clearTimeout(timer) }
+    }
+  }, [phase]) // eslint-disable-line react-hooks/exhaustive-deps
+  const answeredAt = call?.answeredAt
+  useEffect(() => {
+    if (phase !== 'connected' || !answeredAt) return
+    const timer = window.setInterval(() => setSeconds(Math.round((Date.now() - answeredAt) / 1000)), 500)
+    return () => window.clearInterval(timer)
+  }, [phase, answeredAt])
+
+  async function save() {
+    if (!call?.outcome || saving) return
+    setSaving(true); setError('')
+    try {
+      await apiRequest(base + '/calls', {
+        method: 'POST',
+        body: JSON.stringify({
+          client_ref: call.ref, direction: call.direction, number: call.number, outcome: call.outcome,
+          duration_seconds: call.duration, started_at: call.startedAt, disposition: disposition || null,
+          notes: notes.trim() || null, transferred_to: call.transferredTo,
+        }),
+      })
+      reset(); setNumber('')
+      await cache.invalidateQueries({ queryKey: ['softphone-calls', org] })
+      notify('Rehearsal call saved')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save this call.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const live = phase === 'dialing' || phase === 'ringing' || phase === 'connected'
+  const state = {
+    idle: dnd ? 'Do not disturb' : 'Ready', dialing: 'Dialing…', ringing: 'Ringing…', incoming: 'Incoming call',
+    connected: held ? 'On hold' : 'Connected', wrapup: 'Wrap-up',
+  }[phase]
+  const rows = history.data ?? []
+  const keypad = (
+    <div className="phone-keys" role="group" aria-label="Dial pad">
+      {keys.map(([key, letters]) => (
+        <button type="button" key={key} aria-label={'Key ' + key} onClick={() => press(key)}>
+          <b>{key}</b><small>{letters}</small>
+        </button>
+      ))}
+    </div>
+  )
+
+  return (
+    <div className="page-stack">
+      <DirtyFormGuard dirty={phase !== 'idle'} />
+      <PageHeader title="Softphone" description="Practice the full call flow and keep a history. Calls are simulated: no real number is dialed.">
+        <Button onClick={() => void history.refetch()} disabled={history.isFetching}><RefreshCw />Refresh</Button>
+      </PageHeader>
+      {assignment.isError && <ErrorState message={assignment.error.message} retry={() => void assignment.refetch()} />}
+      <div className="phone-layout">
+        <section className="panel phone" aria-label="Phone">
+          <header>
+            <div>
+              <strong>{extension ? extension.name + ' · ' + extension.number : assignment.isPending ? 'Loading…' : 'No extension linked'}</strong>
+              {!extension && !assignment.isPending && session?.permissions.includes('carriers.read') && <Link to="/admin/phones">Assign one in Extensions</Link>}
+            </div>
+            <Status tone={phase === 'idle' && !dnd ? 'good' : 'warn'}>{state}</Status>
+          </header>
+
+          {phase === 'idle' && (
+            <form onSubmit={submit} className="phone-body">
+              <div className="phone-display">
+                <input aria-label="Number to call" placeholder="Enter number" value={number} maxLength={36} autoComplete="off"
+                  onChange={(e) => { setNumber(e.target.value.replace(/\s/g, '')); setError('') }} />
+                <button type="button" aria-label="Erase last digit" disabled={!number} onClick={() => setNumber(number.slice(0, -1))}><Delete size={18} /></button>
+              </div>
+              {keypad}
+              <button type="submit" className="phone-call" disabled={!number}><Phone size={18} />Call</button>
+              {error && <p role="alert">{error}</p>}
+              <div className="phone-options">
+                <Field label="Simulated other side">
+                  <select value={farEnd} onChange={(e) => setFarEnd(e.target.value as FarEnd)}>
+                    <option value="answers">Answers</option><option value="busy">Is busy</option><option value="no_answer">Does not answer</option>
+                  </select>
+                </Field>
+                <Button disabled={dnd} onClick={() => start('inbound', NUMBER.test(number) ? number : 'ext_caller')}><PhoneIncoming />Simulate incoming call</Button>
+                <Button aria-pressed={dnd} onClick={() => setDnd(!dnd)}>Do not disturb</Button>
+                <Button aria-pressed={sound} onClick={() => setSound(!sound)}>{sound ? <Volume2 /> : <VolumeX />}Tones</Button>
+              </div>
+              <MicrophoneCheck muted={false} />
+            </form>
+          )}
+
+          {(live || phase === 'incoming') && call && (
+            <div className="phone-body phone-active">
+              <p className="phone-direction">{call.direction === 'inbound' ? 'Incoming' : 'Outgoing'}</p>
+              <p className="phone-number">{call.number}</p>
+              <p className="phone-timer" role="status">{phase === 'connected' ? state + ' · ' + clock(seconds) : state}</p>
+              {phase === 'incoming' && (
+                <div className="phone-pair">
+                  <button type="button" className="phone-call" onClick={answer}><Phone size={18} />Answer</button>
+                  <button type="button" className="phone-hangup" onClick={() => finish('declined')}><PhoneOff size={18} />Decline</button>
+                </div>
+              )}
+              {phase === 'connected' && (
+                <>
+                  <div className="phone-controls">
+                    <button type="button" aria-pressed={muted} onClick={() => setMuted(!muted)}>{muted ? <MicOff /> : <Mic />}{muted ? 'Unmute' : 'Mute'}</button>
+                    <button type="button" aria-pressed={held} onClick={() => setHeld(!held)}>{held ? <Play /> : <Pause />}{held ? 'Resume' : 'Hold'}</button>
+                    <button type="button" aria-pressed={panel === 'keypad'} onClick={() => setPanel(panel === 'keypad' ? 'none' : 'keypad')}><Grid3x3 />Keypad</button>
+                    <button type="button" aria-pressed={panel === 'transfer'} onClick={() => setPanel(panel === 'transfer' ? 'none' : 'transfer')}><PhoneForwarded />Transfer</button>
+                  </div>
+                  {panel === 'keypad' && <><output aria-label="Digits sent">{sent || 'Press a key to send a tone'}</output>{keypad}</>}
+                  {panel === 'transfer' && (
+                    <form className="phone-transfer" onSubmit={(e) => { e.preventDefault(); if (NUMBER.test(transfer)) finish('completed', transfer) }}>
+                      <Field label="Transfer to"><input value={transfer} maxLength={36} onChange={(e) => setTransfer(e.target.value.trim())} placeholder="Extension or number" /></Field>
+                      <Button type="submit" variant="primary" disabled={!NUMBER.test(transfer)}>Transfer call</Button>
+                    </form>
+                  )}
+                  <MicrophoneCheck muted={muted || held} />
+                </>
+              )}
+              {live && (
+                <button type="button" className="phone-hangup" onClick={() => finish(phase === 'connected' ? 'completed' : 'cancelled')}>
+                  <PhoneOff size={18} />{phase === 'connected' ? 'Hang up' : 'Cancel call'}
+                </button>
+              )}
+            </div>
+          )}
+
+          {phase === 'wrapup' && call?.outcome && (
+            <form className="phone-body" onSubmit={(e) => { e.preventDefault(); void save() }}>
+              <p className="phone-number">{call.number}</p>
+              <p className="phone-timer" role="status">
+                {outcomes[call.outcome]} · {clock(call.duration)}{call.transferredTo ? ' · Transferred to ' + call.transferredTo : ''}
+              </p>
+              <Field label="Disposition">
+                <select value={disposition} onChange={(e) => setDisposition(e.target.value)}>
+                  <option value="">None</option>
+                  {Object.entries(dispositions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </Field>
+              <Field label="Notes"><textarea rows={3} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Do not enter real personal data" /></Field>
+              {error && <p role="alert">{error}</p>}
+              <div className="phone-pair">
+                <Button type="submit" variant="primary" disabled={saving}>{saving ? 'Saving…' : 'Save call'}</Button>
+                <Button disabled={saving} onClick={reset}>Discard</Button>
+              </div>
+            </form>
+          )}
+        </section>
+
+        <section className="phone-history">
+          {history.isPending ? <Skeleton /> : history.isError ? <ErrorState message={history.error.message} retry={() => void history.refetch()} /> : (
+            <DataTable
+              title="My recent calls"
+              rows={rows}
+              rowId={(r) => r.id}
+              empty="No saved calls yet"
+              searchPlaceholder="Search number or notes"
+              searchValue={(r) => [r.number, r.notes, outcomes[r.outcome]].join(' ')}
+              actionLabel={(r) => r.number}
+              columns={[
+                { id: 'number', label: 'Number', value: (r) => r.number, render: (r) => <span className="phone-row">{r.direction === 'inbound' ? <PhoneIncoming /> : <PhoneOutgoing />}{r.number}</span> },
+                { id: 'outcome', label: 'Outcome', value: (r) => outcomes[r.outcome] },
+                { id: 'duration', label: 'Duration', value: (r) => r.duration_seconds, render: (r) => clock(r.duration_seconds) },
+                { id: 'disposition', label: 'Disposition', value: (r) => (r.disposition ? dispositions[r.disposition as keyof typeof dispositions] : '—') },
+                { id: 'started', label: 'When', value: (r) => r.started_at, render: (r) => new Date(r.started_at).toLocaleString() },
+              ]}
+              actions={(r) => <Button disabled={phase !== 'idle'} onClick={() => { setNumber(r.number); window.scrollTo({ top: 0 }) }}>Redial</Button>}
+            />
+          )}
+        </section>
+      </div>
+    </div>
+  )
+}

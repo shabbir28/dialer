@@ -206,7 +206,7 @@ export async function inspectRoutes({ page, origin, observer }) {
       [],
       'Workspace page displayed an error: ' + path,
     )
-    if (path === '/admin') await verifyDashboard(page)
+    if (path === '/admin/dashboard') await verifyDashboard(page)
     if (path === '/admin/dialplan-entries') {
       const preview = page.getByRole('region', {name:'Route simulation'})
       await preview.getByLabel('Dialplan context').fill('unused_test')
@@ -225,11 +225,12 @@ export async function inspectRoutes({ page, origin, observer }) {
       await page.getByRole('searchbox',{name:'Search reports'}).fill('')
       await page.getByRole('button',{name:'All',exact:true}).click()
       await page.getByRole('button',{name:/^Inbound SLA /}).click()
-      await page.getByLabel('Synthetic event replay').selectOption('service-desk')
-      await page.getByRole('row').filter({hasText:'Support'}).waitFor()
-      if (phase==='reference') await page.screenshot({path:fileURLToPath(new URL('inbound-sla-replay.png',evidence))})
-      await page.getByLabel('Synthetic event replay').selectOption('empty')
-      await page.getByRole('heading',{name:'No observations in this scenario'}).waitFor()
+      // Inbound SLA reads saved workspace observations; it no longer offers a replay selector.
+      await page.getByRole('heading',{name:'Inbound SLA',level:1,exact:true}).waitFor()
+      await page.getByLabel('SLA target').waitFor()
+      await page.waitForLoadState('networkidle')
+      assert.equal(await page.locator('main [role=alert]').count(),0,'Inbound SLA report error')
+      if (phase==='reference') await page.screenshot({path:fileURLToPath(new URL('inbound-sla.png',evidence))})
       await page.getByRole('button',{name:'All reports',exact:true}).click()
     }
     if (path === '/agent') {
@@ -349,7 +350,7 @@ export async function inspectRoutes({ page, origin, observer }) {
         layoutFailures.push(path + ' ' + width + ' ' + JSON.stringify(measurements))
       if (
         (phase && (width === 1440 || width === 390)) ||
-        (path === '/admin' && (width === 1440 || width === 390)) ||
+        (path === '/admin/dashboard' && (width === 1440 || width === 390)) ||
         (['/admin/leads', '/admin/dnc', '/admin/blacklist', '/admin/campaigns', '/admin/load-balancing', '/admin/sip-profiles', '/admin/dialplan-entries'].includes(path) && (width === 1440 || width === 390)) ||
         (width === 1440 && ['/admin/reports', '/admin/monitoring'].includes(path))
       ) {
@@ -359,7 +360,7 @@ export async function inspectRoutes({ page, origin, observer }) {
           path: fileURLToPath(new URL('authenticated-' + slug + '-' + width + '.png', evidence)),
           fullPage: !phase,
         })
-        if (['compact','operations','reference'].includes(phase) && path === '/admin' && width === 1440) {
+        if (['compact','operations','reference'].includes(phase) && path === '/admin/dashboard' && width === 1440) {
           await page.getByRole('button', { name: 'Switch to light theme' }).click()
           await page.locator('html[data-theme="light"]').waitFor()
           await page.screenshot({ path: fileURLToPath(new URL('dashboard-light-1440.png', evidence)) })

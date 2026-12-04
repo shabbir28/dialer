@@ -24,6 +24,15 @@ export function projectRows<T>(
   return matching
 }
 
+/** Page buttons to show, with null marking a gap. Long ranges always give seven slots. */
+export function pageNumbers(page: number, last: number): (number | null)[] {
+  const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i)
+  if (last <= 7) return range(1, last)
+  if (page <= 4) return [...range(1, 5), null, last]
+  if (page >= last - 3) return [1, null, ...range(last - 4, last)]
+  return [1, null, page - 1, page, page + 1, null, last]
+}
+
 export function pageRows<T>(rows: T[], requested: number, size: number) {
   const last = Math.max(1, Math.ceil(rows.length / size))
   const page = Math.min(last, Math.max(1, requested))

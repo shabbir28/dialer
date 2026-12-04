@@ -1,0 +1,168 @@
+/*
+ * Documentation-style look for the whole console, matching the API reference page:
+ * neutral surfaces, thin borders, blue accent. Imported last so it only restyles;
+ * delete this file and its import in App.tsx to return to the previous theme.
+ */
+:root {
+  --canvas: #ffffff;
+  --surface: #ffffff;
+  --subtle: #f2f4f6;
+  --line: #e0e3e7;
+  --ink: #1c2025;
+  --muted: #434a53;
+  --quiet: #5b626b;
+  --accent: #0066b8;
+  --accent-ink: #ffffff;
+  --accent-tint: #e5f2fd;
+  --brand-dark: #0b2840;
+  --brand-line: #3d6485;
+  --brand-ink: #f5faff;
+  --brand-mute: #d3e6f6;
+  --signal: #7cc4fa;
+  --chart-a: #018ef5;
+  --chart-b: #10b981;
+  --chart-c: #d99a2b;
+  --shadow: 0 8px 30px #10182818;
+  --shadow-sm: none;
+  --focus: #018ef5;
+  --rail: #ffffff;
+  --rail-text: #3d444d;
+  --rail-muted: #5b626b;
+  --rail-line: #e0e3e7;
+  --shell-top: #ffffff;
+  --shell-bottom: #ffffff;
+  --frame: #5b626b;
+  --tile: #f2f4f6;
+  --action: #0072c9;
+  --action-ink: #ffffff;
+  --action-line: #0072c9;
+  --selected: #e5f2fd;
+  --table-stripe: #f8f9fa;
+  --chart-board: #0f2438;
+  --chart-label: #cfe3f5;
+  --chart-data: #6cbcfa;
+  --radius-panel: 8px;
+  --control-line: #d3d8de;
+}
+:root[data-theme='dark'] {
+  --canvas: #0b0c0d;
+  --surface: #141516;
+  --subtle: #1c1d1f;
+  --line: #292a2d;
+  --ink: #e6e8ea;
+  --muted: #c0c4c9;
+  --quiet: #9aa0a7;
+  --accent: #3aa6ff;
+  --accent-ink: #04121f;
+  --accent-tint: #0a2133;
+  --brand-dark: #05080b;
+  --brand-line: var(--line);
+  --brand-ink: var(--ink);
+  --brand-mute: var(--quiet);
+  --signal: var(--accent);
+  --chart-a: #018ef5;
+  --chart-b: #10b981;
+  --chart-c: #e0a84a;
+  --shadow: 0 12px 40px #00000080;
+  --shadow-sm: none;
+  --focus: #3aa6ff;
+  --rail: #0b0c0d;
+  --rail-text: #b6bbc1;
+  --rail-muted: #9aa0a7;
+  --rail-line: #292a2d;
+  --shell-top: var(--canvas);
+  --shell-bottom: var(--canvas);
+  --frame: var(--canvas);
+  --tile: var(--subtle);
+  --action: #0074d4;
+  --action-ink: #ffffff;
+  --action-line: #1a8ae6;
+  --selected: #0a1f30;
+  --table-stripe: var(--surface);
+  --control-line: #35373b;
+  --chart-board: var(--surface);
+  --chart-label: var(--quiet);
+  --chart-data: var(--chart-a);
+}
+
+/* Sidebar */
+.shell { --sidebar: 262px; }
+.shell.is-collapsed { --sidebar: 56px; }
+.sidebar { background: var(--rail); padding-inline: 14px; }
+.sidebar .brand-mark, .mobile-nav .brand-mark, .product-brand > span, .signin-mark {
+  background: #018ef5; border-color: #018ef5; color: #fff;
+}
+.sidebar .wordmark, .mobile-nav .wordmark { font-weight: 700; letter-spacing: -.02em; }
+.sidebar .rail-caption, .mobile-nav .rail-caption { margin: 22px 10px 6px; font-size: 12px; font-weight: 700; letter-spacing: 0; }
+.sidebar nav > .primary-destination, .sidebar .nav-group .group-switch, .mobile-nav .group-switch, .mobile-nav nav > .primary-destination {
+  min-height: 33px; font-size: 14px; font-weight: 500;
+}
+.sidebar .nav-link, .sidebar .group-switch, .mobile-nav .nav-link { border-radius: 6px; }
+.sidebar nav a.selected, .mobile-nav nav a.selected { background: var(--selected); border-color: transparent; color: var(--accent); }
+.sidebar nav .group-chevron, .mobile-nav nav .group-chevron { margin-left: auto; }
+
+/* Top bar and page headings */
+.topbar { height: 52px; background: var(--canvas); border-bottom: 1px solid var(--line); }
+.top-actions .search-trigger { height: 32px; background: var(--surface); }
+.top-actions .top-lab { border-color: transparent; background: var(--accent-tint); color: var(--accent); }
+.main-area { padding: 28px 36px 48px; }
+.page-intro h1, .command-center .page-intro h1, .lab-desk .page-intro h1 { font-size: 32px; font-weight: 700; letter-spacing: -.025em; line-height: 1.2; }
+.page-intro p, .command-center .page-intro p { font-size: 14px; }
+h2 { font-weight: 700; }
+
+/* Controls */
+.btn, .command-center .btn, .icon-btn, .chart-switch, .top-actions .icon-btn, .top-actions .search-trigger { border-radius: 6px; }
+.btn { font-size: 13px; font-weight: 600; min-height: 34px; }
+.btn-secondary, .filter-select, .search-input, .field input, .field select, .field textarea { background: var(--surface); border-color: var(--line); }
+.btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--action) 88%, black); }
+
+/* Panels and tables */
+.panel, .card, .data-panel, .command-center .panel, .desk-metrics > div, .fixture-metrics .fixture-metric { border-radius: 8px; box-shadow: none; }
+th, .data-panel th { background: var(--surface); color: var(--quiet); font-size: 11px; font-weight: 700; text-transform: uppercase; }
+tbody tr:hover, .data-panel tbody tr:hover { background: var(--subtle); }
+.signin-panel { background: var(--surface); }
+
+/* Section tabs: underline style, like the reference header tabs */
+.tabs, .panel .tabs, .record-page .tabs, .modal .tabs {
+  display: flex; flex-wrap: wrap; gap: 20px; padding: 0; background: transparent;
+  border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
+}
+.tabs button { min-height: 36px; padding: 6px 2px; font-size: 13px; font-weight: 600; color: var(--quiet); background: transparent; border-radius: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs button:hover { color: var(--ink); }
+.tabs button[aria-pressed='true'], .activity-ledger > .tabs button[aria-pressed='true'] { color: var(--ink); background: transparent; box-shadow: none; border-bottom-color: #018ef5; }
+.activity-ledger > .tabs { border-bottom: 0; gap: 18px; padding-inline: 14px; }
+/* Compact filters and view switches stay segmented */
+.table-toolbar .tabs, .traffic .tabs, .campaign-choice .tabs {
+  display: inline-flex; gap: 2px; padding: 3px; background: var(--canvas); border: 1px solid var(--line); border-radius: 7px;
+}
+.table-toolbar .tabs button, .traffic .tabs button, .campaign-choice .tabs button { min-height: 28px; padding: 3px 10px; margin: 0; border: 0; border-radius: 5px; font-size: 12px; }
+.table-toolbar .tabs button[aria-pressed='true'], .traffic .tabs button[aria-pressed='true'], .campaign-choice .tabs button[aria-pressed='true'] { background: var(--selected); color: var(--accent); }
+
+/* Form controls: recessed boxes with a visible edge inside panels and popups */
+.field :is(input, select, textarea), .editor-fields :is(input:not([type='checkbox']), select, textarea),
+.campaign-inputs :is(input:not([type='checkbox']), select, textarea), .modal :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+  background-color: var(--canvas); border: 1px solid var(--control-line); border-radius: 6px; color: var(--ink);
+}
+.field :is(input, select, textarea):hover:not(:disabled), .editor-fields :is(input:not([type='checkbox']), select, textarea):hover:not(:disabled) { border-color: var(--quiet); }
+.field :is(input, textarea, select)[aria-invalid='true'] { border-color: var(--error); }
+select { background-color: var(--surface); color: var(--ink); border: 1px solid var(--control-line); border-radius: 6px; min-height: 34px; padding-inline: 8px; }
+
+/* Switches use the same blue as other selected controls. Module styles load later, so these carry :root. */
+:root .campaign-switch input:checked { background: var(--action); }
+:root .campaign-switch input:not(:checked) { background: var(--control-line); }
+:root :is(.campaign-options, .campaign-workspace) > .tabs { gap: 20px; }
+:root .tabs button[aria-pressed='true'] { border-bottom: 2px solid #018ef5; }
+:root :is(.table-toolbar, .traffic, .campaign-choice) .tabs button[aria-pressed='true'] { border: 0; }
+
+/* Section headers inside editors, and popups */
+.campaign-card > header, .record-editor .panel-heading { background: var(--subtle); }
+.modal { border-radius: 10px; }
+.modal::backdrop { background: #000000a6; }
+.record-actions { border-radius: 8px; }
+.key-group button { border-radius: 6px; font-weight: 600; }
+
+@media (max-width: 1180px) { .shell { --sidebar: 224px; } }
+@media (max-width: 740px) {
+  .main-area { padding: 16px 12px 28px; }
+  .page-intro h1, .command-center .page-intro h1, .lab-desk .page-intro h1 { font-size: 26px; }
+}

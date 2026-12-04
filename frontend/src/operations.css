@@ -70,7 +70,6 @@ html:has(dialog[open]) { overflow-y: hidden; }
 .data-panel tbody tr:last-child td { border-bottom: 0; }
 .data-panel tbody tr:hover { background: var(--accent-tint); }
 .row-actions .btn { border-radius: 5px; }
-.table-footer { min-height: 36px; padding: 4px 12px; }
 .data-panel .state-box { border-top: 1px solid var(--line); padding: 20px 16px; align-items: center; }
 @container (max-width: 580px) {
   .data-panel > .panel-heading, .data-panel > .table-toolbar { grid-column: 1 / -1; }
@@ -203,7 +202,6 @@ html:has(dialog[open]) { overflow-y: hidden; }
 .report-search-field input { width: 184px; }
 .report-note { color: var(--muted); font-size: 12px; }
 .report-detail .report-chart-metric { display: flex; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 6px; color: var(--muted); font-size: 12px; }
-.report-page-size select { width: 88px; }
 .report-detail .data-panel > .panel-heading { padding: 8px 12px; }
 .report-detail .data-panel > .table-toolbar { padding-block: 4px; }
 .report-detail .report-result-table { grid-template-columns: minmax(0, 1fr) auto; }

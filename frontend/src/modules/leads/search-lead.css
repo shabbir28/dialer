@@ -19,8 +19,6 @@
 .lead-result-table td small {color:var(--muted)}
 .lead-result-name {font-weight:650;color:var(--ink)}
 .lead-result-name:hover {text-decoration:underline}
-.lead-pagination {display:flex;align-items:center;justify-content:flex-end;gap:6px;padding:8px 12px}
-.lead-pagination span {margin-right:auto;color:var(--muted);font-size:12px}
 .lead-detail-panel {padding:14px}
 .lead-detail-facts {margin-bottom:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}
 .lead-detail-facts div {min-width:0;display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:9px 0}

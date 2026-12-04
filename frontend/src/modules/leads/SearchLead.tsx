@@ -1,3 +1,4 @@
+import { Pagination } from '../../Pagination'
 import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Download, Search, Layers3 } from 'lucide-react'
@@ -36,7 +37,6 @@ type LeadDetails = Result & {
   consents: { scope: string; source: string; expires_at: string; revoked_at: string | null }[] | null
   edits: { actor_id: number | null; recorded_at: string }[] | null
 }
-const pageSize = 25
 const contactKeys = Object.keys(leadFields).filter((key): key is keyof Contact => key !== 'lead_id')
 const titleOf = (row: Result) => [row.workspace.contact.first_name, row.workspace.contact.last_name].filter(Boolean).join(' ') || row.subject_ref
 const locationOf = (contact: Contact) => [contact.city, contact.state, contact.zip].filter(Boolean).join(', ')
@@ -51,6 +51,7 @@ export function SearchLead() {
   const [inputs, setInputs] = useState<Record<string, string>>({})
   const [criteria, setCriteria] = useState<Criteria | null>(null)
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(25)
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState('')
   const [inputError, setInputError] = useState('')
@@ -62,8 +63,10 @@ export function SearchLead() {
   const requestSearch = (fields: Criteria, target: number, size: number, signal?: AbortSignal) => apiRequest<Result[]>(base + '/lead-search', {
     method: 'POST', body: JSON.stringify({ ...fields, view: 'workspace', page: target, per_page: size }), signal,
   })
-  const matches = useQuery({
-    queryKey: ['lead-search', orgId, criteria, page],
+  const matches = useQuery<Awaited<ReturnType<typeof requestSearch>>>({
+    queryKey: ['lead-search', orgId, criteria, page, pageSize],
+    // Keep the current results on screen while another page of the same search loads.
+    placeholderData: (previous, query) => (query?.queryKey[1] === orgId && query.queryKey[2] === criteria ? previous : undefined),
     enabled: !!orgId && !!criteria && !lead && !hopper,
     queryFn: ({ signal }) => requestSearch(criteria ?? {}, page, pageSize, signal),
   })
@@ -184,11 +187,8 @@ export function SearchLead() {
             </tr>)}</tbody>
           </table>
         </div>
-        <footer className="lead-pagination">
-          <span role="status">{rows.length ? ((page - 1) * pageSize + 1) + '–' + ((page - 1) * pageSize + rows.length) : '0'} of {total}</span>
-          <Button disabled={page<=1||matches.isFetching} onClick={()=>setPage(page-1)}>Previous</Button>
-          <Button disabled={page*pageSize>=total||matches.isFetching} onClick={()=>setPage(page+1)}>Next</Button>
-        </footer>
+        <Pagination page={page} size={pageSize} baseSize={25} total={total} records={total === 1 ? 'lead' : 'leads'}
+          busy={matches.isFetching} onPage={setPage} onSize={next => { setPageSize(next); setPage(1) }}/>
       </section>)}
   </section>
 }

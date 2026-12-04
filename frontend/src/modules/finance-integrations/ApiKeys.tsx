@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { KeyRound, RefreshCw } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { BookOpen, KeyRound, RefreshCw } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
 import catalog from '../../../../backend/resources/key-permissions.json'
 import { apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
@@ -174,10 +174,17 @@ function KeyRegister({ org }: { org: number }) {
     queryKey: ['integrations', org, 'clients'],
     queryFn: ({ signal }) => readDirectory<KeyRecord>(path, signal),
   })
-  const [edit, setEdit] = useState<KeyRecord | 'new' | null>(null)
+  // The API reference links here with ?create=1 to open the new key form directly.
+  const [params, setParams] = useSearchParams()
+  const [edit, setEdit] = useState<KeyRecord | 'new' | null>(() => (params.get('create') === '1' ? 'new' : null))
+  useEffect(() => {
+    if (!params.has('create')) return
+    const next = new URLSearchParams(params)
+    next.delete('create')
+    setParams(next, { replace: true })
+  }, [params, setParams])
   const [revoke, setRevoke] = useState<KeyRecord | null>(null)
   const [secret, setSecret] = useState('')
-  const [docs, setDocs] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const rows = query.data ?? []
@@ -215,7 +222,10 @@ function KeyRegister({ org }: { org: number }) {
   return (
     <div className="outbound-register">
       <PageHeader title="API Keys" description="Manage application access to this organization.">
-        <Button onClick={() => setDocs(true)}>API docs</Button>
+        <Link className="btn btn-secondary" to="/api-reference">
+          <BookOpen />
+          API docs
+        </Link>
         <Button onClick={() => void query.refetch()} disabled={query.isFetching}>
           <RefreshCw />
           Refresh
@@ -313,27 +323,6 @@ function KeyRegister({ org }: { org: number }) {
             }
           />
         </>
-      )}
-      {docs && (
-        <Modal title="Application API" onClose={() => setDocs(false)}>
-          <p>
-            Send a local key in either the <code>X-API-Key</code> header or the{' '}
-            <code>Authorization: Bearer</code> header. The key selects its organization.
-          </p>
-          <p>
-            <code>GET /api/v1/call-control/calls</code> requires <code>calls:read</code> and returns active
-            synthetic call observations. Use <code>/api/v1/call-control/cdr</code> with <code>cdr:read</code>{' '}
-            for history.
-          </p>
-          <p>
-            A missing, expired or revoked key returns HTTP 401. A valid key without the required permission
-            returns HTTP 403.
-          </p>
-          <a className="btn btn-secondary" href="/api/v1/openapi.json" target="_blank" rel="noreferrer">
-            Open full API specification
-          </a>
-          <Link className="btn btn-primary" to="/api-reference">Browse API Reference</Link>
-        </Modal>
       )}
       {secret && (
         <Modal title="API key created" onClose={() => setSecret('')}>

@@ -32,7 +32,7 @@ final class ProviderReadTest extends TestCase
     public function test_malformed_cross_scope_and_conflicting_events_are_safely_rejected(): void
     {
         $projector = new ObservationProjector();
-        $event = new MockProvider($projector)->events(19)[0];
+        $event = (new MockProvider($projector))->events(19)[0];
         foreach (
             [
                 [null],

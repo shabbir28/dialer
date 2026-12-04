@@ -19,7 +19,7 @@ The authorized Morpheus account exposed eleven Settings screens. The reference w
 | Pause Codes | Manage code, order, campaign, billable flag, approval preference and time limit. | Workforce time tracking and native approval enforcement remain open. |
 | Custom Fields | Configure lead form type, choices, default, required and read-only behavior. Supports text, long text presentation, number, date, choice, yes/no, email, phone and web address. | The existing lead attribute length limit applies to all types. |
 | Lead Filters | Combine multiple conditions with AND, assign campaigns and count matches in an organization-owned lead list before saving. | Counts use saved lead attributes. Provider geography enrichment and native hopper application remain open. |
-| Softphone | Resolve the signed-in member's enabled extension. Use a rehearsal keypad, enter digits and start/end a simulated call. | SIP/WebRTC registration, signaling and call audio remain outside development scope. |
+| Softphone | Dial pad, simulated outbound and incoming calls, mute, hold, tones, transfer, wrap-up, a local microphone level test and a saved per-member rehearsal history. | SIP/WebRTC registration, signaling and call audio remain outside development scope. |
 | Global Settings | Edit versioned dialing, ring, audio and cross-node preferences, plus separate organization calendar settings. | Native runtime enforcement, automatic retention and reference-specific audit policy settings remain open. |
 
 ### Main administration routes

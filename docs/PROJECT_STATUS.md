@@ -2,6 +2,12 @@
 
 **4 December 2026.** All 20 modules have a local implementation, a simulated workflow, or both. The local application runs on Laravel, React and PostgreSQL. Production release and formal ticket closure remain open. The [63-ticket register](../mdtasks/README.md) is authoritative for individual acceptance criteria, dependencies and review state.
 
+## Softphone rehearsal and full verification · 5 December 2026
+
+The softphone now has a dial pad, simulated outbound and incoming calls, mute, hold, local tones, transfer, wrap-up, a local microphone level test and a saved per-member history. Two session operations and the forward migration `2026_12_05_002200_create_softphone_calls_table` were added. Percentage columns in operational reports are now cast to numbers, which PHP releases before 8.4 returned as text. No telephony provider is contacted.
+
+Run on this workstation with PHP 8.3 and the local-only Composer profile, not the required PHP 8.4: 73 foundation tests and 72 PostgreSQL integration tests (3,132 assertions) passed. Contract validation covered 1,043 responses across 215 operations, and the three probes are covered by foundation tests. The route security check matched 218 operations. Shared contract tests, TypeScript, the Vite build, 24 frontend tests and the identity, domain, route, report, dashboard, monitoring and workspace browser suites passed. PHP 8.4 verification, Redis, hosted CI, review and a linked PR remain open.
+
 ## Reports layout · 4 December 2026
 
 The directory presents all 32 destinations as compact report cards in their existing five groups. Source labels distinguish workspace observations, monitoring and sample data. Historical and sample reports use a single heading with actions, compact KPI cards and aligned filter controls. Small screens wrap controls and keep the column picker alongside the results heading. [Directory desktop](../.local/workspace-ui/reports-directory-cards-1440.png) · [Inbound SLA mobile](../.local/workspace-ui/inbound-sla-report-390.png)

@@ -1243,7 +1243,7 @@ body { background:var(--frame); }
 .search-trigger {min-height:30px;}
 .field {gap:4px;}
 .field input,.field select,.field textarea,.select-wrap select,.search-input input {min-height:32px;border-radius:7px;}
-.table-toolbar,.table-footer {gap:6px;padding:7px 12px;}
+.table-toolbar {gap:6px;padding:7px 12px;}
 .table-toolbar .search-input input {height:30px;min-height:30px;}
 .data-panel .meta-number {border-radius:16px;padding:1px 7px;color:var(--accent);background:var(--accent-tint);}
 .data-panel .table-scroll {padding:0 8px;}

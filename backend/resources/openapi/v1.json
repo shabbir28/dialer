@@ -18241,6 +18241,203 @@
         ]
       }
     },
+    "/api/v1/organizations/{organization}/softphone/calls": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "List my softphone rehearsal calls",
+        "operationId": "listMySoftphoneCalls",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SoftphoneCall"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Save a softphone rehearsal call",
+        "operationId": "saveSoftphoneCall",
+        "description": "Records a simulated call for the signed-in member. No telephony provider is contacted. Repeating a client_ref returns the first record.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SoftphoneCallInput"
+              },
+              "example": {
+                "client_ref": "4b1e7c9a-2f3d-4a51-9b2e-6c0d8f1a2b34",
+                "direction": "outbound",
+                "number": "1001",
+                "outcome": "completed",
+                "duration_seconds": 42,
+                "started_at": "2026-12-05T09:30:00Z",
+                "disposition": "information_provided",
+                "notes": "Synthetic rehearsal",
+                "transferred_to": null
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The call was already saved",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SoftphoneCall"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Saved",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SoftphoneCall"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
     "/api/v1/system/settings": {
       "parameters": [],
       "get": {
@@ -29768,6 +29965,197 @@
           "source"
         ],
         "additionalProperties": false
+      },
+      "SoftphoneCall": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "mode": {
+            "const": "simulation"
+          },
+          "extension": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "direction": {
+            "enum": [
+              "inbound",
+              "outbound"
+            ]
+          },
+          "number": {
+            "type": "string",
+            "pattern": "^(\\+?[0-9*#]{1,24}|ext_[A-Za-z0-9_]{1,32})$"
+          },
+          "outcome": {
+            "enum": [
+              "completed",
+              "missed",
+              "declined",
+              "cancelled",
+              "busy",
+              "no_answer"
+            ]
+          },
+          "duration_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 86400
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "disposition": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "enum": [
+                  "information_provided",
+                  "callback_requested",
+                  "not_interested",
+                  "wrong_number",
+                  "voicemail_left"
+                ]
+              }
+            ]
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "maxLength": 500
+              }
+            ]
+          },
+          "transferred_to": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "pattern": "^(\\+?[0-9*#]{1,24}|ext_[A-Za-z0-9_]{1,32})$"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "mode",
+          "extension",
+          "direction",
+          "number",
+          "outcome",
+          "duration_seconds",
+          "started_at",
+          "disposition",
+          "notes",
+          "transferred_to"
+        ]
+      },
+      "SoftphoneCallInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "client_ref": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "direction": {
+            "enum": [
+              "inbound",
+              "outbound"
+            ]
+          },
+          "number": {
+            "type": "string",
+            "pattern": "^(\\+?[0-9*#]{1,24}|ext_[A-Za-z0-9_]{1,32})$"
+          },
+          "outcome": {
+            "enum": [
+              "completed",
+              "missed",
+              "declined",
+              "cancelled",
+              "busy",
+              "no_answer"
+            ]
+          },
+          "duration_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 86400
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "disposition": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "enum": [
+                  "information_provided",
+                  "callback_requested",
+                  "not_interested",
+                  "wrong_number",
+                  "voicemail_left"
+                ]
+              }
+            ]
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "maxLength": 500
+              }
+            ]
+          },
+          "transferred_to": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "pattern": "^(\\+?[0-9*#]{1,24}|ext_[A-Za-z0-9_]{1,32})$"
+              }
+            ]
+          }
+        },
+        "required": [
+          "client_ref",
+          "direction",
+          "number",
+          "outcome",
+          "duration_seconds",
+          "started_at",
+          "disposition",
+          "notes",
+          "transferred_to"
+        ]
       },
       "SystemSettings": {
         "type": "object",

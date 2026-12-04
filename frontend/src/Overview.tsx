@@ -32,6 +32,7 @@ import { CallTraffic } from './CallTraffic'
 import { AgentDistribution } from './AgentDistribution'
 import type { Snapshot } from './modules/monitoring/Monitor'
 import { DataTable } from './DataTable'
+import { Pagination, usePaged } from './Pagination'
 import { EmptyState, ErrorState, PageHeader, Select, Skeleton, Status, Tabs } from './ui'
 
 function dateLabel(date: string) {
@@ -501,6 +502,7 @@ export default function Overview() {
   const [series, setSeries] = useState<'volume' | 'answered'>('volume')
   const [chartData, setChartData] = useState(false)
   const data = summarizeCalls(date)
+  const hourly = usePaged(data.hours, 8)
   const areaId = useId()
   const metrics = series === 'volume' ? (['answered','unanswered'] as const) : (['answered'] as const)
   const max = Math.max(1, ...data.hours.flatMap(hour => metrics.map(metric => hour[metric])))
@@ -634,7 +636,7 @@ export default function Overview() {
                   </tr>
                 </thead>
                 <tbody>
-                  {data.hours.map((h) => (
+                  {hourly.rows.map((h) => (
                     <tr key={h.hour}>
                       <td>{h.hour}:00</td>
                       <td>{h.answered}</td>
@@ -643,6 +645,7 @@ export default function Overview() {
                   ))}
                 </tbody>
               </table>
+              <Pagination {...hourly.pager} records="hours" step="hours" />
             </div>
           )}
         </section>

@@ -48,7 +48,9 @@ final class OperationalReport
         return [
             'source' => 'workspace', 'columns' => array_values($columns),
             'rows' => $page->getCollection()->map(fn ($row): array => array_map(
-                static fn (string $field) => $row->$field,
+                // PDO returns float8 as text before PHP 8.4; keep percentages numeric on every supported runtime.
+                static fn (string $field) => str_ends_with($field, '_percent') && $row->$field !== null
+                    ? (float) $row->$field : $row->$field,
                 array_keys($columns),
             ))->all(),
             'metrics' => $metrics, 'options' => $options,

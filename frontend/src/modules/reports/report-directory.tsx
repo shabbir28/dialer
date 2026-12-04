@@ -117,9 +117,9 @@ function AgentTimes({ orgId, range, editRange, ...heading }: ReportHeading & {
     queryFn: ({ signal }) =>
       readDirectory<{ id: number; name: string }>('/api/v1/organizations/' + orgId + '/agents', signal),
   })
-  const size = 25
+  const [size, setSize] = useState(25)
   const query = useQuery({
-    queryKey: ['agent-time', orgId, range, page, agent, periodTotal],
+    queryKey: ['agent-time', orgId, range, page, size, agent, periodTotal],
     enabled: !single || !!agent,
     queryFn: ({ signal }) =>
       apiRequest<{ rows: TimeRow[]; total: number }>(
@@ -194,7 +194,7 @@ function AgentTimes({ orgId, range, editRange, ...heading }: ReportHeading & {
         title="Agent observations"
         rows={data.rows}
         rowId={(r) => r.agent_id + '-' + r.day}
-        serverPage={{ page, size, total: data.total, change: setPage }}
+        serverPage={{ page, size, total: data.total, change: setPage, resize: (next) => { setSize(next); setPage(1) } }}
         empty="No closed agent intervals in this period"
         columns={[
           ...(!periodTotal ? [{ id: 'day', label: 'Day', value: (r: TimeRow) => r.day ?? '' }] : []),

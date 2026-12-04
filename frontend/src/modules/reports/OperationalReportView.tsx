@@ -116,9 +116,6 @@ export function OperationalReportView({id,orgId,range,editRange,...heading}:{
             {(field.options??data?.options??[]).map(item=><option key={item.value} value={item.value}>{item.label}</option>)}
           </select>
         </label>)}
-      <label className="field report-page-size"><span>Rows per page</span><select aria-label="Rows per page" value={size} onChange={event=>{
-        setSize(Number(event.target.value));setPage(1)
-      }}>{[10,25,50,100].map(value=><option key={value}>{value}</option>)}</select></label>
       {Object.keys(filter).length>0&&<Button onClick={()=>{setFilter({});setSearchTerm('');setPage(1)}}>Clear filters</Button>}
     </form>
     {view.note&&<p className="report-note">{view.note}</p>}
@@ -126,7 +123,7 @@ export function OperationalReportView({id,orgId,range,editRange,...heading}:{
       <ErrorState message={result.error.message} retry={()=>void result.refetch()}/>:data&&
         <DataTable<{values:RowValue[];index:number}> title={heading.name+' results'} rows={data.rows.map((values,index)=>({values,index}))} rowId={row=>row.index}
           className="operational-report-table report-result-table"
-          searchable={false} serverPage={{page,size,total:data.total,change:setPage}} empty="No workspace records in this date range"
+          searchable={false} serverPage={{page,size,total:data.total,change:setPage,resize:next=>{setSize(next);setPage(1)}}} empty="No workspace records in this date range"
           register={{recordName:'record',emptyDescription:'Widen the date range or clear a filter.'}}
           columns={data.columns.map((label,index)=>({id:String(index),label:id==='inbound-sla'?(slaColumnLabels[label]??label):label,
             value:row=>row.values[index]??'',

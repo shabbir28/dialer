@@ -51,6 +51,7 @@ import './styles.css'
 import './operations.css'
 import './command-center.css'
 import './workspace-design.css'
+import './reference-theme.css'
 
 const PermittedModules = lazy(async () => {
   const { modulePages } = await import('./workspace-pages')
@@ -295,7 +296,7 @@ function WorkspaceApp() {
   )
 }
 function ProductLayout(props: Parameters<typeof AdminLayout>[0]) {
-  const path = useLocation().pathname
+  const { pathname: path, search } = useLocation()
   const { session, sessionLoading, sessionError, refreshSession } = useWorkspace()
   if (path === '/sign-in')
     return (
@@ -322,7 +323,7 @@ function ProductLayout(props: Parameters<typeof AdminLayout>[0]) {
       )
     if (!session) return <Navigate to="/sign-in" replace state={{ next: path }} />
     const home =
-      session.role === 'operator' ? (session.permissions.includes('agents.read') ? '/agent' : '/tools') : session.role === 'auditor' ? '/supervisor' : '/admin'
+      session.role === 'operator' ? (session.permissions.includes('agents.read') ? '/agent' : '/tools') : session.role === 'auditor' ? '/supervisor' : '/admin/dashboard'
     if (path === '/') return <Navigate replace to={home} />
     if (path === '/agent')
       return session.permissions.includes('agents.read') ? (
@@ -344,7 +345,10 @@ function ProductLayout(props: Parameters<typeof AdminLayout>[0]) {
       )
     if (session.role !== 'admin')
       return (
-        <Navigate replace to={path === '/admin' || path.startsWith('/admin/') ? home : '/tools' + path} />
+        <Navigate
+          replace
+          to={path === '/admin/api-keys' ? '/tools/api-keys' + search : path === '/admin' || path.startsWith('/admin/') ? home : '/tools' + path}
+        />
       )
   }
   return <AdminLayout {...props} />
@@ -399,7 +403,7 @@ function AdminLayout({
     }
     previousActor.current = session?.id
   }, [session?.id, clearAlerts, dismissToast])
-  const adminPath = location.pathname.replace(/^\/admin(?=\/|$)/, '') || '/'
+  const adminPath = location.pathname.replace(/^\/admin(?=\/|$)/, '').replace(/^\/dashboard$/, '') || '/'
   const page = pages.find((p) => p.path === (adminPath === '/lab' ? '/' : adminPath))
   const href = (p: WorkspacePage) =>
     !session
@@ -408,7 +412,7 @@ function AdminLayout({
         : p.path
       : ['/agent', '/supervisor'].includes(p.path)
         ? p.path
-        : '/admin' + (p.path === '/' ? '' : p.path)
+        : '/admin' + (p.path === '/' ? '/dashboard' : p.path)
   const nav = pages.filter(
     (p) =>
       (p.path !== '/sign-in' || !session) &&
@@ -458,7 +462,7 @@ function AdminLayout({
   function navContent(isMobile = false) {
     return (
       <>
-        <Link to={session ? '/admin' : '/lab'} className="wordmark" aria-label="Custom Dialer overview">
+        <Link to={session ? '/admin/dashboard' : '/lab'} className="wordmark" aria-label="Custom Dialer overview">
           <span className="brand-mark" aria-hidden="true">
             <Headset size={20} />
           </span>
@@ -555,7 +559,7 @@ function AdminLayout({
               </IconButton>
             </span>
             <nav aria-label="Breadcrumb" className="breadcrumbs">
-              <Link to={session ? '/admin' : '/lab'}>Contact center</Link>
+              <Link to={session ? '/admin/dashboard' : '/lab'}>Contact center</Link>
               <ChevronRight />
               {page && sectionOf(page) !== title && sectionOf(page) !== 'Dashboard' && (
                 <>
@@ -613,12 +617,14 @@ function AdminLayout({
         >
           <Routes>
             <Route path="/lab" element={<Overview />} />
+            {/* Old bookmarks of the dashboard keep working. */}
+            <Route path="/admin" element={<Navigate replace to="/admin/dashboard" />} />
             {pages
               .filter((p) => !['/sign-in', '/agent', '/supervisor'].includes(p.path))
               .map((p) => (
                 <Route
                   key={'admin' + p.path}
-                  path={'/admin' + (p.path === '/' ? '' : p.path)}
+                  path={'/admin' + (p.path === '/' ? '/dashboard' : p.path)}
                   element={<Shielded page={p} />}
                 />
               ))}
@@ -761,8 +767,10 @@ function AdminLayout({
     </div>
   )
 }
+const apiReference = <Suspense fallback={<Skeleton label="Loading API reference"/>}><ApiReference/></Suspense>
 const router = createBrowserRouter([
-  { path: '/api-reference', element: <Suspense fallback={<Skeleton label="Loading API reference"/>}><ApiReference/></Suspense> },
+  { path: '/api-reference', element: apiReference },
+  { path: '/admin/api-reference', element: apiReference },
   { path: '*', element: <WorkspaceApp /> },
 ])
 export default function App() {

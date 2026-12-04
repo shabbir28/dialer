@@ -15,7 +15,7 @@ function cleanupSyntheticDomains(int $organizationId): void
     DB::table('integration_deliveries')->whereIn('subscription_id',$subscriptions)->delete();
     $lists=DB::table('lead_lists')->where('organization_id',$organizationId)->pluck('id');
     DB::table('lead_import_reviews')->whereIn('list_id',$lists)->delete();
-    foreach (['configuration_records','contact_suppressions','inbound_flows','inbound_destinations','lead_records','lead_lists','integration_subscriptions','integration_mappings','personal_access_tokens','billing_reconciliations','billing_rates'] as $table) {
+    foreach (['softphone_calls','configuration_records','contact_suppressions','inbound_flows','inbound_destinations','lead_records','lead_lists','integration_subscriptions','integration_mappings','personal_access_tokens','billing_reconciliations','billing_rates'] as $table) {
         DB::table($table)->where('organization_id',$organizationId)->delete();
     }
     foreach (['carrier_assets'=>'carrier_configuration_versions','campaigns'=>'campaign_configuration_versions'] as $table=>$versions) {

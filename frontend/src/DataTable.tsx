@@ -1,7 +1,8 @@
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Columns3, Ellipsis, Search } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, Columns3, Ellipsis, Search } from 'lucide-react'
 import { Button, EmptyState, IconButton, Modal, Select, Tabs } from './ui'
 import { pageRows, projectRows, type Direction } from './table-data'
+import { Pagination } from './Pagination'
 
 export interface Column<T> {
   id: string
@@ -65,7 +66,7 @@ export function DataTable<T>({
   actionLabel?: (row: T) => string
   batchAction?: { label: string; run: (rows: T[]) => void }
   pageSize?: number
-  serverPage?: { page: number; size: number; total: number; change: (page: number) => void }
+  serverPage?: { page: number; size: number; total: number; change: (page: number) => void; resize?: (size: number) => void; busy?: boolean }
   initialSort?: { id: string; direction: Direction }
   empty?: string
   searchPlaceholder?: string
@@ -79,6 +80,7 @@ export function DataTable<T>({
   const [filterValue, setFilterValue] = useState('')
   const [sort, setSort] = useState(initialSort)
   const [requested, setPage] = useState(1)
+  const [chosenSize, setChosenSize] = useState(pageSize)
   const [hidden, setHidden] = useState<Set<string>>(() => new Set())
   const [selected, setSelected] = useState<Set<string | number>>(() => new Set())
   const [settings, setSettings] = useState(false)
@@ -101,13 +103,17 @@ export function DataTable<T>({
         page: serverPage.page,
         last: Math.max(1, Math.ceil(serverPage.total / serverPage.size)),
       }
-    : pageRows(matches, requested, pageSize)
+    : pageRows(matches, requested, chosenSize)
   const total = serverPage?.total ?? matches.length
   const count = register ? total : serverPage?.total ?? rows.length
   const recordName = register?.recordName ?? 'record'
   const selectable = !register || register.selectRows
-  const size = serverPage?.size ?? pageSize
+  const size = serverPage?.size ?? chosenSize
   const changePage = serverPage?.change ?? setPage
+  const changeSize = serverPage ? serverPage.resize : (next: number) => {
+    setChosenSize(next)
+    setPage(1)
+  }
   const current = matches.filter((r) => selected.has(rowId(r)))
   const filtering = Boolean(search || filterValue)
   const emptyState = <EmptyState title={filtering ? 'No matching records' : empty}>
@@ -294,31 +300,17 @@ export function DataTable<T>({
           </table>
         </div>
       )}
-      {(total > 0 || slice.page > 1) && (
-        <footer className="table-footer">
-          <span>
-            {serverPage && search.trim()
-              ? `${matches.length} matches on page ${slice.page}`
-              : `${Math.min(total, (slice.page - 1) * size + 1)}–${Math.min(slice.page * size, total)} of ${total}`}
-          </span>
-          <div>
-            <IconButton
-              label="Previous page"
-              disabled={slice.page <= 1}
-              onClick={() => changePage(slice.page - 1)}
-            >
-              <ChevronLeft />
-            </IconButton>
-            <IconButton
-              label="Next page"
-              disabled={slice.page >= slice.last}
-              onClick={() => changePage(slice.page + 1)}
-            >
-              <ChevronRight />
-            </IconButton>
-          </div>
-        </footer>
-      )}
+      <Pagination
+        page={slice.page}
+        size={size}
+        baseSize={serverPage ? undefined : pageSize}
+        total={total}
+        records={`${recordName}${total === 1 ? '' : 's'}`}
+        summary={serverPage && search.trim() ? `${matches.length} matches on page ${slice.page}` : undefined}
+        onPage={changePage}
+        onSize={changeSize}
+        busy={serverPage?.busy}
+      />
     </section>
   )
 }

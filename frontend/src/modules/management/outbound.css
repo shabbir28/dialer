@@ -13,7 +13,6 @@
 .outbound-register .outbound-table th{background:var(--subtle);border-top:0}
 .outbound-register .outbound-table :is(th,td)[data-column="numbers"]{text-align:right;white-space:nowrap}
 .outbound-register .outbound-table th[data-column="numbers"] button{justify-content:flex-end;margin-left:auto}
-.outbound-register .outbound-table .table-footer{min-height:32px;border-top:0}
 .outbound-state-button{min-height:32px;padding:2px 3px;border:0;background:transparent}
 .register-empty{display:grid;justify-items:center;align-content:center;gap:12px;min-height:154px;padding:18px;text-align:center}
 .outbound-table .register-empty .state-box{display:grid;border:0;justify-items:center;gap:7px;padding:0;max-width:42ch}
@@ -54,8 +53,6 @@
 .settings-defaults dl div{display:flex;justify-content:space-between;gap:10px;padding:3px 0;font-size:12px}
 .settings-defaults dt{color:var(--muted)}
 .settings-defaults dd{margin:0;max-width:50%;text-align:right;overflow-wrap:anywhere}
-.softphone-keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-width:300px}
-.softphone-keys .btn{justify-content:center;font-variant-numeric:tabular-nums}
 @media(max-width:940px){.settings-rule{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media(max-width:480px){
   .settings-rule{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}

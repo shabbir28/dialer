@@ -3,7 +3,7 @@ import test from 'node:test'
 import { randomUUID } from 'node:crypto'
 import { csrfHeader, apiRequest, ApiError } from '../src/workspace-api.ts'
 import { fixtureDates, summarizeCalls } from '../src/operations-fixture.ts'
-import { pageRows, projectRows } from '../src/table-data.ts'
+import { pageNumbers, pageRows, projectRows } from '../src/table-data.ts'
 
 test('chart, answered rate, campaign and roster metrics reconcile to their selected fixture day', () => {
   const first = summarizeCalls(fixtureDates[0])
@@ -22,6 +22,13 @@ test('chart, answered rate, campaign and roster metrics reconcile to their selec
     assert.equal(stats.agents, new Set(stats.rows.map((r) => r.agent)).size)
   }
   assert.notEqual(first.rows.length, summarizeCalls(fixtureDates[1]).rows.length)
+})
+test('page buttons keep the ends and current page visible', () => {
+  assert.deepEqual(pageNumbers(1, 1), [1])
+  assert.deepEqual(pageNumbers(3, 7), [1, 2, 3, 4, 5, 6, 7])
+  assert.deepEqual(pageNumbers(1, 20), [1, 2, 3, 4, 5, null, 20])
+  assert.deepEqual(pageNumbers(10, 20), [1, null, 9, 10, 11, null, 20])
+  assert.deepEqual(pageNumbers(20, 20), [1, null, 16, 17, 18, 19, 20])
 })
 test('browser table search, natural ordering and page-clamping retain valid pages', () => {
   const source = [{ value: 'Agent 10' }, { value: 'Queue' }, { value: 'Agent 2' }]
