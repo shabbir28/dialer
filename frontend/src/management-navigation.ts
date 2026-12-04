@@ -1,0 +1,63 @@
+/** The administration sidebar follows the visible Pulse menu. Paths stay local. */
+export const managementMenu = [
+  { name: 'Dashboard', links: [['/', 'Dashboard']] },
+  { name: 'Reports', links: [['/reports', 'Reports']] },
+  { name: 'Campaigns', links: [['/campaigns', 'Campaigns']] },
+  {
+    name: 'Lists & DNC',
+    links: [
+      ['/leads', 'Lead Lists'],
+      ['/dnc', 'Do Not Call'],
+      ['/blacklist', 'Blacklist'],
+    ],
+  },
+  { name: 'Search Lead', links: [['/search-lead', 'Search Lead']] },
+  { name: 'Lead Vendors', links: [['/lead-vendors', 'Lead Vendors']] },
+  {
+    name: 'Outbound',
+    links: [
+      ['/caller-id-sources', 'Caller ID Sources'],
+      ['/transfer-destinations', 'Transfer Destinations'],
+      ['/remote-agents', 'Remote Agents'],
+      ['/carriers', 'SIP Trunks'],
+      ['/phones', 'Extensions'],
+    ],
+  },
+  {
+    name: 'Inbound',
+    links: [
+      ['/numbers', 'Numbers'],
+      ['/ivr', 'IVR'],
+      ['/queues', 'Queues'],
+      ['/conferences', 'Conferences'],
+      ['/voicemail', 'Voicemail'],
+    ],
+  },
+  {
+    name: 'Access',
+    links: [
+      ['/identity/users', 'Users'],
+      ['/roles', 'Roles'],
+      ['/api-keys', 'API Keys'],
+      ['/user-groups', 'User Groups'],
+    ],
+  },
+  {
+    name: 'Settings',
+    links: [
+      ['/dial-patterns', 'Dial Patterns'],
+      ['/audio-library', 'Audio Library'],
+      ['/soundboards', 'Soundboards'],
+      ['/time-conditions', 'Time Conditions'],
+      ['/agent-scripts', 'Scripts'],
+      ['/disposition-codes', 'Dispositions'],
+      ['/pause-codes', 'Pause Codes'],
+      ['/custom-fields', 'Custom Fields'],
+      ['/lead-filters', 'Lead Filters'],
+      ['/softphone', 'Softphone'],
+      ['/global-settings', 'Global Settings'],
+    ],
+  },
+] satisfies { name: string; links: [string, string][] }[]
+
+export const menuLabels = new Map(managementMenu.flatMap((group) => group.links))

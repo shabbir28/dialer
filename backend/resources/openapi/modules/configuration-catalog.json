@@ -1,0 +1,2267 @@
+{
+  "paths": {
+    "/api/v1/organizations/{organization}/configuration/{kind}": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "name": "kind",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "lead-vendors",
+              "caller-id-sources",
+              "transfer-destinations",
+              "remote-agents",
+              "conferences",
+              "voicemail",
+              "dial-patterns",
+              "audio-library",
+              "soundboards",
+              "time-conditions",
+              "agent-scripts",
+              "disposition-codes",
+              "pause-codes",
+              "custom-fields",
+              "lead-filters",
+              "blacklist",
+              "global-defaults",
+              "sip-profiles",
+              "load-balancing",
+              "dialplan-entries",
+              "cid-apis",
+              "extension-profiles"
+            ]
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Local configuration"
+        ],
+        "summary": "list Configuration Records",
+        "operationId": "listConfigurationRecords",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/LocalConfigurationRecord"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Local configuration"
+        ],
+        "summary": "create Configuration Record",
+        "operationId": "createConfigurationRecord",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LocalConfigurationRecord"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "fields": {
+                    "$ref": "#/components/schemas/LocalConfigurationFields"
+                  },
+                  "audio": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 349528,
+                    "contentEncoding": "base64",
+                    "description": "For audio-library creates only. The local PCM WAV (.wav) and record are stored atomically."
+                  },
+                  "access": {
+                    "$ref": "#/components/schemas/ConferenceAccessInput"
+                  }
+                },
+                "required": [
+                  "name",
+                  "fields"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/configuration/{kind}/{record}": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "name": "kind",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "lead-vendors",
+              "caller-id-sources",
+              "transfer-destinations",
+              "remote-agents",
+              "conferences",
+              "voicemail",
+              "dial-patterns",
+              "audio-library",
+              "soundboards",
+              "time-conditions",
+              "agent-scripts",
+              "disposition-codes",
+              "pause-codes",
+              "custom-fields",
+              "lead-filters",
+              "blacklist",
+              "global-defaults",
+              "sip-profiles",
+              "load-balancing",
+              "dialplan-entries",
+              "cid-apis",
+              "extension-profiles"
+            ]
+          }
+        },
+        {
+          "name": "record",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "patch": {
+        "tags": [
+          "Local configuration"
+        ],
+        "summary": "update Configuration Record",
+        "operationId": "updateConfigurationRecord",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LocalConfigurationRecord"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "fields": {
+                    "$ref": "#/components/schemas/LocalConfigurationFields"
+                  },
+                  "access": {
+                    "$ref": "#/components/schemas/ConferenceAccessInput"
+                  },
+                  "expected_version": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "name",
+                  "fields",
+                  "expected_version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Local configuration"
+        ],
+        "summary": "archive Configuration Record",
+        "operationId": "archiveConfigurationRecord",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LocalConfigurationRecord"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expected_version": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "expected_version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ConferenceAccessInput": {
+        "description": "For conferences only. Omit a PIN to keep its current value. Set its clear flag to remove it. Guest and host PINs must differ.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "guest_pin": {"type": "string", "pattern": "^[0-9]{4,12}$", "writeOnly": true},
+          "host_pin": {"type": "string", "pattern": "^[0-9]{4,12}$", "writeOnly": true},
+          "clear_guest_pin": {"type": "boolean"},
+          "clear_host_pin": {"type": "boolean"}
+        }
+      },
+      "ConferenceAccessStatus": {
+        "type": "object",
+        "readOnly": true,
+        "additionalProperties": false,
+        "required": ["guest_pin_set", "host_pin_set"],
+        "properties": {
+          "guest_pin_set": {"type": "boolean"},
+          "host_pin_set": {"type": "boolean"}
+        }
+      },
+      "LocalConfigurationFields": {
+        "anyOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "cost"
+            ],
+            "properties": {
+              "contact": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "cost": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "email": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "format": "email"
+              },
+              "phone": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32,
+                "pattern": "^[+0-9 ()-]{3,32}$"
+              },
+              "website": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "pattern": "^https?://[^\\s]+$"
+              },
+              "status": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "active",
+                  "inactive"
+                ]
+              },
+              "notes": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "pool",
+              "daily_limit"
+            ],
+            "properties": {
+              "pool": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+              },
+              "daily_limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "prefix": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 20
+              },
+              "status": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Active",
+                  "Inactive"
+                ]
+              },
+              "strategy": {
+                "type": "string",
+                "enum": [
+                  "Random",
+                  "By state",
+                  "By area code",
+                  "CID API"
+                ]
+              },
+              "cid_api_id": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              "numbers_csv": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32768
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "target",
+              "priority",
+              "codec"
+            ],
+            "properties": {
+              "target": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+              },
+              "priority": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 999
+              },
+              "codec": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "ulaw",
+                  "alaw",
+                  "opus"
+                ]
+              },
+              "active": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Yes",
+                  "No"
+                ]
+              },
+              "caller_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Campaign default",
+                  "Fixed number"
+                ]
+              },
+              "fixed_number": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              },
+              "trunk_code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 48
+              },
+              "transport": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "UDP",
+                  "TCP",
+                  "TLS"
+                ]
+              },
+              "tech_prefix": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 24
+              },
+              "sip_headers": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024,
+                "pattern": "^X-[A-Za-z0-9][A-Za-z0-9-]{0,39}: [A-Za-z0-9][A-Za-z0-9 .,/_-]{0,79}(?:\\nX-[A-Za-z0-9][A-Za-z0-9-]{0,39}: [A-Za-z0-9][A-Za-z0-9 .,/_-]{0,79}){0,7}$"
+              },
+              "trunk_host": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 253,
+                "pattern": "^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:[.][A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$"
+              },
+              "trunk_port": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              "trunk_auth": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "IP allowlist",
+                  "Digest registration"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "lines"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "endpoint"
+                ]
+              },
+              {
+                "required": [
+                  "answer_target"
+                ]
+              }
+            ],
+            "properties": {
+              "endpoint": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+              },
+              "lines": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "campaign_id": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              "active": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Yes",
+                  "No"
+                ]
+              },
+              "max_rejections": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "max_call_seconds": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 86400
+              },
+              "answer_target": {
+                "type": "string",
+                "pattern": "^(extension|number|transfer):[1-9][0-9]{0,9}$",
+                "description": "Select a visible extension, approved inbound number, or transfer destination in this organization. Laravel records its reference for simulation."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "extension": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+              },
+              "seats": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 250
+              },
+              "open": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Yes",
+                  "No"
+                ]
+              },
+              "announce": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Yes",
+                  "No"
+                ]
+              },
+              "record": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Yes",
+                  "No"
+                ]
+              },
+              "alone_music": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "extension",
+              "transcript",
+              "state"
+            ],
+            "properties": {
+              "extension": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+              },
+              "transcript": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1500
+              },
+              "state": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Unheard",
+                  "Heard"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "pattern",
+              "priority",
+              "context"
+            ],
+            "properties": {
+              "pattern": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "priority": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 999
+              },
+              "context": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Outbound",
+                  "Internal",
+                  "Feature"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Active",
+                  "Inactive",
+                  "Disabled"
+                ]
+              },
+              "action": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Route",
+                  "Reject",
+                  "Out a trunk",
+                  "To an extension",
+                  "To a transfer destination",
+                  "Voicemail check",
+                  "Set call forward",
+                  "Cancel call forward"
+                ]
+              },
+              "trunk_code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 48
+              },
+              "strip": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 32
+              },
+              "prepend": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              },
+              "toll_allow": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "extension": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 48
+              },
+              "transfer": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "purpose"
+            ],
+            "properties": {
+              "asset_ref": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+              },
+              "purpose": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Greeting",
+                  "Hold music",
+                  "Prompt",
+                  "Soundboard",
+                  "General",
+                  "Music on Hold",
+                  "IVR Prompt",
+                  "Post-call Survey",
+                  "Safe-harbor (TCPA)",
+                  "Voicemail Drop",
+                  "AMD Voicemail",
+                  "Announcement"
+                ]
+              },
+              "notes": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "description",
+              "columns"
+            ],
+            "properties": {
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1500
+              },
+              "columns": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8
+              },
+              "layout": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Auto",
+                  "Fixed"
+                ]
+              },
+              "campaign_ids": {
+                "type": "array",
+                "maxItems": 30,
+                "items": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "zone"
+            ],
+            "properties": {
+              "days": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Weekdays",
+                  "Weekends",
+                  "Every day"
+                ]
+              },
+              "opens": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+              },
+              "closes": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+              },
+              "zone": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "open_destination": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "closed_destination": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "open_type": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "None",
+                  "Extension",
+                  "IVR",
+                  "Queue",
+                  "Voicemail",
+                  "External number",
+                  "Another time condition"
+                ]
+              },
+              "closed_type": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "None",
+                  "Extension",
+                  "IVR",
+                  "Queue",
+                  "Voicemail",
+                  "External number",
+                  "Another time condition"
+                ]
+              },
+              "schedule": {
+                "type": "array",
+                "maxItems": 24,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 50,
+                      "enum": [
+                        "Weekly",
+                        "Holiday",
+                        "Custom"
+                      ]
+                    },
+                    "days": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 7,
+                      "items": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 7
+                      }
+                    },
+                    "date": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 160,
+                      "format": "date"
+                    },
+                    "opens": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 160,
+                      "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+                    },
+                    "closes": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 160,
+                      "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+                    }
+                  }
+                }
+              }
+            },
+            "anyOf": [
+              {
+                "required": [
+                  "schedule"
+                ]
+              },
+              {
+                "required": [
+                  "days",
+                  "opens",
+                  "closes"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "wording"
+            ],
+            "properties": {
+              "wording": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1500
+              },
+              "offered": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Yes",
+                  "No"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "category",
+              "position"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+              },
+              "category": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Contact",
+                  "No contact",
+                  "Sale",
+                  "Do not call",
+                  "Callback",
+                  "System",
+                  "Blacklist",
+                  "Other"
+                ]
+              },
+              "position": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 999
+              },
+              "shortcut": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1
+              },
+              "campaign_id": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              "finished": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Yes",
+                  "No"
+                ]
+              },
+              "sale": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Yes",
+                  "No"
+                ]
+              },
+              "answered": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Yes",
+                  "No"
+                ]
+              },
+              "contact": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Yes",
+                  "No"
+                ]
+              },
+              "machine": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Yes",
+                  "No"
+                ]
+              },
+              "declined": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Yes",
+                  "No"
+                ]
+              },
+              "unworkable": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Yes",
+                  "No"
+                ]
+              },
+              "callback": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Yes",
+                  "No"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "position"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+              },
+              "position": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 999
+              },
+              "campaign_id": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              "billable": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Yes",
+                  "No"
+                ]
+              },
+              "time_limit": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 86400
+              },
+              "approval": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Yes",
+                  "No"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "key",
+              "type",
+              "position"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+              },
+              "type": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Text",
+                  "Number",
+                  "Date",
+                  "Choice",
+                  "Long text",
+                  "Yes / no",
+                  "Email address",
+                  "Phone number",
+                  "Web address"
+                ]
+              },
+              "position": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 999
+              },
+              "default_value": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "required": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Yes",
+                  "No"
+                ]
+              },
+              "read_only": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Yes",
+                  "No"
+                ]
+              },
+              "choices": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "field": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+              },
+              "operator": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Equals",
+                  "Contains",
+                  "Starts with"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "campaign_id": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "active": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Yes",
+                  "No"
+                ]
+              },
+              "rules": {
+                "type": "array",
+                "maxItems": 12,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "field",
+                    "operator",
+                    "values"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+                    },
+                    "operator": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 50,
+                      "enum": [
+                        "is any of",
+                        "is none of",
+                        "is exactly",
+                        "is anything but",
+                        "contains any of",
+                        "contains none of",
+                        "starts with"
+                      ]
+                    },
+                    "values": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 20,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      }
+                    }
+                  }
+                }
+              },
+              "campaign_ids": {
+                "type": "array",
+                "maxItems": 30,
+                "items": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                }
+              }
+            },
+            "anyOf": [
+              {
+                "required": [
+                  "rules"
+                ],
+                "properties": {
+                  "rules": {
+                    "type": "array",
+                    "minItems": 1
+                  }
+                }
+              },
+              {
+                "required": [
+                  "field",
+                  "operator",
+                  "value"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "subject_ref",
+              "reason"
+            ],
+            "properties": {
+              "subject_ref": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "pattern": "^sub_[a-z0-9][a-z0-9_-]{0,74}$"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "outbound_timeout",
+              "transfer_timeout",
+              "remote_timeout",
+              "dial_ceiling",
+              "tone_method",
+              "recording_length"
+            ],
+            "properties": {
+              "outbound_timeout": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 86400
+              },
+              "transfer_timeout": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 86400
+              },
+              "remote_timeout": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 86400
+              },
+              "dial_ceiling": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "tone_method": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "RFC 2833",
+                  "In-band",
+                  "SIP INFO"
+                ]
+              },
+              "recording_length": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 86400
+              },
+              "hold_music": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "cross_node_agent": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Yes",
+                  "No"
+                ]
+              },
+              "join_conference": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Yes",
+                  "No"
+                ]
+              },
+              "dial_multiplier": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000
+              },
+              "outbound_tone": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "RFC 2833",
+                  "In-band",
+                  "SIP INFO"
+                ]
+              },
+              "transfer_tone": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "RFC 2833",
+                  "In-band",
+                  "SIP INFO"
+                ]
+              },
+              "remote_tone": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "RFC 2833",
+                  "In-band",
+                  "SIP INFO"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "asset_code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 48,
+                "pattern": "^[A-Z0-9][A-Z0-9_-]{0,47}$"
+              },
+              "group_id": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              "driver": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "PJSIP",
+                  "chan_sip"
+                ]
+              },
+              "peer": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Asterisk PJSIP",
+                  "Asterisk chan_sip",
+                  "FreeSWITCH Sofia",
+                  "Go SIP engine",
+                  "Other SIP peer"
+                ]
+              },
+              "host": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 253,
+                "pattern": "^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:[.][A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$"
+              },
+              "port": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              "transport": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "UDP",
+                  "TCP",
+                  "TLS"
+                ]
+              },
+              "auth": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "IP allowlist",
+                  "Digest registration"
+                ]
+              },
+              "codec": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "PCMU",
+                  "PCMA",
+                  "G722",
+                  "Opus"
+                ]
+              },
+              "dtmf": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "RFC4733",
+                  "SIP INFO",
+                  "In-band"
+                ]
+              },
+              "media": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "RTP",
+                  "SRTP-SDES"
+                ]
+              },
+              "three_way": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "disabled",
+                  "enabled"
+                ]
+              },
+              "channel_limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000
+              },
+              "used_channels": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "status": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "ready",
+                  "draining",
+                  "offline"
+                ]
+              },
+              "tech_prefix": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 24,
+                "pattern": "^[0-9*#]{1,24}$"
+              },
+              "calls_per_second": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "caller_override": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32,
+                "pattern": "^[+0-9*#]{1,32}$"
+              },
+              "routing_prefix": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 24,
+                "pattern": "^[0-9*#]{1,24}$"
+              },
+              "rate_micros": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "currency": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "USD",
+                  "EUR",
+                  "GBP",
+                  "PKR",
+                  "CAD",
+                  "AUD"
+                ]
+              },
+              "initial_seconds": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 3600
+              },
+              "increment_seconds": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 3600
+              },
+              "rounding": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Up",
+                  "Nearest",
+                  "Down"
+                ]
+              },
+              "decimal_places": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 6
+              },
+              "sip_headers": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024,
+                "pattern": "^X-[A-Za-z0-9][A-Za-z0-9-]{0,39}: [A-Za-z0-9][A-Za-z0-9 .,/_-]{0,79}(?:\\nX-[A-Za-z0-9][A-Za-z0-9-]{0,39}: [A-Za-z0-9][A-Za-z0-9 .,/_-]{0,79}){0,7}$"
+              },
+              "auth_realm": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[a-zA-Z0-9._-]{1,80}$"
+              },
+              "from_domain": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 253,
+                "pattern": "^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:[.][A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$"
+              },
+              "anonymous": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Yes",
+                  "No"
+                ]
+              },
+              "routing_conditions": {
+                "type": "array",
+                "minItems": 0,
+                "maxItems": 12,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "field",
+                    "operator",
+                    "values"
+                  ],
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 24,
+                      "enum": [
+                        "state",
+                        "area_code",
+                        "line_type"
+                      ]
+                    },
+                    "operator": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 24,
+                      "enum": [
+                        "is any of",
+                        "is none of",
+                        "equals",
+                        "does not equal",
+                        "contains",
+                        "does not contain"
+                      ]
+                    },
+                    "values": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 20,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 3,
+                        "pattern": "^[A-Za-z0-9]{1,3}$"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "asset_code",
+              "group_id",
+              "driver",
+              "peer",
+              "host",
+              "port",
+              "transport",
+              "auth",
+              "codec",
+              "dtmf",
+              "media",
+              "three_way",
+              "channel_limit",
+              "status"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "asset_code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 48,
+                "pattern": "^[A-Z0-9][A-Z0-9_-]{0,47}$"
+              },
+              "group_id": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              "major": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "22",
+                  "20"
+                ]
+              },
+              "driver": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "PJSIP",
+                  "chan_sip"
+                ]
+              },
+              "host": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 253,
+                "pattern": "^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:[.][A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$"
+              },
+              "port": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              "channel_limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000
+              },
+              "used_channels": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "reserve": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "status": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "ready",
+                  "draining",
+                  "offline"
+                ]
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "asset_code",
+              "group_id",
+              "major",
+              "driver",
+              "host",
+              "port",
+              "channel_limit",
+              "reserve",
+              "status"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "context": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 48,
+                "pattern": "^[a-z][a-z0-9_-]{0,47}$"
+              },
+              "pattern": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 26,
+                "pattern": "^_?[0-9XZN]{1,24}[.]?$"
+              },
+              "priority": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 999
+              },
+              "group_id": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              "bridge": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "two-party",
+                  "three-way"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "enabled",
+                  "disabled"
+                ]
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "context",
+              "pattern",
+              "priority",
+              "group_id",
+              "bridge",
+              "status"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "status",
+              "endpoint_url",
+              "method",
+              "number_path",
+              "timeout"
+            ],
+            "properties": {
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "prefix": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 20
+              },
+              "status": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Active",
+                  "Inactive"
+                ]
+              },
+              "endpoint_url": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240,
+                "pattern": "^https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:/[A-Za-z0-9._/-]*)?$"
+              },
+              "method": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "GET",
+                  "POST"
+                ]
+              },
+              "number_path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^[A-Za-z0-9_]+(?:[.][A-Za-z0-9_]+)*$"
+              },
+              "name_path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^[A-Za-z0-9_]+(?:[.][A-Za-z0-9_]+)*$"
+              },
+              "timeout": {
+                "type": "integer",
+                "minimum": 100,
+                "maximum": 30000
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "asset_code",
+              "status"
+            ],
+            "properties": {
+              "asset_code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 48,
+                "pattern": "^[A-Z0-9][A-Z0-9_-]{0,47}$"
+              },
+              "number": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16,
+                "pattern": "^[0-9]{1,16}$"
+              },
+              "caller_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32,
+                "pattern": "^[+0-9*#]{1,32}$"
+              },
+              "override": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Yes",
+                  "No"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Active",
+                  "Inactive"
+                ]
+              },
+              "toll_allow": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "softphone": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Yes",
+                  "No"
+                ]
+              },
+              "forward_always": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32,
+                "pattern": "^[+0-9*#]{1,32}$"
+              },
+              "forward_busy": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32,
+                "pattern": "^[+0-9*#]{1,32}$"
+              },
+              "forward_timeout": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32,
+                "pattern": "^[+0-9*#]{1,32}$"
+              },
+              "ring_seconds": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 600
+              },
+              "voicemail": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "enum": [
+                  "Yes",
+                  "No"
+                ]
+              },
+              "assigned_user_id": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              "voicemail_email": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "format": "email"
+              },
+              "language": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 24,
+                "pattern": "^[a-zA-Z0-9_-]{2,24}$"
+              }
+            }
+          }
+        ]
+      },
+      "LocalConfigurationRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "fields": {
+            "$ref": "#/components/schemas/LocalConfigurationFields"
+          },
+          "access": {
+            "$ref": "#/components/schemas/ConferenceAccessStatus"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "added_by": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "fields",
+          "version"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

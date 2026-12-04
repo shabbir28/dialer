@@ -1,0 +1,223 @@
+import { useState } from 'react'
+import { ChartColumn } from 'lucide-react'
+import { ReportDirectory } from './report-directory'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { z } from 'zod'
+import { ActionForm, Register } from '../RegisterTools'
+import { DataTable } from '../../DataTable'
+import { apiRequest } from '../../workspace-api'
+import { useWorkspace } from '../../workspace-context'
+import { DailyVolume, Button, PageHeader, Tabs, ErrorState, Skeleton } from '../../ui'
+import type { WorkspacePage } from '../../workspace-types'
+
+interface Day {
+  day: string
+  calls: number
+  completed: number
+  incomplete: number
+  completion_percent: number | null
+  dispositions: number
+  evaluations: number
+}
+interface Window {
+  from: string
+  to: string
+  timezone: string
+}
+interface ExportRow extends Window {
+  id: number
+  state: string
+  expires_at: string
+}
+const initial = (): Window => {
+  const end = new Date(),
+    start = new Date(end)
+  start.setUTCDate(start.getUTCDate() - 6)
+  return { from: start.toISOString().slice(0, 10), to: end.toISOString().slice(0, 10), timezone: 'UTC' }
+}
+function Reports() {
+  const { orgId, organizations, session, notify } = useWorkspace()
+  const cache = useQueryClient()
+  const base = '/api/v1/organizations/' + orgId + '/reports/'
+  const [range, setRange] = useState(initial),
+    [edit, setEdit] = useState(false),
+    [exporting, setExporting] = useState(false),
+    [tab, setTab] = useState('catalog'),
+    [failure, setFailure] = useState('')
+  const manage =
+    session?.permissions.includes('reports.manage') &&
+    ['owner', 'manager'].includes(organizations.find((o) => o.id === orgId)?.role ?? '')
+  const daily = useQuery({
+    queryKey: ['daily-aggregate', orgId, range],
+    enabled: tab === 'daily',
+    queryFn: ({ signal }) =>
+      apiRequest<{ rows: Day[]; total: number }>(base + 'daily', {
+        signal,
+        method: 'POST',
+        body: JSON.stringify({ ...range, per_page: 31 }),
+      }),
+  })
+  async function requestExport() {
+    setExporting(true)
+    setFailure('')
+    try {
+      await apiRequest(base + 'exports', { method: 'POST', body: JSON.stringify(range) })
+      await cache.invalidateQueries({ queryKey: ['register', base + 'exports'] })
+      setTab('exports')
+      notify('Export requested')
+    } catch (e) {
+      setFailure(e instanceof Error ? e.message : 'Could not request export')
+    } finally {
+      setExporting(false)
+    }
+  }
+  async function download(id: number) {
+    try {
+      const { data } = await apiRequest<{ csv: string; filename: string }>(
+        base + 'exports/' + id + '/download',
+        { method: 'POST', body: '{}' },
+      )
+      const url = URL.createObjectURL(new Blob([data.csv], { type: 'text/csv;charset=utf-8' }))
+      const a = document.createElement('a')
+      a.href = url
+      a.download = data.filename
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      notify('Export downloaded')
+    } catch (e) {
+      setFailure(e instanceof Error ? e.message : 'Download unavailable')
+    }
+  }
+  const directoryHeader = (
+    <>
+      <PageHeader
+        title={tab === 'daily' ? 'Daily report' : tab === 'exports' ? 'My exports' : 'Reports'}
+        description={
+          tab === 'daily'
+              ? 'Daily call totals and quality reviews for the selected period.'
+              : undefined
+        }
+      >
+        {tab === 'daily' && <Button onClick={() => setEdit(true)}>Date range</Button>}
+        {manage && tab === 'daily' && (
+          <Button variant="primary" onClick={() => void requestExport()} disabled={exporting || !daily.data}>
+            Export CSV
+          </Button>
+        )}
+      </PageHeader>
+      <Tabs
+        label="Report views"
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { id: 'catalog', label: 'Report directory' },
+          { id: 'daily', label: 'Daily report' },
+          { id: 'exports', label: 'My exports' },
+        ]}
+      />
+    </>
+  )
+  return (
+    <div className="report-directory">
+      {tab !== 'catalog' && directoryHeader}
+      {tab !== 'catalog' && failure && <ErrorState message={failure} />}
+      {tab === 'catalog' ? (
+        <ReportDirectory range={range} editRange={() => setEdit(true)} directoryHeader={directoryHeader} />
+      ) : tab === 'exports' ? (
+        <>
+          <Button onClick={() => void cache.invalidateQueries({ queryKey: ['register', base + 'exports'] })}>
+            Refresh exports
+          </Button>
+          <Register<ExportRow>
+            title="My aggregate exports"
+            url={base + 'exports'}
+            empty="No exports requested"
+            columns={[
+              { id: 'range', label: 'Period', value: (r) => r.from + ' — ' + r.to },
+              { id: 'timezone', label: 'Timezone', value: (r) => r.timezone },
+              { id: 'state', label: 'Status', value: (r) => r.state },
+              { id: 'expiry', label: 'Expires', value: (r) => new Date(r.expires_at).toLocaleString() },
+            ]}
+            actions={
+              manage
+                ? (r) => r.state === 'ready' && <Button onClick={() => void download(r.id)}>Download</Button>
+                : undefined
+            }
+          />
+        </>
+      ) : daily.isPending ? (
+        <Skeleton />
+      ) : daily.isError ? (
+        <ErrorState message={daily.error.message} retry={() => void daily.refetch()} />
+      ) : (
+        <>
+          <section className="panel p-3">
+            <h2>Observed calls by day</h2>
+            <p>
+              {range.from} – {range.to} · {range.timezone}
+            </p>
+            {daily.data.data.rows.some((d) => d.calls > 0) ? (
+              <DailyVolume
+                days={daily.data.data.rows.map((day) => ({ day: day.day, count: day.calls }))}
+                caption={'Calls per day · ' + range.timezone}
+              />
+            ) : (
+              <p>No call observations in this period</p>
+            )}
+          </section>
+          <DataTable
+            title="Daily totals"
+            rows={daily.data.data.rows}
+            rowId={(r) => r.day}
+            columns={[
+              { id: 'day', label: 'Day', value: (r) => r.day },
+              { id: 'calls', label: 'Observed calls', value: (r) => r.calls },
+              { id: 'complete', label: 'Completed', value: (r) => r.completed },
+              {
+                id: 'rate',
+                label: 'Completion rate',
+                value: (r) => (r.completion_percent === null ? '—' : r.completion_percent + '%'),
+              },
+              { id: 'outcomes', label: 'Outcomes', value: (r) => r.dispositions },
+              { id: 'reviews', label: 'QA revisions', value: (r) => r.evaluations },
+            ]}
+          />
+        </>
+      )}
+      {edit && (
+        <ActionForm
+          title="Report period"
+          submitLabel="Apply"
+          fields={[
+            { name: 'from', label: 'Start date', type: 'date', initial: range.from },
+            { name: 'to', label: 'End date', type: 'date', initial: range.to },
+            { name: 'timezone', label: 'Reporting timezone', initial: range.timezone },
+          ]}
+          schema={z
+            .object({ from: z.string().min(1), to: z.string().min(1), timezone: z.string().min(1) })
+            .refine((v) => v.from <= v.to && Date.parse(v.to) - Date.parse(v.from) < 31 * 86400000, {
+              message: 'Select one to 31 days',
+              path: ['to'],
+            })}
+          onClose={() => setEdit(false)}
+          onSave={async (v) => {
+            setRange({ from: v.from!, to: v.to!, timezone: v.timezone! })
+            if (tab === 'exports') setTab('daily')
+          }}
+        />
+      )}
+    </div>
+  )
+}
+export default [
+  {
+    path: '/reports',
+    title: 'Reports and analytics',
+    group: 'Insights',
+    icon: ChartColumn,
+    requiresOrg: true,
+    authenticated: true,
+    permission: 'reports.read',
+    Component: Reports,
+  },
+] satisfies WorkspacePage[]

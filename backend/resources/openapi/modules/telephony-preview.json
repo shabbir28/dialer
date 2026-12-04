@@ -1,0 +1,538 @@
+{
+  "paths": {
+    "/api/v1/organizations/{organization}/telephony/preview": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Routing"
+        ],
+        "summary": "Explain an outbound route preview",
+        "operationId": "previewTelephonyPlan",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "source": {
+                          "const": "simulation"
+                        },
+                        "decision": {
+                          "enum": [
+                            "planned",
+                            "unavailable"
+                          ]
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "entry": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "node": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "trunk": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "peer": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "driver": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "node_channels": {
+                          "type": "integer"
+                        },
+                        "trunk_channels": {
+                          "type": "integer"
+                        },
+                        "free_after": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "destination": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "group_id": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "proxy_dialogs_free": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0
+                        },
+                        "trunk_free_after": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0
+                        },
+                        "campaign_revision": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 1
+                        },
+                        "call_kind": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "manual",
+                            "auto",
+                            "transfer",
+                            null
+                          ]
+                        },
+                        "preferred_trunk": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "selection": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "rotation",
+                            "preferred",
+                            "fallback",
+                            null
+                          ]
+                        },
+                        "trace": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 4,
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "stage",
+                              "outcome",
+                              "reason"
+                            ],
+                            "properties": {
+                              "stage": {
+                                "enum": [
+                                  "campaign",
+                                  "dialplan",
+                                  "voice_node",
+                                  "trunk"
+                                ]
+                              },
+                              "outcome": {
+                                "enum": [
+                                  "passed",
+                                  "blocked"
+                                ]
+                              },
+                              "reason": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "required": [
+                        "source",
+                        "decision",
+                        "reason",
+                        "entry",
+                        "node",
+                        "trunk",
+                        "peer",
+                        "driver",
+                        "node_channels",
+                        "trunk_channels",
+                        "free_after",
+                        "destination",
+                        "group_id",
+                        "proxy_dialogs_free",
+                        "trunk_free_after",
+                        "campaign_revision",
+                        "call_kind",
+                        "preferred_trunk",
+                        "selection",
+                        "trace"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "context": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_-]{0,47}$"
+                  },
+                  "extension": {
+                    "type": "string",
+                    "pattern": "^[0-9]{1,32}$"
+                  },
+                  "sequence": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  },
+                  "opensips_sample": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16384
+                  },
+                  "peer_offer": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "additionalProperties": false,
+                    "properties": {
+                      "transport": {
+                        "type": "string",
+                        "enum": [
+                          "UDP",
+                          "TCP",
+                          "TLS"
+                        ]
+                      },
+                      "codec": {
+                        "type": "string",
+                        "enum": [
+                          "PCMU",
+                          "PCMA",
+                          "G722",
+                          "Opus"
+                        ]
+                      },
+                      "dtmf": {
+                        "type": "string",
+                        "enum": [
+                          "RFC4733",
+                          "SIP INFO",
+                          "In-band"
+                        ]
+                      },
+                      "media": {
+                        "type": "string",
+                        "enum": [
+                          "RTP",
+                          "SRTP-SDES"
+                        ]
+                      }
+                    }
+                  },
+                  "lead": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "additionalProperties": false,
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "pattern": "^[A-Z]{2}$"
+                      },
+                      "area_code": {
+                        "type": "string",
+                        "pattern": "^[0-9]{3}$"
+                      },
+                      "line_type": {
+                        "type": "string",
+                        "enum": [
+                          "W",
+                          "L",
+                          "V"
+                        ]
+                      }
+                    }
+                  },
+                  "campaign_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Organization campaign to rehearse. Requires campaigns.read."
+                  },
+                  "call_kind": {
+                    "type": "string",
+                    "enum": [
+                      "manual",
+                      "auto",
+                      "transfer"
+                    ],
+                    "description": "Trunk role to read from the published campaign revision."
+                  }
+                },
+                "required": [
+                  "context",
+                  "extension",
+                  "sequence"
+                ],
+                "additionalProperties": false,
+                "dependentRequired": {
+                  "campaign_id": [
+                    "call_kind"
+                  ],
+                  "call_kind": [
+                    "campaign_id"
+                  ]
+                }
+              },
+              "example": {
+                "context": "office",
+                "extension": "820",
+                "sequence": 0,
+                "campaign_id": 1,
+                "call_kind": "manual"
+              }
+            }
+          }
+        },
+        "description": "Simulate the configured dialplan, node capacity and trunk selection. When a campaign is supplied, its active published revision selects a preferred trunk by call kind. If that trunk is ineligible, rotation chooses a compatible trunk in the same group. This preview does not originate or reserve a call."
+      }
+    },
+    "/api/v1/organizations/{organization}/carrier-assets/{record}/preview": {
+      "post": {
+        "tags": [
+          "Carriers"
+        ],
+        "summary": "Rehearse routing through a saved SIP trunk",
+        "description": "Checks the saved profile and synthetic inputs without connecting to a SIP peer or initiating a call.",
+        "operationId": "previewSipTrunk",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "record",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "digits"
+                ],
+                "properties": {
+                  "digits": {
+                    "type": "string",
+                    "pattern": "^[0-9*#]{1,32}$"
+                  },
+                  "lead": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "additionalProperties": false,
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "pattern": "^[A-Z]{2}$"
+                      },
+                      "area_code": {
+                        "type": "string",
+                        "pattern": "^[0-9]{3}$"
+                      },
+                      "line_type": {
+                        "type": "string",
+                        "enum": [
+                          "W",
+                          "L",
+                          "V"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "source",
+                        "reason",
+                        "version",
+                        "free_channels",
+                        "planned_digits"
+                      ],
+                      "properties": {
+                        "source": {
+                          "const": "simulation"
+                        },
+                        "reason": {
+                          "enum": [
+                            "archived",
+                            "unconfigured",
+                            "draining",
+                            "disabled",
+                            "routing_filter",
+                            "capacity_unknown",
+                            "no_free_channels",
+                            "eligible"
+                          ]
+                        },
+                        "version": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 1
+                        },
+                        "free_channels": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0
+                        },
+                        "planned_digits": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "pattern": "^[0-9*#]{1,56}$"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    }
+  }
+}

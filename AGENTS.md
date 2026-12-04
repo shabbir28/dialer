@@ -1,0 +1,27 @@
+# Custom Dialer development instructions
+
+Read this file at the start of every task. The canonical backlog in `mdtasks/` contains 20 modules and 63 tickets. Read the relevant module, prerequisites, [architecture](docs/architecture/SYSTEM_ARCHITECTURE.md), [implementation plan](docs/IMPLEMENTATION_PLAN.md) and [status](docs/PROJECT_STATUS.md) before changing code. When the original local extraction is present, keep `dialer-mdtasks/` synchronized with the canonical backlog. The mirror and original ZIP are ignored local reference material.
+
+## Scope and ownership
+
+Build an independent management application for a VICIdial/Asterisk environment. The owner authorized continuous local full-stack development on 3 December 2026. Implement M02–M20 in functional dependency order. Define API contracts before screens. Redis-specific verification, hosted CI and linked PRs remain separate release requirements. Continue independent work while those gates are open. Development uses native Windows, isolated PostgreSQL and Redis, and synthetic telephony data. The deployment target is Ubuntu with Nginx and PHP-FPM.
+
+M01 includes a React console with offline fixture replay and an explicit local Laravel API mode. Use in-memory fixtures matching the canonical OpenAPI responses. Live development reads go through the same-origin Vite proxy to the two loopback foundation probes. Keep fixture replay independent of Laravel, PostgreSQL, Redis and every telephony provider. Run frontend type checking, scenario tests, shared contract checks, the Vite build and live lab checks after changing these contracts. Respect Windows Smart App Control and organization signing policies on this host.
+
+* Use PHP, Laravel, Eloquent, Laravel Sanctum, RBAC with Laravel Policies, Laravel Queues, Redis, Laravel Reverb, Laravel Echo, OpenAPI and PHPUnit. The independent frontend uses React, TypeScript, Vite and Tailwind CSS.
+* PostgreSQL owns application state and migration history. The native MariaDB schema, Asterisk runtime and provider configuration belong to their operators. Use opaque provider references. Keep all provider I/O behind M04 contracts. During M01 the only provider mode is mock.
+* Follow the [dependency map](docs/architecture/MODULE_DEPENDENCIES.md). Each business module owns its migrations, models, queries, policies, routes and tests. Keep controllers thin. Inject services through the Laravel container and define interfaces at dependency boundaries. Validate at the HTTP boundary, including pagination and unexpected inputs. Keep application logic independent of transport.
+* Keep backend and frontend builds independent. The developer selects the existing loopback PostgreSQL target through the ignored backend `.env`. Keep its credentials out of documentation, logs, samples and configuration caches. Verify the effective database identity and inspect the schema before applying pending forward migrations. Never reset an existing database. Run automated database tests on the separate, restricted test database with its own credentials and synthetic records.
+
+## Contracts and security
+
+* Use versioned REST routes under `/api/v1`, stable resource names, HTTP status codes, and the shared JSON envelope. Send a validated or generated UUID in `X-Request-ID`; include it in JSON metadata and structured logs. The OpenAPI document uses its standard raw JSON representation. Update the contract and tests together.
+* Use Sanctum for authentication when implementing M02. Enforce permissions and organization membership with Laravel Policies on reads, mutations, exports, broadcasts and queued work. Derive organization scope from verified membership. Treat actor and resource scope independently. Preserve explicit operational probe access rules.
+* Keep provider secrets server-side. Never commit real dotenv files, keys, tokens, payloads containing personal data, or native database dumps. Configure credentials externally. Use allowlisted structured log fields. Keep tracebacks and raw dependency errors out of API responses.
+* Enforce consent, revocation, suppression, privacy and fail-closed eligibility under M06. Keep drafts, simulations and observations distinct from native state. Never contact production telephony, originate live calls, modify native dialplans or publish provider writes in this development scope.
+
+## Verification and delivery
+
+* Implement one ticket at a time in dependency order, with focused diffs. Use readable typed PHP, PSR-4, PSR-12 and strict TypeScript. Put runtime tests under `backend/tests`, shared contract checks under `tests/`, and document commands in the root README. Include relevant success, failure and isolation cases.
+* Verify build, startup, route responses, OpenAPI, migration status and repeatability in the isolated lab as applicable. Record commands, results, environmental blockers and outstanding review in the ticket and status file. Distinguish an authored test from an executed passing test. Follow the backlog definition of done, including review, test evidence and a linked PR. An incomplete or untested ticket stays open.
+* Use small ticket-scoped branches/commits and preserve unrelated work. Review staged paths and secret exclusions. Never push or deploy without explicit approval. Production activation additionally requires specialist review, compliance approval and isolated lab evidence. Do not install system software silently, change security settings, or assume a Docker or WSL runtime.

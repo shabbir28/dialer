@@ -1,0 +1,239 @@
+import { useState, type FormEvent } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Download, Search, Layers3 } from 'lucide-react'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { Button, EmptyState, ErrorState, Field, PageHeader, RegisterSummary, Skeleton, Status, Tabs } from '../../ui'
+import { useWorkspace } from '../../workspace-context'
+import { apiRequest } from '../../workspace-api'
+import { downloadInventory } from '../inventory-csv'
+import { LeadHopper } from './LeadHopper'
+import './search-lead.css'
+
+const leadFields = {
+  phone_number: 'Phone number',
+  alt_phone: 'Alternate phone',
+  last_name: 'Last name',
+  email: 'Email',
+  lead_id: 'Lead ID',
+  first_name: 'First name',
+  city: 'City',
+  state: 'State',
+  zip: 'ZIP',
+  address: 'Address',
+}
+type Contact = Partial<Record<Exclude<keyof typeof leadFields, 'lead_id'>, string>>
+type Metadata = {
+  list_id: number
+  contact: Contact
+  status: 'Suppressed' | 'On file' | null
+  calls: number | null
+  updated_at: string | null
+}
+type Result = { id: number; subject_ref: string; list_name: string; provenance: string; workspace: Metadata }
+type LeadDetails = Result & {
+  custom_data: Record<string, string>
+  call_history: { id: number; state: string; outcome: string; recorded_at: string }[] | null
+  consents: { scope: string; source: string; expires_at: string; revoked_at: string | null }[] | null
+  edits: { actor_id: number | null; recorded_at: string }[] | null
+}
+const pageSize = 25
+const contactKeys = Object.keys(leadFields).filter((key): key is keyof Contact => key !== 'lead_id')
+const titleOf = (row: Result) => [row.workspace.contact.first_name, row.workspace.contact.last_name].filter(Boolean).join(' ') || row.subject_ref
+const locationOf = (contact: Contact) => [contact.city, contact.state, contact.zip].filter(Boolean).join(', ')
+const dateLabel = (value: string | null) => value ? new Date(value).toLocaleString() : '—'
+const resultHeaders = ['Lead', 'Phone', 'Email', 'Location', 'List', 'Status', 'Calls', 'Updated']
+type Criteria = Record<string, string | number>
+
+export function SearchLead() {
+  const { orgId, session } = useWorkspace()
+  const base = '/api/v1/organizations/' + orgId
+  const [params, setParams] = useSearchParams()
+  const [inputs, setInputs] = useState<Record<string, string>>({})
+  const [criteria, setCriteria] = useState<Criteria | null>(null)
+  const [page, setPage] = useState(1)
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState('')
+  const [inputError, setInputError] = useState('')
+  const list = params.get('list')
+  const lead = params.get('lead')
+  const hopper = params.get('view') === 'hopper'
+  const canReadHopper = ['campaigns.read', 'monitoring.read'].every(permission => session?.permissions.includes(permission))
+  const searchable = Object.values(inputs).some(value => value.trim())
+  const requestSearch = (fields: Criteria, target: number, size: number, signal?: AbortSignal) => apiRequest<Result[]>(base + '/lead-search', {
+    method: 'POST', body: JSON.stringify({ ...fields, view: 'workspace', page: target, per_page: size }), signal,
+  })
+  const matches = useQuery({
+    queryKey: ['lead-search', orgId, criteria, page],
+    enabled: !!orgId && !!criteria && !lead && !hopper,
+    queryFn: ({ signal }) => requestSearch(criteria ?? {}, page, pageSize, signal),
+  })
+  const rows = matches.data?.data ?? []
+  const total = matches.data?.meta.total ?? 0
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    if (!searchable) return
+    const fields: Criteria = {}
+    for (const [key, raw] of Object.entries(inputs)) {
+      const value = raw.trim()
+      if (!value) continue
+      if (key === 'lead_id') {
+        const id = Number(value)
+        if (!/^\d+$/.test(value) || !Number.isSafeInteger(id) || id < 1) {
+          setInputError('Enter a valid positive Lead ID.')
+          return
+        }
+        fields[key] = id
+      } else {
+        fields[key] = value
+      }
+    }
+    setInputError('')
+    setExportError('')
+    if (JSON.stringify(fields) === JSON.stringify(criteria) && page === 1) void matches.refetch()
+    else {
+      setPage(1)
+      setCriteria(fields)
+    }
+  }
+
+  async function exportResults() {
+    if (!criteria || exporting) return
+    setExporting(true)
+    setExportError('')
+    try {
+      const perPage = 100
+      const records: Result[] = []
+      for (let current = 1; current <= 10; current += 1) {
+        const result = await requestSearch(criteria, current, perPage)
+        records.push(...result.data)
+        if (records.length >= (result.meta.total ?? 0) || result.data.length < perPage) break
+      }
+      downloadInventory('lead-search.csv', [
+        ['Lead ID', 'Subject reference', ...resultHeaders],
+        ...records.map(row => [row.id, row.subject_ref, titleOf(row), row.workspace.contact.phone_number ?? '',
+          row.workspace.contact.email ?? '', locationOf(row.workspace.contact), row.list_name, row.workspace.status,
+          row.workspace.calls, row.workspace.updated_at]),
+      ])
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : 'Could not export results.')
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  if (hopper) return <LeadHopper organization={base} allowed={canReadHopper} back={() => setParams({})}/>
+  if (list && lead && /^\d+$/.test(list) && /^\d+$/.test(lead)) {
+    return <LeadDetail key={list+'-'+lead} url={base+'/lead-lists/'+list+'/records/'+lead} back={() => setParams({})}/>
+  }
+
+  return <section className="lead-search-workspace">
+    <PageHeader title="Search Lead">
+      {canReadHopper && <Button onClick={() => setParams({ view: 'hopper' })}><Layers3 size={14} aria-hidden/>Hopper</Button>}
+      {total > 0 && <Button disabled={exporting || matches.isFetching || total > 1000} onClick={() => void exportResults()}>
+        <Download size={14} aria-hidden/>{exporting ? 'Exporting…' : 'Export'}
+      </Button>}
+    </PageHeader>
+    {criteria && <RegisterSummary metrics={[
+      { label: 'Matches', value: matches.isSuccess ? total : '—' },
+      { label: 'On this page', value: rows.length },
+      { label: 'Filters', value: Object.keys(criteria).length },
+    ]}/>}
+    {exportError && <ErrorState message={exportError}/>}
+    {total > 1000 && <p className="lead-search-note">Refine your search to export up to 1,000 matches.</p>}
+    <form role="search" aria-labelledby="lead-criteria" className="panel lead-search-form" onSubmit={submit}>
+      <header><h2 id="lead-criteria">Search criteria</h2></header>
+      <div className="lead-search-fields">
+        {Object.entries(leadFields).map(([key, label]) => <Field key={key} label={label}>
+          <input value={inputs[key] ?? ''} type={key.endsWith('phone') || key === 'phone_number' ? 'tel' : 'text'}
+            inputMode={key === 'lead_id' ? 'numeric' : undefined} autoComplete="off" maxLength={100}
+            onChange={event => { setInputs(previous => ({ ...previous, [key]: event.target.value })); setInputError('') }}/>
+        </Field>)}
+        <details className="lead-search-reference">
+          <summary>Search by subject reference or list name</summary>
+          <Field label="Subject reference or list name"><input value={inputs.q ?? ''} minLength={2} maxLength={100}
+            onChange={event => setInputs(previous => ({ ...previous, q: event.target.value }))}/></Field>
+        </details>
+      </div>
+      {inputError && <ErrorState message={inputError}/>}
+      <footer className="flex flex-wrap gap-2">
+        <Button type="submit" variant="primary" disabled={!searchable || matches.isFetching}>
+          <Search size={15} aria-hidden/>{matches.isFetching ? 'Searching…' : 'Search'}
+        </Button>
+        {(searchable || criteria) && <Button onClick={() => {
+          setInputs({}); setCriteria(null); setPage(1); setInputError(''); setExportError('')
+        }}>Clear</Button>}
+      </footer>
+    </form>
+    {criteria && (matches.isPending ? <Skeleton label="Searching leads"/> : matches.isError ?
+      <ErrorState message={matches.error.message} retry={() => void matches.refetch()}/> :
+      rows.length === 0 && total === 0 ? <EmptyState title="No leads match">Try a different value or remove a filter.</EmptyState> :
+      <section className="panel" aria-label="Search results">
+        <div className="table-scroll lead-result-table" tabIndex={0} aria-label="Lead result table">
+          <table><thead><tr>{resultHeaders.map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+            <tbody>{rows.map(row => <tr key={row.id}>
+              <td><Link className="lead-result-name" to={'?list='+row.workspace.list_id+'&lead='+row.id}>{titleOf(row)}</Link>
+                <small className="block">#{row.id} · {row.subject_ref}</small></td>
+              <td>{row.workspace.contact.phone_number || '—'}</td>
+              <td>{row.workspace.contact.email || '—'}</td>
+              <td>{locationOf(row.workspace.contact) || '—'}</td>
+              <td>{row.list_name}</td>
+              <td>{row.workspace.status ? <Status tone={row.workspace.status==='Suppressed'?'warn':'neutral'}>{row.workspace.status}</Status> : '—'}</td>
+              <td>{row.workspace.calls ?? '—'}</td>
+              <td>{dateLabel(row.workspace.updated_at)}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+        <footer className="lead-pagination">
+          <span role="status">{rows.length ? ((page - 1) * pageSize + 1) + '–' + ((page - 1) * pageSize + rows.length) : '0'} of {total}</span>
+          <Button disabled={page<=1||matches.isFetching} onClick={()=>setPage(page-1)}>Previous</Button>
+          <Button disabled={page*pageSize>=total||matches.isFetching} onClick={()=>setPage(page+1)}>Next</Button>
+        </footer>
+      </section>)}
+  </section>
+}
+
+type DetailTab = 'Overview' | 'Contact details' | 'Custom data' | 'Calls' | 'Notes' | 'Consent' | 'Edit history'
+const detailTabs: DetailTab[] = ['Overview', 'Contact details', 'Custom data', 'Calls', 'Notes', 'Consent', 'Edit history']
+
+function LeadDetail({ url, back }: { url: string; back: () => void }) {
+  const [tab, setTab] = useState<DetailTab>('Overview')
+  const listRoot = useLocation().pathname.startsWith('/tools/') ? '/tools/leads' : '/admin/leads'
+  const lead = useQuery({ queryKey: ['lead-details', url], queryFn: ({ signal }) => apiRequest<LeadDetails>(url, { signal }) })
+  const row = lead.data?.data
+  function content(record: LeadDetails) {
+    switch (tab) {
+      case 'Overview': return <Facts items={[
+        ['Lead ID', record.id], ['Subject reference', record.subject_ref], ['List', record.list_name], ['Source', record.provenance],
+        ['Status', record.workspace.status ?? '—'], ['Linked calls', record.workspace.calls ?? '—'], ['Last saved', dateLabel(record.workspace.updated_at)],
+      ]}/>
+      case 'Contact details': return <Facts items={contactKeys.map(key => [leadFields[key], record.workspace.contact[key] ?? '—'])}/>
+      case 'Custom data': return Object.keys(record.custom_data).length ? <Facts items={Object.entries(record.custom_data)}/> : <EmptyState title="No custom data"/>
+      case 'Notes': return record.custom_data.notes ? <p className="lead-detail-note">{record.custom_data.notes}</p> : <EmptyState title="No notes on file"/>
+      case 'Calls': return record.call_history === null ? <EmptyState title="Call history access required"/> :
+        record.call_history.length ? <Facts items={record.call_history.map(call => ['Call #'+call.id+' · '+dateLabel(call.recorded_at),call.outcome+' · '+call.state])}/> :
+        <EmptyState title="No linked call outcomes"/>
+      case 'Consent': return record.consents === null ? <EmptyState title="Compliance access required"/> :
+        record.consents.length ? <Facts items={record.consents.map(consent => [consent.scope+' · '+consent.source,
+          consent.revoked_at?'Revoked '+dateLabel(consent.revoked_at):'Expires '+dateLabel(consent.expires_at)])}/> : <EmptyState title="No consent records"/>
+      case 'Edit history': return record.edits === null ? <EmptyState title="Audit access required"/> :
+        record.edits.length ? <Facts items={record.edits.map(event => [dateLabel(event.recorded_at),event.actor_id?'Saved by member #'+event.actor_id:'Saved by system'])}/> :
+        <EmptyState title="No saved changes recorded"/>
+    }
+  }
+  return <section className="lead-search-workspace">
+    <PageHeader title={row ? titleOf(row) : 'Lead details'} description={row ? row.list_name + ' · Lead #' + row.id : undefined}>
+      <Button onClick={back}>Back to search</Button>
+      {row && <Link className="btn btn-secondary" to={listRoot+'?list='+row.workspace.list_id+'&tab=leads'}>Open lead list</Link>}
+    </PageHeader>
+    {lead.isPending ? <Skeleton label="Loading lead details"/> : lead.isError ?
+      <ErrorState message={lead.error.message} retry={()=>void lead.refetch()}/> : row && <>
+        <Tabs label="Lead details" value={tab} onChange={setTab} tabs={detailTabs.map(id=>({id,label:id}))}/>
+        <section className="panel lead-detail-panel"><h2>{tab}</h2>{content(row)}</section>
+      </>}
+  </section>
+}
+
+function Facts({items}:{items:[string,string|number][]}) {
+  return <dl className="lead-detail-facts">{items.map(([label,value],index)=><div key={label+'-'+index}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+}

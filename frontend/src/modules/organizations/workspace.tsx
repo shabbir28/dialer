@@ -1,0 +1,354 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useForm } from 'react-hook-form'
+import { z } from 'zod'
+import { Building2, Layers, Plus } from 'lucide-react'
+import { DataTable, type Column } from '../../DataTable'
+import { Button, EmptyState, ErrorState, Field, Modal, PageHeader, Skeleton, Status, Tabs } from '../../ui'
+import { apiRequest } from '../../workspace-api'
+import { useWorkspace } from '../../workspace-context'
+import type { WorkspacePage } from '../../workspace-types'
+import { labels, readDirectory, type DirectoryRow, type DirectoryTab } from './directory'
+import { OrganizationSettings } from './settings'
+
+type Section = 'branches' | 'teams' | 'memberships' | 'settings'
+interface Edit {
+  kind: 'create' | 'edit' | 'delete'
+  row?: DirectoryRow
+}
+const titles = {
+  organizations: 'Organizations',
+  branches: 'Branches',
+  teams: 'Teams',
+  memberships: 'Members',
+}
+const sections: { id: Section; label: string }[] = [
+  { id: 'branches', label: 'Branches' },
+  { id: 'teams', label: 'Teams' },
+  { id: 'memberships', label: 'Members' },
+  { id: 'settings', label: 'Settings' },
+]
+
+function StructurePage() {
+  const [tab, setTab] = useState<Section>('branches')
+  const { orgId, organizations, session } = useWorkspace()
+  const active = organizations.find((row) => row.id === orgId)
+  if (!active)
+    return (
+      <EmptyState title="Select an organization">Choose a workspace to inspect its structure.</EmptyState>
+    )
+  return (
+    <>
+      <PageHeader title="Organization structure" description={active.name} />
+      <Tabs label="Organization structure" tabs={sections} value={tab} onChange={setTab} />
+      {tab === 'settings' ? (
+        <OrganizationSettings
+          key={active.id}
+          id={active.id}
+          canEdit={session?.permissions.includes('organizations.manage') === true && active.role !== 'viewer'}
+        />
+      ) : (
+        <Directory key={active.id + tab} tab={tab} parent={active.id} role={active.role} />
+      )}
+    </>
+  )
+}
+
+function OrganizationPage() {
+  return (
+    <>
+      <PageHeader title="Organizations" description="Manage the workspaces you belong to" />
+      <Directory tab="organizations" />
+    </>
+  )
+}
+
+function UserGroups() {
+  const {orgId,organizations}=useWorkspace()
+  const scope=organizations.find(item=>item.id===orgId)
+  return scope?<Directory key={scope.id} tab="teams" parent={scope.id} role={scope.role} groups/>:
+    <EmptyState title="Select an organization">Choose a workspace to see its user groups.</EmptyState>
+}
+
+function Directory({ tab, parent, role, groups=false }: { tab: DirectoryTab; parent?: number; role?: string; groups?:boolean }) {
+  const { session, refreshOrganizations, notify, selectOrganization } = useWorkspace()
+  const queryClient = useQueryClient()
+  const [editing, setEditing] = useState<Edit | null>(null)
+  const base = '/api/v1/organizations' + (parent ? '/' + parent + '/' + tab : '')
+  const list = useQuery({
+    queryKey: ['directory', base],
+    queryFn: ({ signal }) => readDirectory<DirectoryRow>(base, signal),
+  })
+  const secondary = tab === 'teams' ? 'branches' : tab === 'memberships' ? 'teams' : null
+  const choicesPath = '/api/v1/organizations/' + parent + '/' + secondary
+  const choices = useQuery({
+    queryKey: ['directory', choicesPath],
+    enabled: secondary !== null,
+    queryFn: ({ signal }) => readDirectory<DirectoryRow>(choicesPath, signal),
+  })
+  const membersPath='/api/v1/organizations/'+parent+'/memberships'
+  const members=useQuery({queryKey:['directory',membersPath],enabled:groups,
+    queryFn:({signal})=>readDirectory<DirectoryRow>(membersPath,signal)})
+  const canManage = session?.permissions.includes('organizations.manage') === true
+  const canCreate =
+    tab === 'organizations'
+      ? session?.permissions.includes('organizations.create')
+      : canManage && (role === 'owner' || (tab !== 'memberships' && role === 'manager'))
+  const editable = (row: DirectoryRow) => (tab === 'organizations' ? canManage && row.role === 'owner' : canCreate)
+  const columns: Column<DirectoryRow>[] = [{ id: 'name', label: groups?'Group':'Name', value: (row) => row.name }]
+  if(groups)columns.push({id:'members',label:'Members',value:row=>members.data?.filter(member=>member.team_id===row.id).length??'—'})
+  if (tab === 'memberships' || tab === 'organizations')
+    columns.push({
+      id: 'role',
+      label: 'Role',
+      value: (row) => row.role ?? '',
+      render: (row) => <Status>{row.role}</Status>,
+    })
+  if (secondary)
+    columns.push({
+      id: 'parent',
+      label: secondary === 'branches' ? 'Branch' : 'Team',
+      value: (row) => {
+        const id = tab === 'teams' ? row.branch_id : row.team_id
+        return id ? (choices.data?.find((option) => option.id === id)?.name ?? String(id)) : 'Unassigned'
+      },
+    })
+  async function saved(kind: Edit['kind'], id: number) {
+    setEditing(null)
+    await queryClient.invalidateQueries({ queryKey: ['directory'] })
+    if (tab === 'organizations' || tab === 'memberships') await refreshOrganizations()
+    if (tab === 'organizations' && kind === 'create') selectOrganization(id)
+    notify(labels[tab] + (kind === 'create' ? ' added' : kind === 'delete' ? ' removed' : ' updated'))
+  }
+  return (
+    <section className={groups?'outbound-register':'space-y-4'}>
+      {groups&&<PageHeader title="User Groups" description="Manage groups, their members and assigned dialer roles.">
+        <Button onClick={()=>{void list.refetch();void members.refetch()}} disabled={list.isFetching||members.isFetching}>Refresh</Button>
+        {canCreate&&<Button variant="primary" onClick={()=>setEditing({kind:'create'})}>New group</Button>}
+      </PageHeader>}
+      {!groups&&canCreate && (
+        <div className="flex justify-end">
+          <Button variant="primary" onClick={() => setEditing({ kind: 'create' })}>
+            <Plus size={16} />
+            Add {labels[tab].toLowerCase()}
+          </Button>
+        </div>
+      )}
+      {list.isLoading ? (
+        <Skeleton label={'Loading ' + titles[tab]} />
+      ) : list.isError ? (
+        <ErrorState message={list.error.message} retry={() => void list.refetch()} />
+      ) : (
+        <DataTable
+          title={groups?'User Groups':titles[tab]} className={groups?'outbound-table':undefined}
+          searchPlaceholder={groups?'Search user groups':undefined}
+          actionLabel={groups?row=>row.name:undefined}
+          register={groups?{recordName:'group',emptyDescription:'Create a group for an organization branch, then assign users and dialer roles.',
+            emptyAction:canCreate&&<Button onClick={()=>setEditing({kind:'create'})}>Add the first group</Button>}:undefined}
+          rows={list.data ?? []}
+          rowId={(row) => row.id}
+          columns={columns}
+          empty={groups?'No user groups':'No ' + titles[tab].toLowerCase() + ' in this directory'}
+          actions={(row) => (
+            <>
+              {tab === 'organizations' && <Button onClick={() => selectOrganization(row.id)}>Select</Button>}
+              {(tab==='teams'||tab==='memberships') && role==='owner' && session?.permissions.includes('identity.users.manage') &&
+                <Link className="btn btn-secondary" to={'/admin/roles?'+(tab==='teams'?'group':'member')+'='+row.id}>Dialer permissions</Link>}
+              {editable(row) && (
+                <>
+                  <Button onClick={() => setEditing({ kind: 'edit', row })}>Edit</Button>
+                  <Button onClick={() => setEditing({ kind: 'delete', row })}>Remove</Button>
+                </>
+              )}
+            </>
+          )}
+        />
+      )}
+      {choices.isError && <ErrorState message={choices.error.message} retry={() => void choices.refetch()} />}
+      {groups&&members.isError&&<ErrorState message={members.error.message} retry={()=>void members.refetch()}/>}
+      {editing && (
+        <Editor
+          tab={tab}
+          groups={groups}
+          base={base}
+          edit={editing}
+          choices={choices.data ?? []}
+          close={() => setEditing(null)}
+          saved={saved}
+        />
+      )}
+    </section>
+  )
+}
+
+interface FormFields {
+  name: string
+  role: string
+  team: string
+  user: string
+  branch: string
+}
+const orgName = z.string().trim().min(1).max(100)
+const positiveId = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER)
+const roleType = z.enum(['owner', 'manager', 'viewer'])
+
+function Editor({
+  tab,
+  groups=false,
+  base,
+  edit,
+  choices,
+  close,
+  saved,
+}: {
+  tab: DirectoryTab
+  groups?:boolean
+  base: string
+  edit: Edit
+  choices: DirectoryRow[]
+  close: () => void
+  saved: (kind: Edit['kind'], id: number) => Promise<void>
+}) {
+  const [error, setError] = useState('')
+  const { register, handleSubmit } = useForm<FormFields>({
+    defaultValues: {
+      name: edit.row?.name ?? '',
+      role: edit.row?.role ?? 'viewer',
+      user: '',
+      team: edit.row?.team_id?.toString() ?? '',
+      branch: edit.row?.branch_id?.toString() ?? '',
+    },
+  })
+  const mutation = useMutation({
+    mutationFn: async (values: FormFields) => {
+      let body: Record<string, unknown> = {}
+      if (edit.kind !== 'delete') {
+        if (tab === 'memberships') {
+          body = {
+            role: roleType.parse(values.role),
+            team_id: values.team ? positiveId.parse(values.team) : null,
+          }
+          if (edit.kind === 'create') body.user_id = positiveId.parse(values.user)
+        } else {
+          body = { name: orgName.parse(values.name) }
+          if (tab === 'teams') body.branch_id = positiveId.parse(values.branch)
+        }
+      }
+      return apiRequest<DirectoryRow>(base + (edit.row ? '/' + edit.row.id : ''), {
+        method: edit.kind === 'delete' ? 'DELETE' : edit.kind === 'edit' ? 'PATCH' : 'POST',
+        ...(edit.kind === 'delete' ? {} : { body: JSON.stringify(body) }),
+      })
+    },
+    onSuccess: (res) => saved(edit.kind, res.data.id),
+    onError: (e) =>
+      setError(e instanceof z.ZodError ? 'Check the required fields and selected values.' : e.message),
+  })
+  const action = edit.kind === 'create' ? 'Add' : edit.kind === 'edit' ? 'Edit' : 'Remove'
+  return (
+    <Modal
+      title={groups?(edit.kind==='create'?'New user group':action+' user group'):action + ' ' + labels[tab].toLowerCase()}
+      editor={groups&&edit.kind!=='delete'}
+      onClose={() => {
+        if (!mutation.isPending) close()
+      }}
+    >
+      <form
+        className="space-y-4"
+        onSubmit={handleSubmit((data) => {
+          setError('')
+          mutation.mutate(data)
+        })}
+      >
+        {edit.kind === 'delete' ? (
+          <p>{'Remove ' + edit.row?.name + ' from this directory?'}</p>
+        ) : (
+          <>
+            {tab !== 'memberships' && (
+              <Field label="Name">
+                <input required maxLength={100} {...register('name')} />
+              </Field>
+            )}
+            {tab === 'teams' && (
+              <Field label="Branch">
+                <select {...register('branch')} required>
+                  <option value="">Select a branch</option>
+                  {choices.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+            {tab === 'memberships' && (
+              <>
+                {edit.kind === 'create' && (
+                  <Field label="User ID">
+                    <input type="number" min={1} required {...register('user')} />
+                  </Field>
+                )}
+                <Field label="Role">
+                  <select {...register('role')}>
+                    {['viewer', 'manager', 'owner'].map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Team">
+                  <select {...register('team')}>
+                    <option value="">Unassigned</option>
+                    {choices.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </>
+            )}
+          </>
+        )}
+        {error && <ErrorState message={error} />}
+        <div className="flex justify-end gap-2">
+          <Button onClick={close} disabled={mutation.isPending}>
+            Cancel
+          </Button>
+          <Button
+            variant={edit.kind === 'delete' ? 'danger' : 'primary'}
+            type="submit"
+            disabled={mutation.isPending}
+          >
+            {mutation.isPending ? 'Saving…' : edit.kind === 'delete' ? 'Remove' : groups&&edit.kind==='create'?'Create group':'Save'}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+export default [
+  {path:'/user-groups',title:'User Groups',group:'Access',icon:Layers,authenticated:true,requiresOrg:true,
+    permission:'organizations.read',Component:UserGroups},
+  {
+    path: '/organizations',
+    title: 'Organizations',
+    group: 'Administration',
+    icon: Building2,
+    authenticated: true,
+    permission: 'organizations.read',
+    Component: OrganizationPage,
+  },
+  {
+    path: '/organization-structure',
+    title: 'Organization structure',
+    group: 'Administration',
+    icon: Layers,
+    authenticated: true,
+    permission: 'organizations.read',
+    requiresOrg: true,
+    Component: StructurePage,
+  },
+] satisfies WorkspacePage[]

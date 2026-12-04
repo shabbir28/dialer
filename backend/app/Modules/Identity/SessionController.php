@@ -1,0 +1,63 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Identity;
+
+use App\Modules\Foundation\Http\ApiResponse;
+use Illuminate\Auth\AuthenticationException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+
+final class SessionController
+{
+    public function csrf(Request $request): JsonResponse
+    {
+        IdentityInput::read($request, []);
+
+        return ApiResponse::success($request, ['csrf' => true]);
+    }
+
+    public function login(Request $request): JsonResponse
+    {
+        $credentials = IdentityInput::read($request, [
+            'email' => ['required', 'string', 'email:rfc', 'max:254'],
+            'password' => ['required', 'string', 'max:255'],
+        ]);
+        $guard = Auth::guard('web');
+        if (! $guard->attempt([...$credentials, 'active' => true])) {
+            throw new AuthenticationException();
+        }
+        $request->session()->regenerate();
+        $user = $guard->user();
+        $request->session()->put([
+            'identity.version' => $user->session_version,
+            'identity.expires_at' => now()->addHours(8)->timestamp,
+        ]);
+
+        return $this->identity($request, $user);
+    }
+
+    public function me(Request $request): JsonResponse
+    {
+        IdentityInput::read($request, []);
+
+        return $this->identity($request, $request->user());
+    }
+
+    public function logout(Request $request): JsonResponse
+    {
+        IdentityInput::read($request, []);
+        Auth::guard('web')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return ApiResponse::success($request, ['signed_out' => true]);
+    }
+
+    private function identity(Request $request, User $user): JsonResponse
+    {
+        return ApiResponse::success($request, [...$user->summary(), 'permissions' => $user->permissions()]);
+    }
+}

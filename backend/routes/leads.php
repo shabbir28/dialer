@@ -1,0 +1,31 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\Leads\LeadController;
+use App\Modules\Workspace\ResourcePreferenceController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('organizations/{organization}/lead-search', [LeadController::class, 'search'])->whereNumber('organization');
+Route::get('organizations/{organization}/lead-search/hopper', \App\Modules\Leads\LeadHopperController::class)->whereNumber('organization');
+Route::prefix('organizations/{organization}/lead-lists/{record}/settings')->whereNumber(['organization','record'])->group(function (): void {
+    Route::get('', ResourcePreferenceController::class)->name('lists.preferences.read');
+    Route::put('', ResourcePreferenceController::class)->name('lists.preferences.save');
+});
+Route::post('organizations/{organization}/lead-search', [LeadController::class, 'search'])->whereNumber('organization');
+
+Route::prefix('organizations/{organization}/lead-lists')->whereNumber('organization')->controller(LeadController::class)->group(function (): void {
+    Route::get('', 'lists');
+    Route::post('', 'createList');
+    Route::prefix('{list}')->whereNumber('list')->group(function (): void {
+        Route::patch('', 'rename');
+        Route::delete('', 'archiveList');
+        Route::get('records', 'records');
+        Route::post('records', 'createRecord');
+        Route::get('records/{lead}', 'show')->whereNumber('lead');
+        Route::patch('records/{lead}', 'edit')->whereNumber('lead');
+        Route::delete('records/{lead}', 'archiveRecord')->whereNumber('lead');
+        Route::post('imports', 'import');
+        Route::get('comparison', 'comparison');
+    });
+});

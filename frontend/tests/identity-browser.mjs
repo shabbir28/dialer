@@ -1,0 +1,528 @@
+import assert from 'node:assert/strict'
+import { spawn, spawnSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { once } from 'node:events'
+import { mkdir } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { createServer } from 'node:net'
+import { join } from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
+import { fileURLToPath } from 'node:url'
+import { chromium } from 'playwright-core'
+import { preview } from 'vite'
+
+const backend = fileURLToPath(new URL('../../backend/', import.meta.url))
+const frontend = fileURLToPath(new URL('../', import.meta.url))
+const localPhp = join(process.env.USERPROFILE ?? '', '.config', 'herd', 'bin', 'php85', 'php.exe')
+const php = process.env.DIALER_TEST_PHP ?? (existsSync(localPhp) ? localPhp : 'php')
+const env = { ...process.env, APP_ENV: 'testing', CACHE_STORE: 'file', QUEUE_CONNECTION: 'sync' }
+const run = randomBytes(16).toString('hex')
+const password = randomBytes(24).toString('base64url')
+const email = (prefix) => prefix + '-' + run + '@workspace.test'
+const ua = 'DialerBrowserTest/' + run
+const conferenceOnly = process.argv.includes('--conference')
+const reports = process.argv.includes('--reports')
+const monitoring = process.argv.includes('--monitoring'),
+  domains = conferenceOnly || process.argv.includes('--domains'),
+  routes = process.argv.includes('--routes'),
+  dashboard = process.argv.includes('--dashboard')
+const fixture = fileURLToPath(new URL('./identity-fixture.php', import.meta.url))
+function seed(stage) {
+  const res = spawnSync(php, [fixture, stage], {
+    cwd: backend,
+    env,
+    input: JSON.stringify({ run, password, scoped: monitoring || domains || routes || dashboard || reports, domains, dashboard }),
+    encoding: 'utf8',
+    windowsHide: true,
+  })
+  assert.equal(res.status, 0, 'Isolated ' + stage + ' operation failed. Private configuration withheld.')
+  return JSON.parse(res.stdout).organization_id
+}
+async function availablePort() {
+  const reservation = createServer()
+  reservation.listen(0, '127.0.0.1')
+  await once(reservation, 'listening')
+  const port = reservation.address().port
+  await new Promise((resolve) => reservation.close(resolve))
+  return port
+}
+const port = await availablePort()
+const upstream = 'http://127.0.0.1:' + port
+let child,
+  server,
+  browser,
+  reverb,
+  prepared = false
+if (monitoring)
+  Object.assign(env, {
+    REVERB_APP_KEY: randomBytes(16).toString('hex'),
+    REVERB_APP_ID: randomBytes(8).toString('hex'),
+    REVERB_APP_SECRET: randomBytes(32).toString('hex'),
+    REVERB_PORT: String(await availablePort()),
+  })
+function startReverb() {
+  const proc = spawn(
+    php,
+    ['artisan', 'reverb:start', '--host=127.0.0.1', '--port=' + env.REVERB_PORT, '--no-interaction'],
+    { cwd: backend, env, windowsHide: true, stdio: 'ignore' },
+  )
+  proc.on('error', () => {})
+  return proc
+}
+try {
+  const organizationId = seed('prepare')
+  prepared = true
+  if (monitoring) reverb = startReverb()
+  child = spawn(php, ['-S', '127.0.0.1:' + port, '-t', 'public', 'public/index.php'], {
+    cwd: backend,
+    env,
+    windowsHide: true,
+    stdio: 'ignore',
+  })
+  child.on('error', () => {})
+  let up = false
+  for (let i = 0; i < 50; i++) {
+    if (child.exitCode !== null) break
+    try {
+      up = (await fetch(upstream + '/api/v1/health', { signal: AbortSignal.timeout(500) })).ok
+    } catch {}
+    if (up) break
+    await wait(100)
+  }
+  assert.ok(up, 'The isolated Laravel HTTP process did not start')
+  const routeTools = routes ? await import('./route-browser.mjs') : null
+  const observer = routeTools ? await routeTools.observeContracts() : null
+  server = await preview({
+    root: frontend,
+    preview: {
+      host: '127.0.0.1',
+      port: 0,
+      proxy: { '^/api/v1/': { target: upstream, changeOrigin: true, followRedirects: false,
+        configure: proxy => { if (observer) proxy.on('proxyRes',observer.capture) } } },
+    },
+  })
+  const origin = 'http://127.0.0.1:' + server.httpServer.address().port
+  browser = await chromium.launch({ channel: 'chrome', headless: true, chromiumSandbox: true })
+  const context = await browser.newContext({ userAgent: ua, viewport: { width: 1280, height: 900 } })
+  const errors = [],
+    external = []
+  await context.route('**/*', (route) => {
+    const u = new URL(route.request().url())
+    if (u.origin !== origin) {
+      external.push(u.origin)
+      return route.abort()
+    }
+    return route.continue()
+  })
+  const page = await context.newPage()
+  if (observer) await page.setExtraHTTPHeaders({'X-Lab-Contract-Check':'main-page'})
+  let routePaths = []
+  page.setDefaultTimeout(12000)
+  let intentionalSocketOutage = false
+  page.on('pageerror', () => errors.push('uncaught page exception'))
+  page.on('console', (message) => {
+    if (message.type() !== 'error') return
+    const warning = message.text()
+    if (/^Failed to load resource: the server responded with a status of (401|503)\b/.test(warning)) return
+    if (
+      intentionalSocketOutage &&
+      (warning === 'WebSocket is already in CLOSING or CLOSED state.' ||
+        (warning.startsWith('WebSocket connection to ') && warning.includes('127.0.0.1:')))
+    )
+      return
+    const category = [
+      'WebSocket',
+      'Pusher',
+      'resource',
+      'CLOSING',
+      'CLOSED',
+      'favicon',
+      'Warning',
+      'permission',
+      'blocked',
+      'Unhandled',
+      'React',
+      'aria-',
+      'network',
+      'server responded',
+      'Content Security Policy',
+      'registered',
+      'form',
+      'username',
+      'password',
+      'invalid',
+      'unique',
+      'deprecated',
+      'frame',
+      'dialog',
+      'focus',
+      'key',
+      'response',
+      'hydration',
+    ]
+      .filter((tag) => warning.toLowerCase().includes(tag.toLowerCase()))
+      .join(',')
+    const code = warning.match(/(?:status of |ERR_)([\dA-Z_]+)/)?.[1] ?? 'none'
+    errors.push(
+      'unexpected browser console error (' +
+        category +
+        '; code ' +
+        code +
+        ', controlled outage ' +
+        intentionalSocketOutage +
+        ')',
+    )
+  })
+  page.on('requestfailed', (request) => {
+    if (request.failure()?.errorText === 'net::ERR_ABORTED') return
+    errors.push('failed request to local ' + request.resourceType() + ' resource')
+  })
+  await page.goto(origin + '/identity/users')
+  await page.getByRole('heading', { name: 'Sign in', exact: true }).waitFor()
+  assert.equal(new URL(page.url()).pathname, '/sign-in')
+  assert.equal(await page.locator('aside, .topbar, .breadcrumbs, .org-switch').count(), 0)
+  await page.getByRole('button',{name:'Show password'}).click()
+  assert.equal(await page.getByLabel('Password',{exact:true}).getAttribute('type'),'text')
+  await page.getByRole('button',{name:'Hide password'}).click()
+  const designCapture = ['design-before','design-pass1','design-pass2','design-final'].includes(process.env.DIALER_UI_CAPTURE)
+  const designSizes = [[1920,1080],[1440,900],[1366,768],[390,844]]
+  if ((routes && ['after','compact','operations','reference'].includes(process.env.DIALER_UI_CAPTURE)) || designCapture) {
+    const folder = new URL('../../.local/phase02/'+process.env.DIALER_UI_CAPTURE+'/',import.meta.url)
+    await mkdir(folder,{recursive:true})
+    for(const [width,height] of designCapture ? designSizes : [[1440,960],[390,844]]) {
+      await page.setViewportSize({width,height})
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      await page.screenshot({path:fileURLToPath(new URL('login-'+width+'.png',folder))})
+    }
+    await page.setViewportSize({width:1280,height:900})
+  }
+  await page.getByRole('button',{name:'Sign in',exact:true}).click()
+  await page.getByText('Enter a valid email address.').waitFor()
+  await page.getByLabel('Email address').fill(email('reviewer'))
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await page.getByRole('heading', { name: 'Users', level:1, exact:true }).waitFor()
+  await page.getByRole('button', { name: 'Add user', exact:true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Name', { exact: true }).fill('Browser member')
+  await dialog.getByLabel('Email', { exact: true }).fill(email('member'))
+  const memberPassword = randomBytes(24).toString('base64url')
+  await dialog.getByLabel('Temporary password').fill(memberPassword)
+  await dialog.getByRole('button', { name: 'Save user' }).click()
+  const row = page.getByRole('row').filter({ hasText: email('member') })
+  async function checkRole(home) {
+    const isolated = await browser.newContext({userAgent:ua})
+    try {
+      await isolated.route('**/*', route=>new URL(route.request().url()).origin===origin ? route.continue() : route.abort())
+      const member = await isolated.newPage()
+      await member.goto(origin+'/admin')
+      await member.getByLabel('Email address').fill(email('member'))
+      await member.getByLabel('Password',{exact:true}).fill(memberPassword)
+      await member.getByRole('button',{name:'Sign in',exact:true}).click()
+      await member.waitForURL(origin+home)
+      await member.getByRole('heading',{name:'An organization membership is required'}).waitFor()
+      assert.equal(await member.locator('.sidebar').count(),0)
+      await member.getByRole('link',{name:'Permitted modules'}).click()
+      await member.getByRole('heading',{name:'Permitted modules'}).waitFor()
+      assert.equal(await member.getByRole('link',{name:'Users',exact:true}).count(),0)
+      await member.getByRole('button',{name:'Sign out'}).click()
+      await member.getByRole('heading',{name:'Sign in',exact:true}).waitFor()
+    } finally {await isolated.close()}
+  }
+  if (routes) await checkRole('/agent')
+  await page.getByRole('textbox', { name: 'Search name or email' }).fill(email('member'))
+  await row.waitFor()
+  const memberActions=row.getByRole('button',{name:'Actions for Browser member',exact:true})
+  await memberActions.click()
+  await row.getByRole('button', { name: 'Edit', exact: true }).click()
+  await dialog.getByRole('button',{name:'Access',exact:true}).click()
+  await dialog.getByLabel('Platform role').selectOption('auditor')
+  await dialog.getByRole('button', { name: 'Save user' }).click()
+  await row.getByText('auditor', { exact: true }).waitFor()
+  if (routes) await checkRole('/supervisor')
+  await memberActions.click()
+  await row.getByRole('button', { name: 'Revoke sessions' }).click()
+  await dialog.getByRole('button', { name: 'Confirm' }).click()
+  await dialog.waitFor({ state: 'hidden' })
+  await memberActions.click()
+  await row.getByRole('button', { name: 'Deactivate' }).click()
+  await dialog.getByRole('button', { name: 'Confirm' }).click()
+  await row.getByText('Inactive', { exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Search workspace' }).click()
+  await page.getByRole('textbox', { name: 'Find a page' }).fill('Admin Change Log')
+  await page.getByRole('dialog').getByRole('link', { name: /Admin Change Log/ }).click()
+  await page.getByRole('heading', { name: 'Audit events' }).waitFor()
+  await page.getByRole('textbox', { name: 'Search audit events' }).fill('identity.user.deactivated')
+  assert.ok((await page.locator('tbody tr').count()) > 0)
+  if (domains) {
+    const { verifyDomains } = await import('./domain-browser.mjs')
+    await verifyDomains({ page, context, origin, run, organizationId, observer, conferenceOnly })
+  }
+  if (reports) {
+    const directory=origin+'/admin/reports'
+    await page.goto(directory)
+    const cards=page.locator('.report-card')
+    await cards.first().waitFor()
+    assert.equal(await cards.count(),32)
+    const folder=new URL('../../.local/workspace-ui/',import.meta.url)
+    await mkdir(folder,{recursive:true})
+    const original=page.viewportSize()
+    const captureReport=async name=>{
+      for(const width of [1440,390]){
+        await page.setViewportSize({width,height:width===390?844:900})
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+' overflows')
+        await page.screenshot({path:fileURLToPath(new URL(name+'-'+width+'.png',folder))})
+      }
+      if(original)await page.setViewportSize(original)
+    }
+    await captureReport('reports-directory-cards')
+    await page.getByRole('group',{name:'Report category'}).getByRole('button',{name:'Inbound',exact:true}).click()
+    assert.equal(await cards.count(),3)
+    await page.getByRole('searchbox',{name:'Search reports'}).fill('SLA')
+    assert.equal(await cards.count(),1)
+    assert.match(await cards.first().innerText(),/Inbound SLA[\s\S]+Workspace/)
+    await page.getByRole('searchbox',{name:'Search reports'}).fill('No such report')
+    await page.getByText('No matching reports',{exact:true}).waitFor()
+    await page.getByRole('button',{name:'Clear filters',exact:true}).click()
+    assert.equal(await cards.count(),32)
+    const realtimeCard=page.getByRole('button',{name:/^Realtime Report/})
+    await realtimeCard.focus()
+    await page.keyboard.press('Enter')
+    await page.getByRole('heading',{name:'Realtime Report',exact:true}).waitFor()
+    await page.getByText('Sample data',{exact:true}).waitFor()
+    await page.getByRole('heading',{name:'Campaigns',exact:true}).waitFor()
+    await page.getByRole('combobox',{name:'Campaign',exact:true}).selectOption('Service')
+    await page.getByRole('combobox',{name:'Campaign',exact:true}).selectOption('')
+    await page.getByRole('combobox',{name:'Refresh every'}).selectOption('0')
+    await captureReport('realtime-report')
+    await page.getByRole('button',{name:'Live Calls',exact:true}).click()
+    await page.getByRole('cell',{name:'LAB-01',exact:true}).waitFor()
+    await page.locator('main').getByRole('button',{name:'Outbound',exact:true}).click()
+    await page.getByRole('cell',{name:'LAB-04',exact:true}).waitFor()
+    await page.getByRole('cell',{name:'LAB-01',exact:true}).waitFor({state:'hidden'})
+    await page.getByRole('button',{name:'Activity Feed',exact:true}).click()
+    await page.getByRole('heading',{name:'Recent observations',exact:true}).waitFor()
+    await page.getByRole('button',{name:'System Status',exact:true}).click()
+    await page.getByRole('heading',{name:'Infrastructure observations',exact:true}).waitFor()
+    await page.getByRole('button',{name:'Concurrency History',exact:true}).click()
+    await page.getByRole('heading',{name:'Concurrency samples',exact:true}).waitFor()
+    const exported=page.waitForEvent('download')
+    await page.getByRole('button',{name:'Export CSV',exact:true}).click()
+    assert.equal((await exported).suggestedFilename(),'concurrency-history.csv')
+    await page.getByRole('combobox',{name:'Data source'}).selectOption('workspace')
+    await page.getByText('No samples in this interval.',{exact:true}).waitFor()
+    await page.goto(directory)
+    for(const title of ['Campaign Performance','Remote Agent Performance','Transfers','Fronting & Closing','Transfer Performance',
+      'AMD Report','Schedule Adherence','Skipped Leads','Caller ID Sources','IVR Analytics','Call-Control Audit','API Audit','Lead Journey','SIP Report']){
+      await page.getByRole('button',{name:new RegExp('^'+title+' ')}).click()
+      await page.getByRole('heading',{name:'Simulation results',exact:true}).waitFor()
+      if(title==='Transfer Performance'){
+        await page.getByRole('combobox',{name:'Group by',exact:true}).selectOption('amd')
+        await page.getByRole('columnheader',{name:'AMD result',exact:true}).waitFor()
+      }
+      if(title==='Campaign Performance'){
+        await page.getByRole('combobox',{name:'Campaign',exact:true}).selectOption('Service')
+        await page.getByRole('button',{name:'Charts',exact:true}).click()
+        await page.getByRole('combobox',{name:'Chart metric',exact:true}).selectOption('Sales')
+        await captureReport('campaign-performance-report')
+      }
+      await page.getByRole('button',{name:'All reports',exact:true}).click()
+    }
+    const inboundStatus=await page.evaluate(async org=>{
+      const csrf=decodeURIComponent(document.cookie.split('; ').find(value=>value.startsWith('XSRF-TOKEN=')).slice(11))
+      const response=await fetch('/api/v1/organizations/'+org+'/calls/fixture-replays',{
+        method:'POST',credentials:'same-origin',headers:{Accept:'application/json','Content-Type':'application/json','X-XSRF-TOKEN':csrf},
+        body:JSON.stringify({scenario:'recovered'}),
+      })
+      return response.status
+    },organizationId)
+    assert.equal(inboundStatus,200)
+    for(const title of ['Disposition Summary','Disposition Report','Callbacks','Inbound SLA','Inbound Calls',
+      'Call History','Call Recordings','Admin Activity','Billing & Usage']){
+      await page.getByRole('button',{name:new RegExp('^'+title+' ')}).click()
+      await page.getByRole('heading',{name:title+' results',exact:true}).waitFor()
+      assert.equal(await page.locator('main h1').innerText(),title)
+      if(title==='Inbound SLA'){
+        await page.getByRole('button',{name:'Date range',exact:true}).click()
+        const period=page.getByRole('dialog',{name:'Report period',exact:true})
+        await period.getByLabel('Start date').fill('2026-12-01')
+        await period.getByLabel('End date').fill('2026-12-01')
+        await period.getByRole('button',{name:'Apply',exact:true}).click()
+        await period.waitFor({state:'hidden'})
+        await page.getByRole('combobox',{name:'SLA target',exact:true}).selectOption('30')
+        await page.getByText('SLA 30s',{exact:true}).waitFor()
+        await page.getByRole('cell',{name:'service-desk',exact:true}).waitFor()
+        const download=page.waitForEvent('download')
+        await page.getByRole('button',{name:'Export page CSV',exact:true}).click()
+        assert.equal((await download).suggestedFilename(),'inbound-sla-page-1.csv')
+        await captureReport('inbound-sla-report')
+      }
+      if(title==='Call History'){
+        await page.getByLabel('Search call ID, reference or queue',{exact:true}).fill('case-02')
+        await page.getByRole('button',{name:'Search',exact:true}).click()
+        await page.getByRole('cell',{name:'case-02',exact:true}).waitFor()
+        await captureReport('call-history-report')
+        await page.getByRole('link',{name:'View timeline',exact:true}).click()
+        await page.getByRole('dialog',{name:'Call timeline',exact:true}).getByText(/^case-02 ·/).waitFor()
+        await page.goto(directory)
+      }else await page.getByRole('button',{name:'All reports',exact:true}).click()
+    }
+    await page.goto(directory)
+    for(const title of ['Agent Performance','Agent Report','Agent Timesheet','Agent Time Detail']){
+      await page.getByRole('button',{name:new RegExp('^'+title+' ')}).click()
+      await page.getByRole('heading',{name:title,exact:true}).first().waitFor()
+      await page.getByRole('button',{name:'Date range',exact:true}).waitFor()
+      await page.getByRole('button',{name:'All reports',exact:true}).click()
+    }
+    console.log('Verified 32 report destinations, nine workspace reports, 14 samples, filtered CSV and call timeline drill-down.')
+  }
+  if (monitoring) {
+    let frameSeen
+    page.on('websocket', (socket) =>
+      socket.on('framereceived', (frame) => {
+        try {
+          const message = JSON.parse(String(frame.payload))
+          if (message.event === 'monitoring.changed') frameSeen?.(JSON.parse(message.data))
+        } catch {}
+      }),
+    )
+    await page.goto(origin + '/monitoring')
+    await page.getByText('Subscribed', { exact: true }).waitFor({ timeout: 25000 })
+    await page.getByText('stale', { exact: true }).first().waitFor()
+    const changed = page.waitForResponse(
+      (r) => r.url().endsWith('/monitoring/snapshot') && r.status() === 200,
+    )
+    const invalidation = new Promise((resolve) => {
+      frameSeen = resolve
+    })
+    const status = await page.evaluate(async (org) => {
+      const xsrf = decodeURIComponent(
+        document.cookie
+          .split('; ')
+          .find((v) => v.startsWith('XSRF-TOKEN='))
+          .slice(11),
+      )
+      const r = await fetch('/api/v1/organizations/' + org + '/calls/fixture-replays', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-XSRF-TOKEN': xsrf },
+        body: JSON.stringify({ scenario: 'complete' }),
+      })
+      return r.status
+    }, organizationId)
+    assert.equal(status, 200)
+    const deadline = new AbortController()
+    try {
+      assert.deepEqual(await Promise.race([invalidation, wait(8000, null, { signal: deadline.signal })]), {
+        version: 1,
+      })
+    } finally {
+      deadline.abort()
+    }
+    await changed
+    await page.getByRole('row').filter({ hasText: 'answered' }).first().waitFor()
+    const exited = once(reverb, 'exit')
+    intentionalSocketOutage = true
+    reverb.kill()
+    await exited
+    await page.getByText('Disconnected', { exact: true }).first().waitFor()
+    const recovery = page.waitForResponse(
+      (r) => r.url().endsWith('/monitoring/snapshot') && r.status() === 200,
+    )
+    reverb = startReverb()
+    await page.getByText('Subscribed', { exact: true }).waitFor({ timeout: 25000 })
+    await recovery
+    intentionalSocketOutage = false
+    console.log(
+      'Passed actual private Echo/Reverb subscription, committed call invalidation, socket loss and reconnect snapshot.',
+    )
+  }
+  if (dashboard) {
+    const { verifyDashboard } = await import('./route-browser.mjs')
+    await page.goto(origin + '/')
+    await verifyDashboard(page)
+    const folder = fileURLToPath(new URL(designCapture ? '../../.local/phase02/'+process.env.DIALER_UI_CAPTURE+'/' : '../../.local/command-center/', import.meta.url))
+    await mkdir(folder, { recursive: true })
+    await page.getByRole('heading', {name:'No agent state observations'}).waitFor()
+    await page.evaluate(() => scrollTo(0, 0))
+    await page.getByText('Healthy', {exact:true}).first().waitFor()
+    await page.screenshot({path: join(folder, 'empty.png')})
+    seed('dashboard')
+    await page.reload({waitUntil:'networkidle'})
+    const trace = page.getByRole('radiogroup', {name:'Call traffic display'})
+    const trend = trace.getByRole('radio', {name:'Trend'})
+    await trend.focus()
+    await page.keyboard.press('ArrowRight')
+    await trace.getByRole('radio', {name:'Table'}).and(page.locator(':focus')).waitFor()
+    await page.keyboard.press('Space')
+    await page.getByRole('table', {name:'Daily call observations in UTC'}).waitFor()
+    assert.equal(await page.locator('.traffic-values tbody tr').count(), 7)
+    await trend.click()
+    await page.locator('.trace-plot').waitFor()
+    for (const [width,height] of designCapture ? designSizes : [[1440,900],[1280,800],[1024,768],[390,844]]) {
+      await page.setViewportSize({width,height})
+      await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0) })
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      const nested = await page.evaluate(() => [...document.querySelectorAll('body *')].filter(
+        el => el.clientHeight > 0 && el.scrollHeight > el.clientHeight + 1 &&
+          ['auto','scroll'].includes(getComputedStyle(el).overflowY)).length)
+      assert.equal(nested,0,'Nested vertical scrolling at '+width)
+      await page.screenshot({path:join(folder,'dashboard-'+width+'.png')})
+    }
+    await page.setViewportSize({width:1440,height:900})
+    await page.getByRole('button', {name:'Switch to light theme'}).click()
+    await page.screenshot({path:join(folder,'dashboard-light.png')})
+    await page.getByRole('button', {name:'Switch to dark theme'}).click()
+    console.log(
+      'Verified actual signed-in service health, compliance alerts, configuration changes and audit activity tabs.',
+    )
+  }
+  if (routeTools) {
+    routePaths = await routeTools.inspectRoutes({page,origin,observer})
+    const recovery = await browser.newContext({userAgent:ua, storageState:await context.storageState()})
+    try {
+      let release
+      const gate = new Promise(resolve => {release=resolve})
+      let first = true
+      await recovery.route('**/*',async route=>{
+        const url = new URL(route.request().url())
+        if(url.origin !== origin) return route.abort()
+        if(first && url.pathname === '/api/v1/organizations') {
+          first=false
+          await gate
+          return route.abort()
+        }
+        return route.continue()
+      })
+      const retry = await recovery.newPage()
+      await retry.goto(origin+'/admin/agents')
+      await retry.getByText('Loading memberships',{exact:true}).waitFor({state:'attached'})
+      release()
+      await retry.getByRole('alert').getByText('Organization memberships could not be loaded.').waitFor()
+      await retry.getByRole('button',{name:'Try again'}).click()
+      await retry.locator('main h1').waitFor()
+      assert.equal(await retry.getByRole('alert').count(),0)
+      console.log('Verified operator and auditor landings, membership loading, failure and retry.')
+    } finally {await recovery.close()}
+  }
+  await page.getByRole('button', { name: 'User profile' }).click()
+  await dialog.getByRole('button', { name: 'Sign out' }).click()
+  await page.getByRole('heading', { name: 'Sign in', exact: true }).waitFor()
+  assert.equal(await page.locator('aside, .topbar').count(), 0)
+  assert.equal(await page.getByRole('link', { name: 'Users',exact:true }).count(), 0)
+  if (observer) await observer.finish(routePaths)
+  assert.deepEqual(errors, [])
+  assert.deepEqual(external, [])
+  console.log(
+    'Passed actual Laravel CSRF/session login, permission-aware navigation, create/edit/revoke/deactivate, audit search and logout on isolated PostgreSQL.',
+  )
+} finally {
+  try {
+    await browser?.close()
+    await server?.close()
+  } finally {
+    if (reverb && reverb.exitCode === null) reverb.kill()
+    if (child && child.exitCode === null) child.kill()
+    if (prepared) seed('clean')
+  }
+}

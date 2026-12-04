@@ -1,0 +1,197 @@
+{
+  "paths": {
+    "/api/v1/organizations/{organization}/provider": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Provider"
+        ],
+        "operationId": "getProviderSnapshot",
+        "summary": "Read the deterministic synthetic provider snapshot",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped synthetic read with fixed fixture time",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ProviderSnapshot"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ProviderSnapshot": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "enum": [
+              "synthetic"
+            ]
+          },
+          "organization_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "enum": [
+              "available"
+            ]
+          },
+          "native_status": {
+            "enum": [
+              "unverified"
+            ]
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "agents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "provider_id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "observed_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "event_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "provider_id",
+                "label",
+                "state",
+                "observed_at",
+                "event_id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "campaigns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "provider_id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "observed_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "event_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "provider_id",
+                "label",
+                "state",
+                "observed_at",
+                "event_id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "ignored_duplicates": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "ignored_stale": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "source",
+          "organization_id",
+          "as_of",
+          "status",
+          "native_status",
+          "capabilities",
+          "agents",
+          "campaigns",
+          "ignored_duplicates",
+          "ignored_stale"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

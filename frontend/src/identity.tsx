@@ -1,0 +1,524 @@
+import { useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { ArrowRight, UserRound, Eye, EyeOff, KeyRound, Plus, ShieldCheck } from 'lucide-react'
+import { ApiError, apiRequest, initializeCsrf } from './workspace-api'
+import { useWorkspace } from './workspace-context'
+import type { SessionUser } from './workspace-types'
+import { DataTable } from './DataTable'
+import { UserExtension } from './modules/management/UserExtension'
+import { UserOrganizationAccess } from './modules/management/UserOrganizationAccess'
+import './modules/management/outbound.css'
+import { downloadInventory } from './modules/inventory-csv'
+import { readDirectory } from './modules/organizations/directory'
+import {
+  Button,
+  DirtyFormGuard,
+  EmptyState,
+  ErrorState,
+  Field,
+  Modal,
+  PageHeader,
+  RegisterSummary,
+  Skeleton,
+  Status,
+  Tabs,
+} from './ui'
+
+const credentials = z.object({
+  email: z.email('Enter a valid email address.'),
+  password: z.string().min(1, 'Enter your password.'),
+})
+const newUser = z.object({
+  name: z.string().trim().min(1, 'Enter a name.').max(100),
+  email: z.email('Enter a valid email address.').max(254).endsWith('.test', 'Use a synthetic .test address.'),
+  password: z
+    .string()
+    .min(12, 'Use at least 12 characters.')
+    .refine(
+      (v) => new TextEncoder().encode(v).length <= 72 && !v.includes('\u0000'),
+      'Use at most 72 bytes without null characters.',
+    ),
+  role: z.enum(['operator', 'auditor', 'admin']),
+})
+type PlatformUser = { id: number; name: string; email: string; role: string; active: boolean }
+type Audit = {
+  id: number
+  actor_id: number | null
+  action: string
+  scope: string
+  resource_id: string | number | null
+  request_id: string
+  created_at: string
+}
+function errorText(error: unknown) {
+  return error instanceof ApiError
+    ? error.message + (error.requestId ? ' Reference ' + error.requestId : '')
+    : 'The local API could not be reached.'
+}
+function useRecords<T>(name: string, url: string) {
+  const { session } = useWorkspace()
+  return useInfiniteQuery({
+    queryKey: ['identity', name, session?.id],
+    initialPageParam: 1,
+    queryFn: ({ pageParam, signal }) =>
+      apiRequest<T[]>(url + '?page=' + pageParam + '&per_page=100', { signal }),
+    getNextPageParam: (last, pages) => {
+      const loaded = pages.reduce((sum, p) => sum + p.data.length, 0)
+      return last.data.length && typeof last.meta.total === 'number' && loaded < last.meta.total
+        ? pages.length + 1
+        : undefined
+    },
+  })
+}
+function SaveError({ error }: { error: unknown }) {
+  return error ? <ErrorState message={errorText(error)} /> : null
+}
+export function LoginPage() {
+  const { session, signedIn, sessionLoading } = useWorkspace()
+  const navigate = useNavigate(),
+    location = useLocation()
+  const [visible, setVisible] = useState(false)
+  const intended = location.state?.next
+  const destination =
+    typeof intended === 'string' && /^\/(?!\/)[a-z\d/-]*$/i.test(intended) && intended != '/sign-in'
+      ? intended
+      : '/'
+  const {
+    register,
+    handleSubmit,
+    resetField,
+    formState: { errors },
+  } = useForm<z.infer<typeof credentials>>({ resolver: zodResolver(credentials) })
+  const login = useMutation({
+    mutationFn: async (values: z.infer<typeof credentials>) => {
+      await initializeCsrf()
+      return (
+        await apiRequest<SessionUser>('/api/v1/auth/login', { method: 'POST', body: JSON.stringify(values) })
+      ).data
+    },
+    onSuccess: (user) => {
+      signedIn(user)
+      navigate(destination, { replace: true })
+    },
+    onSettled: () => resetField('password'),
+  })
+  if (session) return <Navigate to={destination} replace />
+  return (
+    <div className="auth-form">
+      <div className="login-form">
+        <h1>Sign in</h1>
+        <p>Enter your contact center credentials.</p>
+        <form className="form-stack" noValidate onSubmit={handleSubmit((v) => login.mutate(v))}>
+          <Field label="Email address" error={errors.email?.message}>
+            <input
+              {...register('email')}
+              type="email"
+              autoComplete="username"
+              aria-invalid={!!errors.email}
+              required
+            />
+          </Field>
+          <Field label="Password" error={errors.password?.message}>
+            <span className="password-control">
+              <input
+                {...register('password')}
+                aria-label="Password"
+                type={visible ? 'text' : 'password'}
+                autoComplete="current-password"
+                aria-invalid={!!errors.password}
+                required
+              />
+              <button
+                type="button"
+                aria-label={visible ? 'Hide password' : 'Show password'}
+                aria-pressed={visible}
+                onClick={() => setVisible(!visible)}
+              >
+                {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </span>
+          </Field>
+          <SaveError error={login.error} />
+          <Button type="submit" variant="primary" disabled={login.isPending || sessionLoading}>
+            {login.isPending ? 'Signing in…' : 'Sign in'}<ArrowRight aria-hidden="true"/>
+          </Button>
+        </form>
+      </div>
+    </div>
+  )
+}
+export function AccessPage() {
+  const { session } = useWorkspace()
+  if (!session) return null
+  return (
+    <>
+      <PageHeader
+        title="My access"
+        description="Your authenticated profile and active platform permissions."
+      />
+      <div className="page-stack">
+        <section className="panel">
+          <div className="panel-heading">
+            <h2>Account</h2>
+            <UserRound />
+          </div>
+          <dl className="access-strip">
+            <div>
+              <dt>Name</dt>
+              <dd>{session.name}</dd>
+            </div>
+            <div>
+              <dt>Email</dt>
+              <dd>{session.email}</dd>
+            </div>
+            <div>
+              <dt>Platform role</dt>
+              <dd>
+                <Status>{session.role}</Status>
+              </dd>
+            </div>
+          </dl>
+        </section>
+        <section className="panel">
+          <div className="panel-heading">
+            <h2>Effective permissions</h2>
+            <ShieldCheck />
+          </div>
+          {session.permissions.length ? (
+            <ul className="permission-list">
+              {session.permissions.map((p) => (
+                <li key={p}>
+                  <KeyRound />
+                  <code>{p}</code>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState title="No platform permissions">
+              Organization membership determines access to tenant resources.
+            </EmptyState>
+          )}
+        </section>
+      </div>
+    </>
+  )
+}
+function UserEditor({
+  user,
+  onClose,
+  onSaved,
+}: {
+  user: PlatformUser | null
+  onClose: () => void
+  onSaved: () => void
+}) {
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
+  const [tab,setTab]=useState('Profile')
+  const schema = user ? newUser.extend({ email: z.string(), password: z.string() }) : newUser
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isDirty },
+    setError,
+  } = useForm<z.infer<typeof newUser>>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      name: user?.name ?? '',
+      role: (user?.role ?? 'operator') as 'operator' | 'auditor' | 'admin',
+      email: user?.email ?? '',
+      password: '',
+    },
+  })
+  const save = useMutation({
+    mutationFn: async (values: Record<string, unknown>) => {
+      await initializeCsrf()
+      return apiRequest(user ? '/api/v1/identity/users/' + user.id : '/api/v1/identity/users', {
+        method: user ? 'PATCH' : 'POST',
+        body: JSON.stringify(user ? { name: values.name, role: values.role } : values),
+      })
+    },
+    onSuccess: onSaved,
+    onError: (error) => {
+      if (error instanceof ApiError)
+        for (const [key, val] of Object.entries(error.fields))
+          if (['name', 'role', 'email', 'password'].includes(key)) setError(key as 'name', { message: val })
+    },
+  })
+  function close() {
+    if (save.isPending) return
+    if (isDirty) {
+      setConfirmDiscard(true)
+      return
+    }
+    onClose()
+  }
+  return (
+    <Modal editor title={confirmDiscard ? 'Discard changes?' : user ? 'Edit user' : 'Add user'} onClose={close}>
+      {confirmDiscard ? (
+        <>
+          <p>The unsaved changes will be lost.</p>
+          <div className="actions">
+            <Button onClick={() => setConfirmDiscard(false)}>Keep editing</Button>
+            <Button variant="danger" onClick={onClose}>
+              Discard
+            </Button>
+          </div>
+        </>
+      ) : (
+        <form className="form-stack" noValidate onSubmit={handleSubmit((v) => save.mutate(v),errors=>setTab(errors.role?'Access':'Profile'))}>
+          <Tabs label="User sections" tabs={['Profile','Access','Extension'].map(id=>({id,label:id}))} value={tab} onChange={setTab}/>
+          <section hidden={tab!=='Profile'} className="space-y-3">
+          <Field label="Name" error={errors.name?.message}>
+            <input {...register('name')} required maxLength={100} />
+          </Field>
+          {!user && (
+            <>
+              <Field label="Email" error={errors.email?.message}>
+                <input {...register('email')} type="email" required autoComplete="off" />
+              </Field>
+              <Field label="Temporary password" error={errors.password?.message}>
+                <input
+                  {...register('password')}
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                  minLength={12}
+                />
+              </Field>
+            </>
+          )}
+          {user&&<Field label="Sign-in email"><input value={user.email} type="email" readOnly/></Field>}
+          </section>
+          <section hidden={tab!=='Access'} className="space-y-3">
+          <Field label="Platform role" error={errors.role?.message}>
+            <select {...register('role')}>
+              <option value="operator">Operator</option>
+              <option value="auditor">Auditor</option>
+              <option value="admin">Admin</option>
+            </select>
+          </Field>
+          {user?.active&&tab==='Access'?<UserOrganizationAccess userId={user.id}/>:!user&&<p>Save the profile before assigning organization access and a group.</p>}
+          </section>
+          {tab==='Extension'&&(user?.active?<UserExtension userId={user.id} expanded/>:<p>Save the account and add it to the organization before assigning an extension.</p>)}
+          <SaveError error={save.error} />
+          <DirtyFormGuard dirty={isDirty && !save.isSuccess} />
+          <div className="actions">
+            <Button type="submit" variant="primary" disabled={save.isPending}>
+              {save.isPending ? 'Saving…' : 'Save user'}
+            </Button>
+            <Button onClick={close}>Cancel</Button>
+          </div>
+        </form>
+      )}
+    </Modal>
+  )
+}
+export function UsersPage() {
+  const { session, notify } = useWorkspace(),
+    cache = useQueryClient()
+  const canManage = !!session?.permissions.includes('identity.users.manage'),
+    canRevoke = !!session?.permissions.includes('identity.sessions.revoke')
+  const query = useRecords<PlatformUser>('users', '/api/v1/identity/users')
+  const exportUsers=useMutation({mutationFn:async()=>{
+    const all=await readDirectory<PlatformUser>('/api/v1/identity/users',new AbortController().signal)
+    downloadInventory('users.csv',[['ID','Name','Email','Platform role','Active'],...all.map(u=>[u.id,u.name,u.email,u.role,u.active])])
+  },onError:()=>notify('Could not export the user directory.')})
+  const rows = query.data?.pages.flatMap((p) => p.data) ?? []
+  const [editor, setEditor] = useState<PlatformUser | 'create' | null>(null)
+  const [action, setAction] = useState<{ user: PlatformUser; type: 'revoke' | 'deactivate' } | null>(null)
+  const perform = useMutation({
+    mutationFn: async () => {
+      if (!action) return
+      await initializeCsrf()
+      const p = '/api/v1/identity/users/' + action.user.id
+      return apiRequest(action.type === 'revoke' ? p + '/revoke-sessions' : p, {
+        method: action.type === 'revoke' ? 'POST' : 'DELETE',
+        body: action.type === 'revoke' ? '{}' : undefined,
+      })
+    },
+    onSuccess: () => {
+      notify(action?.type === 'revoke' ? 'Sessions revoked' : 'User deactivated')
+      setAction(null)
+      void cache.invalidateQueries({ queryKey: ['identity'] })
+    },
+  })
+  return (
+    <section className="outbound-register">
+      <PageHeader
+        title="Users"
+        description="Manage user profiles, platform roles and access to the selected organization."
+      >
+        <Button onClick={()=>void query.refetch()} disabled={query.isFetching}>Refresh</Button>
+        <Button disabled={exportUsers.isPending} onClick={()=>exportUsers.mutate()}>Export CSV</Button>
+        {canManage && (
+          <Button variant="primary" onClick={() => setEditor('create')}>
+            <Plus />
+            Add user
+          </Button>
+        )}
+      </PageHeader>
+      {query.isSuccess && (
+        <RegisterSummary
+          metrics={[
+            { label: 'Platform accounts', value: query.data.pages[0]?.meta.total ?? rows.length },
+            { label: 'Active in loaded records', value: rows.filter((row) => row.active).length },
+            {
+              label: 'Administrators in loaded records',
+              value: rows.filter((row) => row.role === 'admin' && row.active).length,
+            },
+          ]}
+        />
+      )}
+      {query.isLoading ? (
+        <Skeleton />
+      ) : query.isError ? (
+        <ErrorState message={errorText(query.error)} retry={() => void query.refetch()} />
+      ) : (
+        <DataTable
+          title="Users" className="outbound-table" actionLabel={row=>row.name}
+          searchPlaceholder="Search name or email"
+          register={{recordName:'user',emptyDescription:'Add a local user account and assign workspace access from its Access tab.'}}
+          rows={rows}
+          rowId={(r) => r.id}
+          columns={[
+            { id: 'name', label: 'Name', value: (r) => r.name },
+            { id: 'email', label: 'Email', value: (r) => r.email },
+            { id: 'role', label: 'Role', value: (r) => r.role },
+            {
+              id: 'active',
+              label: 'Status',
+              value: (r) => (r.active ? 'Active' : 'Inactive'),
+              render: (r) => (
+                <Status tone={r.active ? 'good' : 'neutral'}>{r.active ? 'Active' : 'Inactive'}</Status>
+              ),
+            },
+          ]}
+          filter={{
+            label: 'Status', segmented:true,
+            options: [{value:'active',label:'Active'},{value:'inactive',label:'Not active'}],
+            match: (r, v) => r.active===(v==='active'),
+          }}
+          actions={
+            canManage || canRevoke
+              ? (r) => (
+                  <>
+                    {canManage && r.active && <Button onClick={() => setEditor(r)}>Edit</Button>}
+                    {r.active && canRevoke && (
+                      <Button
+                        onClick={() => {
+                          perform.reset()
+                          setAction({ user: r, type: 'revoke' })
+                        }}
+                      >
+                        Revoke sessions
+                      </Button>
+                    )}
+                    {r.active && canManage && r.id !== session?.id && (
+                      <Button
+                        onClick={() => {
+                          perform.reset()
+                          setAction({ user: r, type: 'deactivate' })
+                        }}
+                      >
+                        Deactivate
+                      </Button>
+                    )}
+                  </>
+                )
+              : undefined
+          }
+        />
+      )}
+      {query.hasNextPage && (
+        <Button disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
+          Load more users ({rows.length} of {query.data?.pages[0]?.meta.total})
+        </Button>
+      )}
+      {editor !== null && (
+        <UserEditor
+          user={editor === 'create' ? null : editor}
+          onClose={() => setEditor(null)}
+          onSaved={() => {
+            setEditor(null)
+            notify('User saved')
+            void cache.invalidateQueries({ queryKey: ['identity'] })
+          }}
+        />
+      )}
+      {action && (
+        <Modal
+          title={action.type === 'deactivate' ? 'Deactivate account?' : 'Revoke sessions?'}
+          onClose={() => {
+            if (!perform.isPending) setAction(null)
+          }}
+        >
+          <p>
+            {action.user.name}{' '}
+            {action.type === 'deactivate'
+              ? 'will lose access to this workspace.'
+              : 'will need to sign in again.'}
+          </p>
+          <SaveError error={perform.error} />
+          <div className="actions">
+            <Button variant="danger" disabled={perform.isPending} onClick={() => perform.mutate()}>
+              Confirm
+            </Button>
+            <Button onClick={() => setAction(null)} disabled={perform.isPending}>
+              Cancel
+            </Button>
+          </div>
+        </Modal>
+      )}
+    </section>
+  )
+}
+export function AuditPage() {
+  const query = useRecords<Audit>('audit', '/api/v1/identity/audit')
+  const rows = query.data?.pages.flatMap((p) => p.data) ?? []
+  return (
+    <>
+      <PageHeader
+        title="Admin Change Log"
+        description="Recorded platform identity actions and their request IDs."
+      />
+      {query.isLoading ? (
+        <Skeleton />
+      ) : query.isError ? (
+        <ErrorState message={errorText(query.error)} retry={() => void query.refetch()} />
+      ) : (
+        <DataTable
+          title="Audit events"
+          rows={rows}
+          rowId={(r) => r.id}
+          columns={[
+            {
+              id: 'time',
+              label: 'Time',
+              value: (r) => r.created_at,
+              render: (r) => <time dateTime={r.created_at}>{new Date(r.created_at).toLocaleString()}</time>,
+            },
+            { id: 'action', label: 'Action', value: (r) => r.action },
+            { id: 'actor', label: 'Actor ID', value: (r) => r.actor_id ?? 'System' },
+            { id: 'scope', label: 'Scope', value: (r) => r.scope },
+            { id: 'resource', label: 'Resource', value: (r) => r.resource_id ?? '—' },
+            {
+              id: 'id',
+              label: 'Request ID',
+              value: (r) => r.request_id,
+              render: (r) => <code>{r.request_id}</code>,
+            },
+          ]}
+        />
+      )}
+      {query.hasNextPage && (
+        <Button disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
+          Load more events ({rows.length} of {query.data?.pages[0]?.meta.total})
+        </Button>
+      )}
+    </>
+  )
+}

@@ -1,0 +1,278 @@
+[
+  {
+    "name": "Calls",
+    "operations": [
+      {
+        "label": "Read",
+        "scope": "calls:read"
+      },
+      {
+        "label": "Call actions",
+        "scope": null
+      },
+      {
+        "label": "Originate / click-to-call",
+        "scope": null
+      }
+    ]
+  },
+  {
+    "name": "CDR",
+    "operations": [
+      {
+        "label": "Read",
+        "scope": "cdr:read"
+      }
+    ]
+  },
+  {
+    "name": "Recordings",
+    "operations": [
+      {
+        "label": "Read & download",
+        "scope": null
+      }
+    ]
+  },
+  {
+    "name": "Voicemails",
+    "operations": [
+      {
+        "label": "Read & download",
+        "scope": null
+      },
+      {
+        "label": "Update status",
+        "scope": null
+      },
+      {
+        "label": "Delete",
+        "scope": null
+      }
+    ]
+  },
+  {
+    "name": "Inbound events",
+    "operations": [
+      {
+        "label": "Config + subscribe",
+        "scope": null
+      }
+    ]
+  },
+  {
+    "name": "Programmable voice (MoXML)",
+    "operations": [
+      {
+        "label": "Control",
+        "scope": null
+      }
+    ]
+  },
+  {
+    "name": "DID voice config (MoXML)",
+    "operations": [
+      {
+        "label": "Read",
+        "scope": null
+      },
+      {
+        "label": "Update Voice URL",
+        "scope": null
+      }
+    ]
+  },
+  {
+    "name": "IVR menus",
+    "operations": [
+      {
+        "label": "Read",
+        "scope": "ivr:read"
+      },
+      {
+        "label": "Create",
+        "scope": "ivr:create"
+      },
+      {
+        "label": "Update",
+        "scope": "ivr:update"
+      },
+      {
+        "label": "Delete",
+        "scope": null
+      }
+    ]
+  },
+  {
+    "name": "Queues",
+    "operations": [
+      {
+        "label": "Read",
+        "scope": "queues:read"
+      },
+      {
+        "label": "Create",
+        "scope": "queues:create"
+      },
+      {
+        "label": "Update",
+        "scope": "queues:update"
+      },
+      {
+        "label": "Delete",
+        "scope": null
+      }
+    ]
+  },
+  {
+    "name": "Conferences",
+    "operations": [
+      {
+        "label": "Read",
+        "scope": "conferences:read"
+      },
+      {
+        "label": "Create",
+        "scope": "conferences:create"
+      },
+      {
+        "label": "Update",
+        "scope": "conferences:update"
+      },
+      {
+        "label": "Delete",
+        "scope": "conferences:delete"
+      },
+      {
+        "label": "Manage members",
+        "scope": null
+      }
+    ]
+  },
+  {
+    "name": "Leads",
+    "operations": [
+      {
+        "label": "Read",
+        "scope": "leads:read"
+      },
+      {
+        "label": "Create",
+        "scope": "leads:create"
+      },
+      {
+        "label": "Update",
+        "scope": "leads:update"
+      },
+      {
+        "label": "Delete",
+        "scope": "leads:delete"
+      }
+    ]
+  },
+  {
+    "name": "Campaigns",
+    "operations": [
+      {
+        "label": "Read",
+        "scope": "campaigns:read"
+      },
+      {
+        "label": "Create",
+        "scope": "campaigns:create"
+      },
+      {
+        "label": "Update",
+        "scope": "campaigns:update"
+      },
+      {
+        "label": "Delete",
+        "scope": "campaigns:delete"
+      }
+    ]
+  },
+  {
+    "name": "Lists",
+    "operations": [
+      {
+        "label": "Read",
+        "scope": "lists:read"
+      },
+      {
+        "label": "Create",
+        "scope": "lists:create"
+      },
+      {
+        "label": "Update",
+        "scope": "lists:update"
+      },
+      {
+        "label": "Delete",
+        "scope": "lists:delete"
+      }
+    ]
+  },
+  {
+    "name": "Users",
+    "operations": [
+      {
+        "label": "Read",
+        "scope": "users:read"
+      },
+      {
+        "label": "Create",
+        "scope": null
+      },
+      {
+        "label": "Update",
+        "scope": null
+      },
+      {
+        "label": "Delete",
+        "scope": null
+      }
+    ]
+  },
+  {
+    "name": "User groups",
+    "operations": [
+      {
+        "label": "Read",
+        "scope": "groups:read"
+      },
+      {
+        "label": "Create",
+        "scope": "groups:create"
+      },
+      {
+        "label": "Update",
+        "scope": "groups:update"
+      },
+      {
+        "label": "Delete",
+        "scope": "groups:delete"
+      }
+    ]
+  },
+  {
+    "name": "Extensions",
+    "operations": [
+      {
+        "label": "Read",
+        "scope": "extensions:read"
+      },
+      {
+        "label": "Create",
+        "scope": "extensions:create"
+      },
+      {
+        "label": "Update",
+        "scope": "extensions:update"
+      },
+      {
+        "label": "Delete",
+        "scope": "extensions:delete"
+      }
+    ]
+  }
+]

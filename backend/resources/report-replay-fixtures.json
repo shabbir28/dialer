@@ -1,0 +1,252 @@
+{
+  "service-desk": {
+    "calls": [
+      {
+        "id": "LAB-01",
+        "agent": "Agent A",
+        "campaign": "Service",
+        "list": "Renewals",
+        "trunk": "West",
+        "remote": "Desk A",
+        "direction": "inbound",
+        "queue": "Support",
+        "wait": 12,
+        "talk": 85,
+        "amd": "Human",
+        "sip": 200,
+        "connected": 1,
+        "sale": 1,
+        "abandoned": 0,
+        "pdd": 450,
+        "state": "Connected",
+        "at": "09:02",
+        "caller_id_source": "Support pool"
+      },
+      {
+        "id": "LAB-02",
+        "agent": "Agent B",
+        "campaign": "Service",
+        "list": "Renewals",
+        "trunk": "West",
+        "remote": "Desk B",
+        "direction": "inbound",
+        "queue": "Support",
+        "wait": 42,
+        "talk": 0,
+        "amd": "Unknown",
+        "sip": 487,
+        "connected": 0,
+        "sale": 0,
+        "abandoned": 1,
+        "pdd": 780,
+        "state": "Ended",
+        "at": "09:03",
+        "caller_id_source": "Support pool"
+      },
+      {
+        "id": "LAB-03",
+        "agent": "Agent A",
+        "campaign": "Outreach",
+        "list": "Review",
+        "trunk": "East",
+        "remote": "Desk A",
+        "direction": "outbound",
+        "queue": null,
+        "wait": 0,
+        "talk": 11,
+        "amd": "Machine",
+        "sip": 200,
+        "connected": 1,
+        "sale": 0,
+        "abandoned": 0,
+        "pdd": 310,
+        "state": "Ended",
+        "at": "09:04",
+        "caller_id_source": "Outreach pool"
+      },
+      {
+        "id": "LAB-04",
+        "agent": "Agent B",
+        "campaign": "Outreach",
+        "list": "Review",
+        "trunk": "East",
+        "remote": "Desk B",
+        "direction": "outbound",
+        "queue": null,
+        "wait": 0,
+        "talk": 0,
+        "amd": "Unknown",
+        "sip": 486,
+        "connected": 0,
+        "sale": 0,
+        "abandoned": 0,
+        "pdd": 550,
+        "state": "Ringing",
+        "at": "09:05",
+        "caller_id_source": "Outreach pool"
+      }
+    ],
+    "samples": [
+      {
+        "minute": "09:02",
+        "channels": 3,
+        "agents": 2
+      },
+      {
+        "minute": "09:03",
+        "channels": 5,
+        "agents": 3
+      }
+    ],
+    "transfers": [
+      {
+        "fronter": "Agent A",
+        "closer": "Desk A",
+        "list": "Renewals",
+        "trunk": "West",
+        "result": "Connected",
+        "sale": 1,
+        "caller_id_source": "Support pool",
+        "amd": "Human"
+      },
+      {
+        "fronter": "Agent B",
+        "closer": "Desk B",
+        "list": "Review",
+        "trunk": "East",
+        "result": "Failed",
+        "sale": 0,
+        "caller_id_source": "Outreach pool",
+        "amd": "Unknown"
+      }
+    ],
+    "shifts": [
+      {
+        "agent": "Agent A",
+        "planned": 240,
+        "attended": 225
+      },
+      {
+        "agent": "Agent B",
+        "planned": 240,
+        "attended": 180
+      }
+    ],
+    "skips": [
+      {
+        "agent": "Agent B",
+        "campaign": "Outreach",
+        "lead": "LAB-L02"
+      },
+      {
+        "agent": "Agent B",
+        "campaign": "Service",
+        "lead": "LAB-L04"
+      }
+    ],
+    "ivr": [
+      {
+        "menu": "Reception",
+        "digit": "1",
+        "valid": 1
+      },
+      {
+        "menu": "Reception",
+        "digit": "1",
+        "valid": 1
+      },
+      {
+        "menu": "Reception",
+        "digit": "9",
+        "valid": 0
+      }
+    ],
+    "control": [
+      {
+        "at": "09:02",
+        "client": "Lab console",
+        "action": "Preview hold",
+        "call": "LAB-01",
+        "outcome": "Simulated"
+      }
+    ],
+    "api": [
+      {
+        "at": "09:01",
+        "client": "Fixture CRM",
+        "operation": "Caller ID lookup",
+        "result": "Returned",
+        "ms": 24
+      }
+    ],
+    "journey": [
+      {
+        "at": "09:00",
+        "lead": "LAB-L01",
+        "field": "Status",
+        "before": "New",
+        "after": "Assigned",
+        "actor": "Lab operator"
+      },
+      {
+        "at": "09:02",
+        "lead": "LAB-L01",
+        "field": "Status",
+        "before": "Assigned",
+        "after": "Contacted",
+        "actor": "Agent A"
+      }
+    ]
+  },
+  "after-hours": {
+    "calls": [
+      {
+        "id": "LAB-N01",
+        "agent": "Agent B",
+        "campaign": "Evening",
+        "list": "Renewals",
+        "trunk": "West",
+        "remote": "Desk B",
+        "direction": "inbound",
+        "queue": "After hours",
+        "wait": 68,
+        "talk": 0,
+        "amd": "Unknown",
+        "sip": 487,
+        "connected": 0,
+        "sale": 0,
+        "abandoned": 1,
+        "pdd": 780,
+        "state": "Ended",
+        "at": "21:00",
+        "caller_id_source": "Support pool"
+      }
+    ],
+    "samples": [
+      {
+        "minute": "21:00",
+        "channels": 1,
+        "agents": 0
+      }
+    ],
+    "ivr": [
+      {
+        "menu": "After hours",
+        "digit": "2",
+        "valid": 1
+      }
+    ],
+    "transfers": [],
+    "shifts": [
+      {
+        "agent": "Agent A",
+        "planned": 60,
+        "attended": 0
+      }
+    ],
+    "skips": [],
+    "control": [],
+    "api": [],
+    "journey": []
+  }
+}

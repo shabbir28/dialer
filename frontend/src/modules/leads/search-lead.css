@@ -1,0 +1,38 @@
+.lead-search-workspace {display:grid;gap:14px;min-width:0}
+.lead-search-workspace .page-intro,.lead-search-workspace .register-summary,.lead-search-workspace>.tabs {margin:0}
+.lead-search-form {overflow:hidden}
+.lead-search-form header {padding:10px 14px;border-bottom:1px solid var(--line)}
+.lead-search-form h2,.lead-detail-panel h2 {font-size:14px;font-weight:650;margin:0}
+.lead-search-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 16px;padding:14px}
+.lead-search-fields .field,.lead-hopper-filter .field {margin:0;min-width:0}
+.lead-search-fields input {width:100%}
+.lead-search-form footer {padding:0 14px 14px}
+.lead-search-reference {grid-column:1/-1}
+.lead-search-reference summary {color:var(--muted);font-size:12px;cursor:pointer}
+.lead-search-reference .field {margin-top:9px;max-width:550px}
+.lead-result-table {padding:0}
+.lead-result-table table {min-width:790px;width:100%}
+.lead-result-table :is(th,td) {padding:9px 12px;text-align:left;overflow-wrap:anywhere;font-size:12px}
+.lead-result-table th {background:var(--subtle);border-bottom:1px solid var(--line)}
+.lead-result-table td {border-bottom:1px solid var(--line)}
+.lead-result-table tr:hover td {background:var(--subtle)}
+.lead-result-table td small {color:var(--muted)}
+.lead-result-name {font-weight:650;color:var(--ink)}
+.lead-result-name:hover {text-decoration:underline}
+.lead-pagination {display:flex;align-items:center;justify-content:flex-end;gap:6px;padding:8px 12px}
+.lead-pagination span {margin-right:auto;color:var(--muted);font-size:12px}
+.lead-detail-panel {padding:14px}
+.lead-detail-facts {margin-bottom:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}
+.lead-detail-facts div {min-width:0;display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:9px 0}
+.lead-detail-facts :is(dt,dd) {font-size:13px;overflow-wrap:anywhere}
+.lead-detail-facts dt,.lead-search-note {color:var(--muted)}
+.lead-detail-facts dd {margin:0;text-align:right}
+.lead-detail-note {white-space:pre-wrap;overflow-wrap:anywhere}
+.lead-hopper-filter {max-width:300px}
+@media(max-width:620px){
+  .lead-search-fields{gap:9px 10px}
+  .lead-search-workspace .register-summary{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .lead-detail-facts{grid-template-columns:minmax(0,1fr)}
+  .lead-search-workspace>.tabs{flex-wrap:wrap}
+}
+@media(max-width:350px){.lead-search-fields{grid-template-columns:minmax(0,1fr)}}

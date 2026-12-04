@@ -1,0 +1,824 @@
+{
+  "paths": {
+    "/api/v1/organizations/{organization}/lead-lists/{record}/settings": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "name": "record",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Administrative settings"
+        ],
+        "operationId": "readLeadListPreferences",
+        "summary": "Read local LeadList settings",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped resource preferences",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "kind",
+                        "settings",
+                        "version"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "enum": [
+                            "list"
+                          ]
+                        },
+                        "settings": {
+                          "$ref": "#/components/schemas/LeadListPreferences"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Administrative settings"
+        ],
+        "operationId": "updateLeadListPreferences",
+        "summary": "Save local LeadList settings",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped resource preferences",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "kind",
+                        "settings",
+                        "version"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "enum": [
+                            "list"
+                          ]
+                        },
+                        "settings": {
+                          "$ref": "#/components/schemas/LeadListPreferences"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "expected_version",
+                  "settings"
+                ],
+                "properties": {
+                  "expected_version": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "settings": {
+                    "$ref": "#/components/schemas/LeadListPreferences"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/inbound/destinations/{record}/settings": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "name": "record",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Administrative settings"
+        ],
+        "operationId": "readInboundDestinationPreferences",
+        "summary": "Read local InboundDestination settings",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped resource preferences",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "kind",
+                        "settings",
+                        "version"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "enum": [
+                            "did",
+                            "queue"
+                          ]
+                        },
+                        "settings": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/QueuePreferences"
+                            },
+                            {
+                              "$ref": "#/components/schemas/NumberPreferences"
+                            }
+                          ]
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Administrative settings"
+        ],
+        "operationId": "updateInboundDestinationPreferences",
+        "summary": "Save local InboundDestination settings",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped resource preferences",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "kind",
+                        "settings",
+                        "version"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "enum": [
+                            "did",
+                            "queue"
+                          ]
+                        },
+                        "settings": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/QueuePreferences"
+                            },
+                            {
+                              "$ref": "#/components/schemas/NumberPreferences"
+                            }
+                          ]
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "expected_version",
+                  "settings"
+                ],
+                "properties": {
+                  "expected_version": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "settings": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/QueuePreferences"
+                      },
+                      {
+                        "$ref": "#/components/schemas/NumberPreferences"
+                      }
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "LeadListPreferences": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string",
+            "x-section": "Overview",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "active": {
+            "title": "List enabled",
+            "type": "boolean",
+            "x-section": "Overview"
+          },
+          "campaign_id": {
+            "title": "Campaign",
+            "type": "integer",
+            "x-section": "Overview",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "x-reference": "campaigns"
+          },
+          "timezone": {
+            "title": "Time zone",
+            "type": "string",
+            "x-section": "Calling window",
+            "minLength": 1,
+            "maxLength": 80,
+            "format": "iana-timezone"
+          },
+          "opens": {
+            "title": "Start time",
+            "type": "string",
+            "x-section": "Calling window",
+            "minLength": 1,
+            "maxLength": 5,
+            "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "closes": {
+            "title": "End time",
+            "type": "string",
+            "x-section": "Calling window",
+            "minLength": 1,
+            "maxLength": 5,
+            "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "vendor_id": {
+            "title": "Lead vendor",
+            "type": "integer",
+            "x-section": "Where it came from",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "x-reference": "vendors"
+          },
+          "source": {
+            "title": "Source reference",
+            "type": "string",
+            "x-section": "Where it came from",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "unit_cost_cents": {
+            "title": "Cost per lead (cents)",
+            "type": "integer",
+            "x-section": "Where it came from",
+            "minimum": 0,
+            "maximum": 10000000
+          },
+          "dial_order": {
+            "title": "Dial order",
+            "type": "integer",
+            "x-section": "Overview",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "caller_id": {
+            "title": "Caller ID override",
+            "type": "string",
+            "x-section": "Overview",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[+0-9*#]{1,32}$"
+          },
+          "expires_on": {
+            "title": "Expires on",
+            "type": "string",
+            "x-section": "Overview",
+            "format": "date",
+            "minLength": 10,
+            "maxLength": 10
+          },
+          "timezone_from": {
+            "title": "Work out the lead’s timezone from",
+            "type": "string",
+            "x-section": "Calling window",
+            "enum": [
+              "Area code (NANPA)",
+              "Area code table",
+              "US ZIP code",
+              "Canadian postal code",
+              "Country code",
+              "The lead’s own timezone",
+              "Fixed time zone"
+            ]
+          },
+          "total_cost_cents": {
+            "title": "Total cost (cents)",
+            "type": "integer",
+            "x-section": "Where it came from",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "bought_on": {
+            "title": "Bought on",
+            "type": "string",
+            "x-section": "Where it came from",
+            "format": "date",
+            "minLength": 10,
+            "maxLength": 10
+          }
+        }
+      },
+      "QueuePreferences": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string",
+            "x-section": "Overview",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "strategy": {
+            "title": "Distribution",
+            "type": "string",
+            "x-section": "Overview",
+            "enum": [
+              "Ring all",
+              "Round robin",
+              "Least recent",
+              "Fewest calls"
+            ]
+          },
+          "wrap_up_seconds": {
+            "title": "Wrap-up after a call (seconds)",
+            "type": "integer",
+            "x-section": "Overview",
+            "minimum": 0,
+            "maximum": 3600
+          },
+          "agent_ids": {
+            "title": "Assigned agents",
+            "type": "array",
+            "x-section": "Staff",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "maxItems": 100,
+            "uniqueItems": true,
+            "x-reference": "agents"
+          },
+          "ring_seconds": {
+            "title": "Ring time (seconds)",
+            "type": "integer",
+            "x-section": "Staff",
+            "minimum": 1,
+            "maximum": 600
+          },
+          "retry_seconds": {
+            "title": "Retry delay (seconds)",
+            "type": "integer",
+            "x-section": "Staff",
+            "minimum": 0,
+            "maximum": 600
+          },
+          "max_wait_seconds": {
+            "title": "Maximum wait (seconds)",
+            "type": "integer",
+            "x-section": "While they wait",
+            "minimum": 1,
+            "maximum": 10800
+          },
+          "announce_position": {
+            "title": "Announce queue position",
+            "type": "boolean",
+            "x-section": "While they wait"
+          },
+          "music_ref": {
+            "title": "Hold music reference",
+            "type": "string",
+            "x-section": "While they wait",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "press_one": {
+            "title": "Require the caller to press 1",
+            "type": "boolean",
+            "x-section": "Press-1 gate"
+          },
+          "gate_seconds": {
+            "title": "Wait for input (seconds)",
+            "type": "integer",
+            "x-section": "Press-1 gate",
+            "minimum": 1,
+            "maximum": 120
+          },
+          "gate_failure": {
+            "title": "If the caller does not press 1",
+            "type": "string",
+            "x-section": "Press-1 gate",
+            "enum": [
+              "End the preview",
+              "Continue to queue"
+            ]
+          }
+        }
+      },
+      "NumberPreferences": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string",
+            "x-section": "Routing",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "queue_id": {
+            "title": "Destination queue",
+            "type": "integer",
+            "x-section": "Routing",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "x-reference": "queues"
+          },
+          "screen_anonymous": {
+            "title": "Screen anonymous callers",
+            "type": "boolean",
+            "x-section": "Screening"
+          },
+          "screen_blocklist": {
+            "title": "Check blacklist",
+            "type": "boolean",
+            "x-section": "Screening"
+          },
+          "recording": {
+            "title": "Recording preference",
+            "type": "string",
+            "x-section": "Recording & capture",
+            "enum": [
+              "Off",
+              "After consent"
+            ]
+          },
+          "capture_caller_id": {
+            "title": "Capture caller ID in rehearsal",
+            "type": "boolean",
+            "x-section": "Recording & capture"
+          },
+          "ring_seconds": {
+            "title": "Ring timeout (seconds)",
+            "type": "integer",
+            "x-section": "Advanced",
+            "minimum": 1,
+            "maximum": 600
+          },
+          "timezone": {
+            "title": "Time zone",
+            "type": "string",
+            "x-section": "Advanced",
+            "minLength": 1,
+            "maxLength": 80,
+            "format": "iana-timezone"
+          },
+          "active": {
+            "title": "Status",
+            "type": "boolean",
+            "x-section": "Routing"
+          },
+          "route_type": {
+            "title": "Route to",
+            "type": "string",
+            "enum": [
+              "extension",
+              "ivr",
+              "queue",
+              "voicemail",
+              "conference",
+              "time-condition"
+            ],
+            "x-section": "Routing"
+          },
+          "route_id": {
+            "title": "Destination",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "x-section": "Routing"
+          },
+          "screening_rules": {
+            "title": "Inbound filters",
+            "type": "array",
+            "maxItems": 16,
+            "x-section": "Screening",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "field",
+                "decision",
+                "enabled"
+              ],
+              "properties": {
+                "field": {
+                  "enum": [
+                    "anonymous",
+                    "dnc",
+                    "area-code",
+                    "state",
+                    "caller-prefix"
+                  ]
+                },
+                "decision": {
+                  "enum": [
+                    "Block",
+                    "Allow"
+                  ]
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "value": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                }
+              }
+            }
+          },
+          "capture_headers": {
+            "title": "SIP headers to the lead",
+            "type": "array",
+            "maxItems": 12,
+            "x-section": "Recording & capture",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "header",
+                "kind",
+                "field"
+              ],
+              "properties": {
+                "header": {
+                  "type": "string",
+                  "pattern": "^[Xx]-[A-Za-z0-9][A-Za-z0-9-]{0,61}$"
+                },
+                "kind": {
+                  "enum": [
+                    "custom",
+                    "lead"
+                  ]
+                },
+                "field": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$"
+                }
+              }
+            }
+          },
+          "replace_captured_values": {
+            "title": "Header values replace what the lead already has",
+            "type": "boolean",
+            "x-section": "Recording & capture"
+          }
+        }
+      }
+    }
+  }
+}

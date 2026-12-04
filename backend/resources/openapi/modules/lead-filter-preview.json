@@ -1,0 +1,149 @@
+{
+  "paths": {
+    "/api/v1/organizations/{organization}/lead-filters/preview": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "post": {
+        "operationId": "previewLeadFilter",
+        "summary": "Count matching leads in an organization list",
+        "description": "Read-only preview for all conditions combined with AND. A missing field does not satisfy a match. This operation never queues leads.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "list_id",
+                  "rules"
+                ],
+                "properties": {
+                  "list_id": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "rules": {
+                    "type": "array",
+                    "maxItems": 12,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "field",
+                        "operator",
+                        "values"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "field": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+                        },
+                        "operator": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 50,
+                          "enum": [
+                            "is any of",
+                            "is none of",
+                            "is exactly",
+                            "is anything but",
+                            "contains any of",
+                            "contains none of",
+                            "starts with"
+                          ]
+                        },
+                        "values": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 20,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          }
+                        }
+                      }
+                    },
+                    "minItems": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "list_id",
+                        "matched"
+                      ],
+                      "properties": {
+                        "list_id": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "matched": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    }
+  }
+}

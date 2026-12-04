@@ -1,0 +1,19 @@
+{
+  "name": "dialer-api-contract-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test frontend-fixtures.test.mjs && node validate-openapi.mjs",
+    "test:http": "node verify-local-api.mjs",
+    "lint:php": "node check-php-syntax.mjs"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "devDependencies": {
+    "@apidevtools/swagger-parser": "^13.1.0",
+    "ajv": "^8.0.0",
+    "ajv-formats": "^3.0.0",
+    "php-parser": "^3.0.0"
+  }
+}

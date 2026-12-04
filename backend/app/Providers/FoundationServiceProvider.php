@@ -1,0 +1,35 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Providers;
+
+use App\Modules\Foundation\Infrastructure\EnvironmentGuard;
+use App\Modules\Foundation\Infrastructure\LabReadiness;
+use App\Modules\Foundation\Readiness;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\ServiceProvider;
+
+final class FoundationServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        // Laravel merges framework defaults into database.connections.
+        $this->app['config']->set('database.connections', ['pgsql' => config('database.connections.pgsql')]);
+        // The API has no public file transfer surface in M01.
+        $this->app['config']->set('filesystems.disks.local.serve', false);
+        $this->app['config']->set('cors.paths', []);
+        $this->app->bind(Readiness::class, LabReadiness::class);
+        $this->app->bind(\App\Modules\Provider\ProviderRead::class, \App\Modules\Provider\MockProvider::class);
+        $this->app->bind(\App\Modules\Provider\LeadSnapshotReader::class, \App\Modules\Provider\MockLeadSnapshot::class);
+    }
+
+    public function boot(): void
+    {
+        DB::prohibitDestructiveCommands();
+        // Initial setup needs no key yet. Validate the lab target even during setup.
+        $initialSetup = $this->app->runningInConsole()
+            && in_array($_SERVER['argv'][1] ?? '', ['package:discover', 'key:generate'], true);
+        EnvironmentGuard::validateConfigured(requireKey: ! $initialSetup);
+    }
+}

@@ -1,0 +1,286 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Leads;
+
+use App\Modules\Foundation\Http\ApiResponse;
+use App\Modules\Compliance\ContactEligibility;
+use App\Modules\Organizations\DirectoryAccess;
+use App\Modules\Provider\LeadSnapshotReader;
+use App\Modules\Workspace\ResourcePreferences;
+use App\Modules\Workspace\ConfigurationRecord;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Validation\ValidationException;
+
+final class LeadController
+{
+    public function __construct(
+        private DirectoryAccess $access,
+        private LeadImport $imports,
+        private LeadSnapshotReader $provider,
+        private ResourcePreferences $preferences,
+        private LeadWorkspaceRead $workspace,
+    ) {}
+
+    private function listIn(int $organization, int $id): LeadList
+    {
+        return LeadList::where('organization_id', $organization)->findOrFail($id);
+    }
+
+    public function lists(LeadsRequest $request, int $organization): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization);
+        $page=LeadList::where('organization_id',$organization)->when($request->boolean('include_archived'),fn ($query)=>$query->withTrashed())
+            ->orderBy('id')->paginate($request->integer('per_page',25));
+        if ($request->routeIs('key.*')) return ApiResponse::page($request,$page);
+        $ids=$page->getCollection()->pluck('id');
+        $counts=LeadRecord::where('organization_id',$organization)->whereIn('list_id',$ids)
+            ->selectRaw('list_id, count(*) as total')->groupBy('list_id')->pluck('total','list_id');
+        $preferences=ConfigurationRecord::where('organization_id',$organization)->where('kind','list-preferences')
+            ->whereIn('name',$ids->map(fn($id)=>(string)$id))->get()->keyBy('name');
+        $campaigns=$request->user()->hasPermission('campaigns.read') ? DB::table('campaigns')->where('organization_id',$organization)
+            ->whereIn('id',$preferences->map(fn($row)=>$row->fields['campaign_id']??null)->filter())->whereNull('archived_at')->pluck('name','id') : collect();
+        return ApiResponse::page($request,$page,function ($list) use ($counts,$preferences,$campaigns) {
+            $fields=$preferences->get($list->id)?->fields??[];
+            return [...$list->toArray(),'summary'=>['leads'=>(int)$counts->get($list->id,0),'active'=>$fields['active']??null,
+                'archived'=>$list->trashed(),'description'=>$fields['description']??null,'timezone_from'=>$fields['timezone_from']??null,
+                'timezone'=>$fields['timezone']??null,'campaign'=>$campaigns->get($fields['campaign_id']??0),
+                'campaign_id'=>$campaigns->has($fields['campaign_id']??0) ? $fields['campaign_id'] : null]];
+        });
+    }
+
+    public function createList(LeadsRequest $request, int $organization): JsonResponse
+    {
+        $data = $this->access->change(
+            $request,
+            $organization,
+            'manage',
+            'leads.list.created',
+            function () use ($request, $organization) {
+                $list = new LeadList([
+                    'name' => $request->validated('name'),
+                    'fields' => $request->validated('fields', []),
+                ]);
+                $list->organization_id = $organization;
+                $list->save();
+                if ($request->has('settings')) {
+                    $this->preferences->save($request->user(), $organization, 'list', $list->id, 0, $request->validated('settings'));
+                }
+                return $list->toArray();
+            },
+        );
+        return ApiResponse::success($request, $data, 201);
+    }
+
+    public function rename(LeadsRequest $request, int $organization, int $list): JsonResponse
+    {
+        return ApiResponse::success(
+            $request,
+            $this->access->change($request, $organization, 'manage', 'leads.list.renamed', function () use (
+                $request,
+                $organization,
+                $list,
+            ) {
+                $model = $this->listIn($organization, $list);
+                $model->update(['name' => $request->validated('name')]);
+                return $model->toArray();
+            }),
+        );
+    }
+
+    public function archiveList(LeadsRequest $request, int $organization, int $list): JsonResponse
+    {
+        return ApiResponse::success(
+            $request,
+            $this->access->change($request, $organization, 'manage', 'leads.list.archived', function () use (
+                $organization,
+                $list,
+            ) {
+                $this->listIn($organization, $list)->delete();
+                return ['id' => $list, 'archived' => true];
+            }),
+        );
+    }
+
+    public function records(LeadsRequest $request, int $organization, int $list): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization);
+        LeadList::where('organization_id', $organization)->when($request->boolean('include_archived'),fn ($query)=>$query->withTrashed())->findOrFail($list);
+        return ApiResponse::page(
+            $request,
+            LeadRecord::where('list_id', $list)->orderBy('id')->paginate($request->integer('per_page', 25)),
+        );
+    }
+
+    public function search(LeadsRequest $request, int $organization): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization);
+        $rows = LeadRecord::query()->join('lead_lists', 'lead_lists.id', '=', 'lead_records.list_id')
+            ->where('lead_lists.organization_id', $organization)->whereNull('lead_lists.deleted_at');
+        if ($request->has('q')) {
+            $query = $request->validated('q');
+            $rows->where(function ($rows) use ($query): void {
+                $rows->whereRaw('strpos(lower(lead_records.subject_ref), lower(?)) > 0', [$query])
+                    ->orWhereRaw('strpos(lower(lead_lists.name), lower(?)) > 0', [$query]);
+            });
+        }
+        if ($request->has('lead_id')) {
+            $rows->where('lead_records.id', $request->integer('lead_id'));
+        }
+        foreach (LeadsRequest::SEARCH_ATTRIBUTES as $key) {
+            if (!$request->has($key)) continue;
+            $value = $request->validated($key);
+            if (in_array($key,['phone_number','alt_phone'],true)) {
+                $number = preg_replace('/[^0-9]/','',$value);
+                if ($number !== '') {
+                    $rows->whereRaw("strpos(regexp_replace(lead_records.attributes ->> ?, '[^0-9]', '', 'g'), ?) > 0",[$key,$number]);
+                    continue;
+                }
+            }
+            $rows->whereRaw('strpos(lower(lead_records.attributes ->> ?), lower(?)) > 0', [$key,$value]);
+        }
+        $rows->orderBy('lead_records.id')->select('lead_records.id', 'subject_ref', 'lead_lists.name as list_name', 'provenance');
+        if ($request->input('view') !== 'workspace') return ApiResponse::page($request,$rows->paginate($request->integer('per_page',25)));
+        $page = $rows->addSelect('lead_records.list_id','lead_records.attributes')->paginate($request->integer('per_page',25));
+        $summaries = $this->workspace->summaries($request->user(),$organization,$page->items());
+        return ApiResponse::page($request,$page,static fn ($lead)=>[
+            'id'=>$lead->id,'subject_ref'=>$lead->subject_ref,'list_name'=>$lead->list_name,'provenance'=>$lead->provenance,
+            'workspace'=>$summaries[$lead->id],
+        ]);
+    }
+
+    public function show(LeadsRequest $request, int $organization, int $list, int $lead): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(),$organization);
+        $parent = $this->listIn($organization,$list);
+        $record = LeadRecord::where('organization_id',$organization)->where('list_id',$list)->findOrFail($lead);
+        return ApiResponse::success($request,$this->workspace->details($request->user(),$organization,$parent,$record));
+    }
+
+    public function createRecord(LeadsRequest $request, int $organization, int $list): JsonResponse
+    {
+        return $this->saveRecord($request, $organization, $list, null);
+    }
+
+    public function edit(LeadsRequest $request, int $organization, int $list, int $lead): JsonResponse
+    {
+        return $this->saveRecord($request, $organization, $list, $lead);
+    }
+
+    private function saveRecord(LeadsRequest $request, int $organization, int $list, ?int $id): JsonResponse
+    {
+        $data = $this->access->change(
+            $request,
+            $organization,
+            'manage',
+            'leads.record.saved',
+            function () use ($request, $organization, $list, $id) {
+                $parent = $this->listIn($organization, $list);
+                $attributes = $request->validated('attributes', []);
+                if (array_diff(array_keys($attributes), $parent->fields)) {
+                    throw ValidationException::withMessages([
+                        'attributes' => ['Use only custom fields declared on this list.'],
+                    ]);
+                }
+                $lead =
+                    $id === null
+                        ? new LeadRecord($request->safe()->only(['subject_ref', 'provenance']))
+                        : LeadRecord::where('list_id', $list)->findOrFail($id);
+                if (
+                    $id === null &&
+                    ContactEligibility::isSuppressed($organization, $lead->subject_ref)
+                ) {
+                    throw ValidationException::withMessages([
+                        'subject_ref' => ['The subject is suppressed.'],
+                    ]);
+                }
+                $lead->organization_id = $organization;
+                $lead->list_id = $list;
+                $attributes=LeadFieldRules::apply(LeadFieldRules::forList($parent),$attributes,
+                    $id===null?null:(array)$lead->getAttribute('attributes'),$request->user()->platform_role==='admin');
+                $lead->setAttribute('attributes', (object) $attributes);
+                $lead->save();
+                return $lead->toArray();
+            },
+        );
+        return ApiResponse::success($request, $data, $id === null ? 201 : 200);
+    }
+
+    public function archiveRecord(
+        LeadsRequest $request,
+        int $organization,
+        int $list,
+        int $lead,
+    ): JsonResponse {
+        return ApiResponse::success(
+            $request,
+            $this->access->change(
+                $request,
+                $organization,
+                'manage',
+                'leads.record.archived',
+                function () use ($organization, $list, $lead) {
+                    $this->listIn($organization, $list);
+                    LeadRecord::where('list_id', $list)->findOrFail($lead)->delete();
+                    return ['id' => $lead, 'archived' => true];
+                },
+            ),
+        );
+    }
+
+    public function import(LeadsRequest $request, int $organization, int $list): JsonResponse
+    {
+        $apply = $request->validated('mode') === 'apply';
+        $run = fn() => $this->imports->review(
+            $this->listIn($organization, $list),
+            $request->validated('csv'),
+            $request->validated('provenance'),
+            $apply,
+            $request->user()->id,
+            $request->user()->platform_role==='admin',
+        );
+        if ($apply) {
+            $report = $this->access->change($request, $organization, 'manage', 'leads.import.applied', $run);
+        } else {
+            DirectoryAccess::scope($request->user(), $organization, 'manage');
+            $report = $run();
+        }
+        return ApiResponse::success($request, $report);
+    }
+
+    public function comparison(LeadsRequest $request, int $organization, int $list): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization);
+        $this->listIn($organization, $list);
+        $snapshot = $this->provider->leads($organization);
+        $observations = array_column($snapshot['rows'], 'attributes', 'subject_ref');
+        $diff = [];
+        $total = 0;
+        $add = function (string $ref, string $reason) use (&$diff, &$total): void {
+            $total++;
+            if (count($diff) < 100) {
+                $diff[] = ['subject_ref' => $ref, 'reason' => $reason];
+            }
+        };
+        foreach (LeadRecord::where('list_id', $list)->lazyById(100) as $lead) {
+            if (!array_key_exists($lead->subject_ref, $observations)) {
+                $add($lead->subject_ref, 'local_only');
+            } elseif ((array) $lead->getAttribute('attributes') != $observations[$lead->subject_ref]) {
+                $add($lead->subject_ref, 'attributes_differ');
+            }
+            unset($observations[$lead->subject_ref]);
+        }
+        foreach (array_keys($observations) as $ref) {
+            $add($ref, 'provider_only');
+        }
+        return ApiResponse::success($request, [
+            'source' => $snapshot['source'],
+            'observed_at' => $snapshot['observed_at'],
+            'capability' => 'fixture',
+            'differences' => $diff,
+            'total_differences' => $total,
+        ]);
+    }
+}

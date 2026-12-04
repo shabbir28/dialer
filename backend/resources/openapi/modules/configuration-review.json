@@ -1,0 +1,3469 @@
+{
+  "paths": {
+    "/api/v1/organizations/{organization}/campaigns": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "operationId": "listCampaign",
+        "tags": [
+          "Campaign registry"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "List campaign metadata",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Local configuration registry result",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CampaignRecord"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createCampaign",
+        "tags": [
+          "Campaign registry"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Create campaign metadata",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Local configuration registry result",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CampaignRecord"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "code",
+                  "name",
+                  "kind"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[A-Z0-9][A-Z0-9_-]{0,47}$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "service",
+                      "outreach"
+                    ]
+                  },
+                  "provider_key": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 64,
+                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                  },
+                  "options": {
+                    "$ref": "#/components/schemas/CampaignOptions"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/campaigns/{record}": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "in": "path",
+          "name": "record",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "editCampaign",
+        "tags": [
+          "Campaign registry"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Edit campaign metadata",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Local configuration registry result",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CampaignRecord"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "provider_key": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 64,
+                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                  },
+                  "options": {
+                    "$ref": "#/components/schemas/CampaignOptions"
+                  },
+                  "expected_revision": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "additionalProperties": false,
+                "minProperties": 1,
+                "dependentRequired": {
+                  "options": [
+                    "expected_revision"
+                  ],
+                  "expected_revision": [
+                    "options"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "archiveCampaign",
+        "tags": [
+          "Campaign registry"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Archive campaign metadata",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Local configuration registry result",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CampaignRecord"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/campaigns/{record}/comparison": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "in": "path",
+          "name": "record",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "operationId": "compareCampaign",
+        "tags": [
+          "Campaign registry"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Compare campaign metadata",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Local configuration registry result",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CampaignComparison"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/campaigns/{record}/versions": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "in": "path",
+          "name": "record",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "operationId": "listVersionsCampaign",
+        "tags": [
+          "Campaign registry"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "List Versions campaign metadata",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Local configuration registry result",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CampaignRevision"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "draftVersionCampaign",
+        "tags": [
+          "Campaign registry"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Draft Version campaign metadata",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Local configuration registry result",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CampaignRevision"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "desired_state",
+                  "rollback_plan"
+                ],
+                "properties": {
+                  "desired_state": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "paused"
+                    ]
+                  },
+                  "rollback_plan": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 320
+                  },
+                  "options": {
+                    "$ref": "#/components/schemas/CampaignOptions"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/campaigns/{record}/versions/{version}/approve": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "in": "path",
+          "name": "record",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "in": "path",
+          "name": "version",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "post": {
+        "operationId": "approveVersionCampaign",
+        "tags": [
+          "Campaign registry"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Approve Version campaign metadata",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Local configuration registry result",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CampaignRevision"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/campaigns/{record}/versions/{version}/publish": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "in": "path",
+          "name": "record",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "in": "path",
+          "name": "version",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "post": {
+        "operationId": "publishLocalVersionCampaign",
+        "tags": [
+          "Campaign registry"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Publish Local Version campaign metadata",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Local configuration registry result",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CampaignRevision"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/carrier-assets": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "operationId": "listCarrier",
+        "tags": [
+          "Carrier registry"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "List carrier metadata",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Local configuration registry result",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CarrierRecord"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createCarrier",
+        "tags": [
+          "Carrier registry"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Create carrier metadata",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Local configuration registry result",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CarrierRecord"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "code",
+                  "name",
+                  "kind"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[A-Z0-9][A-Z0-9_-]{0,47}$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "server",
+                      "endpoint",
+                      "carrier"
+                    ]
+                  },
+                  "provider_key": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 64,
+                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                  },
+                  "profile": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/TrunkInventoryProfile"
+                      },
+                      {
+                        "$ref": "#/components/schemas/ExtensionInventoryProfile"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/carrier-assets/{record}": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "in": "path",
+          "name": "record",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "editCarrier",
+        "tags": [
+          "Carrier registry"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Edit carrier metadata",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Local configuration registry result",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CarrierRecord"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "provider_key": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 64,
+                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                  },
+                  "profile": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/TrunkInventoryProfile"
+                      },
+                      {
+                        "$ref": "#/components/schemas/ExtensionInventoryProfile"
+                      }
+                    ]
+                  },
+                  "expected_profile_version": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "additionalProperties": false,
+                "minProperties": 1,
+                "dependentRequired": {
+                  "profile": [
+                    "expected_profile_version"
+                  ],
+                  "expected_profile_version": [
+                    "profile"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "archiveCarrier",
+        "tags": [
+          "Carrier registry"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Archive carrier metadata",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Local configuration registry result",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CarrierRecord"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/carrier-assets/{record}/comparison": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "in": "path",
+          "name": "record",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "operationId": "compareCarrier",
+        "tags": [
+          "Carrier registry"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Compare carrier metadata",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Local configuration registry result",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CarrierComparison"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/carrier-assets/{record}/versions": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "in": "path",
+          "name": "record",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "operationId": "listVersionsCarrier",
+        "tags": [
+          "Carrier registry"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "List Versions carrier metadata",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Local configuration registry result",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CarrierRevision"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "draftVersionCarrier",
+        "tags": [
+          "Carrier registry"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Draft Version carrier metadata",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Local configuration registry result",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CarrierRevision"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "desired_state",
+                  "rollback_plan"
+                ],
+                "properties": {
+                  "desired_state": {
+                    "type": "string",
+                    "enum": [
+                      "online",
+                      "maintenance",
+                      "offline"
+                    ]
+                  },
+                  "rollback_plan": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 320
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/carrier-assets/{record}/versions/{version}/approve": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "in": "path",
+          "name": "record",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "in": "path",
+          "name": "version",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "post": {
+        "operationId": "approveVersionCarrier",
+        "tags": [
+          "Carrier registry"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Approve Version carrier metadata",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Local configuration registry result",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CarrierRevision"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/carrier-assets/{record}/versions/{version}/publish": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "in": "path",
+          "name": "record",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "in": "path",
+          "name": "version",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "post": {
+        "operationId": "publishLocalVersionCarrier",
+        "tags": [
+          "Carrier registry"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Publish Local Version carrier metadata",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Local configuration registry result",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CarrierRevision"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/carrier-assets/extensions/import": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "post": {
+        "operationId": "importExtensionInventory",
+        "tags": [
+          "Carrier registry"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Preview or import local extension inventory from CSV",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Extension import counts",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "accepted",
+                        "skipped",
+                        "applied"
+                      ],
+                      "properties": {
+                        "accepted": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "skipped": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "applied": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "csv",
+                  "apply"
+                ],
+                "properties": {
+                  "csv": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 65536
+                  },
+                  "apply": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CampaignRecord": {
+        "type": "object",
+        "required": [
+          "id",
+          "organization_id",
+          "code",
+          "name",
+          "kind",
+          "provider_key",
+          "current_version",
+          "archived_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "organization_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Z0-9][A-Z0-9_-]{0,47}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "service",
+              "outreach"
+            ]
+          },
+          "provider_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          },
+          "current_version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "archived_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "configuration": {
+            "type": "object",
+            "properties": {
+              "revision": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "options": {
+                "$ref": "#/components/schemas/CampaignOptions"
+              },
+              "published_options": {
+                "$ref": "#/components/schemas/CampaignOptions"
+              },
+              "published_state": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "active",
+                  "paused",
+                  null
+                ]
+              }
+            },
+            "required": [
+              "revision",
+              "options",
+              "published_options",
+              "published_state"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "CampaignRevision": {
+        "type": "object",
+        "required": [
+          "id",
+          "registry_id",
+          "version",
+          "base_version",
+          "desired_state",
+          "rollback_plan",
+          "review_state",
+          "author_id",
+          "reviewer_id",
+          "approved_at",
+          "published_at",
+          "created_at",
+          "updated_at",
+          "options"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "registry_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "base_version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "desired_state": {
+            "type": "string",
+            "enum": [
+              "active",
+              "paused"
+            ]
+          },
+          "rollback_plan": {
+            "type": "string",
+            "maxLength": 320,
+            "minLength": 8
+          },
+          "review_state": {
+            "enum": [
+              "draft",
+              "approved",
+              "published"
+            ]
+          },
+          "author_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "reviewer_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "approved_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "options": {
+            "$ref": "#/components/schemas/CampaignOptions"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CampaignComparison": {
+        "type": "object",
+        "required": [
+          "source",
+          "native_status",
+          "observed_state",
+          "observed_at",
+          "desired_state",
+          "comparison",
+          "capability_gaps"
+        ],
+        "properties": {
+          "source": {
+            "const": "synthetic"
+          },
+          "native_status": {
+            "const": "unverified"
+          },
+          "observed_state": {
+            "type": "string"
+          },
+          "observed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "desired_state": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "comparison": {
+            "enum": [
+              "match",
+              "different",
+              "unknown"
+            ]
+          },
+          "capability_gaps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "operations": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "metrics",
+              "hopper"
+            ],
+            "properties": {
+              "metrics": {
+                "type": "object",
+                "properties": {
+                  "dialing": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "waiting": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "connected": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "in_hopper": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "dialable": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "online": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "abandon_rate": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "calls_today": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "dialing",
+                  "waiting",
+                  "connected",
+                  "in_hopper",
+                  "dialable",
+                  "online",
+                  "abandon_rate",
+                  "calls_today"
+                ],
+                "additionalProperties": false
+              },
+              "hopper": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "subject",
+                        "status"
+                      ],
+                      "properties": {
+                        "subject": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "enum": [
+                            "Ready",
+                            "Queued",
+                            "In call",
+                            "Hold",
+                            "Done",
+                            "DNC"
+                          ]
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "CarrierRecord": {
+        "type": "object",
+        "required": [
+          "id",
+          "organization_id",
+          "code",
+          "name",
+          "kind",
+          "provider_key",
+          "current_version",
+          "archived_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "organization_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Z0-9][A-Z0-9_-]{0,47}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "server",
+              "endpoint",
+              "carrier"
+            ]
+          },
+          "provider_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          },
+          "current_version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "archived_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "CarrierRevision": {
+        "type": "object",
+        "required": [
+          "id",
+          "registry_id",
+          "version",
+          "base_version",
+          "desired_state",
+          "rollback_plan",
+          "review_state",
+          "author_id",
+          "reviewer_id",
+          "approved_at",
+          "published_at",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "registry_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "base_version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "desired_state": {
+            "type": "string",
+            "enum": [
+              "online",
+              "maintenance",
+              "offline"
+            ]
+          },
+          "rollback_plan": {
+            "type": "string",
+            "maxLength": 320,
+            "minLength": 8
+          },
+          "review_state": {
+            "enum": [
+              "draft",
+              "approved",
+              "published"
+            ]
+          },
+          "author_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "reviewer_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "approved_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CarrierComparison": {
+        "type": "object",
+        "required": [
+          "source",
+          "native_status",
+          "observed_state",
+          "observed_at",
+          "desired_state",
+          "comparison",
+          "capability_gaps"
+        ],
+        "properties": {
+          "source": {
+            "const": "synthetic"
+          },
+          "native_status": {
+            "const": "unverified"
+          },
+          "observed_state": {
+            "type": "string"
+          },
+          "observed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "desired_state": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "comparison": {
+            "enum": [
+              "match",
+              "different",
+              "unknown"
+            ]
+          },
+          "capability_gaps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "CampaignOptions": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "maxLength": 240
+          },
+          "dial_mode": {
+            "type": "string",
+            "enum": [
+              "Manual",
+              "Preview",
+              "Ratio",
+              "Blended",
+              "Inbound",
+              "Press-1"
+            ]
+          },
+          "require_disposition": {
+            "type": "boolean"
+          },
+          "hide_system_dispositions": {
+            "type": "boolean"
+          },
+          "show_queue": {
+            "type": "boolean"
+          },
+          "show_source": {
+            "type": "boolean"
+          },
+          "show_inbound": {
+            "type": "boolean"
+          },
+          "show_waiting": {
+            "type": "boolean"
+          },
+          "mask_number": {
+            "type": "boolean"
+          },
+          "script_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "manual_trunk": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "transfer_trunk": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "manual_ring": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 180
+          },
+          "transfer_ring": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 180
+          },
+          "caller_id_source": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "manual_order": {
+            "type": "boolean"
+          },
+          "classify_answer": {
+            "type": "boolean"
+          },
+          "record": {
+            "type": "string",
+            "enum": [
+              "Inherit",
+              "Never",
+              "All calls",
+              "On demand",
+              "From the moment an agent is bridged"
+            ]
+          },
+          "beep_interval": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3600
+          },
+          "pause_limit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3600
+          },
+          "include_whisper": {
+            "type": "boolean"
+          },
+          "split_transfer": {
+            "type": "boolean"
+          },
+          "connect_tone": {
+            "type": "boolean"
+          },
+          "inbound_beep": {
+            "type": "boolean"
+          },
+          "offer_survey": {
+            "type": "boolean"
+          },
+          "time_condition": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "enforce_hours": {
+            "type": "boolean"
+          },
+          "approved_manual_only": {
+            "type": "boolean"
+          },
+          "transfer_destination": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "hide_digits": {
+            "type": "boolean"
+          },
+          "show_transfer_agent": {
+            "type": "boolean"
+          },
+          "team_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "list_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "keypad_tones": {
+            "type": "string",
+            "enum": [
+              "Inherit",
+              "On",
+              "Off"
+            ]
+          },
+          "publish_events": {
+            "type": "boolean"
+          },
+          "history_time": {
+            "type": "boolean"
+          },
+          "history_number": {
+            "type": "boolean"
+          },
+          "history_name": {
+            "type": "boolean"
+          },
+          "history_campaign": {
+            "type": "boolean"
+          },
+          "history_direction": {
+            "type": "boolean"
+          },
+          "history_length": {
+            "type": "boolean"
+          },
+          "history_disposition": {
+            "type": "boolean"
+          },
+          "history_transferred": {
+            "type": "boolean"
+          },
+          "history_end_reason": {
+            "type": "boolean"
+          },
+          "show_customer_name": {
+            "type": "boolean"
+          },
+          "show_customer_number": {
+            "type": "boolean"
+          },
+          "notice_answer": {
+            "type": "string",
+            "enum": [
+              "Show",
+              "Hide"
+            ]
+          },
+          "notice_hold": {
+            "type": "string",
+            "enum": [
+              "Show",
+              "Hide"
+            ]
+          },
+          "notice_transfer": {
+            "type": "string",
+            "enum": [
+              "Show",
+              "Hide"
+            ]
+          },
+          "notice_threeway": {
+            "type": "string",
+            "enum": [
+              "Show",
+              "Hide"
+            ]
+          },
+          "notice_conference": {
+            "type": "string",
+            "enum": [
+              "Show",
+              "Hide"
+            ]
+          },
+          "notice_inbound": {
+            "type": "string",
+            "enum": [
+              "Show",
+              "Hide"
+            ]
+          },
+          "notice_login": {
+            "type": "string",
+            "enum": [
+              "Show",
+              "Hide"
+            ]
+          },
+          "notice_other": {
+            "type": "string",
+            "enum": [
+              "Show",
+              "Hide"
+            ]
+          },
+          "permit_manual": {
+            "type": "string",
+            "enum": [
+              "Allow",
+              "Deny"
+            ]
+          },
+          "permit_transfer": {
+            "type": "string",
+            "enum": [
+              "Allow",
+              "Deny"
+            ]
+          },
+          "permit_threeway": {
+            "type": "string",
+            "enum": [
+              "Allow",
+              "Deny"
+            ]
+          },
+          "permit_pause": {
+            "type": "string",
+            "enum": [
+              "Allow",
+              "Deny"
+            ]
+          },
+          "permit_pause_code": {
+            "type": "string",
+            "enum": [
+              "Allow",
+              "Deny"
+            ]
+          },
+          "permit_search": {
+            "type": "string",
+            "enum": [
+              "Allow",
+              "Deny"
+            ]
+          },
+          "permit_modify": {
+            "type": "string",
+            "enum": [
+              "Allow",
+              "Deny"
+            ]
+          },
+          "permit_skip": {
+            "type": "string",
+            "enum": [
+              "Allow",
+              "Deny"
+            ]
+          },
+          "permit_callback": {
+            "type": "string",
+            "enum": [
+              "Allow",
+              "Deny"
+            ]
+          },
+          "permit_hangup": {
+            "type": "string",
+            "enum": [
+              "Allow",
+              "Deny"
+            ]
+          },
+          "permit_quick_transfer": {
+            "type": "string",
+            "enum": [
+              "Allow",
+              "Deny"
+            ]
+          },
+          "permit_record": {
+            "type": "string",
+            "enum": [
+              "Allow",
+              "Deny"
+            ]
+          },
+          "permit_voicemail": {
+            "type": "string",
+            "enum": [
+              "Allow",
+              "Deny"
+            ]
+          },
+          "permit_conference": {
+            "type": "string",
+            "enum": [
+              "Allow",
+              "Deny"
+            ]
+          },
+          "permit_park": {
+            "type": "string",
+            "enum": [
+              "Allow",
+              "Deny"
+            ]
+          },
+          "permit_hold": {
+            "type": "string",
+            "enum": [
+              "Allow",
+              "Deny"
+            ]
+          },
+          "permit_join": {
+            "type": "string",
+            "enum": [
+              "Allow",
+              "Deny"
+            ]
+          },
+          "permit_dtmf": {
+            "type": "string",
+            "enum": [
+              "Allow",
+              "Deny"
+            ]
+          },
+          "menu_dashboard": {
+            "type": "string",
+            "enum": [
+              "Allow",
+              "Deny"
+            ]
+          },
+          "menu_voicemail": {
+            "type": "string",
+            "enum": [
+              "Allow",
+              "Deny"
+            ]
+          },
+          "menu_logs": {
+            "type": "string",
+            "enum": [
+              "Allow",
+              "Deny"
+            ]
+          },
+          "menu_schedule": {
+            "type": "string",
+            "enum": [
+              "Allow",
+              "Deny"
+            ]
+          },
+          "menu_settings": {
+            "type": "string",
+            "enum": [
+              "Allow",
+              "Deny"
+            ]
+          },
+          "menu_messages": {
+            "type": "string",
+            "enum": [
+              "Allow",
+              "Deny"
+            ]
+          },
+          "menu_meetings": {
+            "type": "string",
+            "enum": [
+              "Allow",
+              "Deny"
+            ]
+          },
+          "requested_status": {
+            "type": "string",
+            "enum": [
+              "Draft",
+              "Active",
+              "Paused",
+              "Completed",
+              "Archived"
+            ]
+          },
+          "allow_manual": {
+            "type": "boolean"
+          },
+          "mute_inbound": {
+            "type": "boolean"
+          },
+          "mute_manual": {
+            "type": "boolean"
+          },
+          "mute_ratio": {
+            "type": "boolean"
+          },
+          "mute_threeway": {
+            "type": "boolean"
+          },
+          "cross_node": {
+            "type": "boolean"
+          },
+          "dial_level": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "hopper_target": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "lead_order": {
+            "type": "string",
+            "enum": [
+              "Priority, then oldest",
+              "Oldest first",
+              "Newest first",
+              "Random",
+              "Phone number ascending",
+              "Phone number descending",
+              "Earliest timezone first",
+              "Latest timezone first",
+              "Fewest attempts first",
+              "Most attempts first"
+            ]
+          },
+          "auto_trunk": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "caller_number": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "caller_name": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "transfer_cid": {
+            "type": "string",
+            "enum": [
+              "Campaign caller ID",
+              "Original caller ID",
+              "Transfer destination caller ID"
+            ]
+          },
+          "record_filename": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "record_announcement": {
+            "type": "string",
+            "enum": [
+              "Never",
+              "Before recording"
+            ]
+          },
+          "require_consent": {
+            "type": "boolean"
+          },
+          "preview_idle": {
+            "type": "string",
+            "enum": [
+              "Wait",
+              "Dial it",
+              "Skip it"
+            ]
+          },
+          "preview_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 86400
+          },
+          "preview_reason": {
+            "type": "boolean"
+          },
+          "blended_priority": {
+            "type": "string",
+            "enum": [
+              "Whichever has waited longest",
+              "The inbound call",
+              "The outbound call"
+            ]
+          },
+          "press_prompt": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "press_digits": {
+            "type": "string",
+            "maxLength": 23,
+            "pattern": "^[0-9*#](,[0-9*#]){0,11}$"
+          },
+          "press_wait": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 120
+          },
+          "hopper_refill": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "hopper_warn": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "dial_multiplier": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "pace_against": {
+            "type": "string",
+            "enum": [
+              "Agents ready right now",
+              "Agents signed in"
+            ]
+          },
+          "dial_spacing": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60000
+          },
+          "pacing": {
+            "type": "string",
+            "enum": [
+              "Fixed",
+              "Adaptive"
+            ]
+          },
+          "abandon_wait": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 600
+          },
+          "abandon_ceiling": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "settle_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60000
+          },
+          "wrap_limit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 86400
+          },
+          "safe_harbour": {
+            "type": "boolean"
+          },
+          "fast_bridge": {
+            "type": "boolean"
+          },
+          "node_overflow": {
+            "type": "boolean"
+          },
+          "team_ids": {
+            "type": "array",
+            "uniqueItems": true,
+            "maxItems": 24,
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "custom_fields": {
+            "type": "array",
+            "uniqueItems": true,
+            "maxItems": 24,
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "transfer_buttons": {
+            "type": "array",
+            "uniqueItems": true,
+            "maxItems": 24,
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "offered_queues": {
+            "type": "array",
+            "uniqueItems": true,
+            "maxItems": 24,
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "offered_ivrs": {
+            "type": "array",
+            "uniqueItems": true,
+            "maxItems": 24,
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "TrunkInventoryProfile": {
+        "type": "object",
+        "properties": {
+          "group_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "driver": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "enum": [
+              "PJSIP",
+              "chan_sip"
+            ]
+          },
+          "peer": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "enum": [
+              "Asterisk PJSIP",
+              "Asterisk chan_sip",
+              "FreeSWITCH Sofia",
+              "Go SIP engine",
+              "Other SIP peer"
+            ]
+          },
+          "host": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 253,
+            "pattern": "^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:[.][A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$"
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "transport": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "enum": [
+              "UDP",
+              "TCP",
+              "TLS"
+            ]
+          },
+          "auth": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "enum": [
+              "IP allowlist",
+              "Digest registration"
+            ]
+          },
+          "codec": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "enum": [
+              "PCMU",
+              "PCMA",
+              "G722",
+              "Opus"
+            ]
+          },
+          "dtmf": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "enum": [
+              "RFC4733",
+              "SIP INFO",
+              "In-band"
+            ]
+          },
+          "media": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "enum": [
+              "RTP",
+              "SRTP-SDES"
+            ]
+          },
+          "three_way": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "enum": [
+              "disabled",
+              "enabled"
+            ]
+          },
+          "channel_limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "used_channels": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "enum": [
+              "ready",
+              "draining",
+              "offline"
+            ]
+          },
+          "tech_prefix": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 24,
+            "pattern": "^[0-9*#]{1,24}$"
+          },
+          "calls_per_second": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "caller_override": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[+0-9*#]{1,32}$"
+          },
+          "routing_prefix": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 24,
+            "pattern": "^[0-9*#]{1,24}$"
+          },
+          "rate_micros": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "enum": [
+              "USD",
+              "EUR",
+              "GBP",
+              "PKR",
+              "CAD",
+              "AUD"
+            ]
+          },
+          "initial_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3600
+          },
+          "increment_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3600
+          },
+          "rounding": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "enum": [
+              "Up",
+              "Nearest",
+              "Down"
+            ]
+          },
+          "decimal_places": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6
+          },
+          "sip_headers": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "pattern": "^X-[A-Za-z0-9][A-Za-z0-9-]{0,39}: [A-Za-z0-9][A-Za-z0-9 .,/_-]{0,79}(?:\\nX-[A-Za-z0-9][A-Za-z0-9-]{0,39}: [A-Za-z0-9][A-Za-z0-9 .,/_-]{0,79}){0,7}$"
+          },
+          "auth_realm": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[a-zA-Z0-9._-]{1,80}$"
+          },
+          "from_domain": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 253,
+            "pattern": "^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:[.][A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$"
+          },
+          "anonymous": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "enum": [
+              "Yes",
+              "No"
+            ]
+          },
+          "routing_conditions": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "field",
+                "operator",
+                "values"
+              ],
+              "properties": {
+                "field": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 24,
+                  "enum": [
+                    "state",
+                    "area_code",
+                    "line_type"
+                  ]
+                },
+                "operator": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 24,
+                  "enum": [
+                    "is any of",
+                    "is none of",
+                    "equals",
+                    "does not equal",
+                    "contains",
+                    "does not contain"
+                  ]
+                },
+                "values": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 20,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 3,
+                    "pattern": "^[A-Za-z0-9]{1,3}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "group_id",
+          "driver",
+          "peer",
+          "host",
+          "port",
+          "transport",
+          "auth",
+          "codec",
+          "dtmf",
+          "media",
+          "three_way",
+          "channel_limit",
+          "status"
+        ]
+      },
+      "ExtensionInventoryProfile": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "number": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16,
+            "pattern": "^[0-9]{1,16}$"
+          },
+          "caller_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[+0-9*#]{1,32}$"
+          },
+          "override": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "enum": [
+              "Yes",
+              "No"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "enum": [
+              "Active",
+              "Inactive"
+            ]
+          },
+          "toll_allow": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "softphone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "enum": [
+              "Yes",
+              "No"
+            ]
+          },
+          "forward_always": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[+0-9*#]{1,32}$"
+          },
+          "forward_busy": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[+0-9*#]{1,32}$"
+          },
+          "forward_timeout": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[+0-9*#]{1,32}$"
+          },
+          "ring_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          },
+          "voicemail": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "enum": [
+              "Yes",
+              "No"
+            ]
+          },
+          "assigned_user_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "voicemail_email": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "format": "email"
+          },
+          "language": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 24,
+            "pattern": "^[a-zA-Z0-9_-]{2,24}$"
+          }
+        }
+      }
+    }
+  }
+}

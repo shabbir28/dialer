@@ -1,0 +1,369 @@
+{
+  "paths": {
+    "/api/v1/organizations/{organization}/dialing/capabilities": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Dialing simulation"
+        ],
+        "operationId": "getDialingCapabilities",
+        "summary": "get Dialing Capabilities",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DialingCapabilities"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/dialing/simulations": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Dialing simulation"
+        ],
+        "operationId": "listDialingSimulations",
+        "summary": "list Dialing Simulations",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DialingTrace"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Dialing simulation"
+        ],
+        "operationId": "simulateDialingLifecycle",
+        "summary": "simulate Dialing Lifecycle",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DialingTrace"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DialingInput"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "DialingCapabilities": {
+        "type": "object",
+        "properties": {
+          "provider_owner": {
+            "enum": [
+              "VICIdial"
+            ]
+          },
+          "call_control_owner": {
+            "enum": [
+              "Asterisk"
+            ]
+          },
+          "native_status": {
+            "enum": [
+              "unverified"
+            ]
+          },
+          "live_activation": {
+            "enum": [
+              false
+            ]
+          },
+          "simulation_modes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "required_reviews": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "provider_owner",
+          "call_control_owner",
+          "native_status",
+          "live_activation",
+          "simulation_modes",
+          "required_reviews"
+        ],
+        "additionalProperties": false
+      },
+      "DialingInput": {
+        "type": "object",
+        "properties": {
+          "campaign_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "mode": {
+            "enum": [
+              "eligibility_dry_run",
+              "history_replay"
+            ]
+          },
+          "subject_ref": {
+            "type": "string"
+          },
+          "call_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "evaluated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "campaign_id",
+          "mode",
+          "evaluated_at"
+        ],
+        "additionalProperties": false
+      },
+      "DialingTrace": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "organization_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "campaign_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "call_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "mode": {
+            "enum": [
+              "eligibility_dry_run",
+              "history_replay"
+            ]
+          },
+          "outcome": {
+            "enum": [
+              "blocked",
+              "replayed",
+              "eligible_for_review"
+            ]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "evaluated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "enum": [
+              "synthetic"
+            ]
+          },
+          "live_activation": {
+            "enum": [
+              false
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "organization_id",
+          "campaign_id",
+          "call_id",
+          "mode",
+          "outcome",
+          "steps",
+          "evaluated_at",
+          "source",
+          "live_activation"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

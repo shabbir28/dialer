@@ -1,0 +1,222 @@
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useForm } from 'react-hook-form'
+import { Headset, Plus } from 'lucide-react'
+import { DataTable } from '../../DataTable'
+import { Button, ErrorState, Field, Modal, PageHeader, Skeleton, Status } from '../../ui'
+import { useWorkspace } from '../../workspace-context'
+import { apiRequest } from '../../workspace-api'
+import type { WorkspacePage } from '../../workspace-types'
+import { readDirectory } from '../organizations/directory'
+
+interface Agent {
+  id: number
+  name: string
+  provider_id: string
+  state: string
+  observed_at: string | null
+}
+type Action = 'register' | 'rename' | 'simulate' | 'archive' | 'replay'
+interface Target {
+  action: Action
+  row?: Agent
+}
+
+function AgentRegistry() {
+  const { orgId, organizations, session, notify } = useWorkspace()
+  const client = useQueryClient()
+  const [target, setTarget] = useState<Target | null>(null)
+  const prefix = '/api/v1/organizations/' + orgId + '/agents'
+  const rows = useQuery({
+    queryKey: ['agents', orgId],
+    enabled: !!orgId,
+    queryFn: ({ signal }) => readDirectory<Agent>(prefix, signal),
+  })
+  const allowed =
+    session?.permissions.includes('agents.manage') &&
+    ['manager', 'owner'].includes(organizations.find((org) => org.id === orgId)?.role ?? '')
+  return (
+    <>
+      <PageHeader
+        title="Manage Agents"
+        description="Scoped agent mappings and their latest synthetic observation"
+      >
+        {allowed && (
+          <Button variant="primary" onClick={() => setTarget({ action: 'register' })}>
+            <Plus size={16} />
+            Register agent
+          </Button>
+        )}
+      </PageHeader>
+      {rows.isLoading ? (
+        <Skeleton />
+      ) : rows.isError ? (
+        <ErrorState message={rows.error.message} retry={() => void rows.refetch()} />
+      ) : (
+        <DataTable
+          title="Registered agents"
+          rows={rows.data ?? []}
+          rowId={(r) => r.id}
+          empty="No registered agents"
+          columns={[
+            { id: 'name', label: 'Agent', value: (r) => r.name },
+            { id: 'mapping', label: 'Provider reference', value: (r) => r.provider_id },
+            {
+              id: 'state',
+              label: 'Observed state',
+              value: (r) => r.state,
+              render: (r) => <Status tone={r.state === 'unknown' ? 'warn' : 'neutral'}>{r.state}</Status>,
+            },
+            { id: 'observed', label: 'Observed at', value: (r) => r.observed_at ?? 'No observation' },
+          ]}
+          actions={
+            allowed
+              ? (row) => (
+                  <>
+                    {(['rename', 'replay', 'simulate', 'archive'] as const).map((action) => (
+                      <Button key={action} onClick={() => setTarget({ action, row })}>
+                        {action.charAt(0).toUpperCase() + action.slice(1)}
+                      </Button>
+                    ))}
+                  </>
+                )
+              : undefined
+          }
+        />
+      )}
+      {target && (
+        <AgentAction
+          base={prefix}
+          orgId={orgId!}
+          target={target}
+          close={() => setTarget(null)}
+          saved={async (message) => {
+            setTarget(null)
+            await client.invalidateQueries({ queryKey: ['agents', orgId] })
+            notify(message)
+          }}
+        />
+      )}
+    </>
+  )
+}
+function AgentAction({
+  base,
+  orgId,
+  target,
+  close,
+  saved,
+}: {
+  base: string
+  orgId: number
+  target: Target
+  close: () => void
+  saved: (message: string) => Promise<void>
+}) {
+  const { action, row } = target
+  const { register, handleSubmit } = useForm({
+    defaultValues: { name: row?.name ?? '', ref: 'mock:' + orgId + ':', state: 'available' },
+  })
+  const [eventId] = useState(() => crypto.randomUUID())
+  const [observedAt] = useState(() => new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'))
+  const mutation = useMutation({
+    mutationFn: async (fields: { name: string; ref: string; state: string }) => {
+      const path = base + (row ? '/' + row.id : '')
+      if (action === 'register') {
+        await apiRequest(path, {
+          method: 'POST',
+          body: JSON.stringify({ name: fields.name.trim(), provider_id: fields.ref.trim() }),
+        })
+        return 'Agent registered'
+      }
+      if (action === 'rename') {
+        await apiRequest(path, { method: 'PATCH', body: JSON.stringify({ name: fields.name.trim() }) })
+        return 'Agent renamed'
+      }
+      if (action === 'archive') {
+        await apiRequest(path, { method: 'DELETE' })
+        return 'Agent archived'
+      }
+      const res = await apiRequest<{ outcome: string }>(
+        path + (action === 'replay' ? '/replay' : '/simulations'),
+        {
+          method: 'POST',
+          ...(action === 'simulate'
+            ? { body: JSON.stringify({ state: fields.state, event_id: eventId, observed_at: observedAt }) }
+            : {}),
+        },
+      )
+      return 'Synthetic observation: ' + res.data.outcome
+    },
+    onSuccess: saved,
+  })
+  const titles = {
+    register: 'Register agent',
+    rename: 'Rename agent',
+    simulate: 'Simulate agent state',
+    replay: 'Replay provider fixture',
+    archive: 'Archive agent',
+  }
+  return (
+    <Modal
+      title={titles[action]}
+      onClose={() => {
+        if (!mutation.isPending) close()
+      }}
+    >
+      <form className="space-y-4" onSubmit={handleSubmit((fields) => mutation.mutate(fields))}>
+        {action === 'archive' && <p>Archive {row?.name} and retain its observation history?</p>}
+        {action === 'replay' && <p>Replay synthetic source events for {row?.name}?</p>}
+        {(action === 'register' || action === 'rename') && (
+          <Field label="Name">
+            <input {...register('name')} required maxLength={100} />
+          </Field>
+        )}
+        {action === 'register' && (
+          <Field label="Mock provider reference">
+            <input
+              {...register('ref')}
+              required
+              maxLength={120}
+              placeholder={'mock:' + orgId + ':operator-01'}
+            />
+          </Field>
+        )}
+        {action === 'simulate' && (
+          <Field label="Simulated state">
+            <select {...register('state')}>
+              {['available', 'paused', 'connected', 'wrap_up', 'offline', 'unknown'].map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </Field>
+        )}
+        {mutation.isError && <ErrorState message={mutation.error.message} />}
+        <div className="flex justify-end gap-2">
+          <Button disabled={mutation.isPending} onClick={close}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant={action === 'archive' ? 'danger' : 'primary'}
+            disabled={mutation.isPending}
+          >
+            {titles[action]}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+export default [
+  {
+    path: '/agents',
+    title: 'Manage Agents',
+    group: 'Operations',
+    icon: Headset,
+    authenticated: true,
+    permission: 'agents.read',
+    requiresOrg: true,
+    Component: AgentRegistry,
+  },
+] satisfies WorkspacePage[]

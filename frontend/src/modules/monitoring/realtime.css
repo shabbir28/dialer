@@ -1,0 +1,29 @@
+.realtime-overview .register-summary > div {
+  min-height: 0;
+  padding: 8px 10px;
+}
+
+@media (min-width: 768px) {
+  .realtime-overview .register-summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) {
+  .realtime-overview .register-summary {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+  }
+}
+
+.realtime-meter {
+  height: 6px;
+  background: var(--subtle);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.realtime-meter > span {
+  height: 100%;
+  display: block;
+  background: var(--accent);
+}

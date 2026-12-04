@@ -1,0 +1,951 @@
+{
+  "General": [
+    {
+      "key": "description",
+      "label": "Description",
+      "type": "text",
+      "max": 240
+    },
+    {
+      "key": "dial_mode",
+      "label": "Dial mode",
+      "type": "choice",
+      "options": [
+        "Manual",
+        "Preview",
+        "Ratio",
+        "Blended",
+        "Inbound",
+        "Press-1"
+      ]
+    },
+    {
+      "key": "require_disposition",
+      "label": "An agent must disposition every call",
+      "type": "toggle"
+    },
+    {
+      "key": "hide_system_dispositions",
+      "label": "Hide system dispositions",
+      "type": "toggle"
+    },
+    {
+      "key": "show_queue",
+      "label": "Show the Queue tab",
+      "type": "toggle"
+    },
+    {
+      "key": "show_source",
+      "label": "Show where a call came from",
+      "type": "toggle"
+    },
+    {
+      "key": "show_inbound",
+      "label": "Show an Inbound Call notice",
+      "type": "toggle"
+    },
+    {
+      "key": "show_waiting",
+      "label": "Show customers waiting",
+      "type": "toggle"
+    },
+    {
+      "key": "mask_number",
+      "label": "Mask the customer's number",
+      "type": "toggle"
+    },
+    {
+      "key": "script_id",
+      "label": "Script",
+      "type": "reference",
+      "source": "agent-scripts"
+    },
+    {
+      "key": "history_time",
+      "label": "Time",
+      "type": "toggle",
+      "group": "Call history columns"
+    },
+    {
+      "key": "history_number",
+      "label": "Customer number",
+      "type": "toggle",
+      "group": "Call history columns"
+    },
+    {
+      "key": "history_name",
+      "label": "Customer name",
+      "type": "toggle",
+      "group": "Call history columns"
+    },
+    {
+      "key": "history_campaign",
+      "label": "Campaign",
+      "type": "toggle",
+      "group": "Call history columns"
+    },
+    {
+      "key": "history_direction",
+      "label": "Direction",
+      "type": "toggle",
+      "group": "Call history columns"
+    },
+    {
+      "key": "history_length",
+      "label": "Length",
+      "type": "toggle",
+      "group": "Call history columns"
+    },
+    {
+      "key": "history_disposition",
+      "label": "Disposition",
+      "type": "toggle",
+      "group": "Call history columns"
+    },
+    {
+      "key": "history_transferred",
+      "label": "Transferred to",
+      "type": "toggle",
+      "group": "Call history columns"
+    },
+    {
+      "key": "history_end_reason",
+      "label": "Hangup reason",
+      "type": "toggle",
+      "group": "Call history columns"
+    },
+    {
+      "key": "show_customer_name",
+      "label": "Show the customer name",
+      "type": "toggle",
+      "group": "Agent display"
+    },
+    {
+      "key": "show_customer_number",
+      "label": "Show the customer number",
+      "type": "toggle",
+      "group": "Agent display"
+    },
+    {
+      "key": "notice_answer",
+      "label": "Call answered or ended",
+      "type": "choice",
+      "group": "Call notices",
+      "options": [
+        "Show",
+        "Hide"
+      ]
+    },
+    {
+      "key": "notice_hold",
+      "label": "Hold, resume and park",
+      "type": "choice",
+      "group": "Call notices",
+      "options": [
+        "Show",
+        "Hide"
+      ]
+    },
+    {
+      "key": "notice_transfer",
+      "label": "Transfers",
+      "type": "choice",
+      "group": "Call notices",
+      "options": [
+        "Show",
+        "Hide"
+      ]
+    },
+    {
+      "key": "notice_threeway",
+      "label": "3-way calling",
+      "type": "choice",
+      "group": "Call notices",
+      "options": [
+        "Show",
+        "Hide"
+      ]
+    },
+    {
+      "key": "notice_conference",
+      "label": "Conference",
+      "type": "choice",
+      "group": "Call notices",
+      "options": [
+        "Show",
+        "Hide"
+      ]
+    },
+    {
+      "key": "notice_inbound",
+      "label": "Inbound call alert",
+      "type": "choice",
+      "group": "Call notices",
+      "options": [
+        "Show",
+        "Hide"
+      ]
+    },
+    {
+      "key": "notice_login",
+      "label": "Login and logout",
+      "type": "choice",
+      "group": "Call notices",
+      "options": [
+        "Show",
+        "Hide"
+      ]
+    },
+    {
+      "key": "notice_other",
+      "label": "Other confirmations",
+      "type": "choice",
+      "group": "Call notices",
+      "options": [
+        "Show",
+        "Hide"
+      ]
+    },
+    {
+      "key": "requested_status",
+      "label": "Status",
+      "type": "choice",
+      "options": [
+        "Draft",
+        "Active",
+        "Paused",
+        "Completed",
+        "Archived"
+      ]
+    },
+    {
+      "key": "allow_manual",
+      "label": "Agents may also dial out by hand",
+      "type": "toggle"
+    },
+    {
+      "key": "mute_inbound",
+      "label": "Inbound calls",
+      "type": "toggle",
+      "group": "Mute the agent on connect"
+    },
+    {
+      "key": "mute_manual",
+      "label": "Manual dials",
+      "type": "toggle",
+      "group": "Mute the agent on connect"
+    },
+    {
+      "key": "mute_ratio",
+      "label": "Ratio dials",
+      "type": "toggle",
+      "group": "Mute the agent on connect"
+    },
+    {
+      "key": "mute_threeway",
+      "label": "3-way calls",
+      "type": "toggle",
+      "group": "Mute the agent on connect"
+    },
+    {
+      "key": "cross_node",
+      "label": "Hand waiting calls to a free agent on another node",
+      "type": "toggle",
+      "group": "Cross-node routing"
+    }
+  ],
+  "Trunks & caller ID": [
+    {
+      "key": "manual_trunk",
+      "label": "Manual dial trunk",
+      "type": "reference",
+      "source": "trunk"
+    },
+    {
+      "key": "transfer_trunk",
+      "label": "Transfer trunk",
+      "type": "reference",
+      "source": "trunk"
+    },
+    {
+      "key": "manual_ring",
+      "label": "Ring a manual call for (seconds)",
+      "type": "number",
+      "max": 180
+    },
+    {
+      "key": "transfer_ring",
+      "label": "Ring a transfer for (seconds)",
+      "type": "number",
+      "max": 180
+    },
+    {
+      "key": "caller_id_source",
+      "label": "Caller ID source",
+      "type": "reference",
+      "source": "caller-id-sources"
+    },
+    {
+      "key": "manual_order",
+      "label": "Use this order for manual dials too",
+      "type": "toggle"
+    },
+    {
+      "key": "auto_trunk",
+      "label": "Auto-dial trunk",
+      "type": "reference",
+      "source": "trunk"
+    },
+    {
+      "key": "caller_number",
+      "label": "Campaign caller ID number",
+      "type": "text",
+      "group": "Caller ID",
+      "max": 64
+    },
+    {
+      "key": "caller_name",
+      "label": "Campaign caller ID name",
+      "type": "text",
+      "group": "Caller ID",
+      "max": 64
+    },
+    {
+      "key": "transfer_cid",
+      "label": "Present",
+      "type": "choice",
+      "group": "Caller ID on transfers",
+      "options": [
+        "Campaign caller ID",
+        "Original caller ID",
+        "Transfer destination caller ID"
+      ]
+    }
+  ],
+  "Answering machines": [
+    {
+      "key": "classify_answer",
+      "label": "Classify who answered",
+      "type": "toggle"
+    }
+  ],
+  "Recording & audio": [
+    {
+      "key": "record",
+      "label": "Record",
+      "type": "choice",
+      "options": [
+        "Inherit",
+        "Never",
+        "All calls",
+        "On demand",
+        "From the moment an agent is bridged"
+      ]
+    },
+    {
+      "key": "beep_interval",
+      "label": "Repeat a beep every (seconds)",
+      "type": "number",
+      "max": 3600
+    },
+    {
+      "key": "pause_limit",
+      "label": "Recording pause limit (seconds)",
+      "type": "number",
+      "max": 3600
+    },
+    {
+      "key": "include_whisper",
+      "label": "Include supervisor whisper",
+      "type": "toggle"
+    },
+    {
+      "key": "split_transfer",
+      "label": "Split recording at each transfer",
+      "type": "toggle"
+    },
+    {
+      "key": "connect_tone",
+      "label": "Play a connect tone on outbound calls",
+      "type": "toggle"
+    },
+    {
+      "key": "inbound_beep",
+      "label": "Beep the agent on inbound calls",
+      "type": "toggle"
+    },
+    {
+      "key": "offer_survey",
+      "label": "Offer a survey",
+      "type": "toggle"
+    },
+    {
+      "key": "record_filename",
+      "label": "Filename",
+      "type": "text",
+      "max": 120
+    },
+    {
+      "key": "record_announcement",
+      "label": "Announce the recording",
+      "type": "choice",
+      "options": [
+        "Never",
+        "Before recording"
+      ]
+    }
+  ],
+  "Compliance": [
+    {
+      "key": "time_condition",
+      "label": "Contact hours",
+      "type": "reference",
+      "source": "time-conditions"
+    },
+    {
+      "key": "enforce_hours",
+      "label": "Refuse to dial outside these hours",
+      "type": "toggle"
+    },
+    {
+      "key": "approved_manual_only",
+      "label": "Manual dial uses approved numbers only",
+      "type": "toggle"
+    },
+    {
+      "key": "require_consent",
+      "label": "Hold back leads with no consent record",
+      "type": "toggle"
+    }
+  ],
+  "Transfers": [
+    {
+      "key": "transfer_destination",
+      "label": "Transfer destination",
+      "type": "reference",
+      "source": "transfer-destinations"
+    },
+    {
+      "key": "hide_digits",
+      "label": "Hide digits from the agent",
+      "type": "toggle"
+    },
+    {
+      "key": "show_transfer_agent",
+      "label": "Show who transferred the call",
+      "type": "toggle"
+    },
+    {
+      "key": "transfer_buttons",
+      "label": "Transfer buttons",
+      "source": "transfer-destinations",
+      "group": "Transfer buttons",
+      "type": "references",
+      "max": 24
+    },
+    {
+      "key": "offered_queues",
+      "label": "Offered queues",
+      "source": "queue",
+      "group": "Closer’s screen",
+      "type": "references",
+      "max": 24
+    },
+    {
+      "key": "offered_ivrs",
+      "label": "Offered IVR menus",
+      "source": "ivr",
+      "group": "Closer’s screen",
+      "type": "references",
+      "max": 24
+    }
+  ],
+  "Assignments": [
+    {
+      "key": "team_id",
+      "label": "Assigned user group",
+      "type": "reference",
+      "source": "team"
+    },
+    {
+      "key": "list_id",
+      "label": "Assigned lead list",
+      "type": "reference",
+      "source": "list"
+    },
+    {
+      "key": "team_ids",
+      "label": "Agent groups",
+      "source": "team",
+      "group": "Agent groups",
+      "type": "references",
+      "max": 24
+    },
+    {
+      "key": "custom_fields",
+      "label": "Custom fields",
+      "source": "custom-fields",
+      "group": "Custom fields",
+      "type": "references",
+      "max": 24
+    }
+  ],
+  "Advanced": [
+    {
+      "key": "keypad_tones",
+      "label": "Keypad tones",
+      "type": "choice",
+      "options": [
+        "Inherit",
+        "On",
+        "Off"
+      ]
+    },
+    {
+      "key": "publish_events",
+      "label": "Publish campaign events",
+      "type": "toggle"
+    },
+    {
+      "key": "permit_manual",
+      "label": "Manual dial",
+      "type": "choice",
+      "group": "Agent actions",
+      "options": [
+        "Allow",
+        "Deny"
+      ]
+    },
+    {
+      "key": "permit_transfer",
+      "label": "Transfer",
+      "type": "choice",
+      "group": "Agent actions",
+      "options": [
+        "Allow",
+        "Deny"
+      ]
+    },
+    {
+      "key": "permit_threeway",
+      "label": "3-way calling",
+      "type": "choice",
+      "group": "Agent actions",
+      "options": [
+        "Allow",
+        "Deny"
+      ]
+    },
+    {
+      "key": "permit_pause",
+      "label": "Pause",
+      "type": "choice",
+      "group": "Agent actions",
+      "options": [
+        "Allow",
+        "Deny"
+      ]
+    },
+    {
+      "key": "permit_pause_code",
+      "label": "Choose a pause code",
+      "type": "choice",
+      "group": "Agent actions",
+      "options": [
+        "Allow",
+        "Deny"
+      ]
+    },
+    {
+      "key": "permit_search",
+      "label": "Search leads",
+      "type": "choice",
+      "group": "Agent actions",
+      "options": [
+        "Allow",
+        "Deny"
+      ]
+    },
+    {
+      "key": "permit_modify",
+      "label": "Modify leads",
+      "type": "choice",
+      "group": "Agent actions",
+      "options": [
+        "Allow",
+        "Deny"
+      ]
+    },
+    {
+      "key": "permit_skip",
+      "label": "Skip a lead",
+      "type": "choice",
+      "group": "Agent actions",
+      "options": [
+        "Allow",
+        "Deny"
+      ]
+    },
+    {
+      "key": "permit_callback",
+      "label": "Schedule a callback",
+      "type": "choice",
+      "group": "Agent actions",
+      "options": [
+        "Allow",
+        "Deny"
+      ]
+    },
+    {
+      "key": "permit_hangup",
+      "label": "Hang up",
+      "type": "choice",
+      "group": "Agent actions",
+      "options": [
+        "Allow",
+        "Deny"
+      ]
+    },
+    {
+      "key": "permit_quick_transfer",
+      "label": "Quick transfer",
+      "type": "choice",
+      "group": "Agent actions",
+      "options": [
+        "Allow",
+        "Deny"
+      ]
+    },
+    {
+      "key": "permit_record",
+      "label": "Recording controls",
+      "type": "choice",
+      "group": "Agent actions",
+      "options": [
+        "Allow",
+        "Deny"
+      ]
+    },
+    {
+      "key": "permit_voicemail",
+      "label": "Drop a voicemail",
+      "type": "choice",
+      "group": "Agent actions",
+      "options": [
+        "Allow",
+        "Deny"
+      ]
+    },
+    {
+      "key": "permit_conference",
+      "label": "Conference",
+      "type": "choice",
+      "group": "Agent actions",
+      "options": [
+        "Allow",
+        "Deny"
+      ]
+    },
+    {
+      "key": "permit_park",
+      "label": "Park and unpark",
+      "type": "choice",
+      "group": "Agent actions",
+      "options": [
+        "Allow",
+        "Deny"
+      ]
+    },
+    {
+      "key": "permit_hold",
+      "label": "Hold and unhold",
+      "type": "choice",
+      "group": "Agent actions",
+      "options": [
+        "Allow",
+        "Deny"
+      ]
+    },
+    {
+      "key": "permit_join",
+      "label": "Add a conference participant",
+      "type": "choice",
+      "group": "Agent actions",
+      "options": [
+        "Allow",
+        "Deny"
+      ]
+    },
+    {
+      "key": "permit_dtmf",
+      "label": "Keypad tones during a call",
+      "type": "choice",
+      "group": "Agent actions",
+      "options": [
+        "Allow",
+        "Deny"
+      ]
+    },
+    {
+      "key": "menu_dashboard",
+      "label": "Dashboard",
+      "type": "choice",
+      "group": "Agent portal menu",
+      "options": [
+        "Allow",
+        "Deny"
+      ]
+    },
+    {
+      "key": "menu_voicemail",
+      "label": "Voicemail",
+      "type": "choice",
+      "group": "Agent portal menu",
+      "options": [
+        "Allow",
+        "Deny"
+      ]
+    },
+    {
+      "key": "menu_logs",
+      "label": "Call logs",
+      "type": "choice",
+      "group": "Agent portal menu",
+      "options": [
+        "Allow",
+        "Deny"
+      ]
+    },
+    {
+      "key": "menu_schedule",
+      "label": "Schedule",
+      "type": "choice",
+      "group": "Agent portal menu",
+      "options": [
+        "Allow",
+        "Deny"
+      ]
+    },
+    {
+      "key": "menu_settings",
+      "label": "Settings",
+      "type": "choice",
+      "group": "Agent portal menu",
+      "options": [
+        "Allow",
+        "Deny"
+      ]
+    },
+    {
+      "key": "menu_messages",
+      "label": "Messages",
+      "type": "choice",
+      "group": "Agent portal menu",
+      "options": [
+        "Allow",
+        "Deny"
+      ]
+    },
+    {
+      "key": "menu_meetings",
+      "label": "Meetings",
+      "type": "choice",
+      "group": "Agent portal menu",
+      "options": [
+        "Allow",
+        "Deny"
+      ]
+    }
+  ],
+  "Preview": [
+    {
+      "key": "preview_idle",
+      "label": "If the agent does nothing",
+      "type": "choice",
+      "group": "Preview dialing",
+      "options": [
+        "Wait",
+        "Dial it",
+        "Skip it"
+      ]
+    },
+    {
+      "key": "preview_seconds",
+      "label": "Give them this long to decide",
+      "type": "number",
+      "group": "Preview dialing",
+      "max": 86400
+    },
+    {
+      "key": "preview_reason",
+      "label": "An agent must say why they skipped a lead",
+      "type": "toggle",
+      "group": "Preview dialing"
+    }
+  ],
+  "Blended": [
+    {
+      "key": "blended_priority",
+      "label": "When both are waiting, give the agent",
+      "type": "choice",
+      "group": "Blended seats",
+      "options": [
+        "Whichever has waited longest",
+        "The inbound call",
+        "The outbound call"
+      ]
+    }
+  ],
+  "Press-1": [
+    {
+      "key": "press_prompt",
+      "label": "Prompt",
+      "type": "reference",
+      "group": "Press-1 gate",
+      "source": "audio-library"
+    },
+    {
+      "key": "press_digits",
+      "label": "Digits that connect",
+      "type": "text",
+      "group": "Press-1 gate",
+      "max": 23,
+      "pattern": "^[0-9*#](,[0-9*#]){0,11}$"
+    },
+    {
+      "key": "press_wait",
+      "label": "Wait for a digit for",
+      "type": "number",
+      "group": "Press-1 gate",
+      "max": 120
+    }
+  ],
+  "Pacing": [
+    {
+      "key": "hopper_target",
+      "label": "Keep this many leads ready",
+      "type": "number",
+      "group": "Hopper",
+      "max": 100000
+    },
+    {
+      "key": "hopper_refill",
+      "label": "Refill when it drops below (%)",
+      "type": "number",
+      "group": "Hopper",
+      "max": 100
+    },
+    {
+      "key": "lead_order",
+      "label": "Call leads in this order",
+      "type": "choice",
+      "group": "Hopper",
+      "options": [
+        "Priority, then oldest",
+        "Oldest first",
+        "Newest first",
+        "Random",
+        "Phone number ascending",
+        "Phone number descending",
+        "Earliest timezone first",
+        "Latest timezone first",
+        "Fewest attempts first",
+        "Most attempts first"
+      ]
+    },
+    {
+      "key": "hopper_warn",
+      "label": "Warn when dialable leads fall below",
+      "type": "number",
+      "group": "Hopper",
+      "max": 100000
+    },
+    {
+      "key": "dial_level",
+      "label": "Dial level",
+      "type": "decimal",
+      "group": "How hard it dials",
+      "max": 100
+    },
+    {
+      "key": "dial_multiplier",
+      "label": "Multiplier",
+      "type": "decimal",
+      "group": "How hard it dials",
+      "max": 100
+    },
+    {
+      "key": "pace_against",
+      "label": "Pace against",
+      "type": "choice",
+      "group": "How hard it dials",
+      "options": [
+        "Agents ready right now",
+        "Agents signed in"
+      ]
+    },
+    {
+      "key": "dial_spacing",
+      "label": "Space calls apart by (ms)",
+      "type": "number",
+      "group": "How hard it dials",
+      "max": 60000
+    },
+    {
+      "key": "pacing",
+      "label": "Pacing",
+      "type": "choice",
+      "group": "Adaptive pacing",
+      "options": [
+        "Fixed",
+        "Adaptive"
+      ]
+    },
+    {
+      "key": "abandon_wait",
+      "label": "Give up finding an agent after (seconds)",
+      "type": "number",
+      "group": "Abandons and wrap-up",
+      "max": 600
+    },
+    {
+      "key": "abandon_ceiling",
+      "label": "Abandon ceiling (%)",
+      "type": "decimal",
+      "group": "Abandons and wrap-up",
+      "max": 100
+    },
+    {
+      "key": "settle_ms",
+      "label": "Let an agent settle for (ms)",
+      "type": "number",
+      "group": "Abandons and wrap-up",
+      "max": 60000
+    },
+    {
+      "key": "wrap_limit",
+      "label": "End wrap-up after (seconds)",
+      "type": "number",
+      "group": "Abandons and wrap-up",
+      "max": 86400
+    },
+    {
+      "key": "safe_harbour",
+      "label": "Play a safe-harbour message on an abandoned call",
+      "type": "toggle",
+      "group": "Abandons and wrap-up"
+    },
+    {
+      "key": "fast_bridge",
+      "label": "Bridge the agent as fast as possible",
+      "type": "toggle",
+      "group": "Abandons and wrap-up"
+    },
+    {
+      "key": "node_overflow",
+      "label": "Let another node take the call when this one has no agent",
+      "type": "toggle",
+      "group": "Abandons and wrap-up"
+    }
+  ]
+}

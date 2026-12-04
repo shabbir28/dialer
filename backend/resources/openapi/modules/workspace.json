@@ -1,0 +1,390 @@
+{
+  "paths": {},
+  "components": {
+    "securitySchemes": {
+      "WorkspaceSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "dialer_session",
+        "description": "First-party local session. Unsafe browser methods require the matching X-XSRF-TOKEN header."
+      }
+    },
+    "responses": {
+      "WorkspaceError401": {
+        "description": "Authentication required",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "error",
+                "meta"
+              ],
+              "properties": {
+                "error": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object"
+                    }
+                  }
+                },
+                "meta": {
+                  "$ref": "#/components/schemas/Meta"
+                }
+              },
+              "additionalProperties": false
+            },
+            "example": {
+              "error": {
+                "code": "unauthenticated",
+                "message": "Unauthorized"
+              },
+              "meta": {
+                "request_id": "521caba2-211a-4d74-b746-4cb057e70205"
+              }
+            }
+          }
+        }
+      },
+      "WorkspaceError403": {
+        "description": "Permission denied",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "error",
+                "meta"
+              ],
+              "properties": {
+                "error": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object"
+                    }
+                  }
+                },
+                "meta": {
+                  "$ref": "#/components/schemas/Meta"
+                }
+              },
+              "additionalProperties": false
+            },
+            "example": {
+              "error": {
+                "code": "forbidden",
+                "message": "Forbidden"
+              },
+              "meta": {
+                "request_id": "521caba2-211a-4d74-b746-4cb057e70205"
+              }
+            }
+          }
+        }
+      },
+      "WorkspaceError404": {
+        "description": "Resource unavailable to this actor",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "error",
+                "meta"
+              ],
+              "properties": {
+                "error": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object"
+                    }
+                  }
+                },
+                "meta": {
+                  "$ref": "#/components/schemas/Meta"
+                }
+              },
+              "additionalProperties": false
+            },
+            "example": {
+              "error": {
+                "code": "not_found",
+                "message": "Not Found"
+              },
+              "meta": {
+                "request_id": "521caba2-211a-4d74-b746-4cb057e70205"
+              }
+            }
+          }
+        }
+      },
+      "WorkspaceError409": {
+        "description": "Concurrent or uniqueness conflict",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "error",
+                "meta"
+              ],
+              "properties": {
+                "error": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object"
+                    }
+                  }
+                },
+                "meta": {
+                  "$ref": "#/components/schemas/Meta"
+                }
+              },
+              "additionalProperties": false
+            },
+            "example": {
+              "error": {
+                "code": "conflict",
+                "message": "Conflict"
+              },
+              "meta": {
+                "request_id": "521caba2-211a-4d74-b746-4cb057e70205"
+              }
+            }
+          }
+        }
+      },
+      "WorkspaceError419": {
+        "description": "Session CSRF check failed",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "error",
+                "meta"
+              ],
+              "properties": {
+                "error": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object"
+                    }
+                  }
+                },
+                "meta": {
+                  "$ref": "#/components/schemas/Meta"
+                }
+              },
+              "additionalProperties": false
+            },
+            "example": {
+              "error": {
+                "code": "csrf_mismatch",
+                "message": "Session token mismatch."
+              },
+              "meta": {
+                "request_id": "521caba2-211a-4d74-b746-4cb057e70205"
+              }
+            }
+          }
+        }
+      },
+      "WorkspaceError422": {
+        "description": "Invalid input",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "error",
+                "meta"
+              ],
+              "properties": {
+                "error": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object"
+                    }
+                  }
+                },
+                "meta": {
+                  "$ref": "#/components/schemas/Meta"
+                }
+              },
+              "additionalProperties": false
+            },
+            "example": {
+              "error": {
+                "code": "validation_failed",
+                "message": "Request validation failed."
+              },
+              "meta": {
+                "request_id": "521caba2-211a-4d74-b746-4cb057e70205"
+              }
+            }
+          }
+        }
+      },
+      "WorkspaceError410": {
+        "description": "The requested export has expired",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "error",
+                "meta"
+              ],
+              "properties": {
+                "error": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object"
+                    }
+                  }
+                },
+                "meta": {
+                  "$ref": "#/components/schemas/Meta"
+                }
+              },
+              "additionalProperties": false
+            },
+            "example": {
+              "error": {
+                "code": "gone",
+                "message": "Gone"
+              },
+              "meta": {
+                "request_id": "521caba2-211a-4d74-b746-4cb057e70205"
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {
+      "WorkspaceXsrfToken": {
+        "name": "X-XSRF-TOKEN",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "description": "URL-decoded value of the first-party XSRF-TOKEN cookie."
+      }
+    }
+  }
+}

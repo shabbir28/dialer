@@ -1,0 +1,2264 @@
+{
+  "lead-vendors": {
+    "title": "Lead Vendors",
+    "domain": "leads",
+    "group": "Lead Vendors",
+    "item": "vendor",
+    "description": "Track synthetic lead suppliers and their usual acquisition cost.",
+    "fields": [
+      {
+        "key": "contact",
+        "label": "Contact",
+        "max": 100,
+        "optional": true
+      },
+      {
+        "key": "cost",
+        "label": "Usual cost per lead (cents)",
+        "type": "integer",
+        "min": 0,
+        "max": 1000000,
+        "initial": "0"
+      },
+      {
+        "key": "email",
+        "label": "Email",
+        "max": 120,
+        "optional": true,
+        "format": "email"
+      },
+      {
+        "key": "phone",
+        "label": "Phone",
+        "max": 32,
+        "optional": true,
+        "pattern": "^[+0-9 ()-]{3,32}$"
+      },
+      {
+        "key": "website",
+        "label": "Website",
+        "max": 160,
+        "optional": true,
+        "pattern": "^https?://[^\\s]+$"
+      },
+      {
+        "key": "status",
+        "label": "Status",
+        "type": "select",
+        "optional": true,
+        "options": [
+          "active",
+          "inactive"
+        ],
+        "initial": "active"
+      },
+      {
+        "key": "notes",
+        "label": "Notes",
+        "type": "multiline",
+        "max": 500,
+        "optional": true
+      }
+    ],
+    "sections": {
+      "Contact": [
+        "name",
+        "contact",
+        "email",
+        "phone",
+        "website",
+        "status"
+      ],
+      "Commercials": [
+        "cost",
+        "notes"
+      ]
+    }
+  },
+  "caller-id-sources": {
+    "title": "Caller ID Sources",
+    "domain": "carriers",
+    "group": "Outbound",
+    "item": "source",
+    "description": "Plan caller ID pools and daily limits using synthetic identifiers.",
+    "fields": [
+      {
+        "key": "pool",
+        "label": "Pool reference",
+        "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+      },
+      {
+        "key": "daily_limit",
+        "label": "Calls per number per day",
+        "type": "integer",
+        "min": 1,
+        "max": 10000,
+        "initial": "10000"
+      },
+      {
+        "key": "description",
+        "label": "Description",
+        "max": 500,
+        "optional": true
+      },
+      {
+        "key": "prefix",
+        "label": "Caller ID prefix",
+        "max": 20,
+        "optional": true
+      },
+      {
+        "key": "status",
+        "label": "Status",
+        "type": "select",
+        "options": [
+          "Active",
+          "Inactive"
+        ],
+        "optional": true,
+        "initial": "Active"
+      },
+      {
+        "key": "strategy",
+        "label": "Number selection",
+        "type": "select",
+        "options": [
+          "Random",
+          "By state",
+          "By area code",
+          "CID API"
+        ],
+        "optional": true,
+        "initial": "Random"
+      },
+      {
+        "key": "cid_api_id",
+        "label": "CID API mapping",
+        "type": "integer",
+        "reference": "cid-api",
+        "min": 1,
+        "max": 2147483647,
+        "optional": true
+      },
+      {
+        "key": "numbers_csv",
+        "label": "Numbers CSV",
+        "type": "csv",
+        "optional": true,
+        "max": 32768,
+        "help": "CSV header: number, state, areacode, weight, name, provider, linetype, dno. Only number is required."
+      }
+    ],
+    "sections": {
+      "Settings": [
+        "name",
+        "description",
+        "prefix",
+        "status",
+        "daily_limit"
+      ],
+      "Numbers": [
+        "pool",
+        "strategy",
+        "cid_api_id",
+        "numbers_csv"
+      ]
+    }
+  },
+  "transfer-destinations": {
+    "title": "Transfer Destinations",
+    "domain": "routing",
+    "group": "Outbound",
+    "item": "destination",
+    "description": "Define destinations for transfer rehearsals.",
+    "fields": [
+      {
+        "key": "target",
+        "label": "Synthetic destination reference",
+        "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+      },
+      {
+        "key": "priority",
+        "label": "Priority",
+        "type": "integer",
+        "min": 1,
+        "max": 999,
+        "initial": "100"
+      },
+      {
+        "key": "codec",
+        "label": "Codec",
+        "options": [
+          "ulaw",
+          "alaw",
+          "opus"
+        ]
+      },
+      {
+        "key": "active",
+        "label": "This rule is live",
+        "type": "select",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "optional": true,
+        "control": "switch",
+        "initial": "Yes"
+      },
+      {
+        "key": "caller_id",
+        "label": "Caller ID",
+        "type": "select",
+        "options": [
+          "Campaign default",
+          "Fixed number"
+        ],
+        "optional": true
+      },
+      {
+        "key": "fixed_number",
+        "label": "Fixed caller ID",
+        "max": 32,
+        "optional": true
+      },
+      {
+        "key": "trunk_code",
+        "label": "Route via trunk",
+        "max": 48,
+        "optional": true,
+        "reference": "trunk"
+      },
+      {
+        "key": "transport",
+        "label": "Transport",
+        "type": "select",
+        "options": [
+          "UDP",
+          "TCP",
+          "TLS"
+        ],
+        "optional": true
+      },
+      {
+        "key": "tech_prefix",
+        "label": "Tech prefix",
+        "max": 24,
+        "optional": true
+      },
+      {
+        "key": "sip_headers",
+        "label": "Custom SIP headers",
+        "type": "multiline",
+        "optional": true,
+        "max": 1024,
+        "pattern": "^X-[A-Za-z0-9][A-Za-z0-9-]{0,39}: [A-Za-z0-9][A-Za-z0-9 .,/_-]{0,79}(?:\\nX-[A-Za-z0-9][A-Za-z0-9-]{0,39}: [A-Za-z0-9][A-Za-z0-9 .,/_-]{0,79}){0,7}$",
+        "help": "One X- header per line, up to eight. Example: X-Route: Support. Use synthetic labels only."
+      },
+      {
+        "key": "trunk_host",
+        "label": "Host",
+        "type": "text",
+        "optional": true,
+        "pattern": "^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:[.][A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$",
+        "max": 253
+      },
+      {
+        "key": "trunk_port",
+        "label": "Port",
+        "type": "integer",
+        "optional": true,
+        "min": 1,
+        "max": 65535,
+        "initial": "5060"
+      },
+      {
+        "key": "trunk_auth",
+        "label": "Authentication method",
+        "type": "select",
+        "optional": true,
+        "options": [
+          "IP allowlist",
+          "Digest registration"
+        ]
+      }
+    ],
+    "sections": {
+      "Routing": [
+        "name",
+        "target",
+        "priority",
+        "active",
+        "caller_id",
+        "codec",
+        "fixed_number"
+      ],
+      "Trunk": [
+        "trunk_code",
+        "trunk_host",
+        "trunk_port",
+        "transport",
+        "tech_prefix",
+        "trunk_auth"
+      ],
+      "SIP headers": [
+        "sip_headers"
+      ]
+    }
+  },
+  "remote-agents": {
+    "title": "Remote Agents",
+    "domain": "agents",
+    "group": "Outbound",
+    "item": "remote agent",
+    "description": "Plan remote agent endpoints and line capacity.",
+    "fields": [
+      {
+        "key": "endpoint",
+        "label": "Synthetic endpoint reference",
+        "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+        "optional": true
+      },
+      {
+        "key": "lines",
+        "label": "Open lines",
+        "type": "integer",
+        "min": 1,
+        "max": 100,
+        "initial": "1"
+      },
+      {
+        "key": "campaign_id",
+        "label": "Campaign",
+        "type": "integer",
+        "min": 1,
+        "max": 2147483647,
+        "optional": true,
+        "reference": "campaign"
+      },
+      {
+        "key": "active",
+        "label": "Taking calls",
+        "type": "select",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "optional": true,
+        "control": "switch",
+        "initial": "Yes"
+      },
+      {
+        "key": "max_rejections",
+        "label": "Consecutive rejections before giving up",
+        "type": "integer",
+        "min": 0,
+        "max": 100,
+        "optional": true,
+        "initial": "3"
+      },
+      {
+        "key": "max_call_seconds",
+        "label": "Longest call (seconds)",
+        "type": "integer",
+        "min": 0,
+        "max": 86400,
+        "optional": true,
+        "initial": "0"
+      },
+      {
+        "key": "answer_target",
+        "label": "Answers at",
+        "optional": true,
+        "pattern": "^(extension|number|transfer):[1-9][0-9]{0,9}$",
+        "reference": "remote-target"
+      }
+    ],
+    "sections": {
+      "Setup": [
+        "name",
+        "answer_target",
+        "endpoint",
+        "lines",
+        "campaign_id",
+        "active"
+      ],
+      "Safety limits": [
+        "max_rejections",
+        "max_call_seconds"
+      ]
+    }
+  },
+  "conferences": {
+    "title": "Conferences",
+    "domain": "inbound",
+    "group": "Inbound",
+    "item": "room",
+    "description": "Configure rehearsal rooms and seat limits.",
+    "fields": [
+      {
+        "key": "extension",
+        "label": "Extension",
+        "optional": true,
+        "help": "The extension callers can use to reach this room.",
+        "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+      },
+      {
+        "key": "seats",
+        "label": "Seats",
+        "type": "integer",
+        "optional": true,
+        "help": "Leave blank for no configured seat limit.",
+        "min": 2,
+        "max": 250
+      },
+      {
+        "key": "open",
+        "label": "The room is open",
+        "type": "select",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "optional": true,
+        "control": "switch",
+        "initial": "Yes"
+      },
+      {
+        "key": "announce",
+        "label": "Announce arrivals and departures",
+        "type": "select",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "optional": true,
+        "control": "switch",
+        "initial": "No"
+      },
+      {
+        "key": "record",
+        "label": "Request room recording",
+        "type": "select",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "optional": true,
+        "control": "switch",
+        "initial": "No"
+      },
+      {
+        "key": "alone_music",
+        "label": "Music while alone",
+        "max": 80,
+        "optional": true
+      }
+    ]
+  },
+  "voicemail": {
+    "title": "Voicemail",
+    "domain": "inbound",
+    "group": "Inbound",
+    "item": "synthetic message",
+    "description": "Review synthetic voicemail messages by extension and listening status.",
+    "fields": [
+      {
+        "key": "extension",
+        "label": "Extension reference",
+        "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+      },
+      {
+        "key": "transcript",
+        "label": "Synthetic transcript",
+        "type": "multiline",
+        "max": 1500
+      },
+      {
+        "key": "state",
+        "label": "Listening status",
+        "options": [
+          "Unheard",
+          "Heard"
+        ]
+      }
+    ]
+  },
+  "dial-patterns": {
+    "title": "Dial Patterns",
+    "domain": "routing",
+    "group": "Settings",
+    "item": "pattern",
+    "description": "Review pattern priority, routing actions and digit changes before publishing to a phone system.",
+    "fields": [
+      {
+        "key": "pattern",
+        "label": "Match expression",
+        "max": 120
+      },
+      {
+        "key": "priority",
+        "label": "Priority",
+        "type": "integer",
+        "min": 1,
+        "max": 999
+      },
+      {
+        "key": "context",
+        "label": "Context",
+        "options": [
+          "Outbound",
+          "Internal",
+          "Feature"
+        ]
+      },
+      {
+        "key": "status",
+        "label": "Status",
+        "type": "select",
+        "options": [
+          "Active",
+          "Inactive",
+          "Disabled"
+        ],
+        "optional": true
+      },
+      {
+        "key": "action",
+        "label": "Action",
+        "type": "select",
+        "options": [
+          "Route",
+          "Reject",
+          "Out a trunk",
+          "To an extension",
+          "To a transfer destination",
+          "Voicemail check",
+          "Set call forward",
+          "Cancel call forward"
+        ],
+        "optional": true
+      },
+      {
+        "key": "trunk_code",
+        "label": "Route via trunk",
+        "max": 48,
+        "optional": true,
+        "reference": "trunk"
+      },
+      {
+        "key": "strip",
+        "label": "Strip digits",
+        "type": "integer",
+        "min": 0,
+        "max": 32,
+        "optional": true
+      },
+      {
+        "key": "prepend",
+        "label": "Prepend",
+        "max": 32,
+        "optional": true
+      },
+      {
+        "key": "toll_allow",
+        "label": "Toll allow",
+        "max": 100,
+        "optional": true
+      },
+      {
+        "key": "extension",
+        "label": "Extension reference",
+        "optional": true,
+        "max": 48
+      },
+      {
+        "key": "transfer",
+        "label": "Transfer destination reference",
+        "optional": true,
+        "max": 64
+      }
+    ],
+    "sections": {
+      "Overview": [
+        "name",
+        "priority",
+        "context",
+        "status"
+      ],
+      "Action": [
+        "action",
+        "trunk_code",
+        "extension",
+        "transfer"
+      ],
+      "Digits": [
+        "pattern",
+        "strip",
+        "prepend",
+        "toll_allow"
+      ]
+    }
+  },
+  "audio-library": {
+    "title": "Audio Library",
+    "domain": "recordings",
+    "group": "Settings",
+    "item": "audio",
+    "description": "Upload and preview synthetic WAV clips used for prompts, hold music and soundboards.",
+    "fields": [
+      {
+        "key": "asset_ref",
+        "label": "Audio reference",
+        "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+        "optional": true
+      },
+      {
+        "key": "purpose",
+        "label": "Category",
+        "options": [
+          "Greeting",
+          "Hold music",
+          "Prompt",
+          "Soundboard",
+          "General",
+          "Music on Hold",
+          "IVR Prompt",
+          "Post-call Survey",
+          "Safe-harbor (TCPA)",
+          "Voicemail Drop",
+          "AMD Voicemail",
+          "Announcement"
+        ]
+      },
+      {
+        "key": "notes",
+        "label": "Notes",
+        "max": 500,
+        "optional": true,
+        "type": "multiline"
+      }
+    ],
+    "sections": {
+      "Clip": [
+        "name",
+        "purpose",
+        "audio",
+        "notes",
+        "asset_ref"
+      ]
+    }
+  },
+  "soundboards": {
+    "title": "Soundboards",
+    "domain": "agents",
+    "group": "Settings",
+    "item": "soundboard",
+    "description": "Organize local audio clips into groups and select which campaigns can use the board in rehearsal.",
+    "fields": [
+      {
+        "key": "description",
+        "label": "Purpose",
+        "type": "multiline",
+        "max": 1500
+      },
+      {
+        "key": "columns",
+        "label": "Columns on agent screen",
+        "type": "integer",
+        "min": 1,
+        "max": 8
+      },
+      {
+        "key": "layout",
+        "label": "Column layout",
+        "type": "select",
+        "optional": true,
+        "options": [
+          "Auto",
+          "Fixed"
+        ]
+      },
+      {
+        "key": "campaign_ids",
+        "label": "Available to campaigns",
+        "type": "list",
+        "optional": true,
+        "max": 30,
+        "items": {
+          "type": "integer",
+          "min": 1,
+          "max": 2147483647
+        }
+      }
+    ],
+    "sections": {
+      "Groups & clips": [
+        "name",
+        "description",
+        "layout",
+        "columns"
+      ],
+      "Who gets it": [
+        "campaign_ids"
+      ]
+    }
+  },
+  "time-conditions": {
+    "title": "Time Conditions",
+    "domain": "routing",
+    "group": "Settings",
+    "item": "time condition",
+    "description": "Choose destinations for open and closed hours and preview the result for a specific timestamp.",
+    "fields": [
+      {
+        "key": "days",
+        "label": "Days",
+        "options": [
+          "Weekdays",
+          "Weekends",
+          "Every day"
+        ],
+        "optional": true
+      },
+      {
+        "key": "opens",
+        "label": "Start (HH:MM)",
+        "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$",
+        "optional": true
+      },
+      {
+        "key": "closes",
+        "label": "End (HH:MM)",
+        "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$",
+        "optional": true
+      },
+      {
+        "key": "zone",
+        "label": "IANA time zone",
+        "type": "timezone"
+      },
+      {
+        "key": "description",
+        "label": "Description",
+        "max": 500,
+        "optional": true
+      },
+      {
+        "key": "open_destination",
+        "label": "Destination during opening hours",
+        "max": 64,
+        "optional": true
+      },
+      {
+        "key": "closed_destination",
+        "label": "Destination outside opening hours",
+        "max": 64,
+        "optional": true
+      },
+      {
+        "key": "open_type",
+        "label": "Within hours · destination type",
+        "type": "select",
+        "optional": true,
+        "options": [
+          "None",
+          "Extension",
+          "IVR",
+          "Queue",
+          "Voicemail",
+          "External number",
+          "Another time condition"
+        ]
+      },
+      {
+        "key": "closed_type",
+        "label": "Outside hours · destination type",
+        "type": "select",
+        "optional": true,
+        "options": [
+          "None",
+          "Extension",
+          "IVR",
+          "Queue",
+          "Voicemail",
+          "External number",
+          "Another time condition"
+        ]
+      },
+      {
+        "key": "schedule",
+        "label": "Schedule rules",
+        "type": "list",
+        "optional": true,
+        "max": 24,
+        "items": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "max": 50,
+              "options": [
+                "Weekly",
+                "Holiday",
+                "Custom"
+              ]
+            },
+            "days": {
+              "type": "list",
+              "min": 1,
+              "max": 7,
+              "items": {
+                "type": "integer",
+                "min": 1,
+                "max": 7
+              }
+            },
+            "date": {
+              "type": "string",
+              "format": "date"
+            },
+            "opens": {
+              "type": "string",
+              "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+            },
+            "closes": {
+              "type": "string",
+              "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        }
+      }
+    ],
+    "sections": {
+      "Routing": [
+        "name",
+        "description",
+        "open_type",
+        "open_destination",
+        "closed_type",
+        "closed_destination"
+      ],
+      "Hours": [
+        "zone",
+        "schedule",
+        "days",
+        "opens",
+        "closes"
+      ]
+    }
+  },
+  "agent-scripts": {
+    "title": "Scripts",
+    "domain": "campaigns",
+    "group": "Settings",
+    "item": "script",
+    "description": "Write and review the wording for a simulated agent conversation.",
+    "fields": [
+      {
+        "key": "wording",
+        "label": "Script wording",
+        "type": "multiline",
+        "max": 1500
+      },
+      {
+        "key": "offered",
+        "label": "Offer this script to campaigns",
+        "type": "select",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "optional": true,
+        "control": "switch",
+        "initial": "Yes"
+      }
+    ],
+    "sections": {
+      "Script": [
+        "name",
+        "offered",
+        "wording"
+      ]
+    }
+  },
+  "disposition-codes": {
+    "title": "Dispositions",
+    "domain": "callbacks",
+    "group": "Settings",
+    "item": "disposition",
+    "description": "Define the labels and codes used in outcome planning.",
+    "fields": [
+      {
+        "key": "code",
+        "label": "Code",
+        "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+      },
+      {
+        "key": "category",
+        "label": "Category",
+        "options": [
+          "Contact",
+          "No contact",
+          "Sale",
+          "Do not call",
+          "Callback",
+          "System",
+          "Blacklist",
+          "Other"
+        ]
+      },
+      {
+        "key": "position",
+        "label": "Menu position",
+        "type": "integer",
+        "min": 1,
+        "max": 999
+      },
+      {
+        "key": "shortcut",
+        "label": "Keyboard shortcut",
+        "max": 1,
+        "optional": true
+      },
+      {
+        "key": "campaign_id",
+        "label": "Campaign",
+        "type": "integer",
+        "min": 1,
+        "max": 2147483647,
+        "optional": true,
+        "reference": "campaign"
+      },
+      {
+        "key": "finished",
+        "label": "The lead is finished",
+        "type": "select",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "optional": true,
+        "control": "switch",
+        "initial": "No"
+      },
+      {
+        "key": "sale",
+        "label": "Counts as a sale",
+        "type": "select",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "optional": true,
+        "control": "switch",
+        "initial": "No"
+      },
+      {
+        "key": "answered",
+        "label": "A live person answered",
+        "type": "select",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "optional": true,
+        "control": "switch",
+        "initial": "No"
+      },
+      {
+        "key": "contact",
+        "label": "The agent spoke to the customer",
+        "type": "select",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "optional": true,
+        "control": "switch",
+        "initial": "No"
+      },
+      {
+        "key": "machine",
+        "label": "A machine answered",
+        "type": "select",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "optional": true,
+        "control": "switch",
+        "initial": "No"
+      },
+      {
+        "key": "declined",
+        "label": "The customer said no",
+        "type": "select",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "optional": true,
+        "control": "switch",
+        "initial": "No"
+      },
+      {
+        "key": "unworkable",
+        "label": "The lead cannot be worked",
+        "type": "select",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "optional": true,
+        "control": "switch",
+        "initial": "No"
+      },
+      {
+        "key": "callback",
+        "label": "Ask for a callback time",
+        "type": "select",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "optional": true,
+        "control": "switch",
+        "initial": "No"
+      }
+    ],
+    "sections": {
+      "Overview": [
+        "code",
+        "name",
+        "category",
+        "shortcut",
+        "position",
+        "campaign_id"
+      ],
+      "What it means": [
+        "finished",
+        "sale",
+        "answered",
+        "contact",
+        "machine",
+        "declined",
+        "unworkable",
+        "callback"
+      ]
+    },
+    "nameLabel": "Label"
+  },
+  "pause-codes": {
+    "title": "Pause Codes",
+    "domain": "agents",
+    "group": "Settings",
+    "item": "pause code",
+    "description": "Define agent pause labels and their order in the menu.",
+    "fields": [
+      {
+        "key": "code",
+        "label": "Code",
+        "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+      },
+      {
+        "key": "position",
+        "label": "Menu position",
+        "type": "integer",
+        "min": 1,
+        "max": 999
+      },
+      {
+        "key": "campaign_id",
+        "label": "Campaign",
+        "type": "integer",
+        "min": 1,
+        "max": 2147483647,
+        "optional": true,
+        "reference": "campaign"
+      },
+      {
+        "key": "billable",
+        "label": "Counts as billable agent time",
+        "type": "select",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "optional": true,
+        "control": "switch",
+        "initial": "No"
+      },
+      {
+        "key": "time_limit",
+        "label": "Time limit (seconds)",
+        "type": "integer",
+        "min": 0,
+        "max": 86400,
+        "optional": true
+      },
+      {
+        "key": "approval",
+        "label": "Manager approval required",
+        "type": "select",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "optional": true,
+        "control": "switch",
+        "initial": "No"
+      }
+    ],
+    "sections": {
+      "General": [
+        "code",
+        "name",
+        "position",
+        "campaign_id"
+      ],
+      "Behaviour": [
+        "billable",
+        "time_limit",
+        "approval"
+      ]
+    },
+    "nameLabel": "Label"
+  },
+  "custom-fields": {
+    "title": "Custom Fields",
+    "domain": "leads",
+    "group": "Settings",
+    "item": "field",
+    "description": "Define labels, defaults and validation for fields declared on lead lists.",
+    "fields": [
+      {
+        "key": "key",
+        "label": "Field name",
+        "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+      },
+      {
+        "key": "type",
+        "label": "Type",
+        "options": [
+          "Text",
+          "Number",
+          "Date",
+          "Choice",
+          "Long text",
+          "Yes / no",
+          "Email address",
+          "Phone number",
+          "Web address"
+        ]
+      },
+      {
+        "key": "position",
+        "label": "Form position",
+        "type": "integer",
+        "min": 1,
+        "max": 999
+      },
+      {
+        "key": "default_value",
+        "label": "Default value",
+        "max": 160,
+        "optional": true
+      },
+      {
+        "key": "required",
+        "label": "Required before saving the lead",
+        "type": "select",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "optional": true,
+        "control": "switch",
+        "initial": "No"
+      },
+      {
+        "key": "read_only",
+        "label": "Read-only for agents",
+        "type": "select",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "optional": true,
+        "control": "switch",
+        "initial": "No"
+      },
+      {
+        "key": "choices",
+        "label": "Choice values",
+        "type": "multiline",
+        "optional": true,
+        "max": 2000
+      }
+    ],
+    "sections": {
+      "The field": [
+        "key",
+        "name",
+        "position",
+        "type",
+        "default_value",
+        "choices"
+      ],
+      "Rules": [
+        "required",
+        "read_only"
+      ]
+    },
+    "nameLabel": "Label"
+  },
+  "lead-filters": {
+    "title": "Lead Filters",
+    "domain": "leads",
+    "group": "Settings",
+    "item": "filter",
+    "description": "Combine conditions, assign campaigns and count matching leads in a selected list.",
+    "fields": [
+      {
+        "key": "field",
+        "label": "Field name",
+        "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+        "optional": true
+      },
+      {
+        "key": "operator",
+        "label": "Match",
+        "options": [
+          "Equals",
+          "Contains",
+          "Starts with"
+        ],
+        "optional": true
+      },
+      {
+        "key": "value",
+        "label": "Match value",
+        "max": 100,
+        "optional": true
+      },
+      {
+        "key": "campaign_id",
+        "label": "Campaign",
+        "type": "integer",
+        "min": 1,
+        "max": 2147483647,
+        "optional": true,
+        "reference": "campaign"
+      },
+      {
+        "key": "description",
+        "label": "What it selects for",
+        "max": 500,
+        "optional": true
+      },
+      {
+        "key": "active",
+        "label": "This filter runs",
+        "type": "select",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "optional": true,
+        "control": "switch",
+        "initial": "Yes"
+      },
+      {
+        "key": "rules",
+        "label": "Conditions",
+        "type": "list",
+        "optional": true,
+        "max": 12,
+        "items": {
+          "type": "object",
+          "properties": {
+            "field": {
+              "type": "string",
+              "max": 64,
+              "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+            },
+            "operator": {
+              "type": "string",
+              "max": 50,
+              "options": [
+                "is any of",
+                "is none of",
+                "is exactly",
+                "is anything but",
+                "contains any of",
+                "contains none of",
+                "starts with"
+              ]
+            },
+            "values": {
+              "type": "list",
+              "min": 1,
+              "max": 20,
+              "items": {
+                "type": "string",
+                "max": 100
+              }
+            }
+          },
+          "required": [
+            "field",
+            "operator",
+            "values"
+          ]
+        }
+      },
+      {
+        "key": "campaign_ids",
+        "label": "Assigned campaigns",
+        "type": "list",
+        "optional": true,
+        "max": 30,
+        "items": {
+          "type": "integer",
+          "min": 1,
+          "max": 2147483647
+        }
+      }
+    ],
+    "sections": {
+      "Rules": [
+        "rules",
+        "field",
+        "operator",
+        "value"
+      ],
+      "Campaigns": [
+        "campaign_ids",
+        "campaign_id"
+      ],
+      "Name and state": [
+        "name",
+        "description",
+        "active"
+      ]
+    }
+  },
+  "blacklist": {
+    "title": "Blacklist",
+    "domain": "compliance",
+    "group": "Lists & DNC",
+    "item": "entry",
+    "description": "Block a synthetic subject across this organization's eligibility checks.",
+    "fields": [
+      {
+        "key": "subject_ref",
+        "label": "Synthetic subject reference",
+        "pattern": "^sub_[a-z0-9][a-z0-9_-]{0,74}$"
+      },
+      {
+        "key": "reason",
+        "label": "Reason",
+        "max": 160
+      }
+    ]
+  },
+  "global-defaults": {
+    "title": "Call and audio defaults",
+    "group": "Settings",
+    "item": "defaults profile",
+    "domain": "system",
+    "description": "Manage organization-wide dialing limits, call timers, audio and routing preferences.",
+    "fields": [
+      {
+        "key": "outbound_timeout",
+        "label": "Outbound session timeout (seconds)",
+        "type": "integer",
+        "min": 1,
+        "max": 86400
+      },
+      {
+        "key": "transfer_timeout",
+        "label": "Transfer session timeout (seconds)",
+        "type": "integer",
+        "min": 1,
+        "max": 86400
+      },
+      {
+        "key": "remote_timeout",
+        "label": "Remote agent timeout (seconds)",
+        "type": "integer",
+        "min": 1,
+        "max": 86400
+      },
+      {
+        "key": "dial_ceiling",
+        "label": "Maximum dial level",
+        "type": "integer",
+        "min": 1,
+        "max": 100
+      },
+      {
+        "key": "tone_method",
+        "label": "Default tone method",
+        "options": [
+          "RFC 2833",
+          "In-band",
+          "SIP INFO"
+        ]
+      },
+      {
+        "key": "recording_length",
+        "label": "Maximum recording length (seconds)",
+        "type": "integer",
+        "min": 1,
+        "max": 86400
+      },
+      {
+        "key": "hold_music",
+        "label": "Default music on hold",
+        "max": 80,
+        "optional": true
+      },
+      {
+        "key": "cross_node_agent",
+        "label": "Allow calls to use agents on other nodes",
+        "type": "select",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "optional": true,
+        "control": "switch",
+        "initial": "Yes"
+      },
+      {
+        "key": "join_conference",
+        "label": "Join cross-node calls to the agent conference",
+        "type": "select",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "optional": true,
+        "control": "switch",
+        "initial": "Yes"
+      },
+      {
+        "key": "dial_multiplier",
+        "label": "Maximum dial multiplier (%)",
+        "type": "integer",
+        "optional": true,
+        "min": 1,
+        "max": 1000
+      },
+      {
+        "key": "outbound_tone",
+        "label": "Outbound tone method",
+        "type": "select",
+        "optional": true,
+        "options": [
+          "RFC 2833",
+          "In-band",
+          "SIP INFO"
+        ],
+        "help": "Leave blank to use the default tone method."
+      },
+      {
+        "key": "transfer_tone",
+        "label": "Transfer tone method",
+        "type": "select",
+        "optional": true,
+        "options": [
+          "RFC 2833",
+          "In-band",
+          "SIP INFO"
+        ],
+        "help": "Leave blank to use the default tone method."
+      },
+      {
+        "key": "remote_tone",
+        "label": "Remote agent tone method",
+        "type": "select",
+        "optional": true,
+        "options": [
+          "RFC 2833",
+          "In-band",
+          "SIP INFO"
+        ],
+        "help": "Leave blank to use the default tone method."
+      }
+    ],
+    "sections": {
+      "Dialing": [
+        "name",
+        "dial_ceiling",
+        "dial_multiplier"
+      ],
+      "Ring": [
+        "outbound_timeout",
+        "transfer_timeout",
+        "remote_timeout"
+      ],
+      "Audio": [
+        "tone_method",
+        "outbound_tone",
+        "transfer_tone",
+        "remote_tone",
+        "recording_length",
+        "hold_music"
+      ],
+      "Node routing": [
+        "cross_node_agent",
+        "join_conference"
+      ]
+    }
+  },
+  "sip-profiles": {
+    "title": "SIP Trunk Profiles",
+    "item": "trunk profile",
+    "domain": "carriers",
+    "group": "Outbound",
+    "description": "Configure a local trunk draft. Select the local driver independently of the remote SIP engine.",
+    "fields": [
+      {
+        "key": "asset_code",
+        "label": "Inventory asset",
+        "pattern": "^[A-Z0-9][A-Z0-9_-]{0,47}$",
+        "max": 48
+      },
+      {
+        "key": "group_id",
+        "label": "OpenSIPS destination group",
+        "type": "integer",
+        "min": 1,
+        "max": 65535
+      },
+      {
+        "key": "driver",
+        "label": "Local Asterisk driver",
+        "type": "select",
+        "options": [
+          "PJSIP",
+          "chan_sip"
+        ]
+      },
+      {
+        "key": "peer",
+        "label": "Remote SIP engine",
+        "type": "select",
+        "options": [
+          "Asterisk PJSIP",
+          "Asterisk chan_sip",
+          "FreeSWITCH Sofia",
+          "Go SIP engine",
+          "Other SIP peer"
+        ]
+      },
+      {
+        "key": "host",
+        "label": "Peer hostname or IPv4",
+        "pattern": "^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:[.][A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$",
+        "max": 253
+      },
+      {
+        "key": "port",
+        "label": "SIP port",
+        "type": "integer",
+        "min": 1,
+        "max": 65535
+      },
+      {
+        "key": "transport",
+        "label": "SIP transport",
+        "type": "select",
+        "options": [
+          "UDP",
+          "TCP",
+          "TLS"
+        ]
+      },
+      {
+        "key": "auth",
+        "label": "Authentication method",
+        "type": "select",
+        "options": [
+          "IP allowlist",
+          "Digest registration"
+        ]
+      },
+      {
+        "key": "codec",
+        "label": "Preferred codec",
+        "type": "select",
+        "options": [
+          "PCMU",
+          "PCMA",
+          "G722",
+          "Opus"
+        ]
+      },
+      {
+        "key": "dtmf",
+        "label": "DTMF mode",
+        "type": "select",
+        "options": [
+          "RFC4733",
+          "SIP INFO",
+          "In-band"
+        ]
+      },
+      {
+        "key": "media",
+        "label": "Media encryption",
+        "type": "select",
+        "options": [
+          "RTP",
+          "SRTP-SDES"
+        ]
+      },
+      {
+        "key": "three_way",
+        "label": "Three-way bridging",
+        "type": "select",
+        "options": [
+          "disabled",
+          "enabled"
+        ]
+      },
+      {
+        "key": "channel_limit",
+        "label": "Configured channel limit",
+        "type": "integer",
+        "min": 1,
+        "max": 1000000
+      },
+      {
+        "key": "used_channels",
+        "label": "Occupied channels in scenario",
+        "type": "integer",
+        "min": 0,
+        "max": 1000000,
+        "optional": true
+      },
+      {
+        "key": "status",
+        "label": "Administrative state",
+        "type": "select",
+        "options": [
+          "ready",
+          "draining",
+          "offline"
+        ]
+      },
+      {
+        "key": "tech_prefix",
+        "label": "Tech prefix",
+        "type": "text",
+        "optional": true,
+        "max": 24,
+        "pattern": "^[0-9*#]{1,24}$"
+      },
+      {
+        "key": "calls_per_second",
+        "label": "Maximum calls per second",
+        "type": "integer",
+        "optional": true,
+        "min": 0,
+        "max": 10000,
+        "initial": "0"
+      },
+      {
+        "key": "caller_override",
+        "label": "Caller ID override",
+        "type": "text",
+        "optional": true,
+        "max": 32,
+        "pattern": "^[+0-9*#]{1,32}$"
+      },
+      {
+        "key": "routing_prefix",
+        "label": "Route when dialed number starts with",
+        "type": "text",
+        "optional": true,
+        "max": 24,
+        "pattern": "^[0-9*#]{1,24}$"
+      },
+      {
+        "key": "rate_micros",
+        "label": "Rate per minute (millionths)",
+        "type": "integer",
+        "optional": true,
+        "min": 0,
+        "max": 1000000000,
+        "initial": "0"
+      },
+      {
+        "key": "currency",
+        "label": "Currency",
+        "type": "select",
+        "optional": true,
+        "options": [
+          "USD",
+          "EUR",
+          "GBP",
+          "PKR",
+          "CAD",
+          "AUD"
+        ],
+        "initial": "USD"
+      },
+      {
+        "key": "initial_seconds",
+        "label": "Initial period (seconds)",
+        "type": "integer",
+        "optional": true,
+        "min": 1,
+        "max": 3600,
+        "initial": "60"
+      },
+      {
+        "key": "increment_seconds",
+        "label": "Increment (seconds)",
+        "type": "integer",
+        "optional": true,
+        "min": 1,
+        "max": 3600,
+        "initial": "60"
+      },
+      {
+        "key": "rounding",
+        "label": "Rounding",
+        "type": "select",
+        "optional": true,
+        "options": [
+          "Up",
+          "Nearest",
+          "Down"
+        ],
+        "initial": "Up"
+      },
+      {
+        "key": "decimal_places",
+        "label": "Decimal places",
+        "type": "integer",
+        "optional": true,
+        "min": 0,
+        "max": 6,
+        "initial": "4"
+      },
+      {
+        "key": "sip_headers",
+        "label": "Outbound SIP headers",
+        "type": "multiline",
+        "optional": true,
+        "max": 1024,
+        "pattern": "^X-[A-Za-z0-9][A-Za-z0-9-]{0,39}: [A-Za-z0-9][A-Za-z0-9 .,/_-]{0,79}(?:\\nX-[A-Za-z0-9][A-Za-z0-9-]{0,39}: [A-Za-z0-9][A-Za-z0-9 .,/_-]{0,79}){0,7}$",
+        "help": "One synthetic X- header per line. Example: X-Route: Desk."
+      },
+      {
+        "key": "auth_realm",
+        "label": "Auth realm",
+        "type": "text",
+        "optional": true,
+        "max": 80,
+        "pattern": "^[a-zA-Z0-9._-]{1,80}$"
+      },
+      {
+        "key": "from_domain",
+        "label": "From domain",
+        "type": "text",
+        "optional": true,
+        "pattern": "^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:[.][A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$",
+        "max": 253
+      },
+      {
+        "key": "anonymous",
+        "label": "Block anonymous customers",
+        "type": "select",
+        "optional": true,
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "control": "switch",
+        "initial": "Yes"
+      },
+      {
+        "key": "routing_conditions",
+        "label": "Routing filters",
+        "type": "list",
+        "optional": true,
+        "max": 12,
+        "items": {
+          "type": "object",
+          "required": [
+            "field",
+            "operator",
+            "values"
+          ],
+          "properties": {
+            "field": {
+              "type": "string",
+              "max": 24,
+              "options": [
+                "state",
+                "area_code",
+                "line_type"
+              ]
+            },
+            "operator": {
+              "type": "string",
+              "max": 24,
+              "options": [
+                "is any of",
+                "is none of",
+                "equals",
+                "does not equal",
+                "contains",
+                "does not contain"
+              ]
+            },
+            "values": {
+              "type": "list",
+              "min": 1,
+              "max": 20,
+              "items": {
+                "type": "string",
+                "max": 3,
+                "pattern": "^[A-Za-z0-9]{1,3}$"
+              }
+            }
+          }
+        }
+      }
+    ],
+    "sections": {
+      "Connection": [
+        "name",
+        "asset_code",
+        "status",
+        "driver",
+        "peer",
+        "host",
+        "port",
+        "transport",
+        "auth",
+        "auth_realm",
+        "from_domain",
+        "anonymous"
+      ],
+      "Calls & caller ID": [
+        "channel_limit",
+        "used_channels",
+        "calls_per_second",
+        "tech_prefix",
+        "codec",
+        "caller_override"
+      ],
+      "Routing": [
+        "group_id",
+        "routing_prefix",
+        "three_way",
+        "routing_conditions"
+      ],
+      "Billing": [
+        "rate_micros",
+        "currency",
+        "initial_seconds",
+        "increment_seconds",
+        "rounding",
+        "decimal_places"
+      ],
+      "Advanced": [
+        "dtmf",
+        "media",
+        "sip_headers"
+      ]
+    }
+  },
+  "load-balancing": {
+    "title": "Load Balancing",
+    "item": "node profile",
+    "domain": "carriers",
+    "group": "Outbound",
+    "description": "Plan per-node capacity using synthetic occupancy. Live channel counts and measured hardware limits require a verified provider.",
+    "fields": [
+      {
+        "key": "asset_code",
+        "label": "Inventory asset",
+        "pattern": "^[A-Z0-9][A-Z0-9_-]{0,47}$",
+        "max": 48
+      },
+      {
+        "key": "group_id",
+        "label": "OpenSIPS destination group",
+        "type": "integer",
+        "min": 1,
+        "max": 65535
+      },
+      {
+        "key": "major",
+        "label": "Asterisk major version",
+        "type": "select",
+        "options": [
+          "22",
+          "20"
+        ]
+      },
+      {
+        "key": "driver",
+        "label": "Local Asterisk driver",
+        "type": "select",
+        "options": [
+          "PJSIP",
+          "chan_sip"
+        ]
+      },
+      {
+        "key": "host",
+        "label": "OpenSIPS destination host",
+        "pattern": "^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:[.][A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$",
+        "max": 253
+      },
+      {
+        "key": "port",
+        "label": "Destination SIP port",
+        "type": "integer",
+        "min": 1,
+        "max": 65535
+      },
+      {
+        "key": "channel_limit",
+        "label": "Configured channel limit",
+        "type": "integer",
+        "min": 1,
+        "max": 1000000
+      },
+      {
+        "key": "used_channels",
+        "label": "Occupied channels in scenario",
+        "type": "integer",
+        "min": 0,
+        "max": 1000000,
+        "optional": true
+      },
+      {
+        "key": "reserve",
+        "label": "Reserved channels",
+        "type": "integer",
+        "min": 0,
+        "max": 1000000
+      },
+      {
+        "key": "status",
+        "label": "Administrative state",
+        "type": "select",
+        "options": [
+          "ready",
+          "draining",
+          "offline"
+        ]
+      }
+    ]
+  },
+  "dialplan-entries": {
+    "title": "Custom Dialplans",
+    "item": "dialplan entry",
+    "domain": "routing",
+    "group": "Settings",
+    "description": "Entries sharing a context form one custom dialplan. Match digits with X (0-9), Z (1-9), N (2-9) and an optional trailing dot for one or more digits.",
+    "fields": [
+      {
+        "key": "context",
+        "label": "Dialplan context",
+        "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+        "max": 48
+      },
+      {
+        "key": "pattern",
+        "label": "Extension pattern",
+        "pattern": "^_?[0-9XZN]{1,24}[.]?$",
+        "max": 26
+      },
+      {
+        "key": "priority",
+        "label": "Priority (lowest first)",
+        "type": "integer",
+        "min": 1,
+        "max": 999
+      },
+      {
+        "key": "group_id",
+        "label": "OpenSIPS destination group",
+        "type": "integer",
+        "min": 1,
+        "max": 65535
+      },
+      {
+        "key": "bridge",
+        "label": "Bridge mode",
+        "type": "select",
+        "options": [
+          "two-party",
+          "three-way"
+        ]
+      },
+      {
+        "key": "status",
+        "label": "Entry state",
+        "type": "select",
+        "options": [
+          "enabled",
+          "disabled"
+        ]
+      }
+    ]
+  },
+  "cid-apis": {
+    "title": "CID APIs",
+    "domain": "carriers",
+    "group": "Outbound",
+    "item": "CID API",
+    "description": "Configure the response mapping used to preview a synthetic caller ID lookup.",
+    "sections": {
+      "Settings": [
+        "name",
+        "description",
+        "prefix",
+        "status"
+      ],
+      "The API": [
+        "endpoint_url",
+        "method",
+        "number_path",
+        "name_path",
+        "timeout"
+      ]
+    },
+    "fields": [
+      {
+        "key": "description",
+        "label": "Description",
+        "max": 500,
+        "optional": true
+      },
+      {
+        "key": "prefix",
+        "label": "Caller ID prefix",
+        "max": 20,
+        "optional": true
+      },
+      {
+        "key": "status",
+        "label": "Status",
+        "type": "select",
+        "options": [
+          "Active",
+          "Inactive"
+        ]
+      },
+      {
+        "key": "endpoint_url",
+        "label": "API URL",
+        "max": 240,
+        "pattern": "^https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:/[A-Za-z0-9._/-]*)?$"
+      },
+      {
+        "key": "method",
+        "label": "Method",
+        "type": "select",
+        "options": [
+          "GET",
+          "POST"
+        ]
+      },
+      {
+        "key": "number_path",
+        "label": "Path to the number",
+        "max": 100,
+        "pattern": "^[A-Za-z0-9_]+(?:[.][A-Za-z0-9_]+)*$"
+      },
+      {
+        "key": "name_path",
+        "label": "Path to the name",
+        "optional": true,
+        "max": 100,
+        "pattern": "^[A-Za-z0-9_]+(?:[.][A-Za-z0-9_]+)*$"
+      },
+      {
+        "key": "timeout",
+        "label": "Timeout (milliseconds)",
+        "type": "integer",
+        "min": 100,
+        "max": 30000
+      }
+    ]
+  },
+  "extension-profiles": {
+    "title": "Extension Settings",
+    "item": "extension profile",
+    "domain": "carriers",
+    "group": "Outbound",
+    "description": "Set caller ID, forwarding and mailbox preferences for an inventory extension. Provisioning requires an approved PBX.",
+    "fields": [
+      {
+        "key": "asset_code",
+        "label": "Extension inventory",
+        "max": 48,
+        "pattern": "^[A-Z0-9][A-Z0-9_-]{0,47}$"
+      },
+      {
+        "key": "number",
+        "label": "Extension number",
+        "max": 16,
+        "optional": true,
+        "pattern": "^[0-9]{1,16}$"
+      },
+      {
+        "key": "caller_id",
+        "label": "Caller ID number",
+        "max": 32,
+        "optional": true,
+        "pattern": "^[+0-9*#]{1,32}$"
+      },
+      {
+        "key": "override",
+        "label": "Override campaign caller ID",
+        "type": "select",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "control": "switch",
+        "initial": "No",
+        "optional": true
+      },
+      {
+        "key": "status",
+        "label": "Status",
+        "type": "select",
+        "options": [
+          "Active",
+          "Inactive"
+        ]
+      },
+      {
+        "key": "toll_allow",
+        "label": "Toll allow",
+        "max": 100,
+        "optional": true
+      },
+      {
+        "key": "softphone",
+        "label": "Allow admin softphone rehearsal",
+        "type": "select",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "control": "switch",
+        "initial": "No",
+        "optional": true
+      },
+      {
+        "key": "forward_always",
+        "label": "Always forward to",
+        "max": 32,
+        "optional": true,
+        "pattern": "^[+0-9*#]{1,32}$"
+      },
+      {
+        "key": "forward_busy",
+        "label": "Forward when busy to",
+        "max": 32,
+        "optional": true,
+        "pattern": "^[+0-9*#]{1,32}$"
+      },
+      {
+        "key": "forward_timeout",
+        "label": "Forward on no answer to",
+        "max": 32,
+        "optional": true,
+        "pattern": "^[+0-9*#]{1,32}$"
+      },
+      {
+        "key": "ring_seconds",
+        "label": "Ring for (seconds)",
+        "type": "integer",
+        "min": 1,
+        "max": 600,
+        "optional": true
+      },
+      {
+        "key": "voicemail",
+        "label": "Take voicemail",
+        "type": "select",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "control": "switch",
+        "initial": "Yes",
+        "optional": true
+      },
+      {
+        "key": "assigned_user_id",
+        "label": "Assigned user",
+        "optional": true,
+        "type": "integer",
+        "min": 1,
+        "max": 2147483647,
+        "reference": "member"
+      },
+      {
+        "key": "voicemail_email",
+        "label": "Email a copy to",
+        "type": "text",
+        "optional": true,
+        "max": 120,
+        "format": "email",
+        "help": "Mailbox preference for future provisioning."
+      },
+      {
+        "key": "language",
+        "label": "Language",
+        "type": "text",
+        "optional": true,
+        "max": 24,
+        "pattern": "^[a-zA-Z0-9_-]{2,24}$"
+      }
+    ],
+    "sections": {
+      "Identity": [
+        "name",
+        "asset_code",
+        "number",
+        "caller_id",
+        "override",
+        "status"
+      ],
+      "Calling and access": [
+        "toll_allow",
+        "softphone",
+        "assigned_user_id"
+      ],
+      "Call forwarding": [
+        "forward_always",
+        "forward_timeout",
+        "ring_seconds",
+        "forward_busy"
+      ],
+      "Voicemail": [
+        "voicemail",
+        "voicemail_email"
+      ],
+      "Advanced variables": [
+        "language"
+      ]
+    }
+  }
+}

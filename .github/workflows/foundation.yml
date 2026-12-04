@@ -1,0 +1,193 @@
+name: Foundation
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Windows mock frontend and API contract
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Validate the API contract and frontend fixtures
+        working-directory: tests
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          npm.cmd ci
+          npm.cmd test
+      - name: Type-check, test and build the frontend
+        working-directory: frontend
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          npm.cmd ci
+          npm.cmd run typecheck
+          npm.cmd test
+          npm.cmd run build
+
+  windows:
+    name: Windows Laravel build and PHPUnit
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          extensions: curl, dom, fileinfo, mbstring, openssl, pdo_pgsql, xml, xmlwriter, zip
+          tools: composer:v2
+          coverage: none
+      - name: Install backend and check actual PHP platform
+        working-directory: backend
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          composer install --no-interaction --prefer-dist --no-progress
+          composer validate --strict
+          composer check-platform-reqs
+      - name: Lint PHP and run foundation tests
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $phpFiles = @(git ls-files -- 'backend/*.php' 'backend/artisan')
+          if ($phpFiles.Count -lt 2) { throw 'Tracked PHP sources are missing.' }
+          php -l @phpFiles
+          composer --working-dir=backend test
+      - name: Share the tested dependency resolution with integration
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: foundation-composer-lock
+          path: backend/composer.lock
+          if-no-files-found: error
+          retention-days: 2
+
+  integration:
+    name: PostgreSQL, Redis and real HTTP
+    needs: windows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      APP_ENV: testing
+      APP_DEBUG: 'false'
+      APP_URL: http://127.0.0.1:8000
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: '55432'
+      DB_DATABASE: dialer_test
+      DB_USERNAME: dialer_app
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: '56379'
+      REDIS_CLIENT: predis
+      CACHE_STORE: redis
+      QUEUE_CONNECTION: redis
+      TELEPHONY_PROVIDER: mock
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: foundation-composer-lock
+          path: backend
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          extensions: curl, dom, fileinfo, mbstring, openssl, pdo_pgsql, xml, xmlwriter, zip
+          tools: composer:v2
+          coverage: none
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Install native PostgreSQL 18 and Redis tools on the hosted runner
+        run: |
+          if [[ ! -x /usr/lib/postgresql/18/bin/initdb ]]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y postgresql-common
+            sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-18 redis-server redis-tools
+          echo /usr/lib/postgresql/18/bin >> "$GITHUB_PATH"
+      - name: Generate credentials for this job
+        run: |
+          app_key="base64:$(openssl rand -base64 32)"
+          db_password=$(openssl rand -hex 32)
+          redis_password=$(openssl rand -hex 32)
+          for secret in "$app_key" "$db_password" "$redis_password"; do echo "::add-mask::$secret"; done
+          {
+            echo "APP_KEY=$app_key"
+            echo "DB_PASSWORD=$db_password"
+            echo "REDIS_PASSWORD=$redis_password"
+          } >> "$GITHUB_ENV"
+      - name: Provision isolated loopback services
+        run: |
+          umask 077
+          admin_password=$(openssl rand -hex 32)
+          echo "::add-mask::$admin_password"
+          initdb -D "$RUNNER_TEMP/dialer-pg" -U dialer_lab_admin -A scram-sha-256 \
+            --pwfile=<(printf '%s\n' "$admin_password") --locale=C --encoding=UTF8 \
+            -c "listen_addresses=$DB_HOST" -c "port=$DB_PORT" -c "unix_socket_directories=$RUNNER_TEMP"
+          pg_ctl -D "$RUNNER_TEMP/dialer-pg" -l "$RUNNER_TEMP/dialer-pg.log" -w start
+          PGPASSWORD="$admin_password" psql -X -w -v ON_ERROR_STOP=1 -h "$DB_HOST" -p "$DB_PORT" -U dialer_lab_admin -d postgres <<'SQL'
+          \getenv app_password DB_PASSWORD
+          CREATE ROLE dialer_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD :'app_password';
+          CREATE DATABASE dialer_test OWNER dialer_app;
+          SQL
+          mkdir "$RUNNER_TEMP/dialer-redis"
+          cat > "$RUNNER_TEMP/dialer-redis.conf" <<EOF
+          bind $REDIS_HOST
+          port $REDIS_PORT
+          protected-mode yes
+          daemonize yes
+          pidfile $RUNNER_TEMP/dialer-redis.pid
+          logfile $RUNNER_TEMP/dialer-redis.log
+          dir $RUNNER_TEMP/dialer-redis
+          requirepass $REDIS_PASSWORD
+          EOF
+          redis-server "$RUNNER_TEMP/dialer-redis.conf"
+          test "$(REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli -h "$REDIS_HOST" -p "$REDIS_PORT" PING)" = PONG
+      - name: Install the Windows-tested packages and validate the CLI export
+        run: |
+          composer --working-dir=backend install --no-interaction --prefer-dist --no-progress
+          composer --working-dir=backend check-platform-reqs
+          npm ci --prefix tests
+          php backend/artisan openapi:export --no-ansi > "$RUNNER_TEMP/openapi.json"
+          npm --prefix tests test -- "$RUNNER_TEMP/openapi.json"
+      - name: Apply migrations twice and verify the application schema
+        run: |
+          export PGPASSWORD="$DB_PASSWORD"
+          sql() { psql -X -w -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USERNAME" -d "$DB_DATABASE" -v ON_ERROR_STOP=1 -Atc "$1"; }
+          test "$(sql 'select current_database(), current_user, inet_server_port()')" = "dialer_test|dialer_app|55432"
+          test "$(sql "select count(*) from pg_tables where schemaname='public'")" = 0
+          php backend/artisan migrate --no-interaction
+          test "$(sql "select count(*) from pg_tables where schemaname='public' and tableowner=current_user and tablename in ('migrations','failed_jobs')")" = 2
+          history=$(sql "select migration, batch from migrations order by migration")
+          test -n "$history"
+          php backend/artisan migrate --no-interaction
+          test "$(sql 'select migration, batch from migrations order by migration')" = "$history"
+          php backend/artisan migrate:status --no-ansi
+      - name: Exercise healthy and degraded dependencies through the HTTP server
+        run: |
+          php backend/artisan serve --host=127.0.0.1 --port=8000 --no-reload --tries=1 > "$RUNNER_TEMP/dialer-http.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 "$APP_URL/api/v1/health" > /dev/null
+          npm --prefix tests run test:http -- "$APP_URL" 200
+          REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli -h "$REDIS_HOST" -p "$REDIS_PORT" SHUTDOWN NOSAVE
+          npm --prefix tests run test:http -- "$APP_URL" 503
+      - name: Stop the isolated processes
+        if: always()
+        run: |
+          if [[ -e "$RUNNER_TEMP/dialer-redis.pid" ]]; then
+            REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli -h "$REDIS_HOST" -p "$REDIS_PORT" SHUTDOWN NOSAVE
+          fi
+          if [[ -e "$RUNNER_TEMP/dialer-pg/postmaster.pid" ]]; then
+            /usr/lib/postgresql/18/bin/pg_ctl -D "$RUNNER_TEMP/dialer-pg" -w -m fast stop
+          fi

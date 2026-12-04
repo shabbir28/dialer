@@ -1,0 +1,364 @@
+{
+  "paths": {
+    "/api/v1/organizations/{organization}/overview": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Overview"
+        ],
+        "operationId": "getWorkspaceOverview",
+        "summary": "Read organization-scoped operational totals",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read organization-scoped operational totals",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "organization": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "observed_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "metrics": {
+                          "type": "object",
+                          "properties": {
+                            "agents": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
+                            "campaigns": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
+                            "calls": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
+                            "suppressions": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
+                            "extensions": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 0
+                            },
+                            "sip_trunks": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 0
+                            },
+                            "numbers": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 0
+                            },
+                            "dial_patterns": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 0
+                            },
+                            "calls_today": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 0
+                            },
+                            "calls_this_month": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 0
+                            },
+                            "average_talk_seconds": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "agents",
+                            "campaigns",
+                            "calls",
+                            "suppressions",
+                            "extensions",
+                            "sip_trunks",
+                            "numbers",
+                            "dial_patterns",
+                            "calls_today",
+                            "calls_this_month",
+                            "average_talk_seconds"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "agent_states": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "state": {
+                                "type": "string"
+                              },
+                              "count": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "state",
+                              "count"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "call_history": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "day": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "count": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "day",
+                              "count"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "recent_changes": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "action": {
+                                "type": "string"
+                              },
+                              "created_at": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "action",
+                              "created_at"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "retention_reviews_due": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0,
+                          "description": "Consent references due for review, visible to authorized organization managers."
+                        },
+                        "recent_activity": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "action": {
+                                "type": "string"
+                              },
+                              "created_at": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "action",
+                              "created_at"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "recent_calls": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "maxItems": 10,
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "id",
+                              "started_at",
+                              "state",
+                              "leg_count",
+                              "talk_seconds",
+                              "direction"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "started_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "state": {
+                                "type": "string"
+                              },
+                              "leg_count": {
+                                "type": "integer"
+                              },
+                              "talk_seconds": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ],
+                                "minimum": 0
+                              },
+                              "direction": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "timezone": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "organization",
+                        "observed_at",
+                        "metrics",
+                        "agent_states",
+                        "call_history",
+                        "recent_changes",
+                        "retention_reviews_due",
+                        "recent_activity",
+                        "recent_calls",
+                        "timezone"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {}
+  }
+}

@@ -1,0 +1,64 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Leads;
+
+use App\Modules\Compliance\ComplianceRequest;
+use App\Modules\Foundation\Http\ApiRequest;
+use Illuminate\Validation\Rule;
+
+final class LeadsRequest extends ApiRequest
+{
+    public const SEARCH_ATTRIBUTES = ['phone_number','alt_phone','last_name','email','first_name','city','state','zip','address'];
+
+    public function authorize(): bool
+    {
+        return $this->user()?->hasPermission('leads.' . ($this->isMethod('GET') || $this->route()->getActionMethod() === 'search' ? 'read' : 'manage')) ===
+            true;
+    }
+
+    public function rules(): array
+    {
+        $fields = ['attributes' => ['sometimes', 'array', 'max:12'], 'attributes.*' => ['string', 'max:120']];
+        $name = ['required', 'string', 'max:100'];
+        return match ($this->route()->getActionMethod()) {
+            'lists' => self::paginationRules() + ($this->routeIs('key.*') ? [] : ['include_archived'=>'sometimes|in:1']),
+            'records' => self::paginationRules() + ($this->routeIs('key.*') ? [] : ['include_archived'=>'sometimes|in:1']),
+            'search' => $this->isMethod('GET') ? ['q' => 'required|string|min:2|max:100', ...self::paginationRules()] : [
+                'q' => ['required_without_all:lead_id,'.implode(',',self::SEARCH_ATTRIBUTES),'string','min:2','max:100'],
+                'lead_id' => ['sometimes','integer','min:1'],
+                'view' => ['sometimes',Rule::in(['workspace'])],
+                ...array_fill_keys(self::SEARCH_ATTRIBUTES, ['sometimes','string','min:1','max:100']), ...self::paginationRules(),
+            ],
+            'createList' => [
+                ...($this->routeIs('key.*') ? [] : ['settings' => 'sometimes|array']),
+                'name' => $name,
+                'fields' => ['sometimes', 'array', 'list', 'max:12'],
+                'fields.*' => [
+                    'string',
+                    'distinct',
+                    'regex:/\A[a-z][a-z0-9_]{0,30}\z/',
+                    'not_in:subject_ref,organization_id,provenance',
+                ],
+            ],
+            'rename' => ['name' => $name],
+            'createRecord' => [
+                ...($this->routeIs('key.direct-leads.create') ? ['list_id' => 'required|integer|min:1'] : []),
+                'subject_ref' => ['required', 'regex:' . ComplianceRequest::SUBJECT_PATTERN],
+                'provenance' => ['required', Rule::in(['lab', 'authorized-import', 'operator'])],
+                ...$fields,
+            ],
+            'edit' => [
+                'attributes' => ['present', 'array', 'max:12'],
+                'attributes.*' => ['string', 'max:120'],
+            ],
+            'import' => [
+                'csv' => ['required', 'string', 'max:65536'],
+                'mode' => ['required', Rule::in(['preview', 'apply'])],
+                'provenance' => ['required', Rule::in(['lab', 'authorized-import'])],
+            ],
+            default => [],
+        };
+    }
+}

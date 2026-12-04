@@ -1,0 +1,774 @@
+import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  createBrowserRouter,
+  Link,
+  Navigate,
+  NavLink,
+  Route,
+  RouterProvider,
+  Routes,
+  useLocation,
+} from 'react-router-dom'
+import {
+  Activity,
+  Bell,
+  Building2,
+  Check,
+  ChevronRight,
+  ChevronsUpDown,
+  FolderOpen,
+  LayoutDashboard,
+  LogIn,
+  LogOut,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Search,
+  ShieldCheck,
+  Users,
+  X,
+} from 'lucide-react'
+import {
+  AuthLayout,
+  AgentLayout,
+  SupervisorLayout,
+  ScriptPreview,
+  ConsoleFrame,
+} from './ContactCenterLayouts'
+import { Headset, RadioTower, ScrollText, UserRound } from 'lucide-react'
+import FoundationConsole from './FoundationConsole'
+import Overview from './Overview'
+
+import { EmptyState, ErrorState, IconButton, Modal, Skeleton, ThemeButton } from './ui'
+import { WorkspaceProvider } from './WorkspaceProvider'
+import { useWorkspace } from './workspace-context'
+import type { WorkspacePage } from './workspace-types'
+import { managementMenu, menuLabels } from './management-navigation'
+import { DestinationIcon, groupIcons } from './navigation-icons'
+import './design-system.css'
+import './styles.css'
+import './operations.css'
+import './command-center.css'
+import './workspace-design.css'
+
+const PermittedModules = lazy(async () => {
+  const { modulePages } = await import('./workspace-pages')
+  function Tools() {
+    const { session, orgId } = useWorkspace()
+    const path = useLocation().pathname.replace(/^\/tools/, '') || '/'
+    const available = [...foundationPages, ...modulePages].filter(
+      (page) =>
+        !['/', '/agent', '/supervisor', '/sign-in'].includes(page.path) &&
+        (!page.permission || session?.permissions.includes(page.permission)),
+    )
+    const selected = available.find((page) => page.path === path)
+    return (
+      <ConsoleFrame name="Contact center tools" requiresOrg={false}>
+        {path === '/' ? (
+          <>
+            <h1>Permitted modules</h1>
+            {Object.entries(directorySections(available)).map(([group, paths]) => {
+              const links = paths
+                .map((path) => available.find((page) => page.path === path))
+                .filter((page) => page !== undefined)
+              return (
+                links.length > 0 && (
+                  <section key={group} className="mt-6">
+                    <h2>{group}</h2>
+                    <div className="tool-directory">
+                      {links.map((page) => (
+                        <Link key={page.path} to={'/tools' + page.path}>
+                          <DestinationIcon path={page.path} fallback={page.icon} />
+                          {page.title}
+                        </Link>
+                      ))}
+                    </div>
+                  </section>
+                )
+              )
+            })}
+          </>
+        ) : selected ? (
+          <Shielded
+            key={`${session?.id}-${selected.path}-${selected.requiresOrg ? orgId : 'platform'}`}
+            page={selected}
+          />
+        ) : (
+          <ErrorState message="You do not have access to this module." />
+        )}
+      </ConsoleFrame>
+    )
+  }
+  return { default: Tools }
+})
+const LoginPage = lazy(() => import('./identity').then((module) => ({ default: module.LoginPage })))
+const ApiReference = lazy(() => import('./ApiReference'))
+const AccessPage = lazy(() => import('./identity').then((module) => ({ default: module.AccessPage })))
+const AuditPage = lazy(() => import('./identity').then((module) => ({ default: module.AuditPage })))
+const UsersPage = lazy(() => import('./identity').then((module) => ({ default: module.UsersPage })))
+const publicPaths = new Set(['/lab', '/sign-in', '/foundation'])
+const foundationPages: WorkspacePage[] = [
+  { path: '/', title: 'Overview', group: 'Workspace', icon: LayoutDashboard, Component: Overview },
+  {
+    path: '/foundation',
+    title: 'System health',
+    group: 'Workspace',
+    icon: Activity,
+    Component: FoundationConsole,
+  },
+  {
+    path: '/agent',
+    title: 'Agent Screen (Simulation)',
+    group: 'Users',
+    icon: Headset,
+    permission: 'agents.read',
+    Component: AgentLayout,
+  },
+  {
+    path: '/supervisor',
+    title: 'Supervisor console',
+    group: 'Real-time monitoring',
+    icon: RadioTower,
+    permission: 'monitoring.read',
+    Component: SupervisorLayout,
+  },
+  {
+    path: '/scripts',
+    title: 'Agent Scripts (Preview)',
+    group: 'Scripts and forms',
+    icon: ScrollText,
+    permission: 'campaigns.read',
+    requiresOrg: true,
+    Component: () => (
+      <>
+        <h1>Scripts and forms</h1>
+        <p className="mb-4 text-muted">Campaign training material for the simulated agent station.</p>
+        <ScriptPreview />
+      </>
+    ),
+  },
+  { path: '/sign-in', title: 'Sign in', group: 'Account', icon: LogIn, Component: LoginPage },
+  {
+    path: '/access',
+    title: 'My Access',
+    group: 'Administration',
+    icon: UserRound,
+    authenticated: true,
+    Component: AccessPage,
+  },
+  {
+    path: '/identity/users',
+    title: 'Users',
+    group: 'Administration',
+    icon: Users,
+    permission: 'identity.users.read',
+    Component: UsersPage,
+  },
+  {
+    path: '/identity/audit',
+    title: 'Admin Change Log',
+    group: 'Administration',
+    icon: ShieldCheck,
+    permission: 'identity.audit.read',
+    Component: AuditPage,
+  },
+]
+const sections: Record<string, string[]> = {
+  Dashboard: ['/'],
+  'Live Monitoring': ['/monitoring', '/supervisor'],
+  Campaigns: ['/campaigns', '/campaigns/settings', '/dialing', '/dispositions'],
+  Agents: ['/agents', '/agent', '/callbacks'],
+  Users: ['/identity/users'],
+  'User Groups': ['/organizations', '/organization-structure'],
+  Lists: ['/leads', '/compliance'],
+  Inbound: ['/inbound', '/routing'],
+  Scripts: ['/scripts'],
+  Reports: ['/reports', '/call-history'],
+  Recordings: ['/recordings'],
+  Admin: [
+    '/carriers',
+    '/carriers/settings',
+    '/phones',
+    '/servers',
+    '/provider',
+    '/system',
+    '/foundation',
+    '/integrations',
+    '/billing',
+    '/identity/audit',
+  ],
+  Account: ['/access', '/sign-in'],
+}
+const railCaptions: Record<string, string> = {
+  Dashboard: 'Workspace', Campaigns: 'Campaign operations', Outbound: 'Telephony', Access: 'Administration',
+}
+function sectionOf(page: WorkspacePage) {
+  return managementMenu.find(group => group.links.some(([path]) => path === page.path))?.name
+    ?? Object.keys(sections).find((group) => sections[group]?.includes(page.path)) ?? page.group
+}
+function directorySections(pages: WorkspacePage[]) {
+  return pages.reduce<Record<string, string[]>>((groups, page) => {
+    (groups[sectionOf(page)] ??= []).push(page.path)
+    return groups
+  }, {})
+}
+const cache = new QueryClient({
+  defaultOptions: {
+    queries: { retry: false, staleTime: 15000, refetchOnWindowFocus: false },
+    mutations: { retry: false },
+  },
+})
+function Shielded({ page }: { page: WorkspacePage }) {
+  const {
+    session,
+    sessionLoading,
+    sessionError,
+    refreshSession,
+    orgId,
+    directoryState,
+    refreshOrganizations,
+  } = useWorkspace()
+  if (page.authenticated || page.permission || page.requiresOrg) {
+    if (sessionLoading) return <Skeleton label="Checking session" />
+    if (sessionError)
+      return (
+        <ErrorState
+          message="The local identity service is unavailable."
+          retry={() => void refreshSession()}
+        />
+      )
+    if (!session) return <Navigate to="/sign-in" replace state={{ next: page.path }} />
+    if (page.permission && !session.permissions.includes(page.permission))
+      return <ErrorState message="You do not have permission to open this page." />
+    if (page.requiresOrg && directoryState === 'error')
+      return (
+        <ErrorState
+          message="Organization memberships could not be loaded."
+          retry={() => void refreshOrganizations()}
+        />
+      )
+    if (page.requiresOrg && orgId === null && directoryState === 'loading')
+      return <Skeleton label="Loading memberships" />
+    if (page.requiresOrg && orgId === null)
+      return (
+        <EmptyState title="Select an organization">
+          This page requires an active organization membership.
+        </EmptyState>
+      )
+  }
+  return (
+    <Suspense fallback={<Skeleton label="Loading page" />}>
+      <page.Component />
+    </Suspense>
+  )
+}
+function WorkspaceApp() {
+  useEffect(() => {
+    document.documentElement.dataset.theme =
+      localStorage.getItem('dialer.theme') === 'light' ? 'light' : 'dark'
+  }, [])
+  const pathname = useLocation().pathname
+  const protectedRoute = !publicPaths.has(pathname)
+  const [alerts, setAlerts] = useState<{ id: number; message: string }[]>([])
+  const [toast, setToast] = useState('')
+  const counter = useRef(0)
+  const notify = useCallback((message: string) => {
+    const id = ++counter.current
+    setAlerts((old) => [{ id, message }, ...old].slice(0, 25))
+    setToast(message)
+  }, [])
+  useEffect(() => {
+    if (!toast) return
+    const t = setTimeout(() => setToast(''), 4500)
+    return () => clearTimeout(t)
+  }, [toast])
+  return (
+    <WorkspaceProvider protectedRoute={protectedRoute} notify={notify}>
+      <ProductLayout
+        alerts={alerts}
+        clearAlerts={() => setAlerts([])}
+        toast={toast}
+        dismissToast={() => setToast('')}
+      />
+    </WorkspaceProvider>
+  )
+}
+function ProductLayout(props: Parameters<typeof AdminLayout>[0]) {
+  const path = useLocation().pathname
+  const { session, sessionLoading, sessionError, refreshSession } = useWorkspace()
+  if (path === '/sign-in')
+    return (
+      <AuthLayout>
+        <Suspense fallback={<Skeleton />}>
+          <LoginPage />
+        </Suspense>
+      </AuthLayout>
+    )
+  if (session && (path === '/lab' || path === '/foundation') && session.role !== 'admin')
+    return <Navigate replace to={path === '/foundation' ? '/tools/foundation' : '/'} />
+  if (path !== '/foundation' && path !== '/lab') {
+    if (sessionLoading)
+      return (
+        <AuthLayout>
+          <Skeleton label="Checking session" />
+        </AuthLayout>
+      )
+    if (sessionError)
+      return (
+        <AuthLayout>
+          <ErrorState message="The sign-in service is unavailable." retry={() => void refreshSession()} />
+        </AuthLayout>
+      )
+    if (!session) return <Navigate to="/sign-in" replace state={{ next: path }} />
+    const home =
+      session.role === 'operator' ? (session.permissions.includes('agents.read') ? '/agent' : '/tools') : session.role === 'auditor' ? '/supervisor' : '/admin'
+    if (path === '/') return <Navigate replace to={home} />
+    if (path === '/agent')
+      return session.permissions.includes('agents.read') ? (
+        <AgentLayout />
+      ) : (
+        <ErrorState message="Agent access required." />
+      )
+    if (path === '/supervisor' || path === '/supervisor/reports') return <SupervisorLayout />
+    if (path === '/tools' || path.startsWith('/tools/'))
+      return (
+        <Suspense fallback={<Skeleton />}>
+          <PermittedModules />
+          {props.toast && (
+            <div className="toast" role="status">
+              {props.toast}
+            </div>
+          )}
+        </Suspense>
+      )
+    if (session.role !== 'admin')
+      return (
+        <Navigate replace to={path === '/admin' || path.startsWith('/admin/') ? home : '/tools' + path} />
+      )
+  }
+  return <AdminLayout {...props} />
+}
+function AdminLayout({
+  alerts,
+  clearAlerts,
+  toast,
+  dismissToast,
+}: {
+  alerts: { id: number; message: string }[]
+  clearAlerts: () => void
+  toast: string
+  dismissToast: () => void
+}) {
+  const { session, orgId, organizations, selectOrganization, signOut } =
+    useWorkspace()
+  const location = useLocation()
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('dialer.nav') === 'collapsed')
+  const [overlay, setOverlay] = useState<null | 'search' | 'alerts' | 'profile' | 'org' | 'nav'>(null)
+  const [search, setSearch] = useState('')
+  const [groupOverrides, setGroupOverrides] = useState<Record<string, boolean>>({})
+  const [busy, setBusy] = useState(false)
+  const [accountError, setAccountError] = useState('')
+  const [probe, setProbe] = useState<{ mode: string; label: string }>({ mode: 'fixture', label: 'Fixtures' })
+  const [featurePages, setFeaturePages] = useState<WorkspacePage[] | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [loadAttempt, setLoadAttempt] = useState(0)
+  const loadFeatures = Boolean(session) || !publicPaths.has(location.pathname)
+  useEffect(() => {
+    if (!loadFeatures || featurePages) return
+    let active = true
+    setLoadFailed(false)
+    import('./workspace-pages')
+      .then((module) => {
+        if (active) setFeaturePages(module.modulePages)
+      })
+      .catch(() => {
+        if (active) setLoadFailed(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [loadFeatures, featurePages, loadAttempt])
+  const pages = featurePages ? [...foundationPages, ...featurePages] : foundationPages
+  const previousActor = useRef(session?.id)
+  useEffect(() => {
+    if (previousActor.current !== undefined && previousActor.current !== session?.id) {
+      clearAlerts()
+      dismissToast()
+      setOverlay(null)
+    }
+    previousActor.current = session?.id
+  }, [session?.id, clearAlerts, dismissToast])
+  const adminPath = location.pathname.replace(/^\/admin(?=\/|$)/, '') || '/'
+  const page = pages.find((p) => p.path === (adminPath === '/lab' ? '/' : adminPath))
+  const href = (p: WorkspacePage) =>
+    !session
+      ? p.path === '/'
+        ? '/lab'
+        : p.path
+      : ['/agent', '/supervisor'].includes(p.path)
+        ? p.path
+        : '/admin' + (p.path === '/' ? '' : p.path)
+  const nav = pages.filter(
+    (p) =>
+      (p.path !== '/sign-in' || !session) &&
+      ((!p.authenticated && !p.permission && !p.requiresOrg) ||
+        (session && (!p.permission || session.permissions.includes(p.permission)))),
+  )
+  const visibleGroups = session ? managementMenu.filter(group => group.links.some(([path]) => nav.some(p => p.path === path))).map(g => g.name)
+    : Object.keys(sections).filter(group => nav.some(p => sections[group]?.includes(p.path)))
+  const title = (session && page && menuLabels.get(page.path)) || page?.title || 'Page unavailable'
+  const activeGroup = page ? sectionOf(page) : ''
+  const isOpen = (group: string) => groupOverrides[group] ?? (!session || group === activeGroup)
+  useEffect(() => {
+    setGroupOverrides({})
+  }, [location.pathname])
+  const searchResults = overlay === 'search' ? nav.filter(p =>
+    [menuLabels.get(p.path), p.title, sectionOf(p)].join(' ').toLowerCase().includes(search.trim().toLowerCase())
+  ) : []
+  const close = () => setOverlay(null)
+  useEffect(() => {
+    localStorage.setItem('dialer.nav', collapsed ? 'collapsed' : 'expanded')
+  }, [collapsed])
+  useEffect(() => {
+    document.title = title + ' · Custom Dialer'
+    setOverlay(null)
+    setAccountError('')
+    window.scrollTo(0, 0)
+  }, [location.key, title])
+  useEffect(() => {
+    const shortcut = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setSearch('')
+        setOverlay((old) => (old === 'search' ? null : 'search'))
+      }
+    }
+    const update = (e: Event) => {
+      const detail = (e as CustomEvent<{ mode: string; label: string }>).detail
+      setProbe(detail)
+    }
+    window.addEventListener('keydown', shortcut)
+    window.addEventListener('workspace:probe', update)
+    return () => {
+      window.removeEventListener('keydown', shortcut)
+      window.removeEventListener('workspace:probe', update)
+    }
+  }, [])
+  function navContent(isMobile = false) {
+    return (
+      <>
+        <Link to={session ? '/admin' : '/lab'} className="wordmark" aria-label="Custom Dialer overview">
+          <span className="brand-mark" aria-hidden="true">
+            <Headset size={20} />
+          </span>
+          <strong>Custom Dialer</strong>
+        </Link>
+        <nav aria-label={isMobile ? 'Mobile workspace navigation' : 'Workspace navigation'}>
+          {visibleGroups.map((group) => {
+            const items = session ? managementMenu.find(g => g.name === group)!.links
+              : (sections[group] ?? []).map(path => [path, nav.find(p => p.path === path)?.title ?? ''] as const)
+            const links = items.flatMap(([path, label]) => {
+              const match = nav.find(p => p.path === path)
+              return match ? [{page: match, label}] : []
+            })
+            const Icon = groupIcons[group] ?? links[0]?.page.icon ?? FolderOpen
+            const caption = session && railCaptions[group] ? <div className='rail-caption'>{railCaptions[group]}</div> : null
+            if (session && items.length === 1 && links[0]) {
+              const {page: destination, label} = links[0]
+              return <Fragment key={group}>{caption}<NavLink end={destination.path!=='/campaigns'} title={label} to={href(destination)} onClick={close}
+                className={({isActive}) => 'nav-link primary-destination' + (isActive ? ' selected' : '')}>
+                <DestinationIcon path={destination.path} fallback={destination.icon}/><span>{label}</span>
+              </NavLink></Fragment>
+            }
+            return (
+              <Fragment key={group}>{caption}<section className="nav-group">
+                <button
+                  type="button"
+                  className="group-label group-switch"
+                  aria-expanded={isOpen(group)}
+                  onClick={() => setGroupOverrides((old) => ({ ...old, [group]: !isOpen(group) }))}
+                >
+                  <Icon size={16} aria-hidden="true" />
+                  <span>{group}</span>
+                  <ChevronRight size={12} className="group-chevron" aria-hidden="true" />
+                </button>
+                {links.map(({page:p, label}) => (
+                    <NavLink
+                      key={p.path}
+                      end
+                      to={href(p)}
+                      title={label}
+                      onClick={close}
+                      className={({ isActive }) =>
+                        'nav-link' + (isActive ? ' selected' : '') + (!isOpen(group) ? ' folded' : '')
+                      }
+                    >
+                      <DestinationIcon path={p.path} fallback={p.icon} />
+                      <span>{label}</span>
+                    </NavLink>
+                  ))}
+              </section></Fragment>
+            )
+          })}
+        </nav>
+        {!isMobile && <button className="rail-account" aria-label="User profile" onClick={() => setOverlay('profile')}>
+          <span className="account-initial">{session?.name.trim().slice(0, 1).toUpperCase() || <UserRound size={16}/>}</span>
+          <span><strong>{session?.name ?? 'Guest'}</strong><small>{session?.role ?? 'Preview access'}</small></span>
+          <ChevronsUpDown size={14}/>
+        </button>}
+      </>
+    )
+  }
+  async function logout() {
+    setBusy(true)
+    setAccountError('')
+    try {
+      await signOut()
+      close()
+    } catch {
+      setAccountError('Sign-out could not be confirmed. Try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className={'shell' + (collapsed ? ' is-collapsed' : '')}>
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
+      <aside className="sidebar">{navContent()}</aside>
+      <div className="workspace-body">
+        <header className="topbar">
+          <div className="top-leading">
+            <span className="desktop-toggle">
+              <IconButton
+                label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                onClick={() => setCollapsed(!collapsed)}
+              >
+                {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+              </IconButton>
+            </span>
+            <span className="mobile-toggle">
+              <IconButton label="Open navigation" onClick={() => setOverlay('nav')}>
+                <Menu />
+              </IconButton>
+            </span>
+            <nav aria-label="Breadcrumb" className="breadcrumbs">
+              <Link to={session ? '/admin' : '/lab'}>Contact center</Link>
+              <ChevronRight />
+              {page && sectionOf(page) !== title && sectionOf(page) !== 'Dashboard' && (
+                <>
+                  <span className="crumb-section">{sectionOf(page)}</span>
+                  <ChevronRight />
+                </>
+              )}
+              <span aria-current="page">{title}</span>
+            </nav>
+          </div>
+          <div className="top-actions">
+            <button
+              className="search-trigger"
+              aria-label="Search workspace"
+              onClick={() => {
+                setSearch('')
+                setOverlay('search')
+              }}
+            >
+              <Search />
+              <span>Search workspace</span>
+              <kbd>Ctrl K</kbd>
+            </button>
+            <Link
+              to={session ? '/admin/foundation' : '/foundation'}
+              className="health-nav"
+              aria-label={'System health: ' + probe.label}
+            >
+              <i className="signal-dot" />
+              <span>{probe.mode === 'local' ? probe.label : session ? 'System health' : 'Fixture mode'}</span>
+            </Link>
+            <ThemeButton />
+            <IconButton label="Notifications" onClick={() => setOverlay('alerts')}>
+              <Bell />
+              {alerts.length > 0 && <span className="alert-dot" />}
+            </IconButton>
+            <button
+              className="profile-trigger compact-profile"
+              onClick={() => setOverlay('profile')}
+              aria-label="User profile"
+            >
+              {session ? session.name.trim().slice(0, 1).toUpperCase() : <UserRound />}
+            </button>
+          </div>
+        </header>
+        <main
+          id="main"
+          tabIndex={-1}
+          className="main-area"
+          key={
+            String(session?.id ?? 'guest') +
+            '-' +
+            String(page?.requiresOrg || page?.path === '/' ? (orgId ?? 'local') : 'global')
+          }
+        >
+          <Routes>
+            <Route path="/lab" element={<Overview />} />
+            {pages
+              .filter((p) => !['/sign-in', '/agent', '/supervisor'].includes(p.path))
+              .map((p) => (
+                <Route
+                  key={'admin' + p.path}
+                  path={'/admin' + (p.path === '/' ? '' : p.path)}
+                  element={<Shielded page={p} />}
+                />
+              ))}
+            {pages.map((p) => (
+              <Route key={p.path} path={p.path} element={<Shielded page={p} />} />
+            ))}
+            <Route
+              path="*"
+              element={
+                loadFailed ? (
+                  <ErrorState
+                    message="Workspace pages could not be loaded."
+                    retry={() => setLoadAttempt((n) => n + 1)}
+                  />
+                ) : featurePages === null ? (
+                  <Skeleton label="Loading workspace pages" />
+                ) : (
+                  <EmptyState title="Page unavailable">
+                    <Link to="/" className="text-link">
+                      Return to overview
+                    </Link>
+                  </EmptyState>
+                )
+              }
+            />
+          </Routes>
+        </main>
+      </div>
+      {overlay === 'search' && (
+        <Modal title="Search workspace" onClose={close}>
+          <label className="search-input global-search">
+            <Search />
+            <input
+              autoFocus
+              aria-label="Find a page"
+              placeholder="Find a page"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </label>
+          <div className="menu-list search-results">
+            {searchResults.map((p) => (
+                <Link to={href(p)} onClick={close} key={p.path}>
+                  <DestinationIcon path={p.path} fallback={p.icon} />
+                  <span>{session ? menuLabels.get(p.path) ?? p.title : p.title}</span>
+                  <small>{sectionOf(p)}</small>
+                </Link>
+              ))}
+            {!searchResults.length && <EmptyState title="No matching pages" />}
+          </div>
+        </Modal>
+      )}
+      {overlay === 'profile' && (
+        <Modal title="User profile" onClose={close}>
+          <div className="menu-list">
+            {session ? (
+              <>
+                <div className="profile-identity">
+                  <span className="account-initial">{session.name.trim().slice(0,1).toUpperCase()}</span>
+                  <div><strong>{session.name}</strong><small>{session.email}</small></div>
+                </div>
+                {organizations.length > 1 && (
+                  <button onClick={() => setOverlay('org')}><Building2 />Switch workspace</button>
+                )}
+                <Link to="/admin/access">
+                  <UserRound />
+                  My Access
+                </Link>
+                <Link to="/tools"><FolderOpen/>All workspace tools</Link>
+                <button onClick={() => void logout()} disabled={busy}>
+                  <LogOut />
+                  Sign out
+                </button>
+                {accountError && <ErrorState message={accountError} />}
+              </>
+            ) : (
+              <>
+                <p>You are viewing the local fixture workspace.</p>
+                <Link to="/sign-in">
+                  <LogIn />
+                  Sign in to the local API
+                </Link>
+              </>
+            )}
+          </div>
+        </Modal>
+      )}
+      {overlay === 'org' && session && (
+        <Modal title="Switch workspace" onClose={close}>
+          <div className="menu-list">
+            {organizations.map((o) => (
+              <button key={o.id} aria-pressed={orgId === o.id} onClick={() => {
+                selectOrganization(o.id)
+                close()
+              }}>
+                <Building2 /><span>{o.name}</span><small>{o.role}</small>
+                {orgId === o.id && <Check />}
+              </button>
+            ))}
+          </div>
+        </Modal>
+      )}
+      {overlay === 'alerts' && (
+        <Modal title="Notifications" onClose={close}>
+          {alerts.length ? (
+            <>
+              <ul className="notice-list">
+                {alerts.map((a) => (
+                  <li key={a.id}>
+                    <Check />
+                    {a.message}
+                  </li>
+                ))}
+              </ul>
+              <button className="btn btn-quiet" onClick={clearAlerts}>
+                Clear notifications
+              </button>
+            </>
+          ) : (
+            <EmptyState title="No notifications">
+              Workspace action confirmations appear here during this session.
+            </EmptyState>
+          )}
+        </Modal>
+      )}
+      {overlay === 'nav' && (
+        <Modal title="Workspace navigation" onClose={close}>
+          <div className="mobile-nav">{navContent(true)}</div>
+        </Modal>
+      )}
+      {toast && (
+        <div className="toast" role="status">
+          <Check />
+          {toast}
+          <IconButton label="Dismiss notification" onClick={dismissToast}>
+            <X />
+          </IconButton>
+        </div>
+      )}
+    </div>
+  )
+}
+const router = createBrowserRouter([
+  { path: '/api-reference', element: <Suspense fallback={<Skeleton label="Loading API reference"/>}><ApiReference/></Suspense> },
+  { path: '*', element: <WorkspaceApp /> },
+])
+export default function App() {
+  return (
+    <QueryClientProvider client={cache}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  )
+}

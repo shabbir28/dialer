@@ -1,0 +1,3 @@
+# Development infrastructure
+
+The development API uses the existing local PostgreSQL database selected in private `backend/.env`. The isolated test database uses `backend/.env.testing`. The configuration [template](../backend/.env.example) documents the settings. Use the [read-only schema verifier](verify-foundation-schema.php) before and after the reviewed additive migration. The [backend verification runbook](../docs/M01_BACKEND_VERIFICATION.md) has the commands for both environments. The [Windows setup guide](../docs/ENVIRONMENT.md) covers the separate test cluster and local Redis. Keep data and credentials outside version control. M01 uses a mock telephony provider.

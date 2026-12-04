@@ -1,0 +1,45 @@
+{
+  "service-desk": {
+    "metrics": {
+      "dialing": 1,
+      "waiting": 1,
+      "connected": 2,
+      "in_hopper": 4,
+      "dialable": 9,
+      "online": 3,
+      "abandon_rate": 0,
+      "calls_today": 14
+    },
+    "hopper": [
+      {
+        "subject": "sub_front_desk",
+        "status": "Ready"
+      },
+      {
+        "subject": "sub_support",
+        "status": "Queued"
+      },
+      {
+        "subject": "sub_service",
+        "status": "In call"
+      },
+      {
+        "subject": "sub_return",
+        "status": "Hold"
+      }
+    ]
+  },
+  "renewals": {
+    "metrics": {
+      "dialing": 0,
+      "waiting": 0,
+      "connected": 0,
+      "in_hopper": 0,
+      "dialable": 0,
+      "online": 0,
+      "abandon_rate": 0,
+      "calls_today": 0
+    },
+    "hopper": []
+  }
+}

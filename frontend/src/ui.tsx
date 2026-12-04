@@ -1,0 +1,249 @@
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { AlertCircle, ChevronDown, CircleDashed, Moon, Sun, X } from 'lucide-react'
+import { useBlocker } from 'react-router-dom'
+
+export function Button({
+  variant = 'secondary',
+  className = '',
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'quiet' | 'danger' }) {
+  return <button type="button" className={`btn btn-${variant} ${className}`} {...props} />
+}
+export function IconButton({
+  label,
+  children,
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
+  return (
+    <button type="button" className="icon-btn" aria-label={label} title={label} {...props}>
+      {children}
+    </button>
+  )
+}
+export function ThemeButton() {
+  const [dark,setDark]=useState(()=>localStorage.getItem('dialer.theme')!=='light')
+  const toggle=()=>{
+    const next=dark?'light':'dark'
+    document.documentElement.dataset.theme=next
+    localStorage.setItem('dialer.theme',next)
+    setDark(!dark)
+  }
+  return <IconButton label={dark?'Switch to light theme':'Switch to dark theme'} onClick={toggle}>
+    {dark?<Sun/>:<Moon/>}
+  </IconButton>
+}
+export function PageHeader({
+  title,
+  description,
+  children,
+}: {
+  title: string
+  description?: string
+  children?: ReactNode
+}) {
+  return (
+    <header className="page-intro">
+      <div>
+        <h1>{title}</h1>
+        {description && <p>{description}</p>}
+      </div>
+      {children && <div className="page-actions">{children}</div>}
+    </header>
+  )
+}
+const shortDate = new Intl.DateTimeFormat('en', {month:'short',day:'numeric',timeZone:'UTC'})
+
+export function DailyVolume({days,caption}:{days:{day:string;count:number}[];caption:string}) {
+  const peak = Math.max(1,...days.map(day=>day.count))
+  return <figure className="week-plot">
+    <figcaption>{caption}</figcaption>
+    <div className="plot-scroll" role="region" aria-label={caption} tabIndex={days.length > 7 ? 0 : undefined}>
+      <ol className={days.length>7?'long-period':''}>{days.map(({day,count})=><li key={day}>
+        <div className="bar-track"><span>{count}</span><i aria-hidden="true" style={{height:(count/peak*72)+'%'}}/></div>
+        <time dateTime={day}>{shortDate.format(new Date(day+'T00:00:00Z'))}</time>
+      </li>)}</ol>
+    </div>
+  </figure>
+}
+export function RegisterSummary({metrics}: {metrics: {label:string; value:number|string}[]}) {
+  return <dl className="register-summary">{metrics.map(({label,value})=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+}
+export function Status({
+  children,
+  tone = 'neutral',
+}: {
+  children: ReactNode
+  tone?: 'good' | 'warn' | 'neutral' | 'error'
+}) {
+  return (
+    <span className={`status status-${tone}`}>
+      <i aria-hidden="true" />
+      {children}
+    </span>
+  )
+}
+export function ErrorState({ message, retry }: { message: string; retry?: () => void }) {
+  return (
+    <div role="alert" className="state-box">
+      <AlertCircle />
+      <div>
+        <p>{message}</p>
+        {retry && <Button onClick={retry}>Try again</Button>}
+      </div>
+    </div>
+  )
+}
+export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="state-box">
+      <CircleDashed />
+      <div>
+        <h3>{title}</h3>
+        {children && <p>{children}</p>}
+      </div>
+    </div>
+  )
+}
+export function Skeleton({ label = 'Loading' }: { label?: string }) {
+  return (
+    <div className="skeleton" role="status">
+      <span className="sr-only">{label}</span>
+      <i />
+      <i />
+      <i />
+    </div>
+  )
+}
+export function DirtyFormGuard({ dirty }: { dirty: boolean }) {
+  const blocker = useBlocker(dirty)
+  useEffect(() => {
+    if (!dirty) return
+    const guard = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', guard)
+    return () => window.removeEventListener('beforeunload', guard)
+  }, [dirty])
+  if (blocker.state !== 'blocked') return null
+  return (
+    <Modal title="Leave this form?" onClose={blocker.reset}>
+      <p>Your unsaved changes will be lost.</p>
+      <div className="actions">
+        <Button onClick={blocker.reset}>Keep editing</Button>
+        <Button variant="danger" onClick={blocker.proceed}>
+          Leave without saving
+        </Button>
+      </div>
+    </Modal>
+  )
+}
+export function Field({ label, children, error }: { label: string; children: ReactNode; error?: string }) {
+  return (
+    <label className="field">
+      <span>{label}</span>
+      {children}
+      {error && <small role="alert">{error}</small>}
+    </label>
+  )
+}
+export function Modal({
+  title,
+  onClose,
+  children,
+  editor = false,
+}: {
+  title: string
+  onClose: () => void
+  children: ReactNode
+  editor?: boolean
+}) {
+  const id = useId()
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const dialog = ref.current
+    const previous = document.activeElement
+    dialog?.showModal()
+    return () => {
+      dialog?.close()
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus()
+    }
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={id}
+        className={editor ? 'modal record-editor' : 'modal'}
+      onCancel={(event) => {
+        event.preventDefault()
+        onClose()
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          const r = event.currentTarget.getBoundingClientRect()
+          if (
+            event.clientX < r.left ||
+            event.clientX > r.right ||
+            event.clientY < r.top ||
+            event.clientY > r.bottom
+          )
+            onClose()
+        }
+      }}
+    >
+      <header>
+        <h2 id={id}>{title}</h2>
+        <IconButton label="Close dialog" onClick={onClose}>
+          <X />
+        </IconButton>
+      </header>
+      {children}
+    </dialog>
+  )
+}
+export function Select({
+  label,
+  value,
+  items,
+  onChange,
+}: {
+  label: string
+  value: string
+  items: { value: string; label: string }[]
+  onChange: (value: string) => void
+}) {
+  return (
+    <label className="select-wrap">
+      <span className="sr-only">{label}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        {items.map((x) => (
+          <option key={x.value} value={x.value}>
+            {x.label}
+          </option>
+        ))}
+      </select>
+      <ChevronDown aria-hidden="true" />
+    </label>
+  )
+}
+export function Tabs<T extends string>({
+  label,
+  tabs,
+  value,
+  onChange,
+}: {
+  label: string
+  tabs: { id: T; label: string }[]
+  value: T
+  onChange: (id: T) => void
+}) {
+  return (
+    <div className="tabs" role="group" aria-label={label}>
+      {tabs.map((tab) => (
+        <button type="button" key={tab.id} aria-pressed={value === tab.id} onClick={() => onChange(tab.id)}>
+          {tab.label}
+        </button>
+      ))}
+    </div>
+  )
+}

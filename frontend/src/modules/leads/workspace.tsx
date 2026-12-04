@@ -1,0 +1,332 @@
+import { useState } from 'react'
+import { ResourceSettingsEditor } from '../ResourceSettingsEditor'
+import { ClipboardList } from 'lucide-react'
+import { z } from 'zod'
+import { useQueryClient, useQuery } from '@tanstack/react-query'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { readDirectory } from '../organizations/directory'
+import { ActionForm, Register, type InputField } from '../RegisterTools'
+import { apiRequest, ApiError } from '../../workspace-api'
+import { useWorkspace } from '../../workspace-context'
+import { Button, EmptyState, ErrorState, Field, Modal, PageHeader, RegisterSummary, Skeleton, Status, Tabs } from '../../ui'
+import { DataTable } from '../../DataTable'
+import { downloadInventory } from '../inventory-csv'
+import '../list-register.css'
+import type { WorkspacePage } from '../../workspace-types'
+
+interface List {
+  summary?:{leads:number;active:boolean|null;timezone:string|null;campaign:string|null;archived:boolean;description:string|null;timezone_from:string|null}
+  id: number
+  name: string
+  fields: string[]
+}
+interface Lead {
+  id: number
+  subject_ref: string
+  attributes: Record<string, string>
+  provenance: string
+}
+interface ImportReport {
+  accepted: number
+  duplicates: number
+  applied: boolean
+  quarantined: { row: number; reason: string }[]
+}
+interface Comparison {
+  total_differences: number
+  differences: { subject_ref: string; reason: string }[]
+}
+function listStatus(list: List) {
+  if (list.summary?.archived) return 'Archived'
+  return list.summary?.active === false ? 'Disabled' : 'Enabled'
+}
+const subject = z
+  .string()
+  .regex(/^sub_[a-z0-9][a-z0-9_-]{0,74}$/, 'Enter a valid synthetic subject reference')
+function Leads() {
+  const { orgId, organizations, session, notify } = useWorkspace()
+  const base = '/api/v1/organizations/' + orgId + '/lead-lists'
+  const [params, setParams] = useSearchParams()
+  const [tab, setTab] = useState(params.get('tab') === 'leads' ? 'Leads' : 'Overview')
+  const lists = useQuery({ queryKey: ['register', base, 'directory'],
+    queryFn: ({ signal }) => readDirectory<List>(base + '?include_archived=1', signal) })
+  const rows = lists.data ?? []
+  const list = rows.find(row => String(row.id) === params.get('list'))
+  const setList = (row: {id:number} | null) => {
+    setTab('Overview')
+    setParams(row ? {list:String(row.id)} : {})
+  }
+  const [form, setForm] = useState('')
+  const prefix = useLocation().pathname.startsWith('/tools/') ? '/tools' : '/admin'
+  const [editing, setEditing] = useState<Lead | null>(null)
+  const [result, setResult] = useState<{ title: string; summary: string; rows: string[] } | null>(null)
+  const cache = useQueryClient()
+  const canManage =
+    session?.permissions.includes('leads.manage') &&
+    ['owner', 'manager'].includes(organizations.find((o) => o.id === orgId)?.role ?? '')
+  const listUrl = base + '/' + list?.id
+  const editable = canManage && (!list || listStatus(list) !== 'Archived')
+  const preferences = useQuery({queryKey:['resource-preferences',listUrl+'/settings'],enabled:!!list&&tab==='Overview',
+    queryFn:({signal})=>apiRequest<{version:number;settings:Record<string,string|number|boolean>}>(listUrl+'/settings',{signal}).then(response=>response.data)})
+  const [exporting,setExporting]=useState(false)
+  async function exportLeads(row:List) {
+    if(exporting)return
+    setExporting(true)
+    try {
+      const records=await readDirectory<Lead>(base+'/'+row.id+'/records?include_archived=1',AbortSignal.timeout(30000))
+      downloadInventory('lead-list-'+row.id+'.csv', [['subject_ref',...row.fields],...records.map(lead=>[lead.subject_ref,...row.fields.map(key=>lead.attributes[key]??'')])])
+    } catch (cause) { notify(cause instanceof Error ? cause.message : 'Could not export leads') }
+    finally {setExporting(false)}
+  }
+  const changed = async (message: string) => {
+    await cache.invalidateQueries({ queryKey: ['register'] })
+    notify(message)
+  }
+  const close = () => {
+    setForm('')
+    setEditing(null)
+  }
+  const definitionsUrl='/api/v1/organizations/'+orgId+'/configuration/custom-fields'
+  const definitions=useQuery({queryKey:['register',definitionsUrl,'all'],enabled:!!list && (form==='lead'||form==='edit'),
+    queryFn:({signal})=>readDirectory<{name:string;fields:Record<string,string|number>}>(definitionsUrl,signal)})
+  const definitionsByKey=new Map((definitions.data??[]).map(d=>[String(d.fields.key),d]))
+  const customFields:InputField[]=[...(list?.fields??[])].sort((a,b)=>Number(definitionsByKey.get(a)?.fields.position??1000)-Number(definitionsByKey.get(b)?.fields.position??1000)).map(k=>{
+    const d=definitionsByKey.get(k), f=d?.fields
+    return {name:'custom_'+k,label:d?.name??k,optional:f?.required!=='Yes',readOnly:f?.read_only==='Yes'&&session?.role!=='admin',
+      type:f?.type==='Date'?'date':f?.type==='Number'?'number':f?.type==='Long text'?'multiline':
+        f?.type==='Email address'?'email':f?.type==='Phone number'?'tel':f?.type==='Web address'?'url':'text',
+      options:f?.type==='Yes / no'?['','Yes','No']:
+        f?.type==='Choice'&&f.choices?['',...String(f.choices).split(/\r?\n/).map(s=>s.trim()).filter(Boolean)]:undefined,
+      initial:editing?editing.attributes[k]??'':String(f?.default_value??'')}
+  })
+  async function compare() {
+    try {
+      const { data } = await apiRequest<Comparison>(listUrl + '/comparison')
+      setResult({title:'Simulated provider comparison',summary:data.total_differences+' differences',
+        rows:data.differences.map(item=>item.subject_ref+' · '+item.reason)})
+    } catch (cause) { notify(cause instanceof Error ? cause.message : 'Comparison unavailable') }
+  }
+  if (lists.isPending) return <Skeleton label="Loading lead lists"/>
+  if (lists.isError) return <ErrorState message={lists.error.message} retry={()=>void lists.refetch()}/>
+  if (params.has('list') && !list) return <EmptyState title="List unavailable"><Button onClick={()=>setList(null)}>Back to Lead Lists</Button></EmptyState>
+  if (form==='list'||form==='settings') return <ResourceSettingsEditor kind="list"
+    id={form==='settings'?list?.id:undefined} name={list?.name}
+    writable={!!editable} close={close} saved={async created=>{
+      await changed('List saved')
+      if(created)setList(created)
+      close()
+    }}/>
+  const activeRows=rows.filter(row=>listStatus(row)!=='Archived')
+  const activeTotal=activeRows.reduce((sum,row)=>sum+(row.summary?.leads??0),0)
+  const prefs=preferences.data?.settings
+  return <div className="list-workspace">
+    {list && <Button className="justify-self-start" variant="quiet" onClick={()=>setList(null)}>‹ Lead Lists</Button>}
+    <PageHeader title={list?.name??'Lead Lists'} description={list?
+      (list.summary?.leads??0)+' leads · '+(list.summary?.campaign??'No campaign'):
+      activeRows.length+' lists holding '+activeTotal+' leads.'}>
+      {!list&&<Button disabled={lists.isFetching} onClick={()=>void lists.refetch()}>Refresh</Button>}
+      {!list&&<Link to={prefix+'/search-lead'} className="btn btn-secondary">Search leads</Link>}
+      {list&&editable&&<Button onClick={()=>setForm('settings')}>Edit</Button>}
+      {editable&&<Button onClick={()=>setForm(list?'import':'choose-import-list')}>Import leads</Button>}
+      {list&&<Button disabled={exporting} onClick={()=>void exportLeads(list)}>Export</Button>}
+      {!list&&canManage&&<Button variant="primary" onClick={()=>setForm('list')}>New list</Button>}
+    </PageHeader>
+    {!list ? <>
+      <RegisterSummary metrics={[{label:'Lists',value:activeRows.length},{label:'Enabled',value:activeRows.filter(row=>listStatus(row)==='Enabled').length},
+        {label:'Leads',value:activeTotal},{label:'Loadable now',value:'—'}]}/>
+      <DataTable title="Lists" rows={rows} rowId={row=>row.id} pageSize={25} empty="No lead lists"
+        searchPlaceholder="Search list, description or campaign" searchValue={row=>[row.name,row.summary?.description,row.summary?.campaign].join(' ')}
+        filter={{label:'Status',segmented:true,options:['Enabled','Disabled','Archived'].map(value=>({value,label:value})),match:(row,value)=>listStatus(row)===value}}
+        initialSort={{id:'name',direction:'asc'}} actionLabel={row=>row.name}
+        columns={[
+          {id:'name',label:'List',value:row=>row.name,render:row=><div className="list-row-name">
+            <Button className="text-link" variant="quiet" onClick={()=>setList(row)}>{row.name}</Button>
+            {row.summary?.description&&<small>{row.summary.description}</small>}</div>},
+          {id:'campaign',label:'Campaign',value:row=>row.summary?.campaign??'Not on a campaign'},
+          {id:'leads',label:'Leads',value:row=>row.summary?.leads??0},
+          {id:'sales',label:'Sales',value:()=> '—'},
+          {id:'loadable',label:'Loadable',value:()=> '—'},
+          {id:'zone',label:'Timezone from',value:row=>row.summary?.timezone_from??row.summary?.timezone??'—'},
+          {id:'status',label:'Status',value:listStatus,render:row=><Status tone={listStatus(row)==='Enabled'?'good':'neutral'}>{listStatus(row)}</Status>},
+        ]} actions={row=><>
+          <Button onClick={()=>setList(row)}>Open</Button>
+          {canManage&&listStatus(row)!=='Archived'&&<>
+            <Button onClick={()=>{setList(row);setForm('settings')}}>Edit</Button>
+            <Button onClick={()=>{setList(row);setForm('import')}}>Import leads into this list</Button>
+            <Button onClick={()=>{setList(row);setForm('archiveList')}}>Archive list…</Button>
+          </>}
+          <Button disabled={exporting} onClick={()=>void exportLeads(row)}>Export leads</Button>
+        </>}/>
+      <p className="list-note">Sales and loadable counters require a campaign-level dialer feed.</p>
+    </> : <>
+      {list.summary?.description&&<p className="list-note">{list.summary.description}</p>}
+      <Tabs label="Lead list details" value={tab} onChange={setTab}
+        tabs={[{id:'Overview',label:'Overview'},{id:'Leads',label:'Leads · '+(list.summary?.leads??0)},
+          {id:'Dial history',label:'Dial history'},{id:'Reset',label:'Reset'}]}/>
+      {tab==='Overview'&&<>
+        <RegisterSummary metrics={[{label:'Total leads',value:list.summary?.leads??0},{label:'Dialled',value:'—'},
+          {label:'Remaining',value:'—'},{label:'Sales',value:'—'}]}/>
+        {preferences.isError?<ErrorState message={preferences.error.message} retry={()=>void preferences.refetch()}/>:preferences.isPending?<Skeleton/>:
+        <div className="list-detail-panels">
+          {Object.entries({
+            'List information': {Status:listStatus(list),Campaign:list.summary?.campaign??'Not on a campaign','Bought on':prefs?.bought_on??'—',
+              'Total cost':prefs?.total_cost_cents===undefined?'—':String(prefs.total_cost_cents)+' cents','Expires':prefs?.expires_on??'Never'},
+            'Calling rules': {'Timezone from':prefs?.timezone_from??prefs?.timezone??'—',
+              'Calling window':prefs?.opens?String(prefs.opens)+'–'+String(prefs.closes)+' '+String(prefs.timezone):'Use campaign window',
+              'Caller ID override':prefs?.caller_id??'Use campaign caller ID','Dial order':prefs?.dial_order??0},
+          }).map(([title,facts])=><section className="panel list-detail-panel" key={title}><h2>{title}</h2>
+            <dl>{Object.entries(facts).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{String(value)}</dd></div>)}</dl>
+          </section>)}
+        </div>}
+        {listStatus(list)!=='Archived'&&<Button className="justify-self-start" onClick={()=>void compare()}>Compare fixture</Button>}
+      </>}
+      {tab==='Dial history'&&<EmptyState title="Dial history unavailable">Per-list call activity requires provider observations linked to this list.</EmptyState>}
+      {tab==='Reset'&&<EmptyState title="Dial attempt reset unavailable">A provider connection is required to reset dialing attempts for a list.</EmptyState>}
+      {tab==='Leads'&&<>
+          {editable&&<Button className="justify-self-start" onClick={()=>setForm('lead')}>Add record</Button>}
+          <Register<Lead>
+            title="Lead records"
+            url={listUrl + '/records' + (listStatus(list)==='Archived'?'?include_archived=1':'')}
+            empty="No lead records"
+            columns={[
+              { id: 'subject', label: 'Subject', value: (r) => r.subject_ref },
+              { id: 'source', label: 'Provenance', value: (r) => r.provenance },
+              ...list.fields.map((k) => ({ id: k, label: k, value: (r: Lead) => r.attributes[k] ?? '—' })),
+            ]}
+            actions={
+              editable
+                ? (r) => (
+                    <>
+                      <Button
+                        onClick={() => {
+                          setEditing(r)
+                          setForm('edit')
+                        }}
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        onClick={() => {
+                          setEditing(r)
+                          setForm('archive')
+                        }}
+                      >
+                        Archive
+                      </Button>
+                    </>
+                  )
+                : undefined
+            }
+          />
+      </>}
+    </>}
+      {(form === 'lead' || form === 'edit') && (definitions.isPending?<Skeleton/>:definitions.isError?
+        <ErrorState message={definitions.error.message} retry={()=>void definitions.refetch()}/>:(
+        <ActionForm
+          title={editing ? 'Edit lead' : 'Add lead'}
+          fields={[
+            ...(editing ? [] : [{ name: 'subject_ref', label: 'Synthetic subject reference' }]),
+            ...customFields,
+          ]}
+          schema={editing ? z.object({}) : z.object({ subject_ref: subject })}
+          onClose={close}
+          onSave={async (v) => {
+            const attributes = Object.fromEntries(
+              (list?.fields ?? []).filter((k) => Boolean(v['custom_' + k])).map((k) => [k, v['custom_' + k]]),
+            )
+            try {await apiRequest(listUrl + '/records' + (editing ? '/' + editing.id : ''), {
+              method: editing ? 'PATCH' : 'POST',
+              body: JSON.stringify(
+                editing ? { attributes } : { attributes, subject_ref: v.subject_ref, provenance: 'operator' },
+              ),
+            })}catch(e){if(e instanceof ApiError)throw new ApiError(e.status,e.message,e.requestId,Object.fromEntries(
+              Object.entries(e.fields).map(([key,msg])=>[key.replace(/^attributes\./,'custom_'),msg])));throw e}
+            await changed('Lead saved')
+          }}
+        />
+      ))}
+      {form === 'choose-import-list' && <Modal title="Import leads" onClose={close}>
+        {activeRows.length ? <label className="field">Destination list<select defaultValue="" onChange={event=>{
+            const target=activeRows.find(item=>item.id===Number(event.target.value))
+            if(target){setList(target);setForm('import')}
+          }}><option value="">Choose a list</option>{activeRows.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+          : <><p>Create a destination list before importing leads.</p><Button onClick={()=>setForm('list')}>New list</Button></>}
+      </Modal>}
+      {form==='import'&&list&&<LeadImport url={listUrl+'/imports'} close={close} saved={()=>changed('Leads imported')}/>}
+      {(form === 'archive' || form === 'archiveList') && (
+        <ActionForm
+          title={form === 'archiveList' ? 'Archive this list?' : 'Archive this record?'}
+          fields={[]}
+          submitLabel="Archive"
+          schema={z.object({})}
+          onClose={close}
+          onSave={async () => {
+            await apiRequest(form === 'archiveList' ? listUrl : listUrl + '/records/' + editing?.id, {
+              method: 'DELETE',
+            })
+            if (form === 'archiveList') setList(null)
+            await changed('Archived')
+          }}
+        />
+      )}
+      {result && (
+        <Modal title={result.title} onClose={() => setResult(null)}>
+          <p>{result.summary}</p>
+          {result.rows.length > 0 && (
+            <ul>
+              {result.rows.map((s, i) => (
+                <li key={i}>{s}</li>
+              ))}
+            </ul>
+          )}
+        </Modal>
+      )}
+    </div>
+}
+function LeadImport({url,close,saved}:{url:string;close:()=>void;saved:()=>Promise<void>}) {
+  const [csv,setCsv]=useState('')
+  const [report,setReport]=useState<ImportReport|null>(null)
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState('')
+  async function submit(mode:'preview'|'apply') {
+    setBusy(true)
+    setError('')
+    try {
+      const {data}=await apiRequest<ImportReport>(url,{method:'POST',body:JSON.stringify({mode,csv,provenance:'authorized-import'})})
+      setReport(data)
+      if(data.applied)await saved()
+    } catch(cause) {setError(cause instanceof Error?cause.message:'Could not import leads')}
+    finally {setBusy(false)}
+  }
+  return <Modal title="Import leads" onClose={()=>{if(!busy)close()}}>
+    <form className="grid gap-3" onSubmit={event=>{event.preventDefault();void submit(report?'apply':'preview')}}>
+      {!report?<><p>Start the CSV with subject_ref, followed by the list’s declared field names.</p>
+        <Field label="CSV file"><input type="file" accept=".csv,text/csv" disabled={busy} onChange={async event=>{
+          const file=event.target.files?.[0]
+          if(!file)return
+          if(file.size>65536){setError('Choose a CSV under 64 KiB.');return}
+          try {setCsv(await file.text());setError('')} catch {setError('Could not read the CSV.')}
+        }}/></Field>
+        <Field label="CSV data"><textarea required maxLength={65536} rows={6} disabled={busy} value={csv} onChange={e=>setCsv(e.target.value)}/></Field></>:
+      <><p role="status">{report.applied?'Import complete · ':''}{report.accepted} accepted · {report.duplicates} duplicates · {report.quarantined.length} quarantined</p>
+        {report.quarantined.length>0&&<ul>{report.quarantined.map(row=><li key={row.row}>Row {row.row} · {row.reason}</li>)}</ul>}</>}
+      {error&&<ErrorState message={error}/>}
+      <div className="actions"><Button disabled={busy} onClick={close}>{report?.applied?'Close':'Cancel'}</Button>
+        {report&&!report.applied&&<Button disabled={busy} onClick={()=>setReport(null)}>Back</Button>}
+        {!report?.applied&&<Button type="submit" variant="primary" disabled={busy||!csv.trim()||(report?.accepted===0)}>{report?'Apply import':'Preview import'}</Button>}
+      </div>
+    </form>
+  </Modal>
+}
+export default [
+  {
+    path: '/leads',
+    title: 'Lead Lists',
+    group: 'Lists & DNC',
+    icon: ClipboardList,
+    requiresOrg: true,
+    authenticated: true,
+    permission: 'leads.read',
+    Component: Leads,
+  },
+] satisfies WorkspacePage[]

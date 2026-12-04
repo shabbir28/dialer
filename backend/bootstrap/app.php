@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\Foundation\Http\ApiErrors;
+use App\Modules\Foundation\Http\RequestContext;
+use App\Modules\Foundation\Http\ValidateRouteIdentifiers;
+use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Configuration\Exceptions;
+use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Support\Env;
+use Symfony\Component\Console\Input\ArgvInput;
+
+$app = Application::configure(basePath: dirname(__DIR__))
+    ->withRouting(
+        api: __DIR__.'/../routes/api.php',
+        apiPrefix: 'api/v1',
+        commands: __DIR__.'/../routes/console.php',
+    )
+    ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->prepend(RequestContext::class);
+        $middleware->prependToGroup('api', ValidateRouteIdentifiers::class);
+        $middleware->redirectGuestsTo(static fn () => null);
+    })
+    ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->shouldRenderJsonWhen(fn () => true);
+        $exceptions->render(ApiErrors::render(...));
+        $exceptions->report(ApiErrors::report(...))->stop();
+    })
+    ->create();
+
+$cliEnvironment = $app->runningInConsole() ? (new ArgvInput())->getParameterOption('--env') : false;
+if (($cliEnvironment ?: Env::get('APP_ENV')) === 'testing' && ! is_file($app->environmentPath().'/.env.testing')) {
+    // A missing testing file must never fall back to the developer's private database credentials.
+    $app->loadEnvironmentFrom('.env.testing');
+}
+
+return $app;

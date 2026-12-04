@@ -1,0 +1,194 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Inbound;
+
+use App\Modules\Calls\CallRecord;
+use App\Modules\Foundation\Http\ApiResponse;
+use App\Modules\Organizations\DirectoryAccess;
+use App\Modules\Workspace\ResourcePreferences;
+use App\Modules\Workspace\ConfigurationRecord;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+final class InboundController
+{
+    private const DESTINATION = ["id", "organization_id", "name", "code", "kind", "status"];
+
+    public function __construct(
+        private readonly DirectoryAccess $access,
+        private readonly FlowGraph $graph,
+        private readonly ResourcePreferences $preferences,
+    ) {}
+
+    public function destinations(InboundRequest $r, int $organization): JsonResponse
+    {
+        DirectoryAccess::scope($r->user(), $organization);
+        $rows = DB::table("inbound_destinations")
+            ->where("organization_id", $organization)
+            ->when($r->routeIs('key.queues.index'), fn ($query) => $query->where('kind', 'queue'))
+            ->orderBy("name")
+            ->orderBy("id")
+            ->paginate($r->integer("per_page", 25), self::DESTINATION);
+        if (!$r->boolean('with_settings')) {
+            return ApiResponse::page($r, $rows);
+        }
+        $preferences = ConfigurationRecord::where('organization_id', $organization)
+            ->whereIn('kind', ['did-preferences','queue-preferences'])
+            ->whereIn('name', $rows->getCollection()->pluck('id')->map(strval(...)))
+            ->get()->keyBy(fn (ConfigurationRecord $record) => $record->kind.':'.$record->name);
+        return ApiResponse::page($r, $rows, fn ($row) => [
+            ...(array) $row,
+            'settings' => (object) ($preferences->get($row->kind.'-preferences:'.$row->id)?->fields ?? []),
+        ]);
+    }
+
+    public function numberRoutingOptions(InboundRequest $request, int $organization, NumberConfiguration $numbers): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization);
+        return ApiResponse::success($request, $numbers->options($request->user(), $organization));
+    }
+
+    public function register(InboundRequest $r, int $organization): JsonResponse
+    {
+        $output = $this->access->change(
+            $r,
+            $organization,
+            "manage",
+            "inbound.destination_registered",
+            function () use ($r, $organization): array {
+                $id = DB::table("inbound_destinations")->insertGetId([
+                    "organization_id" => $organization,
+                    ...$r->safe()->only(['name','code','kind']),
+                ]);
+                if ($r->has('settings')) {
+                    $this->preferences->save($r->user(), $organization, $r->validated('kind'), $id, 0, $r->validated('settings'));
+                }
+                return (array) DB::table("inbound_destinations")->where("id", $id)->first(self::DESTINATION);
+            },
+        );
+        return ApiResponse::success($r, $output, 201);
+    }
+
+    public function approve(InboundRequest $r, int $organization, int $destination): JsonResponse
+    {
+        $output = $this->access->change(
+            $r,
+            $organization,
+            "own",
+            "inbound.destination_approved",
+            function () use ($r, $organization, $destination): array {
+                $row = DB::table("inbound_destinations")
+                    ->where("organization_id", $organization)
+                    ->where("id", $destination);
+                $row->firstOrFail();
+                $row->where("status", "draft")->update([
+                    "status" => "approved",
+                    "approved_by" => $r->user()->id,
+                ]);
+                return (array) DB::table("inbound_destinations")
+                    ->where("id", $destination)
+                    ->first(self::DESTINATION);
+            },
+        );
+        return ApiResponse::success($r, $output);
+    }
+
+    public function flows(InboundRequest $r, int $organization): JsonResponse
+    {
+        DirectoryAccess::scope($r->user(), $organization);
+        $rows = DB::table("inbound_flows")
+            ->where("organization_id", $organization)
+            ->orderBy("name")
+            ->orderBy("id")
+            ->paginate($r->integer("per_page", 25));
+        return ApiResponse::page($r, $rows, $this->flowView(...));
+    }
+
+    public function storeFlow(InboundRequest $r, int $organization, ?int $flow = null): JsonResponse
+    {
+        $output = $this->access->change($r, $organization, "manage", "inbound.flow_saved", function () use (
+            $r,
+            $organization,
+            $flow,
+        ): array {
+            $data = $r->validated();
+            $existing = $flow
+                ? DB::table("inbound_flows")
+                    ->where(["id" => $flow, "organization_id" => $organization])
+                    ->firstOrFail()
+                : null;
+            if ($existing) {
+                abort_unless($existing->version === $r->integer("expected_version"), 409);
+            }
+            if (
+                !DB::table("inbound_destinations")
+                    ->where([
+                        "id" => $data["did_id"],
+                        "organization_id" => $organization,
+                        "kind" => "did",
+                        "status" => "approved",
+                    ])
+                    ->exists()
+            ) {
+                throw ValidationException::withMessages([
+                    "did_id" => ["Select an approved DID in this organization."],
+                ]);
+            }
+            $this->graph->validate($organization, $data["graph"]);
+            $record = [
+                "name" => $data["name"],
+                "did_id" => $data["did_id"],
+                "graph" => json_encode($data["graph"], JSON_THROW_ON_ERROR),
+                "version" => ($existing->version ?? 0) + 1,
+            ];
+            if ($existing) {
+                DB::table("inbound_flows")->where("id", $flow)->update($record);
+            } else {
+                $flow = DB::table("inbound_flows")->insertGetId([
+                    "organization_id" => $organization,
+                    ...$record,
+                ]);
+            }
+            return $this->flowView(DB::table("inbound_flows")->where("id", $flow)->first());
+        });
+        return ApiResponse::success($r, $output, $flow ? 200 : 201);
+    }
+
+    public function history(InboundRequest $r, int $organization): JsonResponse
+    {
+        DirectoryAccess::scope($r->user(), $organization);
+        $rows = CallRecord::where("organization_id", $organization)
+            ->where("direction", "inbound")
+            ->orderByDesc("last_event_at")
+            ->orderByDesc("id")
+            ->paginate($r->integer("per_page", 25));
+        return ApiResponse::page(
+            $r,
+            $rows,
+            fn(CallRecord $row) => [
+                "call_id" => $row->id,
+                "correlation_id" => $row->correlation_id,
+                "state" => $row->state,
+                "queue_code" => $row->queue_code,
+                "source" => "synthetic",
+                "observed_at" => $row->last_event_at->utc()->toISOString(),
+                "stale" => $row->last_event_at->lt(now()->subMinutes(5)),
+            ],
+        );
+    }
+
+    private function flowView(object $row): array
+    {
+        return [
+            "id" => $row->id,
+            "organization_id" => $row->organization_id,
+            "name" => $row->name,
+            "did_id" => $row->did_id,
+            "version" => $row->version,
+            "graph" => json_decode($row->graph, true, flags: JSON_THROW_ON_ERROR),
+        ];
+    }
+}

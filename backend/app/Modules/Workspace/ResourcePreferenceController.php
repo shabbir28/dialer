@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Workspace;
+
+use App\Modules\Foundation\Http\ApiResponse;
+use App\Modules\Organizations\DirectoryAccess;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
+
+final class ResourcePreferenceController
+{
+    public function __construct(private DirectoryAccess $access, private ResourcePreferences $preferences) {}
+
+    public function __invoke(ResourcePreferenceRequest $request, int $organization, int $record): JsonResponse
+    {
+        $list = $request->routeIs('lists.preferences.*');
+        if ($request->isMethod('GET')) {
+            DirectoryAccess::scope($request->user(), $organization);
+            $kind = $this->preferences->kind($organization, $record, $list, $list);
+            abort_if($request->routeIs('key.queues.*') && $kind !== 'queue',404);
+            $data = $this->preferences->read($organization, $kind, $record);
+        } else {
+            $data = $this->access->change($request, $organization, 'manage', ($list ? 'list' : 'inbound').'.preferences.updated',
+                function () use ($organization, $record, $list, $request) {
+                    $kind = $this->preferences->kind($organization, $record, $list);
+                    abort_if($request->routeIs('key.queues.*') && $kind !== 'queue',404);
+                    $data = $this->preferences->save($request->user(), $organization, $kind, $record, $request->integer('expected_version'), $request->validated('settings'));
+                    if ($list && $request->has('name')) {
+                        \App\Modules\Leads\LeadList::where('organization_id',$organization)->whereKey($record)
+                            ->update(['name'=>$request->validated('name')]);
+                    }
+                    if (!$list && $request->has('name')) {
+                        DB::table('inbound_destinations')->where('organization_id',$organization)->where('id',$record)
+                            ->update(['name'=>$request->validated('name')]);
+                    }
+                    return ['id'=>$record,...$data];
+                });
+            unset($data['id']);
+        }
+        return ApiResponse::success($request, $data);
+    }
+}

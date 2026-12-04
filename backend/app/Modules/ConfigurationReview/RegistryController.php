@@ -1,0 +1,222 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\ConfigurationReview;
+
+use App\Modules\Foundation\Http\ApiResponse;
+use App\Modules\Carriers\InventoryProfiles;
+use App\Modules\Organizations\DirectoryAccess;
+use App\Modules\Provider\ProviderRead;
+use App\Modules\Provider\ProviderUnavailable;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
+
+final class RegistryController
+{
+    public function __construct(private readonly DirectoryAccess $directory, private readonly ProviderRead $provider, private readonly InventoryProfiles $profiles) {}
+
+    public function index(RegistryRequest $request, int $organization): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization);
+        $type = RegistryType::for($request);
+        $rows = $type->model()::where('organization_id', $organization)
+            ->when($request->routeIs('carriers.index.key'), fn ($query) => $query->where('kind','endpoint'))->orderBy('code')->orderBy('id')
+            ->paginate($request->integer('per_page', 25));
+
+        if ($type !== RegistryType::Campaign || $request->routeIs('*.key')) {
+            return ApiResponse::page($request, $rows, fn ($row) => $row->toArray());
+        }
+        $revisions = $type->revisions()->whereIn('registry_id', $rows->pluck('id'));
+        $latest = (clone $revisions)->distinct('registry_id')->orderBy('registry_id')->orderByDesc('version')->get()->keyBy('registry_id');
+        $published = $revisions->where('review_state', 'published')->distinct('registry_id')->orderBy('registry_id')->orderByDesc('version')->get()->keyBy('registry_id');
+        return ApiResponse::page($request, $rows, function ($row) use ($latest, $published) {
+            $last = $latest->get($row->id);
+            $active = $published->get($row->id);
+            return [...$row->toArray(), 'configuration' => [
+                'revision' => $last?->version ?? 0,
+                'options' => json_decode($last?->options ?? '{}', flags: JSON_THROW_ON_ERROR),
+                'published_options' => json_decode($active?->options ?? '{}', flags: JSON_THROW_ON_ERROR),
+                'published_state' => $active?->desired_state,
+            ]];
+        });
+    }
+
+    public function store(RegistryRequest $request, int $organization): JsonResponse
+    {
+        $type = RegistryType::for($request);
+        $result = $this->directory->change($request, $organization, 'manage', $type->value.'.created',
+            function () use ($type, $request, $organization) {
+                $row = $type->model()::create([...$request->safe()->only(['code','name','kind','provider_key']), 'organization_id' => $organization])->refresh();
+                if ($type === RegistryType::Carrier && $request->has('profile')) {
+                    $this->profiles->save($request->user(),$row,$request->validated('profile'),0);
+                }
+                if ($type === RegistryType::Campaign && $request->has('options')) {
+                    $id = DB::table($type->versionsTable())->insertGetId([
+                        'registry_id' => $row->id, 'version' => 1, 'base_version' => 0, 'desired_state' => $request->input('options.requested_status') === 'Active' ? 'active' : 'paused',
+                        'rollback_plan' => 'Keep the campaign unpublished.', 'author_id' => $request->user()->id,
+                        'created_at' => now(), 'updated_at' => now(),
+                    ]);
+                    $this->storeOptions($id, $request->validated('options'));
+                }
+                return $row->toArray();
+            });
+
+        return ApiResponse::success($request, $result, 201);
+    }
+
+    public function update(RegistryRequest $request, int $organization, int $record): JsonResponse
+    {
+        $type = RegistryType::for($request);
+        $result = $this->directory->change($request, $organization, 'manage', $type->value.'.updated', function () use ($request, $organization, $record, $type) {
+            $row = $this->record($type, $organization, $record, true);
+            abort_if($row->archived_at, 409);
+            abort_if($request->validated() === [], 422);
+            if ($type === RegistryType::Campaign && $request->has('options')) {
+                $versions = DB::table($type->versionsTable())->where('registry_id', $record);
+                $latest = (int) $versions->max('version');
+                abort_unless($request->integer('expected_revision') === $latest, 409);
+                $id = $versions->insertGetId([
+                    'registry_id'=>$record, 'version'=>$latest + 1, 'base_version'=>$row->current_version,
+                    'desired_state'=>$request->input('options.requested_status') === 'Active' ? 'active' : 'paused',
+                    'rollback_plan'=>'Retain the previously published campaign settings.', 'author_id'=>$request->user()->id,
+                    'created_at'=>now(), 'updated_at'=>now(),
+                ]);
+                $this->storeOptions($id, $request->validated('options'));
+            }
+            $row->update($request->safe()->only(['name','provider_key']));
+            if ($type === RegistryType::Carrier && $request->has('profile')) {
+                $this->profiles->save($request->user(),$row,$request->validated('profile'),$request->integer('expected_profile_version'));
+            }
+            return $row->toArray();
+        });
+
+        return ApiResponse::success($request, $result);
+    }
+
+    public function archive(RegistryRequest $request, int $organization, int $record): JsonResponse
+    {
+        $type = RegistryType::for($request);
+        $result = $this->directory->change($request, $organization, 'manage', $type->value.'.archived', function () use ($organization, $record, $type) {
+            $row = $this->record($type, $organization, $record, true);
+            abort_if($row->archived_at, 409);
+            $row->archived_at = now();
+            $row->save();
+            return $row->toArray();
+        });
+
+        return ApiResponse::success($request, $result);
+    }
+
+    public function versions(RegistryRequest $request, int $organization, int $record): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization);
+        $type = RegistryType::for($request);
+        $this->record($type, $organization, $record);
+        $rows = $type->revisions()->where('registry_id', $record)->orderByDesc('version')
+            ->paginate($request->integer('per_page', 25));
+
+        return ApiResponse::page($request, $rows, $this->revisionView(...));
+    }
+
+    public function draft(RegistryRequest $request, int $organization, int $record): JsonResponse
+    {
+        $type = RegistryType::for($request);
+        $result = $this->directory->change($request, $organization, 'manage', $type->value.'.version.drafted', function () use ($request, $organization, $record, $type) {
+            $row = $this->record($type, $organization, $record, true);
+            abort_if($row->archived_at, 409);
+            $versions = DB::table($type->versionsTable())->where('registry_id', $record);
+            $next = ((int) $versions->max('version')) + 1;
+            $id = $versions->insertGetId([...$request->safe()->except('options'), 'registry_id' => $record, 'version' => $next,
+                'base_version' => $row->current_version, 'author_id' => $request->user()->id, 'created_at' => now(), 'updated_at' => now()]);
+            if ($type === RegistryType::Campaign) {
+                $published = $type->revisions()->where('registry_id', $record)->where('version', $row->current_version)->first();
+                $options = $request->has('options') ? $request->validated('options') : (array) ($published ? $this->revisionView($published)['options'] : []);
+                $this->storeOptions($id, $options);
+            }
+            return $this->revisionView($type->revisions()->where('id', $id)->firstOrFail());
+        });
+
+        return ApiResponse::success($request, $result, 201);
+    }
+
+    public function review(RegistryRequest $request, int $organization, int $record, int $version): JsonResponse
+    {
+        $type = RegistryType::for($request);
+        $approve = $request->routeIs('*.approve');
+        $result = $this->directory->change($request, $organization, 'own', $type->value.($approve ? '.version.approved' : '.version.published'), function () use ($request, $organization, $record, $version, $type, $approve) {
+            $row = $this->record($type, $organization, $record, true);
+            abort_if($row->archived_at, 409);
+            $query = DB::table($type->versionsTable())->where('registry_id', $record)->where('version', $version);
+            $revision = (clone $query)->firstOrFail();
+            abort_unless($revision->base_version === $row->current_version, 409);
+            if ($approve) {
+                abort_unless($revision->review_state === 'draft', 409);
+                abort_if($revision->author_id === $request->user()->id, 403);
+                $query->update(['review_state' => 'approved', 'reviewer_id' => $request->user()->id, 'approved_at' => now(), 'updated_at' => now()]);
+            } else {
+                abort_unless($revision->review_state === 'approved', 409);
+                $query->update(['review_state' => 'published', 'published_at' => now(), 'updated_at' => now()]);
+                $row->current_version = $version;
+                $row->save();
+            }
+            return $this->revisionView($type->revisions()->where('id', $revision->id)->firstOrFail());
+        });
+
+        return ApiResponse::success($request, $result);
+    }
+
+    public function comparison(RegistryRequest $request, int $organization, int $record): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization);
+        $type = RegistryType::for($request);
+        $row = $this->record($type, $organization, $record);
+        $desired = DB::table($type->versionsTable())->where('registry_id', $record)->where('version', $row->current_version)->value('desired_state');
+        $observation = null;
+        $operations = null;
+        try {
+            if ($type === RegistryType::Carrier) {
+                $observation = $this->provider->infrastructureHealth($organization)[$row->provider_key] ?? null;
+            } else {
+                $items = $this->provider->snapshot($organization)['campaigns'];
+                $observation = collect($items)->firstWhere('provider_id', 'mock:'.$organization.':'.$row->provider_key);
+                if ($observation && $request->user()->hasPermission('monitoring.read', $organization)) {
+                    $operations = $this->provider->campaignOperations($organization, $observation['provider_id']);
+                    if ($operations && !$request->user()->hasPermission('leads.read', $organization)) $operations['hopper'] = null;
+                }
+            }
+        } catch (ProviderUnavailable) {
+            // Unknown covers disconnected or unobserved records. Offline requires explicit evidence.
+        }
+        $observed = $observation['state'] ?? 'unknown';
+
+        return ApiResponse::success($request, ['source' => 'synthetic', 'native_status' => 'unverified',
+            'observed_state' => $observed, 'observed_at' => $observation['observed_at'] ?? null,
+            'desired_state' => $desired, 'comparison' => $desired === null || $observed === 'unknown' ? 'unknown' : ($observed === $desired ? 'match' : 'different'),
+            'capability_gaps' => ['native_read_unverified', 'native_write_unavailable'],
+            ...($type === RegistryType::Campaign ? ['operations'=>$operations] : [])]);
+    }
+
+    private function revisionView(object $row): array
+    {
+        $data = (array) $row;
+        if (array_key_exists('options', $data)) {
+            $data['options'] = json_decode($data['options'] ?? '{}', flags: JSON_THROW_ON_ERROR);
+        }
+        return $data;
+    }
+
+    private function storeOptions(int $revision, array $options): void
+    {
+        DB::table('campaign_version_options')->insert(['version_id' => $revision, 'options' => json_encode((object) $options, JSON_THROW_ON_ERROR)]);
+    }
+
+    private function record(RegistryType $type, int $organization, int $record, bool $lock = false): RegistryRecord
+    {
+        $query = $type->model()::where('organization_id', $organization)->whereKey($record);
+        if (request()->routeIs('carriers.*.key')) {
+            $query->where('kind', 'endpoint');
+        }
+        return ($lock ? $query->lockForUpdate() : $query)->firstOrFail();
+    }
+}

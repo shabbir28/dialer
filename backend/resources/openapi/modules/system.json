@@ -1,0 +1,337 @@
+{
+  "paths": {
+    "/api/v1/system/settings": {
+      "parameters": [],
+      "get": {
+        "tags": [
+          "System administration"
+        ],
+        "operationId": "getPrivateSystemSettings",
+        "summary": "get Private System Settings",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SystemSettings"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "System administration"
+        ],
+        "operationId": "updateAlertSettings",
+        "summary": "update Alert Settings",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SystemSettings"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SystemSettingsUpdate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/system/metrics": {
+      "parameters": [],
+      "get": {
+        "tags": [
+          "System administration"
+        ],
+        "operationId": "getPrivateSystemMetrics",
+        "summary": "get Private System Metrics",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SystemMetrics"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "SystemSettings": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "failed_jobs_threshold": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "heartbeat_window_seconds": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "provider": {
+            "enum": [
+              "mock"
+            ]
+          },
+          "cache_driver": {
+            "type": "string"
+          },
+          "queue_driver": {
+            "type": "string"
+          },
+          "application_debug": {
+            "const": false
+          }
+        },
+        "required": [
+          "revision",
+          "failed_jobs_threshold",
+          "heartbeat_window_seconds",
+          "provider",
+          "cache_driver",
+          "queue_driver",
+          "application_debug"
+        ],
+        "additionalProperties": false
+      },
+      "SystemMetrics": {
+        "type": "object",
+        "properties": {
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "postgresql": {
+            "enum": [
+              "up",
+              "unavailable"
+            ]
+          },
+          "redis": {
+            "enum": [
+              "up",
+              "unavailable"
+            ]
+          },
+          "reverb": {
+            "enum": [
+              "up",
+              "unavailable"
+            ]
+          },
+          "worker": {
+            "enum": [
+              "recent",
+              "unobserved",
+              "stale",
+              "synchronous"
+            ]
+          },
+          "failed_jobs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "postgresql_latency_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "alerts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "component": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "component",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "observed_at",
+          "postgresql",
+          "redis",
+          "reverb",
+          "worker",
+          "failed_jobs",
+          "postgresql_latency_ms",
+          "alerts"
+        ],
+        "additionalProperties": false
+      },
+      "SystemSettingsUpdate": {
+        "type": "object",
+        "properties": {
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "failed_jobs_threshold": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "heartbeat_window_seconds": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 3600
+          }
+        },
+        "required": [
+          "expected_revision",
+          "failed_jobs_threshold",
+          "heartbeat_window_seconds"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}
