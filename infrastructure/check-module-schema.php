@@ -27,9 +27,9 @@ try {
             ~Schema::create\(\s*(['"])([a-z][a-z_0-9]*)\1\s*,~
             PATTERN, $source, $matches);
         $relations = array_unique($matches[2]);
-        $columns = $name === '2026_12_03_000901_add_call_observation_direction.php' ? ['direction','queue_code'] : [];
+        $columns = $name === '2026_12_03_000901_add_direction_and_queue_code_to_call_records_table.php' ? ['direction','queue_code'] : [];
         $columnTable = 'call_records';
-        if ($name === '2026_12_03_002103_add_client_key_prefix.php') {
+        if ($name === '2026_12_03_002103_add_client_key_prefix_to_personal_access_tokens_table.php') {
             $columns = ['prefix'];
             $columnTable = 'personal_access_tokens';
         }
