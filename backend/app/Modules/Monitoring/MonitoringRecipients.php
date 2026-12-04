@@ -23,7 +23,9 @@ final class MonitoringRecipients
             ->select('users.*', 'sessions.id as socket_session', 'sessions.payload as encrypted_state')
             ->lazyById(100, 'sessions.id', 'socket_session');
 
-        $guardKey = Auth::guard('web')->getName();
+        /** @var \Illuminate\Auth\SessionGuard $guard The "web" guard is the session guard; getName() is not on the Guard contract. */
+        $guard = Auth::guard('web');
+        $guardKey = $guard->getName();
         foreach ($sessions as $actor) {
             if (! $actor->hasPermission('monitoring.read', $organization)) {
                 continue;
