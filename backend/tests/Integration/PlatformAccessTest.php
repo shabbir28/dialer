@@ -105,4 +105,45 @@ final class PlatformAccessTest extends WorkspaceTestCase
         $this->asMember($super);
         $this->getJson('/api/v1/organizations/'.$other->id.'/configuration/disposition-codes')->assertNotFound();
     }
+
+    public function test_user_creation_assigns_only_an_available_extension_in_the_selected_workspace(): void
+    {
+        [$super, $workspace] = $this->member();
+        [$otherOwner, $otherWorkspace] = $this->member();
+        $base = '/api/v1/organizations/'.$workspace->id;
+        $otherBase = '/api/v1/organizations/'.$otherWorkspace->id;
+        $users = '/api/v1/identity/users';
+        $this->asMember($otherOwner);
+        $this->postJson($otherBase.'/carrier-assets', [
+            'name' => 'Other desk', 'code' => 'OTHER_DESK', 'kind' => 'endpoint',
+            'profile' => ['number' => '108', 'status' => 'Active'],
+        ])->assertCreated();
+        $foreignProfile = $this->getJson($otherBase.'/configuration/extension-profiles')->assertOk()->json('data.0.id');
+
+        $this->asMember($super);
+        $this->postJson($base.'/carrier-assets', [
+            'name' => 'Training desk', 'code' => 'TRAINING_DESK', 'kind' => 'endpoint',
+            'profile' => ['number' => '109', 'status' => 'Active', 'softphone' => 'Yes'],
+        ])->assertCreated();
+        $profile = $this->getJson($base.'/configuration/extension-profiles')->assertOk()->json('data.0.id');
+        $role = $this->postJson('/api/v1/identity/roles', ['name' => 'Training desk access'])->assertCreated()->json('data.role');
+        $values = ['name' => 'Synthetic trainee', 'email' => Str::uuid().'@example.test', 'password' => Str::random(32), 'role' => $role];
+
+        $this->postJson($users, $values + ['organization_id' => $workspace->id, 'extension_id' => $foreignProfile])
+            ->assertUnprocessable()->assertJsonValidationErrors('extension_id', 'error.details');
+        $this->assertDatabaseMissing('users', ['email' => $values['email']]);
+
+        $user = $this->postJson($users, $values + ['organization_id' => $workspace->id, 'extension_id' => $profile])
+            ->assertCreated()->json('data.id');
+        $this->assertDatabaseHas('organization_memberships', ['organization_id' => $workspace->id, 'user_id' => $user, 'role' => 'viewer']);
+        $this->getJson($base.'/configuration/extension-profiles')->assertOk()
+            ->assertJsonPath('data.0.fields.assigned_user_id', $user)->assertJsonPath('data.0.version', 2);
+        $this->assertDatabaseHas('identity_audit_events', [
+            'resource_id' => $profile, 'action' => 'configuration.extension-profiles.updated', 'actor_id' => $super->id,
+        ]);
+
+        $duplicate = array_replace($values, ['email' => Str::uuid().'@example.test']);
+        $this->postJson($users, $duplicate + ['organization_id' => $workspace->id, 'extension_id' => $profile])->assertUnprocessable();
+        $this->assertDatabaseMissing('users', ['email' => $duplicate['email']]);
+    }
 }

@@ -32,7 +32,7 @@ function seed(stage) {
   const res = spawnSync(php, [fixture, stage], {
     cwd: backend,
     env,
-    input: JSON.stringify({ run, password, scoped: monitoring || domains || routes || dashboard || reports || platformAccess, domains, dashboard }),
+    input: JSON.stringify({ run, password, scoped: monitoring || domains || routes || dashboard || reports || platformAccess, domains: domains || platformAccess, dashboard }),
     encoding: 'utf8',
     windowsHide: true,
   })
@@ -182,9 +182,26 @@ try {
   await page.getByRole('heading', { name: 'Sign in', exact: true }).waitFor()
   assert.equal(new URL(page.url()).pathname, '/sign-in')
   assert.equal(await page.locator('aside, .topbar, .breadcrumbs, .org-switch').count(), 0)
+  assert.equal(await page.getByRole('link', { name: 'Open lab preview' }).count(), 0)
+  assert.equal(await page.getByText('Simulated telephony', { exact: true }).count(), 0)
   await page.getByRole('button',{name:'Show password'}).click()
   assert.equal(await page.getByLabel('Password',{exact:true}).getAttribute('type'),'text')
   await page.getByRole('button',{name:'Hide password'}).click()
+  if (process.env.DIALER_UI_CAPTURE === 'signin-update') {
+    const folder = new URL('../../.local/signin-update/', import.meta.url)
+    await mkdir(folder, { recursive: true })
+    await page.getByRole('heading', { name: 'Sign in', exact: true }).click()
+    for (const [width, height] of [[1440, 900], [390, 844]]) {
+      await page.setViewportSize({ width, height })
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight))
+      await page.screenshot({ path: fileURLToPath(new URL('login-' + width + '.png', folder)) })
+    }
+    await page.getByRole('button', { name: 'Switch to light theme' }).click()
+    await page.getByRole('heading', { name: 'Sign in', exact: true }).click()
+    await page.screenshot({ path: fileURLToPath(new URL('login-light-390.png', folder)) })
+    await page.getByRole('button', { name: 'Switch to dark theme' }).click()
+    await page.setViewportSize({ width: 1280, height: 900 })
+  }
   const designCapture = ['design-before','design-pass1','design-pass2','design-final'].includes(process.env.DIALER_UI_CAPTURE)
   const designSizes = [[1920,1080],[1440,900],[1366,768],[390,844]]
   if ((routes && ['after','compact','operations','reference'].includes(process.env.DIALER_UI_CAPTURE)) || designCapture) {
@@ -215,7 +232,12 @@ try {
   const memberPassword = randomBytes(24).toString('base64url')
   await dialog.getByLabel('Temporary password').fill(memberPassword)
   await sections.getByRole('button', { name: 'Extension' }).click()
-  await dialog.getByText('Save the account and add it to the organization before assigning an extension.').waitFor()
+  if (organizationId) {
+    await dialog.getByLabel('Workspace').selectOption(String(organizationId))
+    await dialog.getByRole('option', { name: 'No available extensions' }).waitFor({ state: 'attached' })
+  } else {
+    await dialog.getByText('Choose a workspace to see its available extensions.').waitFor()
+  }
   await sections.getByRole('button', { name: 'Access' }).click()
   await role.waitFor()
   assert.deepEqual((await role.locator('option').allTextContents()).slice(0, 2), ['Admin', 'Super Admin'])
@@ -246,6 +268,14 @@ try {
   }
   if (platformAccess) {
     const roleName = 'Softphone ' + run
+    await page.goto(origin + '/admin/phones')
+    await page.getByRole('button', { name: 'New extension', exact: true }).click()
+    const extensionEditor = page.getByRole('region', { name: 'Record editor' })
+    await extensionEditor.getByLabel(/^Name/).fill('Training desk')
+    await extensionEditor.getByLabel('Extension number').fill('109')
+    await extensionEditor.getByRole('switch', { name: 'Enable Softphone rehearsal' }).check()
+    await extensionEditor.getByRole('button', { name: 'Create extension' }).click()
+    await page.getByRole('row').filter({ hasText: 'Training desk' }).waitFor()
     await page.goto(origin + '/admin/roles')
     await page.getByRole('button', { name: 'Add role', exact: true }).click()
     await dialog.getByLabel('Role name').fill(roleName)
@@ -278,6 +308,11 @@ try {
       assert.ok(!(await choices.locator('option').allTextContents()).some(label => ['Admin', 'Super Admin'].includes(label)))
       await choices.selectOption({ label: roleName })
       await editor.getByLabel('Workspace').selectOption(String(organizationId))
+      await editor.getByRole('button', { name: 'Extension', exact: true }).click()
+      await editor.getByLabel('Available extension').selectOption({ label: 'Training desk · 109' })
+      if (process.env.DIALER_UI_CAPTURE === 'signin-update') {
+        await member.screenshot({ path: fileURLToPath(new URL('../../.local/signin-update/extension-picker.png', import.meta.url)) })
+      }
       await editor.getByRole('button', { name: 'Save user' }).click()
       await member.getByRole('row').filter({ hasText: email('phone') }).getByText(roleName).waitFor()
       assert.equal(await member.getByRole('button', { name: 'Actions for Softphone lab user' }).count(), 0)
@@ -291,6 +326,7 @@ try {
       const phone = await signInAs(phoneContext, 'phone', phonePassword, '/admin/identity/users')
       await phone.waitForURL(origin + '/tools/softphone')
       await phone.getByRole('heading', { name: 'Softphone', exact: true }).waitFor()
+      await phone.getByText('Training desk · 109', { exact: true }).waitFor()
       assert.equal(await phone.getByRole('link', { name: 'Permitted modules' }).count(), 0)
       await phone.goto(origin + '/admin/reports')
       await phone.waitForURL(origin + '/tools/softphone')
@@ -299,7 +335,7 @@ try {
       await memberContext.close()
       await phoneContext.close()
     }
-    console.log('Verified Add role, Admin custom-role assignment and Settings restrictions, and Softphone-only navigation.')
+    console.log('Verified Add role, Admin custom-role and extension assignment, Settings restrictions, and Softphone-only navigation.')
   }
   await page.getByRole('textbox', { name: 'Search name or email' }).fill(email('member'))
   await row.waitFor()

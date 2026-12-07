@@ -52,6 +52,7 @@ import './operations.css'
 import './command-center.css'
 import './workspace-design.css'
 import './reference-theme.css'
+import './sign-in.css'
 
 const PermittedModules = lazy(async () => {
   const { modulePages } = await import('./workspace-pages')

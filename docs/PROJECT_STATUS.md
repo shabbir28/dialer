@@ -2,6 +2,15 @@
 
 **4 December 2026.** All 20 modules have a local implementation, a simulated workflow, or both. The local application runs on Laravel, React and PostgreSQL. Production release and formal ticket closure remain open. The [63-ticket register](../mdtasks/README.md) is authoritative for individual acceptance criteria, dependencies and review state.
 
+## Sign-in and user extension assignment · 8 December 2026
+
+The sign-in page now uses a compact form with responsive light and dark layouts. The simulated telephony notice and lab preview link were removed from sign-in. Chrome verified the page at desktop and mobile widths, form validation, password visibility, and the Laravel CSRF and session flow.
+
+The Users editor loads active, unassigned extension profiles from the selected workspace. Add User can save an account, workspace membership and extension assignment in one audited transaction. Chrome verified creation in Extensions, selection in Add User and the linked number in the new user's Softphone. PostgreSQL tests verified that another workspace's extension and an already assigned extension are rejected without creating an account. The change introduces no migration. [Browser workflow](../frontend/tests/identity-browser.mjs) · [PostgreSQL verification](../backend/tests/Integration/PlatformAccessTest.php)
+
+The React production build, 29 frontend tests, 4 shared contract tests, 80 PHP Foundation tests and 83 PostgreSQL integration tests passed. The integration suite validated 1,273 HTTP responses against OpenAPI. PHP lint passed for the changed backend files. The Chrome domain workflow also verified assignment and unassignment in Edit User.
+
+
 ## Custom Softphone roles · 8 December 2026
 
 Super Admin can add custom Softphone roles on the Roles page. The Access tab offers saved roles when creating or editing a user. Admin can create custom-role users in a workspace where Admin can manage members. Admin can manage Dispositions in Settings and use operational modules within assigned workspaces. The backend prevents Admin from assigning either built-in role or changing Super Admin accounts. Custom-role accounts land on the simulated Softphone and can reach only their own workspace list and phone data.

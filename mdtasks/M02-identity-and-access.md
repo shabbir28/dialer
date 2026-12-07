@@ -20,6 +20,8 @@ The role editor and PostgreSQL tests now cover direct and team assignments, perm
 
 The Users editor separates Profile, Access and Extension. Workspace access uses the existing organization membership policy. An organization owner can set the member's role and group. [Administration review](../docs/MORPHEUS_MODULES.md)
 
+The sign-in redesign passed desktop and mobile browser checks with the existing CSRF and session flow. Add User can assign an available extension while creating the account. Workspace membership, account creation and assignment are audited in one transaction. Browser and PostgreSQL tests verify a new extension assignment and reject unavailable or out-of-scope profiles. [Verification](../docs/PROJECT_STATUS.md#sign-in-and-user-extension-assignment--8-december-2026)
+
 The Access tab offers built-in and custom roles according to the actor's permissions. Super Admin can add named Softphone roles to the persistent platform directory. Admin can create users with those custom roles in a workspace where Admin can manage members. Custom roles grant access to the simulated Softphone and the user's workspace list. Admin can manage Dispositions under Settings. Existing audit accounts retain their audit access until explicitly reassigned. [Identity lifecycle and provisioning](../docs/architecture/IDENTITY.md)
 
 ## Tickets

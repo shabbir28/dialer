@@ -89,7 +89,7 @@
 .shell { --sidebar: 262px; }
 .shell.is-collapsed { --sidebar: 56px; }
 .sidebar { background: var(--rail); padding-inline: 14px; }
-.sidebar .brand-mark, .mobile-nav .brand-mark, .product-brand > span, .signin-mark {
+.sidebar .brand-mark, .mobile-nav .brand-mark, .product-brand > span {
   background: #018ef5; border-color: #018ef5; color: #fff;
 }
 .sidebar .wordmark, .mobile-nav .wordmark { font-weight: 700; letter-spacing: -.02em; }
@@ -120,7 +120,6 @@ h2 { font-weight: 700; }
 .panel, .card, .data-panel, .command-center .panel, .desk-metrics > div, .fixture-metrics .fixture-metric { border-radius: 8px; box-shadow: none; }
 th, .data-panel th { background: var(--surface); color: var(--quiet); font-size: 11px; font-weight: 700; text-transform: uppercase; }
 tbody tr:hover, .data-panel tbody tr:hover { background: var(--subtle); }
-.signin-panel { background: var(--surface); }
 
 /* Section tabs: underline style, like the reference header tabs */
 .tabs, .panel .tabs, .record-page .tabs, .modal .tabs {

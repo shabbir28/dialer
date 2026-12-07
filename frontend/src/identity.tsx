@@ -4,12 +4,12 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowRight, UserRound, Eye, EyeOff, KeyRound, Plus, ShieldCheck } from 'lucide-react'
+import { UserRound, Eye, EyeOff, KeyRound, Plus, ShieldCheck } from 'lucide-react'
 import { ApiError, apiRequest, initializeCsrf } from './workspace-api'
 import { useWorkspace } from './workspace-context'
 import { isCustomRole, platformRoleLabel, platformRoles, platformRoleLabels, type SessionUser } from './workspace-types'
 import { DataTable } from './DataTable'
-import { UserExtension } from './modules/management/UserExtension'
+import { extensionProfilesUrl, NewUserExtension, UserExtension } from './modules/management/UserExtension'
 import { UserOrganizationAccess } from './modules/management/UserOrganizationAccess'
 import { usePlatformRoles } from './modules/management/platform-roles'
 import './modules/management/outbound.css'
@@ -45,6 +45,7 @@ const newUser = z.object({
     ),
   role: z.string().regex(/^(?:admin|super_admin|custom:[1-9][0-9]{0,17})?$/, 'Select an available platform role.'),
   organization_id: z.number().int().positive().optional(),
+  extension_id: z.number().int().positive().optional(),
 })
 type PlatformUser = Omit<SessionUser, 'permissions'> & { active: boolean }
 type Audit = {
@@ -110,47 +111,54 @@ export function LoginPage() {
   })
   if (session) return <Navigate to={destination} replace />
   return (
-    <div className="auth-form">
-      <div className="login-form">
+    <>
+      <div className="signin-heading">
         <h1>Sign in</h1>
-        <p>Enter your contact center credentials.</p>
-        <form className="form-stack" noValidate onSubmit={handleSubmit((v) => login.mutate(v))}>
-          <Field label="Email address" error={errors.email?.message}>
+        <p>Access your contact center workspace.</p>
+      </div>
+      <form className="signin-form" noValidate onSubmit={handleSubmit((values) => login.mutate(values))}>
+        <div className="field">
+          <label htmlFor="signin-email">Email address</label>
+          <input
+            {...register('email')}
+            id="signin-email"
+            type="email"
+            autoComplete="username"
+            aria-invalid={!!errors.email}
+            aria-describedby={errors.email ? 'signin-email-error' : undefined}
+            required
+          />
+          {errors.email && <small id="signin-email-error" role="alert">{errors.email.message}</small>}
+        </div>
+        <div className="field">
+          <label htmlFor="signin-password">Password</label>
+          <div className="signin-password">
             <input
-              {...register('email')}
-              type="email"
-              autoComplete="username"
-              aria-invalid={!!errors.email}
+              {...register('password')}
+              id="signin-password"
+              type={visible ? 'text' : 'password'}
+              autoComplete="current-password"
+              aria-invalid={!!errors.password}
+              aria-describedby={errors.password ? 'signin-password-error' : undefined}
               required
             />
-          </Field>
-          <Field label="Password" error={errors.password?.message}>
-            <span className="password-control">
-              <input
-                {...register('password')}
-                aria-label="Password"
-                type={visible ? 'text' : 'password'}
-                autoComplete="current-password"
-                aria-invalid={!!errors.password}
-                required
-              />
-              <button
-                type="button"
-                aria-label={visible ? 'Hide password' : 'Show password'}
-                aria-pressed={visible}
-                onClick={() => setVisible(!visible)}
-              >
-                {visible ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
-            </span>
-          </Field>
-          <SaveError error={login.error} />
-          <Button type="submit" variant="primary" disabled={login.isPending || sessionLoading}>
-            {login.isPending ? 'Signing in…' : 'Sign in'}<ArrowRight aria-hidden="true"/>
-          </Button>
-        </form>
-      </div>
-    </div>
+            <button
+              type="button"
+              aria-label={visible ? 'Hide password' : 'Show password'}
+              aria-pressed={visible}
+              onClick={() => setVisible(!visible)}
+            >
+              {visible ? <EyeOff aria-hidden="true" size={17} /> : <Eye aria-hidden="true" size={17} />}
+            </button>
+          </div>
+          {errors.password && <small id="signin-password-error" role="alert">{errors.password.message}</small>}
+        </div>
+        <SaveError error={login.error} />
+        <Button type="submit" variant="primary" disabled={login.isPending || sessionLoading}>
+          {login.isPending ? 'Signing in…' : 'Sign in'}
+        </Button>
+      </form>
+    </>
   )
 }
 export function AccessPage() {
@@ -219,6 +227,7 @@ function UserEditor({
   onSaved: () => void
 }) {
   const { session, orgId, organizations } = useWorkspace()
+  const cache = useQueryClient()
   const canAssignBuiltIns = session?.permissions.includes('identity.users.manage') === true
   const roles = usePlatformRoles()
   const workspaces = organizations.filter(organization => organization.role === 'owner' || organization.role === 'manager')
@@ -227,7 +236,7 @@ function UserEditor({
   const schema = user
     ? newUser.extend({ email: z.string(), password: z.string() })
     : newUser.refine((values) => values.role !== '', { path: ['role'], message: 'Select a role.' })
-      .refine((values) => !isCustomRole(values.role) || values.organization_id !== undefined,
+      .refine((values) => (!isCustomRole(values.role) && values.extension_id === undefined) || values.organization_id !== undefined,
         { path: ['organization_id'], message: 'Choose a workspace.' })
   const {
     control,
@@ -235,6 +244,8 @@ function UserEditor({
     handleSubmit,
     formState: { errors, isDirty },
     setError,
+    setValue,
+    clearErrors,
   } = useForm<z.infer<typeof newUser>>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -246,7 +257,21 @@ function UserEditor({
     },
   })
   const selectedRole = useWatch({ control, name: 'role' })
+  const workspaceId = useWatch({ control, name: 'organization_id' })
+  const extensionId = useWatch({ control, name: 'extension_id' })
   const assigningSoftphoneWorkspace = !user && isCustomRole(selectedRole)
+  const workspacePicker = (
+    <Field label="Workspace" error={errors.organization_id?.message}>
+      <select value={workspaceId ?? ''} aria-invalid={!!errors.organization_id} onChange={event => {
+        setValue('organization_id', event.target.value ? Number(event.target.value) : undefined, { shouldDirty: true })
+        setValue('extension_id', undefined, { shouldDirty: true })
+        clearErrors(['organization_id', 'extension_id'])
+      }}>
+        <option value="">Choose a workspace</option>
+        {workspaces.map(workspace => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
+      </select>
+    </Field>
+  )
   const save = useMutation({
     mutationFn: async ({ organization_id, ...values }: z.infer<typeof newUser>) => {
       await initializeCsrf()
@@ -254,16 +279,28 @@ function UserEditor({
         method: user ? 'PATCH' : 'POST',
         body: JSON.stringify(user
           ? { name: values.name, ...(values.role ? { role: values.role } : {}) }
-          : { ...values, ...(isCustomRole(values.role) ? { organization_id } : {}) }),
+          : { ...values, ...(isCustomRole(values.role) || values.extension_id ? { organization_id } : {}) }),
       })
     },
-    onSuccess: onSaved,
+    onSuccess: (_, { organization_id, extension_id }) => {
+      if (!user && extension_id && organization_id) {
+        void cache.invalidateQueries({ queryKey: ['register', extensionProfilesUrl(organization_id)] })
+        void cache.invalidateQueries({ queryKey: ['softphone', organization_id] })
+      }
+      onSaved()
+    },
     onError: (error) => {
       if (error instanceof ApiError) {
-        for (const key of ['name', 'role', 'email', 'password', 'organization_id'] as const) {
+        for (const key of ['name', 'role', 'email', 'password', 'organization_id', 'extension_id'] as const) {
           if (error.fields[key]) setError(key, { message: error.fields[key] })
         }
-        if (error.fields.role || error.fields.organization_id) setTab('Access')
+        if (error.fields.extension_id) {
+          setTab('Extension')
+          void cache.invalidateQueries({ queryKey: ['register', extensionProfilesUrl(workspaceId)] })
+          void cache.invalidateQueries({ queryKey: ['registry', `/api/v1/organizations/${workspaceId}/carrier-assets`] })
+        }
+        else if (error.fields.organization_id) setTab(assigningSoftphoneWorkspace ? 'Access' : 'Extension')
+        else if (error.fields.role) setTab('Access')
         else if (error.fields.name || error.fields.email || error.fields.password) setTab('Profile')
       }
     },
@@ -289,7 +326,11 @@ function UserEditor({
           </div>
         </>
       ) : (
-        <form className="form-stack" noValidate onSubmit={handleSubmit((v) => save.mutate(v),errors=>setTab(errors.role || errors.organization_id ? 'Access' : 'Profile'))}>
+        <form className="form-stack" noValidate onSubmit={handleSubmit((v) => save.mutate(v), (invalid) => {
+          if (invalid.extension_id) setTab('Extension')
+          else if (invalid.organization_id) setTab(assigningSoftphoneWorkspace ? 'Access' : 'Extension')
+          else setTab(invalid.role ? 'Access' : 'Profile')
+        })}>
           <Tabs label="User sections" tabs={['Profile', 'Access', 'Extension'].map(id => ({ id, label: id }))} value={tab} onChange={setTab} />
           <section hidden={tab !== 'Profile'} className="space-y-3">
             <Field label="Name" error={errors.name?.message}>
@@ -328,21 +369,20 @@ function UserEditor({
             {roles.isPending && <p role="status">Loading custom roles…</p>}
             {roles.isError && <ErrorState message="Could not load custom roles." retry={() => void roles.refetch()} />}
             {!canAssignBuiltIns && roles.isSuccess && !roles.data.length && <p>A Super Admin can add a Softphone role on the Roles page.</p>}
-            {assigningSoftphoneWorkspace && (
-              <Field label="Workspace" error={errors.organization_id?.message}>
-                <select {...register('organization_id', { setValueAs: value => value ? Number(value) : undefined })} aria-invalid={!!errors.organization_id}>
-                  <option value="">Choose a workspace</option>
-                  {workspaces.map(workspace => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
-                </select>
-              </Field>
-            )}
-            {!user && <p>{assigningSoftphoneWorkspace ? 'This user will have Softphone access in the selected workspace.' : 'Save the profile before assigning organization access and a group.'}</p>}
+            {assigningSoftphoneWorkspace && tab === 'Access' && workspacePicker}
+            {!user && <p>{assigningSoftphoneWorkspace ? 'This user will have Softphone access in the selected workspace.' : 'You can manage workspace access and groups after saving.'}</p>}
             {user?.active && tab === 'Access' && <UserOrganizationAccess userId={user.id} />}
           </section>
-          {tab === 'Extension' && (user?.active ? (
-            <UserExtension userId={user.id} expanded />
+          {tab === 'Extension' && (user ? (
+            user.active ? <UserExtension userId={user.id} /> : <p>Extension assignment requires an active account.</p>
           ) : (
-            <p>{user ? 'Extension assignment requires an active account.' : 'Save the account and add it to the organization before assigning an extension.'}</p>
+            <section className="space-y-3">
+              {workspacePicker}
+              <NewUserExtension workspaceId={workspaceId} value={extensionId} error={errors.extension_id?.message} onChange={id => {
+                setValue('extension_id', id, { shouldDirty: true })
+                clearErrors('extension_id')
+              }} />
+            </section>
           ))}
           <SaveError error={save.error} />
           <DirtyFormGuard dirty={isDirty && !save.isSuccess} />

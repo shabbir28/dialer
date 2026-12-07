@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity;
 
+use App\Modules\Carriers\InventoryProfiles;
 use App\Modules\Organizations\DirectoryAccess;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
@@ -13,6 +14,8 @@ use Illuminate\Validation\ValidationException;
 
 final class UserAdmin
 {
+    public function __construct(private readonly InventoryProfiles $extensions) {}
+
     public function create(Request $request, array $values): User
     {
         try {
@@ -21,13 +24,18 @@ final class UserAdmin
                 Gate::forUser($actor)->authorize('createWithRole', [User::class, $values['role']]);
                 $assignment = PlatformRole::assignment($values['role']);
                 $organization = null;
-                if ($assignment['platform_role_id'] !== null) {
+                $extension = $values['extension_id'] ?? null;
+                if ($assignment['platform_role_id'] !== null || $extension !== null) {
                     if (! isset($values['organization_id'])) {
-                        throw ValidationException::withMessages(['organization_id' => ['Choose a workspace for this Softphone user.']]);
+                        throw ValidationException::withMessages(['organization_id' => ['Choose a workspace for this user.']]);
                     }
                     $organization = DirectoryAccess::scope($actor, $values['organization_id'], 'manage', true);
+                    if ($extension !== null) {
+                        abort_unless($actor->hasPermission('carriers.manage', $organization->id), 403);
+                        abort_unless($actor->hasPermission('organizations.read', $organization->id), 403);
+                    }
                 } elseif (isset($values['organization_id'])) {
-                    throw ValidationException::withMessages(['organization_id' => ['Workspace selection applies to custom Softphone roles.']]);
+                    throw ValidationException::withMessages(['organization_id' => ['Choose a custom Softphone role or an extension to set a workspace.']]);
                 }
                 $user = User::create(['name' => $values['name'], 'email' => $values['email'],
                     'password' => $values['password'], ...$assignment])->refresh();
@@ -35,6 +43,10 @@ final class UserAdmin
                 if ($organization !== null) {
                     $organization->members()->attach($user->id, ['role' => 'viewer']);
                     AuditTrail::record($request, 'membership.created', 'organization:'.$organization->id, $user->id);
+                    if ($extension !== null) {
+                        $this->extensions->assignAvailableExtension($organization->id, $extension, $user);
+                        AuditTrail::record($request, 'configuration.extension-profiles.updated', 'organization:'.$organization->id, $extension);
+                    }
                 }
 
                 return $user;

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
-import { Headset, RadioTower, ClipboardList, PhoneIncoming, LogOut, LockKeyhole } from 'lucide-react'
+import { Headset, RadioTower, ClipboardList, PhoneIncoming, LogOut } from 'lucide-react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { readDirectory } from './modules/organizations/directory'
@@ -28,15 +28,10 @@ export function AuthLayout({ children }: { children: ReactNode }) {
   }, [])
   return (
     <main className="signin-canvas">
-      <header className="signin-bar"><Brand /><ThemeButton /></header>
-      <section className="signin-panel">
-        <span className="signin-mark" aria-hidden="true"><LockKeyhole /></span>
-        {children}
-        <footer className="signin-foot">
-          <span><i className="signal-dot" />Simulated telephony</span>
-          <Link to="/lab">Open lab preview <span aria-hidden="true">↗</span></Link>
-        </footer>
-      </section>
+      <div className="signin-panel">
+        <header className="signin-bar"><Brand /><ThemeButton /></header>
+        <div className="signin-body">{children}</div>
+      </div>
     </main>
   )
 }

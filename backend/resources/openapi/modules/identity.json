@@ -480,7 +480,12 @@
                   "organization_id": {
                     "type": "integer",
                     "minimum": 1,
-                    "description": "Required when assigning a custom Softphone role. The caller must be authorized to manage the workspace."
+                    "description": "Required when assigning a custom Softphone role or an extension. The caller must be authorized to manage the workspace."
+                  },
+                  "extension_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Optional ID of an active, unassigned extension profile in the specified workspace. Requires carrier management access. Account creation, workspace membership, and extension assignment are committed together."
                   }
                 },
                 "required": [
