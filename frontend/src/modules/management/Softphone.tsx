@@ -269,6 +269,13 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
       return () => { window.clearInterval(ring); window.clearTimeout(timer) }
     }
   }, [phase, liveMode]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Ringing tone made in this browser every 3 seconds while a live call is being connected, until real sound arrives.
+  useEffect(() => {
+    if (!liveMode || phase !== 'connected' || browser.heard) return
+    play([440, 480], 1000)
+    const ring = window.setInterval(() => play([440, 480], 1000), 3000)
+    return () => window.clearInterval(ring)
+  }, [liveMode, phase, browser.heard, sound]) // eslint-disable-line react-hooks/exhaustive-deps
   const answeredAt = call?.answeredAt
   useEffect(() => {
     if (phase !== 'connected' || !answeredAt) return

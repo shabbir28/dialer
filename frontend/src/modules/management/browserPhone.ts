@@ -17,6 +17,8 @@ type Handlers = { onAnswered: () => void; onEnded: (answered: boolean) => void }
 export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handlers: Handlers) {
   const [state, setState] = useState<BrowserPhoneState>('off')
   const [problem, setProblem] = useState('')
+  // True once sound from the call server is actually arriving, so the page can stop its own ringing tone.
+  const [heard, setHeard] = useState(false)
   const expectUntil = useRef(0)
   const session = useRef<Invitation | null>(null)
   const callbacks = useRef(handlers)
@@ -51,6 +53,9 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
           expectUntil.current = 0
           session.current = invitation
           let answered = false
+          let meter: number | undefined
+          let meterContext: AudioContext | undefined
+          setHeard(false)
           invitation.stateChange.addListener((next) => {
             if (next === SessionState.Established) {
               answered = true
@@ -60,11 +65,24 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
                 handler.peerConnection?.getReceivers().forEach((receiver) => { if (receiver.track) stream.addTrack(receiver.track) })
                 audio.srcObject = stream
                 void audio.play().catch(() => undefined)
+                try {
+                  meterContext = new AudioContext()
+                  const analyser = meterContext.createAnalyser()
+                  analyser.fftSize = 512
+                  meterContext.createMediaStreamSource(stream).connect(analyser)
+                  const samples = new Uint8Array(analyser.fftSize)
+                  meter = window.setInterval(() => {
+                    analyser.getByteTimeDomainData(samples)
+                    if (samples.some((sample) => Math.abs(sample - 128) > 6)) setHeard(true)
+                  }, 300)
+                } catch { /* the page then keeps its own tone going */ }
               }
               setState('in-call')
               callbacks.current.onAnswered()
             } else if (next === SessionState.Terminated) {
               audio.srcObject = null
+              if (meter !== undefined) window.clearInterval(meter)
+              void meterContext?.close().catch(() => undefined)
               session.current = null
               if (!stopped) setState('ready')
               callbacks.current.onEnded(answered)
@@ -115,5 +133,5 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
     }
   }, [])
 
-  return { state, problem, expectCall, hangup, mute }
+  return { state, problem, heard, expectCall, hangup, mute }
 }
