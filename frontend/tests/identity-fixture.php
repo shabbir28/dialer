@@ -24,7 +24,7 @@ try {
     if (!preg_match('/\A[a-f0-9]{32}\z/', $id)) {
         throw new RuntimeException();
     }
-    $emails = ["reviewer-{$id}@workspace.test", "member-{$id}@workspace.test"];
+    $emails = ["reviewer-{$id}@workspace.test", "member-{$id}@workspace.test", "phone-{$id}@workspace.test"];
     $orgName = 'Browser lab '.$id;
     $organizationId = null;
     if ($argv[1] === 'prepare') {
@@ -99,6 +99,7 @@ try {
             DB::table('identity_audit_events')->whereIn('actor_id', $ids)->delete();
             DB::table('sessions')->whereIn('user_id', $ids)->orWhere('user_agent', 'DialerBrowserTest/'.$id)->delete();
             User::whereIn('id', $ids)->delete();
+            DB::table('identity_platform_roles')->where('name', 'Softphone '.$id)->delete();
         });
     } else {
         throw new RuntimeException();

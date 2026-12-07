@@ -2,6 +2,8 @@
 
 Softphone rehearsal history accepts RFC 3339 timestamps with an explicit zone, stores them at whole-second precision and returns them in UTC. Duration is an integer number of seconds. Uncompleted calls use zero duration and a null transfer destination. [Softphone contract](../backend/resources/openapi/modules/softphone.json) · [Integration tests](../backend/tests/Integration/SoftphoneCallTest.php)
 
+The platform role directory lists custom Softphone roles and limits role creation to Super Admin. Creating a custom-role user requires workspace authorization and an explicit organization ID. The role code and display name are returned by the identity APIs. Restricted Settings catalogs require the additional Settings permission, with a separate read-only reference endpoint for campaign and lead workflows. [Identity contract](../backend/resources/openapi/modules/identity.json) · [Configuration contract](../backend/resources/openapi/modules/configuration-catalog.json)
+
 The session report query at `POST /api/v1/organizations/{organization}/reports/operations` returns scoped columns, result pages, totals and applicable filter options for nine historical reports. It requires both `reports.read` and the source permission in the selected organization. The PostgreSQL suite passed 71 tests with 3,096 assertions and validated 1,031 responses against 213 operations. The route security check covered all 216 operations. [Report contract](../backend/resources/openapi/modules/reports.json) · [Historical report comparison](MORPHEUS_HISTORICAL_REPORTS.md)
 
 The scoped monitoring report reads recent agent and call states, sampled concurrency and permitted mapped campaign counters. Auto mode can use labeled local fixtures when there are no recent workspace observations. [Monitoring contract](../backend/resources/openapi/modules/monitoring.json) · [Report walkthrough](REPORT_WORKFLOWS.md)
@@ -20,7 +22,7 @@ Do Not Call and Blacklist accept audited removals of explicit entries reviewed b
 
 The contact center interface correction reuses the existing Laravel operations and schema. The admin dashboard reads organization overview, campaign publication, inbound history and outbound simulation totals. The agent training exercise has no provider write interface. See the [product audit](PHASE02_AUDIT.md) for route, response and browser evidence.
 
-The local Laravel router registers **285 operations across 189 paths** under `/api/v1`. The registry below counts unique path/method pairs. Laravel's implicit HEAD handling is excluded. [Published OpenAPI 3.1 specification](../backend/resources/openapi/v1.json)
+The local Laravel router registers **288 operations across 191 paths** under `/api/v1`. The registry below counts unique path/method pairs. Laravel's implicit HEAD handling is excluded. [Published OpenAPI 3.1 specification](../backend/resources/openapi/v1.json)
 
 | Contract source | API scope | Paths | Operations |
 |---|---|---:|---:|
@@ -35,12 +37,12 @@ The local Laravel router registers **285 operations across 189 paths** under `/a
 | [calls.json](../backend/resources/openapi/modules/calls.json) | Call observations and timelines | 3 | 3 |
 | [compliance.json](../backend/resources/openapi/modules/compliance.json) | Consent, suppression and blacklist intake, audited removals, eligibility and retention review | 9 | 11 |
 | [configuration-review.json](../backend/resources/openapi/modules/configuration-review.json) | Campaign and carrier registries, extension CSV import, desired versions and approval | 13 | 19 |
-| [configuration-catalog.json](../backend/resources/openapi/modules/configuration-catalog.json) | List, create, revise and archive typed organization configuration. Each kind requires its own domain permission. | 2 | 4 |
+| [configuration-catalog.json](../backend/resources/openapi/modules/configuration-catalog.json) | Typed organization configuration and read-only operational references | 3 | 5 |
 | [local-media.json](../backend/resources/openapi/modules/local-media.json) | Local audio clips and ordered soundboard assignments | 2 | 4 |
 | [lead-search.json](../backend/resources/openapi/modules/lead-search.json) | Private lead search and organization-wide synthetic hopper read | 2 | 3 |
 | [lead-filter-preview.json](../backend/resources/openapi/modules/lead-filter-preview.json) | Tenant-scoped count for local lead filter drafts | 1 | 1 |
 | [dialing.json](../backend/resources/openapi/modules/dialing.json) | Mode inventory and simulation results | 2 | 3 |
-| [identity.json](../backend/resources/openapi/modules/identity.json) | CSRF, sessions, user administration and audit | 8 | 10 |
+| [identity.json](../backend/resources/openapi/modules/identity.json) | CSRF, sessions, user administration, custom platform roles and audit | 9 | 12 |
 | [inbound.json](../backend/resources/openapi/modules/inbound.json) | Destination registry, number import, route target directory, queue observations and IVR graphs | 7 | 9 |
 | [leads.json](../backend/resources/openapi/modules/leads.json) | Lists, lead metadata, individual details, CSV import and provider comparison | 6 | 11 |
 | [monitoring.json](../backend/resources/openapi/modules/monitoring.json) | Realtime report, scoped snapshots and private channel authorization | 3 | 3 |

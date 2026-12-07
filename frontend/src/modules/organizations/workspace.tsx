@@ -33,6 +33,8 @@ const sections: { id: Section; label: string }[] = [
 function StructurePage() {
   const [tab, setTab] = useState<Section>('branches')
   const { orgId, organizations, session } = useWorkspace()
+  const canReadSettings = session?.permissions.includes('settings.read') === true
+  const selectedTab = tab === 'settings' && !canReadSettings ? 'branches' : tab
   const active = organizations.find((row) => row.id === orgId)
   if (!active)
     return (
@@ -41,15 +43,15 @@ function StructurePage() {
   return (
     <>
       <PageHeader title="Organization structure" description={active.name} />
-      <Tabs label="Organization structure" tabs={sections} value={tab} onChange={setTab} />
-      {tab === 'settings' ? (
+      <Tabs label="Organization structure" tabs={sections.filter(section => section.id !== 'settings' || canReadSettings)} value={selectedTab} onChange={setTab} />
+      {selectedTab === 'settings' ? (
         <OrganizationSettings
           key={active.id}
           id={active.id}
           canEdit={session?.permissions.includes('organizations.manage') === true && active.role !== 'viewer'}
         />
       ) : (
-        <Directory key={active.id + tab} tab={tab} parent={active.id} role={active.role} />
+        <Directory key={active.id + selectedTab} tab={selectedTab} parent={active.id} role={active.role} />
       )}
     </>
   )

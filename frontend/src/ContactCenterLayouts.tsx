@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { readDirectory } from './modules/organizations/directory'
 import { renderScript } from './modules/management/settings-model'
 import { useWorkspace } from './workspace-context'
+import { isCustomRole } from './workspace-types'
 import { Button, EmptyState, ErrorState, PageHeader, Skeleton, ThemeButton } from './ui'
 
 const Monitor = lazy(() => import('./modules/monitoring/Monitor'))
@@ -61,7 +62,7 @@ export function ConsoleFrame({
         <strong>{name}</strong>
         <ThemeButton/>
         {session?.permissions.includes('identity.users.read') && <Link to="/admin/dashboard">Administration</Link>}
-        {session?.role !== 'super_admin' && <Link to="/tools">Permitted modules</Link>}
+        {session && !isCustomRole(session.role) && session.role !== 'super_admin' && <Link to="/tools">Permitted modules</Link>}
         {session?.permissions.includes('agents.read') && name !== 'Agent Screen' && (
           <Link to="/agent">Agent Screen</Link>
         )}
@@ -138,7 +139,8 @@ export function ScriptPreview() {
 }
 function useRehearsalRecords(kind:string, permission:string) {
   const {orgId,session}=useWorkspace()
-  const url='/api/v1/organizations/'+orgId+'/configuration/'+kind
+  const register = kind === 'agent-scripts' ? 'configuration-references' : 'configuration'
+  const url='/api/v1/organizations/'+orgId+'/'+register+'/'+kind
   return useQuery({queryKey:['register',url,'all'], enabled:Boolean(orgId && session?.permissions.includes(permission)),
     queryFn:({signal})=>readDirectory<{id:number;name:string;fields:Record<string,string>}>(url,signal)})
 }

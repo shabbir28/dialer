@@ -19,16 +19,16 @@ type OptionField = {
 const groups: Record<string, OptionField[]> = sections
 const sources: Record<string, [string, string]> = {
   team: ['teams', 'organizations.read'],
-  'audio-library':['configuration/audio-library','recordings.read'],
-  'custom-fields':['configuration/custom-fields','leads.read'],
+  'audio-library':['configuration-references/audio-library','recordings.read'],
+  'custom-fields':['configuration-references/custom-fields','leads.read'],
   queue:['inbound/destinations','inbound.read'],
   ivr:['inbound/flows','inbound.read'],
   list: ['lead-lists', 'leads.read'],
   trunk: ['carrier-assets', 'carriers.read'],
-  'agent-scripts': ['configuration/agent-scripts', 'campaigns.read'],
+  'agent-scripts': ['configuration-references/agent-scripts', 'campaigns.read'],
   'caller-id-sources': ['configuration/caller-id-sources', 'carriers.read'],
   'transfer-destinations': ['configuration/transfer-destinations', 'routing.read'],
-  'time-conditions': ['configuration/time-conditions', 'routing.read'],
+  'time-conditions': ['configuration-references/time-conditions', 'routing.read'],
 }
 
 function ReferenceSelect({

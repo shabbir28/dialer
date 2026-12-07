@@ -22,6 +22,7 @@ const email = (prefix) => prefix + '-' + run + '@workspace.test'
 const ua = 'DialerBrowserTest/' + run
 const conferenceOnly = process.argv.includes('--conference')
 const reports = process.argv.includes('--reports')
+const platformAccess = process.argv.includes('--platform-access')
 const monitoring = process.argv.includes('--monitoring'),
   domains = conferenceOnly || process.argv.includes('--domains'),
   routes = process.argv.includes('--routes'),
@@ -31,7 +32,7 @@ function seed(stage) {
   const res = spawnSync(php, [fixture, stage], {
     cwd: backend,
     env,
-    input: JSON.stringify({ run, password, scoped: monitoring || domains || routes || dashboard || reports, domains, dashboard }),
+    input: JSON.stringify({ run, password, scoped: monitoring || domains || routes || dashboard || reports || platformAccess, domains, dashboard }),
     encoding: 'utf8',
     windowsHide: true,
   })
@@ -217,32 +218,89 @@ try {
   await dialog.getByText('Save the account and add it to the organization before assigning an extension.').waitFor()
   await sections.getByRole('button', { name: 'Access' }).click()
   await role.waitFor()
-  assert.deepEqual(await role.locator('option').allTextContents(), ['Admin', 'Super Admin'])
+  assert.deepEqual((await role.locator('option').allTextContents()).slice(0, 2), ['Admin', 'Super Admin'])
   await role.selectOption('admin')
   await sections.getByRole('button', { name: 'Profile' }).click()
   assert.equal(await dialog.getByLabel('Name', { exact: true }).inputValue(), 'Browser member')
   await dialog.getByRole('button', { name: 'Save user' }).click()
+  await dialog.waitFor({ state: 'hidden' })
   const row = page.getByRole('row').filter({ hasText: email('member') })
-  async function checkRole(home) {
-    const isolated = await browser.newContext({userAgent:ua})
-    try {
-      await isolated.route('**/*', route=>new URL(route.request().url()).origin===origin ? route.continue() : route.abort())
-      const member = await isolated.newPage()
-      await member.goto(origin+'/admin')
-      await member.getByLabel('Email address').fill(email('member'))
-      await member.getByLabel('Password',{exact:true}).fill(memberPassword)
-      await member.getByRole('button',{name:'Sign in',exact:true}).click()
-      await member.waitForURL(origin+home)
-      await member.getByRole('heading',{name:'An organization membership is required'}).waitFor()
-      assert.equal(await member.locator('.sidebar').count(),0)
-      await member.getByRole('link',{name:'Permitted modules'}).click()
-      await member.getByRole('heading',{name:'Permitted modules'}).waitFor()
-      assert.equal(await member.getByRole('link',{name:'Users',exact:true}).count(),0)
-      await member.getByRole('button',{name:'Sign out'}).click()
-      await member.getByRole('heading',{name:'Sign in',exact:true}).waitFor()
-    } finally {await isolated.close()}
+  async function signInAs(context, account, secret, path) {
+    await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort())
+    const signedIn = await context.newPage()
+    await signedIn.goto(origin + path)
+    await signedIn.getByLabel('Email address').fill(email(account))
+    await signedIn.getByLabel('Password', { exact: true }).fill(secret)
+    await signedIn.getByRole('button', { name: 'Sign in', exact: true }).click()
+    return signedIn
   }
-  if (routes) await checkRole('/agent')
+  if (routes) {
+    const memberContext = await browser.newContext({ userAgent: ua })
+    try {
+      const member = await signInAs(memberContext, 'member', memberPassword, '/admin')
+      await member.waitForURL(origin + '/admin/dashboard')
+      await member.getByRole('heading', { name: 'Dashboard', exact: true }).waitFor()
+      await member.goto(origin + '/admin/identity/users')
+      await member.getByRole('button', { name: 'Add user', exact: true }).waitFor()
+    } finally { await memberContext.close() }
+  }
+  if (platformAccess) {
+    const roleName = 'Softphone ' + run
+    await page.goto(origin + '/admin/roles')
+    await page.getByRole('button', { name: 'Add role', exact: true }).click()
+    await dialog.getByLabel('Role name').fill(roleName)
+    await dialog.getByRole('button', { name: 'Add role', exact: true }).click()
+    await page.getByRole('row').filter({ hasText: roleName }).waitFor()
+    await page.getByRole('link', { name: 'Manage assignments' }).click()
+    await page.getByRole('textbox', { name: 'Search name or email' }).fill(email('member'))
+    await row.getByRole('button', { name: 'Actions for Browser member' }).click()
+    await row.getByRole('button', { name: 'Edit', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Access', exact: true }).click()
+    await dialog.getByRole('option', { name: roleName, exact: true }).waitFor({ state: 'attached' })
+    await dialog.getByLabel('Organization role').selectOption('manager')
+    await dialog.getByRole('button', { name: 'Add to organization' }).click()
+    await dialog.getByRole('button', { name: 'Save workspace access' }).waitFor()
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+
+    const memberContext = await browser.newContext({ userAgent: ua })
+    const phoneContext = await browser.newContext({ userAgent: ua })
+    try {
+      const member = await signInAs(memberContext, 'member', memberPassword, '/admin/identity/users')
+      await member.getByRole('button', { name: 'Add user', exact: true }).click()
+      const editor = member.getByRole('dialog')
+      const phonePassword = randomBytes(24).toString('base64url')
+      await editor.getByLabel('Name', { exact: true }).fill('Softphone lab user')
+      await editor.getByLabel('Email', { exact: true }).fill(email('phone'))
+      await editor.getByLabel('Temporary password').fill(phonePassword)
+      await editor.getByRole('button', { name: 'Access', exact: true }).click()
+      const choices = editor.getByLabel('Platform role')
+      await choices.getByRole('option', { name: roleName }).waitFor({ state: 'attached' })
+      assert.ok(!(await choices.locator('option').allTextContents()).some(label => ['Admin', 'Super Admin'].includes(label)))
+      await choices.selectOption({ label: roleName })
+      await editor.getByLabel('Workspace').selectOption(String(organizationId))
+      await editor.getByRole('button', { name: 'Save user' }).click()
+      await member.getByRole('row').filter({ hasText: email('phone') }).getByText(roleName).waitFor()
+      assert.equal(await member.getByRole('button', { name: 'Actions for Softphone lab user' }).count(), 0)
+      await member.goto(origin + '/admin/disposition-codes')
+      await member.getByRole('heading', { name: 'Dispositions', exact: true }).waitFor()
+      await member.goto(origin + '/admin/global-settings')
+      await member.getByText('You do not have permission to open this page.').waitFor()
+      await member.goto(origin + '/admin/softphone')
+      await member.getByText('You do not have permission to open this page.').waitFor()
+
+      const phone = await signInAs(phoneContext, 'phone', phonePassword, '/admin/identity/users')
+      await phone.waitForURL(origin + '/tools/softphone')
+      await phone.getByRole('heading', { name: 'Softphone', exact: true }).waitFor()
+      assert.equal(await phone.getByRole('link', { name: 'Permitted modules' }).count(), 0)
+      await phone.goto(origin + '/admin/reports')
+      await phone.waitForURL(origin + '/tools/softphone')
+      await phone.getByRole('heading', { name: 'Softphone', exact: true }).waitFor()
+    } finally {
+      await memberContext.close()
+      await phoneContext.close()
+    }
+    console.log('Verified Add role, Admin custom-role assignment and Settings restrictions, and Softphone-only navigation.')
+  }
   await page.getByRole('textbox', { name: 'Search name or email' }).fill(email('member'))
   await row.waitFor()
   const memberActions=row.getByRole('button',{name:'Actions for Browser member',exact:true})

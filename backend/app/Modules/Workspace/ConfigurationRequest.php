@@ -10,6 +10,11 @@ use Illuminate\Validation\Rule;
 
 final class ConfigurationRequest extends ApiRequest
 {
+    private const SETTINGS_KINDS = [
+        'dial-patterns', 'audio-library', 'soundboards', 'time-conditions', 'agent-scripts',
+        'pause-codes', 'custom-fields', 'lead-filters', 'global-defaults',
+    ];
+
     private function definition(): array
     {
         $catalog = File::json(resource_path('configuration-catalog.json'));
@@ -19,9 +24,11 @@ final class ConfigurationRequest extends ApiRequest
     public function authorize(): bool
     {
         $domain = $this->definition()['domain'];
-        $permission = $domain.'.'.($this->isMethodSafe() ? 'read' : 'manage');
+        $operation = $this->isMethodSafe() ? 'read' : 'manage';
+        $permission = $domain.'.'.$operation;
         $user = $this->user();
-        return $user->hasPermission($permission) && (!$user->currentAccessToken() || $user->tokenCan($permission));
+        return $user->hasPermission($permission) && (!$user->currentAccessToken() || $user->tokenCan($permission))
+            && (!in_array($this->route('kind'), self::SETTINGS_KINDS, true) || $user->hasPermission('settings.'.$operation));
     }
 
     public function rules(): array

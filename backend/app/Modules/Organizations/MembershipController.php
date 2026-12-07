@@ -43,9 +43,11 @@ final class MembershipController
         ) use ($request): array {
             $data = $request->validated();
             $id = $data["user_id"];
-            if (!User::query()->whereKey($id)->where("active", true)->exists()) {
+            $target = User::query()->whereKey($id)->where("active", true)->first();
+            if (! $target) {
                 throw ValidationException::withMessages(["user_id" => ["Select an active user."]]);
             }
+            $this->authorizeTarget($request->user(), $target);
             unset($data["user_id"]);
             $this->checkTeam($scope, $data);
             $scope->members()->attach($id, $data);
@@ -60,6 +62,7 @@ final class MembershipController
             Organization $scope,
         ) use ($request, $member): array {
             $record = $this->rows($scope->id)->where("m.user_id", $member)->firstOrFail();
+            $this->authorizeTarget($request->user(), User::query()->findOrFail($member));
             $data = $request->validated();
             if ($data === []) {
                 throw ValidationException::withMessages(["role" => ["Supply a role or team assignment."]]);
@@ -78,8 +81,9 @@ final class MembershipController
     {
         $result = $this->access->change($request, $organization, "own", "membership.removed", function (
             Organization $scope,
-        ) use ($member): array {
+        ) use ($request, $member): array {
             $record = $this->rows($scope->id)->where("m.user_id", $member)->firstOrFail();
+            $this->authorizeTarget($request->user(), User::query()->findOrFail($member));
             $this->keepOwner($scope, $record);
             $scope->members()->detach($member);
             return ["id" => $member];
@@ -93,6 +97,11 @@ final class MembershipController
             ->join("users as u", "u.id", "=", "m.user_id")
             ->where("m.organization_id", $organization)
             ->select("u.id", "u.name", "m.role", "m.team_id");
+    }
+
+    private function authorizeTarget(User $actor, User $target): void
+    {
+        abort_if($target->isSuperAdmin() && ! $actor->isSuperAdmin(), 403);
     }
 
     private function keepOwner(Organization $scope, object $record): void

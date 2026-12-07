@@ -125,8 +125,8 @@ export default function Monitor() {
   const refresh=()=>{void query.refetch();void report.refetch()}
   return <div className="grid min-w-0 gap-3">
     <PageHeader title={view.label} description="Calls, agents and infrastructure observations for this workspace.">
-      <Link className="btn btn-secondary" to={(session?.role==='super_admin'?'/admin':'/tools')+'/reports'}>All reports</Link>
-      {view.id==='system'&&<Link className="btn btn-secondary" to={(session?.role==='super_admin'?'/admin':'/tools')+'/foundation'}>Application health</Link>}
+      <Link className="btn btn-secondary" to={(session?.permissions.includes('identity.users.read')?'/admin':'/tools')+'/reports'}>All reports</Link>
+      {view.id==='system'&&<Link className="btn btn-secondary" to={(session?.permissions.includes('identity.users.read')?'/admin':'/tools')+'/foundation'}>Application health</Link>}
       <Button onClick={refresh} disabled={refreshing}><RefreshCw size={14}/>Refresh snapshot</Button>
     </PageHeader>
     <Tabs label="Realtime reports" tabs={views} value={view.id} onChange={id=>{

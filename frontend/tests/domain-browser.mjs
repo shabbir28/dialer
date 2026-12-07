@@ -534,7 +534,7 @@ export async function verifyDomains({page,origin,organizationId,observer,confere
   await dialog.getByLabel(/^Name/).fill('Rehearsal desk')
   await dialog.getByLabel('Extension number').fill('110')
   await dialog.getByLabel('Assigned user').selectOption({label:'Browser reviewer'})
-  await dialog.getByRole('switch',{name:'Allow admin softphone rehearsal'}).check()
+  await dialog.getByRole('switch',{name:'Enable Softphone rehearsal'}).check()
   await capture('extension-editor')
   await submit('Save changes')
   await page.getByRole('button',{name:'Back to Extensions'}).click()

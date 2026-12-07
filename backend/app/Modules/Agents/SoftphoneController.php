@@ -12,7 +12,7 @@ final class SoftphoneController
 {
     public function __invoke(SoftphoneRequest $request, int $organization, SoftphoneExtension $extensions): JsonResponse
     {
-        DirectoryAccess::scope($request->user(), $organization);
+        DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
 
         return ApiResponse::success($request, [
             'mode' => 'simulation',

@@ -86,7 +86,7 @@ function Leads() {
     setForm('')
     setEditing(null)
   }
-  const definitionsUrl='/api/v1/organizations/'+orgId+'/configuration/custom-fields'
+  const definitionsUrl='/api/v1/organizations/'+orgId+'/configuration-references/custom-fields'
   const definitions=useQuery({queryKey:['register',definitionsUrl,'all'],enabled:!!list && (form==='lead'||form==='edit'),
     queryFn:({signal})=>readDirectory<{name:string;fields:Record<string,string|number>}>(definitionsUrl,signal)})
   const definitionsByKey=new Map((definitions.data??[]).map(d=>[String(d.fields.key),d]))

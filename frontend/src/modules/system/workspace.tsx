@@ -29,19 +29,21 @@ function System() {
   const { session, notify } = useWorkspace(),
     query = useQueryClient(),
     [edit, setEdit] = useState(false)
+  const canReadSettings = session?.permissions.includes('settings.read') === true
   const metrics = useQuery({
     queryKey: ['system', 'metrics'],
     queryFn: ({ signal }) => apiRequest<Metrics>('/api/v1/system/metrics', { signal }),
   })
   const settings = useQuery({
     queryKey: ['system', 'settings'],
+    enabled: canReadSettings,
     queryFn: ({ signal }) => apiRequest<Settings>('/api/v1/system/settings', { signal }),
   })
   const state = metrics.data?.data,
-    config = settings.data?.data
+    config = canReadSettings ? settings.data?.data : undefined
   return (
     <>
-      <PageHeader title="System administration" description="Private dependency checks and alert thresholds">
+      <PageHeader title="System administration" description={canReadSettings ? 'Private dependency checks and alert thresholds' : 'Private dependency checks and active alerts'}>
         <Button disabled={metrics.isFetching} onClick={() => void metrics.refetch()}>
           <RefreshCw size={16} />
           Check services
@@ -104,7 +106,7 @@ function System() {
       ) : (
         <Skeleton />
       )}
-      {settings.isError ? (
+      {canReadSettings && settings.isError ? (
         <ErrorState message={settings.error.message} retry={() => void settings.refetch()} />
       ) : (
         config && (

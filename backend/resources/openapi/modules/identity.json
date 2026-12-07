@@ -373,7 +373,8 @@
           "500": {
             "$ref": "#/components/responses/InternalError"
           }
-        }
+        },
+        "description": "Super Admin can list all platform accounts. Admin sees custom-role accounts in shared workspaces."
       },
       "post": {
         "operationId": "createIdentityUser",
@@ -435,6 +436,9 @@
           "403": {
             "$ref": "#/components/responses/WorkspaceError403"
           },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
           "419": {
             "$ref": "#/components/responses/WorkspaceError419"
           },
@@ -471,11 +475,12 @@
                     "writeOnly": true
                   },
                   "role": {
-                    "type": "string",
-                    "enum": [
-                      "admin",
-                      "super_admin"
-                    ]
+                    "$ref": "#/components/schemas/PlatformRoleCode"
+                  },
+                  "organization_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Required when assigning a custom Softphone role. The caller must be authorized to manage the workspace."
                   }
                 },
                 "required": [
@@ -488,7 +493,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Super Admin can assign built-in or custom roles. Admin can only create custom-role users. A custom-role user joins the selected workspace as a viewer."
       }
     },
     "/api/v1/identity/users/{user}": {
@@ -578,11 +584,7 @@
                     "maxLength": 100
                   },
                   "role": {
-                    "type": "string",
-                    "enum": [
-                      "admin",
-                      "super_admin"
-                    ]
+                    "$ref": "#/components/schemas/PlatformRoleCode"
                   }
                 },
                 "required": [],
@@ -844,6 +846,170 @@
           }
         }
       }
+    },
+    "/api/v1/identity/roles": {
+      "get": {
+        "operationId": "listCustomPlatformRoles",
+        "summary": "List custom Softphone roles",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List custom Softphone roles",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CustomPlatformRole"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "description": "Returns the assignable custom roles and the count of active accounts visible to the caller."
+      },
+      "post": {
+        "operationId": "createCustomPlatformRole",
+        "summary": "Create a custom Softphone role",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "description": "Decoded value of the first-party XSRF-TOKEN cookie.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Create a custom Softphone role",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CustomPlatformRole"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "description": "Super Admin can create a named role with fixed access to the simulated Softphone."
+      }
     }
   },
   "components": {
@@ -866,11 +1032,7 @@
             "maxLength": 254
           },
           "role": {
-            "type": "string",
-            "enum": [
-              "admin",
-              "super_admin"
-            ]
+            "$ref": "#/components/schemas/PlatformRoleCode"
           },
           "active": {
             "type": "boolean"
@@ -878,6 +1040,11 @@
           "restricted_access": {
             "type": "boolean",
             "description": "True for an existing account retaining its previous audit access."
+          },
+          "role_name": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Display name when the account has a custom Softphone role."
           }
         },
         "required": [
@@ -908,11 +1075,7 @@
             "maxLength": 254
           },
           "role": {
-            "type": "string",
-            "enum": [
-              "admin",
-              "super_admin"
-            ]
+            "$ref": "#/components/schemas/PlatformRoleCode"
           },
           "active": {
             "type": "boolean"
@@ -926,6 +1089,11 @@
             "items": {
               "type": "string"
             }
+          },
+          "role_name": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Display name when the account has a custom Softphone role."
           }
         },
         "required": [
@@ -1015,6 +1183,34 @@
           "resource_id",
           "request_id",
           "created_at"
+        ],
+        "additionalProperties": false
+      },
+      "PlatformRoleCode": {
+        "type": "string",
+        "pattern": "^(?:admin|super_admin|custom:[1-9][0-9]{0,17})$"
+      },
+      "CustomPlatformRole": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "pattern": "^custom:[1-9][0-9]{0,17}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "active_users": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "role",
+          "name",
+          "active_users"
         ],
         "additionalProperties": false
       }

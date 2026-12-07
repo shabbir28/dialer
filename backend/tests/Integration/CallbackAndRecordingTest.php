@@ -88,7 +88,7 @@ final class CallbackAndRecordingTest extends WorkspaceTestCase
         DB::table('organization_memberships')->insert(['organization_id'=>$org->id,'user_id'=>$outsider->id,'role'=>'viewer']);
         $outsider->platform_role='operator'; $outsider->save();
         $this->asMember($outsider);
-        $this->getJson($uri.'evaluations')->assertForbidden();
+        $this->getJson($uri.'evaluations')->assertOk()->assertJsonPath('meta.total',2);
         $this->postJson($uri.'grants')->assertForbidden();
     }
 }

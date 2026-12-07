@@ -13,12 +13,32 @@ final class UserPolicy
 
     public function create(User $actor): bool
     {
+        return $this->manage($actor) || $actor->hasPermission('identity.users.create_custom');
+    }
+
+    public function createWithRole(User $actor, string $role): bool
+    {
+        return $this->manage($actor) || ($actor->hasPermission('identity.users.create_custom') && str_starts_with($role, 'custom:'));
+    }
+
+    public function manage(User $actor): bool
+    {
         return $actor->hasPermission('identity.users.manage');
+    }
+
+    public function viewRoles(User $actor): bool
+    {
+        return $actor->hasPermission('identity.roles.read');
+    }
+
+    public function manageRoles(User $actor): bool
+    {
+        return $actor->hasPermission('identity.roles.manage');
     }
 
     public function update(User $actor, User $target): bool
     {
-        return $actor->hasPermission('identity.users.manage') && $target->active;
+        return $this->manage($actor) && $target->active;
     }
 
     public function deactivate(User $actor, User $target): bool

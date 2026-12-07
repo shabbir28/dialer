@@ -43,7 +43,7 @@ import Overview from './Overview'
 import { EmptyState, ErrorState, IconButton, Modal, Skeleton, ThemeButton } from './ui'
 import { WorkspaceProvider } from './WorkspaceProvider'
 import { useWorkspace } from './workspace-context'
-import { platformRoleLabels, type WorkspacePage } from './workspace-types'
+import { isCustomRole, platformRoleLabel, type SessionUser, type WorkspacePage } from './workspace-types'
 import { managementMenu, menuLabels } from './management-navigation'
 import { DestinationIcon, groupIcons } from './navigation-icons'
 import './design-system.css'
@@ -61,7 +61,7 @@ const PermittedModules = lazy(async () => {
     const available = [...foundationPages, ...modulePages].filter(
       (page) =>
         !['/', '/agent', '/supervisor', '/sign-in'].includes(page.path) &&
-        (!page.permission || session?.permissions.includes(page.permission)),
+        canOpenPage(page, session),
     )
     const selected = available.find((page) => page.path === path)
     return (
@@ -208,6 +208,11 @@ function sectionOf(page: WorkspacePage) {
   return managementMenu.find(group => group.links.some(([path]) => path === page.path))?.name
     ?? Object.keys(sections).find((group) => sections[group]?.includes(page.path)) ?? page.group
 }
+function canOpenPage(page: WorkspacePage, session: SessionUser | null) {
+  const settings = sectionOf(page) === 'Settings' && !['/disposition-codes', '/softphone'].includes(page.path)
+  return (!page.permission || session?.permissions.includes(page.permission)) &&
+    (!settings || session?.permissions.includes('settings.read'))
+}
 function directorySections(pages: WorkspacePage[]) {
   return pages.reduce<Record<string, string[]>>((groups, page) => {
     (groups[sectionOf(page)] ??= []).push(page.path)
@@ -240,7 +245,7 @@ function Shielded({ page }: { page: WorkspacePage }) {
         />
       )
     if (!session) return <Navigate to="/sign-in" replace state={{ next: page.path }} />
-    if (page.permission && !session.permissions.includes(page.permission))
+    if (!canOpenPage(page, session))
       return <ErrorState message="You do not have permission to open this page." />
     if (page.requiresOrg && directoryState === 'error')
       return (
@@ -322,8 +327,10 @@ function ProductLayout(props: Parameters<typeof AdminLayout>[0]) {
         </AuthLayout>
       )
     if (!session) return <Navigate to="/sign-in" replace state={{ next: path }} />
+    const management = session.permissions.includes('identity.users.read')
     const memberHome = session.permissions.includes('agents.read') ? '/agent' : '/tools'
-    const home = session.role === 'super_admin' ? '/admin/dashboard' : session.restricted_access ? '/supervisor' : memberHome
+    const home = management ? '/admin/dashboard' : session.restricted_access ? '/supervisor' : memberHome
+    if (isCustomRole(session.role) && path !== '/tools/softphone') return <Navigate replace to="/tools/softphone" />
     if (path === '/') return <Navigate replace to={home} />
     if (path === '/agent')
       return session.permissions.includes('agents.read') ? (
@@ -343,7 +350,7 @@ function ProductLayout(props: Parameters<typeof AdminLayout>[0]) {
           )}
         </Suspense>
       )
-    if (session.role !== 'super_admin')
+    if (!management)
       return (
         <Navigate
           replace
@@ -417,7 +424,7 @@ function AdminLayout({
     (p) =>
       (p.path !== '/sign-in' || !session) &&
       ((!p.authenticated && !p.permission && !p.requiresOrg) ||
-        (session && (!p.permission || session.permissions.includes(p.permission)))),
+        (session && canOpenPage(p, session))),
   )
   const visibleGroups = session ? managementMenu.filter(group => group.links.some(([path]) => nav.some(p => p.path === path))).map(g => g.name)
     : Object.keys(sections).filter(group => nav.some(p => sections[group]?.includes(p.path)))
@@ -518,7 +525,7 @@ function AdminLayout({
         </nav>
         {!isMobile && <button className="rail-account" aria-label="User profile" onClick={() => setOverlay('profile')}>
           <span className="account-initial">{session?.name.trim().slice(0, 1).toUpperCase() || <UserRound size={16}/>}</span>
-          <span><strong>{session?.name ?? 'Guest'}</strong><small>{session ? platformRoleLabels[session.role] : 'Preview access'}</small></span>
+          <span><strong>{session?.name ?? 'Guest'}</strong><small>{session ? platformRoleLabel(session) : 'Preview access'}</small></span>
           <ChevronsUpDown size={14}/>
         </button>}
       </>

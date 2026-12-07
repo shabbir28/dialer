@@ -361,7 +361,7 @@ export function ReportDirectory({ range, editRange, directoryHeader }: {
 }) {
   const { orgId, session } = useWorkspace()
   const navigate=useNavigate()
-  const prefix=session?.role==='super_admin'?'/admin':'/tools'
+  const prefix=session?.permissions.includes('identity.users.read')?'/admin':'/tools'
   const [params, setParams] = useSearchParams()
   const [category, setCategory] = useState('All'),
     [search, setSearch] = useState('')

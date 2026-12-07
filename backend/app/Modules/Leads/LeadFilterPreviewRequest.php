@@ -13,7 +13,7 @@ final class LeadFilterPreviewRequest extends ApiRequest
     public function authorize(): bool
     {
         $actor = $this->user();
-        return $actor->hasPermission('leads.read') && $actor->tokenCan('leads.read');
+        return $actor->hasPermission('settings.read') && $actor->hasPermission('leads.read') && $actor->tokenCan('leads.read');
     }
 
     public function rules(): array

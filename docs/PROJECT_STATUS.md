@@ -2,6 +2,12 @@
 
 **4 December 2026.** All 20 modules have a local implementation, a simulated workflow, or both. The local application runs on Laravel, React and PostgreSQL. Production release and formal ticket closure remain open. The [63-ticket register](../mdtasks/README.md) is authoritative for individual acceptance criteria, dependencies and review state.
 
+## Custom Softphone roles · 8 December 2026
+
+Super Admin can add custom Softphone roles on the Roles page. The Access tab offers saved roles when creating or editing a user. Admin can create custom-role users in a workspace where Admin can manage members. Admin can manage Dispositions in Settings and use operational modules within assigned workspaces. The backend prevents Admin from assigning either built-in role or changing Super Admin accounts. Custom-role accounts land on the simulated Softphone and can reach only their own workspace list and phone data.
+
+The isolated test database passed the role migration, and the existing loopback development database applied its two pending forward migrations for the call-control ledger and custom roles. Both database ledgers had zero pending migrations on repeat. The React production build and 29 tests passed. PHP Foundation passed 73 tests and the PostgreSQL suite passed 81 tests, validating 1,255 HTTP responses against OpenAPI. Route checks matched 288 operations across 191 paths. Chrome verified the role workflow and checked 64 authenticated routes. [Identity design](architecture/IDENTITY.md)
+
 ## Platform roles · 8 December 2026
 
 The Add user dialog and platform Roles view offer Admin and Super Admin. Admin uses the assigned organization's permissions. Super Admin retains platform user administration and organization provisioning. Existing audit accounts retain restricted access until explicitly reassigned. Existing database role values and organization memberships preserve the previous grants. The API and OpenAPI contracts expose the two assignable platform roles.

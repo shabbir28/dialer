@@ -25,6 +25,8 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
     });
     Route::post('organizations/{organization}/lead-filters/preview', \App\Modules\Leads\LeadFilterPreviewController::class)
         ->whereNumber('organization')->name('lead-filters.preview');
+    Route::get('organizations/{organization}/configuration-references/{kind}', \App\Modules\Workspace\ConfigurationReferences::class)
+        ->whereNumber('organization')->name('configuration.references');
     Route::post('organizations/{organization}/telephony/preview', \App\Modules\RoutingPolicy\TelephonyPreviewController::class)
         ->whereNumber('organization')->name('telephony.preview');
     Route::post('organizations/{organization}/carrier-assets/{record}/preview', \App\Modules\Carriers\TrunkPreviewController::class)

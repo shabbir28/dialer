@@ -19,6 +19,9 @@ final class RequireDomainPermission
             || ($domain === 'integrations' && $request->routeIs('integrations.preview'));
         $ability = $domain.'.'.($read ? 'read' : 'manage');
         $actor = $request->user();
+        if ($request->routeIs('organizations.index') && $actor?->isCustomRole()) {
+            $ability = 'softphone.read';
+        }
         abort_unless($actor?->hasPermission($ability)
             && (!$actor->currentAccessToken() || $actor->tokenCan($ability)), 403);
 

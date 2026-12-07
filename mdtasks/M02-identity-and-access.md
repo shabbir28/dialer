@@ -20,7 +20,7 @@ The role editor and PostgreSQL tests now cover direct and team assignments, perm
 
 The Users editor separates Profile, Access and Extension. Workspace access uses the existing organization membership policy. An organization owner can set the member's role and group. [Administration review](../docs/MORPHEUS_MODULES.md)
 
-Both Add user and Edit user offer Admin and Super Admin in the Access tab. The platform Roles screen lists both roles, with organization permissions available from its own view. The API accepts only these two platform roles for assignments. Existing audit accounts retain their previous access until a Super Admin explicitly changes their assignment. [Identity lifecycle and provisioning](../docs/architecture/IDENTITY.md)
+The Access tab offers built-in and custom roles according to the actor's permissions. Super Admin can add named Softphone roles to the persistent platform directory. Admin can create users with those custom roles in a workspace where Admin can manage members. Custom roles grant access to the simulated Softphone and the user's workspace list. Admin can manage Dispositions under Settings. Existing audit accounts retain their audit access until explicitly reassigned. [Identity lifecycle and provisioning](../docs/architecture/IDENTITY.md)
 
 ## Tickets
 
@@ -51,7 +51,7 @@ Both Add user and Edit user offer Admin and Super Admin in the Access tab. The p
 **Implementation scope:** Define granular permissions and resource-level authorization.
 **Acceptance criteria:** Cross-role and unauthorized access tests pass.
 
-**Evidence.** The real HTTP suite exercised admin, auditor and operator roles, role escalation denial, self-demotion and self-deactivation denial, account updates, pagination and unknown parameters. Chrome exercised role assignment and account deactivation through the administration screen.
+**Evidence.** The HTTP suite covers the built-in, legacy audit and custom Softphone roles, including denied privilege escalation, workspace boundaries, deactivation controls and scoped settings. Chrome verified the Roles editor, the Access dropdown, Admin role assignment and Softphone-only navigation. [Platform access tests](../backend/tests/Integration/PlatformAccessTest.php)
 
 **Definition of done:**
 - [ ] Implementation or design artifact reviewed.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity;
 
+use App\Modules\Organizations\DirectoryAccess;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,13 +18,27 @@ final class UserAdmin
         try {
             return DB::transaction(function () use ($request, $values): User {
                 $actor = User::query()->lockForUpdate()->findOrFail($request->user()->id);
-                Gate::forUser($actor)->authorize('create', User::class);
+                Gate::forUser($actor)->authorize('createWithRole', [User::class, $values['role']]);
+                $assignment = PlatformRole::assignment($values['role']);
+                $organization = null;
+                if ($assignment['platform_role_id'] !== null) {
+                    if (! isset($values['organization_id'])) {
+                        throw ValidationException::withMessages(['organization_id' => ['Choose a workspace for this Softphone user.']]);
+                    }
+                    $organization = DirectoryAccess::scope($actor, $values['organization_id'], 'manage', true);
+                } elseif (isset($values['organization_id'])) {
+                    throw ValidationException::withMessages(['organization_id' => ['Workspace selection applies to custom Softphone roles.']]);
+                }
                 $user = User::create(['name' => $values['name'], 'email' => $values['email'],
-                    'password' => $values['password'], 'platform_role' => User::ROLES[$values['role']]])->refresh();
+                    'password' => $values['password'], ...$assignment])->refresh();
                 AuditTrail::record($request, 'identity.user.created', 'platform', $user->id);
+                if ($organization !== null) {
+                    $organization->members()->attach($user->id, ['role' => 'viewer']);
+                    AuditTrail::record($request, 'membership.created', 'organization:'.$organization->id, $user->id);
+                }
 
                 return $user;
-            });
+            }, 3);
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['email' => ['Email is already in use.']]);
         }
@@ -44,11 +59,13 @@ final class UserAdmin
 
             $invalidate = $ability !== 'update';
             if ($ability === 'update') {
-                $role = isset($changes['role']) ? User::ROLES[$changes['role']] : $user->platform_role;
-                if ($role !== $user->platform_role) {
-                    abort_if($actor->is($user), 403);
-                    $user->platform_role = $role;
-                    $invalidate = true;
+                if (isset($changes['role'])) {
+                    $assignment = PlatformRole::assignment($changes['role']);
+                    if ($assignment['platform_role'] !== $user->platform_role || $assignment['platform_role_id'] !== $user->platform_role_id) {
+                        abort_if($actor->is($user), 403);
+                        $user->fill($assignment);
+                        $invalidate = true;
+                    }
                 }
                 $user->name = $changes['name'] ?? $user->name;
             } elseif ($ability === 'deactivate') {

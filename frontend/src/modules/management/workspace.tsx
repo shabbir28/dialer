@@ -1,8 +1,10 @@
-import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Phone, Search, Settings, ShieldCheck } from 'lucide-react'
-import { PageHeader, ErrorState, Skeleton } from '../../ui'
+import { Phone, Plus, Search, Settings, ShieldCheck } from 'lucide-react'
+import { Button, ErrorState, Field, Modal, PageHeader, Skeleton } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
+import { ApiError, apiRequest, initializeCsrf } from '../../workspace-api'
 import { DataTable } from '../../DataTable'
 import { readDirectory } from '../organizations/directory'
 import { catalogPages, CallDefaults } from './catalog'
@@ -11,16 +13,21 @@ import { OrganizationSettings } from '../organizations/settings'
 import { OrganizationRoles } from './OrganizationRoles'
 import { Softphone } from './Softphone'
 import { platformRoles, platformRoleLabels, type WorkspacePage } from '../../workspace-types'
+import { platformRolesPath, usePlatformRoles } from './platform-roles'
 
 function Roles() {
-  const {orgId,organizations}=useWorkspace()
+  const { orgId, organizations, session, notify } = useWorkspace()
+  const cache = useQueryClient()
+  const [adding, setAdding] = useState(false)
   const [params] = useSearchParams()
   const owner=organizations.some(item=>item.id===orgId&&item.role==='owner')
-  const organizationPermissions = owner && (params.get('scope') === 'organization' || params.has('group') || params.has('member'))
+  const canManage = session?.permissions.includes('identity.roles.manage') === true
+  const organizationPermissions = canManage && owner && (params.get('scope') === 'organization' || params.has('group') || params.has('member'))
+  const roles = usePlatformRoles(!organizationPermissions)
   const users = useQuery({
-    queryKey: ['platform-role-users'],
+    queryKey: ['identity', 'platform-role-users', session?.id],
     staleTime: 0,
-    enabled: !organizationPermissions,
+    enabled: canManage && !organizationPermissions,
     queryFn: ({ signal }) =>
       readDirectory<{ role: string; active: boolean }>('/api/v1/identity/users', signal),
   })
@@ -28,30 +35,63 @@ function Roles() {
   return (
     <div className="page-stack">
       <PageHeader title="Roles" description="View platform roles and manage user assignments.">
-        {owner && <Link className="btn btn-secondary" to="/admin/roles?scope=organization">Organization permissions</Link>}
-        <Link className="btn btn-primary" to="/admin/identity/users">
-          Manage assignments
-        </Link>
+        {canManage && owner && <Link className="btn btn-secondary" to="/admin/roles?scope=organization">Organization permissions</Link>}
+        <Link className="btn btn-secondary" to="/admin/identity/users">Manage assignments</Link>
+        {canManage && <Button variant="primary" onClick={() => setAdding(true)}><Plus />Add role</Button>}
       </PageHeader>
-      {users.isLoading ? (
+      {roles.isLoading || users.isLoading ? (
         <Skeleton />
-      ) : users.isError ? (
-        <ErrorState message={users.error.message} retry={() => void users.refetch()} />
+      ) : roles.isError || users.isError ? (
+        <ErrorState message="Could not load platform roles." retry={() => { void roles.refetch(); if (canManage) void users.refetch() }} />
       ) : (
         <DataTable
           title="Platform roles"
-          rows={platformRoles.map((role) => ({
+          rows={[...platformRoles.map((role) => ({
             role,
-            assigned: users.data?.filter((u) => u.active && u.role === role).length ?? 0,
-          }))}
+            name: platformRoleLabels[role],
+            active_users: canManage ? (users.data?.filter((u) => u.active && u.role === role).length ?? 0) : null,
+          })), ...(roles.data ?? [])]}
           rowId={(r) => r.role}
           columns={[
-            { id: 'role', label: 'Role', value: (r) => platformRoleLabels[r.role] },
-            { id: 'assigned', label: 'Active users', value: (r) => r.assigned },
+            { id: 'role', label: 'Role', value: (r) => r.name },
+            { id: 'assigned', label: 'Active users', value: (r) => r.active_users ?? '—' },
           ]}
         />
       )}
+      {adding && <AddRole onClose={() => setAdding(false)} onSaved={() => {
+        setAdding(false)
+        void cache.invalidateQueries({ queryKey: ['identity', 'platform-roles'] })
+        notify('Role added')
+      }} />}
     </div>
+  )
+}
+
+function AddRole({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const [name, setName] = useState('')
+  const save = useMutation({
+    mutationFn: async () => {
+      await initializeCsrf()
+      return apiRequest(platformRolesPath, { method: 'POST', body: JSON.stringify({ name: name.trim() }) })
+    },
+    onSuccess: onSaved,
+  })
+  const fieldError = save.error instanceof ApiError ? save.error.fields.name : undefined
+  const close = () => { if (!save.isPending) onClose() }
+  return (
+    <Modal title="Add role" onClose={close}>
+      <form className="form-stack" onSubmit={(event) => { event.preventDefault(); save.mutate() }}>
+        <Field label="Role name" error={fieldError}>
+          <input value={name} onChange={event => { setName(event.target.value); save.reset() }} required maxLength={80} aria-invalid={!!fieldError} />
+        </Field>
+        <p className="text-muted">Users with this role can use the simulated Softphone in their assigned workspace.</p>
+        {save.isError && !fieldError && <ErrorState message={save.error.message} />}
+        <div className="actions">
+          <Button type="submit" variant="primary" disabled={!name.trim() || save.isPending}>{save.isPending ? 'Adding…' : 'Add role'}</Button>
+          <Button disabled={save.isPending} onClick={close}>Cancel</Button>
+        </div>
+      </form>
+    </Modal>
   )
 }
 function GlobalSettings() {
@@ -88,7 +128,7 @@ export default [
     title: 'Roles',
     group: 'Access',
     icon: ShieldCheck,
-    permission: 'identity.users.read',
+    permission: 'identity.roles.read',
     Component: Roles,
   },
   {
@@ -96,7 +136,7 @@ export default [
     title: 'Softphone',
     group: 'Settings',
     icon: Phone,
-    permission: 'agents.read',
+    permission: 'softphone.read',
     requiresOrg: true,
     Component: Softphone,
   },

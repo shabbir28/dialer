@@ -87,7 +87,7 @@ final class IdentityHttpTest extends TestCase
         self::assertSame('admin', $identity['role']);
         self::assertFalse($identity['restricted_access']);
         $this->request($ordinary, 'GET', 'identity/audit', 403);
-        $this->request($ordinary, 'GET', 'identity/users', 403);
+        self::assertSame([], $this->request($ordinary, 'GET', 'identity/users', 200)['data']);
         $this->request($ordinary, 'PATCH', 'identity/users/'.$operator->id, 403, ['role'=>'super_admin']);
         $this->request($ordinary, 'POST', 'identity/users/'.$admin->id.'/revoke-sessions', 403);
 

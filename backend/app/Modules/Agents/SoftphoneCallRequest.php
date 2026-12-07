@@ -14,7 +14,7 @@ final class SoftphoneCallRequest extends ApiRequest
 
     public function authorize(): bool
     {
-        return $this->user()->hasPermission('agents.read');
+        return $this->user()->hasPermission('softphone.read');
     }
 
     public function rules(): array

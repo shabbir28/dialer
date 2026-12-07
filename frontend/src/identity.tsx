@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -7,10 +7,11 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowRight, UserRound, Eye, EyeOff, KeyRound, Plus, ShieldCheck } from 'lucide-react'
 import { ApiError, apiRequest, initializeCsrf } from './workspace-api'
 import { useWorkspace } from './workspace-context'
-import { platformRoles, platformRoleLabels, type SessionUser } from './workspace-types'
+import { isCustomRole, platformRoleLabel, platformRoles, platformRoleLabels, type SessionUser } from './workspace-types'
 import { DataTable } from './DataTable'
 import { UserExtension } from './modules/management/UserExtension'
 import { UserOrganizationAccess } from './modules/management/UserOrganizationAccess'
+import { usePlatformRoles } from './modules/management/platform-roles'
 import './modules/management/outbound.css'
 import { downloadInventory } from './modules/inventory-csv'
 import { readDirectory } from './modules/organizations/directory'
@@ -42,7 +43,8 @@ const newUser = z.object({
       (v) => new TextEncoder().encode(v).length <= 72 && !v.includes('\u0000'),
       'Use at most 72 bytes without null characters.',
     ),
-  role: z.enum(platformRoles).or(z.literal('')),
+  role: z.string().regex(/^(?:admin|super_admin|custom:[1-9][0-9]{0,17})?$/, 'Select an available platform role.'),
+  organization_id: z.number().int().positive().optional(),
 })
 type PlatformUser = Omit<SessionUser, 'permissions'> & { active: boolean }
 type Audit = {
@@ -178,7 +180,7 @@ export function AccessPage() {
             <div>
               <dt>Platform role</dt>
               <dd>
-                <Status>{platformRoleLabels[session.role]}</Status>
+                <Status>{platformRoleLabel(session)}</Status>
               </dd>
             </div>
           </dl>
@@ -216,12 +218,19 @@ function UserEditor({
   onClose: () => void
   onSaved: () => void
 }) {
+  const { session, orgId, organizations } = useWorkspace()
+  const canAssignBuiltIns = session?.permissions.includes('identity.users.manage') === true
+  const roles = usePlatformRoles()
+  const workspaces = organizations.filter(organization => organization.role === 'owner' || organization.role === 'manager')
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [tab,setTab]=useState('Profile')
   const schema = user
     ? newUser.extend({ email: z.string(), password: z.string() })
     : newUser.refine((values) => values.role !== '', { path: ['role'], message: 'Select a role.' })
+      .refine((values) => !isCustomRole(values.role) || values.organization_id !== undefined,
+        { path: ['organization_id'], message: 'Choose a workspace.' })
   const {
+    control,
     register,
     handleSubmit,
     formState: { errors, isDirty },
@@ -230,24 +239,33 @@ function UserEditor({
     resolver: zodResolver(schema),
     defaultValues: {
       name: user?.name ?? '',
-      role: user?.restricted_access ? '' : (user?.role ?? 'admin'),
+      role: user?.restricted_access ? '' : (user?.role ?? (canAssignBuiltIns ? 'admin' : '')),
+      organization_id: workspaces.find(workspace => workspace.id === orgId)?.id,
       email: user?.email ?? '',
       password: '',
     },
   })
+  const selectedRole = useWatch({ control, name: 'role' })
+  const assigningSoftphoneWorkspace = !user && isCustomRole(selectedRole)
   const save = useMutation({
-    mutationFn: async (values: Record<string, unknown>) => {
+    mutationFn: async ({ organization_id, ...values }: z.infer<typeof newUser>) => {
       await initializeCsrf()
       return apiRequest(user ? '/api/v1/identity/users/' + user.id : '/api/v1/identity/users', {
         method: user ? 'PATCH' : 'POST',
-        body: JSON.stringify(user ? { name: values.name, ...(values.role ? { role: values.role } : {}) } : values),
+        body: JSON.stringify(user
+          ? { name: values.name, ...(values.role ? { role: values.role } : {}) }
+          : { ...values, ...(isCustomRole(values.role) ? { organization_id } : {}) }),
       })
     },
     onSuccess: onSaved,
     onError: (error) => {
-      if (error instanceof ApiError)
-        for (const [key, val] of Object.entries(error.fields))
-          if (['name', 'role', 'email', 'password'].includes(key)) setError(key as 'name', { message: val })
+      if (error instanceof ApiError) {
+        for (const key of ['name', 'role', 'email', 'password', 'organization_id'] as const) {
+          if (error.fields[key]) setError(key, { message: error.fields[key] })
+        }
+        if (error.fields.role || error.fields.organization_id) setTab('Access')
+        else if (error.fields.name || error.fields.email || error.fields.password) setTab('Profile')
+      }
     },
   })
   function close() {
@@ -271,7 +289,7 @@ function UserEditor({
           </div>
         </>
       ) : (
-        <form className="form-stack" noValidate onSubmit={handleSubmit((v) => save.mutate(v),errors=>setTab(errors.role?'Access':'Profile'))}>
+        <form className="form-stack" noValidate onSubmit={handleSubmit((v) => save.mutate(v),errors=>setTab(errors.role || errors.organization_id ? 'Access' : 'Profile'))}>
           <Tabs label="User sections" tabs={['Profile', 'Access', 'Extension'].map(id => ({ id, label: id }))} value={tab} onChange={setTab} />
           <section hidden={tab !== 'Profile'} className="space-y-3">
             <Field label="Name" error={errors.name?.message}>
@@ -300,10 +318,25 @@ function UserEditor({
             <Field label="Platform role" error={errors.role?.message}>
               <select {...register('role')} aria-invalid={!!errors.role}>
                 {user?.restricted_access && <option value="">Keep existing restricted access</option>}
-                {platformRoles.map(role => <option key={role} value={role}>{platformRoleLabels[role]}</option>)}
+                {!canAssignBuiltIns && <option value="">Select a custom role</option>}
+                {canAssignBuiltIns && platformRoles.map(role => <option key={role} value={role}>{platformRoleLabels[role]}</option>)}
+                {user && isCustomRole(user.role) && !roles.data?.some(role => role.role === user.role) &&
+                  <option value={user.role}>{platformRoleLabel(user)}</option>}
+                {roles.data?.map(role => <option key={role.role} value={role.role}>{role.name}</option>)}
               </select>
             </Field>
-            {!user && <p>Save the profile before assigning organization access and a group.</p>}
+            {roles.isPending && <p role="status">Loading custom roles…</p>}
+            {roles.isError && <ErrorState message="Could not load custom roles." retry={() => void roles.refetch()} />}
+            {!canAssignBuiltIns && roles.isSuccess && !roles.data.length && <p>A Super Admin can add a Softphone role on the Roles page.</p>}
+            {assigningSoftphoneWorkspace && (
+              <Field label="Workspace" error={errors.organization_id?.message}>
+                <select {...register('organization_id', { setValueAs: value => value ? Number(value) : undefined })} aria-invalid={!!errors.organization_id}>
+                  <option value="">Choose a workspace</option>
+                  {workspaces.map(workspace => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
+                </select>
+              </Field>
+            )}
+            {!user && <p>{assigningSoftphoneWorkspace ? 'This user will have Softphone access in the selected workspace.' : 'Save the profile before assigning organization access and a group.'}</p>}
             {user?.active && tab === 'Access' && <UserOrganizationAccess userId={user.id} />}
           </section>
           {tab === 'Extension' && (user?.active ? (
@@ -328,11 +361,12 @@ export function UsersPage() {
   const { session, notify } = useWorkspace(),
     cache = useQueryClient()
   const canManage = !!session?.permissions.includes('identity.users.manage'),
+    canCreate = canManage || !!session?.permissions.includes('identity.users.create_custom'),
     canRevoke = !!session?.permissions.includes('identity.sessions.revoke')
   const query = useRecords<PlatformUser>('users', '/api/v1/identity/users')
   const exportUsers=useMutation({mutationFn:async()=>{
     const all=await readDirectory<PlatformUser>('/api/v1/identity/users',new AbortController().signal)
-    downloadInventory('users.csv',[['ID','Name','Email','Platform role','Active'],...all.map(u=>[u.id,u.name,u.email,platformRoleLabels[u.role],u.active])])
+    downloadInventory('users.csv',[['ID','Name','Email','Platform role','Active'],...all.map(u=>[u.id,u.name,u.email,platformRoleLabel(u),u.active])])
   },onError:()=>notify('Could not export the user directory.')})
   const rows = query.data?.pages.flatMap((p) => p.data) ?? []
   const [editor, setEditor] = useState<PlatformUser | 'create' | null>(null)
@@ -361,7 +395,7 @@ export function UsersPage() {
       >
         <Button onClick={()=>void query.refetch()} disabled={query.isFetching}>Refresh</Button>
         <Button disabled={exportUsers.isPending} onClick={()=>exportUsers.mutate()}>Export CSV</Button>
-        {canManage && (
+        {canCreate && (
           <Button variant="primary" onClick={() => setEditor('create')}>
             <Plus />
             Add user
@@ -373,10 +407,10 @@ export function UsersPage() {
           metrics={[
             { label: 'Platform accounts', value: query.data.pages[0]?.meta.total ?? rows.length },
             { label: 'Active in loaded records', value: rows.filter((row) => row.active).length },
-            {
+            ...(canManage ? [{
               label: 'Super admins in loaded records',
               value: rows.filter((row) => row.role === 'super_admin' && row.active).length,
-            },
+            }] : []),
           ]}
         />
       )}
@@ -394,8 +428,8 @@ export function UsersPage() {
           columns={[
             { id: 'name', label: 'Name', value: (r) => r.name },
             { id: 'email', label: 'Email', value: (r) => r.email },
-            { id: 'role', label: 'Role', value: (r) => platformRoleLabels[r.role],
-              render: (r) => <>{platformRoleLabels[r.role]} {r.restricted_access && <Status>Restricted access</Status>}</> },
+            { id: 'role', label: 'Role', value: platformRoleLabel,
+              render: (r) => <>{platformRoleLabel(r)} {r.restricted_access && <Status>Restricted access</Status>}</> },
             {
               id: 'active',
               label: 'Status',

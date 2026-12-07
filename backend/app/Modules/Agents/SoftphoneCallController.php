@@ -14,7 +14,7 @@ final class SoftphoneCallController
 {
     public function index(SoftphoneCallRequest $request, int $organization): JsonResponse
     {
-        DirectoryAccess::scope($request->user(), $organization);
+        DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
         $page = SoftphoneCall::where('organization_id', $organization)->where('user_id', $request->user()->getKey())
             ->orderByDesc('id')->paginate($request->integer('per_page', 25));
 
@@ -23,7 +23,7 @@ final class SoftphoneCallController
 
     public function store(SoftphoneCallRequest $request, int $organization, SoftphoneExtension $extensions): JsonResponse
     {
-        DirectoryAccess::scope($request->user(), $organization);
+        DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
         $input = $request->validated();
         $input['started_at'] = CarbonImmutable::parse($input['started_at'])->utc();
         // The client reference makes a retried save return the first record.
