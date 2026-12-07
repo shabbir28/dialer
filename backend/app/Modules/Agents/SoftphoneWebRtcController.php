@@ -9,18 +9,17 @@ use App\Modules\Organizations\DirectoryAccess;
 use Illuminate\Http\JsonResponse;
 
 /**
- * Hands the browser phone its connection details. Only the member whose softphone extension is the configured
- * browser extension receives the secret, and only while live calling through the call server is switched on.
+ * Hands the browser phone its connection details. Every member with an enabled softphone extension gets
+ * a browser-phone endpoint of their own, created on first use, and only while live calling through the call server is on.
  */
 final class SoftphoneWebRtcController
 {
-    public function __invoke(SoftphoneRequest $request, int $organization, SoftphoneExtension $extensions): JsonResponse
+    public function __invoke(SoftphoneRequest $request, int $organization, SoftphoneExtension $extensions, WebRtcEndpoints $endpoints): JsonResponse
     {
         DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
         $assigned = $extensions->resolve($organization, (int) $request->user()->getKey());
-        $secret = (string) config('dialer.softphone.secret');
-        $available = config('dialer.call_provider') === 'asterisk' && $secret !== ''
-            && $assigned !== null && (string) $assigned['number'] === (string) config('dialer.softphone.extension');
+        $number = $assigned === null ? '' : (string) $assigned['number'];
+        $available = config('dialer.call_provider') === 'asterisk' && $endpoints->supports($number) && $endpoints->ensure($number);
         $url = (string) config('dialer.softphone.websocket_url');
         if ($url === '') {
             $url = ($request->isSecure() ? 'wss://' : 'ws://').$request->getHttpHost().'/ws';
@@ -31,7 +30,7 @@ final class SoftphoneWebRtcController
             'server' => $available ? $url : null,
             'extension' => $available ? (string) $assigned['number'] : null,
             'username' => $available ? (string) $assigned['number'] : null,
-            'password' => $available ? $secret : null,
+            'password' => $available ? $endpoints->secret($number) : null,
         ])->header('Cache-Control', 'no-store');
     }
 }

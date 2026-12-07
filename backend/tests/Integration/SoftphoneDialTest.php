@@ -102,20 +102,28 @@ final class SoftphoneDialTest extends TestCase
         $this->dial('+15550100000')->assertStatus(409)->assertDontSee('secret detail');
     }
 
-    public function test_the_browser_phone_secret_goes_only_to_the_assigned_member_while_live_calling_is_on(): void
+    public function test_every_assigned_member_gets_their_own_browser_endpoint_while_live_calling_is_on(): void
     {
         $url = '/api/v1/organizations/'.$this->org->id.'/softphone/webrtc';
-        config(['dialer.softphone.secret' => 'synthetic-webrtc-secret', 'dialer.call_provider' => 'mock']);
+        $file = tempnam(sys_get_temp_dir(), 'ep');
+        config(['dialer.softphone.secret' => 'synthetic-webrtc-secret', 'dialer.softphone.endpoints_file' => $file, 'dialer.call_provider' => 'mock']);
         $this->getJson($url)->assertOk()->assertJsonPath('data.available', false)->assertJsonPath('data.password', null);
 
         $this->assignExtension();
         $this->getJson($url)->assertOk()->assertJsonPath('data.available', false)->assertJsonPath('data.password', null);
+        self::assertSame('', (string) file_get_contents($file));
 
         config(['dialer.call_provider' => 'asterisk']);
+        $expected = substr(hash_hmac('sha256', 'softphone:1001', 'synthetic-webrtc-secret'), 0, 32);
         $this->getJson($url)->assertOk()->assertJsonPath('data.available', true)->assertJsonPath('data.username', '1001')
-            ->assertJsonPath('data.password', 'synthetic-webrtc-secret')->assertHeader('Cache-Control', 'no-store, private');
+            ->assertJsonPath('data.password', $expected)->assertHeader('Cache-Control', 'no-store, private');
+        $this->getJson($url)->assertOk();
+        $written = (string) file_get_contents($file);
+        self::assertSame(3, substr_count($written, '[1001]'), 'the endpoint is written once, not on every request');
+        self::assertStringContainsString('password='.$expected, $written);
 
-        config(['dialer.softphone.extension' => '2002']);
+        config(['dialer.softphone.reserved' => ['1001']]);
         $this->getJson($url)->assertOk()->assertJsonPath('data.available', false)->assertJsonPath('data.password', null);
+        unlink($file);
     }
 }

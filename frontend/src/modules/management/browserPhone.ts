@@ -82,9 +82,17 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
       if (next === RegistererState.Registered) { setState((current) => (current === 'in-call' ? current : 'ready')); setProblem('') }
       if (next === RegistererState.Unregistered) setState((current) => (current === 'in-call' ? current : 'connecting'))
     })
-    agent.start()
-      .then(() => registerer.register())
-      .catch(() => { if (!stopped) { setState('failed'); setProblem('The browser phone could not reach the call server.') } })
+    // A brand-new extension needs a moment before the call server knows it, so registering is retried for a short while.
+    const connect = async () => {
+      await agent.start()
+      for (let attempt = 1; !stopped; attempt++) {
+        try { await registerer.register(); return } catch {
+          if (attempt >= 8) throw new Error('register')
+          await new Promise((resolve) => window.setTimeout(resolve, 3000))
+        }
+      }
+    }
+    connect().catch(() => { if (!stopped) { setState('failed'); setProblem('The browser phone could not reach the call server.') } })
 
     return () => {
       stopped = true

@@ -17,8 +17,9 @@ return [
     ],
     // Browser phone (WebRTC). The secret is only ever read from the environment and handed to the one member assigned this extension.
     'softphone' => [
-        'extension' => env('ASTERISK_SOFTPHONE_EXTENSION', '1001'),
         'secret' => env('ASTERISK_SOFTPHONE_SECRET', ''),
+        'endpoints_file' => env('ASTERISK_SOFTPHONE_ENDPOINTS_FILE', ''),
+        'reserved' => array_values(array_filter(array_map('trim', explode(',', (string) env('ASTERISK_SOFTPHONE_RESERVED', '1002'))))),
         'websocket_url' => env('ASTERISK_WEBSOCKET_URL', ''),
     ],
 ];
