@@ -345,6 +345,10 @@ try {
       if(title==='Inbound SLA'){
         await page.getByRole('button',{name:'Date range',exact:true}).click()
         const period=page.getByRole('dialog',{name:'Report period',exact:true})
+        await period.getByLabel('Reporting timezone').fill('Invalid/Zone')
+        await period.getByRole('button',{name:'Apply',exact:true}).click()
+        await period.getByText('Enter a valid time zone such as UTC or Asia/Karachi.',{exact:true}).waitFor({timeout:3000})
+        await period.getByLabel('Reporting timezone').fill('UTC')
         await period.getByLabel('Start date').fill('2026-12-01')
         await period.getByLabel('End date').fill('2026-12-01')
         await period.getByRole('button',{name:'Apply',exact:true}).click()

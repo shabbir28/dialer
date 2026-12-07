@@ -1,1 +1,34 @@
+# Custom Dialer
 
+React and TypeScript provide the administrator, operator and supervisor consoles. Laravel enforces session and API-key permissions and stores organization data in PostgreSQL. OpenAPI describes the HTTP endpoints. Reverb delivers private monitoring updates from the synthetic telephony provider. [System architecture](docs/architecture/SYSTEM_ARCHITECTURE.md) · [Module index](mdtasks/README.md)
+
+## Run locally on Windows
+
+Use the existing PHP 8.4 or 8.5, Composer and Node 24 installations. Configure the development database in the ignored backend environment file. Set up the separate PostgreSQL test profile before running integration or browser tests. Check the migration ledger guide before migrating a database that predates the December 5 migration filename change. [Local setup](docs/ENVIRONMENT.md) · [Migration guide](docs/MIGRATION_NAMES.md)
+
+Start each service in a separate PowerShell terminal. Run Laravel and Reverb from `backend` and Vite from `frontend`.
+
+```powershell
+php artisan serve --host=127.0.0.1 --port=8000
+php artisan reverb:start --host=127.0.0.1 --port=18085 --no-interaction
+npm.cmd run dev
+```
+
+Open [Sign in](http://127.0.0.1:5173/sign-in), the [offline lab](http://127.0.0.1:5173/lab) or the [API Reference](http://127.0.0.1:5173/api-reference). Local development uses synthetic telephony. The Redis readiness check requires an approved Redis-compatible service. [Current status and release gates](docs/PROJECT_STATUS.md)
+
+For the current private Ubuntu staging workflow, see the [Nginx, PHP-FPM and SSH deployment guide](docs/UBUNTU_DEPLOYMENT.md).
+
+## Verify the application
+
+Run these commands from the repository root with the existing lockfile dependencies and test profile available.
+
+```powershell
+npm.cmd --prefix frontend test
+npm.cmd --prefix frontend run build
+npm.cmd --prefix tests test
+node tests/verify-route-security.mjs
+node frontend/tests/identity-browser.mjs --domains --routes --dashboard
+node frontend/tests/identity-browser.mjs --reports --monitoring
+```
+
+From `backend`, `php vendor/bin/phpunit` runs the foundation suite. Run `php vendor/bin/phpunit tests/Integration` for the isolated PostgreSQL suite. The [API verification guide](docs/API_IMPLEMENTATION_STATUS.md) shows how to enable OpenAPI response validation during the integration run.

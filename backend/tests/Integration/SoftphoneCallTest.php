@@ -8,6 +8,23 @@ use Illuminate\Support\Str;
 
 final class SoftphoneCallTest extends WorkspaceTestCase
 {
+    public function test_timestamp_offsets_and_fractional_seconds_are_normalized(): void
+    {
+        [$member, $organization] = $this->member();
+        $this->asMember($member);
+        $url = '/api/v1/organizations/'.$organization->id.'/softphone/calls';
+        $call = [
+            'client_ref' => (string) Str::uuid(), 'direction' => 'outbound', 'number' => '1001', 'outcome' => 'completed',
+            'duration_seconds' => 42, 'started_at' => '2026-12-05T14:30:00.125+05:00',
+            'disposition' => null, 'notes' => null, 'transferred_to' => null,
+        ];
+
+        $this->postJson($url, $call)->assertCreated()->assertJsonPath('data.started_at', '2026-12-05T09:30:00Z');
+        $this->getJson($url)->assertOk()->assertJsonPath('data.0.started_at', '2026-12-05T09:30:00Z');
+        $this->postJson($url, [...$call, 'duration_seconds' => '42'])->assertUnprocessable();
+        $this->postJson($url, [...$call, 'started_at' => '2026-02-30T09:30:00Z'])->assertUnprocessable();
+    }
+
     public function test_members_save_and_read_only_their_own_rehearsal_calls(): void
     {
         [$admin, $org] = $this->member();

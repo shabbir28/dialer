@@ -54,6 +54,7 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
     headers.set('X-XSRF-TOKEN', token)
   }
   const timeout = AbortSignal.timeout(15000)
+  const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout
   const response = await fetch(path, {
     ...options,
     method,
@@ -62,11 +63,18 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
     mode: 'same-origin',
     credentials: 'same-origin',
     redirect: 'error',
-    signal: options.signal ? AbortSignal.any([options.signal, timeout]) : timeout,
+    signal,
   })
   const id = response.headers.get('X-Request-ID')
-  const contentType = response.headers.get('Content-Type') ?? ''
-  const body = contentType.includes('application/json') ? await response.json() : null
+  let body = null
+  if (response.headers.get('Content-Type')?.toLowerCase().includes('application/json')) {
+    try {
+      const json = await response.json()
+      if (json && typeof json === 'object' && !Array.isArray(json)) body = json
+    } catch (error) {
+      if (signal.aborted) throw error
+    }
+  }
   if (!response.ok) {
     if (response.status === 401 && typeof window !== 'undefined')
       window.dispatchEvent(new Event('workspace:unauthenticated'))

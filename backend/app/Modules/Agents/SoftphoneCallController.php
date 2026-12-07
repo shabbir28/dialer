@@ -6,6 +6,7 @@ namespace App\Modules\Agents;
 
 use App\Modules\Foundation\Http\ApiResponse;
 use App\Modules\Organizations\DirectoryAccess;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 
 /** A member's own softphone rehearsal history. Nothing here contacts a telephony provider. */
@@ -24,6 +25,7 @@ final class SoftphoneCallController
     {
         DirectoryAccess::scope($request->user(), $organization);
         $input = $request->validated();
+        $input['started_at'] = CarbonImmutable::parse($input['started_at'])->utc();
         // The client reference makes a retried save return the first record.
         $call = SoftphoneCall::firstOrCreate(
             ['organization_id' => $organization, 'user_id' => $request->user()->getKey(), 'client_ref' => $input['client_ref']],

@@ -112,3 +112,27 @@ test('authenticated API client restricts destinations, correlates responses and 
   await apiRequest('/api/v1/auth/logout', { method: 'POST', body: '{}' })
   assert.equal(req.mock.callCount(), 2)
 })
+
+test('workspace API handles invalid JSON responses and preserves HTTP error status', async (t) => {
+  const previousLocation = Object.getOwnPropertyDescriptor(globalThis, 'location')
+  Object.defineProperty(globalThis, 'location', { value: { hostname: '127.0.0.1' }, configurable: true })
+  t.after(() => {
+    if (previousLocation) Object.defineProperty(globalThis, 'location', previousLocation)
+    else delete globalThis.location
+  })
+  const responses = [
+    [200, '{broken response'],
+    [200, '"plain text"'],
+    [503, '{broken response'],
+  ]
+  const id = randomUUID()
+  const fetch = t.mock.method(globalThis, 'fetch', async () => {
+    const [status, body] = responses.shift()
+    return new Response(body, { status, headers: { 'Content-Type': 'application/json', 'X-Request-ID': id } })
+  })
+  for (const status of [0, 0, 503]) {
+    await assert.rejects(apiRequest('/api/v1/auth/me'), error =>
+      error instanceof ApiError && error.status === status && error.requestId === id && !error.message.includes('broken response'))
+  }
+  assert.equal(fetch.mock.callCount(), 3)
+})

@@ -35970,7 +35970,9 @@
           },
           "started_at": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,6})?(?:Z|[+-](?:[01]\\d|2[0-3]):[0-5]\\d)$",
+            "description": "RFC 3339 timestamp with an explicit zone. History stores UTC timestamps at whole-second precision and discards fractional seconds."
           },
           "disposition": {
             "anyOf": [
@@ -36099,6 +36101,23 @@
                 "pattern": "^(\\+?[0-9*#]{1,24}|ext_[A-Za-z0-9_]{1,32})$"
               }
             ]
+          }
+        },
+        "if": {
+          "properties": {
+            "outcome": {
+              "const": "completed"
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "duration_seconds": {
+              "const": 0
+            },
+            "transferred_to": {
+              "type": "null"
+            }
           }
         },
         "required": [

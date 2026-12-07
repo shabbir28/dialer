@@ -2,6 +2,8 @@
 
 The member-scoped softphone endpoint resolves an active, permitted extension for local rehearsal. PostgreSQL tests exercise organization isolation and disabling assignment access. Native SIP registration remains open. [Administrative workflow evidence](../docs/MORPHEUS_MODULES.md)
 
+The local rehearsal history preserves the instant supplied with a timestamp offset and returns it in UTC. Tests verify conversion, whole-second precision and rejection of invalid dates and string durations. [Integration tests](../backend/tests/Integration/SoftphoneCallTest.php)
+
 **Goal:** Represent authorized agent identities and observed session state.
 **Module dependencies:** 03,04
 **Status:** REVIEW
