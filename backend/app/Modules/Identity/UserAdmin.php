@@ -25,23 +25,30 @@ final class UserAdmin
                 $assignment = PlatformRole::assignment($values['role']);
                 $organization = null;
                 $extension = $values['extension_id'] ?? null;
-                if ($assignment['platform_role_id'] !== null || $extension !== null) {
+                $team = $values['team_id'] ?? null;
+                if ($team !== null && $values['role'] !== 'agent') {
+                    throw ValidationException::withMessages(['team_id' => ['Choose the Agent role to set a user group during creation.']]);
+                }
+                if ($values['role'] === 'agent' || $assignment['platform_role_id'] !== null || $extension !== null) {
                     if (! isset($values['organization_id'])) {
                         throw ValidationException::withMessages(['organization_id' => ['Choose a workspace for this user.']]);
                     }
                     $organization = DirectoryAccess::scope($actor, $values['organization_id'], 'manage', true);
+                    if ($team !== null && !$organization->teams()->whereKey($team)->exists()) {
+                        throw ValidationException::withMessages(['team_id' => ['Choose a user group in this workspace.']]);
+                    }
                     if ($extension !== null) {
                         abort_unless($actor->hasPermission('carriers.manage', $organization->id), 403);
                         abort_unless($actor->hasPermission('organizations.read', $organization->id), 403);
                     }
                 } elseif (isset($values['organization_id'])) {
-                    throw ValidationException::withMessages(['organization_id' => ['Choose a custom Softphone role or an extension to set a workspace.']]);
+                    throw ValidationException::withMessages(['organization_id' => ['Choose Agent, a custom Softphone role or an extension to set a workspace.']]);
                 }
                 $user = User::create(['name' => $values['name'], 'email' => $values['email'],
                     'password' => $values['password'], ...$assignment])->refresh();
                 AuditTrail::record($request, 'identity.user.created', 'platform', $user->id);
                 if ($organization !== null) {
-                    $organization->members()->attach($user->id, ['role' => 'viewer']);
+                    $organization->members()->attach($user->id, ['role' => 'viewer', 'team_id' => $team]);
                     AuditTrail::record($request, 'membership.created', 'organization:'.$organization->id, $user->id);
                     if ($extension !== null) {
                         $this->extensions->assignAvailableExtension($organization->id, $extension, $user);

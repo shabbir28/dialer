@@ -16,6 +16,7 @@ final class SoftphoneWebRtcController
 {
     public function __invoke(SoftphoneRequest $request, int $organization, SoftphoneExtension $extensions, WebRtcEndpoints $endpoints): JsonResponse
     {
+        abort_if($request->user()->isAgent(), 403);
         DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
         $assigned = $extensions->resolve($organization, (int) $request->user()->getKey());
         $number = $assigned === null ? '' : (string) $assigned['number'];

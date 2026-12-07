@@ -10,7 +10,9 @@ final class SoftphoneDialRequest extends ApiRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->hasPermission('agents.read');
+        $actor = $this->user();
+
+        return !$actor->isAgent() && $actor->hasPermission('agents.read');
     }
 
     public function rules(): array

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { UserRound, Eye, EyeOff, KeyRound, Plus, ShieldCheck } from 'lucide-react'
 import { ApiError, apiRequest, initializeCsrf } from './workspace-api'
@@ -43,10 +43,15 @@ const newUser = z.object({
       (v) => new TextEncoder().encode(v).length <= 72 && !v.includes('\u0000'),
       'Use at most 72 bytes without null characters.',
     ),
-  role: z.string().regex(/^(?:admin|super_admin|custom:[1-9][0-9]{0,17})?$/, 'Select an available platform role.'),
+  role: z.string().regex(/^(?:admin|super_admin|agent|custom:[1-9][0-9]{0,17})?$/, 'Select an available platform role.'),
   organization_id: z.number().int().positive().optional(),
   extension_id: z.number().int().positive().optional(),
+  team_id: z.number().int().positive().optional(),
 })
+
+function needsWorkspace(role: string) {
+  return role === 'agent' || isCustomRole(role)
+}
 type PlatformUser = Omit<SessionUser, 'permissions'> & { active: boolean }
 type Audit = {
   id: number
@@ -236,7 +241,7 @@ function UserEditor({
   const schema = user
     ? newUser.extend({ email: z.string(), password: z.string() })
     : newUser.refine((values) => values.role !== '', { path: ['role'], message: 'Select a role.' })
-      .refine((values) => (!isCustomRole(values.role) && values.extension_id === undefined) || values.organization_id !== undefined,
+      .refine((values) => (!needsWorkspace(values.role) && values.extension_id === undefined) || values.organization_id !== undefined,
         { path: ['organization_id'], message: 'Choose a workspace.' })
   const {
     control,
@@ -259,13 +264,21 @@ function UserEditor({
   const selectedRole = useWatch({ control, name: 'role' })
   const workspaceId = useWatch({ control, name: 'organization_id' })
   const extensionId = useWatch({ control, name: 'extension_id' })
-  const assigningSoftphoneWorkspace = !user && isCustomRole(selectedRole)
+  const teamId = useWatch({ control, name: 'team_id' })
+  const assigningWorkspace = !user && needsWorkspace(selectedRole)
+  const choosingGroup = !user && selectedRole === 'agent' && tab === 'Access' && !!workspaceId
+  const teamsUrl = `/api/v1/organizations/${workspaceId}/teams`
+  const teams = useQuery({
+    queryKey: ['directory', teamsUrl], enabled: choosingGroup,
+    queryFn: ({ signal }) => readDirectory<{ id: number; name: string }>(teamsUrl, signal),
+  })
   const workspacePicker = (
     <Field label="Workspace" error={errors.organization_id?.message}>
       <select value={workspaceId ?? ''} aria-invalid={!!errors.organization_id} onChange={event => {
         setValue('organization_id', event.target.value ? Number(event.target.value) : undefined, { shouldDirty: true })
         setValue('extension_id', undefined, { shouldDirty: true })
-        clearErrors(['organization_id', 'extension_id'])
+        setValue('team_id', undefined, { shouldDirty: true })
+        clearErrors(['organization_id', 'extension_id', 'team_id'])
       }}>
         <option value="">Choose a workspace</option>
         {workspaces.map(workspace => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
@@ -273,13 +286,17 @@ function UserEditor({
     </Field>
   )
   const save = useMutation({
-    mutationFn: async ({ organization_id, ...values }: z.infer<typeof newUser>) => {
+    mutationFn: async ({ organization_id, team_id, ...values }: z.infer<typeof newUser>) => {
       await initializeCsrf()
       return apiRequest(user ? '/api/v1/identity/users/' + user.id : '/api/v1/identity/users', {
         method: user ? 'PATCH' : 'POST',
         body: JSON.stringify(user
           ? { name: values.name, ...(values.role ? { role: values.role } : {}) }
-          : { ...values, ...(isCustomRole(values.role) || values.extension_id ? { organization_id } : {}) }),
+          : {
+              ...values,
+              ...(needsWorkspace(values.role) || values.extension_id ? { organization_id } : {}),
+              ...(values.role === 'agent' && team_id ? { team_id } : {}),
+            }),
       })
     },
     onSuccess: (_, { organization_id, extension_id }) => {
@@ -291,7 +308,7 @@ function UserEditor({
     },
     onError: (error) => {
       if (error instanceof ApiError) {
-        for (const key of ['name', 'role', 'email', 'password', 'organization_id', 'extension_id'] as const) {
+        for (const key of ['name', 'role', 'email', 'password', 'organization_id', 'extension_id', 'team_id'] as const) {
           if (error.fields[key]) setError(key, { message: error.fields[key] })
         }
         if (error.fields.extension_id) {
@@ -299,8 +316,8 @@ function UserEditor({
           void cache.invalidateQueries({ queryKey: ['register', extensionProfilesUrl(workspaceId)] })
           void cache.invalidateQueries({ queryKey: ['registry', `/api/v1/organizations/${workspaceId}/carrier-assets`] })
         }
-        else if (error.fields.organization_id) setTab(assigningSoftphoneWorkspace ? 'Access' : 'Extension')
-        else if (error.fields.role) setTab('Access')
+        else if (error.fields.organization_id) setTab(assigningWorkspace ? 'Access' : 'Extension')
+        else if (error.fields.role || error.fields.team_id) setTab('Access')
         else if (error.fields.name || error.fields.email || error.fields.password) setTab('Profile')
       }
     },
@@ -328,8 +345,8 @@ function UserEditor({
       ) : (
         <form className="form-stack" noValidate onSubmit={handleSubmit((v) => save.mutate(v), (invalid) => {
           if (invalid.extension_id) setTab('Extension')
-          else if (invalid.organization_id) setTab(assigningSoftphoneWorkspace ? 'Access' : 'Extension')
-          else setTab(invalid.role ? 'Access' : 'Profile')
+          else if (invalid.organization_id) setTab(assigningWorkspace ? 'Access' : 'Extension')
+          else setTab(invalid.role || invalid.team_id ? 'Access' : 'Profile')
         })}>
           <Tabs label="User sections" tabs={['Profile', 'Access', 'Extension'].map(id => ({ id, label: id }))} value={tab} onChange={setTab} />
           <section hidden={tab !== 'Profile'} className="space-y-3">
@@ -359,7 +376,7 @@ function UserEditor({
             <Field label="Platform role" error={errors.role?.message}>
               <select {...register('role')} aria-invalid={!!errors.role}>
                 {user?.restricted_access && <option value="">Keep existing restricted access</option>}
-                {!canAssignBuiltIns && <option value="">Select a custom role</option>}
+                {!canAssignBuiltIns && <><option value="">Select a role</option><option value="agent">Agent</option></>}
                 {canAssignBuiltIns && platformRoles.map(role => <option key={role} value={role}>{platformRoleLabels[role]}</option>)}
                 {user && isCustomRole(user.role) && !roles.data?.some(role => role.role === user.role) &&
                   <option value={user.role}>{platformRoleLabel(user)}</option>}
@@ -368,9 +385,20 @@ function UserEditor({
             </Field>
             {roles.isPending && <p role="status">Loading custom roles…</p>}
             {roles.isError && <ErrorState message="Could not load custom roles." retry={() => void roles.refetch()} />}
-            {!canAssignBuiltIns && roles.isSuccess && !roles.data.length && <p>A Super Admin can add a Softphone role on the Roles page.</p>}
-            {assigningSoftphoneWorkspace && tab === 'Access' && workspacePicker}
-            {!user && <p>{assigningSoftphoneWorkspace ? 'This user will have Softphone access in the selected workspace.' : 'You can manage workspace access and groups after saving.'}</p>}
+            {assigningWorkspace && tab === 'Access' && workspacePicker}
+            {choosingGroup && (teams.isError ? <ErrorState message="Could not load user groups." retry={() => void teams.refetch()} /> : (
+              <Field label="User group" error={errors.team_id?.message}>
+                <select value={teamId ?? ''} disabled={teams.isPending} onChange={event => {
+                  setValue('team_id', event.target.value ? Number(event.target.value) : undefined, { shouldDirty: true })
+                  clearErrors('team_id')
+                }}>
+                  <option value="">{teams.isPending ? 'Loading groups…' : 'No group'}</option>
+                  {teams.data?.map(team => <option key={team.id} value={team.id}>{team.name}</option>)}
+                </select>
+              </Field>
+            ))}
+            {!user && <p>{selectedRole === 'agent' ? 'This user signs in to the Agent portal with the selected group’s dialer permissions.'
+              : assigningWorkspace ? 'This user will have Softphone access in the selected workspace.' : 'You can manage workspace access and groups after saving.'}</p>}
             {user?.active && tab === 'Access' && <UserOrganizationAccess userId={user.id} />}
           </section>
           {tab === 'Extension' && (user ? (

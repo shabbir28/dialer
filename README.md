@@ -29,6 +29,7 @@ npm.cmd --prefix tests test
 node tests/verify-route-security.mjs
 node frontend/tests/identity-browser.mjs --domains --routes --dashboard
 node frontend/tests/identity-browser.mjs --platform-access
+node frontend/tests/identity-browser.mjs --agent-portal
 node frontend/tests/identity-browser.mjs --reports --monitoring
 ```
 

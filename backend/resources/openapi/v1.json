@@ -596,6 +596,303 @@
         ]
       }
     },
+    "/api/v1/organizations/{organization}/agent-portal": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Read the signed-in Agent’s group and effective permissions",
+        "operationId": "getAgentPortal",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AgentPortalState"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/agent-portal/presence": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "put": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Pause or resume the signed-in Agent in the simulation",
+        "operationId": "updateAgentPresence",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AgentPortalState"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "paused"
+                ],
+                "properties": {
+                  "paused": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/agent-portal/actions": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Authorize a simulated phone action against the Agent’s current group",
+        "operationId": "authorizeAgentPhoneAction",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "mode",
+                        "action"
+                      ],
+                      "properties": {
+                        "mode": {
+                          "const": "simulation"
+                        },
+                        "action": {
+                          "type": "string",
+                          "enum": [
+                            "manual_dial",
+                            "inbound_calls",
+                            "transfer",
+                            "hangup"
+                          ]
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "action"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "manual_dial",
+                      "inbound_calls",
+                      "transfer",
+                      "hangup"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
     "/api/v1/organizations/{organization}/agents": {
       "parameters": [
         {
@@ -8618,12 +8915,17 @@
                   "organization_id": {
                     "type": "integer",
                     "minimum": 1,
-                    "description": "Required when assigning a custom Softphone role or an extension. The caller must be authorized to manage the workspace."
+                    "description": "Required for an Agent, a custom Softphone role, or an extension assignment. The caller must be authorized to manage this workspace."
                   },
                   "extension_id": {
                     "type": "integer",
                     "minimum": 1,
                     "description": "Optional ID of an active, unassigned extension profile in the specified workspace. Requires carrier management access. Account creation, workspace membership, and extension assignment are committed together."
+                  },
+                  "team_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Optional group ID in the assigned workspace. This field applies when creating an Agent."
                   }
                 },
                 "required": [
@@ -14789,6 +15091,122 @@
           },
           "422": {
             "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/memberships/{member}/agent-group": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        },
+        {
+          "name": "member",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "patch": {
+        "tags": [
+          "Organizations"
+        ],
+        "summary": "Assign or clear a group for an active Agent workspace member",
+        "operationId": "assignOrganizationAgentGroup",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/OrgMember"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "team_id"
+                ],
+                "properties": {
+                  "team_id": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
           }
         },
         "security": [
@@ -29689,6 +30107,51 @@
           "version"
         ]
       },
+      "AgentPortalState": {
+        "type": "object",
+        "required": [
+          "mode",
+          "paused",
+          "group",
+          "permissions"
+        ],
+        "properties": {
+          "mode": {
+            "const": "simulation"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          },
+          "permissions": {
+            "$ref": "#/components/schemas/DialerRestrictions"
+          }
+        },
+        "additionalProperties": false
+      },
       "AgentRegistryEntry": {
         "type": "object",
         "properties": {
@@ -34455,7 +34918,7 @@
       },
       "PlatformRoleCode": {
         "type": "string",
-        "pattern": "^(?:admin|super_admin|custom:[1-9][0-9]{0,17})$"
+        "pattern": "^(?:admin|super_admin|agent|custom:[1-9][0-9]{0,17})$"
       },
       "CustomPlatformRole": {
         "type": "object",
@@ -35507,6 +35970,16 @@
           "branch_id": {
             "type": "integer",
             "minimum": 1
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "dialer_restrictions": {
+            "$ref": "#/components/schemas/DialerRestrictions"
           }
         },
         "additionalProperties": false
@@ -35546,6 +36019,12 @@
                 "type": "null"
               }
             ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "is_agent": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -35624,6 +36103,16 @@
           "branch_id": {
             "type": "integer",
             "minimum": 1
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "dialer_restrictions": {
+            "$ref": "#/components/schemas/DialerRestrictions"
           }
         },
         "additionalProperties": false
@@ -35640,6 +36129,16 @@
           "branch_id": {
             "type": "integer",
             "minimum": 1
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "dialer_restrictions": {
+            "$ref": "#/components/schemas/DialerRestrictions"
           }
         },
         "additionalProperties": false,
@@ -35726,6 +36225,23 @@
           }
         },
         "additionalProperties": false
+      },
+      "DialerRestrictions": {
+        "type": "array",
+        "uniqueItems": true,
+        "maxItems": 7,
+        "items": {
+          "type": "string",
+          "enum": [
+            "manual_dial",
+            "inbound_calls",
+            "transfer",
+            "hangup",
+            "pause",
+            "callback_disposition",
+            "call_history"
+          ]
+        }
       },
       "ProviderSnapshot": {
         "type": "object",

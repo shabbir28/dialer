@@ -37,7 +37,7 @@ final class WebRtcEndpoints
         if ($this->file === '') {
             return true; // endpoints are managed by the operator
         }
-        $handle = @fopen($this->file, 'c+');
+        $handle = @fopen($this->file, 'c+b');
         if ($handle === false) {
             return false;
         }
@@ -46,10 +46,10 @@ final class WebRtcEndpoints
             if (! flock($handle, LOCK_EX)) {
                 return false;
             }
-            $content = (string) stream_get_contents($handle);
+            $content = str_replace("\r", '', (string) stream_get_contents($handle));
             if (! str_contains($content, "\n[".$number."]\ntype=endpoint") && ! str_starts_with($content, '['.$number."]\ntype=endpoint")) {
                 fseek($handle, 0, SEEK_END);
-                fwrite($handle, $this->block($number));
+                fwrite($handle, str_replace("\r", '', $this->block($number)));
                 fflush($handle);
             }
             flock($handle, LOCK_UN);

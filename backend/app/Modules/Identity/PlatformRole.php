@@ -10,7 +10,7 @@ use Illuminate\Validation\ValidationException;
 
 final class PlatformRole extends Model
 {
-    public const CODE_PATTERN = 'regex:/\A(?:admin|super_admin|custom:[1-9][0-9]{0,17})\z/D';
+    public const CODE_PATTERN = 'regex:/\A(?:admin|super_admin|agent|custom:[1-9][0-9]{0,17})\z/D';
 
     protected $table = 'identity_platform_roles';
 

@@ -480,12 +480,17 @@
                   "organization_id": {
                     "type": "integer",
                     "minimum": 1,
-                    "description": "Required when assigning a custom Softphone role or an extension. The caller must be authorized to manage the workspace."
+                    "description": "Required for an Agent, a custom Softphone role, or an extension assignment. The caller must be authorized to manage this workspace."
                   },
                   "extension_id": {
                     "type": "integer",
                     "minimum": 1,
                     "description": "Optional ID of an active, unassigned extension profile in the specified workspace. Requires carrier management access. Account creation, workspace membership, and extension assignment are committed together."
+                  },
+                  "team_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Optional group ID in the assigned workspace. This field applies when creating an Agent."
                   }
                 },
                 "required": [
@@ -1193,7 +1198,7 @@
       },
       "PlatformRoleCode": {
         "type": "string",
-        "pattern": "^(?:admin|super_admin|custom:[1-9][0-9]{0,17})$"
+        "pattern": "^(?:admin|super_admin|agent|custom:[1-9][0-9]{0,17})$"
       },
       "CustomPlatformRole": {
         "type": "object",

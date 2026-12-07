@@ -117,6 +117,8 @@ final class SoftphoneDialTest extends TestCase
         $expected = substr(hash_hmac('sha256', 'softphone:1001', 'synthetic-webrtc-secret'), 0, 32);
         $this->getJson($url)->assertOk()->assertJsonPath('data.available', true)->assertJsonPath('data.username', '1001')
             ->assertJsonPath('data.password', $expected)->assertHeader('Cache-Control', 'no-store, private');
+        $existing = str_replace("\r", '', (string) file_get_contents($file));
+        file_put_contents($file, str_replace("\n", "\r\n", $existing));
         $this->getJson($url)->assertOk();
         $written = (string) file_get_contents($file);
         self::assertSame(3, substr_count($written, '[1001]'), 'the endpoint is written once, not on every request');

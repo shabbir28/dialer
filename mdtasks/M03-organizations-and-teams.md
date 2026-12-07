@@ -17,7 +17,9 @@ Model organizations, branches, teams and membership in PostgreSQL with Laravel m
 
 The User Groups register links team membership to the applicable organization roles. A credential scoped to group management can maintain groups within its organization. [Administration review](../docs/MORPHEUS_MODULES.md)
 
-User Groups is now a dedicated register with member counts and a shortcut to its dialer roles. Member assignments remain subject to the organization ownership check. [Administration review](../docs/MORPHEUS_MODULES.md)
+User Groups has a dedicated register with member counts and a shortcut to organization permissions. Changes to organization membership roles require an owner. [Administration review](../docs/MORPHEUS_MODULES.md)
+
+The group editor records a purpose, shows Agent members and configures supported call restrictions. Owners and managers can assign an existing active Agent to a group in the same workspace without granting a new membership or changing its role. The API rejects foreign team IDs, non-Agent targets and unapproved policy keys. [Group evidence](../docs/PROJECT_STATUS.md#agent-portal-and-user-groups--8-december-2026)
 
 ## Tickets
 

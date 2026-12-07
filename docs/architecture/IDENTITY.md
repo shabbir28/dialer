@@ -14,4 +14,8 @@ Super Admin creates named custom roles from Roles. A custom role gets the fixed 
 
 Built-in role values remain stable in PostgreSQL. The forward migration adds a role directory and a foreign key for custom assignments. The API exposes custom roles as `custom:<id>` and includes the display name in user and session responses. Legacy audit accounts retain their audit permission. Changes that revoke access advance the target's session version in the same transaction. Deactivated accounts retain their audit identity. Scoped external credential issuance belongs to M19.
 
+The Agent role opens `/agent` and grants `agent-portal.read` and `softphone.read`. An Agent can list their own workspaces and read their own assigned extension. Administrative pages, organization configuration, reports, exports and campaign data require other permissions. Admin and Super Admin can create an Agent in a workspace they manage. Account creation can also assign its group and extension in the same transaction.
+
+User Groups extend the existing organization teams. One group per workspace membership determines the Agent's available simulated actions. An authorized group administrator can update the group or move an existing active Agent without changing their workspace role. The server uses the current group on each request. The portal checks it before simulated actions, presence changes and saving or reading call history. Role and group settings do not activate a telephony provider.
+
 The [module tickets](../../mdtasks/M02-identity-and-access.md) and [status register](../PROJECT_STATUS.md) track what has actually been verified.

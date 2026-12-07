@@ -105,6 +105,7 @@ const PermittedModules = lazy(async () => {
   return { default: Tools }
 })
 const LoginPage = lazy(() => import('./identity').then((module) => ({ default: module.LoginPage })))
+const AgentPortal = lazy(() => import('./modules/agents/AgentPortal'))
 const ApiReference = lazy(() => import('./ApiReference'))
 const AccessPage = lazy(() => import('./identity').then((module) => ({ default: module.AccessPage })))
 const AuditPage = lazy(() => import('./identity').then((module) => ({ default: module.AuditPage })))
@@ -328,6 +329,14 @@ function ProductLayout(props: Parameters<typeof AdminLayout>[0]) {
         </AuthLayout>
       )
     if (!session) return <Navigate to="/sign-in" replace state={{ next: path }} />
+    if (session.role === 'agent') {
+      return path === '/agent' ? (
+        <Suspense fallback={<Skeleton />}>
+          <AgentPortal />
+          {props.toast && <div className="toast" role="status">{props.toast}</div>}
+        </Suspense>
+      ) : <Navigate replace to="/agent" />
+    }
     const management = session.permissions.includes('identity.users.read')
     const memberHome = session.permissions.includes('agents.read') ? '/agent' : '/tools'
     const home = management ? '/admin/dashboard' : session.restricted_access ? '/supervisor' : memberHome

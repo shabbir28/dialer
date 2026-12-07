@@ -12,7 +12,8 @@ final class Team extends Model
     public $timestamps = false;
 
     protected $table = "organization_teams";
-    protected $fillable = ["name", "branch_id"];
+    protected $fillable = ['name', 'branch_id', 'description', 'dialer_restrictions'];
+    protected $casts = ['dialer_restrictions' => 'array'];
 
     public function organization(): BelongsTo
     {

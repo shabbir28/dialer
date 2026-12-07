@@ -34,7 +34,7 @@ final class PlatformRoleController
         $values = IdentityInput::read($request, ['name' => ['required', 'string', 'max:80', 'regex:/\A[\pL\pN][\pL\pN ._-]*\z/uD']]);
         $name = Str::squish($values['name']);
         $key = Str::lower($name);
-        if (in_array(preg_replace('/[ ._-]+/', '', $key), ['admin', 'superadmin'], true)) {
+        if (in_array(preg_replace('/[ ._-]+/', '', $key), ['admin', 'superadmin', 'agent'], true)) {
             throw ValidationException::withMessages(['name' => ['Choose a name distinct from the built-in roles.']]);
         }
 

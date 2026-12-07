@@ -7,6 +7,7 @@ namespace App\Modules\Organizations;
 use App\Modules\Foundation\Http\ApiResponse;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Validation\ValidationException;
 
 final class StructureController
 {
@@ -56,6 +57,9 @@ final class StructureController
             function (Organization $scope) use ($request, $id): array {
                 $row = $this->records($scope, $request)->findOrFail($id);
                 $data = $request->validated();
+                if ($data === []) {
+                    throw ValidationException::withMessages(['input' => ['Include at least one change.']]);
+                }
                 if (isset($data["branch_id"])) {
                     $scope->branches()->findOrFail($data["branch_id"]);
                 }

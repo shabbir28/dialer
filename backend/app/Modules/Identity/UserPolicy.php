@@ -18,7 +18,8 @@ final class UserPolicy
 
     public function createWithRole(User $actor, string $role): bool
     {
-        return $this->manage($actor) || ($actor->hasPermission('identity.users.create_custom') && str_starts_with($role, 'custom:'));
+        return $this->manage($actor)
+            || ($actor->hasPermission('identity.users.create_custom') && ($role === 'agent' || str_starts_with($role, 'custom:')));
     }
 
     public function manage(User $actor): bool

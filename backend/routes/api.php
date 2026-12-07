@@ -17,6 +17,12 @@ Route::get('integration-data/organizations/{organization}/summary', \App\Modules
 
 Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSession::class])->group(function (): void {
     require __DIR__.'/monitoring.php';
+    Route::prefix('organizations/{organization}/agent-portal')->whereNumber('organization')
+        ->controller(\App\Modules\Agents\AgentPortalController::class)->group(function (): void {
+            Route::get('', 'show')->name('agent-portal.show');
+            Route::put('presence', 'presence')->name('agent-portal.presence');
+            Route::post('actions', 'action')->name('agent-portal.action');
+        });
     Route::get('organizations/{organization}/softphone/extension', \App\Modules\Agents\SoftphoneController::class)
         ->whereNumber('organization')->name('softphone.extension');
     Route::get('organizations/{organization}/softphone/webrtc', \App\Modules\Agents\SoftphoneWebRtcController::class)

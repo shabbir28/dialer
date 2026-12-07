@@ -8,6 +8,8 @@ export interface DirectoryRow {
   role?: Role
   branch_id?: number
   team_id?: number | null
+  active?: boolean
+  is_agent?: boolean
 }
 export interface OrgSettings {
   version: number

@@ -20,6 +20,11 @@ final class DirectoryRequest extends ApiRequest
         $role = ["required", Rule::in(["owner", "manager", "viewer"])];
         $id = ["integer", "min:1"];
         $team = ["sometimes", "nullable", ...$id];
+        $group = [
+            'description' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'dialer_restrictions' => ['sometimes', 'array', 'list', 'max:'.count(DialerRestrictions::KEYS)],
+            'dialer_restrictions.*' => ['required', 'string', 'distinct:strict', Rule::in(DialerRestrictions::KEYS)],
+        ];
         return match ($this->route()->getName()) {
             "organizations.index",
             "branches.index",
@@ -32,13 +37,16 @@ final class DirectoryRequest extends ApiRequest
             "organizations.store", "organizations.update", "branches.store", "branches.update" => [
                 "name" => $name,
             ],
-            "teams.store", "key.teams.store" => ["name" => $name, "branch_id" => ["required", ...$id]],
-            "teams.update", "key.teams.update" => [
+            'teams.store' => ['name' => $name, 'branch_id' => ['required', ...$id]] + $group,
+            'teams.update' => ['name' => ['sometimes', ...$name], 'branch_id' => ['sometimes', ...$id]] + $group,
+            'key.teams.store' => ['name' => $name, 'branch_id' => ['required', ...$id]],
+            'key.teams.update' => [
                 "name" => ["required_without:branch_id", "string", "max:100"],
                 "branch_id" => ["sometimes", ...$id],
             ],
             "memberships.store", "key.memberships.store" => ["user_id" => ["required", ...$id], "role" => $role, "team_id" => $team],
             "memberships.update", "key.memberships.update" => ["role" => ["sometimes", ...$role], "team_id" => $team],
+            'memberships.agent-group' => ['team_id' => ['present', 'nullable', 'integer:strict', 'min:1']],
             "settings.store" => [
                 "expected_version" => ["required", "integer", "min:0"],
                 "timezone" => ["required", "timezone:all", "max:64"],

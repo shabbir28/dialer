@@ -4,6 +4,8 @@ The member-scoped softphone endpoint resolves an active, permitted extension for
 
 The local rehearsal history preserves the instant supplied with a timestamp offset and returns it in UTC. Tests verify conversion, whole-second precision and rejection of invalid dates and string durations. [Integration tests](../backend/tests/Integration/SoftphoneCallTest.php)
 
+Agent accounts enter a dedicated workspace with their extension, pause and resume, supported phone controls and personal rehearsal history. The current group is checked before simulated phone actions and history writes. Native calling, lead editing and campaign assignment remain separate workflows. [Agent portal verification](../docs/PROJECT_STATUS.md#agent-portal-and-user-groups--8-december-2026)
+
 **Goal:** Represent authorized agent identities and observed session state.
 **Module dependencies:** 03,04
 **Status:** REVIEW

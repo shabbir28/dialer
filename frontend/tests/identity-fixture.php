@@ -24,7 +24,7 @@ try {
     if (!preg_match('/\A[a-f0-9]{32}\z/', $id)) {
         throw new RuntimeException();
     }
-    $emails = ["reviewer-{$id}@workspace.test", "member-{$id}@workspace.test", "phone-{$id}@workspace.test"];
+    $emails = ["reviewer-{$id}@workspace.test", "member-{$id}@workspace.test", "phone-{$id}@workspace.test", "agent-{$id}@workspace.test"];
     $orgName = 'Browser lab '.$id;
     $organizationId = null;
     if ($argv[1] === 'prepare') {
@@ -38,6 +38,9 @@ try {
             }
             $org = Organization::create(['name'=>$orgName]);
             $org->members()->attach($actor->id, ['role'=>'owner']);
+            if (!empty($input['agentPortal'])) {
+                $org->branches()->create(['name' => 'Training branch']);
+            }
             return $org->id;
         });
     } elseif ($argv[1] === 'dashboard' && !empty($input['dashboard'])) {

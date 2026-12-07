@@ -1,11 +1,11 @@
 import type { ComponentType } from 'react'
 import type { LucideIcon } from 'lucide-react'
 
-export const platformRoles = ['admin', 'super_admin'] as const
+export const platformRoles = ['admin', 'super_admin', 'agent'] as const
 type BuiltInRole = (typeof platformRoles)[number]
 export type CustomRole = `custom:${number}`
 export type PlatformRole = BuiltInRole | CustomRole
-export const platformRoleLabels: Record<BuiltInRole, string> = { admin: 'Admin', super_admin: 'Super Admin' }
+export const platformRoleLabels: Record<BuiltInRole, string> = { admin: 'Admin', super_admin: 'Super Admin', agent: 'Agent' }
 
 export function isCustomRole(role: string): role is CustomRole {
   return role.startsWith('custom:')

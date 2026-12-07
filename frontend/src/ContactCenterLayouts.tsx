@@ -57,7 +57,7 @@ export function ConsoleFrame({
         <strong>{name}</strong>
         <ThemeButton/>
         {session?.permissions.includes('identity.users.read') && <Link to="/admin/dashboard">Administration</Link>}
-        {session && !isCustomRole(session.role) && session.role !== 'super_admin' && <Link to="/tools">Permitted modules</Link>}
+        {session && !isCustomRole(session.role) && session.role !== 'super_admin' && session.role !== 'agent' && <Link to="/tools">Permitted modules</Link>}
         {session?.permissions.includes('agents.read') && name !== 'Agent Screen' && (
           <Link to="/agent">Agent Screen</Link>
         )}

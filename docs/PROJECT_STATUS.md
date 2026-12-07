@@ -2,6 +2,14 @@
 
 **4 December 2026.** All 20 modules have a local implementation, a simulated workflow, or both. The local application runs on Laravel, React and PostgreSQL. Production release and formal ticket closure remain open. The [63-ticket register](../mdtasks/README.md) is authoritative for individual acceptance criteria, dependencies and review state.
 
+## Agent portal and User Groups · 8 December 2026
+
+The Agent platform role opens `/agent` with the assigned extension, workspace availability and personal simulated call history. Admin can create Agent accounts in managed workspaces. Agent sessions cannot open administrative pages or read operating reports, campaigns, leads or another workspace's data. The Roles page shows this boundary under the Agent role.
+
+User Groups extend organization teams with a purpose, Agent membership and seven supported dialer restrictions. The restrictions cover manual dial, incoming calls, transfer, hangup, pause, callback disposition and personal call history. Changes are checked on the next server request. The reference Agent role had permission enforcement off. The comparison used its administration screens and the saved group. Reference-only controls that the current simulation cannot perform were left out. [Identity design](architecture/IDENTITY.md)
+
+The forward migration was applied once on the isolated test database and the repeat reported zero pending. The combined release preserves the existing Browser Phone workflow and prevents duplicate endpoint provisioning when configuration files use Windows line endings. The Agent role is denied live dial and WebRTC provisioning and uses simulation only. PHP lint, the React build, 29 frontend tests, four shared contract checks, 80 Foundation tests and 89 PostgreSQL integration tests passed. OpenAPI validated 1,328 responses, and route security matched 294 operations. Chrome verified extension and group assignment, the Agent's sign-in, denied controls, availability, call history and the absence of live phone requests. [Chrome workflow](../frontend/tests/identity-browser.mjs) · [Integration verification](../backend/tests/Integration/AgentPortalTest.php)
+
 ## Sign-in and user extension assignment · 8 December 2026
 
 The sign-in page now uses a compact form with responsive light and dark layouts. The simulated telephony notice and lab preview link were removed from sign-in. Chrome verified the page at desktop and mobile widths, form validation, password visibility, and the Laravel CSRF and session flow.

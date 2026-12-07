@@ -8,6 +8,7 @@ import { apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 import { readDirectory } from '../organizations/directory'
 import { useBrowserPhone, type BrowserPhoneDetails } from './browserPhone'
+import { agentPortalPath, type AgentAction, type AgentState, type DialerPermission } from '../agents/agent-permissions'
 import './softphone.css'
 
 type Outcome = 'completed' | 'missed' | 'declined' | 'cancelled' | 'busy' | 'no_answer'
@@ -96,15 +97,21 @@ function MicrophoneCheck({ muted }: { muted: boolean }) {
   )
 }
 
-export function Softphone() {
+export function Softphone({ agent }: { agent?: AgentState } = {}) {
   const { orgId } = useWorkspace()
-  return orgId ? <Phoneset key={orgId} org={orgId} /> : <Skeleton />
+  return orgId ? <Phoneset key={orgId} org={orgId} agent={agent} /> : <Skeleton />
 }
 
-function Phoneset({ org }: { org: number }) {
+function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
   const { session, notify } = useWorkspace()
   const cache = useQueryClient()
   const base = '/api/v1/organizations/' + org + '/softphone'
+  const allows = (permission: DialerPermission) => !agent || agent.permissions.includes(permission)
+  const canDial = allows('manual_dial') && !agent?.paused
+  const canReceive = allows('inbound_calls') && !agent?.paused
+  const canReadHistory = allows('call_history')
+  const canDispatch = !agent && session?.permissions.includes('agents.read') === true
+  const canUseBrowserPhone = !agent && session?.role !== 'agent'
   const assignment = useQuery({
     queryKey: ['softphone', org, session?.id],
     queryFn: ({ signal }) => apiRequest<{ extension: { name: string; number: string } | null }>(base + '/extension', { signal }),
@@ -112,6 +119,7 @@ function Phoneset({ org }: { org: number }) {
   const history = useQuery({
     queryKey: ['softphone-calls', org, session?.id],
     queryFn: ({ signal }) => readDirectory<SavedCall>(base + '/calls', signal),
+    enabled: canReadHistory,
   })
   const [phase, setPhase] = useState<Phase>('idle')
   const [number, setNumber] = useState('')
@@ -128,6 +136,7 @@ function Phoneset({ org }: { org: number }) {
   const [disposition, setDisposition] = useState('')
   const [notes, setNotes] = useState('')
   const [saving, setSaving] = useState(false)
+  const [requestingAction, setRequestingAction] = useState(false)
   const [error, setError] = useState('')
   const [liveNote, setLiveNote] = useState('')
   // Live mode: the screen follows the real call through the browser phone instead of the rehearsal timers.
@@ -136,9 +145,10 @@ function Phoneset({ org }: { org: number }) {
   const webrtc = useQuery({
     queryKey: ['softphone-webrtc', org, session?.id],
     queryFn: ({ signal }) => apiRequest<BrowserPhoneDetails>(base + '/webrtc', { signal }),
+    enabled: canUseBrowserPhone,
     staleTime: 5 * 60_000,
   })
-  const browser = useBrowserPhone(webrtc.data?.data, {
+  const browser = useBrowserPhone(canUseBrowserPhone ? webrtc.data?.data : undefined, {
     onAnswered: () => {
       if (!liveRef.current) return
       setCall((current) => current && { ...current, answeredAt: Date.now() })
@@ -174,15 +184,37 @@ function Phoneset({ org }: { org: number }) {
     setCall((current) => current && { ...current, answeredAt: Date.now() })
     setSeconds(0); setPhase('connected')
   }
+  async function authorized(action: AgentAction, perform: () => void) {
+    if (!agent) {
+      perform()
+      return
+    }
+    if (requestingAction) return
+    setRequestingAction(true)
+    setError('')
+    try {
+      await apiRequest(agentPortalPath(org) + '/actions', { method: 'POST', body: JSON.stringify({ action }) })
+      perform()
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'The phone action could not be authorized.')
+      void cache.invalidateQueries({ queryKey: ['agent-portal', org] })
+    } finally {
+      setRequestingAction(false)
+    }
+  }
   function submit(event: FormEvent) {
     event.preventDefault()
+    if (!canDial) return
     const target = number.trim()
     if (!NUMBER.test(target)) return setError('Enter digits (up to 24, with optional +, * or #) or an ext_ reference.')
-    const goLive = browser.state === 'ready' && /^\+?[0-9]{7,20}$/.test(target)
-    start('outbound', target)
-    liveRef.current = goLive; setLiveMode(goLive)
-    if (goLive) browser.expectCall()
-    void placeLiveCall(target)
+    void authorized('manual_dial', () => {
+      start('outbound', target)
+      const goLive = canDispatch && browser.state === 'ready' && /^\+?[0-9]{7,20}$/.test(target)
+      liveRef.current = goLive
+      setLiveMode(goLive)
+      if (goLive) browser.expectCall()
+      if (canDispatch) void placeLiveCall(target)
+    })
   }
   // Ask the server to place the real call. The rehearsal screen keeps running either way, and the note says what really happened.
   async function placeLiveCall(target: string) {
@@ -268,7 +300,7 @@ function Phoneset({ org }: { org: number }) {
 
   const live = phase === 'dialing' || phase === 'ringing' || phase === 'connected'
   const state = {
-    idle: dnd ? 'Do not disturb' : 'Ready', dialing: 'Dialing…', ringing: 'Ringing…', incoming: 'Incoming call',
+    idle: agent?.paused ? 'Unavailable' : dnd ? 'Do not disturb' : 'Ready', dialing: 'Dialing…', ringing: 'Ringing…', incoming: 'Incoming call',
     connected: held ? 'On hold' : 'Connected', wrapup: 'Wrap-up',
   }[phase]
   const rows = history.data ?? []
@@ -285,11 +317,11 @@ function Phoneset({ org }: { org: number }) {
   return (
     <div className="page-stack">
       <DirtyFormGuard dirty={phase !== 'idle'} />
-      <PageHeader title="Softphone" description={browser.state === 'off' || browser.state === 'failed'
+      {!agent && <PageHeader title="Softphone" description={browser.state === 'off' || browser.state === 'failed'
         ? 'Practice the full call flow and keep a history. Calls are simulated unless live calling is switched on for your extension.'
         : 'Your browser is the phone. Calls to numbers on the lab list are real; any other number is a rehearsal.'}>
         <Button onClick={() => void history.refetch()} disabled={history.isFetching}><RefreshCw />Refresh</Button>
-      </PageHeader>
+      </PageHeader>}
       {assignment.isError && <ErrorState message={assignment.error.message} retry={() => void assignment.refetch()} />}
       <div className="phone-layout">
         <section className="panel phone" aria-label="Phone">
@@ -297,8 +329,9 @@ function Phoneset({ org }: { org: number }) {
             <div>
               <strong>{extension ? extension.name + ' · ' + extension.number : assignment.isPending ? 'Loading…' : 'No extension linked'}</strong>
               {!extension && !assignment.isPending && session?.permissions.includes('carriers.read') && <Link to="/admin/phones">Assign one in Extensions</Link>}
+              {!extension && !assignment.isPending && agent && <small>Ask an administrator to assign your extension.</small>}
             </div>
-            <Status tone={phase === 'idle' && !dnd ? 'good' : 'warn'}>{state}</Status>
+            <Status tone={phase === 'idle' && !dnd && !agent?.paused ? 'good' : 'warn'}>{state}</Status>
           </header>
 
           {browser.state !== 'off' && (
@@ -310,21 +343,23 @@ function Phoneset({ org }: { org: number }) {
           {liveNote && <p role="status" className="phone-live">{liveNote}</p>}
           {phase === 'idle' && (
             <form onSubmit={submit} className="phone-body">
-              <div className="phone-display">
-                <input aria-label="Number to call" placeholder="Enter number" value={number} maxLength={36} autoComplete="off"
-                  onChange={(e) => { setNumber(e.target.value.replace(/\s/g, '')); setError('') }} />
-                <button type="button" aria-label="Erase last digit" disabled={!number} onClick={() => setNumber(number.slice(0, -1))}><Delete size={18} /></button>
-              </div>
-              {keypad}
-              <button type="submit" className="phone-call" disabled={!number}><Phone size={18} />Call</button>
+              {canDial ? <>
+                <div className="phone-display">
+                  <input aria-label="Number to call" placeholder="Enter number" value={number} maxLength={36} autoComplete="off"
+                    onChange={(e) => { setNumber(e.target.value.replace(/\s/g, '')); setError('') }} />
+                  <button type="button" aria-label="Erase last digit" disabled={!number} onClick={() => setNumber(number.slice(0, -1))}><Delete size={18} /></button>
+                </div>
+                {keypad}
+                <button type="submit" className="phone-call" disabled={!number || requestingAction}><Phone size={18} />Call</button>
+              </> : <p className="text-muted">{agent?.paused ? 'Resume availability to start new calls.' : 'Manual dial is disabled for your group.'}</p>}
               {error && <p role="alert">{error}</p>}
               <div className="phone-options">
-                <Field label="Simulated other side">
+                {canDial && <Field label="Simulated other side">
                   <select value={farEnd} onChange={(e) => setFarEnd(e.target.value as FarEnd)}>
                     <option value="answers">Answers</option><option value="busy">Is busy</option><option value="no_answer">Does not answer</option>
                   </select>
-                </Field>
-                <Button disabled={dnd} onClick={() => start('inbound', NUMBER.test(number) ? number : 'ext_caller')}><PhoneIncoming />Simulate incoming call</Button>
+                </Field>}
+                {canReceive && <Button disabled={dnd || requestingAction} onClick={() => void authorized('inbound_calls', () => start('inbound', NUMBER.test(number) ? number : 'ext_caller'))}><PhoneIncoming />Simulate incoming call</Button>}
                 <Button aria-pressed={dnd} onClick={() => setDnd(!dnd)}>Do not disturb</Button>
                 <Button aria-pressed={sound} onClick={() => setSound(!sound)}>{sound ? <Volume2 /> : <VolumeX />}Tones</Button>
               </div>
@@ -340,7 +375,7 @@ function Phoneset({ org }: { org: number }) {
               {phase === 'incoming' && (
                 <div className="phone-pair">
                   <button type="button" className="phone-call" onClick={answer}><Phone size={18} />Answer</button>
-                  <button type="button" className="phone-hangup" onClick={() => finish('declined')}><PhoneOff size={18} />Decline</button>
+                  {allows('hangup') && <button type="button" className="phone-hangup" disabled={requestingAction} onClick={() => void authorized('hangup', () => finish('declined'))}><PhoneOff size={18} />Decline</button>}
                 </div>
               )}
               {phase === 'connected' && (
@@ -349,26 +384,28 @@ function Phoneset({ org }: { org: number }) {
                     <button type="button" aria-pressed={muted} onClick={() => { const next = !muted; setMuted(next); if (liveMode) browser.mute(next) }}>{muted ? <MicOff /> : <Mic />}{muted ? 'Unmute' : 'Mute'}</button>
                     {!liveMode && <button type="button" aria-pressed={held} onClick={() => setHeld(!held)}>{held ? <Play /> : <Pause />}{held ? 'Resume' : 'Hold'}</button>}
                     {!liveMode && <button type="button" aria-pressed={panel === 'keypad'} onClick={() => setPanel(panel === 'keypad' ? 'none' : 'keypad')}><Grid3x3 />Keypad</button>}
-                    {!liveMode && <button type="button" aria-pressed={panel === 'transfer'} onClick={() => setPanel(panel === 'transfer' ? 'none' : 'transfer')}><PhoneForwarded />Transfer</button>}
+                    {!liveMode && allows('transfer') && <button type="button" aria-pressed={panel === 'transfer'} onClick={() => setPanel(panel === 'transfer' ? 'none' : 'transfer')}><PhoneForwarded />Transfer</button>}
                   </div>
                   {panel === 'keypad' && <><output aria-label="Digits sent">{sent || 'Press a key to send a tone'}</output>{keypad}</>}
-                  {panel === 'transfer' && (
-                    <form className="phone-transfer" onSubmit={(e) => { e.preventDefault(); if (NUMBER.test(transfer)) finish('completed', transfer) }}>
+                  {panel === 'transfer' && allows('transfer') && (
+                    <form className="phone-transfer" onSubmit={(e) => { e.preventDefault(); if (NUMBER.test(transfer)) void authorized('transfer', () => finish('completed', transfer)) }}>
                       <Field label="Transfer to"><input value={transfer} maxLength={36} onChange={(e) => setTransfer(e.target.value.trim())} placeholder="Extension or number" /></Field>
-                      <Button type="submit" variant="primary" disabled={!NUMBER.test(transfer)}>Transfer call</Button>
+                      <Button type="submit" variant="primary" disabled={!NUMBER.test(transfer) || requestingAction}>Transfer call</Button>
                     </form>
                   )}
                   <MicrophoneCheck muted={muted || held} />
                 </>
               )}
-              {live && (
-                <button type="button" className="phone-hangup" onClick={() => {
+              {live && allows('hangup') && (
+                <button type="button" className="phone-hangup" disabled={requestingAction} onClick={() => void authorized('hangup', () => {
                   if (liveMode) { liveRef.current = false; setLiveMode(false); browser.hangup() }
                   finish(phase === 'connected' ? 'completed' : 'cancelled')
-                }}>
+                })}>
                   <PhoneOff size={18} />{phase === 'connected' ? 'Hang up' : 'Cancel call'}
                 </button>
               )}
+              {phase === 'connected' && !allows('hangup') && <Button onClick={() => finish('completed')}>Simulate other side ending call</Button>}
+              {error && <p role="alert">{error}</p>}
             </div>
           )}
 
@@ -381,7 +418,8 @@ function Phoneset({ org }: { org: number }) {
               <Field label="Disposition">
                 <select value={disposition} onChange={(e) => setDisposition(e.target.value)}>
                   <option value="">None</option>
-                  {Object.entries(dispositions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  {Object.entries(dispositions).filter(([value]) => value !== 'callback_requested' || allows('callback_disposition'))
+                    .map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
               </Field>
               <Field label="Notes"><textarea rows={3} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Do not enter real personal data" /></Field>
@@ -395,9 +433,11 @@ function Phoneset({ org }: { org: number }) {
         </section>
 
         <section className="phone-history">
-          {history.isPending ? <Skeleton /> : history.isError ? <ErrorState message={history.error.message} retry={() => void history.refetch()} /> : (
+          {!canReadHistory ? <div className="panel p-4"><h2>My recent calls</h2><p className="text-muted">Call history is disabled for your group.</p></div> :
+            history.isPending ? <Skeleton /> : history.isError ? <ErrorState message={history.error.message} retry={() => void history.refetch()} /> : (
             <DataTable
               title="My recent calls" date={(r) => r.started_at}
+              register={agent ? { recordName: 'call', selectRows: false, emptyDescription: 'Saved rehearsal calls will appear here.' } : undefined}
               rows={rows}
               rowId={(r) => r.id}
               empty="No saved calls yet"
@@ -411,7 +451,7 @@ function Phoneset({ org }: { org: number }) {
                 { id: 'disposition', label: 'Disposition', value: (r) => (r.disposition ? dispositions[r.disposition as keyof typeof dispositions] : '—') },
                 { id: 'started', label: 'When', value: (r) => r.started_at, render: (r) => new Date(r.started_at).toLocaleString() },
               ]}
-              actions={(r) => <Button disabled={phase !== 'idle'} onClick={() => { setNumber(r.number); window.scrollTo({ top: 0 }) }}>Redial</Button>}
+              actions={canDial ? (r) => <Button disabled={phase !== 'idle'} onClick={() => { setNumber(r.number); window.scrollTo({ top: 0 }) }}>Redial</Button> : undefined}
             />
           )}
         </section>

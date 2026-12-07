@@ -24,6 +24,8 @@ The sign-in redesign passed desktop and mobile browser checks with the existing 
 
 The Access tab offers built-in and custom roles according to the actor's permissions. Super Admin can add named Softphone roles to the persistent platform directory. Admin can create users with those custom roles in a workspace where Admin can manage members. Custom roles grant access to the simulated Softphone and the user's workspace list. Admin can manage Dispositions under Settings. Existing audit accounts retain their audit access until explicitly reassigned. [Identity lifecycle and provisioning](../docs/architecture/IDENTITY.md)
 
+The built-in Agent role opens the Agent portal. Admin can create Agents in managed workspaces with optional group and extension assignments. PostgreSQL tests verified tenant isolation and denied access to the Users, Roles, Campaigns and Teams APIs from Agent sessions. [Agent access evidence](../docs/PROJECT_STATUS.md#agent-portal-and-user-groups--8-december-2026)
+
 ## Tickets
 
 ### M02-T01 — Identity lifecycle

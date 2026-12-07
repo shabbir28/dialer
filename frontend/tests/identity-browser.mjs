@@ -15,7 +15,7 @@ const backend = fileURLToPath(new URL('../../backend/', import.meta.url))
 const frontend = fileURLToPath(new URL('../', import.meta.url))
 const localPhp = join(process.env.USERPROFILE ?? '', '.config', 'herd', 'bin', 'php85', 'php.exe')
 const php = process.env.DIALER_TEST_PHP ?? (existsSync(localPhp) ? localPhp : 'php')
-const env = { ...process.env, APP_ENV: 'testing', CACHE_STORE: 'file', QUEUE_CONNECTION: 'sync' }
+const env = { ...process.env, APP_ENV: 'testing', CACHE_STORE: 'file', QUEUE_CONNECTION: 'sync', TELEPHONY_PROVIDER: 'mock', DIALER_CALL_PROVIDER: 'mock' }
 const run = randomBytes(16).toString('hex')
 const password = randomBytes(24).toString('base64url')
 const email = (prefix) => prefix + '-' + run + '@workspace.test'
@@ -23,6 +23,7 @@ const ua = 'DialerBrowserTest/' + run
 const conferenceOnly = process.argv.includes('--conference')
 const reports = process.argv.includes('--reports')
 const platformAccess = process.argv.includes('--platform-access')
+const agentPortal = process.argv.includes('--agent-portal')
 const monitoring = process.argv.includes('--monitoring'),
   domains = conferenceOnly || process.argv.includes('--domains'),
   routes = process.argv.includes('--routes'),
@@ -32,7 +33,7 @@ function seed(stage) {
   const res = spawnSync(php, [fixture, stage], {
     cwd: backend,
     env,
-    input: JSON.stringify({ run, password, scoped: monitoring || domains || routes || dashboard || reports || platformAccess, domains: domains || platformAccess, dashboard }),
+    input: JSON.stringify({ run, password, scoped: monitoring || domains || routes || dashboard || reports || platformAccess || agentPortal, domains: domains || platformAccess || agentPortal, dashboard, agentPortal }),
     encoding: 'utf8',
     windowsHide: true,
   })
@@ -317,7 +318,7 @@ try {
       await member.getByRole('row').filter({ hasText: email('phone') }).getByText(roleName).waitFor()
       assert.equal(await member.getByRole('button', { name: 'Actions for Softphone lab user' }).count(), 0)
       await member.goto(origin + '/admin/disposition-codes')
-      await member.getByRole('heading', { name: 'Dispositions', exact: true }).waitFor()
+      await member.getByRole('heading', { name: 'Dispositions', level: 1, exact: true }).waitFor()
       await member.goto(origin + '/admin/global-settings')
       await member.getByText('You do not have permission to open this page.').waitFor()
       await member.goto(origin + '/admin/softphone')
@@ -336,6 +337,107 @@ try {
       await phoneContext.close()
     }
     console.log('Verified Add role, Admin custom-role and extension assignment, Settings restrictions, and Softphone-only navigation.')
+  }
+  if (agentPortal) {
+    await page.goto(origin + '/admin/roles')
+    await page.getByRole('button', { name: 'Agent', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Data', exact: true }).click()
+    await dialog.getByText('Users, leads, recordings and API keys').waitFor()
+    await dialog.getByRole('link', { name: 'Manage user groups' }).click()
+    await page.getByRole('button', { name: 'New group', exact: true }).click()
+    await dialog.getByLabel('Name', { exact: true }).fill('Inbound desk')
+    await dialog.getByLabel('What it is for').fill('Synthetic inbound training')
+    await dialog.getByLabel('Branch').selectOption({ label: 'Training branch' })
+    await dialog.getByRole('button', { name: 'Dialer permissions' }).click()
+    await dialog.getByRole('switch', { name: 'Manual dial', exact: true }).uncheck()
+    await dialog.getByRole('switch', { name: 'Transfer', exact: true }).uncheck()
+    await dialog.getByRole('button', { name: 'Create group', exact: true }).click()
+    await page.getByRole('row').filter({ hasText: 'Inbound desk' }).getByText('2 enforced').waitFor()
+
+    await page.goto(origin + '/admin/phones')
+    await page.getByRole('button', { name: 'New extension', exact: true }).click()
+    const phoneForm = page.getByRole('region', { name: 'Record editor' })
+    await phoneForm.getByLabel(/^Name/).fill('Training headset')
+    await phoneForm.getByLabel('Extension number').fill('116')
+    await phoneForm.getByRole('switch', { name: 'Enable Softphone rehearsal' }).check()
+    await phoneForm.getByRole('button', { name: 'Create extension' }).click()
+    await page.getByRole('row').filter({ hasText: 'Training headset' }).waitFor()
+
+    await page.goto(origin + '/admin/identity/users')
+    await page.getByRole('button', { name: 'Add user', exact: true }).click()
+    const agentPassword = randomBytes(24).toString('base64url')
+    await dialog.getByLabel('Name', { exact: true }).fill('Browser Agent')
+    await dialog.getByLabel('Email', { exact: true }).fill(email('agent'))
+    await dialog.getByLabel('Temporary password').fill(agentPassword)
+    await dialog.getByRole('button', { name: 'Access', exact: true }).click()
+    await dialog.getByLabel('Platform role').selectOption('agent')
+    await dialog.getByLabel('Workspace').selectOption(String(organizationId))
+    await dialog.getByLabel('User group').selectOption({ label: 'Inbound desk' })
+    await dialog.getByRole('button', { name: 'Extension', exact: true }).click()
+    await dialog.getByLabel('Available extension').selectOption({ label: 'Training headset · 116' })
+    await dialog.getByRole('button', { name: 'Save user', exact: true }).click()
+    await page.getByRole('row').filter({ hasText: email('agent') }).waitFor()
+
+    const agentContext = await browser.newContext({ userAgent: ua, viewport: { width: 1280, height: 900 } })
+    try {
+      let livePhoneRequests = 0
+      agentContext.on('request', (request) => { if (/\/softphone\/(dial|webrtc)$/.test(new URL(request.url()).pathname)) livePhoneRequests++ })
+      const agent = await signInAs(agentContext, 'agent', agentPassword, '/admin/roles')
+      agent.on('pageerror', () => errors.push('uncaught Agent portal exception'))
+      await agent.waitForURL(origin + '/agent')
+      await agent.getByRole('heading', { name: 'Agent', exact: true }).waitFor()
+      await agent.getByText('Inbound desk', { exact: true }).waitFor()
+      await agent.getByText('Training headset · 116', { exact: true }).waitFor()
+      await agent.getByText('Manual dial is disabled for your group.').waitFor()
+      assert.equal(await agent.getByRole('link', { name: 'Administration' }).count(), 0)
+      assert.equal(await agent.request.get(origin + '/api/v1/identity/users').then(response => response.status()), 403)
+      await agent.getByRole('button', { name: 'Pause availability', exact: true }).click()
+      await agent.getByText('Paused', { exact: true }).waitFor()
+      assert.equal(await agent.getByRole('button', { name: 'Simulate incoming call' }).count(), 0)
+      await agent.getByRole('button', { name: 'Resume availability', exact: true }).click()
+      await agent.getByRole('button', { name: 'Simulate incoming call' }).click()
+      await agent.getByRole('button', { name: 'Answer', exact: true }).click()
+      assert.equal(await agent.getByRole('button', { name: 'Transfer', exact: true }).count(), 0)
+      await agent.getByRole('button', { name: 'Hang up', exact: true }).click()
+      await agent.getByRole('button', { name: 'Save call', exact: true }).click()
+      await agent.getByRole('row').filter({ hasText: 'Completed' }).waitFor()
+
+      const screenshots = new URL('../../.local/agent-portal/', import.meta.url)
+      await mkdir(screenshots, { recursive: true })
+      for (const [width, height] of [[1280, 900], [390, 844]]) {
+        await agent.setViewportSize({ width, height })
+        assert.ok(await agent.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+        await agent.screenshot({ path: fileURLToPath(new URL(`agent-${width}.png`, screenshots)), fullPage: true })
+      }
+
+      await page.goto(origin + '/admin/user-groups')
+      const group = page.getByRole('row').filter({ hasText: 'Inbound desk' })
+      await group.getByRole('button', { name: 'Actions for Inbound desk' }).click()
+      await group.getByRole('button', { name: 'Edit', exact: true }).click()
+      await dialog.getByRole('button', { name: 'Members', exact: true }).click()
+      await dialog.getByRole('button', { name: 'Remove Browser Agent', exact: true }).click()
+      await dialog.getByText('No group members', { exact: true }).waitFor()
+      await agent.getByRole('button', { name: 'Refresh access', exact: true }).click()
+      await agent.getByLabel('Number to call').waitFor()
+      await agent.getByLabel('Number to call').fill('2025550116')
+      await agent.getByRole('button', { name: 'Call', exact: true }).click()
+      await agent.getByRole('button', { name: 'Hang up', exact: true }).click()
+      await agent.getByRole('button', { name: 'Save call', exact: true }).click()
+      await agent.getByRole('row').filter({ hasText: '2025550116' }).waitFor()
+      assert.equal(livePhoneRequests, 0)
+      await dialog.getByLabel('Unassigned agent').selectOption({ label: 'Browser Agent' })
+      await dialog.getByRole('button', { name: 'Add agent', exact: true }).click()
+      await dialog.getByRole('button', { name: 'Remove Browser Agent', exact: true }).waitFor()
+      await dialog.getByRole('button', { name: 'Dialer permissions' }).click()
+      await page.screenshot({ path: fileURLToPath(new URL('group-permissions.png', screenshots)) })
+      await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+      await agent.getByRole('button', { name: 'Refresh access', exact: true }).click()
+      await agent.getByText('Manual dial is disabled for your group.').waitFor()
+    } finally {
+      await agentContext.close()
+    }
+    await page.goto(origin + '/admin/identity/users')
+    console.log('Verified Agent sign-in, group assignment and removal, enforced dialer permissions, pause/resume and private simulated call history in Chrome.')
   }
   await page.getByRole('textbox', { name: 'Search name or email' }).fill(email('member'))
   await row.waitFor()

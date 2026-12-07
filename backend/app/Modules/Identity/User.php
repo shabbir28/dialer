@@ -16,7 +16,7 @@ final class User extends Authenticatable
     use HasApiTokens;
 
     // Persist the original built-in identifiers for existing accounts and audit records.
-    public const ROLES = ['admin' => 'operator', 'super_admin' => 'admin'];
+    public const ROLES = ['admin' => 'operator', 'super_admin' => 'admin', 'agent' => 'agent'];
 
     private const STORED_ROLES = ['operator', 'admin', 'auditor'];
 
@@ -46,13 +46,18 @@ final class User extends Authenticatable
         return $this->platform_role === 'custom';
     }
 
+    public function isAgent(): bool
+    {
+        return $this->platform_role === self::ROLES['agent'];
+    }
+
     public function scopeVisibleInIdentityDirectory(Builder $query, User $actor): Builder
     {
         if ($actor->isSuperAdmin()) {
             return $query;
         }
 
-        return $query->where('users.platform_role', 'custom')->whereIn('users.id', DB::table('organization_memberships')
+        return $query->whereIn('users.platform_role', ['custom', self::ROLES['agent']])->whereIn('users.id', DB::table('organization_memberships')
             ->select('user_id')->whereIn('organization_id', Organization::visibleTo($actor)->select('o.id')));
     }
 
@@ -70,6 +75,7 @@ final class User extends Authenticatable
                 'identity.roles.read', 'identity.roles.manage', 'organizations.create', 'settings.read', 'settings.manage', 'softphone.read'],
             'operator' => ['identity.users.read', 'identity.users.create_custom', 'identity.roles.read'],
             'auditor' => ['identity.audit.read', 'softphone.read'],
+            'agent' => ['agent-portal.read', 'softphone.read'],
             default => [],
         };
         if (in_array($this->platform_role, self::STORED_ROLES, true)) {
@@ -115,7 +121,8 @@ final class User extends Authenticatable
             'id' => $this->getKey(),
             'name' => $this->name,
             'email' => $this->email,
-            'role' => $this->isCustomRole() ? $this->customPlatformRole->code() : ($this->isSuperAdmin() ? 'super_admin' : 'admin'),
+            'role' => $this->isCustomRole() ? $this->customPlatformRole->code()
+                : (array_search($this->platform_role, self::ROLES, true) ?: 'admin'),
             ...($this->isCustomRole() ? ['role_name' => $this->customPlatformRole->name] : []),
             'active' => $this->active,
             'restricted_access' => $this->platform_role === 'auditor',

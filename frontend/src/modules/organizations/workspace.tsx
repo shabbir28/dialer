@@ -5,12 +5,13 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { Building2, Layers, Plus } from 'lucide-react'
 import { DataTable, type Column } from '../../DataTable'
-import { Button, EmptyState, ErrorState, Field, Modal, PageHeader, Skeleton, Status, Tabs } from '../../ui'
+import { Button, EmptyState, ErrorState, Field, Modal, PageHeader, RegisterSummary, Skeleton, Status, Tabs } from '../../ui'
 import { apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 import type { WorkspacePage } from '../../workspace-types'
 import { labels, readDirectory, type DirectoryRow, type DirectoryTab } from './directory'
 import { OrganizationSettings } from './settings'
+import { AgentGroupEditor, type UserGroup } from './AgentGroupEditor'
 
 type Section = 'branches' | 'teams' | 'memberships' | 'settings'
 interface Edit {
@@ -80,7 +81,7 @@ function Directory({ tab, parent, role, groups=false }: { tab: DirectoryTab; par
   const base = '/api/v1/organizations' + (parent ? '/' + parent + '/' + tab : '')
   const list = useQuery({
     queryKey: ['directory', base],
-    queryFn: ({ signal }) => readDirectory<DirectoryRow>(base, signal),
+    queryFn: ({ signal }) => readDirectory<UserGroup>(base, signal),
   })
   const secondary = tab === 'teams' ? 'branches' : tab === 'memberships' ? 'teams' : null
   const choicesPath = '/api/v1/organizations/' + parent + '/' + secondary
@@ -98,8 +99,14 @@ function Directory({ tab, parent, role, groups=false }: { tab: DirectoryTab; par
       ? session?.permissions.includes('organizations.create')
       : canManage && (role === 'owner' || (tab !== 'memberships' && role === 'manager'))
   const editable = (row: DirectoryRow) => (tab === 'organizations' ? canManage && row.role === 'owner' : canCreate)
-  const columns: Column<DirectoryRow>[] = [{ id: 'name', label: groups?'Group':'Name', value: (row) => row.name }]
-  if(groups)columns.push({id:'members',label:'Members',value:row=>members.data?.filter(member=>member.team_id===row.id).length??'—'})
+  const columns: Column<UserGroup>[] = [{ id: 'name', label: groups?'Group':'Name', value: (row) => row.name }]
+  const activeAgents = members.data?.filter(member => member.is_agent && member.active) ?? []
+  if (groups) columns.push(
+    { id: 'description', label: 'What it is for', value: row => row.description ?? '—' },
+    { id: 'members', label: 'Agents', value: row => members.data ? activeAgents.filter(member => member.team_id === row.id).length : '—' },
+    { id: 'restrictions', label: 'Restrictions', value: row => row.dialer_restrictions?.length ?? 0,
+      render: row => row.dialer_restrictions?.length ? <Status tone="warn">{row.dialer_restrictions.length} enforced</Status> : <span>None</span> },
+  )
   if (tab === 'memberships' || tab === 'organizations')
     columns.push({
       id: 'role',
@@ -125,10 +132,15 @@ function Directory({ tab, parent, role, groups=false }: { tab: DirectoryTab; par
   }
   return (
     <section className={groups?'outbound-register':'space-y-4'}>
-      {groups&&<PageHeader title="User Groups" description="Manage groups, their members and assigned dialer roles.">
+      {groups&&<PageHeader title="User Groups" description="Assign agents to groups and control their dialer actions.">
         <Button onClick={()=>{void list.refetch();void members.refetch()}} disabled={list.isFetching||members.isFetching}>Refresh</Button>
         {canCreate&&<Button variant="primary" onClick={()=>setEditing({kind:'create'})}>New group</Button>}
       </PageHeader>}
+      {groups && list.isSuccess && <RegisterSummary metrics={[
+        { label: 'Groups', value: list.data.length },
+        { label: 'Agents in a group', value: members.data ? activeAgents.filter(member => member.team_id !== null).length : '—' },
+        { label: 'Groups with restrictions', value: list.data.filter(group => group.dialer_restrictions?.length).length },
+      ]} />}
       {!groups&&canCreate && (
         <div className="flex justify-end">
           <Button variant="primary" onClick={() => setEditing({ kind: 'create' })}>
@@ -144,7 +156,8 @@ function Directory({ tab, parent, role, groups=false }: { tab: DirectoryTab; par
       ) : (
         <DataTable
           title={groups?'User Groups':titles[tab]} className={groups?'outbound-table':undefined}
-          searchPlaceholder={groups?'Search user groups':undefined}
+          searchPlaceholder={groups?'Search group name or purpose':undefined}
+          searchValue={groups ? row => `${row.name} ${row.description ?? ''}` : undefined}
           actionLabel={groups?row=>row.name:undefined}
           register={groups?{recordName:'group',emptyDescription:'Create a group for an organization branch, then assign users and dialer roles.',
             emptyAction:canCreate&&<Button onClick={()=>setEditing({kind:'create'})}>Add the first group</Button>}:undefined}
@@ -157,10 +170,13 @@ function Directory({ tab, parent, role, groups=false }: { tab: DirectoryTab; par
               {tab === 'organizations' && <Button onClick={() => selectOrganization(row.id)}>Select</Button>}
               {(tab==='teams'||tab==='memberships') && role==='owner' && session?.permissions.includes('identity.users.manage') &&
                 <Link className="btn btn-secondary" to={'/admin/roles?'+(tab==='teams'?'group':'member')+'='+row.id}>Dialer permissions</Link>}
+              {groups && !editable(row) && <Button onClick={() => setEditing({ kind: 'edit', row })}>View group</Button>}
               {editable(row) && (
                 <>
                   <Button onClick={() => setEditing({ kind: 'edit', row })}>Edit</Button>
-                  <Button onClick={() => setEditing({ kind: 'delete', row })}>Remove</Button>
+                  <Button disabled={groups && !!members.data?.some(member => member.team_id === row.id)}
+                    title={groups ? 'Remove group after reassigning its members' : undefined}
+                    onClick={() => setEditing({ kind: 'delete', row })}>Remove</Button>
                 </>
               )}
             </>
@@ -169,7 +185,11 @@ function Directory({ tab, parent, role, groups=false }: { tab: DirectoryTab; par
       )}
       {choices.isError && <ErrorState message={choices.error.message} retry={() => void choices.refetch()} />}
       {groups&&members.isError&&<ErrorState message={members.error.message} retry={()=>void members.refetch()}/>}
-      {editing && (
+      {editing && (groups && editing.kind !== 'delete' ? (
+        <AgentGroupEditor base={base} row={editing.row} branches={choices.data ?? []} members={members.data ?? []}
+          membersLoading={members.isPending} membersError={members.error?.message} canManage={!!canCreate}
+          close={() => setEditing(null)} saved={saved} />
+      ) : (
         <Editor
           tab={tab}
           groups={groups}
@@ -179,7 +199,7 @@ function Directory({ tab, parent, role, groups=false }: { tab: DirectoryTab; par
           close={() => setEditing(null)}
           saved={saved}
         />
-      )}
+      ))}
     </section>
   )
 }

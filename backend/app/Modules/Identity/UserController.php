@@ -39,6 +39,7 @@ final class UserController
             'role' => ['required', 'string', PlatformRole::CODE_PATTERN],
             'organization_id' => ['sometimes', 'integer:strict', 'min:1'],
             'extension_id' => ['sometimes', 'integer:strict', 'min:1'],
+            'team_id' => ['sometimes', 'integer:strict', 'min:1'],
         ]);
 
         return ApiResponse::success($request, $this->admin->create($request, $values)->summary(), 201);
