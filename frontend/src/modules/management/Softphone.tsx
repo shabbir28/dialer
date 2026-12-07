@@ -59,7 +59,7 @@ function useTones(enabled: boolean) {
   }
 }
 
-function MicrophoneCheck({ muted }: { muted: boolean }) {
+function MicrophoneCheck({ muted, live = false }: { muted: boolean; live?: boolean }) {
   const [stream, setStream] = useState<MediaStream | null>(null)
   const [level, setLevel] = useState(0)
   const [problem, setProblem] = useState('')
@@ -92,7 +92,7 @@ function MicrophoneCheck({ muted }: { muted: boolean }) {
     <div className="phone-mic">
       <Button onClick={() => void toggle()}><Mic />{stream ? 'Stop microphone test' : 'Test microphone'}</Button>
       {stream && <meter aria-label="Microphone level" min={0} max={100} value={muted ? 0 : level} />}
-      <small>{problem || 'The level is measured on this computer. Audio is not recorded or transmitted.'}</small>
+      <small>{problem || (live ? 'The level is measured on this computer. This is a live call: your voice is sent to the other person unless you mute.' : 'The level is measured on this computer. Audio is not recorded or transmitted.')}</small>
     </div>
   )
 }
@@ -393,7 +393,7 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
                       <Button type="submit" variant="primary" disabled={!NUMBER.test(transfer) || requestingAction}>Transfer call</Button>
                     </form>
                   )}
-                  <MicrophoneCheck muted={muted || held} />
+                  <MicrophoneCheck muted={muted || held} live={liveMode} />
                 </>
               )}
               {live && allows('hangup') && (
