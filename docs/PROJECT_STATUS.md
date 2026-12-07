@@ -2,6 +2,12 @@
 
 **4 December 2026.** All 20 modules have a local implementation, a simulated workflow, or both. The local application runs on Laravel, React and PostgreSQL. Production release and formal ticket closure remain open. The [63-ticket register](../mdtasks/README.md) is authoritative for individual acceptance criteria, dependencies and review state.
 
+## Platform roles · 8 December 2026
+
+The Add user dialog and platform Roles view offer Admin and Super Admin. Admin uses the assigned organization's permissions. Super Admin retains platform user administration and organization provisioning. Existing audit accounts retain restricted access until explicitly reassigned. Existing database role values and organization memberships preserve the previous grants. The API and OpenAPI contracts expose the two assignable platform roles.
+
+Verified locally with the Vite production build, 29 frontend tests, four shared contract checks, 73 Foundation tests and 79 isolated PostgreSQL integration tests. The integration suite validated 1,189 HTTP responses against OpenAPI, including role creation, promotion, denied escalation and preserved audit access. Chrome verified both dropdown options, user creation and role changes, and access to the organization permissions editor. [Identity design](architecture/IDENTITY.md)
+
 ## Date filters and call-control parity · 7 December 2026
 
 **Date filters.** Record tables have a search box and a date dropdown (Today by default, Yesterday, 7 days ago, 14 days ago, 1 month ago, custom range, all time). Six list endpoints accept a half-open UTC `from`/`to` window. Rate history is versioned configuration, so it has no date filter.

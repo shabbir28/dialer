@@ -10,22 +10,25 @@ import { SearchLead } from '../leads/SearchLead'
 import { OrganizationSettings } from '../organizations/settings'
 import { OrganizationRoles } from './OrganizationRoles'
 import { Softphone } from './Softphone'
-import type { WorkspacePage } from '../../workspace-types'
+import { platformRoles, platformRoleLabels, type WorkspacePage } from '../../workspace-types'
 
 function Roles() {
   const {orgId,organizations}=useWorkspace()
+  const [params] = useSearchParams()
   const owner=organizations.some(item=>item.id===orgId&&item.role==='owner')
+  const organizationPermissions = owner && (params.get('scope') === 'organization' || params.has('group') || params.has('member'))
   const users = useQuery({
     queryKey: ['platform-role-users'],
     staleTime: 0,
-    enabled: !owner,
+    enabled: !organizationPermissions,
     queryFn: ({ signal }) =>
       readDirectory<{ role: string; active: boolean }>('/api/v1/identity/users', signal),
   })
-  if(owner)return <OrganizationRoles/>
+  if (organizationPermissions) return <OrganizationRoles />
   return (
     <div className="page-stack">
-      <PageHeader title="Roles" description="Manage organization roles, group permissions and platform assignments.">
+      <PageHeader title="Roles" description="View platform roles and manage user assignments.">
+        {owner && <Link className="btn btn-secondary" to="/admin/roles?scope=organization">Organization permissions</Link>}
         <Link className="btn btn-primary" to="/admin/identity/users">
           Manage assignments
         </Link>
@@ -37,13 +40,13 @@ function Roles() {
       ) : (
         <DataTable
           title="Platform roles"
-          rows={['admin', 'auditor', 'operator'].map((role) => ({
+          rows={platformRoles.map((role) => ({
             role,
             assigned: users.data?.filter((u) => u.active && u.role === role).length ?? 0,
           }))}
           rowId={(r) => r.role}
           columns={[
-            { id: 'role', label: 'Role', value: (r) => r.role },
+            { id: 'role', label: 'Role', value: (r) => platformRoleLabels[r.role] },
             { id: 'assigned', label: 'Active users', value: (r) => r.assigned },
           ]}
         />

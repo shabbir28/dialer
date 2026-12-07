@@ -7,7 +7,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowRight, UserRound, Eye, EyeOff, KeyRound, Plus, ShieldCheck } from 'lucide-react'
 import { ApiError, apiRequest, initializeCsrf } from './workspace-api'
 import { useWorkspace } from './workspace-context'
-import type { SessionUser } from './workspace-types'
+import { platformRoles, platformRoleLabels, type SessionUser } from './workspace-types'
 import { DataTable } from './DataTable'
 import { UserExtension } from './modules/management/UserExtension'
 import { UserOrganizationAccess } from './modules/management/UserOrganizationAccess'
@@ -42,9 +42,9 @@ const newUser = z.object({
       (v) => new TextEncoder().encode(v).length <= 72 && !v.includes('\u0000'),
       'Use at most 72 bytes without null characters.',
     ),
-  role: z.enum(['operator', 'auditor', 'admin']),
+  role: z.enum(platformRoles).or(z.literal('')),
 })
-type PlatformUser = { id: number; name: string; email: string; role: string; active: boolean }
+type PlatformUser = Omit<SessionUser, 'permissions'> & { active: boolean }
 type Audit = {
   id: number
   actor_id: number | null
@@ -178,7 +178,7 @@ export function AccessPage() {
             <div>
               <dt>Platform role</dt>
               <dd>
-                <Status>{session.role}</Status>
+                <Status>{platformRoleLabels[session.role]}</Status>
               </dd>
             </div>
           </dl>
@@ -218,7 +218,9 @@ function UserEditor({
 }) {
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [tab,setTab]=useState('Profile')
-  const schema = user ? newUser.extend({ email: z.string(), password: z.string() }) : newUser
+  const schema = user
+    ? newUser.extend({ email: z.string(), password: z.string() })
+    : newUser.refine((values) => values.role !== '', { path: ['role'], message: 'Select a role.' })
   const {
     register,
     handleSubmit,
@@ -228,7 +230,7 @@ function UserEditor({
     resolver: zodResolver(schema),
     defaultValues: {
       name: user?.name ?? '',
-      role: (user?.role ?? 'operator') as 'operator' | 'auditor' | 'admin',
+      role: user?.restricted_access ? '' : (user?.role ?? 'admin'),
       email: user?.email ?? '',
       password: '',
     },
@@ -238,7 +240,7 @@ function UserEditor({
       await initializeCsrf()
       return apiRequest(user ? '/api/v1/identity/users/' + user.id : '/api/v1/identity/users', {
         method: user ? 'PATCH' : 'POST',
-        body: JSON.stringify(user ? { name: values.name, role: values.role } : values),
+        body: JSON.stringify(user ? { name: values.name, ...(values.role ? { role: values.role } : {}) } : values),
       })
     },
     onSuccess: onSaved,
@@ -256,6 +258,14 @@ function UserEditor({
     }
     onClose()
   }
+  const roleField = (
+    <Field label="Platform role" error={errors.role?.message}>
+      <select {...register('role')}>
+        {user?.restricted_access && <option value="">Keep existing restricted access</option>}
+        {Object.entries(platformRoleLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select>
+    </Field>
+  )
   return (
     <Modal editor title={confirmDiscard ? 'Discard changes?' : user ? 'Edit user' : 'Add user'} onClose={close}>
       {confirmDiscard ? (
@@ -270,8 +280,8 @@ function UserEditor({
         </>
       ) : (
         <form className="form-stack" noValidate onSubmit={handleSubmit((v) => save.mutate(v),errors=>setTab(errors.role?'Access':'Profile'))}>
-          <Tabs label="User sections" tabs={['Profile','Access','Extension'].map(id=>({id,label:id}))} value={tab} onChange={setTab}/>
-          <section hidden={tab!=='Profile'} className="space-y-3">
+          {user && <Tabs label="User sections" tabs={['Profile','Access','Extension'].map(id=>({id,label:id}))} value={tab} onChange={setTab}/>}
+          <section hidden={!!user && tab!=='Profile'} className="space-y-3">
           <Field label="Name" error={errors.name?.message}>
             <input {...register('name')} required maxLength={100} />
           </Field>
@@ -289,21 +299,16 @@ function UserEditor({
                   minLength={12}
                 />
               </Field>
+              {roleField}
             </>
           )}
           {user&&<Field label="Sign-in email"><input value={user.email} type="email" readOnly/></Field>}
           </section>
-          <section hidden={tab!=='Access'} className="space-y-3">
-          <Field label="Platform role" error={errors.role?.message}>
-            <select {...register('role')}>
-              <option value="operator">Operator</option>
-              <option value="auditor">Auditor</option>
-              <option value="admin">Admin</option>
-            </select>
-          </Field>
-          {user?.active&&tab==='Access'?<UserOrganizationAccess userId={user.id}/>:!user&&<p>Save the profile before assigning organization access and a group.</p>}
-          </section>
-          {tab==='Extension'&&(user?.active?<UserExtension userId={user.id} expanded/>:<p>Save the account and add it to the organization before assigning an extension.</p>)}
+          {user && <section hidden={tab!=='Access'} className="space-y-3">
+            {roleField}
+            {user.active && tab==='Access' && <UserOrganizationAccess userId={user.id}/>}
+          </section>}
+          {user?.active && tab==='Extension' && <UserExtension userId={user.id} expanded/>}
           <SaveError error={save.error} />
           <DirtyFormGuard dirty={isDirty && !save.isSuccess} />
           <div className="actions">
@@ -325,7 +330,7 @@ export function UsersPage() {
   const query = useRecords<PlatformUser>('users', '/api/v1/identity/users')
   const exportUsers=useMutation({mutationFn:async()=>{
     const all=await readDirectory<PlatformUser>('/api/v1/identity/users',new AbortController().signal)
-    downloadInventory('users.csv',[['ID','Name','Email','Platform role','Active'],...all.map(u=>[u.id,u.name,u.email,u.role,u.active])])
+    downloadInventory('users.csv',[['ID','Name','Email','Platform role','Active'],...all.map(u=>[u.id,u.name,u.email,platformRoleLabels[u.role],u.active])])
   },onError:()=>notify('Could not export the user directory.')})
   const rows = query.data?.pages.flatMap((p) => p.data) ?? []
   const [editor, setEditor] = useState<PlatformUser | 'create' | null>(null)
@@ -367,8 +372,8 @@ export function UsersPage() {
             { label: 'Platform accounts', value: query.data.pages[0]?.meta.total ?? rows.length },
             { label: 'Active in loaded records', value: rows.filter((row) => row.active).length },
             {
-              label: 'Administrators in loaded records',
-              value: rows.filter((row) => row.role === 'admin' && row.active).length,
+              label: 'Super admins in loaded records',
+              value: rows.filter((row) => row.role === 'super_admin' && row.active).length,
             },
           ]}
         />
@@ -387,7 +392,8 @@ export function UsersPage() {
           columns={[
             { id: 'name', label: 'Name', value: (r) => r.name },
             { id: 'email', label: 'Email', value: (r) => r.email },
-            { id: 'role', label: 'Role', value: (r) => r.role },
+            { id: 'role', label: 'Role', value: (r) => platformRoleLabels[r.role],
+              render: (r) => <>{platformRoleLabels[r.role]} {r.restricted_access && <Status>Restricted access</Status>}</> },
             {
               id: 'active',
               label: 'Status',

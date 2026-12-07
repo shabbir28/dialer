@@ -43,7 +43,7 @@ import Overview from './Overview'
 import { EmptyState, ErrorState, IconButton, Modal, Skeleton, ThemeButton } from './ui'
 import { WorkspaceProvider } from './WorkspaceProvider'
 import { useWorkspace } from './workspace-context'
-import type { WorkspacePage } from './workspace-types'
+import { platformRoleLabels, type WorkspacePage } from './workspace-types'
 import { managementMenu, menuLabels } from './management-navigation'
 import { DestinationIcon, groupIcons } from './navigation-icons'
 import './design-system.css'
@@ -306,7 +306,7 @@ function ProductLayout(props: Parameters<typeof AdminLayout>[0]) {
         </Suspense>
       </AuthLayout>
     )
-  if (session && (path === '/lab' || path === '/foundation') && session.role !== 'admin')
+  if (session && (path === '/lab' || path === '/foundation') && session.role !== 'super_admin')
     return <Navigate replace to={path === '/foundation' ? '/tools/foundation' : '/'} />
   if (path !== '/foundation' && path !== '/lab') {
     if (sessionLoading)
@@ -322,8 +322,8 @@ function ProductLayout(props: Parameters<typeof AdminLayout>[0]) {
         </AuthLayout>
       )
     if (!session) return <Navigate to="/sign-in" replace state={{ next: path }} />
-    const home =
-      session.role === 'operator' ? (session.permissions.includes('agents.read') ? '/agent' : '/tools') : session.role === 'auditor' ? '/supervisor' : '/admin/dashboard'
+    const memberHome = session.permissions.includes('agents.read') ? '/agent' : '/tools'
+    const home = session.role === 'super_admin' ? '/admin/dashboard' : session.restricted_access ? '/supervisor' : memberHome
     if (path === '/') return <Navigate replace to={home} />
     if (path === '/agent')
       return session.permissions.includes('agents.read') ? (
@@ -343,7 +343,7 @@ function ProductLayout(props: Parameters<typeof AdminLayout>[0]) {
           )}
         </Suspense>
       )
-    if (session.role !== 'admin')
+    if (session.role !== 'super_admin')
       return (
         <Navigate
           replace
@@ -518,7 +518,7 @@ function AdminLayout({
         </nav>
         {!isMobile && <button className="rail-account" aria-label="User profile" onClick={() => setOverlay('profile')}>
           <span className="account-initial">{session?.name.trim().slice(0, 1).toUpperCase() || <UserRound size={16}/>}</span>
-          <span><strong>{session?.name ?? 'Guest'}</strong><small>{session?.role ?? 'Preview access'}</small></span>
+          <span><strong>{session?.name ?? 'Guest'}</strong><small>{session ? platformRoleLabels[session.role] : 'Preview access'}</small></span>
           <ChevronsUpDown size={14}/>
         </button>}
       </>

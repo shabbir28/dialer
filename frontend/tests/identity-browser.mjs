@@ -208,6 +208,9 @@ try {
   await dialog.getByLabel('Email', { exact: true }).fill(email('member'))
   const memberPassword = randomBytes(24).toString('base64url')
   await dialog.getByLabel('Temporary password').fill(memberPassword)
+  const role = dialog.getByLabel('Platform role')
+  assert.deepEqual(await role.locator('option').allTextContents(), ['Admin', 'Super Admin'])
+  await role.selectOption('admin')
   await dialog.getByRole('button', { name: 'Save user' }).click()
   const row = page.getByRole('row').filter({ hasText: email('member') })
   async function checkRole(home) {
@@ -236,10 +239,9 @@ try {
   await memberActions.click()
   await row.getByRole('button', { name: 'Edit', exact: true }).click()
   await dialog.getByRole('button',{name:'Access',exact:true}).click()
-  await dialog.getByLabel('Platform role').selectOption('auditor')
+  await dialog.getByLabel('Platform role').selectOption('super_admin')
   await dialog.getByRole('button', { name: 'Save user' }).click()
-  await row.getByText('auditor', { exact: true }).waitFor()
-  if (routes) await checkRole('/supervisor')
+  await row.getByText('Super Admin', { exact: true }).waitFor()
   await memberActions.click()
   await row.getByRole('button', { name: 'Revoke sessions' }).click()
   await dialog.getByRole('button', { name: 'Confirm' }).click()
@@ -506,7 +508,7 @@ try {
       await retry.getByRole('button',{name:'Try again'}).click()
       await retry.locator('main h1').waitFor()
       assert.equal(await retry.getByRole('alert').count(),0)
-      console.log('Verified operator and auditor landings, membership loading, failure and retry.')
+      console.log('Verified Admin landing, membership loading, failure and retry.')
     } finally {await recovery.close()}
   }
   await page.getByRole('button', { name: 'User profile' }).click()

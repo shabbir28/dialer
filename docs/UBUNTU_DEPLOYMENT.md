@@ -105,7 +105,7 @@ php artisan migrate --force --no-interaction
 php artisan migrate:status
 ```
 
-Run the next command interactively for the first staging administrator. Use a synthetic email ending in `.test` and choose the `admin` role. Create an organization in the console after signing in.
+Run the next command interactively for the first staging administrator. Use a synthetic email ending in `.test` and choose the `super_admin` role. Create an organization in the console after signing in.
 
 ```bash
 php artisan identity:create-lab-user

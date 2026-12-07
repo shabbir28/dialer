@@ -34,14 +34,19 @@ export function csrfHeader(cookie: string): string | null {
   }
 }
 
+export function allowsWorkspaceOrigin(address: Pick<Location, 'hostname' | 'origin' | 'protocol'>, publicDemoOrigins?: string) {
+  return ['127.0.0.1', 'localhost', '[::1]'].includes(address.hostname) ||
+    (address.protocol === 'https:' && publicDemoOrigins?.split(',').includes(address.origin) === true)
+}
+
 export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<Envelope<T>> {
   const resource = path.split('?', 1)[0] ?? ''
   if (
     !/^\/api\/v1\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+(?:\.json)?$/i.test(resource) ||
     path.includes('#') ||
-    !['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
+    !allowsWorkspaceOrigin(location, import.meta.env?.VITE_PUBLIC_DEMO_ORIGIN)
   ) {
-    throw new ApiError(0, 'This request requires the local workspace.')
+    throw new ApiError(0, 'Open the workspace at its configured address.')
   }
   const method = (options.method ?? 'GET').toUpperCase()
   const headers = new Headers(options.headers)

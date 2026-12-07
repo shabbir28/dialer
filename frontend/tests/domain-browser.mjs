@@ -289,6 +289,7 @@ export async function verifyDomains({page,origin,organizationId,observer,confere
   await page.getByRole('row').filter({hasText:'Synthetic removal log check'}).waitFor()
   await capture('dnc-removal-log')
   await go('/admin/roles','Roles')
+  await page.getByRole('link', { name:'Organization permissions', exact:true }).click()
   await page.getByRole('button',{name:'New role'}).click()
   await dialog.getByLabel('Role name').fill('Report reviewers')
   await dialog.getByRole('button',{name:'Reports',exact:true}).click()

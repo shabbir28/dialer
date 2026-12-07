@@ -11,7 +11,10 @@ final class User extends Authenticatable
 {
     use HasApiTokens;
 
-    public const ROLES = ['admin', 'auditor', 'operator'];
+    // Keep persisted values stable so existing accounts retain their permissions.
+    public const ROLES = ['admin' => 'operator', 'super_admin' => 'admin'];
+
+    private const STORED_ROLES = ['operator', 'admin', 'auditor'];
 
     private const SCOPED_DOMAINS = ['organizations', 'agents', 'compliance', 'leads', 'campaigns', 'calls', 'inbound', 'carriers',
         'routing', 'dialing', 'callbacks', 'recordings', 'monitoring', 'reports', 'provider'];
@@ -35,7 +38,7 @@ final class User extends Authenticatable
             'auditor' => ['identity.audit.read'],
             default => [],
         };
-        if (in_array($this->platform_role, self::ROLES, true)) {
+        if (in_array($this->platform_role, self::STORED_ROLES, true)) {
             foreach (self::SCOPED_DOMAINS as $domain) {
                 $permissions[] = $domain.'.read';
                 if ($this->platform_role !== 'auditor') {
@@ -71,6 +74,13 @@ final class User extends Authenticatable
 
     public function summary(): array
     {
-        return ['id' => $this->getKey(), 'name' => $this->name, 'email' => $this->email, 'role' => $this->platform_role, 'active' => $this->active];
+        return [
+            'id' => $this->getKey(),
+            'name' => $this->name,
+            'email' => $this->email,
+            'role' => $this->platform_role === self::ROLES['super_admin'] ? 'super_admin' : 'admin',
+            'active' => $this->active,
+            'restricted_access' => $this->platform_role === 'auditor',
+        ];
     }
 }

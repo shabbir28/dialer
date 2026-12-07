@@ -19,7 +19,7 @@ final class UserAdmin
                 $actor = User::query()->lockForUpdate()->findOrFail($request->user()->id);
                 Gate::forUser($actor)->authorize('create', User::class);
                 $user = User::create(['name' => $values['name'], 'email' => $values['email'],
-                    'password' => $values['password'], 'platform_role' => $values['role']])->refresh();
+                    'password' => $values['password'], 'platform_role' => User::ROLES[$values['role']]])->refresh();
                 AuditTrail::record($request, 'identity.user.created', 'platform', $user->id);
 
                 return $user;
@@ -44,9 +44,10 @@ final class UserAdmin
 
             $invalidate = $ability !== 'update';
             if ($ability === 'update') {
-                if (isset($changes['role']) && $changes['role'] !== $user->platform_role) {
+                $role = isset($changes['role']) ? User::ROLES[$changes['role']] : $user->platform_role;
+                if ($role !== $user->platform_role) {
                     abort_if($actor->is($user), 403);
-                    $user->platform_role = $changes['role'];
+                    $user->platform_role = $role;
                     $invalidate = true;
                 }
                 $user->name = $changes['name'] ?? $user->name;

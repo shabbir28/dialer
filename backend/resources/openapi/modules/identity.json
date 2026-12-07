@@ -474,8 +474,7 @@
                     "type": "string",
                     "enum": [
                       "admin",
-                      "auditor",
-                      "operator"
+                      "super_admin"
                     ]
                   }
                 },
@@ -582,8 +581,7 @@
                     "type": "string",
                     "enum": [
                       "admin",
-                      "auditor",
-                      "operator"
+                      "super_admin"
                     ]
                   }
                 },
@@ -871,12 +869,15 @@
             "type": "string",
             "enum": [
               "admin",
-              "auditor",
-              "operator"
+              "super_admin"
             ]
           },
           "active": {
             "type": "boolean"
+          },
+          "restricted_access": {
+            "type": "boolean",
+            "description": "True for an existing account retaining its previous audit access."
           }
         },
         "required": [
@@ -884,7 +885,8 @@
           "name",
           "email",
           "role",
-          "active"
+          "active",
+          "restricted_access"
         ],
         "additionalProperties": false
       },
@@ -909,12 +911,15 @@
             "type": "string",
             "enum": [
               "admin",
-              "auditor",
-              "operator"
+              "super_admin"
             ]
           },
           "active": {
             "type": "boolean"
+          },
+          "restricted_access": {
+            "type": "boolean",
+            "description": "True for an existing account retaining its previous audit access."
           },
           "permissions": {
             "type": "array",
@@ -929,6 +934,7 @@
           "email",
           "role",
           "active",
+          "restricted_access",
           "permissions"
         ],
         "additionalProperties": false

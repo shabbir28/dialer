@@ -36,7 +36,7 @@ final class UserController
                     $fail('Use a password of up to 72 bytes without null characters.');
                 }
             }],
-            'role' => ['required', 'string', Rule::in(User::ROLES)],
+            'role' => ['required', 'string', Rule::in(array_keys(User::ROLES))],
         ]);
 
         return ApiResponse::success($request, $this->admin->create($request, $values)->summary(), 201);
@@ -47,7 +47,7 @@ final class UserController
         Gate::authorize('create', User::class);
         $changes = IdentityInput::read($request, [
             'name' => ['required_without:role', 'string', 'max:100'],
-            'role' => ['required_without:name', 'string', Rule::in(User::ROLES)],
+            'role' => ['required_without:name', 'string', Rule::in(array_keys(User::ROLES))],
         ]);
 
         return ApiResponse::success($request, $this->admin->change($request, $user, 'update', $changes)->summary());

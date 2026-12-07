@@ -42,7 +42,7 @@ function Recordings() {
   const manage =
     session?.permissions.includes('recordings.manage') &&
     ['owner', 'manager'].includes(organizations.find((o) => o.id === orgId)?.role ?? '')
-  const reviewer = ['admin', 'auditor'].includes(session?.role ?? '')
+  const reviewer = session?.role === 'super_admin' || session?.restricted_access === true
   const choices = useQuery({
     queryKey: ['qa-template-list', orgId],
     enabled: reviewer,

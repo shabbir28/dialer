@@ -52,7 +52,7 @@ export function OperationalReportView({id,orgId,range,editRange,...heading}:{
   id:OperationalReportId;orgId:number;range:ReportPeriod;editRange:()=>void
 } & ReportHeading){
   const {session}=useWorkspace()
-  const prefix=session?.role==='admin'?'/admin':'/tools'
+  const prefix=session?.role==='super_admin'?'/admin':'/tools'
   const view:ReportDefinition=operationalReports[id]
   const [filter,setFilter]=useState<Partial<Record<FieldKey,string|number>>>({})
   const [searchTerm,setSearchTerm]=useState('')

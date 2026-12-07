@@ -63,12 +63,14 @@ export default function Monitor() {
     if (!stream || !orgId || !session) return
     let disposed = false
     const authRequests = new AbortController()
+    const secure = location.protocol === 'https:'
     setConnection('Connecting')
     const client = new Pusher(stream.app_key, {
       cluster: 'local',
-      wsHost: '127.0.0.1',
+      wsHost: secure ? location.hostname : '127.0.0.1',
       wsPort: stream.port,
-      forceTLS: false,
+      wssPort: Number(location.port || '443'),
+      forceTLS: secure,
       enabledTransports: ['ws'],
       disableStats: true,
       channelAuthorization: {
@@ -123,8 +125,8 @@ export default function Monitor() {
   const refresh=()=>{void query.refetch();void report.refetch()}
   return <div className="grid min-w-0 gap-3">
     <PageHeader title={view.label} description="Calls, agents and infrastructure observations for this workspace.">
-      <Link className="btn btn-secondary" to={(session?.role==='admin'?'/admin':'/tools')+'/reports'}>All reports</Link>
-      {view.id==='system'&&<Link className="btn btn-secondary" to={(session?.role==='admin'?'/admin':'/tools')+'/foundation'}>Application health</Link>}
+      <Link className="btn btn-secondary" to={(session?.role==='super_admin'?'/admin':'/tools')+'/reports'}>All reports</Link>
+      {view.id==='system'&&<Link className="btn btn-secondary" to={(session?.role==='super_admin'?'/admin':'/tools')+'/foundation'}>Application health</Link>}
       <Button onClick={refresh} disabled={refreshing}><RefreshCw size={14}/>Refresh snapshot</Button>
     </PageHeader>
     <Tabs label="Realtime reports" tabs={views} value={view.id} onChange={id=>{

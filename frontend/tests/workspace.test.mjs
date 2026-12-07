@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { randomUUID } from 'node:crypto'
-import { csrfHeader, apiRequest, ApiError } from '../src/workspace-api.ts'
+import { allowsWorkspaceOrigin, csrfHeader, apiRequest, ApiError } from '../src/workspace-api.ts'
 import { fixtureDates, summarizeCalls } from '../src/operations-fixture.ts'
 import { dayBounds, inBounds, optionLabel, presetDays, windowUrl } from '../src/date-range.ts'
 import { pageNumbers, pageRows, projectRows } from '../src/table-data.ts'
@@ -73,6 +73,22 @@ test('CSRF token is read by exact cookie name and invalid encoding is refused', 
   assert.equal(csrfHeader('other=x; XSRF-TOKEN=some%2Bsafe%3D'), 'some+safe=')
   assert.equal(csrfHeader('prefix-XSRF-TOKEN=something'), null)
   assert.equal(csrfHeader('XSRF-TOKEN=%ZZ'), null)
+})
+test('the public demo only allows the configured HTTPS origin', () => {
+  const demo = 'https://dialer.example.test'
+  assert.equal(allowsWorkspaceOrigin(new URL('http://127.0.0.1:5173')), true)
+  assert.equal(allowsWorkspaceOrigin(new URL(demo)), false)
+  assert.equal(allowsWorkspaceOrigin(new URL(demo), demo), true)
+  assert.equal(allowsWorkspaceOrigin(new URL('http://dialer.example.test'), demo), false)
+  assert.equal(allowsWorkspaceOrigin(new URL('https://dialer.example.test:8443'), demo), false)
+  assert.equal(allowsWorkspaceOrigin(new URL('https://dialer.example.test.other.test'), demo), false)
+  const ipDemo = 'https://203.0.113.7:18081'
+  assert.equal(allowsWorkspaceOrigin(new URL(ipDemo), ipDemo), true)
+  assert.equal(allowsWorkspaceOrigin(new URL('https://203.0.113.7'), ipDemo), false)
+  const transition = `${ipDemo},${demo}:18081`
+  assert.equal(allowsWorkspaceOrigin(new URL(ipDemo), transition), true)
+  assert.equal(allowsWorkspaceOrigin(new URL(`${demo}:18081`), transition), true)
+  assert.equal(allowsWorkspaceOrigin(new URL(demo), transition), false)
 })
 test('authenticated API client restricts destinations, correlates responses and supplies decoded CSRF only for mutations', async (t) => {
   const previous = ['location', 'document'].map((key) => [
