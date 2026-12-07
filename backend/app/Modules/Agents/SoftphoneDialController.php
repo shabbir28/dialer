@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Agents;
+
+use App\Modules\CallControl\CallEventBroadcaster;
+use App\Modules\CallControl\OriginateGuard;
+use App\Modules\Foundation\Http\ApiResponse;
+use App\Modules\Organizations\DirectoryAccess;
+use App\Modules\Provider\CallProvider;
+use App\Modules\Provider\MockCallProvider;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
+
+/**
+ * Places a call from the signed-in member's own softphone extension: Asterisk rings that extension first and then
+ * dials the destination. The same contact check and lab-number allowlist as click-to-call apply, and the answer says
+ * plainly whether the call was handed to the call server or only recorded as a simulation.
+ */
+final class SoftphoneDialController
+{
+    public function __invoke(
+        SoftphoneDialRequest $request,
+        int $organization,
+        SoftphoneExtension $extensions,
+        OriginateGuard $guard,
+        CallProvider $provider,
+        CallEventBroadcaster $stream,
+    ): JsonResponse {
+        DirectoryAccess::scope($request->user(), $organization);
+        $destination = $request->validated('destination');
+        $assigned = $extensions->resolve($organization, (int) $request->user()->getKey());
+        if ($assigned === null) {
+            throw ValidationException::withMessages(['destination' => ['No active softphone extension is assigned to you.']]);
+        }
+        $eligibility = $guard->check($organization, $destination);
+        $input = ['extension' => (string) $assigned['number'], 'destination' => $destination];
+        $live = $eligibility['eligible'] && $provider->supports('click-to-call');
+        try {
+            $outcome = $live ? $provider->perform($organization, 'click-to-call', $input) : (new MockCallProvider())->perform($organization, 'click-to-call', $input);
+        } catch (RuntimeException) {
+            abort(409, 'The call server did not accept the call. Check that it is running and the trunk is configured.');
+        }
+        $id = DB::transaction(function () use ($organization, $request, $input, $outcome): int {
+            return DB::table('call_control_actions')->insertGetId([
+                'organization_id' => $organization, 'call_id' => null, 'operation' => 'click-to-call', 'mode' => $outcome['mode'],
+                'parameters' => json_encode($input + ['source' => 'softphone', 'user_id' => $request->user()->getKey()], JSON_THROW_ON_ERROR),
+                'key_id' => null, 'created_at' => now(),
+            ]);
+        });
+        $stream->publish($organization, ['operation' => 'click-to-call', 'action_id' => $id, 'call_id' => null, 'correlation_id' => null, 'at' => now()->utc()->toISOString()]);
+
+        return ApiResponse::success($request, [
+            'id' => $id, 'mode' => $outcome['mode'], 'dispatched' => $outcome['dispatched'],
+            'extension' => $input['extension'], 'eligibility' => $eligibility, 'recorded_at' => now()->utc()->toISOString(),
+        ]);
+    }
+}

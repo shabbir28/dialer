@@ -19,6 +19,8 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
     require __DIR__.'/monitoring.php';
     Route::get('organizations/{organization}/softphone/extension', \App\Modules\Agents\SoftphoneController::class)
         ->whereNumber('organization')->name('softphone.extension');
+    Route::post('organizations/{organization}/softphone/dial', \App\Modules\Agents\SoftphoneDialController::class)
+        ->whereNumber('organization')->name('softphone.dial');
     Route::controller(\App\Modules\Agents\SoftphoneCallController::class)->group(function (): void {
         Route::get('organizations/{organization}/softphone/calls', 'index')->whereNumber('organization')->name('softphone.calls.index');
         Route::post('organizations/{organization}/softphone/calls', 'store')->whereNumber('organization')->name('softphone.calls.store');

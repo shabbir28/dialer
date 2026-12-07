@@ -128,6 +128,7 @@ function Phoneset({ org }: { org: number }) {
   const [notes, setNotes] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [liveNote, setLiveNote] = useState('')
   const play = useTones(sound)
   const extension = assignment.data?.data.extension
 
@@ -156,6 +157,23 @@ function Phoneset({ org }: { org: number }) {
     const target = number.trim()
     if (!NUMBER.test(target)) return setError('Enter digits (up to 24, with optional +, * or #) or an ext_ reference.')
     start('outbound', target)
+    void placeLiveCall(target)
+  }
+  // Ask the server to place the real call. The rehearsal screen keeps running either way, and the note says what really happened.
+  async function placeLiveCall(target: string) {
+    if (!/^\+?[0-9]{7,20}$/.test(target)) return setLiveNote('Simulation only: live calls need a full phone number.')
+    setLiveNote('Contacting the call server…')
+    try {
+      const result = await apiRequest<{ mode: string; dispatched: boolean; extension: string; eligibility: { reason: string } }>(base + '/dial', {
+        method: 'POST', body: JSON.stringify({ destination: target }),
+      })
+      const data = result.data
+      setLiveNote(data.dispatched
+        ? 'Live call started: extension ' + data.extension + ' rings first. Answer it, then the customer is dialed.'
+        : 'Simulation only: no real call was placed (' + data.eligibility.reason.replace(/_/g, ' ') + (data.mode === 'live' ? '' : '; live calling is off or this number is not on the lab list') + ').')
+    } catch (e) {
+      setLiveNote(e instanceof Error ? e.message : 'The live call could not be started.')
+    }
   }
   function press(key: string) {
     play(tones[key]!, 140)
@@ -199,7 +217,7 @@ function Phoneset({ org }: { org: number }) {
           notes: notes.trim() || null, transferred_to: call.transferredTo,
         }),
       })
-      reset(); setNumber('')
+      reset(); setNumber(''); setLiveNote('')
       await cache.invalidateQueries({ queryKey: ['softphone-calls', org] })
       notify('Rehearsal call saved')
     } catch (e) {
@@ -242,6 +260,7 @@ function Phoneset({ org }: { org: number }) {
             <Status tone={phase === 'idle' && !dnd ? 'good' : 'warn'}>{state}</Status>
           </header>
 
+          {liveNote && <p role="status" className="phone-live">{liveNote}</p>}
           {phase === 'idle' && (
             <form onSubmit={submit} className="phone-body">
               <div className="phone-display">

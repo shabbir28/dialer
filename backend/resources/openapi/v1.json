@@ -18869,6 +18869,102 @@
         ]
       }
     },
+    "/api/v1/organizations/{organization}/softphone/dial": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Place a call from my softphone extension",
+        "operationId": "dialFromSoftphone",
+        "description": "Asterisk rings the signed-in member's softphone extension first, then dials the destination through the carrier trunk. Suppressed, revoked or expired contacts are refused. Only numbers on the lab allowlist are dialed live; every other number is recorded as a simulation and never dispatched. Live calling needs DIALER_CALL_PROVIDER=asterisk on the server.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SoftphoneDialInput"
+              },
+              "example": {
+                "destination": "+15550100000"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Accepted. mode says whether the call went to the call server (live) or was only recorded (simulation).",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SoftphoneDial"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
     "/api/v1/system/settings": {
       "parameters": [],
       "get": {
@@ -36476,6 +36572,73 @@
           "notes",
           "transferred_to"
         ]
+      },
+      "SoftphoneDialInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "destination"
+        ],
+        "properties": {
+          "destination": {
+            "type": "string",
+            "pattern": "^\\+?[0-9]{7,20}$"
+          }
+        }
+      },
+      "SoftphoneDial": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "mode",
+          "dispatched",
+          "extension",
+          "eligibility",
+          "recorded_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "mode": {
+            "enum": [
+              "simulation",
+              "live"
+            ]
+          },
+          "dispatched": {
+            "type": "boolean"
+          },
+          "extension": {
+            "type": "string"
+          },
+          "eligibility": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "eligible",
+              "reason",
+              "subject_known"
+            ],
+            "properties": {
+              "eligible": {
+                "type": "boolean"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "subject_known": {
+                "type": "boolean"
+              }
+            }
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
       },
       "SystemSettings": {
         "type": "object",
