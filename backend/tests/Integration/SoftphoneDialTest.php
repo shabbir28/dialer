@@ -101,4 +101,21 @@ final class SoftphoneDialTest extends TestCase
         config(['dialer.lab_destinations' => ['+15550100000']]);
         $this->dial('+15550100000')->assertStatus(409)->assertDontSee('secret detail');
     }
+
+    public function test_the_browser_phone_secret_goes_only_to_the_assigned_member_while_live_calling_is_on(): void
+    {
+        $url = '/api/v1/organizations/'.$this->org->id.'/softphone/webrtc';
+        config(['dialer.softphone.secret' => 'synthetic-webrtc-secret', 'dialer.call_provider' => 'mock']);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.available', false)->assertJsonPath('data.password', null);
+
+        $this->assignExtension();
+        $this->getJson($url)->assertOk()->assertJsonPath('data.available', false)->assertJsonPath('data.password', null);
+
+        config(['dialer.call_provider' => 'asterisk']);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.available', true)->assertJsonPath('data.username', '1001')
+            ->assertJsonPath('data.password', 'synthetic-webrtc-secret')->assertHeader('Cache-Control', 'no-store, private');
+
+        config(['dialer.softphone.extension' => '2002']);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.available', false)->assertJsonPath('data.password', null);
+    }
 }

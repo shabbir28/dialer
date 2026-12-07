@@ -15,4 +15,10 @@ return [
         'secret' => env('ASTERISK_AMI_SECRET', ''),
         'context' => env('ASTERISK_ORIGINATE_CONTEXT', 'dialer-out'),
     ],
+    // Browser phone (WebRTC). The secret is only ever read from the environment and handed to the one member assigned this extension.
+    'softphone' => [
+        'extension' => env('ASTERISK_SOFTPHONE_EXTENSION', '1001'),
+        'secret' => env('ASTERISK_SOFTPHONE_SECRET', ''),
+        'websocket_url' => env('ASTERISK_WEBSOCKET_URL', ''),
+    ],
 ];

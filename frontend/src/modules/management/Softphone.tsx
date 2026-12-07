@@ -7,6 +7,7 @@ import { DataTable } from '../../DataTable'
 import { apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 import { readDirectory } from '../organizations/directory'
+import { useBrowserPhone, type BrowserPhoneDetails } from './browserPhone'
 import './softphone.css'
 
 type Outcome = 'completed' | 'missed' | 'declined' | 'cancelled' | 'busy' | 'no_answer'
@@ -129,6 +130,27 @@ function Phoneset({ org }: { org: number }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [liveNote, setLiveNote] = useState('')
+  // Live mode: the screen follows the real call through the browser phone instead of the rehearsal timers.
+  const [liveMode, setLiveMode] = useState(false)
+  const liveRef = useRef(false)
+  const webrtc = useQuery({
+    queryKey: ['softphone-webrtc', org, session?.id],
+    queryFn: ({ signal }) => apiRequest<BrowserPhoneDetails>(base + '/webrtc', { signal }),
+    staleTime: 5 * 60_000,
+  })
+  const browser = useBrowserPhone(webrtc.data?.data, {
+    onAnswered: () => {
+      if (!liveRef.current) return
+      setCall((current) => current && { ...current, answeredAt: Date.now() })
+      setSeconds(0); setPhase('connected')
+      setLiveNote('Your browser phone is connected. The customer’s phone is being dialed: you will hear it ring, then them.')
+    },
+    onEnded: (answered) => {
+      if (!liveRef.current) return
+      liveRef.current = false; setLiveMode(false)
+      finish(answered ? 'completed' : 'cancelled')
+    },
+  })
   const play = useTones(sound)
   const extension = assignment.data?.data.extension
 
@@ -156,7 +178,10 @@ function Phoneset({ org }: { org: number }) {
     event.preventDefault()
     const target = number.trim()
     if (!NUMBER.test(target)) return setError('Enter digits (up to 24, with optional +, * or #) or an ext_ reference.')
+    const goLive = browser.state === 'ready' && /^\+?[0-9]{7,20}$/.test(target)
     start('outbound', target)
+    liveRef.current = goLive; setLiveMode(goLive)
+    if (goLive) browser.expectCall()
     void placeLiveCall(target)
   }
   // Ask the server to place the real call. The rehearsal screen keeps running either way, and the note says what really happened.
@@ -168,10 +193,14 @@ function Phoneset({ org }: { org: number }) {
         method: 'POST', body: JSON.stringify({ destination: target }),
       })
       const data = result.data
+      if (!data.dispatched) { liveRef.current = false; setLiveMode(false) }
       setLiveNote(data.dispatched
-        ? 'Live call started: extension ' + data.extension + ' rings first. Answer it, then the customer is dialed.'
+        ? (liveRef.current
+          ? 'Live call started. Your browser phone is connecting…'
+          : 'Live call started: extension ' + data.extension + ' rings first. Answer it, then the customer is dialed.')
         : 'Simulation only: no real call was placed (' + data.eligibility.reason.replace(/_/g, ' ') + (data.mode === 'live' ? '' : '; live calling is off or this number is not on the lab list') + ').')
     } catch (e) {
+      liveRef.current = false; setLiveMode(false)
       setLiveNote(e instanceof Error ? e.message : 'The live call could not be started.')
     }
   }
@@ -184,6 +213,16 @@ function Phoneset({ org }: { org: number }) {
 
   // The simulated network: progress, answer and time-outs.
   useEffect(() => {
+    if (liveMode) {
+      // A real call: give up if the call server never rings the browser phone.
+      if (phase !== 'dialing') return
+      const timer = window.setTimeout(() => {
+        liveRef.current = false; setLiveMode(false); browser.hangup()
+        setLiveNote('The call server did not ring the browser phone in time.')
+        finish('cancelled')
+      }, 40_000)
+      return () => window.clearTimeout(timer)
+    }
     if (phase === 'dialing') {
       const timer = window.setTimeout(() => setPhase('ringing'), 700)
       return () => window.clearTimeout(timer)
@@ -197,7 +236,7 @@ function Phoneset({ org }: { org: number }) {
       )
       return () => { window.clearInterval(ring); window.clearTimeout(timer) }
     }
-  }, [phase]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [phase, liveMode]) // eslint-disable-line react-hooks/exhaustive-deps
   const answeredAt = call?.answeredAt
   useEffect(() => {
     if (phase !== 'connected' || !answeredAt) return
@@ -246,7 +285,9 @@ function Phoneset({ org }: { org: number }) {
   return (
     <div className="page-stack">
       <DirtyFormGuard dirty={phase !== 'idle'} />
-      <PageHeader title="Softphone" description="Practice the full call flow and keep a history. Calls are simulated: no real number is dialed.">
+      <PageHeader title="Softphone" description={browser.state === 'off' || browser.state === 'failed'
+        ? 'Practice the full call flow and keep a history. Calls are simulated unless live calling is switched on for your extension.'
+        : 'Your browser is the phone. Calls to numbers on the lab list are real; any other number is a rehearsal.'}>
         <Button onClick={() => void history.refetch()} disabled={history.isFetching}><RefreshCw />Refresh</Button>
       </PageHeader>
       {assignment.isError && <ErrorState message={assignment.error.message} retry={() => void assignment.refetch()} />}
@@ -260,6 +301,12 @@ function Phoneset({ org }: { org: number }) {
             <Status tone={phase === 'idle' && !dnd ? 'good' : 'warn'}>{state}</Status>
           </header>
 
+          {browser.state !== 'off' && (
+            <p role="status" className="phone-live">
+              {browser.state === 'connecting' ? 'Browser phone: connecting…' : browser.state === 'failed' ? 'Browser phone: not connected. ' + browser.problem
+                : 'Browser phone: connected' + (browser.problem ? '. ' + browser.problem : '')}
+            </p>
+          )}
           {liveNote && <p role="status" className="phone-live">{liveNote}</p>}
           {phase === 'idle' && (
             <form onSubmit={submit} className="phone-body">
@@ -299,10 +346,10 @@ function Phoneset({ org }: { org: number }) {
               {phase === 'connected' && (
                 <>
                   <div className="phone-controls">
-                    <button type="button" aria-pressed={muted} onClick={() => setMuted(!muted)}>{muted ? <MicOff /> : <Mic />}{muted ? 'Unmute' : 'Mute'}</button>
-                    <button type="button" aria-pressed={held} onClick={() => setHeld(!held)}>{held ? <Play /> : <Pause />}{held ? 'Resume' : 'Hold'}</button>
-                    <button type="button" aria-pressed={panel === 'keypad'} onClick={() => setPanel(panel === 'keypad' ? 'none' : 'keypad')}><Grid3x3 />Keypad</button>
-                    <button type="button" aria-pressed={panel === 'transfer'} onClick={() => setPanel(panel === 'transfer' ? 'none' : 'transfer')}><PhoneForwarded />Transfer</button>
+                    <button type="button" aria-pressed={muted} onClick={() => { const next = !muted; setMuted(next); if (liveMode) browser.mute(next) }}>{muted ? <MicOff /> : <Mic />}{muted ? 'Unmute' : 'Mute'}</button>
+                    {!liveMode && <button type="button" aria-pressed={held} onClick={() => setHeld(!held)}>{held ? <Play /> : <Pause />}{held ? 'Resume' : 'Hold'}</button>}
+                    {!liveMode && <button type="button" aria-pressed={panel === 'keypad'} onClick={() => setPanel(panel === 'keypad' ? 'none' : 'keypad')}><Grid3x3 />Keypad</button>}
+                    {!liveMode && <button type="button" aria-pressed={panel === 'transfer'} onClick={() => setPanel(panel === 'transfer' ? 'none' : 'transfer')}><PhoneForwarded />Transfer</button>}
                   </div>
                   {panel === 'keypad' && <><output aria-label="Digits sent">{sent || 'Press a key to send a tone'}</output>{keypad}</>}
                   {panel === 'transfer' && (
@@ -315,7 +362,10 @@ function Phoneset({ org }: { org: number }) {
                 </>
               )}
               {live && (
-                <button type="button" className="phone-hangup" onClick={() => finish(phase === 'connected' ? 'completed' : 'cancelled')}>
+                <button type="button" className="phone-hangup" onClick={() => {
+                  if (liveMode) { liveRef.current = false; setLiveMode(false); browser.hangup() }
+                  finish(phase === 'connected' ? 'completed' : 'cancelled')
+                }}>
                   <PhoneOff size={18} />{phase === 'connected' ? 'Hang up' : 'Cancel call'}
                 </button>
               )}

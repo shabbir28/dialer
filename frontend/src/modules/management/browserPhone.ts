@@ -1,0 +1,111 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Registerer, RegistererState, SessionState, UserAgent, type Invitation } from 'sip.js'
+import { SessionDescriptionHandler } from 'sip.js/lib/platform/web'
+
+export type BrowserPhoneDetails = { available: boolean; server: string | null; extension: string | null; username: string | null; password: string | null }
+export type BrowserPhoneState = 'off' | 'connecting' | 'ready' | 'in-call' | 'failed'
+
+/** How long after pressing Call a ring from the call server is accepted as our own call. */
+const EXPECT_MS = 45_000
+
+type Handlers = { onAnswered: () => void; onEnded: (answered: boolean) => void }
+
+/**
+ * Browser phone. It registers the signed-in member's extension with the call server over a secure WebSocket and picks
+ * up only the call that the member has just asked for. Any other ring is declined.
+ */
+export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handlers: Handlers) {
+  const [state, setState] = useState<BrowserPhoneState>('off')
+  const [problem, setProblem] = useState('')
+  const expectUntil = useRef(0)
+  const session = useRef<Invitation | null>(null)
+  const callbacks = useRef(handlers)
+  callbacks.current = handlers
+
+  const server = details?.available ? details.server : null
+  const username = details?.username ?? null
+  const password = details?.password ?? null
+
+  useEffect(() => {
+    if (!server || !username || !password) { setState('off'); return }
+    const uri = UserAgent.makeURI('sip:' + username + '@' + window.location.hostname)
+    if (!uri) { setState('failed'); setProblem('The browser phone address is not valid.'); return }
+    const audio = new Audio()
+    audio.autoplay = true
+    let stopped = false
+    setState('connecting'); setProblem('')
+
+    const agent = new UserAgent({
+      uri,
+      transportOptions: { server },
+      authorizationUsername: username,
+      authorizationPassword: password,
+      logLevel: 'error',
+      sessionDescriptionHandlerFactoryOptions: { peerConnectionConfiguration: { iceServers: [] } },
+      delegate: {
+        onInvite: (invitation) => {
+          if (Date.now() > expectUntil.current || session.current) {
+            void invitation.reject({ statusCode: 486 })
+            return
+          }
+          expectUntil.current = 0
+          session.current = invitation
+          let answered = false
+          invitation.stateChange.addListener((next) => {
+            if (next === SessionState.Established) {
+              answered = true
+              const handler = invitation.sessionDescriptionHandler
+              if (handler instanceof SessionDescriptionHandler) {
+                const stream = new MediaStream()
+                handler.peerConnection?.getReceivers().forEach((receiver) => { if (receiver.track) stream.addTrack(receiver.track) })
+                audio.srcObject = stream
+                void audio.play().catch(() => undefined)
+              }
+              setState('in-call')
+              callbacks.current.onAnswered()
+            } else if (next === SessionState.Terminated) {
+              audio.srcObject = null
+              session.current = null
+              if (!stopped) setState('ready')
+              callbacks.current.onEnded(answered)
+            }
+          })
+          invitation.accept({ sessionDescriptionHandlerOptions: { constraints: { audio: true, video: false } } }).catch(() => {
+            setProblem('The microphone was blocked, so the call could not be answered. Allow it in the browser and try again.')
+          })
+        },
+      },
+    })
+    const registerer = new Registerer(agent, { expires: 300 })
+    registerer.stateChange.addListener((next) => {
+      if (stopped) return
+      if (next === RegistererState.Registered) { setState((current) => (current === 'in-call' ? current : 'ready')); setProblem('') }
+      if (next === RegistererState.Unregistered) setState((current) => (current === 'in-call' ? current : 'connecting'))
+    })
+    agent.start()
+      .then(() => registerer.register())
+      .catch(() => { if (!stopped) { setState('failed'); setProblem('The browser phone could not reach the call server.') } })
+
+    return () => {
+      stopped = true
+      session.current = null
+      void agent.stop().catch(() => undefined)
+    }
+  }, [server, username, password])
+
+  /** Call just before asking the server to place a call, so the ring that follows is accepted. */
+  const expectCall = useCallback(() => { expectUntil.current = Date.now() + EXPECT_MS }, [])
+  const hangup = useCallback(() => {
+    expectUntil.current = 0
+    const current = session.current
+    if (current) void current.bye().catch(() => undefined)
+  }, [])
+  const mute = useCallback((muted: boolean) => {
+    const handler = session.current?.sessionDescriptionHandler
+    if (handler instanceof SessionDescriptionHandler) {
+      handler.peerConnection?.getSenders().forEach((sender) => { if (sender.track) sender.track.enabled = !muted })
+    }
+  }, [])
+
+  return { state, problem, expectCall, hangup, mute }
+}
