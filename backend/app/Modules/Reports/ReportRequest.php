@@ -35,7 +35,7 @@ final class ReportRequest extends ApiRequest
                 ...($this->input('report')==='Transfer Performance'
                     ? ['group'=>['sometimes',Rule::in(ReportRehearsal::TRANSFER_GROUPS)]] : [])],
             'store' => $window,
-            'index' => self::paginationRules(),
+            'index' => self::paginationRules() + self::windowRules(),
             default => [],
         };
     }

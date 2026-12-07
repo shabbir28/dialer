@@ -81,7 +81,7 @@ function Dialing() {
         <ErrorState message={rows.error.message} retry={() => void rows.refetch()} />
       ) : (
         <DataTable
-          title="Synthetic lifecycle history"
+          title="Synthetic lifecycle history" date={(r) => r.evaluated_at}
           rows={rows.data ?? []}
           rowId={(r) => r.id}
           columns={[

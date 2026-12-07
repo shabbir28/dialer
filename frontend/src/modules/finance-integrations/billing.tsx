@@ -8,7 +8,7 @@ import { readDirectory } from '../organizations/directory'
 import { ActionForm, opt, type InputField } from './forms'
 
 type Rate={id:number;carrier_id:number;currency:string;micros_per_minute:number;effective_at:string}
-type Entry={id:number;reference:string;currency:string;reported_seconds:number;reported_minor:number;expected_minor:number|null;difference_minor:number|null;status:string}
+type Entry={created_at:string;id:number;reference:string;currency:string;reported_seconds:number;reported_minor:number;expected_minor:number|null;difference_minor:number|null;status:string}
 interface Group {currency:string;status:string;records:number;reported_minor:number;expected_minor:number|null}
 const money=(amount:number|null,currency:string)=>amount===null?'—':new Intl.NumberFormat(undefined,{style:'currency',currency}).format(amount/(currency==='JPY'?1:100))
 export function Billing(){const {orgId}=useWorkspace();return orgId?<Finance key={orgId} org={orgId}/>:<EmptyState title="Select an organization"/>}
@@ -45,7 +45,7 @@ function Finance({org}:{org:number}) {
       <DataTable title="Rate history" rows={rates.data??[]} rowId={r=>r.id} columns={[
         {id:'id',label:'Version ID',value:r=>r.id},{id:'carrier',label:'Carrier ID',value:r=>r.carrier_id},{id:'currency',label:'Currency',value:r=>r.currency},
         {id:'rate',label:'Rate per minute',value:r=>(r.micros_per_minute/1000000).toFixed(6)},{id:'start',label:'Effective from',value:r=>new Date(r.effective_at).toLocaleString()}]}/>:
-      <DataTable title="Usage reconciliation" rows={entries.data??[]} rowId={r=>r.id} columns={[
+      <DataTable title="Usage reconciliation" date={r=>r.created_at} rows={entries.data??[]} rowId={r=>r.id} columns={[
         {id:'ref',label:'Carrier reference',value:r=>r.reference},{id:'currency',label:'Currency',value:r=>r.currency},{id:'seconds',label:'Seconds',value:r=>r.reported_seconds},
         {id:'reported',label:'Reported',value:r=>money(r.reported_minor,r.currency)},{id:'difference',label:'Difference',value:r=>money(r.difference_minor,r.currency)},
         {id:'status',label:'Result',value:r=>r.status,render:r=><Status tone={r.status==='matched'?'good':'warn'}>{r.status.replaceAll('_',' ')}</Status>}]}/>}

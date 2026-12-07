@@ -99,6 +99,7 @@ function Records({ kind }: { kind: 'callbacks' | 'dispositions' }) {
       </PageHeader>
       {kind === 'callbacks' ? (
         <Register<Callback>
+          dated
           key={base}
           title="Requested callbacks"
           url={base + 'callbacks'}
@@ -149,6 +150,7 @@ function Records({ kind }: { kind: 'callbacks' | 'dispositions' }) {
             />
           ) : (
             <Register<Outcome>
+              dated
               title="Outcome history"
               url={base + 'dispositions'}
               empty="No recorded outcomes"

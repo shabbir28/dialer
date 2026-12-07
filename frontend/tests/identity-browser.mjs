@@ -84,7 +84,7 @@ try {
   for (let i = 0; i < 50; i++) {
     if (child.exitCode !== null) break
     try {
-      up = (await fetch(upstream + '/api/v1/health', { signal: AbortSignal.timeout(500) })).ok
+      up = (await fetch(upstream + '/api/v1/health', { signal: AbortSignal.timeout(3000) })).ok
     } catch {}
     if (up) break
     await wait(100)

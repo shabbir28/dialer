@@ -1,0 +1,18 @@
+.date-empty { display: grid; justify-items: center; gap: 4px; padding-bottom: 16px; }
+.date-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; color: var(--quiet); }
+.date-filter-select { position: relative; display: inline-flex; align-items: center; min-width: 0; max-width: 100%; }
+.date-filter-select svg { position: absolute; left: 10px; pointer-events: none; }
+:root .date-filter :is(select, input[type='date']) {
+  min-height: 36px;
+  max-width: 100%;
+  padding: 0 10px;
+  background: var(--surface);
+  border: 1px solid var(--control-line, var(--line));
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 13px;
+}
+:root .date-filter .date-filter-select select { padding-left: 32px; }
+@media (max-width: 640px) {
+  .date-filter, .date-filter-select, :root .date-filter .date-filter-select select { width: 100%; }
+}

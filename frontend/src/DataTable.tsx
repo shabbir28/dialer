@@ -3,6 +3,8 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Columns3, Ellipsis, Search } from 'luc
 import { Button, EmptyState, IconButton, Modal, Select, Tabs } from './ui'
 import { pageRows, projectRows, type Direction } from './table-data'
 import { Pagination } from './Pagination'
+import { DateFilter } from './DateFilter'
+import { allTimeChoice, dayBounds, inBounds, presetNames, todayChoice, type DateChoice } from './date-range'
 
 export interface Column<T> {
   id: string
@@ -56,6 +58,8 @@ export function DataTable<T>({
   className = '',
   searchValue,
   register,
+  date,
+  serverDate,
 }: {
   title: string
   rows: T[]
@@ -73,6 +77,10 @@ export function DataTable<T>({
   searchable?: boolean
   className?: string
   searchValue?: (row:T)=>string
+  /** Reads a row's timestamp and adds a date filter that starts on today. */
+  date?: (row: T) => string | null | undefined
+  /** The same control when the server applies the window. */
+  serverDate?: { value: DateChoice; change: (value: DateChoice) => void }
   register?: { recordName: string; selectRows?: boolean; emptyDescription: string; emptyAction?: ReactNode }
 }) {
   const id = useId()
@@ -85,17 +93,27 @@ export function DataTable<T>({
   const [selected, setSelected] = useState<Set<string | number>>(() => new Set())
   const [settings, setSettings] = useState(false)
   const [inspectSelection, setInspectSelection] = useState(false)
+  const [localDate, setLocalDate] = useState(todayChoice)
+  const dateChoice = serverDate?.value ?? (date ? localDate : undefined)
+  function changeDate(next: DateChoice) {
+    setPage(1)
+    if (serverDate) serverDate.change(next)
+    else setLocalDate(next)
+  }
+  const bounds = date ? dayBounds(localDate) : {}
+  const dated = date ? rows.filter((row) => inBounds(date(row), bounds)) : rows
   const visible = columns.filter((c) => !hidden.has(c.id))
   const matches = useMemo(
     () =>
       projectRows(
-        filterValue && filter ? rows.filter((r) => filter.match(r, filterValue)) : rows,
+        filterValue && filter ? dated.filter((r) => filter.match(r, filterValue)) : dated,
         search,
         (r) => searchValue ? [searchValue(r)] : columns.map((c) => String(c.value(r))),
         columns.find((c) => c.id === sort?.id)?.value,
         sort?.direction ?? 'asc',
       ),
-    [rows, columns, sort, search, filterValue, filter, searchValue],
+    // `dated` is derived from rows and the chosen days.
+    [rows, columns, sort, search, filterValue, filter, searchValue, localDate, date],
   )
   const slice = serverPage
     ? {
@@ -105,7 +123,7 @@ export function DataTable<T>({
       }
     : pageRows(matches, requested, chosenSize)
   const total = serverPage?.total ?? matches.length
-  const count = register ? total : serverPage?.total ?? rows.length
+  const count = register ? total : serverPage?.total ?? dated.length
   const recordName = register?.recordName ?? 'record'
   const selectable = !register || register.selectRows
   const size = serverPage?.size ?? chosenSize
@@ -116,9 +134,19 @@ export function DataTable<T>({
   }
   const current = matches.filter((r) => selected.has(rowId(r)))
   const filtering = Boolean(search || filterValue)
-  const emptyState = <EmptyState title={filtering ? 'No matching records' : empty}>
-    {filtering ? 'Try another search or filter.' : register?.emptyDescription}
-  </EmptyState>
+  // The chosen days hide everything: say so and offer the way back.
+  const outsideDates = !filtering && dateChoice !== undefined && dateChoice.preset !== 'all' &&
+    (serverDate ? total === 0 : dated.length === 0 && rows.length > 0)
+  const emptyState = outsideDates
+    ? <div className="date-empty">
+        <EmptyState title={`No records for ${presetNames[dateChoice.preset].toLowerCase()}`}>
+          {serverDate ? 'Older records may be outside this date range.' : `${rows.length} ${recordName}${rows.length === 1 ? ' is' : 's are'} outside this date range.`}
+        </EmptyState>
+        <Button onClick={() => changeDate(allTimeChoice)}>Show all time</Button>
+      </div>
+    : <EmptyState title={filtering ? 'No matching records' : empty}>
+        {filtering ? 'Try another search or filter.' : register?.emptyDescription}
+      </EmptyState>
   function toggle(id: string | number) {
     setSelected((old) => {
       const next = new Set(old)
@@ -159,6 +187,7 @@ export function DataTable<T>({
             }}
           />
         )}
+        {dateChoice && <DateFilter value={dateChoice} onChange={changeDate} />}
         <IconButton label={`Choose columns for ${title.toLowerCase()}`} onClick={() => setSettings(true)}>
           <Columns3 />
         </IconButton>
@@ -216,7 +245,7 @@ export function DataTable<T>({
       {matches.length === 0 ? (
         register ? <div className="register-empty">
           {emptyState}
-          {!filtering && register.emptyAction}
+          {!filtering && !outsideDates && register.emptyAction}
         </div> : emptyState
       ) : (
         <div className="table-scroll" tabIndex={0} aria-label={`${title} table`}>

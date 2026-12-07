@@ -260,6 +260,7 @@ function KeyRegister({ org }: { org: number }) {
           <DataTable
             actionLabel={r=>r.name}
             title="API keys"
+            date={(r) => r.created_at}
             className="outbound-table"
             searchPlaceholder="Search key name or prefix"
             searchValue={r=>[r.name,publicPrefix(r)].join(' ')}

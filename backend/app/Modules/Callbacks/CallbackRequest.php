@@ -18,7 +18,8 @@ final class CallbackRequest extends ApiRequest
     {
         $id = ['required', 'integer', 'min:1'];
         return match ($this->route()->getActionMethod()) {
-            'callbacks', 'categories', 'outcomes' => self::paginationRules(),
+            'categories' => self::paginationRules(),
+            'callbacks', 'outcomes' => self::paginationRules() + self::windowRules(),
             'requestCallback' => [
                 'lead_id' => $id,
                 'requested_at' => ['required', 'date', 'after:now'],

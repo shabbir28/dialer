@@ -491,7 +491,7 @@ export function AuditPage() {
         <ErrorState message={errorText(query.error)} retry={() => void query.refetch()} />
       ) : (
         <DataTable
-          title="Audit events"
+          title="Audit events" date={(r) => r.created_at}
           rows={rows}
           rowId={(r) => r.id}
           columns={[

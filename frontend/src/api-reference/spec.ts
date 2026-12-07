@@ -44,6 +44,7 @@ export function resolve<T>(document: ApiDocument, value: T): T {
 const keyGroups: Record<string, string> = {
   calls: 'Calls', cdr: 'CDR', queues: 'Queues', conferences: 'Conferences', leads: 'Leads', campaigns: 'Campaigns',
   lists: 'Lists', users: 'Users', groups: 'User groups', extensions: 'Extensions', ivr: 'IVR',
+  recordings: 'Recordings', voicemails: 'Voicemails', dids: 'DIDs', moxml: 'MoXML', events: 'Inbound events',
 }
 export const keyGroupOrder = Object.values(keyGroups)
 

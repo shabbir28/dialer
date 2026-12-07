@@ -8,11 +8,11 @@
       },
       {
         "label": "Call actions",
-        "scope": null
+        "scope": "calls:actions"
       },
       {
         "label": "Originate / click-to-call",
-        "scope": null
+        "scope": "calls:originate"
       }
     ]
   },
@@ -30,7 +30,7 @@
     "operations": [
       {
         "label": "Read & download",
-        "scope": null
+        "scope": "recordings:read"
       }
     ]
   },
@@ -39,15 +39,15 @@
     "operations": [
       {
         "label": "Read & download",
-        "scope": null
+        "scope": "voicemails:read"
       },
       {
         "label": "Update status",
-        "scope": null
+        "scope": "voicemails:update"
       },
       {
         "label": "Delete",
-        "scope": null
+        "scope": "voicemails:delete"
       }
     ]
   },
@@ -56,7 +56,7 @@
     "operations": [
       {
         "label": "Config + subscribe",
-        "scope": null
+        "scope": "events:subscribe"
       }
     ]
   },
@@ -65,7 +65,7 @@
     "operations": [
       {
         "label": "Control",
-        "scope": null
+        "scope": "moxml:control"
       }
     ]
   },
@@ -74,11 +74,11 @@
     "operations": [
       {
         "label": "Read",
-        "scope": null
+        "scope": "dids:read"
       },
       {
         "label": "Update Voice URL",
-        "scope": null
+        "scope": "dids:update"
       }
     ]
   },
@@ -99,7 +99,7 @@
       },
       {
         "label": "Delete",
-        "scope": null
+        "scope": "ivr:delete"
       }
     ]
   },
@@ -120,7 +120,7 @@
       },
       {
         "label": "Delete",
-        "scope": null
+        "scope": "queues:delete"
       }
     ]
   },
@@ -145,7 +145,7 @@
       },
       {
         "label": "Manage members",
-        "scope": null
+        "scope": "conferences:members"
       }
     ]
   },
@@ -221,15 +221,15 @@
       },
       {
         "label": "Create",
-        "scope": null
+        "scope": "users:create"
       },
       {
         "label": "Update",
-        "scope": null
+        "scope": "users:update"
       },
       {
         "label": "Delete",
-        "scope": null
+        "scope": "users:delete"
       }
     ]
   },

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Recordings;
 
 use App\Modules\Foundation\Http\ApiResponse;
+use App\Modules\Foundation\Http\DateWindow;
 use App\Modules\Identity\AuditTrail;
 use App\Modules\Organizations\DirectoryAccess;
 use Carbon\CarbonImmutable;
@@ -130,9 +131,9 @@ final class RecordingController
             ->where('organization_id', $organization)
             ->where('id', $recording)
             ->firstOrFail();
-        $rows = DB::table('qa_evaluations')
+        $rows = DateWindow::apply(DB::table('qa_evaluations')
             ->where('organization_id', $organization)
-            ->where('recording_id', $recording)
+            ->where('recording_id', $recording), $r, 'created_at')
             ->orderByDesc('id')
             ->paginate($r->integer('per_page', 25));
         return ApiResponse::page($r, $rows, $this->answers(...));

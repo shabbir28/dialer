@@ -33,6 +33,15 @@ final class CallbackAndRecordingTest extends WorkspaceTestCase
         $this->postJson($base.'dispositions',$record)->assertCreated()->assertJsonPath('data.effect','opt_out');
         $this->postJson($base.'dispositions',$record)->assertCreated();
         $this->getJson($base.'dispositions')->assertJsonPath('meta.total',1);
+        // The optional window is half open, needs both ends and rejects other date shapes.
+        $this->getJson($base.'dispositions?from=2000-01-01T00:00:00Z&to=2100-01-01T00:00:00Z')->assertOk()->assertJsonPath('meta.total',1);
+        $this->getJson($base.'dispositions?from=2000-01-01T00:00:00Z&to=2000-01-02T00:00:00Z')->assertOk()->assertJsonPath('meta.total',0);
+        $this->getJson($base.'dispositions?from=2000-01-01T00:00:00Z')->assertUnprocessable();
+        $this->getJson($base.'dispositions?from=2000-01-02T00:00:00Z&to=2000-01-01T00:00:00Z')->assertUnprocessable();
+        $this->getJson($base.'dispositions?from=yesterday&to=today')->assertUnprocessable();
+        foreach (['callbacks','compliance/consents','compliance/retention-review','reports/exports'] as $list) {
+            $this->getJson($base.$list.'?from=2000-01-01T00:00:00Z&to=2000-01-02T00:00:00Z')->assertOk()->assertJsonPath('meta.total',0);
+        }
         $this->getJson($base.'callbacks')->assertJsonPath('data.0.eligibility.reason','suppressed');
         $this->postJson($base.'callbacks/'.$id.'/cancel')->assertOk()->assertJsonPath('data.scope','callback');
         $this->assertDatabaseHas('contact_suppressions',['organization_id'=>$org->id,'subject_ref'=>'sub_callback','source'=>'disposition']);

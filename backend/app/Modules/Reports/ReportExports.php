@@ -4,23 +4,25 @@ declare(strict_types=1);
 
 namespace App\Modules\Reports;
 
+use App\Modules\Foundation\Http\DateWindow;
 use App\Modules\Identity\AuditTrail;
 use App\Modules\Identity\User;
 use App\Modules\Organizations\DirectoryAccess;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 final class ReportExports
 {
-    public function forUser(User $actor, int $organization, int $perPage): LengthAwarePaginator
+    public function forUser(User $actor, int $organization, int $perPage, Request $request): LengthAwarePaginator
     {
         DirectoryAccess::scope($actor, $organization);
 
-        return DB::table('report_exports')
-            ->where('organization_id', $organization)->where('user_id', $actor->id)
+        return DateWindow::apply(DB::table('report_exports')
+            ->where('organization_id', $organization)->where('user_id', $actor->id), $request, 'created_at')
             ->select('id', 'from_date', 'to_date', 'timezone', 'state', 'expires_at')
             ->orderByDesc('id')->paginate($perPage);
     }

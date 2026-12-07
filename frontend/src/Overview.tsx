@@ -285,6 +285,7 @@ function LiveOverview() {
                 <div className="recent-call-list">
                   <DataTable
                     title="Recent calls"
+                    date={(r) => r.started_at}
                     empty="No calls observed for this organization"
                     pageSize={10}
                     initialSort={{ id: 'when', direction: 'desc' }}
@@ -377,6 +378,7 @@ function LiveOverview() {
                   <DataTable
                     key={history}
                     title={history === 'activity' ? 'Recent activity' : 'Recent configuration changes'}
+                    date={(r) => r.created_at}
                     empty={
                       history === 'activity'
                         ? 'No activity recorded yet'

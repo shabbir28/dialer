@@ -3,6 +3,7 @@ import test from 'node:test'
 import { randomUUID } from 'node:crypto'
 import { csrfHeader, apiRequest, ApiError } from '../src/workspace-api.ts'
 import { fixtureDates, summarizeCalls } from '../src/operations-fixture.ts'
+import { dayBounds, inBounds, optionLabel, presetDays, windowUrl } from '../src/date-range.ts'
 import { pageNumbers, pageRows, projectRows } from '../src/table-data.ts'
 
 test('chart, answered rate, campaign and roster metrics reconcile to their selected fixture day', () => {
@@ -22,6 +23,28 @@ test('chart, answered rate, campaign and roster metrics reconcile to their selec
     assert.equal(stats.agents, new Set(stats.rows.map((r) => r.agent)).size)
   }
   assert.notEqual(first.rows.length, summarizeCalls(fixtureDates[1]).rows.length)
+})
+test('date presets count back whole calendar days', () => {
+  assert.deepEqual(presetDays('today', '2026-12-05'), { from: '2026-12-05', to: '2026-12-05' })
+  assert.deepEqual(presetDays('yesterday', '2026-01-01'), { from: '2025-12-31', to: '2025-12-31' })
+  assert.deepEqual(presetDays('7d', '2026-12-05'), { from: '2026-11-29', to: '2026-12-05' })
+  assert.deepEqual(presetDays('14d', '2026-12-05'), { from: '2026-11-22', to: '2026-12-05' })
+  assert.deepEqual(presetDays('1m', '2026-12-05'), { from: '2026-11-06', to: '2026-12-05' })
+  assert.deepEqual(presetDays('1m', '2026-03-31'), { from: '2026-03-01', to: '2026-03-31' })
+  assert.equal(optionLabel('7d', '2026-12-05'), 'Last 7 days · Nov 29 – Dec 5')
+  assert.equal(optionLabel('today', '2026-12-05'), 'Today · Dec 5')
+})
+test('date windows include the whole local day and keep other query parameters', () => {
+  const now = new Date(2026, 11, 5, 15, 0)
+  const bounds = dayBounds({ preset: 'today', from: '', to: '' }, now)
+  assert.equal(inBounds(new Date(2026, 11, 5, 0, 0).toISOString(), bounds), true)
+  assert.equal(inBounds(new Date(2026, 11, 5, 23, 59).toISOString(), bounds), true)
+  assert.equal(inBounds(new Date(2026, 11, 6, 0, 0).toISOString(), bounds), false)
+  assert.equal(inBounds(new Date(2026, 11, 4, 23, 59).toISOString(), bounds), false)
+  assert.equal(inBounds(null, bounds), false)
+  assert.equal(inBounds(null, dayBounds({ preset: 'all', from: '', to: '' }, now)), true)
+  assert.equal(windowUrl('/x?include_archived=1', { preset: 'all', from: '', to: '' }, now), '/x?include_archived=1')
+  assert.match(windowUrl('/x?a=1', { preset: 'today', from: '', to: '' }, now), /^\/x\?a=1&from=[^&]+Z&to=[^&]+Z$/)
 })
 test('page buttons keep the ends and current page visible', () => {
   assert.deepEqual(pageNumbers(1, 1), [1])

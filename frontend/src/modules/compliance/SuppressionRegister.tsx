@@ -1,3 +1,5 @@
+import { DateFilter } from '../../DateFilter'
+import { dayBounds, inBounds, todayChoice } from '../../date-range'
 import { useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation } from 'react-router-dom'
@@ -50,9 +52,7 @@ export function SuppressionRegister({ blacklist = false }: { blacklist?: boolean
   const [tab, setTab] = useState('The list')
   const [operation, setOperation] = useState<Operation | null>(null)
   const [selected, setSelected] = useState('')
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
-  const [range, setRange] = useState('')
+  const [days, setDays] = useState(todayChoice)
   const [source, setSource] = useState('')
   const [actor, setActor] = useState('')
   const [reason, setReason] = useState('')
@@ -79,13 +79,9 @@ export function SuppressionRegister({ blacklist = false }: { blacklist?: boolean
   today.setHours(0, 0, 0, 0)
   const recent = new Date(today)
   recent.setDate(recent.getDate() - 6)
-  const since = range === 'today' ? today.valueOf() : range === 'week' ? recent.valueOf() : (range === 'custom' && from ? Date.parse(from) : -Infinity)
-  const until = to && range === 'custom' ? Date.parse(to) + 59999 : Infinity
-  const visible = rows.filter(row => {
-    const time = Date.parse(row.recorded_at)
-    return time >= since && time <= until && (!source || row.source === source) &&
-      (!actor || String(row.added_by) === actor) && (!reason || row.reason?.toLowerCase().includes(reason.toLowerCase()))
-  })
+  const bounds = dayBounds(days)
+  const visible = rows.filter(row => inBounds(row.recorded_at, bounds) && (!source || row.source === source) &&
+    (!actor || String(row.added_by) === actor) && (!reason || row.reason?.toLowerCase().includes(reason.toLowerCase())))
   const sources = [...new Set(rows.map(row => row.source))]
   const actors = [...new Set(rows.flatMap(row => row.added_by ? [row.added_by] : []))]
   function open(next: Operation, batch: Entry[] = []) {
@@ -123,13 +119,7 @@ export function SuppressionRegister({ blacklist = false }: { blacklist?: boolean
     {items.isPending ? <Skeleton/> : items.isError ? <ErrorState message={items.error.message} retry={() => void items.refetch()}/> :
     tab === 'The list' ? <>
       <div className="list-filters">
-        <Field label="Time range"><select aria-label="Time range" value={range} onChange={e => setRange(e.target.value)}>
-          <option value="">All time</option><option value="today">Today</option><option value="week">Last 7 days</option><option value="custom">Custom</option>
-        </select></Field>
-        {range === 'custom' && <>
-          <Field label="From"><input type="datetime-local" value={from} max={to || undefined} onChange={e => setFrom(e.target.value)}/></Field>
-          <Field label="To"><input type="datetime-local" value={to} min={from || undefined} onChange={e => setTo(e.target.value)}/></Field>
-        </>}
+        <div className="field"><span>Time range</span><DateFilter value={days} onChange={setDays}/></div>
         <Field label="Added from"><select aria-label="Added from" value={source} onChange={e => setSource(e.target.value)}>
           <option value="">Any source</option>{sources.map(value => <option key={value} value={value}>{sourceNames[value] ?? value}</option>)}
         </select></Field>
@@ -140,7 +130,7 @@ export function SuppressionRegister({ blacklist = false }: { blacklist?: boolean
       </div>
       <DataTable title={blacklist ? 'Blacklisted numbers' : 'DNC numbers'} rows={visible} rowId={row => row.id} pageSize={25}
         searchPlaceholder="Search subject reference" searchValue={row => row.subject_ref}
-        empty={blacklist ? 'No blacklisted numbers' : 'No DNC entries'} actionLabel={row => row.subject_ref}
+        empty={rows.length ? 'No entries match the date range and filters above' : blacklist ? 'No blacklisted numbers' : 'No DNC entries'} actionLabel={row => row.subject_ref}
         columns={[
           { id: 'subject', label: 'Subject reference', value: row => row.subject_ref },
           ...(!blacklist ? [{ id: 'scope', label: 'Applies to', value: () => 'Every campaign' }] : []),
@@ -162,7 +152,7 @@ export function SuppressionRegister({ blacklist = false }: { blacklist?: boolean
     </div> : <>
       <p className="list-note">Each removal records who made the change, when and why.</p>
       {log.isPending ? <Skeleton/> : log.isError ? <ErrorState message={log.error.message} retry={() => void log.refetch()}/> :
-        <DataTable title="Removal log" rows={log.data} rowId={row => row.id} empty="No DNC removals" columns={[
+        <DataTable title="Removal log" date={row=>row.recorded_at} rows={log.data} rowId={row => row.id} empty="No DNC removals" columns={[
           { id: 'who', label: 'Removed by', value: row => author(row.actor_id) }, { id: 'count', label: 'Entries removed', value: row => row.removed },
           { id: 'reason', label: 'Reason', value: row => row.reason }, { id: 'when', label: 'When', value: row => Date.parse(row.recorded_at), render: row => formatTime(row.recorded_at) },
         ]}/>}

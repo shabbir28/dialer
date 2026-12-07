@@ -80,7 +80,7 @@ export function Activity({rows}:{rows:Observation[]}){
     <label className="field w-fit"><span>Event count</span><select aria-label="Event count" value={limit} onChange={event=>setLimit(Number(event.target.value))}>
       <option value={25}>25 events</option><option value={50}>50 events</option>
     </select></label>
-    <DataTable title="Recent observations" rows={rows.slice(0,limit)} rowId={row=>row.event_id} pageSize={10}
+    <DataTable title="Recent observations" date={row=>row.observed_at} rows={rows.slice(0,limit)} rowId={row=>row.event_id} pageSize={10}
       register={{recordName:'event',emptyDescription:'Choose a sample to inspect the event feed.'}}
       empty="No events recorded in this workspace" searchPlaceholder="Search event state or record"
       filter={{label:'Event type',segmented:true,options:[{label:'Calls',value:'call'},{label:'Agents',value:'agent'}],match:(row,value)=>row.source===value}}

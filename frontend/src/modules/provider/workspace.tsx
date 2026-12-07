@@ -87,7 +87,7 @@ function ProviderPage() {
             />
             <DataTable
               key={tab}
-              title={tab === 'agents' ? 'Agent observations' : 'Campaign observations'}
+              title={tab === 'agents' ? 'Agent observations' : 'Campaign observations'} date={(r) => r.observed_at}
               rows={data[tab]}
               rowId={(r) => r.provider_id}
               columns={[

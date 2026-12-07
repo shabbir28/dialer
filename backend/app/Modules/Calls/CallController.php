@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Calls;
 
+use App\Modules\CallControl\CallActionController;
 use App\Modules\Foundation\Http\ApiResponse;
 use App\Modules\Organizations\DirectoryAccess;
 use Illuminate\Http\JsonResponse;
@@ -26,11 +27,11 @@ final class CallController
         return ApiResponse::page($request, $page, fn(CallRecord $row) => $row->summary());
     }
 
-    public function show(CallRequest $request, int $organization, int $call): JsonResponse
+    public function show(CallRequest $request, int $organization, string $call): JsonResponse
     {
         DirectoryAccess::scope($request->user(), $organization);
-        $record = CallRecord::where("organization_id", $organization)
-            ->when($request->routeIs('key.calls.show'), fn ($q) => $q->where('state', 'active'))->findOrFail($call);
+        $record = CallActionController::findCall($organization, $call);
+        abort_if($request->routeIs('key.calls.show') && $record->state !== 'active', 404);
         return ApiResponse::success($request, $this->history->detail($record));
     }
 

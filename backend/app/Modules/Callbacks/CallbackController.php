@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Callbacks;
 
 use App\Modules\Foundation\Http\ApiResponse;
+use App\Modules\Foundation\Http\DateWindow;
 use App\Modules\Organizations\DirectoryAccess;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -17,8 +18,8 @@ final class CallbackController
     public function callbacks(CallbackRequest $request, int $organization): JsonResponse
     {
         DirectoryAccess::scope($request->user(), $organization);
-        $page = DB::table('requested_callbacks')
-            ->where('organization_id', $organization)
+        $page = DateWindow::apply(DB::table('requested_callbacks')
+            ->where('organization_id', $organization), $request, 'requested_at')
             ->orderBy('requested_at')
             ->orderBy('id')
             ->paginate($request->integer('per_page', 25));
@@ -106,9 +107,9 @@ final class CallbackController
         DirectoryAccess::scope($request->user(), $organization);
         return ApiResponse::page(
             $request,
-            $this->register
-                ->outcomes($organization)
-                ->orderByDesc('d.id')
+            DateWindow::apply($this->register
+                ->outcomes($organization), $request, 'd.recorded_at')
+            ->orderByDesc('d.id')
                 ->paginate($request->integer('per_page', 25)),
         );
     }

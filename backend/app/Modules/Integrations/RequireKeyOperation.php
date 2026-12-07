@@ -32,7 +32,7 @@ final class RequireKeyOperation
                 $route->forgetParameter($name);
             }
             $route->setParameter('organization', $organization);
-            if (str_starts_with($scope, 'conferences:')) {
+            if (str_starts_with($scope, 'conferences:') && $route->getControllerClass() === \App\Modules\Workspace\ConfigurationController::class) {
                 $route->setParameter('kind', 'conferences');
             }
             foreach ($ids as $name => $id) {

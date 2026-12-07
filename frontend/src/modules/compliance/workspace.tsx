@@ -4,7 +4,6 @@ import { SuppressionRegister } from './SuppressionRegister'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { DataTable } from '../../DataTable'
 import { readDirectory } from '../organizations/directory'
-import { RecordedDates,inDates } from './RecordedDates'
 import { z } from 'zod'
 import { useWorkspace } from '../../workspace-context'
 import { apiRequest } from '../../workspace-api'
@@ -62,7 +61,6 @@ function CompliancePage() {
   const [revoke, setRevoke] = useState<number | null>(null)
   const [decision, setDecision] = useState('')
   const base = '/api/v1/organizations/' + orgId + '/compliance/'
-  const [dates,setDates]=useState({from:'',to:''})
   const suppressions=useQuery({queryKey:['register',base+'suppressions','all'],enabled:tab==='suppressions',
     queryFn:({signal})=>readDirectory<Suppression>(base+'suppressions',signal)})
   const membership = organizations.find((org) => org.id === orgId)?.role
@@ -107,9 +105,9 @@ function CompliancePage() {
         ]}
       />
       {tab === 'suppressions' ? (
-        <><RecordedDates dates={dates} change={setDates}/>{suppressions.isPending?<Skeleton/>:suppressions.isError?<ErrorState message={suppressions.error.message} retry={()=>void suppressions.refetch()}/>:<DataTable<Suppression>
+        <>{suppressions.isPending?<Skeleton/>:suppressions.isError?<ErrorState message={suppressions.error.message} retry={()=>void suppressions.refetch()}/>:<DataTable<Suppression>
           title="Suppression register"
-          rows={suppressions.data.filter(r=>inDates(r.recorded_at,dates))} rowId={r=>r.id} pageSize={25}
+          date={r=>r.recorded_at} rows={suppressions.data} rowId={r=>r.id} pageSize={25}
           filter={{label:'Source',options:[...new Set(suppressions.data.map(r=>r.source))].sort().map(value=>({value,label:value})),match:(r,v)=>r.source===v}}
           empty="No suppressed subjects"
           columns={[
@@ -121,6 +119,7 @@ function CompliancePage() {
         />}</>
       ) : (
         <Register<Consent>
+          dated
           key={base + tab}
           title={tab === 'consents' ? 'Consent records' : 'Evidence due for review'}
           url={base + tab}

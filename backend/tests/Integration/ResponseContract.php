@@ -50,6 +50,9 @@ final class ResponseContract
         }
 
         $path = '/'.ltrim($template, '/');
+        if (str_starts_with(strtolower((string) $contentType), 'audio/')) {
+            $content = '';
+        }
         $message = json_encode(compact('method', 'path', 'status', 'contentType', 'requestId', 'content'), JSON_THROW_ON_ERROR)."\n";
         $length = strlen($message);
         for ($position = 0; $position < $length;) {

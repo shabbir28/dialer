@@ -15,8 +15,8 @@ import { ActionForm, opt, type InputField } from './forms'
 type View = 'clients'|'subscriptions'|'deliveries'|'mappings'
 type Action = {mode:'subscription'|'delivery'|'mapping'|'preview'; id?:number; fields?:Record<string,string>;direction?:string}
 type Subscription = {id:number; name:string; created_at:string}
-type Delivery = {id:number; call_id:number; subscription_id:number; state:string; attempts:number;event_id:string}
-type Mapping = {id:number;name:string;direction:string;fields:Record<string,string>}
+type Delivery = {created_at:string; id:number; call_id:number; subscription_id:number; state:string; attempts:number;event_id:string}
+type Mapping = {created_at:string; id:number;name:string;direction:string;fields:Record<string,string>}
 const tabs:{id:View;label:string}[]=[{id:'clients',label:'API clients'},{id:'subscriptions',label:'Subscriptions'},{id:'deliveries',label:'Deliveries'},{id:'mappings',label:'CRM mappings'}]
 const localFields=['lead_status','list_code','campaign_code']
 const externalFields=['status','list','campaign']
@@ -62,13 +62,13 @@ function IntegrationPanel({org}:{org:number}) {
     {tab==='clients'? <section className="panel p-4"><h2>API keys</h2><p className="my-2 text-muted">Manage application keys and their allowed operations.</p>
       <Link className="btn btn-primary" to={session?.role==='admin'?'/admin/api-keys':'/tools/api-keys'}>Manage API keys</Link></section>
     :selected.isLoading?<Skeleton label="Loading integrations"/>:selected.isError?<ErrorState message={selected.error.message} retry={()=>void selected.refetch()}/>:<>
-    {tab==='subscriptions'&&<DataTable title="Local synthetic subscriptions" rows={subs.data??[]} rowId={r=>r.id} columns={[
+    {tab==='subscriptions'&&<DataTable title="Local synthetic subscriptions" date={r=>r.created_at} rows={subs.data??[]} rowId={r=>r.id} columns={[
       {id:'name',label:'Subscription',value:r=>r.name},{id:'created',label:'Created',value:r=>new Date(r.created_at).toLocaleString()},{id:'event',label:'Event',value:()=>'call.completed'}]}
       actions={write?r=><Button onClick={()=>setAction({mode:'delivery',id:r.id})}>Queue event</Button>:undefined}/>}
-    {tab==='deliveries'&&<DataTable title="Delivery receipts" rows={deliveries.data??[]} rowId={r=>r.id} columns={[
+    {tab==='deliveries'&&<DataTable title="Delivery receipts" date={r=>r.created_at} rows={deliveries.data??[]} rowId={r=>r.id} columns={[
       {id:'event',label:'Event ID',value:r=>r.event_id},{id:'call',label:'Call ID',value:r=>r.call_id},{id:'attempts',label:'Attempts',value:r=>r.attempts},
       {id:'status',label:'Status',value:r=>r.state,render:r=><Status tone={r.state==='delivered'?'good':'warn'}>{r.state}</Status>}]}/>}
-    {tab==='mappings'&&<DataTable title="Approved field mappings" rows={maps.data??[]} rowId={r=>r.id} columns={[
+    {tab==='mappings'&&<DataTable title="Approved field mappings" date={r=>r.created_at} rows={maps.data??[]} rowId={r=>r.id} columns={[
       {id:'name',label:'Mapping',value:r=>r.name},{id:'dir',label:'Direction',value:r=>r.direction},{id:'fields',label:'Fields',value:r=>Object.entries(r.fields).map(([local,crm])=>r.direction==='export'?local+' → '+crm:crm+' → '+local).join(', ')}]}
       actions={r=><Button onClick={()=>setAction({mode:'preview',id:r.id,fields:r.fields,direction:r.direction})}>Preview</Button>}/>}</>}
     {action&&<ActionForm title={title} fields={fields} close={()=>setAction(null)} submit={save} primary={action.mode==='preview'?'Preview':'Save'}

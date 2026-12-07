@@ -2,6 +2,22 @@
 
 **4 December 2026.** All 20 modules have a local implementation, a simulated workflow, or both. The local application runs on Laravel, React and PostgreSQL. Production release and formal ticket closure remain open. The [63-ticket register](../mdtasks/README.md) is authoritative for individual acceptance criteria, dependencies and review state.
 
+## Date filters and call-control parity · 7 December 2026
+
+**Date filters.** Record tables have a search box and a date dropdown (Today by default, Yesterday, 7 days ago, 14 days ago, 1 month ago, custom range, all time). Six list endpoints accept a half-open UTC `from`/`to` window. Rate history is versioned configuration, so it has no date filter.
+
+**Call-control parity.** All 49 reference permission choices are implemented under `/api/v1/call-control` (108 key-authenticated operations, OpenAPI 188 paths). Call actions, MoXML, originate, click-to-call, AMD and conference moderation are simulations recorded in `call_control_actions` (forward migration `2026_12_07_000100`, applied to `dialer_test` and `dialer_dev`, second run applies 0). Downloads return synthetic silent audio. Event push stores configuration only. No provider is contacted. The method and path of each operation were derived from the reference titles, so they should be compared with the reference once it can be inspected.
+
+**Provider contract, contact check and live stream.** `CallProvider` (M04 write contract) has only `MockCallProvider`, which contacts nothing and reports `dispatched: false`. Originate and click-to-call first pass `OriginateGuard` (M06): a number that matches a lead is checked for suppression, revocation and expiry (refused with 422), and any number without usable consent evidence is accepted only as a simulation with the reason in `eligibility`. `CallEventBroadcaster` publishes `call.changed` hints (identifiers and state only) to `private-organization.{id}.calls` after commit when Reverb settings exist, and `POST /call-control/inbound-events-ws/auth` signs only the key's own organization channel (409 when not configured). Executed: `CallControlParityTest` (6 tests, 360 assertions), 73 foundation tests, 78 integration tests (3,515 assertions), contract tests and route security (109 key operations). Not executed: a live Reverb server round trip (no Reverb process or Redis here); the signing and the publish guard are tested without a socket.
+
+Executed on PHP 8.3: `CallControlParityTest` (4 tests, 317 assertions, every response validated against OpenAPI), 73 foundation tests, 76 integration tests (3,468 assertions), shared contract tests, PHP syntax check, route-security check, frontend type check, 27 frontend tests and build. Browser suites base, `--routes`, `--reports`, `--domains`, `--dashboard`, `--monitoring` and `workspace-browser` all passed. Not covered: Redis, hosted CI and a linked PR remain open.
+
+## Table pagination · 5 December 2026
+
+Record tables share one pagination bar (range summary, rows per page, numbered, first, previous, next and last buttons), shown for empty tables too. Included in commit 5c02793.
+
+Executed on PHP 8.3: frontend type check, 25 unit tests, build, `node tests/workspace-browser.mjs`, and `node tests/identity-browser.mjs` with no flag, `--routes`, `--reports`, `--domains`, `--dashboard` and `--monitoring`; all passed. Base, routes and reports first stopped because the test API process did not start in time, and passed on rerun without code changes. Backend PHPUnit was not rerun for this frontend change. PHP 8.4, Redis, hosted CI and linked PR remain open.
+
 ## Softphone rehearsal and full verification · 5 December 2026
 
 The softphone now has a dial pad, simulated outbound and incoming calls, mute, hold, local tones, transfer, wrap-up, a local microphone level test and a saved per-member history. Two session operations and the forward migration `2026_12_05_002200_create_softphone_calls_table` were added. Percentage columns in operational reports are now cast to numbers, which PHP releases before 8.4 returned as text. No telephony provider is contacted.

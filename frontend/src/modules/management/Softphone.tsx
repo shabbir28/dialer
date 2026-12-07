@@ -328,7 +328,7 @@ function Phoneset({ org }: { org: number }) {
         <section className="phone-history">
           {history.isPending ? <Skeleton /> : history.isError ? <ErrorState message={history.error.message} retry={() => void history.refetch()} /> : (
             <DataTable
-              title="My recent calls"
+              title="My recent calls" date={(r) => r.started_at}
               rows={rows}
               rowId={(r) => r.id}
               empty="No saved calls yet"

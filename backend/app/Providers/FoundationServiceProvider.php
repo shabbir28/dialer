@@ -21,6 +21,8 @@ final class FoundationServiceProvider extends ServiceProvider
         $this->app['config']->set('cors.paths', []);
         $this->app->bind(Readiness::class, LabReadiness::class);
         $this->app->bind(\App\Modules\Provider\ProviderRead::class, \App\Modules\Provider\MockProvider::class);
+        // Only the mock call provider exists. A real adapter needs specialist and compliance approval first.
+        $this->app->bind(\App\Modules\Provider\CallProvider::class, \App\Modules\Provider\MockCallProvider::class);
         $this->app->bind(\App\Modules\Provider\LeadSnapshotReader::class, \App\Modules\Provider\MockLeadSnapshot::class);
     }
 

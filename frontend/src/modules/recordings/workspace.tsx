@@ -152,6 +152,7 @@ function Recordings() {
             Record evaluation
           </Button>
           <Register<Evaluation>
+            dated
             key={record.id}
             title="Evaluation history"
             url={base + 'recordings/' + record.id + '/evaluations'}

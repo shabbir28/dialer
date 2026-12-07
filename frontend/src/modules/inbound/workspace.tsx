@@ -218,7 +218,7 @@ function InboundPage({ view }: { view?: 'Numbers' | 'IVR' | 'Queues' }) {
         />
       ) : (
         <DataTable
-          title="Observed inbound calls"
+          title="Observed inbound calls" date={(r) => r.observed_at}
           rows={history.data ?? []}
           rowId={(r) => r.call_id}
           columns={[

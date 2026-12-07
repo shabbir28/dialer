@@ -22,7 +22,8 @@ final class RecordingRequest extends ApiRequest
     public function rules(): array
     {
         return match ($this->route()->getActionMethod()) {
-            'index', 'templates', 'evaluations' => self::paginationRules(),
+            'index', 'templates' => self::paginationRules(),
+            'evaluations' => self::paginationRules() + self::windowRules(),
             'store' => [
                 'call_id' => ['required', 'integer', 'min:1'],
                 'subject_ref' => ['required', 'regex:' . ComplianceRequest::SUBJECT_PATTERN],

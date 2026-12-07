@@ -1,3 +1,5 @@
+import { addControlOperations } from './key-control-operations.mjs'
+
 /** Publish key-authenticated variants of the existing organization resources. */
 export function addKeyOperations(document) {
   const root = '/api/v1/organizations/{organization}/'
@@ -71,7 +73,13 @@ export function addKeyOperations(document) {
   for (const feature of ['calls', 'cdr']) {
     const label = feature === 'calls' ? 'active synthetic calls' : 'synthetic call history'
     add('get', feature, 'calls', feature + ':read', 'List ' + label)
-    add('get', feature + '/{call}', 'calls/{call}', feature + ':read', 'Inspect ' + label)
+    const inspect = add('get', feature + '/{call}', 'calls/{call}', feature + ':read', 'Inspect ' + label)
+    for (const p of inspect.parameters) {
+      if (p.name === 'call') {
+        p.description = 'The call id or its correlation id (the provider call uuid).'
+        p.schema = { type: 'string', pattern: '^[A-Za-z0-9._:-]{1,120}$' }
+      }
+    }
   }
   add('get', 'ivr', 'inbound/flows', 'ivr:read', 'Read local IVR menus')
   add('post', 'ivr', 'inbound/flows', 'ivr:create', 'Create a local IVR draft')
@@ -95,4 +103,10 @@ export function addKeyOperations(document) {
     response.properties.settings={$ref:'#/components/schemas/QueuePreferences'}
     if(verb==='put') op.requestBody.content['application/json'].schema.properties.settings={$ref:'#/components/schemas/QueuePreferences'}
   }
+  add('get', 'user-groups/{team}', 'teams/{team}', 'groups:read', 'Get user group')
+  add('get', 'users/{member}', 'memberships/{member}', 'users:read', 'Get user')
+  add('post', 'users', 'memberships', 'users:create', 'Add an existing active user to the key organization')
+  add('patch', 'users/{member}', 'memberships/{member}', 'users:update', 'Update a user in the key organization')
+  add('delete', 'users/{member}', 'memberships/{member}', 'users:delete', 'Remove a user from the key organization')
+  addControlOperations(document, { publicPath })
 }

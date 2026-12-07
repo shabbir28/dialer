@@ -1,3 +1,4 @@
+import { ChangePeriod, PeriodSelect } from './ReportLayout'
 import { useState } from 'react'
 import { ChartColumn } from 'lucide-react'
 import { ReportDirectory } from './report-directory'
@@ -30,10 +31,8 @@ interface ExportRow extends Window {
   expires_at: string
 }
 const initial = (): Window => {
-  const end = new Date(),
-    start = new Date(end)
-  start.setUTCDate(start.getUTCDate() - 6)
-  return { from: start.toISOString().slice(0, 10), to: end.toISOString().slice(0, 10), timezone: 'UTC' }
+  const today = new Date().toISOString().slice(0, 10)
+  return { from: today, to: today, timezone: 'UTC' }
 }
 function Reports() {
   const { orgId, organizations, session, notify } = useWorkspace()
@@ -98,6 +97,7 @@ function Reports() {
               : undefined
         }
       >
+        {tab === 'daily' && <PeriodSelect range={range} onCustom={() => setEdit(true)} />}
         {tab === 'daily' && <Button onClick={() => setEdit(true)}>Date range</Button>}
         {manage && tab === 'daily' && (
           <Button variant="primary" onClick={() => void requestExport()} disabled={exporting || !daily.data}>
@@ -118,6 +118,7 @@ function Reports() {
     </>
   )
   return (
+    <ChangePeriod.Provider value={setRange}>
     <div className="report-directory">
       {tab !== 'catalog' && directoryHeader}
       {tab !== 'catalog' && failure && <ErrorState message={failure} />}
@@ -129,6 +130,7 @@ function Reports() {
             Refresh exports
           </Button>
           <Register<ExportRow>
+            dated
             title="My aggregate exports"
             url={base + 'exports'}
             empty="No exports requested"
@@ -207,6 +209,7 @@ function Reports() {
         />
       )}
     </div>
+    </ChangePeriod.Provider>
   )
 }
 export default [

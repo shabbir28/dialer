@@ -17,6 +17,17 @@ abstract class ApiRequest extends FormRequest
         ];
     }
 
+    /** An optional half-open time window; send both ends or neither. */
+    public static function windowRules(): array
+    {
+        $instant = 'date_format:Y-m-d\TH:i:s\Z';
+
+        return [
+            'from' => ['required_with:to', $instant],
+            'to' => ['required_with:from', $instant, 'after:from'],
+        ];
+    }
+
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {

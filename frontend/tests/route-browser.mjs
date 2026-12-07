@@ -288,7 +288,7 @@ export async function inspectRoutes({ page, origin, observer }) {
       await search.fill('no-matching-synthetic-record-34859')
       await panel.getByRole('heading', { name: 'No matching records' }).waitFor()
       await search.fill('')
-      const filter = panel.locator('.table-toolbar select')
+      const filter = panel.locator('.table-toolbar .select-wrap select')
       if(await filter.count() && await filter.locator('option').count()>1) {
         await filter.selectOption({index:1})
         await filter.selectOption({index:0})

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Compliance;
 
 use App\Modules\Foundation\Http\ApiResponse;
+use App\Modules\Foundation\Http\DateWindow;
 use App\Modules\Organizations\DirectoryAccess;
 use App\Modules\Workspace\ConfigurationRecord;
 use Carbon\CarbonImmutable;
@@ -18,8 +19,8 @@ final class ComplianceController
     public function consents(ComplianceRequest $request, int $organization): JsonResponse
     {
         DirectoryAccess::scope($request->user(), $organization);
-        $page = Consent::query()
-            ->where('organization_id', $organization)
+        $page = DateWindow::apply(Consent::query()
+            ->where('organization_id', $organization), $request, 'granted_at')
             ->orderByDesc('id')
             ->paginate($request->integer('per_page', 25));
 
@@ -207,9 +208,9 @@ final class ComplianceController
     public function retention(ComplianceRequest $request, int $organization): JsonResponse
     {
         DirectoryAccess::scope($request->user(), $organization, 'manage');
-        $page = Consent::query()
+        $page = DateWindow::apply(Consent::query()
             ->where('organization_id', $organization)
-            ->where('retention_review_at', '<=', now())
+            ->where('retention_review_at', '<=', now()), $request, 'granted_at')
             ->orderBy('retention_review_at')
             ->orderBy('id')
             ->paginate($request->integer('per_page', 25));

@@ -11,6 +11,8 @@ function validate({ method, path, status, contentType, requestId, content }) {
   if (!schema) return "undocumented response media type";
   const header = definition.headers?.["X-Request-ID"]?.schema;
   if (!header || schemaViolation(header, requestId)) return "invalid X-Request-ID header";
+  // Binary downloads (synthetic audio) are checked for status, media type and correlation header only.
+  if (!mediaType.endsWith("json")) return null;
   const body = JSON.parse(content);
   if (path !== "/api/v1/openapi.json" && body?.meta?.request_id !== requestId) {
     return "correlation ID differs from response metadata";

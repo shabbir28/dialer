@@ -1,3 +1,4 @@
+import { todayChoice, windowUrl } from '../date-range'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { useQuery } from '@tanstack/react-query'
@@ -228,6 +229,7 @@ export function Register<T extends { id: number }>({
   actions,
   empty,
   summary,
+  dated = false,
 }: {
   title: string
   url: string
@@ -235,15 +237,19 @@ export function Register<T extends { id: number }>({
   actions?: (row: T) => ReactNode
   empty: string
   summary?: (rows: T[], total: number) => ReactNode
+  /** The endpoint accepts a from/to window; the register then starts on today. */
+  dated?: boolean
 }) {
+  const [days, setDays] = useState(todayChoice)
   const [page, setPage] = useState(1)
   const [size, setSize] = useState(25)
+  const listUrl = dated ? windowUrl(url, days) : url
   const result = useQuery<Awaited<ReturnType<typeof apiRequest<T[]>>>>({
-    queryKey: ['register', url, page, size],
+    queryKey: ['register', url, page, size, listUrl],
     // Keep the current rows on screen while another page of the same register loads.
     placeholderData: (previous, query) => (query?.queryKey[1] === url ? previous : undefined),
     queryFn: ({ signal }) =>
-      apiRequest<T[]>(url + (url.includes('?') ? '&' : '?') + 'per_page=' + size + '&page=' + page, {
+      apiRequest<T[]>(listUrl + (listUrl.includes('?') ? '&' : '?') + 'per_page=' + size + '&page=' + page, {
         signal,
       }),
   })
@@ -271,6 +277,7 @@ export function Register<T extends { id: number }>({
         rowId={(row) => row.id}
         empty={empty}
         actions={actions}
+        serverDate={dated ? { value: days, change: (next) => { setDays(next); setPage(1) } } : undefined}
         serverPage={{ page, size, total: total ?? result.data.data.length, change: setPage, busy: result.isPlaceholderData,
           resize: (next) => { setSize(next); setPage(1) } }}
       />

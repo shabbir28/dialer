@@ -31,7 +31,7 @@ final class ReportController
 
     public function index(ReportRequest $request, int $organization): JsonResponse
     {
-        $page = $this->exports->forUser($request->user(), $organization, $request->integer('per_page', 25));
+        $page = $this->exports->forUser($request->user(), $organization, $request->integer('per_page', 25), $request);
 
         return ApiResponse::page($request, $page, $this->exports->describe(...));
     }

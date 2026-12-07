@@ -82,7 +82,7 @@ function Calls() {
         <ErrorState message={list.error.message} retry={() => void list.refetch()} />
       ) : (
         <DataTable
-          title="Correlated calls"
+          title="Correlated calls" date={(r) => r.last_event_at}
           rows={list.data ?? []}
           rowId={(r) => r.id}
           empty="No synthetic call history"

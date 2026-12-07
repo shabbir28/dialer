@@ -37,8 +37,8 @@ final class DirectoryRequest extends ApiRequest
                 "name" => ["required_without:branch_id", "string", "max:100"],
                 "branch_id" => ["sometimes", ...$id],
             ],
-            "memberships.store" => ["user_id" => ["required", ...$id], "role" => $role, "team_id" => $team],
-            "memberships.update" => ["role" => ["sometimes", ...$role], "team_id" => $team],
+            "memberships.store", "key.memberships.store" => ["user_id" => ["required", ...$id], "role" => $role, "team_id" => $team],
+            "memberships.update", "key.memberships.update" => ["role" => ["sometimes", ...$role], "team_id" => $team],
             "settings.store" => [
                 "expected_version" => ["required", "integer", "min:0"],
                 "timezone" => ["required", "timezone:all", "max:64"],

@@ -31,7 +31,8 @@ final class ComplianceRequest extends ApiRequest
         $scope = ['required', Rule::in(self::SCOPES)];
 
         return match ($this->route()->getActionMethod()) {
-            'consents', 'suppressions', 'retention', 'removals' => self::paginationRules(),
+            'suppressions', 'removals' => self::paginationRules(),
+            'consents', 'retention' => self::paginationRules() + self::windowRules(),
             'grant' => [
                 'subject_ref' => $subject,
                 'scope' => $scope,
