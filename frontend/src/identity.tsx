@@ -258,14 +258,6 @@ function UserEditor({
     }
     onClose()
   }
-  const roleField = (
-    <Field label="Platform role" error={errors.role?.message}>
-      <select {...register('role')}>
-        {user?.restricted_access && <option value="">Keep existing restricted access</option>}
-        {Object.entries(platformRoleLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </select>
-    </Field>
-  )
   return (
     <Modal editor title={confirmDiscard ? 'Discard changes?' : user ? 'Edit user' : 'Add user'} onClose={close}>
       {confirmDiscard ? (
@@ -280,35 +272,45 @@ function UserEditor({
         </>
       ) : (
         <form className="form-stack" noValidate onSubmit={handleSubmit((v) => save.mutate(v),errors=>setTab(errors.role?'Access':'Profile'))}>
-          {user && <Tabs label="User sections" tabs={['Profile','Access','Extension'].map(id=>({id,label:id}))} value={tab} onChange={setTab}/>}
-          <section hidden={!!user && tab!=='Profile'} className="space-y-3">
-          <Field label="Name" error={errors.name?.message}>
-            <input {...register('name')} required maxLength={100} />
-          </Field>
-          {!user && (
-            <>
-              <Field label="Email" error={errors.email?.message}>
-                <input {...register('email')} type="email" required autoComplete="off" />
-              </Field>
-              <Field label="Temporary password" error={errors.password?.message}>
-                <input
-                  {...register('password')}
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  minLength={12}
-                />
-              </Field>
-              {roleField}
-            </>
-          )}
-          {user&&<Field label="Sign-in email"><input value={user.email} type="email" readOnly/></Field>}
+          <Tabs label="User sections" tabs={['Profile', 'Access', 'Extension'].map(id => ({ id, label: id }))} value={tab} onChange={setTab} />
+          <section hidden={tab !== 'Profile'} className="space-y-3">
+            <Field label="Name" error={errors.name?.message}>
+              <input {...register('name')} required maxLength={100} />
+            </Field>
+            {user ? (
+              <Field label="Sign-in email"><input value={user.email} type="email" readOnly /></Field>
+            ) : (
+              <>
+                <Field label="Email" error={errors.email?.message}>
+                  <input {...register('email')} type="email" required autoComplete="off" />
+                </Field>
+                <Field label="Temporary password" error={errors.password?.message}>
+                  <input
+                    {...register('password')}
+                    type="password"
+                    autoComplete="new-password"
+                    required
+                    minLength={12}
+                  />
+                </Field>
+              </>
+            )}
           </section>
-          {user && <section hidden={tab!=='Access'} className="space-y-3">
-            {roleField}
-            {user.active && tab==='Access' && <UserOrganizationAccess userId={user.id}/>}
-          </section>}
-          {user?.active && tab==='Extension' && <UserExtension userId={user.id} expanded/>}
+          <section hidden={tab !== 'Access'} className="space-y-3">
+            <Field label="Platform role" error={errors.role?.message}>
+              <select {...register('role')} aria-invalid={!!errors.role}>
+                {user?.restricted_access && <option value="">Keep existing restricted access</option>}
+                {platformRoles.map(role => <option key={role} value={role}>{platformRoleLabels[role]}</option>)}
+              </select>
+            </Field>
+            {!user && <p>Save the profile before assigning organization access and a group.</p>}
+            {user?.active && tab === 'Access' && <UserOrganizationAccess userId={user.id} />}
+          </section>
+          {tab === 'Extension' && (user?.active ? (
+            <UserExtension userId={user.id} expanded />
+          ) : (
+            <p>{user ? 'Extension assignment requires an active account.' : 'Save the account and add it to the organization before assigning an extension.'}</p>
+          ))}
           <SaveError error={save.error} />
           <DirtyFormGuard dirty={isDirty && !save.isSuccess} />
           <div className="actions">

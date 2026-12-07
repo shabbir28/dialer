@@ -20,7 +20,7 @@ The role editor and PostgreSQL tests now cover direct and team assignments, perm
 
 The Users editor separates Profile, Access and Extension. Workspace access uses the existing organization membership policy. An organization owner can set the member's role and group. [Administration review](../docs/MORPHEUS_MODULES.md)
 
-The Add user form offers Admin and Super Admin directly. The platform Roles screen lists both roles, with organization permissions available from its own view. The API accepts only these two platform roles for assignments. Existing audit accounts retain their previous access until a Super Admin explicitly changes their assignment. [Identity lifecycle and provisioning](../docs/architecture/IDENTITY.md)
+Both Add user and Edit user offer Admin and Super Admin in the Access tab. The platform Roles screen lists both roles, with organization permissions available from its own view. The API accepts only these two platform roles for assignments. Existing audit accounts retain their previous access until a Super Admin explicitly changes their assignment. [Identity lifecycle and provisioning](../docs/architecture/IDENTITY.md)
 
 ## Tickets
 
