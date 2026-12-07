@@ -4,4 +4,15 @@ declare(strict_types=1);
 
 return [
     'provider' => env('TELEPHONY_PROVIDER', 'mock'),
+    // Call control: 'mock' records simulations. 'asterisk' also places click-to-call through a loopback Asterisk,
+    // and only to the numbers listed in DIALER_LAB_DESTINATIONS.
+    'call_provider' => env('DIALER_CALL_PROVIDER', 'mock'),
+    'lab_destinations' => array_values(array_filter(array_map('trim', explode(',', (string) env('DIALER_LAB_DESTINATIONS', ''))))),
+    'asterisk' => [
+        'host' => env('ASTERISK_AMI_HOST', '127.0.0.1'),
+        'port' => (int) env('ASTERISK_AMI_PORT', 5038),
+        'username' => env('ASTERISK_AMI_USER', ''),
+        'secret' => env('ASTERISK_AMI_SECRET', ''),
+        'context' => env('ASTERISK_ORIGINATE_CONTEXT', 'dialer-out'),
+    ],
 ];

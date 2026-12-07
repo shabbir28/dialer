@@ -35,6 +35,8 @@ final class EnvironmentGuardTest extends TestCase
     {
         yield 'production' => ['app.env', 'production', 'APP_ENV'];
         yield 'provider' => ['dialer.provider', 'native', 'TELEPHONY_PROVIDER'];
+        yield 'call provider' => ['dialer.call_provider', 'native', 'DIALER_CALL_PROVIDER'];
+        yield 'live calls without credentials' => ['dialer.call_provider', 'asterisk', 'ASTERISK_AMI_SECRET'];
         yield 'missing key' => ['app.key', '', 'APP_KEY'];
         yield 'short key' => ['app.key', 'invalid', 'APP_KEY'];
         yield 'malformed encoded key' => ['app.key', 'base64:!', 'APP_KEY'];

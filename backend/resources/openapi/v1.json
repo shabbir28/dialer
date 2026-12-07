@@ -26545,6 +26545,10 @@
                   "destination": {
                     "type": "string",
                     "pattern": "^(?:\\+?[0-9*#]{1,24}|[A-Za-z0-9_.-]{1,64})$"
+                  },
+                  "extension": {
+                    "type": "string",
+                    "pattern": "^[0-9]{2,8}$"
                   }
                 }
               }
@@ -36308,14 +36312,18 @@
             "type": "string"
           },
           "mode": {
-            "const": "simulation"
+            "enum": [
+              "simulation",
+              "live"
+            ],
+            "description": "live only when the call server accepted a click-to-call to a listed lab number."
           },
           "accepted": {
             "type": "boolean"
           },
           "dispatched": {
-            "const": false,
-            "description": "Always false: no provider is connected, so nothing reaches a real call."
+            "type": "boolean",
+            "description": "True only when a real call was handed to the call server."
           },
           "provider_ref": {
             "type": "string"

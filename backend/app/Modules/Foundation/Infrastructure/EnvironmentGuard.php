@@ -36,6 +36,15 @@ final class EnvironmentGuard
         $environment = $settings['app']['env'] ?? null;
         self::check(in_array($environment, ['local', 'testing'], true), 'APP_ENV');
         self::check(($settings['dialer']['provider'] ?? null) === 'mock', 'TELEPHONY_PROVIDER');
+        // Live click-to-call is opt-in: loopback Asterisk only, with credentials, and only to listed lab numbers.
+        $calls = $settings['dialer']['call_provider'] ?? 'mock';
+        self::check(in_array($calls, ['mock', 'asterisk'], true), 'DIALER_CALL_PROVIDER');
+        if ($calls === 'asterisk') {
+            $asterisk = $settings['dialer']['asterisk'] ?? [];
+            self::check(in_array($asterisk['host'] ?? null, ['127.0.0.1', '::1', 'localhost'], true), 'ASTERISK_AMI_HOST');
+            self::check(($asterisk['username'] ?? '') !== '' && strlen((string) ($asterisk['secret'] ?? '')) >= 16, 'ASTERISK_AMI_SECRET');
+            self::check(($settings['dialer']['lab_destinations'] ?? []) !== [], 'DIALER_LAB_DESTINATIONS');
+        }
         self::check(($settings['app']['cipher'] ?? null) === 'AES-256-CBC', 'app.cipher');
 
         $key = $settings['app']['key'] ?? null;

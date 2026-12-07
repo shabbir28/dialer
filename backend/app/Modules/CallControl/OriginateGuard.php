@@ -25,19 +25,31 @@ final class OriginateGuard
     /** @return array{eligible: bool, reason: string, subject_known: bool} */
     public function check(int $organization, string $destination, string $field = 'destination'): array
     {
-        $number = ltrim($destination, '+');
+        $labNumber = in_array(PhoneNumber::digits($destination), array_map(PhoneNumber::digits(...), config('dialer.lab_destinations', [])), true);
         $lead = LeadRecord::where('organization_id', $organization)
             ->whereIn('list_id', LeadList::select('id')->where('organization_id', $organization))
-            ->where(fn ($query) => $query->whereIn(DB::raw("attributes->>'phone_number'"), [$destination, $number, '+'.$number]))
+            ->where(fn ($query) => $query->whereIn(DB::raw("attributes->>'phone_number'"), $this->spellings($destination)))
             ->orderBy('id')->first();
         if ($lead === null) {
-            return ['eligible' => false, 'reason' => 'no_subject_record', 'subject_known' => false];
+            // A listed lab number (the owner's own phone) may be dialed without a lead record.
+            return $labNumber ? ['eligible' => true, 'reason' => 'lab_allowlist', 'subject_known' => false]
+                : ['eligible' => false, 'reason' => 'no_subject_record', 'subject_known' => false];
         }
         $decision = $this->eligibility->evaluate($organization, (string) $lead->subject_ref, 'outbound', CarbonImmutable::now());
         if (in_array($decision['reason'], self::REFUSED, true)) {
             throw ValidationException::withMessages([$field => ['This number cannot be contacted: '.$decision['reason'].'.']]);
         }
 
-        return ['eligible' => $decision['eligible'], 'reason' => $decision['reason'], 'subject_known' => true];
+        return $labNumber ? ['eligible' => true, 'reason' => 'lab_allowlist', 'subject_known' => true]
+            : ['eligible' => $decision['eligible'], 'reason' => $decision['reason'], 'subject_known' => true];
+    }
+
+    /** @return list<string> the ways a stored lead number may be written */
+    private function spellings(string $destination): array
+    {
+        $digits = PhoneNumber::digits($destination);
+        $national = strlen($digits) === 11 && $digits[0] === '1' ? substr($digits, 1) : $digits;
+
+        return array_values(array_unique([$destination, $digits, '+'.$digits, $national, '1'.$national]));
     }
 }
