@@ -28,8 +28,8 @@ export const controlSchemas = {
     type: 'object', additionalProperties: false,
     required: ['id', 'operation', 'mode', 'accepted', 'dispatched', 'provider_ref', 'eligibility', 'call_id', 'correlation_id', 'parameters', 'recorded_at'],
     properties: {
-      id: int(), operation: str(), mode: { const: 'simulation' }, accepted: { type: 'boolean' },
-      dispatched: { const: false, description: 'Always false: no provider is connected, so nothing reaches a real call.' },
+      id: int(), operation: str(), mode: { enum: ['simulation', 'live'], description: 'live only when the call server accepted a click-to-call to a listed lab number.' }, accepted: { type: 'boolean' },
+      dispatched: { type: 'boolean', description: 'True only when a real call was handed to the call server.' },
       provider_ref: str(),
       eligibility: {
         type: ['object', 'null'], additionalProperties: false, required: ['eligible', 'reason', 'subject_known'],
@@ -52,7 +52,7 @@ const bodies = {
   'join-conference': { conference_id: int() },
   disposition: { disposition: str({ maxLength: 64 }), 'notes?': { type: ['string', 'null'], maxLength: 500 } },
   originate: { destination: number, 'caller_id?': { ...number, type: ['string', 'null'] }, 'campaign_id?': int() },
-  'click-to-call': { agent_id: int(), destination: number },
+  'click-to-call': { agent_id: int(), destination: number, 'extension?': str({ pattern: '^[0-9]{2,8}$' }) },
   dial: { number, 'timeout?': { type: 'integer', minimum: 5, maximum: 120 } },
   record: { 'max_seconds?': { type: 'integer', minimum: 1, maximum: 3600 }, 'transcribe?': { type: 'boolean' } },
   play: { audio_id: int() },

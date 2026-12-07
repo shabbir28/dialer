@@ -41,7 +41,7 @@ final class ControlOperations
                 'rules' => ['destination' => ['required', 'string', self::NUMBER], 'caller_id' => ['sometimes', 'nullable', 'string', self::NUMBER],
                     'campaign_id' => ['sometimes', 'integer', 'min:1']]],
             'click-to-call' => ['path' => 'click-to-call', 'scope' => 'calls:originate', 'summary' => 'Click to call', 'target' => 'organization',
-                'rules' => ['agent_id' => $id, 'destination' => ['required', 'string', self::NUMBER]]],
+                'rules' => ['agent_id' => $id, 'destination' => ['required', 'string', self::NUMBER], 'extension' => ['sometimes', 'string', 'regex:/^[0-9]{2,8}$/D']]],
             'dial' => $moxml('dial', 'MoXML Dial', ['number' => ['required', 'string', self::NUMBER], 'timeout' => ['sometimes', 'integer', 'between:5,120']]),
             'answer' => $moxml('answer', 'MoXML Answer'),
             'record' => $moxml('record', 'MoXML Record', ['max_seconds' => ['sometimes', 'integer', 'between:1,3600'], 'transcribe' => ['sometimes', 'boolean:strict']]),

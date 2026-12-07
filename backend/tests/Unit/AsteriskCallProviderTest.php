@@ -1,0 +1,95 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit;
+
+use App\Modules\CallControl\PhoneNumber;
+use App\Modules\Foundation\Infrastructure\EnvironmentGuard;
+use App\Modules\Provider\AsteriskCallProvider;
+use App\Modules\Provider\AsteriskManager;
+use App\Modules\Provider\MockCallProvider;
+use PHPUnit\Framework\TestCase;
+use RuntimeException;
+
+final class AsteriskCallProviderTest extends TestCase
+{
+    private string $log;
+    /** @var resource|null */
+    private $process = null;
+
+    protected function setUp(): void
+    {
+        $this->log = tempnam(sys_get_temp_dir(), 'ami');
+    }
+
+    protected function tearDown(): void
+    {
+        if (is_resource($this->process)) {
+            proc_terminate($this->process);
+            proc_close($this->process);
+        }
+        @unlink($this->log);
+    }
+
+    private function server(): int
+    {
+        $pipes = [];
+        $this->process = proc_open([PHP_BINARY, dirname(__DIR__).'/Fixtures/fake-ami.php', $this->log], [1 => ['pipe', 'w'], 2 => ['file', 'NUL' === PHP_OS ? 'NUL' : (PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null'), 'w']], $pipes, null, null, ['bypass_shell' => true]);
+        self::assertIsResource($this->process);
+
+        return (int) trim((string) fgets($pipes[1]));
+    }
+
+    public function test_numbers_are_normalized_to_digits_with_the_leading_one(): void
+    {
+        self::assertSame('15551234567', PhoneNumber::digits('+1 (555) 123-4567'));
+        self::assertSame('15551234567', PhoneNumber::digits('5551234567'));
+        self::assertSame('442071234567', PhoneNumber::digits('+44 20 7123 4567'));
+    }
+
+    public function test_click_to_call_rings_the_extension_first_and_hands_the_destination_to_the_dialplan(): void
+    {
+        $port = $this->server();
+        $provider = new AsteriskCallProvider(new AsteriskManager('127.0.0.1', $port, 'dialer', 'a-long-lab-secret'), new MockCallProvider(), 'dialer-out');
+        $result = $provider->perform(7, 'click-to-call', ['extension' => '1001', 'destination' => '+1 555 123 4567']);
+        self::assertSame(['live', true], [$result['mode'], $result['dispatched']]);
+        self::assertStringStartsWith('dialer-', $result['provider_ref']);
+        usleep(200000);
+        $sent = (string) file_get_contents($this->log);
+        self::assertStringContainsString('Action: Login|Username: dialer|Secret: a-long-lab-secret', $sent);
+        self::assertStringContainsString('Action: Originate|Channel: PJSIP/1001|Context: dialer-out|Exten: 15551234567|Priority: 1', $sent);
+        self::assertStringContainsString('Action: Logoff', $sent);
+    }
+
+    public function test_other_operations_stay_simulations_and_never_open_a_connection(): void
+    {
+        $provider = new AsteriskCallProvider(new AsteriskManager('127.0.0.1', 1, 'dialer', 'a-long-lab-secret', 1), new MockCallProvider(), 'dialer-out');
+        $result = $provider->perform(7, 'hangup', []);
+        self::assertSame(['simulation', false], [$result['mode'], $result['dispatched']]);
+        self::assertFalse($provider->supports('originate'));
+    }
+
+    public function test_a_refused_login_and_an_unreachable_server_fail_without_leaking_the_secret(): void
+    {
+        $port = $this->server();
+        $bad = new AsteriskCallProvider(new AsteriskManager('127.0.0.1', $port, 'dialer', 'wrong'), new MockCallProvider(), 'dialer-out');
+        try {
+            $bad->perform(7, 'click-to-call', ['extension' => '1001', 'destination' => '15551234567']);
+            self::fail('Expected a failure.');
+        } catch (RuntimeException $error) {
+            self::assertStringNotContainsString('wrong', $error->getMessage());
+        }
+        $down = new AsteriskCallProvider(new AsteriskManager('127.0.0.1', 1, 'dialer', 'a-long-lab-secret', 1), new MockCallProvider(), 'dialer-out');
+        $this->expectException(RuntimeException::class);
+        $down->perform(7, 'click-to-call', ['extension' => '1001', 'destination' => '15551234567']);
+    }
+
+    public function test_fields_cannot_inject_extra_manager_lines(): void
+    {
+        $port = $this->server();
+        $provider = new AsteriskCallProvider(new AsteriskManager('127.0.0.1', $port, 'dialer', 'a-long-lab-secret'), new MockCallProvider(), 'dialer-out');
+        $this->expectException(RuntimeException::class);
+        $provider->perform(7, 'click-to-call', ['extension' => "1001\r\nAction: Command", 'destination' => '15551234567']);
+    }
+}

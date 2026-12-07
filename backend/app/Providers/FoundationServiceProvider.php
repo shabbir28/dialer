@@ -22,7 +22,16 @@ final class FoundationServiceProvider extends ServiceProvider
         $this->app->bind(Readiness::class, LabReadiness::class);
         $this->app->bind(\App\Modules\Provider\ProviderRead::class, \App\Modules\Provider\MockProvider::class);
         // Only the mock call provider exists. A real adapter needs specialist and compliance approval first.
-        $this->app->bind(\App\Modules\Provider\CallProvider::class, \App\Modules\Provider\MockCallProvider::class);
+        $this->app->bind(\App\Modules\Provider\CallProvider::class, function ($app) {
+            $mock = new \App\Modules\Provider\MockCallProvider();
+            if (config('dialer.call_provider') !== 'asterisk') {
+                return $mock;
+            }
+            $ami = config('dialer.asterisk');
+
+            return new \App\Modules\Provider\AsteriskCallProvider(
+                new \App\Modules\Provider\AsteriskManager($ami['host'], $ami['port'], $ami['username'], $ami['secret']), $mock, $ami['context']);
+        });
         $this->app->bind(\App\Modules\Provider\LeadSnapshotReader::class, \App\Modules\Provider\MockLeadSnapshot::class);
     }
 

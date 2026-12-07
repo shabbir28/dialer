@@ -10,6 +10,9 @@ namespace App\Modules\Provider;
  */
 interface CallProvider
 {
+    /** Whether this provider really performs the operation, rather than recording a simulation. */
+    public function supports(string $operation): bool;
+
     /**
      * Ask the provider to perform one call-control operation for one organization.
      *

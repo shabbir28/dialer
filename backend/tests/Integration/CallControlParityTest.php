@@ -233,6 +233,37 @@ final class CallControlParityTest extends TestCase
         $this->send('POST', '/inbound-events-ws/auth', ['channel_name' => $channel, 'socket_id' => 'bad'])->assertUnprocessable();
     }
 
+    public function test_click_to_call_is_dispatched_only_to_listed_lab_numbers_through_the_live_provider(): void
+    {
+        $this->app->bind(\App\Modules\Provider\CallProvider::class, fn () => new class implements \App\Modules\Provider\CallProvider {
+            public function supports(string $operation): bool
+            {
+                return $operation === 'click-to-call';
+            }
+
+            public function perform(int $organizationId, string $operation, array $parameters): array
+            {
+                return ['mode' => 'live', 'dispatched' => true, 'provider_ref' => 'dialer-test'];
+            }
+        });
+        config(['dialer.lab_destinations' => ['+1 555 010 0000']]);
+        $body = ['agent_id' => $this->ids['agent'], 'destination' => '5550100000'];
+        // The extension must be chosen and registered in this organization.
+        $this->send('POST', '/click-to-call', $body)->assertUnprocessable();
+        $this->send('POST', '/click-to-call', $body + ['extension' => '1001'])->assertUnprocessable();
+        DB::table('carrier_assets')->insert(['organization_id' => $this->org->id, 'code' => '1001', 'kind' => 'endpoint', 'name' => 'Test phone']);
+        $live = $this->send('POST', '/click-to-call', $body + ['extension' => '1001'])->assertOk();
+        $live->assertJsonPath('data.mode', 'live')->assertJsonPath('data.dispatched', true)->assertJsonPath('data.eligibility.reason', 'lab_allowlist');
+        // Any other number is accepted as a simulation and never handed over.
+        $other = $this->send('POST', '/click-to-call', ['agent_id' => $this->ids['agent'], 'destination' => '5550100001', 'extension' => '1001'])->assertOk();
+        $other->assertJsonPath('data.dispatched', false)->assertJsonPath('data.eligibility.reason', 'no_subject_record');
+        // Suppression still wins over the lab list.
+        $list = $this->send('POST', '/lists', ['name' => 'Lab', 'fields' => ['phone_number']])->assertCreated()->json('data.id');
+        $this->send('POST', '/lists/'.$list.'/leads', ['subject_ref' => 'sub_lab', 'provenance' => 'lab', 'attributes' => ['phone_number' => '15550100000']])->assertCreated();
+        DB::table('contact_suppressions')->insert(['organization_id' => $this->org->id, 'subject_ref' => 'sub_lab', 'source' => 'lab', 'recorded_at' => now()]);
+        $this->send('POST', '/click-to-call', $body + ['extension' => '1001'])->assertUnprocessable();
+    }
+
     public function test_every_registered_call_control_route_is_covered_by_this_suite(): void
     {
         $names = collect(Route::getRoutes()->getRoutes())->filter(fn ($r): bool => str_starts_with($r->uri(), 'api/v1/call-control'))->count();

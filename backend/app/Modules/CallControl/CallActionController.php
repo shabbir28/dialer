@@ -45,6 +45,9 @@ final class CallActionController
                 $eligibility = in_array($operation, ['originate', 'click-to-call'], true)
                     ? $this->guard->check($organization, $input['destination'])
                     : null;
+                if ($this->provider->supports($operation) && empty($input['extension'])) {
+                    throw ValidationException::withMessages(['extension' => ['Choose the extension that should ring first.']]);
+                }
                 $outcome = $eligibility !== null && ! $eligibility['eligible']
                     ? ['mode' => 'simulation', 'dispatched' => false, 'provider_ref' => 'blocked']
                     : $this->provider->perform($organization, $operation, $input);
@@ -101,10 +104,11 @@ final class CallActionController
             'agent_id' => fn (int $id): bool => DB::table('organization_memberships')->where('organization_id', $organization)->where('user_id', $id)->exists(),
             'conference_id' => fn (int $id): bool => ConfigurationRecord::where('organization_id', $organization)->where('kind', 'conferences')->whereKey($id)->exists(),
             'campaign_id' => fn (int $id): bool => DB::table('campaigns')->where('organization_id', $organization)->where('id', $id)->whereNull('archived_at')->exists(),
+            'extension' => fn (string $code): bool => DB::table('carrier_assets')->where('organization_id', $organization)->where('kind', 'endpoint')->where('code', $code)->whereNull('archived_at')->exists(),
             'audio_id' => fn (int $id): bool => ConfigurationRecord::where('organization_id', $organization)->where('kind', 'audio-library')->whereKey($id)->exists(),
         ];
         foreach ($checks as $field => $exists) {
-            if (isset($input[$field]) && ! $exists((int) $input[$field])) {
+            if (isset($input[$field]) && ! $exists($field === 'extension' ? (string) $input[$field] : (int) $input[$field])) {
                 throw ValidationException::withMessages([$field => ['Choose a record that belongs to this organization.']]);
             }
         }
