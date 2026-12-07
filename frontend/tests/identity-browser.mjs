@@ -339,11 +339,51 @@ try {
     console.log('Verified Add role, Admin custom-role and extension assignment, Settings restrictions, and Softphone-only navigation.')
   }
   if (agentPortal) {
+    // Legacy custom names can match the Agent role on installations that predate it.
+    const legacyRole = 'custom:777000'
+    const rolesEndpoint = '**/api/v1/identity/roles?*'
+    await page.route(rolesEndpoint, async route => {
+      const response = await route.fetch()
+      const envelope = await response.json()
+      envelope.data.push({ role: legacyRole, name: 'agent', active_users: 1 })
+      envelope.meta.total++
+      await route.fulfill({ response, json: envelope })
+    })
     await page.goto(origin + '/admin/roles')
-    await page.getByRole('button', { name: 'Agent', exact: true }).click()
-    await dialog.getByRole('button', { name: 'Data', exact: true }).click()
-    await dialog.getByText('Users, leads, recordings and API keys').waitFor()
-    await dialog.getByRole('link', { name: 'Manage user groups' }).click()
+    const roleRow = label => page.getByRole('row').filter({has: page.getByRole('link', { name: label, exact: true })})
+    const legacyLabel = 'agent (custom Softphone)'
+    await roleRow(legacyLabel).getByText('Softphone only', { exact: true }).click()
+    await page.getByRole('heading', { name: legacyLabel, exact: true }).waitFor()
+    assert.equal(new URL(page.url()).searchParams.get('role'), legacyRole)
+    await page.getByRole('link', { name: 'View built-in Agent role' }).click()
+    await page.getByRole('region', {name: 'Overview permissions'}).getByText('Agent portal').waitFor()
+    await page.getByRole('link', { name: 'All roles' }).click()
+    await roleRow('Agent').getByText('Agent portal', { exact: true }).click()
+    for (const tab of ['Pages & menu', 'Reports', 'Campaigns', 'Data']) {
+      await page.getByRole('button', { name: tab, exact: true }).click()
+      await page.getByRole('region', { name: tab + ' permissions' }).waitFor()
+    }
+    await page.reload()
+    await page.getByText('Users, leads, recordings and API keys').waitFor()
+    await page.goBack()
+    await roleRow('Agent').getByRole('link', {name: 'View Agent role'}).press('Enter')
+    await page.getByRole('heading', {name: 'Agent', exact: true}).waitFor()
+    const mobile = await browser.newContext({ userAgent: ua, viewport: { width: 390, height: 844 } })
+    try {
+      const direct = await signInAs(mobile, 'reviewer', password, '/admin/roles?role=agent&tab=Reports')
+      await direct.getByRole('region', { name: 'Reports permissions' }).waitFor()
+      assert.ok(await direct.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      await direct.getByRole('link', { name: 'All roles' }).click()
+      await direct.getByRole('link', { name: 'Agent', exact: true }).click()
+      await direct.getByRole('region', { name: 'Overview permissions' }).waitFor()
+      const capture = new URL('../../.local/agent-portal/', import.meta.url)
+      await mkdir(capture, { recursive: true })
+      await direct.screenshot({ path: fileURLToPath(new URL('role-mobile.png', capture)), animations: 'disabled' })
+      await page.screenshot({ path: fileURLToPath(new URL('role-desktop.png', capture)), animations: 'disabled' })
+    } finally {
+      await mobile.close()
+    }
+    await page.getByRole('link', { name: 'Manage user groups' }).click()
     await page.getByRole('button', { name: 'New group', exact: true }).click()
     await dialog.getByLabel('Name', { exact: true }).fill('Inbound desk')
     await dialog.getByLabel('What it is for').fill('Synthetic inbound training')
@@ -370,6 +410,8 @@ try {
     await dialog.getByLabel('Email', { exact: true }).fill(email('agent'))
     await dialog.getByLabel('Temporary password').fill(agentPassword)
     await dialog.getByRole('button', { name: 'Access', exact: true }).click()
+    await dialog.getByLabel('Platform role').getByRole('option', {name: legacyLabel, exact: true}).waitFor({state:'attached'})
+    await page.unroute(rolesEndpoint)
     await dialog.getByLabel('Platform role').selectOption('agent')
     await dialog.getByLabel('Workspace').selectOption(String(organizationId))
     await dialog.getByLabel('User group').selectOption({ label: 'Inbound desk' })

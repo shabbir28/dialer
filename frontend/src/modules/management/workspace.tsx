@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Phone, Plus, Search, Settings, ShieldCheck } from 'lucide-react'
-import { Button, ErrorState, Field, Modal, PageHeader, Skeleton, Status, Tabs } from '../../ui'
+import { Button, EmptyState, ErrorState, Field, Modal, PageHeader, Skeleton } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
 import { ApiError, apiRequest, initializeCsrf } from '../../workspace-api'
 import { DataTable } from '../../DataTable'
@@ -12,15 +12,15 @@ import { SearchLead } from '../leads/SearchLead'
 import { OrganizationSettings } from '../organizations/settings'
 import { OrganizationRoles } from './OrganizationRoles'
 import { Softphone } from './Softphone'
-import { platformRoles, platformRoleLabels, type WorkspacePage } from '../../workspace-types'
+import { customRoleLabel, isCustomRole, platformRoles, platformRoleLabels, type WorkspacePage } from '../../workspace-types'
 import { platformRolesPath, usePlatformRoles } from './platform-roles'
-import { dialerPermissions } from '../agents/agent-permissions'
+import { PlatformRoleDetails, portalName, type RoleRecord } from './PlatformRoleDetails'
 
 function Roles() {
   const { orgId, organizations, session, notify } = useWorkspace()
   const cache = useQueryClient()
   const [adding, setAdding] = useState(false)
-  const [viewAgent, setViewAgent] = useState(false)
+  const navigate = useNavigate()
   const [params] = useSearchParams()
   const owner=organizations.some(item=>item.id===orgId&&item.role==='owner')
   const canManage = session?.permissions.includes('identity.roles.manage') === true
@@ -31,9 +31,23 @@ function Roles() {
     staleTime: 0,
     enabled: !organizationPermissions,
     queryFn: ({ signal }) =>
-      readDirectory<{ role: string; active: boolean }>('/api/v1/identity/users', signal),
+      readDirectory<{ role: string; active: boolean; restricted_access: boolean }>('/api/v1/identity/users', signal),
   })
   if (organizationPermissions) return <OrganizationRoles />
+  const records: RoleRecord[] = [...platformRoles.map(role => ({
+    role,
+    name: platformRoleLabels[role],
+    active_users: (canManage || role === 'agent') && users.data
+      ? users.data.filter(u => u.active && !u.restricted_access && u.role === role).length : null,
+  })), ...(roles.data ?? []).map(role => ({ ...role, name: customRoleLabel(role.name) }))]
+  const roleUrl = (row: RoleRecord) => '?' + new URLSearchParams({ role: row.role })
+  if (params.has('role')) {
+    const selected = records.find(row => row.role === params.get('role'))
+    if (selected) return <PlatformRoleDetails record={selected} canReadGroups={!!session?.permissions.includes('organizations.read') && orgId !== null} />
+    if (roles.isPending) return <Skeleton label="Loading role" />
+    if (roles.isError) return <ErrorState message="Could not load this role." retry={() => void roles.refetch()} />
+    return <EmptyState title="Role unavailable"><Link className="text-link" to={{ search: '' }}>All roles</Link></EmptyState>
+  }
   return (
     <div className="page-stack">
       <PageHeader title="Roles" description="View platform roles and manage user assignments.">
@@ -48,54 +62,25 @@ function Roles() {
       ) : (
         <DataTable
           title="Platform roles"
-          rows={[...platformRoles.map((role) => ({
-            role,
-            name: platformRoleLabels[role],
-            active_users: canManage || role === 'agent' ? (users.data?.filter((u) => u.active && u.role === role).length ?? 0) : null,
-          })), ...(roles.data ?? [])]}
+          rows={records}
           rowId={(r) => r.role}
+          register={{ recordName: 'role', emptyDescription: 'No platform roles are available.' }}
+          openRow={r => navigate(roleUrl(r))}
+          actions={r => <Link className="btn btn-secondary" aria-label={'View ' + r.name + ' role'} to={roleUrl(r)}>View role</Link>}
           columns={[
-            { id: 'role', label: 'Role', value: (r) => r.name, render: r => r.role === 'agent'
-              ? <button type="button" className="text-link" onClick={() => setViewAgent(true)}>{r.name}</button> : r.name },
-            { id: 'portal', label: 'Portal', value: r => r.role === 'agent' ? 'Agent' : r.role.startsWith('custom:') ? 'Softphone' : 'Admin' },
-            { id: 'permissions', label: 'Access', value: r => r.role === 'agent' ? 'Own workspace activity' : r.role.startsWith('custom:') ? 'Softphone only' : 'Administration' },
+            { id: 'role', label: 'Role', value: r => r.name, render: r => <Link className="text-link" to={roleUrl(r)}>{r.name}</Link> },
+            { id: 'portal', label: 'Portal', value: r => portalName(r.role) },
+            { id: 'permissions', label: 'Access', value: r => r.role === 'agent' ? 'Own workspace activity' : isCustomRole(r.role) ? 'Softphone only' : 'Administration' },
             { id: 'assigned', label: 'Active users', value: (r) => r.active_users ?? '—' },
           ]}
         />
       )}
-      {viewAgent && <AgentRoleDetails onClose={() => setViewAgent(false)} />}
       {adding && <AddRole onClose={() => setAdding(false)} onSaved={() => {
         setAdding(false)
         void cache.invalidateQueries({ queryKey: ['identity', 'platform-roles'] })
         notify('Role added')
       }} />}
     </div>
-  )
-}
-
-const agentRoleSections: Record<string, [string, string][]> = {
-  Overview: [['Sign-in destination', 'Agent portal'], ['Effective permissions', 'Based on the selected workspace and user group']],
-  Pages: [['Agent portal', 'Allowed'], ['Administration and system settings', 'Restricted']],
-  Data: [['Assigned extension', 'Read own extension'], ['Call history', 'Read and save own simulated calls, subject to group permissions'],
-    ['Users, leads, recordings and API keys', 'Restricted']],
-  Reports: [['Personal activity', 'Available when the group allows call history'], ['Operations reports and exports', 'Restricted']],
-  Campaigns: [['Campaign configuration and cross-campaign data', 'Restricted']],
-}
-
-function AgentRoleDetails({ onClose }: { onClose: () => void }) {
-  const [tab, setTab] = useState('Overview')
-  return (
-    <Modal editor title="Agent role" onClose={onClose}>
-      <div className="form-stack">
-        <div className="flex flex-wrap gap-2"><Status>Agent portal</Status><Status tone="good">Enforced</Status></div>
-        <Tabs label="Agent role sections" tabs={Object.keys(agentRoleSections).map(id => ({ id, label: id }))} value={tab} onChange={setTab} />
-        <dl className="divide-y divide-[var(--line)]">
-          {agentRoleSections[tab]?.map(([label, value]) => <div key={label} className="grid gap-1 py-2 sm:grid-cols-2"><dt>{label}</dt><dd className="text-muted">{value}</dd></div>)}
-        </dl>
-        {tab === 'Data' && <p>Group restrictions cover {dialerPermissions.map(([, label]) => label.toLowerCase()).join(', ')}.</p>}
-        <div className="actions"><Link className="btn btn-primary" to="/admin/user-groups">Manage user groups</Link><Button onClick={onClose}>Close</Button></div>
-      </div>
-    </Modal>
   )
 }
 

@@ -4,6 +4,8 @@
 
 ## Agent portal and User Groups · 8 December 2026
 
+The Roles register opens a role by row, keyboard-accessible name or View role action. Each role has a bookmarkable permission page. Older custom names that match built-in names identify the Softphone assignment in both the register and the user editor. Isolated Chrome tests covered both Agent entries, the five permission sections, mobile access, reload, browser Back and return after sign-in. The React build, 29 frontend tests and four shared contract checks passed. [Role navigation regression](../frontend/tests/identity-browser.mjs)
+
 The Agent platform role opens `/agent` with the assigned extension, workspace availability and personal simulated call history. Admin can create Agent accounts in managed workspaces. Agent sessions cannot open administrative pages or read operating reports, campaigns, leads or another workspace's data. The Roles page shows this boundary under the Agent role.
 
 User Groups extend organization teams with a purpose, Agent membership and seven supported dialer restrictions. The restrictions cover manual dial, incoming calls, transfer, hangup, pause, callback disposition and personal call history. Changes are checked on the next server request. The reference Agent role had permission enforcement off. The comparison used its administration screens and the saved group. Reference-only controls that the current simulation cannot perform were left out. [Identity design](architecture/IDENTITY.md)

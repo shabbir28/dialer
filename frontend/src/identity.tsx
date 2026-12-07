@@ -7,7 +7,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { UserRound, Eye, EyeOff, KeyRound, Plus, ShieldCheck } from 'lucide-react'
 import { ApiError, apiRequest, initializeCsrf } from './workspace-api'
 import { useWorkspace } from './workspace-context'
-import { isCustomRole, platformRoleLabel, platformRoles, platformRoleLabels, type SessionUser } from './workspace-types'
+import { customRoleLabel, isCustomRole, platformRoleLabel, platformRoles, platformRoleLabels, type SessionUser } from './workspace-types'
 import { DataTable } from './DataTable'
 import { extensionProfilesUrl, NewUserExtension, UserExtension } from './modules/management/UserExtension'
 import { UserOrganizationAccess } from './modules/management/UserOrganizationAccess'
@@ -91,8 +91,9 @@ export function LoginPage() {
     location = useLocation()
   const [visible, setVisible] = useState(false)
   const intended = location.state?.next
+  const intendedPath = typeof intended === 'string' ? intended.split('?')[0] ?? '' : ''
   const destination =
-    typeof intended === 'string' && /^\/(?!\/)[a-z\d/-]*$/i.test(intended) && intended != '/sign-in'
+    /^\/(?!\/)[a-z\d/-]*$/i.test(intendedPath) && intendedPath !== '/sign-in'
       ? intended
       : '/'
   const {
@@ -380,7 +381,7 @@ function UserEditor({
                 {canAssignBuiltIns && platformRoles.map(role => <option key={role} value={role}>{platformRoleLabels[role]}</option>)}
                 {user && isCustomRole(user.role) && !roles.data?.some(role => role.role === user.role) &&
                   <option value={user.role}>{platformRoleLabel(user)}</option>}
-                {roles.data?.map(role => <option key={role.role} value={role.role}>{role.name}</option>)}
+                {roles.data?.map(role => <option key={role.role} value={role.role}>{customRoleLabel(role.name)}</option>)}
               </select>
             </Field>
             {roles.isPending && <p role="status">Loading custom roles…</p>}

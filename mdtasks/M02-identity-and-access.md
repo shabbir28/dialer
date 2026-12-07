@@ -47,6 +47,8 @@ The built-in Agent role opens the Agent portal. Admin can create Agents in manag
 - [ ] PR and test evidence linked.
 
 ### M02-T02 — RBAC
+
+The platform role register opens both built-in and custom roles by stable role ID. The browser regression covers a legacy custom role also named agent, assignment labels and direct permission links after sign-in. [Verification](../docs/PROJECT_STATUS.md#agent-portal-and-user-groups--8-december-2026)
 **Status:** LOCALLY_VERIFIED  
 **Owner:** Unassigned  
 **Depends on:** M02-T01

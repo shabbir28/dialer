@@ -328,7 +328,7 @@ function ProductLayout(props: Parameters<typeof AdminLayout>[0]) {
           <ErrorState message="The sign-in service is unavailable." retry={() => void refreshSession()} />
         </AuthLayout>
       )
-    if (!session) return <Navigate to="/sign-in" replace state={{ next: path }} />
+    if (!session) return <Navigate to="/sign-in" replace state={{ next: path + search }} />
     if (session.role === 'agent') {
       return path === '/agent' ? (
         <Suspense fallback={<Skeleton />}>

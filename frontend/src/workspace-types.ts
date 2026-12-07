@@ -11,8 +11,13 @@ export function isCustomRole(role: string): role is CustomRole {
   return role.startsWith('custom:')
 }
 
+export function customRoleLabel(name: string) {
+  const key = name.toLowerCase().replace(/[ ._-]+/g, '')
+  return platformRoles.some(role => role.replace('_', '') === key) ? name + ' (custom Softphone)' : name
+}
+
 export function platformRoleLabel(user: Pick<SessionUser, 'role' | 'role_name'>) {
-  return isCustomRole(user.role) ? (user.role_name ?? 'Custom role') : platformRoleLabels[user.role]
+  return isCustomRole(user.role) ? customRoleLabel(user.role_name ?? 'Custom role') : platformRoleLabels[user.role]
 }
 
 export interface WorkspacePage {
