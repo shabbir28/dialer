@@ -311,7 +311,7 @@ export function DataTable<T>({
               {slice.rows.map((r) => (
                 <tr key={rowId(r)} className={openRow ? 'cursor-pointer' : undefined}
                   onClick={openRow && (event => {
-                    if (event.target instanceof Element && !event.target.closest('a,button,input,label,select,textarea') && !window.getSelection()?.toString()) openRow(r)
+                    if (event.target instanceof Element && !event.target.closest('a,button,input,label,select,textarea,[data-column="row-actions"]') && !window.getSelection()?.toString()) openRow(r)
                   })}>
                   {selectable && <td>
                     <input

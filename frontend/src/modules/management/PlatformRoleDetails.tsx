@@ -1,13 +1,19 @@
+import type { ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { PageHeader, Tabs } from '../../ui'
-import { isCustomRole, type PlatformRole } from '../../workspace-types'
+import { customRoleLabel, isCustomRole, type PlatformRole } from '../../workspace-types'
 import { dialerPermissions } from '../agents/agent-permissions'
 
 export interface RoleRecord {
   role: PlatformRole
   name: string
   active_users: number | null
+  can_delete: boolean
+}
+
+export function displayRole(record: RoleRecord) {
+  return isCustomRole(record.role) ? customRoleLabel(record.name) : record.name
 }
 
 export function portalName(role: PlatformRole) {
@@ -43,7 +49,7 @@ function policyFor(role: PlatformRole): Policy {
   }
 }
 
-export function PlatformRoleDetails({ record, canReadGroups }: { record: RoleRecord; canReadGroups: boolean }) {
+export function PlatformRoleDetails({ record, canReadGroups, actions }: { record: RoleRecord; canReadGroups: boolean; actions?: ReactNode }) {
   const [params, setParams] = useSearchParams()
   const section = sections.find(value => value === params.get('tab')) ?? 'Overview'
   const custom = isCustomRole(record.role)
@@ -57,8 +63,9 @@ export function PlatformRoleDetails({ record, canReadGroups }: { record: RoleRec
     : policyFor(record.role)[section]
   return <div className="page-stack">
     <Link className="text-link inline-flex items-center gap-1 self-start" to={{ search: '' }}><ArrowLeft size={14} />All roles</Link>
-    <PageHeader title={record.name} description={description}>
+    <PageHeader title={displayRole(record)} description={description}>
       {record.role === 'agent' && canReadGroups && <Link className="btn btn-secondary" to="/admin/user-groups">Manage user groups</Link>}
+      {actions}
     </PageHeader>
     <Tabs label="Role sections" tabs={sections.map(id => ({ id, label: id }))} value={section}
       onChange={id => {

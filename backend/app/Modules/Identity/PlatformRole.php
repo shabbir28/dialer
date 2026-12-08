@@ -31,7 +31,7 @@ final class PlatformRole extends Model
         if (isset(User::ROLES[$role])) {
             return ['platform_role' => User::ROLES[$role], 'platform_role_id' => null];
         }
-        $custom = self::find((int) substr($role, strlen('custom:')));
+        $custom = self::query()->sharedLock()->find((int) substr($role, strlen('custom:')));
         if (! $custom) {
             throw ValidationException::withMessages(['role' => ['Select an available platform role.']]);
         }

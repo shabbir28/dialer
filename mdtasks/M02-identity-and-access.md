@@ -48,6 +48,8 @@ The built-in Agent role opens the Agent portal. Admin can create Agents in manag
 
 ### M02-T02 — RBAC
 
+The Roles table offers a full-page View action. Super Admin can rename custom roles and delete unassigned ones after confirmation. The backend checks the current role name and all account assignments, including inactive accounts, inside the write transaction. [API and authorization tests](../backend/tests/Integration/PlatformAccessTest.php)
+
 The platform role register opens both built-in and custom roles by stable role ID. The browser regression covers a legacy custom role also named agent, assignment labels and direct permission links after sign-in. [Verification](../docs/PROJECT_STATUS.md#agent-portal-and-user-groups--8-december-2026)
 **Status:** LOCALLY_VERIFIED  
 **Owner:** Unassigned  

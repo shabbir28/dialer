@@ -9,6 +9,49 @@ use Illuminate\Support\Str;
 
 final class PlatformAccessTest extends WorkspaceTestCase
 {
+    public function test_role_actions_enforce_manager_access_and_preserve_assignments(): void
+    {
+        [$super] = $this->member();
+        [$admin] = $this->member('owner', 'operator');
+        $roles = '/api/v1/identity/roles';
+        $this->asMember($super);
+        $code = $this->postJson($roles, ['name' => 'Desk staff'])->assertCreated()
+            ->assertJsonPath('data.can_delete', true)->json('data.role');
+        $id = (int) substr($code, 7);
+        $path = $roles.'/'.$id;
+        $rename = ['name' => 'Front desk', 'expected_name' => 'Desk staff'];
+        $this->postJson($roles, ['name' => 'Back office'])->assertCreated();
+        $this->asMember($admin);
+        $this->getJson($roles)->assertOk()->assertJsonFragment(['can_delete' => false]);
+        $this->patchJson($path, $rename)->assertForbidden();
+        $this->deleteJson($path, ['expected_name' => 'Desk staff'])->assertForbidden();
+
+        $this->asMember($super);
+        $this->patchJson($path, ['name' => 'Agent', 'expected_name' => 'Desk staff'])->assertUnprocessable();
+        $this->patchJson($path, ['name' => 'back office', 'expected_name' => 'Desk staff'])->assertUnprocessable();
+        $this->patchJson($path, $rename + ['permissions' => []])->assertUnprocessable();
+        $this->deleteJson($path)->assertUnprocessable();
+        [$assignee] = $this->member();
+        $assignee->update(['platform_role' => 'custom', 'platform_role_id' => $id]);
+        $saved = $this->patchJson($path, $rename)->assertOk()->assertJsonPath('data.name', 'Front desk')
+            ->assertJsonPath('data.role', $code)->assertJsonPath('data.active_users', 1)->assertJsonPath('data.can_delete', false);
+        $this->assertDatabaseHas('identity_audit_events', ['action' => 'identity.role.updated', 'actor_id' => $super->id,
+            'resource_id' => (string) $id, 'request_id' => $saved->headers->get('X-Request-ID')]);
+        self::assertSame($id, $assignee->fresh()->platform_role_id);
+        $this->patchJson($path, $rename)->assertConflict();
+        $this->deleteJson($path, ['expected_name' => 'Front desk'])->assertConflict();
+        $assignee->forceFill(['active' => false])->save();
+        $this->getJson($roles)->assertOk()->assertJsonFragment(['role' => $code, 'name' => 'Front desk', 'active_users' => 0, 'can_delete' => false]);
+        $this->deleteJson($path, ['expected_name' => 'Front desk'])->assertConflict();
+        $assignee->update(['platform_role' => 'operator', 'platform_role_id' => null]);
+        $this->deleteJson($path, ['expected_name' => 'Desk staff'])->assertConflict();
+        $deleted = $this->deleteJson($path, ['expected_name' => 'Front desk'])->assertOk()->assertJsonPath('data.deleted', true);
+        $this->assertDatabaseHas('identity_audit_events', ['action' => 'identity.role.deleted',
+            'resource_id' => (string) $id, 'request_id' => $deleted->headers->get('X-Request-ID')]);
+        $this->getJson($roles)->assertOk()->assertJsonMissing(['role' => $code]);
+        $this->deleteJson($path, ['expected_name' => 'Front desk'])->assertNotFound();
+    }
+
     public function test_custom_roles_are_audited_assignable_and_confined_to_softphone(): void
     {
         [$super, $home] = $this->member();

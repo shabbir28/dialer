@@ -102,7 +102,7 @@ try {
             DB::table('identity_audit_events')->whereIn('actor_id', $ids)->delete();
             DB::table('sessions')->whereIn('user_id', $ids)->orWhere('user_agent', 'DialerBrowserTest/'.$id)->delete();
             User::whereIn('id', $ids)->delete();
-            DB::table('identity_platform_roles')->where('name', 'Softphone '.$id)->delete();
+            DB::table('identity_platform_roles')->whereIn('name', ['Softphone '.$id, 'Softphone '.$id.' renamed'])->delete();
         });
     } else {
         throw new RuntimeException();

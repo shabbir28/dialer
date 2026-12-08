@@ -1,5 +1,11 @@
 # Custom Dialer implementation and verification
 
+## Platform role actions · 8 December 2026
+
+The Roles table opens a full permission page from View. Super Admin can rename a custom role and confirm deletion of an unassigned role. PATCH and DELETE reject stale role names. Deletion checks active and inactive assignments. Both writes record the actor and request ID in the audit trail. Built-in roles are protected. This update requires no migration.
+
+The React build and 29 frontend tests passed. The 80 Foundation tests and 90 isolated PostgreSQL integration tests passed. OpenAPI validation covered 1,346 integration responses, and all 296 registered operations matched the contract. Chrome verified rename, cancel, confirmed deletion, assigned-role protection, Admin view-only actions and keyboard navigation. [Role API tests](../backend/tests/Integration/PlatformAccessTest.php) · [Browser workflow](../frontend/tests/identity-browser.mjs)
+
 **4 December 2026.** All 20 modules have a local implementation, a simulated workflow, or both. The local application runs on Laravel, React and PostgreSQL. Production release and formal ticket closure remain open. The [63-ticket register](../mdtasks/README.md) is authoritative for individual acceptance criteria, dependencies and review state.
 
 ## Agent portal and User Groups · 8 December 2026
