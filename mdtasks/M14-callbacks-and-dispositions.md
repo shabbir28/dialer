@@ -73,3 +73,5 @@ The disposition register exposes campaign scope, display position and outcome fl
 ## Softphone wrap-up · 8 December 2026
 
 M14-T02 and M14-T03 share the configured disposition register with standalone Softphone wrap-up. Only eligible workspace choices are offered. Saving a choice preserves its original code and display label in private call history. [Verification evidence](../docs/PROJECT_STATUS.md#configured-softphone-dispositions--8-december-2026)
+
+Super Admin can select active dispositions linked to individual campaigns in the current workspace. The picker displays each campaign beside the label and marks global entries “All campaigns”. It submits the selected record ID. The Settings register and call history keep the plain disposition label. [Role and persistence regression](../backend/tests/Integration/SoftphoneCallTest.php)

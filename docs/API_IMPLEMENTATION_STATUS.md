@@ -2,7 +2,7 @@
 
 Super Admin reads and replaces the site-wide IP policy using GET and PUT on `/api/v1/security/ip-allowlist`. Updates require CSRF, the current revision and an allowed current IP when enabling the policy. Network denial returns HTTP 403 with `ip_not_allowed`. [Security contract](../backend/resources/openapi/modules/security.json)
 
-At wrap-up, `GET /api/v1/organizations/{organization}/softphone/dispositions` lists the workspace's active, all-campaign dispositions in menu order. Agent group permissions also apply to callback choices. `POST /softphone/calls` accepts an optional `disposition_id`. Saved calls expose the label as it appeared when selected. [Softphone contract](../backend/resources/openapi/modules/softphone.json)
+At wrap-up, `GET /api/v1/organizations/{organization}/softphone/dispositions` returns a clean `label` and a separate nullable `campaign_name` in menu order. Super Admin receives global and campaign-specific choices for the current workspace. Other members receive eligible global choices, subject to agent group permissions. `POST /softphone/calls` accepts an optional `disposition_id`. Call history preserves the original label. [Softphone contract](../backend/resources/openapi/modules/softphone.json)
 
 Super Admin can list workspace lines through `GET /softphone/extensions` and select a persistent personal line with `PUT /softphone/extension`. Other roles retain their assignment rules. The call list accepts an optional UTC date window. The overview returns permission-scoped published campaign, inbound observation and outbound simulation totals. [Softphone](../backend/resources/openapi/modules/softphone.json) · [Overview](../backend/resources/openapi/modules/overview.json)
 

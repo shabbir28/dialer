@@ -21,10 +21,18 @@ final class SoftphoneCallController
         $actor = $request->user();
         DirectoryAccess::scope($actor, $organization, 'useSoftphone');
         $allowCallbacks = ! $actor->isAgent() || in_array('callback_disposition', $this->dialer->state($organization, $actor)['permissions'], true);
-        $page = SoftphoneDispositions::available($organization, $allowCallbacks)
-            ->orderByRaw("(fields->>'position')::integer")->orderBy('name')->orderBy('id')
-            ->paginate($request->integer('per_page', 25), ['id', 'name']);
-        return ApiResponse::page($request, $page, static fn ($row): array => ['id' => $row->id, 'label' => $row->name]);
+        $includeCampaigns = $actor->isSuperAdmin();
+        $choices = SoftphoneDispositions::available($organization, $allowCallbacks, $includeCampaigns)
+            ->select('configuration_records.id', 'configuration_records.name');
+        if ($includeCampaigns) {
+            $choices->addSelect('campaigns.name as campaign_name');
+        }
+        $page = $choices->orderByRaw("(fields->>'position')::integer")
+            ->orderBy('configuration_records.name')->orderBy('configuration_records.id')
+            ->paginate($request->integer('per_page', 25));
+        return ApiResponse::page($request, $page, static fn ($row): array => [
+            'id' => $row->id, 'label' => $row->name, 'campaign_name' => $row->campaign_name ?? null,
+        ]);
     }
 
     public function index(SoftphoneCallRequest $request, int $organization): JsonResponse
@@ -70,7 +78,7 @@ final class SoftphoneCallController
                     $id = $input['disposition_id'] ?? null;
                     unset($input['disposition_id']);
                     if ($id !== null) {
-                        $input['disposition_snapshot'] = SoftphoneDispositions::snapshot($organization, $allowCallbacks, $id);
+                        $input['disposition_snapshot'] = SoftphoneDispositions::snapshot($organization, $allowCallbacks, $id, $actor->isSuperAdmin());
                     }
                     return [...$input, 'extension' => $extensions->resolve($organization, $actor)?->fields['number'] ?? null];
                 },

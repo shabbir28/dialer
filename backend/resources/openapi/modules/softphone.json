@@ -855,7 +855,8 @@
                         "additionalProperties": false,
                         "required": [
                           "id",
-                          "label"
+                          "label",
+                          "campaign_name"
                         ],
                         "properties": {
                           "id": {
@@ -864,6 +865,10 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "campaign_name": {
+                            "type": ["string", "null"],
+                            "description": "Current campaign name for a campaign-specific choice, or null for All campaigns."
                           }
                         }
                       }
@@ -889,7 +894,7 @@
             "$ref": "#/components/responses/WorkspaceError422"
           }
         },
-        "description": "Returns workspace-wide Settings dispositions in menu order. Callback dispositions require the applicable agent group permission. Standalone softphone calls have no campaign."
+        "description": "Super Admin sees global and campaign-specific dispositions in the current workspace. Other members see eligible global dispositions. Agent group callback permissions apply. The campaign name is display metadata. Saving uses disposition_id and preserves the original disposition label."
       }
     }
   },
