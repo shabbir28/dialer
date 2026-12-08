@@ -191,7 +191,7 @@ final class SoftphoneDialTest extends TestCase
         $existing = str_replace("\r", '', (string) file_get_contents($file));
         file_put_contents($file, str_replace("\n", "\r\n", $existing));
         $this->getJson($url)->assertOk();
-        $written = (string) file_get_contents($file);
+        $written = str_replace("\r", '', (string) file_get_contents($file));
         self::assertSame(3, substr_count($written, '[1001]'), 'the endpoint is written once, not on every request');
         self::assertStringContainsString('password='.$expected, $written);
         self::assertStringContainsString("

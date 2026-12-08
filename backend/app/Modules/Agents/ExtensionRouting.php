@@ -26,7 +26,7 @@ final class ExtensionRouting
             foreach ($rows as $row) {
                 $number = (string) ($row->fields['number'] ?? '');
                 if ($this->endpoints->supports($number) && ($row->fields['softphone'] ?? '') === 'Yes') {
-                    $this->endpoints->ensure($number);
+                    $this->endpoints->ensure($number, $number);
                 }
                 $did = $this->did((string) ($row->fields['caller_id'] ?? ''));
                 if ($did !== null && preg_match('/^[0-9]{2,8}$/D', $number) === 1) {

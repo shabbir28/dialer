@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 final class LiveCallTracker
 {
     /** Channel names look like PJSIP/1001-0000000a (an agent) or PJSIP/connectivo-0000000b (the carrier trunk). */
-    private const CHANNEL = '/^PJSIP\/([A-Za-z0-9_]+)-[0-9a-f]+$/D';
+    private const CHANNEL = '/^PJSIP\/([A-Za-z0-9_-]+)-[0-9a-f]{8}$/D';
 
     /** @var array<string, int|null> extension number => organization id */
     private array $owners = [];
@@ -103,13 +103,16 @@ final class LiveCallTracker
 
     private function isTrunk(string $peer): bool
     {
-        return ! ctype_digit($peer);
+        return ! ctype_digit($peer) && ! str_starts_with($peer, 'sa-');
     }
 
     private function owner(string $extension): ?int
     {
         if (! array_key_exists($extension, $this->owners)) {
-            $this->owners[$extension] = ConfigurationRecord::where('kind', 'extension-profiles')->where('fields->number', $extension)->value('organization_id');
+            // A workspace administrator's own browser line is named sa-<organization>-<user>-<number>.
+            $this->owners[$extension] = preg_match('/^sa-([1-9][0-9]*)-[1-9][0-9]*-[0-9]+$/D', $extension, $match) === 1
+                ? (int) $match[1]
+                : ConfigurationRecord::where('kind', 'extension-profiles')->where('fields->number', $extension)->value('organization_id');
         }
 
         return $this->owners[$extension];

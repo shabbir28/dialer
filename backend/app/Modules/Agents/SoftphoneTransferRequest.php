@@ -10,7 +10,7 @@ final class SoftphoneTransferRequest extends ApiRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->hasPermission('softphone.read');
+        return $this->user()->hasPermission('softphone.read') && $this->user()->tokenCan('softphone.read');
     }
 
     public function rules(): array
