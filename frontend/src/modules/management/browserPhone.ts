@@ -43,7 +43,9 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
       authorizationUsername: username,
       authorizationPassword: password,
       logLevel: 'error',
-      sessionDescriptionHandlerFactoryOptions: { peerConnectionConfiguration: { iceServers: [] } },
+      // The call server's own STUN service lets the browser tell it the public address behind a home or office router;
+      // without it the server would send sound to a private address and nothing would be heard.
+      sessionDescriptionHandlerFactoryOptions: { peerConnectionConfiguration: { iceServers: [{ urls: 'stun:' + window.location.hostname + ':3478' }] } },
       delegate: {
         onInvite: (invitation) => {
           if (Date.now() > expectUntil.current || session.current) {
