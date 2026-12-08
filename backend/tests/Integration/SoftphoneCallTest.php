@@ -4,10 +4,46 @@ declare(strict_types=1);
 
 namespace Tests\Integration;
 
+use App\Modules\Agents\SoftphoneCall;
 use Illuminate\Support\Str;
 
 final class SoftphoneCallTest extends WorkspaceTestCase
 {
+    public function test_super_admin_can_select_campaign_dispositions_without_storing_the_display_suffix(): void
+    {
+        [$super, $org] = $this->member();
+        [$viewer] = $this->member('viewer', 'auditor');
+        $org->members()->attach($viewer, ['role' => 'viewer']);
+        $this->asMember($super);
+        $base = '/api/v1/organizations/'.$org->id;
+        $settings = $base.'/configuration/disposition-codes';
+        $options = $base.'/softphone/dispositions';
+        $calls = $base.'/softphone/calls';
+        $campaignId = $this->postJson($base.'/campaigns', [
+            'name' => 'Renewals', 'code' => 'RENEWALS', 'kind' => 'service',
+        ])->assertCreated()->json('data.id');
+        $fields = ['category' => 'Contact', 'position' => 2];
+        $globalId = $this->postJson($settings, ['name' => 'Interested', 'fields' => $fields + ['code' => 'GENERAL']])
+            ->assertCreated()->json('data.id');
+        $specificId = $this->postJson($settings, ['name' => 'Interested', 'fields' => $fields + ['code' => 'RENEW', 'campaign_id' => $campaignId]])
+            ->assertCreated()->json('data.id');
+        $this->getJson($options)->assertOk()->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0', ['id' => $globalId, 'label' => 'Interested', 'campaign_name' => null])
+            ->assertJsonPath('data.1', ['id' => $specificId, 'label' => 'Interested', 'campaign_name' => 'Renewals']);
+        $call = ['client_ref' => (string) Str::uuid(), 'direction' => 'inbound', 'number' => '101', 'outcome' => 'completed',
+            'duration_seconds' => 6, 'started_at' => '2026-12-08T09:00:00Z', 'disposition' => null,
+            'disposition_id' => $specificId, 'notes' => null, 'transferred_to' => null];
+        $saved = $this->postJson($calls, $call)->assertCreated()->assertJsonPath('data.disposition', 'RENEW')
+            ->assertJsonPath('data.disposition_label', 'Interested')->json('data.id');
+        $this->assertEquals(['id' => $specificId, 'code' => 'RENEW', 'label' => 'Interested'], SoftphoneCall::findOrFail($saved)->disposition_snapshot);
+        $this->assertDatabaseHas('configuration_records', ['id' => $specificId, 'name' => 'Interested']);
+        $this->getJson($calls)->assertOk()->assertJsonPath('data.0.disposition_label', 'Interested');
+
+        $this->asMember($viewer);
+        $this->getJson($options)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $globalId);
+        $this->postJson($calls, $call)->assertUnprocessable()->assertJsonValidationErrors('disposition_id', 'error.details');
+    }
+
     public function test_wrapup_uses_workspace_settings_and_keeps_the_saved_label(): void
     {
         [$owner, $org] = $this->member();

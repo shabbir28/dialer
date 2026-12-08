@@ -173,8 +173,8 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
   const [seconds, setSeconds] = useState(0)
   const [disposition, setDisposition] = useState('')
   const wrapupChoices = useQuery({
-    queryKey: ['softphone-dispositions', org, session?.id, allows('callback_disposition')],
-    queryFn: ({ signal }) => readDirectory<{id: number; label: string}>(base + '/dispositions', signal),
+    queryKey: ['softphone-dispositions', org, session?.id, session?.role, allows('callback_disposition')],
+    queryFn: ({ signal }) => readDirectory<{id: number; label: string; campaign_name: string | null}>(base + '/dispositions', signal),
     enabled: phase === 'wrapup',
     staleTime: 0,
   })
@@ -520,7 +520,9 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
                   <option value="" hidden>{wrapupChoices.isPending ? 'Loading dispositions…'
                     : wrapupChoices.isError ? 'Dispositions unavailable' : wrapupChoices.data.length
                       ? 'Select disposition (optional)' : 'No dispositions available'}</option>
-                  {wrapupChoices.data?.map(choice => <option key={choice.id} value={choice.id}>{choice.label}</option>)}
+                  {wrapupChoices.data?.map(choice => <option key={choice.id} value={choice.id}>
+                    {session?.role === 'super_admin' ? choice.label + ' · ' + (choice.campaign_name ?? 'All campaigns') : choice.label}
+                  </option>)}
                 </select>
               </Field>
               {disposition && <Button type="button" variant="quiet" disabled={saving} onClick={() => setDisposition('')}>Clear disposition</Button>}

@@ -1,5 +1,11 @@
 # Custom Dialer implementation and verification
 
+## Super Admin disposition campaign labels · 8 December 2026
+
+At Softphone wrap-up, Super Admin sees all active dispositions in the selected workspace. The dropdown shows each disposition with its campaign and labels global entries “All campaigns”. Submitting the record ID keeps the plain disposition label in Settings and call history, including when a global and a campaign-specific disposition share a name. Other roles keep their existing scope and callback permissions. The change requires no migration. [API regression tests](../backend/tests/Integration/SoftphoneCallTest.php)
+
+Chrome selected “Brief sent · Service desk” after a simulated call and verified “Brief sent” in history. Local verification passed 80 Foundation tests, 97 PostgreSQL integration tests (4,302 assertions), 31 frontend tests, four shared contract checks, TypeScript and the production frontend build. OpenAPI validation covered 1,437 integration responses. Verified locally. [Browser regression](../frontend/tests/domain-browser.mjs)
+
 ## Configured Softphone dispositions · 8 December 2026
 
 Settings → Dispositions supplies the standalone Softphone wrap-up list. Active records marked All campaigns appear in menu order. Agent group permissions govern callback choices. A nullable JSONB column on `softphone_calls` holds the selected code and label so history survives renames and archival. Calls can still be saved without a disposition.
