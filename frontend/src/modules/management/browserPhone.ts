@@ -14,7 +14,7 @@ type Handlers = { onAnswered: () => void; onEnded: (answered: boolean) => void }
  * Browser phone. It registers the signed-in member's extension with the call server over a secure WebSocket and picks
  * up only the call that the member has just asked for. Any other ring is declined.
  */
-export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handlers: Handlers) {
+export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handlers: Handlers, noiseReduction = true) {
   const [state, setState] = useState<BrowserPhoneState>('off')
   const [problem, setProblem] = useState('')
   // True once sound from the call server is actually arriving, so the page can stop its own ringing tone.
@@ -22,6 +22,8 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
   const expectUntil = useRef(0)
   const session = useRef<Invitation | null>(null)
   const callbacks = useRef(handlers)
+  const noise = useRef(noiseReduction)
+  noise.current = noiseReduction
   callbacks.current = handlers
 
   const server = details?.available ? details.server : null
@@ -90,7 +92,7 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
               callbacks.current.onEnded(answered)
             }
           })
-          invitation.accept({ sessionDescriptionHandlerOptions: { constraints: { audio: true, video: false } } }).catch(() => {
+          invitation.accept({ sessionDescriptionHandlerOptions: { constraints: { audio: { echoCancellation: true, autoGainControl: true, noiseSuppression: noise.current }, video: false } } }).catch(() => {
             setProblem('The microphone was blocked, so the call could not be answered. Allow it in the browser and try again.')
           })
         },
@@ -128,6 +130,15 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
     const current = session.current
     if (current) void current.bye().catch(() => undefined)
   }, [])
+  /** Switches background-noise suppression on the microphone of a call that is already running. */
+  const applyNoiseReduction = useCallback((on: boolean) => {
+    const handler = session.current?.sessionDescriptionHandler
+    if (handler instanceof SessionDescriptionHandler) {
+      handler.peerConnection?.getSenders().forEach((sender) => {
+        void sender.track?.applyConstraints({ echoCancellation: true, autoGainControl: true, noiseSuppression: on }).catch(() => undefined)
+      })
+    }
+  }, [])
   const mute = useCallback((muted: boolean) => {
     const handler = session.current?.sessionDescriptionHandler
     if (handler instanceof SessionDescriptionHandler) {
@@ -135,5 +146,5 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
     }
   }, [])
 
-  return { state, problem, heard, expectCall, hangup, mute }
+  return { state, problem, heard, expectCall, hangup, mute, applyNoiseReduction }
 }

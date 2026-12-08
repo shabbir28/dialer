@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Delete, Grid3x3, Mic, MicOff, Pause, Phone, PhoneForwarded, PhoneIncoming, PhoneOff, PhoneOutgoing, Play, RefreshCw, Volume2, VolumeX } from 'lucide-react'
+import { AudioLines, Delete, Grid3x3, Mic, MicOff, Pause, Phone, PhoneForwarded, PhoneIncoming, PhoneOff, PhoneOutgoing, Play, RefreshCw, Volume2, VolumeX } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button, DirtyFormGuard, ErrorState, Field, PageHeader, Skeleton, Status } from '../../ui'
 import { DataTable } from '../../DataTable'
@@ -132,6 +132,8 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
   const [transfer, setTransfer] = useState('')
   const [dnd, setDnd] = useState(false)
   const [sound, setSound] = useState(true)
+  // Background-noise suppression on the microphone. On unless the agent turned it off on this computer.
+  const [noise, setNoise] = useState(() => { try { return localStorage.getItem('softphone.noise') !== 'off' } catch { return true } })
   const [seconds, setSeconds] = useState(0)
   const [disposition, setDisposition] = useState('')
   const [notes, setNotes] = useState('')
@@ -160,7 +162,7 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
       liveRef.current = false; setLiveMode(false)
       finish(answered ? 'completed' : 'cancelled')
     },
-  })
+  }, noise)
   const play = useTones(sound)
   const extension = assignment.data?.data.extension
 
@@ -269,6 +271,12 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
       return () => { window.clearInterval(ring); window.clearTimeout(timer) }
     }
   }, [phase, liveMode]) // eslint-disable-line react-hooks/exhaustive-deps
+  function toggleNoise() {
+    const next = !noise
+    setNoise(next)
+    try { localStorage.setItem('softphone.noise', next ? 'on' : 'off') } catch { /* the choice then lasts for this visit only */ }
+    browser.applyNoiseReduction(next)
+  }
   // Ringing tone made in this browser every 3 seconds while a live call is being connected, until real sound arrives.
   useEffect(() => {
     if (!liveMode || phase !== 'connected' || browser.heard) return
@@ -369,6 +377,7 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
                 {canReceive && <Button disabled={dnd || requestingAction} onClick={() => void authorized('inbound_calls', () => start('inbound', NUMBER.test(number) ? number : 'ext_caller'))}><PhoneIncoming />Simulate incoming call</Button>}
                 <Button aria-pressed={dnd} onClick={() => setDnd(!dnd)}>Do not disturb</Button>
                 <Button aria-pressed={sound} onClick={() => setSound(!sound)}>{sound ? <Volume2 /> : <VolumeX />}Tones</Button>
+                <Button aria-pressed={noise} onClick={toggleNoise}><AudioLines />Noise reduction: {noise ? 'on' : 'off'}</Button>
               </div>
               <MicrophoneCheck muted={false} />
             </form>
@@ -389,6 +398,7 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
                 <>
                   <div className="phone-controls">
                     <button type="button" aria-pressed={muted} onClick={() => { const next = !muted; setMuted(next); if (liveMode) browser.mute(next) }}>{muted ? <MicOff /> : <Mic />}{muted ? 'Unmute' : 'Mute'}</button>
+                    {liveMode && <button type="button" aria-pressed={noise} onClick={toggleNoise}><AudioLines />Noise {noise ? 'on' : 'off'}</button>}
                     {!liveMode && <button type="button" aria-pressed={held} onClick={() => setHeld(!held)}>{held ? <Play /> : <Pause />}{held ? 'Resume' : 'Hold'}</button>}
                     {!liveMode && <button type="button" aria-pressed={panel === 'keypad'} onClick={() => setPanel(panel === 'keypad' ? 'none' : 'keypad')}><Grid3x3 />Keypad</button>}
                     {!liveMode && allows('transfer') && <button type="button" aria-pressed={panel === 'transfer'} onClick={() => setPanel(panel === 'transfer' ? 'none' : 'transfer')}><PhoneForwarded />Transfer</button>}
