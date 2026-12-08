@@ -14,6 +14,7 @@ const registered = JSON.parse(execFileSync(php, ['artisan', 'route:list', '--jso
 const { resolved: contract } = await readContract();
 const probePaths = new Set(['/api/v1/health', '/api/v1/ready', '/api/v1/openapi.json']);
 const sessionStart = new Set(['/api/v1/auth/csrf', '/api/v1/auth/login']);
+const voiceDemo = '/api/v1/voice/demo';
 const externalSummary = '/api/v1/integration-data/organizations/{organization}/summary';
 const verbs = ['get', 'post', 'put', 'patch', 'delete', 'options'];
 const coveredScopes = new Set();
@@ -55,6 +56,12 @@ for (const route of registered.filter(row => row.uri.startsWith('api/v1/'))) {
         assert.ok(route.middleware.some(name => name.endsWith('ThrottleRequests:identity-login')), key + ' lacks throttling');
         assert.ok(op.responses['429'], key + ' lacks its throttled response');
       }
+      counts.public++;
+    } else if (path === voiceDemo) {
+      assert.ok(!authenticated && !web, key + ' is a public voice endpoint without a session');
+      assert.deepEqual(security, [], key + ' incorrectly requires credentials');
+      assert.ok(route.middleware.some(name => name.includes('ThrottleRequests')), key + ' lacks throttling');
+      assert.ok(op.responses['429'], key + ' lacks its throttled response');
       counts.public++;
     } else if (path === externalSummary) {
       assert.equal(method, 'get');

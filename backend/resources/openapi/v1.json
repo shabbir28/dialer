@@ -10652,6 +10652,94 @@
         ]
       }
     },
+    "/api/v1/voice/demo": {
+      "get": {
+        "operationId": "demoVoiceGet",
+        "summary": "Programmable voice demo endpoint (GET)",
+        "tags": [
+          "Inbound"
+        ],
+        "description": "A public, ready-made voice endpoint for trying the programmable voice route of a number. It returns a MoXML document: a greeting and a menu (1 for the workspace queue, 2 to hear the caller's number). Reads only Digits and From. Not part of the workspace session.",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A voice document",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Play>hello-world</Play><Hangup/></Response>"
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "demoVoicePost",
+        "summary": "Programmable voice demo endpoint (POST)",
+        "tags": [
+          "Inbound"
+        ],
+        "description": "A public, ready-made voice endpoint for trying the programmable voice route of a number. It returns a MoXML document: a greeting and a menu (1 for the workspace queue, 2 to hear the caller's number). Reads only Digits and From. Not part of the workspace session.",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A voice document",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Play>hello-world</Play><Hangup/></Response>"
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
     "/api/v1/organizations/{organization}/lead-filters/preview": {
       "parameters": [
         {

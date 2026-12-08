@@ -114,10 +114,14 @@ type Voice={values:Record<string,unknown>;change:(key:string,value?:string|numbe
 /** Programmable voice: the address your own endpoint answers on for every call that reaches this number. */
 export function NumberVoiceFields({values,change}:Voice){
   const secretSaved=values.voice_secret_set===true&&!values.voice_secret
+  // The demo lives on this site, and a voice address must be public https, so it is offered on a secure origin only.
+  const demo=typeof window!=='undefined'&&window.location.protocol==='https:'?window.location.origin+'/api/v1/voice/demo':''
   return <div className="editor-wide grid gap-2">
     <p className="text-muted">On every call we fetch call instructions from your endpoint. Only public https addresses are accepted.</p>
     <Field label="Voice URL"><input type="url" required maxLength={500} placeholder="https://example.com/webhooks/voice"
-      value={String(values.voice_url??'')} onChange={event=>change('voice_url',event.target.value||undefined)}/></Field>
+      value={String(values.voice_url??'')} onChange={event=>change('voice_url',event.target.value||undefined)}/>
+      {demo&&<div><Button onClick={()=>{change('voice_url',demo);change('voice_method','GET')}}>Use the built-in demo endpoint</Button>
+        <small className="text-muted"> A ready-made menu: 1 goes to your queue, 2 reads the caller's number back. Address: {demo}</small></div>}</Field>
     <Field label="Method"><select aria-label="Method" value={String(values.voice_method??'POST')} onChange={event=>change('voice_method',event.target.value)}>
       <option value="POST">POST — the call context as a form body</option><option value="GET">GET — the call context in the query string</option>
     </select></Field>

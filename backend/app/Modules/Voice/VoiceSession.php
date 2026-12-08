@@ -26,6 +26,7 @@ final class VoiceSession
         private readonly VoiceCatalog $catalog,
         private readonly VoiceFetcher $fetcher,
         private readonly MoxmlParser $parser = new MoxmlParser(),
+        private readonly string $language = '',
     ) {}
 
     public function run(string $dialed = ''): void
@@ -203,6 +204,10 @@ final class VoiceSession
         if (!$this->answered) {
             $this->channel->send('ANSWER');
             $this->answered = true;
+            // The call server keeps its sounds in a folder per language, so the call must speak the installed one.
+            if (preg_match('/^[A-Za-z]{2}(?:_[A-Za-z0-9]{1,20}){0,3}$/D', $this->language) === 1) {
+                $this->channel->send('EXEC Set CHANNEL(language)='.$this->language);
+            }
         }
     }
 

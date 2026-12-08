@@ -50,6 +50,13 @@ POST or the full request address of a GET. Reject requests whose timestamp is ol
 | `Hangup` | Ends the call. |
 | `Reject reason="busy\|rejected"` | Refuses the call without answering. |
 
+## Built-in demo endpoint
+
+`GET` or `POST` `https://<your dialer domain>/api/v1/voice/demo` is a public, ready-made voice endpoint (60 requests a
+minute). It greets the caller and offers a menu: **1** goes to the workspace queue, **2** reads the caller's number back,
+any other key repeats the menu. In the number editor, choose Programmable voice and press "Use the built-in demo endpoint"
+to fill it in (method GET), then approve the number.
+
 ## Limits and safety
 
 - Only public `https://` addresses are used; the host name is resolved by the dialer and the connection is pinned to a
@@ -61,5 +68,6 @@ POST or the full request address of a GET. Reject requests whose timestamp is ol
 
 ## Operating it
 
-`infrastructure/asterisk/apply-call-controls.sh` installs the `custom-dialer-voice` unit. Check with
+`infrastructure/asterisk/apply-call-controls.sh` installs the `custom-dialer-voice` unit and sets `DIALER_VOICE_LANGUAGE`
+to the installed sound folder (for example `en_US_f_Allison`), without which sounds such as `hello-world` are not found. Check with
 `systemctl status custom-dialer-voice`; failures are logged as `voice.*` events without addresses or caller data.

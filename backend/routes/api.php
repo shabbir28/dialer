@@ -9,6 +9,9 @@ Route::get('health', [OperationsController::class, 'health'])->name('foundation.
 Route::get('ready', [OperationsController::class, 'ready'])->name('foundation.ready');
 Route::get('openapi.json', [OperationsController::class, 'specification'])->name('foundation.openapi');
 
+// A working voice endpoint for trying programmable voice on a number: use its address as the Voice URL.
+Route::match(['get', 'post'], 'voice/demo', \App\Modules\Voice\DemoVoiceController::class)->middleware('throttle:60,1')->name('voice.demo');
+
 require __DIR__.'/identity.php';
 require __DIR__.'/key-operations.php';
 

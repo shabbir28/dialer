@@ -26,6 +26,14 @@ final class VoiceSessionTest extends TestCase
         self::assertSame('1796.5', $fetched[0]['parameters']['CallSid']);
     }
 
+    public function test_the_installed_sound_language_is_set_once_the_call_is_answered(): void
+    {
+        [$call] = $this->ring(['https://hooks.example.org/voice' => '<Response><Play>hello-world</Play><Play>vm-goodbye</Play></Response>'], language: 'en_US_f_Allison');
+        self::assertSame(['ANSWER', 'EXEC Set CHANNEL(language)=en_US_f_Allison', 'STREAM FILE hello-world ""', 'STREAM FILE vm-goodbye ""', 'HANGUP'], $call->sent);
+        [$bad] = $this->ring(['https://hooks.example.org/voice' => '<Response><Play>hello-world</Play></Response>'], language: 'en;Hangup()');
+        self::assertSame(['ANSWER', 'STREAM FILE hello-world ""', 'HANGUP'], $bad->sent);
+    }
+
     public function test_a_number_without_a_voice_route_is_not_answered(): void
     {
         [$call] = $this->ring([], dialed: '9999999999');
@@ -131,7 +139,7 @@ final class VoiceSessionTest extends TestCase
      * @param list<int> $digits
      * @return array{0: object, 1: list<array{url: string, parameters: array<string, string>}>}
      */
-    private function ring(array $documents, string $dialed = '4425293660', array $replies = [], ?string $fallback = null, ?string $gone = null, array $digits = []): array
+    private function ring(array $documents, string $dialed = '4425293660', array $replies = [], ?string $fallback = null, ?string $gone = null, array $digits = [], string $language = ''): array
     {
         $call = new class($replies, $gone, $digits) implements AgiChannel {
             public array $sent = [];
@@ -189,7 +197,7 @@ final class VoiceSessionTest extends TestCase
                 return $name === 'support' ? 'org'.$organization.'support' : null;
             }
         };
-        (new VoiceSession($call, $catalog, $fetcher))->run($dialed);
+        (new VoiceSession($call, $catalog, $fetcher, language: $language))->run($dialed);
 
         return [$call, $fetched->getArrayCopy()];
     }

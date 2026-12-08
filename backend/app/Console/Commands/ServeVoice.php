@@ -69,7 +69,7 @@ final class ServeVoice extends Command
         try {
             $channel = new AgiConnection($connection);
             $arguments = $channel->variables()['arg_1'] ?? '';
-            (new VoiceSession($channel, new DatabaseVoiceCatalog(), new HttpVoiceFetcher()))->run($arguments);
+            (new VoiceSession($channel, new DatabaseVoiceCatalog(), new HttpVoiceFetcher(), language: (string) config('dialer.voice.language')))->run($arguments);
         } catch (ChannelGone) {
             // The caller left before the call was handed over.
         } catch (Throwable $failure) {

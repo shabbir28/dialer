@@ -16,6 +16,8 @@ return [
     // Programmable voice: the loopback address the call server hands routed calls to (empty turns it off).
     'voice' => [
         'agi' => env('DIALER_VOICE_AGI', '127.0.0.1:4574'),
+        // The sound folder language installed on the call server (for example en_US_f_Allison).
+        'language' => env('DIALER_VOICE_LANGUAGE', ''),
     ],
     'asterisk' => [
         'host' => env('ASTERISK_AMI_HOST', '127.0.0.1'),
