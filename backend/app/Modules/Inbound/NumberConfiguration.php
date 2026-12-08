@@ -155,7 +155,7 @@ final class NumberConfiguration
                 ->where('asset.kind', 'endpoint')->whereNull('asset.archived_at')->whereNull('profile.deleted_at')
                 ->where('profile.fields->status', 'Active')
                 ->when($type === 'voicemail', fn (Builder $query) => $query->where('profile.fields->voicemail', 'Yes'))
-                ->select('profile.id', 'profile.name');
+                ->select('profile.id', 'profile.name', DB::raw("profile.fields->>'number' as number"));
         }
         $query = match ($type) {
             'ivr' => DB::table('inbound_flows'),

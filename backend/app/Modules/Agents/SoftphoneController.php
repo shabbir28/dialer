@@ -11,7 +11,7 @@ use Illuminate\Http\JsonResponse;
 
 final class SoftphoneController
 {
-    public function __construct(private readonly AgentDialerPolicy $dialer) {}
+    public function __construct(private readonly AgentDialerPolicy $dialer, private readonly SoftphoneDids $dids) {}
 
     public function __invoke(SoftphoneRequest $request, int $organization, SoftphoneExtension $extensions): JsonResponse
     {
@@ -22,6 +22,8 @@ final class SoftphoneController
         return ApiResponse::success($request, [
             'mode' => 'simulation',
             'extension' => $line ? SoftphoneExtension::summary($line) : null,
+            'dids' => $this->dids->available($organization, $request->user(), $line),
+            'caller_id' => $this->dids->selected($organization, $request->user(), $line),
             'paused' => $state['paused'],
             'can_pause' => in_array('pause', $state['permissions'], true),
         ]);
@@ -49,6 +51,18 @@ final class SoftphoneController
         DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
         $page = $extensions->activeProfiles($organization)->orderBy('id')->paginate($request->integer('per_page', 25));
         return ApiResponse::page($request, $page, SoftphoneExtension::summary(...));
+    }
+
+    /** Picks which of the member's numbers customers see on their outbound calls. */
+    public function callerId(SoftphoneRequest $request, int $organization, SoftphoneExtension $extensions): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
+        $line = $extensions->resolve($organization, $request->user());
+        if (!$this->dids->select($organization, $request->user(), $line, $request->validated('number'))) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['number' => ['Choose one of the numbers shown on your softphone.']]);
+        }
+
+        return ApiResponse::success($request, ['caller_id' => $this->dids->selected($organization, $request->user(), $line)]);
     }
 
     public function presence(SoftphoneRequest $request, int $organization): JsonResponse

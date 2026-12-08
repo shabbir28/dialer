@@ -763,6 +763,9 @@
                               },
                               "name": {
                                 "type": "string"
+                              },
+                              "number": {
+                                "type": "string"
                               }
                             }
                           }
@@ -822,6 +825,9 @@
                                 "minimum": 1
                               },
                               "name": {
+                                "type": "string"
+                              },
+                              "number": {
                                 "type": "string"
                               }
                             }

@@ -32,6 +32,7 @@ final class ExtensionRouting
             $rows = ConfigurationRecord::where('kind', 'extension-profiles')->where('fields->status', 'Active')->whereNotNull('fields->number')->orderBy('id')->get();
             $routes = [];
             $voice = $this->voiceRoutes();
+            $assigned = $this->assignedRoutes();
             $members = [];
             foreach ($rows as $row) {
                 $number = (string) ($row->fields['number'] ?? '');
@@ -44,16 +45,42 @@ final class ExtensionRouting
                 }
                 $did = $this->did((string) ($row->fields['caller_id'] ?? ''));
                 if ($did !== null && preg_match('/^[0-9]{2,8}$/D', $number) === 1) {
-                    if (!isset($voice[$did])) {
+                    if (!isset($voice[$did]) && !isset($assigned[$did])) {
                         $routes[$did] ??= $number;
                     }
                 }
             }
-            $this->write($routes, $voice);
+            $this->write(array_diff_key($assigned, $voice) + $routes, $voice);
             $this->writeQueues($members);
         } catch (Throwable) {
             Log::warning('extension_routing.sync_failed');
         }
+    }
+
+    /**
+     * Numbers that were assigned to an extension from the Numbers page ring that extension's softphone.
+     *
+     * @return array<string, string> national DID => extension number
+     */
+    private function assignedRoutes(): array
+    {
+        $found = [];
+        foreach (ConfigurationRecord::where('kind', 'did-preferences')->where('fields->route_type', 'extension')->orderBy('id')->get() as $row) {
+            if (($row->fields['active'] ?? true) === false || !is_int($row->fields['route_id'] ?? null)) {
+                continue;
+            }
+            $destination = DB::table('inbound_destinations')->where('organization_id', $row->organization_id)->where('id', (int) $row->name)
+                ->where('kind', 'did')->where('status', 'approved')->first(['code']);
+            $extension = ConfigurationRecord::where('organization_id', $row->organization_id)->where('kind', 'extension-profiles')
+                ->where('fields->status', 'Active')->find($row->fields['route_id']);
+            $did = $destination === null ? null : $this->did(substr((string) $destination->code, 4));
+            $number = (string) ($extension?->fields['number'] ?? '');
+            if ($did !== null && preg_match('/^[0-9]{2,8}$/D', $number) === 1) {
+                $found[$did] ??= $number;
+            }
+        }
+
+        return $found;
     }
 
     /** @return array<string, true> National DIDs of approved, active numbers whose route is programmable voice. */

@@ -10769,6 +10769,9 @@
                               },
                               "name": {
                                 "type": "string"
+                              },
+                              "number": {
+                                "type": "string"
                               }
                             }
                           }
@@ -10828,6 +10831,9 @@
                                 "minimum": 1
                               },
                               "name": {
+                                "type": "string"
+                              },
+                              "number": {
                                 "type": "string"
                               }
                             }
@@ -19624,7 +19630,9 @@
                         "mode",
                         "extension",
                         "paused",
-                        "can_pause"
+                        "can_pause",
+                        "dids",
+                        "caller_id"
                       ],
                       "properties": {
                         "mode": {
@@ -19663,6 +19671,32 @@
                         },
                         "can_pause": {
                           "type": "boolean"
+                        },
+                        "dids": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "number",
+                              "display",
+                              "label"
+                            ],
+                            "properties": {
+                              "number": {
+                                "type": "string"
+                              },
+                              "display": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "caller_id": {
+                          "type": "string"
                         }
                       }
                     },
@@ -21559,6 +21593,114 @@
               },
               "example": {
                 "action": "pause"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/caller-id": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "put": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Choose which of the member's numbers customers see on outbound calls",
+        "operationId": "setSoftphoneCallerId",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "caller_id"
+                      ],
+                      "properties": {
+                        "caller_id": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "number"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "number": {
+                    "type": "string",
+                    "pattern": "^\\+?[0-9 ]{7,16}$"
+                  }
+                }
               }
             }
           }

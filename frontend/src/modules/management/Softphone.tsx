@@ -16,6 +16,7 @@ import './softphone.css'
 type Outcome = 'completed' | 'missed' | 'declined' | 'cancelled' | 'busy' | 'no_answer'
 type Direction = 'inbound' | 'outbound'
 type Phase = 'idle' | 'dialing' | 'ringing' | 'incoming' | 'connected' | 'wrapup'
+type PhoneNumber = { number: string; display: string; label: string }
 type PhoneLine = { id: number; name: string; number: string }
 type ActiveCall = {
   ref: string; direction: Direction; number: string; startedAt: string; answeredAt: number | null
@@ -132,7 +133,7 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
   const canUseBrowserPhone = !agent && session?.role !== 'agent'
   const assignment = useQuery({
     queryKey: ['softphone', org, session?.id],
-    queryFn: ({ signal }) => apiRequest<{ extension: PhoneLine | null; paused: boolean; can_pause: boolean }>(base + '/extension', { signal }),
+    queryFn: ({ signal }) => apiRequest<{ extension: PhoneLine | null; paused: boolean; can_pause: boolean; dids: PhoneNumber[]; caller_id: string }>(base + '/extension', { signal }),
   })
   const extension = assignment.data?.data.extension
   const workspaceWide = !agent && session?.role === 'super_admin'
@@ -166,6 +167,14 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
         ...('extension_id' in change ? [cache.invalidateQueries({queryKey: ['register', extensionProfilesUrl(org)]})] : []),
       ])
     },
+  })
+  // The numbers shown on the phone: an agent sees what is assigned to their extension, a super admin every inbound number.
+  const numbers = assignment.data?.data.dids ?? []
+  const outbound = assignment.data?.data.caller_id ?? ''
+  const pickNumber = useMutation({
+    mutationFn: (number: string) => apiRequest(base + '/caller-id', { method: 'PUT', body: JSON.stringify({ number }) }),
+    onSuccess: () => notify('Outbound number updated'),
+    onSettled: () => cache.invalidateQueries({ queryKey: ['softphone', org] }),
   })
   const ready = assignment.isSuccess && paused === false
   const changingControls = controls.isPending || selection !== null
@@ -588,6 +597,21 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
                 onClick={() => controls.mutate({ paused: !paused })}>{paused ? <Play /> : <Pause />}{paused ? 'Resume' : 'Pause'}</Button>}
             </span>
           </header>
+          {assignment.isSuccess && extension && <div className="phone-did" aria-label="Phone numbers">
+            {workspaceWide ? <>
+              <label htmlFor="softphone-number">Number</label>
+              <select id="softphone-number" aria-label="Softphone number" value={outbound} disabled={!numbers.length || phase !== 'idle' || pickNumber.isPending}
+                onChange={event => pickNumber.mutate(event.target.value)}>
+                {!numbers.length && <option value="">No inbound numbers yet</option>}
+                {numbers.map(item => <option key={item.number} value={item.number}>{item.display}{item.label ? ' — ' + item.label : ''}</option>)}
+              </select>
+              <small>All inbound numbers of this workspace. The one you pick is shown to customers on your outbound calls.</small>
+            </> : numbers.length
+              ? <><span className="phone-did-label">Your number{numbers.length > 1 ? 's' : ''}</span>
+                {numbers.map(item => <strong key={item.number} title={item.label}>{item.display}</strong>)}</>
+              : <small>No number is assigned to your extension yet.</small>}
+            {pickNumber.isError && <ErrorState message={pickNumber.error.message}/>}
+          </div>}
           {inventory.readable && inventory.failed && <ErrorState message="Could not load extension choices." retry={inventory.retry}/>}
           {workspaceWide && choices.isError && <ErrorState message="Could not load extension choices." retry={() => void choices.refetch()}/>}
           {selection !== null && <section className="phone-switch" aria-label="Confirm extension change">

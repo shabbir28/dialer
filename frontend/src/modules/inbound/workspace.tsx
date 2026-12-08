@@ -13,6 +13,7 @@ import { readDirectory } from '../organizations/directory'
 import { menuGraph, readMenu, type MenuDigits } from './menu-digits'
 import { NumberImport } from './NumberImport'
 import { useNumberTargets } from './NumberSettingsFields'
+import { AssignNumber } from './AssignNumber'
 import { numberRouteLabels, type NumberRouteKind, type Preferences } from '../preference-preview'
 import '../management/outbound.css'
 
@@ -40,7 +41,7 @@ interface Observation {
   stale: boolean
 }
 type Tab = 'destinations' | 'flows' | 'history'
-type Editor = { kind: 'destination' | 'approve' | 'flow' | 'duplicate'; row?: Destination; flow?: Flow }
+type Editor = { kind: 'destination' | 'approve' | 'flow' | 'duplicate' | 'assign'; row?: Destination; flow?: Flow }
 function InboundPage({ view }: { view?: 'Numbers' | 'IVR' | 'Queues' }) {
   const { orgId, organizations, session, notify } = useWorkspace()
   const [params] = useSearchParams()
@@ -106,6 +107,8 @@ function InboundPage({ view }: { view?: 'Numbers' | 'IVR' | 'Queues' }) {
     close={()=>setEditor(null)} saved={()=>saved('IVR menu saved')}/>
   return (
     <section className={view?'outbound-register':undefined}>
+      {editor?.kind==='assign'&&editor.row&&<AssignNumber base={base} id={editor.row.id} label={number(editor.row)} approved={editor.row.status==='approved'}
+        targets={targets} close={()=>setEditor(null)} saved={saved}/>}
       <PageHeader
         title={view ?? 'Inbound and IVR'}
         description={view==='Numbers'?'Manage inbound numbers and their local routing settings.':view==='Queues'?'Configure queue staffing and what callers experience while waiting.':
@@ -186,6 +189,7 @@ function InboundPage({ view }: { view?: 'Numbers' | 'IVR' | 'Queues' }) {
           ]}
           actions={
             (r) => <><Button onClick={()=>setEditor({kind:'destination',row:r})}>{view==='Numbers'&&writable?'Edit':'Settings'}</Button>
+              {view==='Numbers'&&writable&&<Button onClick={()=>setEditor({kind:'assign',row:r})}>Assign</Button>}
               {view==='Numbers'&&writable&&<Button onClick={()=>setEditor({kind:'duplicate',row:r})}>Duplicate</Button>}
               {view==='Numbers'&&writable&&r.status==='approved'&&<Button disabled={lifecycle.isPending} onClick={()=>
                 lifecycle.mutate({id:r.id,enabled:r.settings?.active===false})}>{r.settings?.active===false?'Activate':'Deactivate'}</Button>}

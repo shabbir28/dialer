@@ -27,6 +27,7 @@ final class SoftphoneRequest extends ApiRequest
                 'extension_id' => ['required', 'integer:strict', 'min:1'],
                 'previous_id' => ['present', 'nullable', 'integer:strict', 'min:1'],
             ],
+            'softphone.caller-id' => ['number' => ['required', 'string', 'regex:/^\+?[0-9 ]{7,16}$/D']],
             'softphone.presence' => ['paused' => ['required', 'boolean:strict']],
             default => [],
         };

@@ -5,7 +5,7 @@ import { apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 import { numberFilterLabels, numberRouteLabels, type NumberHeader, type NumberRouteKind, type NumberRule } from '../preference-preview'
 
-type Target = {id:number; name:string}
+type Target = {id:number; name:string; number?:string}
 export type NumberTargets=Record<Exclude<NumberRouteKind,'webhook'>,Target[]>
 
 export function useNumberTargets(enabled=true){
