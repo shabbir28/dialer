@@ -22,6 +22,12 @@ final class AgentPortalTest extends WorkspaceTestCase
         $this->asMember($admin);
         $foreignTeam = $this->createGroup($root.$other->id);
         $group = $this->createGroup($base, ['manual_dial', 'transfer', 'hangup', 'callback_disposition', 'call_history']);
+        $codes = $base.'/configuration/disposition-codes';
+        $callbackIds = [];
+        foreach ([['category' => 'Callback'], ['category' => 'Contact', 'callback' => 'Yes']] as $i => $fields) {
+            $callbackIds[] = $this->postJson($codes, ['name' => 'Follow up '.$i, 'fields' => $fields + ['code' => 'CB'.$i, 'position' => 1]])
+                ->assertCreated()->json('data.id');
+        }
         $values = ['name' => 'Synthetic Agent', 'email' => Str::uuid().'@example.test', 'password' => Str::random(32), 'role' => 'agent'];
         $this->postJson($users, $values)->assertUnprocessable();
         $this->postJson($users, $values + ['organization_id' => $workspace->id, 'team_id' => $foreignTeam])->assertUnprocessable();
@@ -53,6 +59,7 @@ final class AgentPortalTest extends WorkspaceTestCase
         $this->putJson($portal.'/presence', ['paused' => false])->assertOk()->assertJsonPath('data.paused', false);
         $this->postJson($portal.'/actions', ['action' => 'inbound_calls'])->assertOk()->assertJsonPath('data.mode', 'simulation');
         $this->getJson($calls)->assertForbidden();
+        $this->getJson($base.'/softphone/dispositions')->assertOk()->assertJsonCount(0, 'data');
         $input = ['client_ref' => (string) Str::uuid(), 'direction' => 'inbound', 'number' => '109', 'outcome' => 'completed',
             'duration_seconds' => 3, 'started_at' => '2026-12-08T09:00:00Z', 'disposition' => null, 'notes' => null, 'transferred_to' => null];
         foreach ([['direction' => 'outbound'], ['transferred_to' => '108'], ['disposition' => 'callback_requested'],
@@ -60,11 +67,15 @@ final class AgentPortalTest extends WorkspaceTestCase
             $this->postJson($calls, $change + $input)->assertForbidden();
         }
         $saved = $this->postJson($calls, $input)->assertCreated()->assertJsonPath('data.mode', 'simulation')->json('data.id');
+        foreach ($callbackIds as $id) {
+            $this->postJson($calls, ['client_ref' => (string) Str::uuid(), 'disposition_id' => $id] + $input)->assertUnprocessable();
+        }
 
         $this->asMember($admin);
         $this->patchJson($base.'/teams/'.$group, ['dialer_restrictions' => ['pause']])->assertOk();
         $this->asMember(User::findOrFail($agent));
         $this->getJson($calls)->assertOk()->assertJsonPath('data.0.id', $saved);
+        $this->getJson($base.'/softphone/dispositions')->assertOk()->assertJsonCount(2, 'data');
         $this->putJson($portal.'/presence', ['paused' => true])->assertForbidden();
 
         $this->asMember($admin);

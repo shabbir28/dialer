@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { Button, DirtyFormGuard, ErrorState, Field, PageHeader, Skeleton, Status } from '../../ui'
 import { DataTable } from '../../DataTable'
 import { todayChoice, windowUrl, type DateChoice } from '../../date-range'
-import { apiRequest } from '../../workspace-api'
+import { ApiError, apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 import { readDirectory } from '../organizations/directory'
 import { useBrowserPhone, type BrowserPhoneDetails } from './browserPhone'
@@ -24,7 +24,7 @@ type ActiveCall = {
 }
 type SavedCall = {
   id: number; direction: Direction; number: string; extension: string | null; outcome: Outcome; duration_seconds: number
-  disposition: string | null; notes: string | null; transferred_to: string | null; started_at: string
+  disposition_label: string | null; notes: string | null; transferred_to: string | null; started_at: string
 }
 
 const NUMBER = /^(\+?[0-9*#]{1,24}|ext_[A-Za-z0-9_]{1,32})$/
@@ -34,10 +34,6 @@ const tones: Record<string, [number, number]> = {
   '7': [852, 1209], '8': [852, 1336], '9': [852, 1477], '*': [941, 1209], '0': [941, 1336], '#': [941, 1477],
 }
 const outcomes: Record<Outcome, string> = { completed: 'Completed', missed: 'Missed', declined: 'Declined', cancelled: 'Cancelled', busy: 'Busy', no_answer: 'No answer' }
-const dispositions = {
-  information_provided: 'Information provided', callback_requested: 'Callback requested', not_interested: 'Not interested',
-  wrong_number: 'Wrong number', voicemail_left: 'Voicemail left',
-}
 const clock = (seconds: number) => String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0')
 const stamp = () => new Date().toISOString().slice(0, 19) + 'Z'
 
@@ -176,6 +172,12 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
   const [noise, setNoise] = useState(() => { try { return localStorage.getItem('softphone.noise') !== 'off' } catch { return true } })
   const [seconds, setSeconds] = useState(0)
   const [disposition, setDisposition] = useState('')
+  const wrapupChoices = useQuery({
+    queryKey: ['softphone-dispositions', org, session?.id, allows('callback_disposition')],
+    queryFn: ({ signal }) => readDirectory<{id: number; label: string}>(base + '/dispositions', signal),
+    enabled: phase === 'wrapup',
+    staleTime: 0,
+  })
   const [notes, setNotes] = useState('')
   const [saving, setSaving] = useState(false)
   const [requestingAction, setRequestingAction] = useState(false)
@@ -339,7 +341,8 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
         method: 'POST',
         body: JSON.stringify({
           client_ref: call.ref, direction: call.direction, number: call.number, outcome: call.outcome,
-          duration_seconds: call.duration, started_at: call.startedAt, disposition: disposition || null,
+          duration_seconds: call.duration, started_at: call.startedAt, disposition: null,
+          ...(disposition ? { disposition_id: Number(disposition) } : {}),
           notes: notes.trim() || null, transferred_to: call.transferredTo,
         }),
       })
@@ -347,7 +350,11 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
       await cache.invalidateQueries({ queryKey: ['softphone-calls', org] })
       notify('Rehearsal call saved')
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save this call.')
+      if (e instanceof ApiError && e.fields.disposition_id) {
+        setError(e.fields.disposition_id)
+        setDisposition('')
+        void wrapupChoices.refetch()
+      } else setError(e instanceof Error ? e.message : 'Could not save this call.')
     } finally {
       setSaving(false)
     }
@@ -508,12 +515,16 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
                 {outcomes[call.outcome]} · {clock(call.duration)}{call.transferredTo ? ' · Transferred to ' + call.transferredTo : ''}
               </p>
               <Field label="Disposition">
-                <select value={disposition} onChange={(e) => setDisposition(e.target.value)}>
-                  <option value="">None</option>
-                  {Object.entries(dispositions).filter(([value]) => value !== 'callback_requested' || allows('callback_disposition'))
-                    .map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                <select aria-label="Disposition" value={disposition} disabled={saving || !wrapupChoices.isSuccess || !wrapupChoices.data.length}
+                  onChange={(e) => { setDisposition(e.target.value); setError('') }}>
+                  <option value="" hidden>{wrapupChoices.isPending ? 'Loading dispositions…'
+                    : wrapupChoices.isError ? 'Dispositions unavailable' : wrapupChoices.data.length
+                      ? 'Select disposition (optional)' : 'No dispositions available'}</option>
+                  {wrapupChoices.data?.map(choice => <option key={choice.id} value={choice.id}>{choice.label}</option>)}
                 </select>
               </Field>
+              {disposition && <Button type="button" variant="quiet" disabled={saving} onClick={() => setDisposition('')}>Clear disposition</Button>}
+              {wrapupChoices.isError && <ErrorState message="Could not load dispositions." retry={() => void wrapupChoices.refetch()}/>}
               <Field label="Notes"><textarea rows={3} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Do not enter real personal data" /></Field>
               {error && <p role="alert">{error}</p>}
               <div className="phone-pair">
@@ -540,7 +551,7 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
                 { id: 'number', label: 'Number', value: (r) => r.number, render: (r) => <span className="phone-row">{r.direction === 'inbound' ? <PhoneIncoming /> : <PhoneOutgoing />}{r.number}</span> },
                 { id: 'outcome', label: 'Outcome', value: (r) => outcomes[r.outcome] },
                 { id: 'duration', label: 'Duration', value: (r) => r.duration_seconds, render: (r) => clock(r.duration_seconds) },
-                { id: 'disposition', label: 'Disposition', value: (r) => (r.disposition ? dispositions[r.disposition as keyof typeof dispositions] : '—') },
+                { id: 'disposition', label: 'Disposition', value: (r) => r.disposition_label ?? '—' },
                 { id: 'started', label: 'When', value: (r) => r.started_at, render: (r) => new Date(r.started_at).toLocaleString() },
               ]}
               actions={canDial ? (r) => <Button disabled={phase !== 'idle'} onClick={() => { setNumber(r.number); window.scrollTo({ top: 0 }) }}>Redial</Button> : undefined}

@@ -1,5 +1,13 @@
 # Custom Dialer implementation and verification
 
+## Configured Softphone dispositions · 8 December 2026
+
+Settings → Dispositions supplies the standalone Softphone wrap-up list. Active records marked All campaigns appear in menu order. Agent group permissions govern callback choices. A nullable JSONB column on `softphone_calls` holds the selected code and label so history survives renames and archival. Calls can still be saved without a disposition.
+
+Local verification passed 80 Foundation tests, 93 PostgreSQL integration tests, 31 frontend tests, four shared contract checks, TypeScript, the Vite build and PHP lint. The integration suite validated 1,397 responses against OpenAPI. Laravel route and middleware parity covered all 300 operations across 201 paths. [API regression tests](../backend/tests/Integration/SoftphoneCallTest.php) · [Agent permission tests](../backend/tests/Integration/AgentPortalTest.php)
+
+Chrome created a disposition through Settings, selected it after a simulated transfer and verified its label in the saved history row. The old “Information provided” choice was absent. [Browser test](../frontend/tests/domain-browser.mjs)
+
 ## Super Admin lines and refresh performance · 8 December 2026
 
 Super Admin selects a personal softphone line from active, numbered extensions in the current workspace. A selection survives reload and keeps the inventory assignment intact. When the line belongs to someone else, the browser uses a separate registration identity. Reserved numbers and live-provider eligibility checks still apply. The forward migration adds one nullable foreign key to the existing membership. [Softphone contract](../backend/resources/openapi/modules/softphone.json)

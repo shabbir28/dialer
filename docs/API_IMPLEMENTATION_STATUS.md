@@ -1,5 +1,7 @@
 # API implementation status
 
+At wrap-up, `GET /api/v1/organizations/{organization}/softphone/dispositions` lists the workspace's active, all-campaign dispositions in menu order. Agent group permissions also apply to callback choices. `POST /softphone/calls` accepts an optional `disposition_id`. Saved calls expose the label as it appeared when selected. [Softphone contract](../backend/resources/openapi/modules/softphone.json)
+
 Super Admin can list workspace lines through `GET /softphone/extensions` and select a persistent personal line with `PUT /softphone/extension`. Other roles retain their assignment rules. The call list accepts an optional UTC date window. The overview returns permission-scoped published campaign, inbound observation and outbound simulation totals. [Softphone](../backend/resources/openapi/modules/softphone.json) · [Overview](../backend/resources/openapi/modules/overview.json)
 
 Under the workspace softphone resource, `PUT /extension` checks the previous assignment and changes the signed-in manager’s line in one transaction. `PUT /presence` sets the member’s availability, and `GET /extension` includes its current state. `POST /dial` accepts an optional expected extension and rejects a changed line or paused membership before dispatch. [OpenAPI](../backend/resources/openapi/modules/softphone.json) · [Local verification](PROJECT_STATUS.md#softphone-extension-selection-and-availability--8-december-2026)
@@ -26,7 +28,7 @@ Do Not Call and Blacklist accept audited removals of explicit entries reviewed b
 
 The contact center interface correction reuses the existing Laravel operations and schema. The admin dashboard reads organization overview, campaign publication, inbound history and outbound simulation totals. The agent training exercise has no provider write interface. See the [product audit](PHASE02_AUDIT.md) for route, response and browser evidence.
 
-The local Laravel router registers **288 operations across 191 paths** under `/api/v1`. The registry below counts unique path/method pairs. Laravel's implicit HEAD handling is excluded. [Published OpenAPI 3.1 specification](../backend/resources/openapi/v1.json)
+The local Laravel router registers **300 operations across 201 paths** under `/api/v1`. The counts exclude Laravel's implicit HEAD handling. [Published OpenAPI 3.1 specification](../backend/resources/openapi/v1.json)
 
 | Contract source | API scope | Paths | Operations |
 |---|---|---:|---:|
@@ -34,7 +36,7 @@ The local Laravel router registers **288 operations across 191 paths** under `/a
 | [access-roles.json](../backend/resources/openapi/modules/access-roles.json) | Organization role definitions and scoped assignments | 2 | 4 |
 | [resource-settings.json](../backend/resources/openapi/modules/resource-settings.json) | Versioned lead-list, queue and DID preferences | 2 | 4 |
 | [agents.json](../backend/resources/openapi/modules/agents.json) | Agent registry and replay | 4 | 7 |
-| [softphone.json](../backend/resources/openapi/modules/softphone.json) | Workspace line selection, availability, browser registration, dial and private call history | 6 | 8 |
+| [softphone.json](../backend/resources/openapi/modules/softphone.json) | Workspace line selection, availability, browser registration, dial, wrap-up choices and private history | 7 | 9 |
 | [billing-integrations.json](../backend/resources/openapi/modules/billing-integrations.json) | Immutable rates, usage, API clients, signed receipts and CRM mappings | 11 | 17 |
 | [Key operation contracts](../tests/compose-key-operations.mjs) | Organization-scoped resource access, simulated call actions and event configuration | 73 | 108 |
 | [callbacks.json](../backend/resources/openapi/modules/callbacks.json) | Callbacks, dispositions and opt-outs | 4 | 7 |
@@ -61,7 +63,7 @@ The local Laravel router registers **288 operations across 191 paths** under `/a
 
 ## Authentication and observed behavior
 
-Five public operations cover liveness, readiness, raw OpenAPI, CSRF bootstrap and login. Browser administration uses 171 cookie-protected operations. The 109 key-authenticated operations include the legacy organization summary and 108 scoped operations under `/api/v1/call-control`. For the call-control operations, send the key in `X-API-Key` or as an `Authorization: Bearer` credential. Each operation declares its required grant in OpenAPI. The authenticated key determines the organization. The route security check compares Laravel middleware, published grants and authentication requirements.
+Five public operations cover liveness, readiness, raw OpenAPI, CSRF bootstrap and login. Browser administration uses 186 cookie-protected operations. The 109 key-authenticated operations include the legacy organization summary and 108 scoped operations under `/api/v1/call-control`. For the call-control operations, send the key in `X-API-Key` or as an `Authorization: Bearer` credential. Each operation declares its required grant in OpenAPI. The authenticated key determines the organization. The route security check compares Laravel middleware, published grants and authentication requirements.
 
 Authorization is enforced on the server at both platform and resource scope. Mutations validate input and write redacted activity records. Session and bearer credential responses are private. Monitoring requires private channel authorization and a fresh scoped snapshot. Native carrier, routing and calls remain simulated. See the [security verification record](SECURITY_VERIFICATION.md).
 

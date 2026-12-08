@@ -8,6 +8,40 @@ use Illuminate\Support\Str;
 
 final class SoftphoneCallTest extends WorkspaceTestCase
 {
+    public function test_wrapup_uses_workspace_settings_and_keeps_the_saved_label(): void
+    {
+        [$owner, $org] = $this->member();
+        [$outsider, $other] = $this->member();
+        $base = '/api/v1/organizations/'.$org->id;
+        $settings = $base.'/configuration/disposition-codes';
+        $options = $base.'/softphone/dispositions';
+        $calls = $base.'/softphone/calls';
+        $fields = ['code' => str_repeat('L', 64), 'category' => 'Contact', 'position' => 10];
+        $this->asMember($outsider);
+        $foreign = $this->postJson('/api/v1/organizations/'.$other->id.'/configuration/disposition-codes',
+            ['name' => 'Foreign', 'fields' => $fields])->assertCreated()->json('data.id');
+        $this->getJson($options)->assertNotFound();
+        $this->asMember($owner);
+        $this->getJson($options)->assertOk()->assertJsonCount(0, 'data');
+        $id = $this->postJson($settings, ['name' => 'Demo booked', 'fields' => $fields])->assertCreated()->json('data.id');
+        $earlier = $this->postJson($settings, ['name' => 'Try again', 'fields' => ['position' => 2, 'code' => 'RETRY'] + $fields])->assertCreated()->json('data.id');
+        $this->getJson($options.'?per_page=1&page=1')->assertOk()->assertJsonPath('data.0.id', $earlier)->assertJsonPath('meta.total', 2);
+        $this->getJson($options.'?per_page=1&page=2')->assertOk()->assertJsonPath('data.0.label', 'Demo booked');
+        $call = ['client_ref' => (string) Str::uuid(), 'direction' => 'inbound', 'number' => '101', 'outcome' => 'completed',
+            'duration_seconds' => 12, 'started_at' => '2026-12-08T09:00:00Z', 'disposition' => null, 'notes' => null, 'transferred_to' => null];
+        $this->postJson($calls, $call + ['disposition_id' => $foreign])->assertUnprocessable();
+        $this->postJson($calls, ['disposition' => 'wrong_number', 'disposition_id' => $id] + $call)->assertUnprocessable();
+        $save = $call + ['disposition_id' => $id];
+        $this->postJson($calls, $save)->assertCreated()->assertJsonPath('data.disposition', $fields['code'])
+            ->assertJsonPath('data.disposition_label', 'Demo booked');
+        $this->patchJson($settings.'/'.$id, ['name' => 'Renamed outcome', 'fields' => $fields, 'expected_version' => 1])->assertOk();
+        $this->deleteJson($settings.'/'.$id, ['expected_version' => 2])->assertOk();
+        $this->getJson($options)->assertOk()->assertJsonCount(1, 'data');
+        $this->postJson($calls, $save)->assertOk()->assertJsonPath('data.disposition_label', 'Demo booked');
+        $this->postJson($calls, ['client_ref' => (string) Str::uuid()] + $save)->assertUnprocessable();
+        $this->getJson($calls)->assertOk()->assertJsonPath('data.0.disposition_label', 'Demo booked');
+    }
+
     public function test_timestamp_offsets_and_fractional_seconds_are_normalized(): void
     {
         [$member, $organization] = $this->member();
@@ -43,6 +77,7 @@ final class SoftphoneCallTest extends WorkspaceTestCase
         $id = $this->postJson($url, $call)->assertCreated()->assertJsonPath('data.mode', 'simulation')
             ->assertJsonPath('data.extension', null)->assertJsonPath('data.duration_seconds', 42)->json('data.id');
         $this->postJson($url, $call)->assertOk()->assertJsonPath('data.id', $id);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.0.disposition_label', 'Information provided');
         $this->getJson($url)->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.number', '1001');
 
         $missed = [...$call, 'client_ref' => (string) Str::uuid(), 'direction' => 'inbound', 'outcome' => 'missed',

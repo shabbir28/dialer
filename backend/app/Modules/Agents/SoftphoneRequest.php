@@ -22,7 +22,7 @@ final class SoftphoneRequest extends ApiRequest
     public function rules(): array
     {
         return match ($this->route()->getName()) {
-            'softphone.choices' => self::paginationRules(),
+            'softphone.choices', 'softphone.dispositions' => self::paginationRules(),
             'softphone.select' => [
                 'extension_id' => ['required', 'integer:strict', 'min:1'],
                 'previous_id' => ['present', 'nullable', 'integer:strict', 'min:1'],

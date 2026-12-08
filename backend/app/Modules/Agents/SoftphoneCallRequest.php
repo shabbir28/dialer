@@ -32,6 +32,7 @@ final class SoftphoneCallRequest extends ApiRequest
             'duration_seconds' => ['required', 'integer:strict', $completed ? 'between:0,86400' : 'in:0'],
             'started_at' => ['bail', 'required', 'string', self::TIMESTAMP, 'date'],
             'disposition' => ['present', 'nullable', 'in:information_provided,callback_requested,not_interested,wrong_number,voicemail_left'],
+            'disposition_id' => ['sometimes', 'required', 'integer:strict', 'min:1', 'prohibits:disposition'],
             'notes' => ['present', 'nullable', 'string', 'max:500'],
             'transferred_to' => $completed ? ['present', 'nullable', 'string', self::NUMBER] : ['present', 'prohibited'],
         ];

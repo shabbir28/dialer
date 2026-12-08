@@ -69,3 +69,7 @@ Use Eloquent for requested callbacks, cancellation and outcome history. The Lara
 ## Settings verification · 4 December 2026
 
 The disposition register exposes campaign scope, display position and outcome flags. Its editor retains separate overview and meaning sections. Existing suppression rules remain authoritative. See [verification commands and evidence](../docs/PROJECT_STATUS.md#settings-workflows--4-december-2026).
+
+## Softphone wrap-up · 8 December 2026
+
+M14-T02 and M14-T03 share the configured disposition register with standalone Softphone wrap-up. Only eligible workspace choices are offered. Saving a choice preserves its original code and display label in private call history. [Verification evidence](../docs/PROJECT_STATUS.md#configured-softphone-dispositions--8-december-2026)

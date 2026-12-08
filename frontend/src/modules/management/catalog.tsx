@@ -391,6 +391,7 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
     await cache.invalidateQueries({ queryKey: ['register', base] })
     await cache.invalidateQueries({ queryKey: ['campaign-reference', base] })
     if (kind === 'extension-profiles') await cache.invalidateQueries({queryKey:['softphone',orgId]})
+    if (kind === 'disposition-codes') await cache.invalidateQueries({queryKey:['softphone-dispositions',orgId]})
     if (conference) await cache.invalidateQueries({queryKey:['inbound',orgId,'number-targets']})
     notify(archive ? 'Record archived' : 'Record saved')
   }

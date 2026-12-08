@@ -16,7 +16,7 @@
         "tags": [
           "Agents"
         ],
-        "summary": "Read the member’s effective softphone line and availability",
+        "summary": "Read the memberâ€™s effective softphone line and availability",
         "operationId": "getMySoftphoneExtension",
         "parameters": [
           {
@@ -116,7 +116,7 @@
         "tags": [
           "Agents"
         ],
-        "summary": "Select an active workspace line for Super Admin or change an authorized manager’s assignment",
+        "summary": "Select an active workspace line for Super Admin or change an authorized managerâ€™s assignment",
         "operationId": "selectMySoftphoneExtension",
         "parameters": [
           {
@@ -335,9 +335,10 @@
                 "outcome": "completed",
                 "duration_seconds": 42,
                 "started_at": "2026-12-05T09:30:00Z",
-                "disposition": "information_provided",
+                "disposition": null,
                 "notes": "Synthetic rehearsal",
-                "transferred_to": null
+                "transferred_to": null,
+                "disposition_id": 17
               }
             }
           }
@@ -799,6 +800,97 @@
           }
         }
       }
+    },
+    "/api/v1/organizations/{organization}/softphone/dispositions": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "List configured wrap-up dispositions for the signed-in member",
+        "operationId": "listSoftphoneDispositions",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "id",
+                          "label"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "description": "Returns workspace-wide Settings dispositions in menu order. Callback dispositions require the applicable agent group permission. Standalone softphone calls have no campaign."
+      }
     }
   },
   "components": {
@@ -856,20 +948,11 @@
             "description": "RFC 3339 timestamp with an explicit zone. History stores UTC timestamps at whole-second precision and discards fractional seconds."
           },
           "disposition": {
-            "anyOf": [
-              {
-                "type": "null"
-              },
-              {
-                "enum": [
-                  "information_provided",
-                  "callback_requested",
-                  "not_interested",
-                  "wrong_number",
-                  "voicemail_left"
-                ]
-              }
-            ]
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Code recorded at wrap-up."
           },
           "notes": {
             "anyOf": [
@@ -892,6 +975,13 @@
                 "pattern": "^(\\+?[0-9*#]{1,24}|ext_[A-Za-z0-9_]{1,32})$"
               }
             ]
+          },
+          "disposition_label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Display label recorded at wrap-up, including historical legacy labels."
           }
         },
         "required": [
@@ -905,7 +995,8 @@
           "started_at",
           "disposition",
           "notes",
-          "transferred_to"
+          "transferred_to",
+          "disposition_label"
         ]
       },
       "SoftphoneCallInput": {
@@ -959,7 +1050,8 @@
                   "voicemail_left"
                 ]
               }
-            ]
+            ],
+            "description": "Legacy client value or null. Current clients select a configured disposition by ID."
           },
           "notes": {
             "anyOf": [
@@ -982,6 +1074,11 @@
                 "pattern": "^(\\+?[0-9*#]{1,24}|ext_[A-Za-z0-9_]{1,32})$"
               }
             ]
+          },
+          "disposition_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Settings disposition ID for a new wrap-up. Send disposition as null when selecting by ID."
           }
         },
         "if": {
@@ -1011,6 +1108,22 @@
           "disposition",
           "notes",
           "transferred_to"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "disposition_id"
+              ]
+            },
+            "then": {
+              "properties": {
+                "disposition": {
+                  "type": "null"
+                }
+              }
+            }
+          }
         ]
       },
       "SoftphoneDialInput": {
