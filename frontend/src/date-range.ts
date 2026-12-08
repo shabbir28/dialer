@@ -1,4 +1,4 @@
-export type DatePreset = 'today' | 'yesterday' | '7d' | '14d' | '1m' | 'all' | 'custom'
+export type DatePreset = 'today' | 'yesterday' | 'this-week' | 'last-week' | '7d' | '14d' | '1m' | 'all' | 'custom'
 /** Custom days are local calendar days written as YYYY-MM-DD. */
 export type DateChoice = { preset: DatePreset; from: string; to: string }
 export type DateBounds = { from?: Date; until?: Date }
@@ -9,13 +9,15 @@ export const allTimeChoice: DateChoice = { preset: 'all', from: '', to: '' }
 export const presetNames: Record<DatePreset, string> = {
   today: 'Today',
   yesterday: 'Yesterday',
+  'this-week': 'This week',
+  'last-week': 'Last week',
   '7d': 'Last 7 days',
   '14d': 'Last 14 days',
   '1m': 'Last month',
   all: 'All time',
   custom: 'Custom range',
 }
-export const presets = Object.keys(presetNames) as DatePreset[]
+export const presets: DatePreset[] = ['today', 'yesterday', '7d', '14d', '1m', 'all', 'custom']
 export type CalendarPreset = Exclude<DatePreset, 'all' | 'custom'>
 export const calendarPresets: CalendarPreset[] = ['today', 'yesterday', '7d', '14d', '1m']
 
@@ -28,6 +30,11 @@ export function presetDays(preset: CalendarPreset, today: string): { from: strin
   const shift = (days: number) => new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
   if (preset === 'today') return { from: today, to: today }
   if (preset === 'yesterday') return { from: shift(-1), to: shift(-1) }
+  if (preset === 'this-week' || preset === 'last-week') {
+    const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay()
+    const monday = -((weekday + 6) % 7) - (preset === 'last-week' ? 7 : 0)
+    return { from: shift(monday), to: shift(monday + 6) }
+  }
   if (preset === '7d') return { from: shift(-6), to: today }
   if (preset === '14d') return { from: shift(-13), to: today }
   // One month back, clamped to the end of a shorter month, so the range never exceeds 31 days.

@@ -5,7 +5,7 @@ import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 
 const org = { id: 7, name: 'Test workspace', role: 'owner' }
-const permissions = ['callbacks.read', 'campaigns.read', 'settings.read', 'identity.users.read']
+const permissions = ['callbacks.read', 'campaigns.read', 'settings.read', 'identity.users.read', 'calls.read', 'reports.read', 'reports.manage']
 const campaigns = ['FE', 'Medicare', 'Empty campaign'].map((name, i) => ({ id: i + 1, name, archived_at: null }))
 const records = Array.from({ length: 32 }, (_, i) => ({
   id: i + 1, name: i === 31 ? 'Shared outcome' : 'Call outcome ' + (i + 1), version: 1,
@@ -25,12 +25,22 @@ try {
   browser = await chromium.launch({ channel: 'chrome', chromiumSandbox: true })
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   const errors = []
+  const reportPath = '/api/v1/organizations/7/disposition-activity'
+  const reportCalls = []
   page.on('pageerror', error => errors.push(error.message))
   await page.route('**/*', route => {
     const url = new URL(route.request().url())
     if (url.origin !== origin || route.request().method() !== 'GET') return route.abort()
     if (!url.pathname.startsWith('/api/')) return route.continue()
-    const data = endpoints.get(url.pathname) ?? []
+    if (url.pathname === reportPath + '/export') {
+      reportCalls.push(url)
+      return route.fulfill({ contentType: 'text/csv', headers: { 'Content-Disposition': 'attachment; filename="call-dispositions.csv"' },
+        body: 'Disposition,Campaign\r\nCall back,Medicare\r\n' })
+    }
+    if (url.pathname === reportPath) reportCalls.push(url)
+    const chosenCampaign = campaigns.find(item => String(item.id) === url.searchParams.get('campaign'))?.name ?? 'Medicare'
+    const data = url.pathname === reportPath ? [{id: 12, call_id: 12, source: 'Softphone', saved_at: new Date().toISOString(),
+      disposition: 'Call back', campaign: chosenCampaign, agent: 'Reviewer', number: '1001', extension: '101'}] : endpoints.get(url.pathname) ?? []
     const id = randomUUID()
     return route.fulfill({ json: { data, meta: { request_id: id, page: 1, total: Array.isArray(data) ? data.length : 1 } },
       headers: { 'Content-Type': 'application/json', 'X-Request-ID': id } })
@@ -65,6 +75,35 @@ try {
   await filter.selectOption({ label: 'Medicare' })
   assert.deepEqual(await cells.allTextContents(), ['Medicare'])
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
+  await main.getByRole('link', {name:'View Disposition', exact:true}).click()
+  await main.getByRole('heading', {name:'View Disposition', level:1}).waitFor()
+  await main.getByRole('cell',{name:'Call back',exact:true}).waitFor()
+  assert.equal(await filter.inputValue(), '2')
+  const dateFilter = main.getByRole('combobox', {name:'Show records from'})
+  assert.equal(await dateFilter.inputValue(), 'today')
+  for (const preset of ['yesterday', 'this-week', 'last-week', 'custom']) {
+    await dateFilter.selectOption(preset)
+    await main.getByRole('cell',{name:'Call back',exact:true}).waitFor()
+  }
+  await main.getByLabel('Start day').fill('2026-01-01')
+  await main.getByLabel('End day').fill('2026-01-02')
+  await main.getByRole('cell',{name:'Call back',exact:true}).waitFor()
+  await filter.selectOption({label:'FE'})
+  await main.getByRole('cell',{name:'FE',exact:true}).waitFor()
+  assert.equal(reportCalls.at(-1).searchParams.get('campaign'), '1')
+  await filter.selectOption({label:'Medicare'})
+  await main.getByRole('cell',{name:'Medicare',exact:true}).waitFor()
+  const exportLink = main.getByRole('button',{name:'Export CSV'})
+  const download = page.waitForEvent('download')
+  await exportLink.click()
+  assert.equal((await download).suggestedFilename(),'call-dispositions.csv')
+  const exported = reportCalls.findLast(url=>url.pathname.endsWith('/export'))
+  const lastRead = reportCalls.findLast(url=>url.pathname===reportPath && url.searchParams.get('campaign')==='2')
+  for (const key of ['campaign','from','to']) assert.equal(exported.searchParams.get(key),lastRead.searchParams.get(key))
+  assert.equal(exported.pathname,reportPath+'/export')
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
+  await main.getByRole('link',{name:'Back to dispositions'}).click()
+  await main.getByRole('heading',{name:'Dispositions',level:1}).waitFor()
   assert.deepEqual(errors, [])
   console.log('Chrome passed campaign selection, pagination, combined filters, global records, empty campaigns and mobile layout.')
 } finally {

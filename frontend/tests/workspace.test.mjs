@@ -34,6 +34,10 @@ test('date presets count back whole calendar days', () => {
   assert.equal(optionLabel('7d', '2026-12-05'), 'Last 7 days · Nov 29 – Dec 5')
   assert.equal(optionLabel('today', '2026-12-05'), 'Today · Dec 5')
 })
+test('disposition report weeks run Monday to Sunday across year boundaries', () => {
+  assert.deepEqual(presetDays('this-week','2027-01-03'),{from:'2026-12-28',to:'2027-01-03'})
+  assert.deepEqual(presetDays('last-week','2027-01-04'),{from:'2026-12-28',to:'2027-01-03'})
+})
 test('date windows include the whole local day and keep other query parameters', () => {
   const now = new Date(2026, 11, 5, 15, 0)
   const bounds = dayBounds({ preset: 'today', from: '', to: '' }, now)

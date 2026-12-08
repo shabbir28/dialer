@@ -37,6 +37,7 @@ final class SoftphoneDispositions
         if ($record === null) {
             throw ValidationException::withMessages(['disposition_id' => ['This disposition is no longer available for this call. Choose again.']]);
         }
-        return ['id' => $record->id, 'code' => $record->fields['code'], 'label' => $record->name];
+        return ['id' => $record->id, 'code' => $record->fields['code'], 'label' => $record->name,
+            'campaign_id' => $record->fields['campaign_id'] ?? null];
     }
 }

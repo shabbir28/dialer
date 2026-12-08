@@ -16,6 +16,7 @@ import {
 import { z } from 'zod'
 import definitions from '../../../../backend/resources/configuration-catalog.json'
 import { LocalMedia } from './LocalMedia'
+import { canViewDispositionActivity, DispositionActivityPage, DispositionMetrics } from './DispositionActivity'
 import { TelephonyPreview } from './TelephonyPreview'
 import { CidResponsePreview } from './CidResponsePreview'
 import {
@@ -553,7 +554,9 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
         </>
       ) : (
         collection.isPending ? <Skeleton /> : collection.isError ? <ErrorState message={collection.error.message} retry={() => void collection.refetch()} /> : <>
-        <RegisterSummary metrics={configurationMetrics(kind, registerRows, registerRows.length)} />
+        {kind === 'disposition-codes' && orgId && canViewDispositionActivity(session)
+          ? <DispositionMetrics org={orgId} campaign={selectedCampaign} metrics={configurationMetrics(kind, registerRows, registerRows.length)} />
+          : <RegisterSummary metrics={configurationMetrics(kind, registerRows, registerRows.length)} />}
         <DataTable<Row>
           title={d.title}
           className={compactColumns[kind] ? 'outbound-table' : undefined}
@@ -654,6 +657,15 @@ const icons = {
 export function CallDefaults() {
   return <Catalog kind="global-defaults" definition={definitions['global-defaults']} />
 }
+function DispositionsPage() {
+  const [params] = useSearchParams()
+  const { orgId, session } = useWorkspace()
+  if (params.get('view') === 'activity' && orgId) {
+    return canViewDispositionActivity(session) ? <DispositionActivityPage key={orgId} org={orgId} />
+      : <ErrorState message="You need call reporting access to view saved dispositions." />
+  }
+  return <Catalog kind="disposition-codes" definition={definitions['disposition-codes']} />
+}
 export const catalogPages: WorkspacePage[] = Object.entries(definitions)
   .filter(([kind]) => kind !== 'global-defaults' && kind !== 'blacklist')
   .map(([kind, definition]) => ({
@@ -664,5 +676,5 @@ export const catalogPages: WorkspacePage[] = Object.entries(definitions)
     authenticated: true,
     requiresOrg: true,
     permission: definition.domain + '.read',
-    Component: () => <Catalog kind={kind} definition={definition} />,
+    Component: kind === 'disposition-codes' ? DispositionsPage : () => <Catalog kind={kind} definition={definition} />,
   }))

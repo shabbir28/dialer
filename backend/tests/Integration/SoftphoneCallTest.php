@@ -35,7 +35,7 @@ final class SoftphoneCallTest extends WorkspaceTestCase
             'disposition_id' => $specificId, 'notes' => null, 'transferred_to' => null];
         $saved = $this->postJson($calls, $call)->assertCreated()->assertJsonPath('data.disposition', 'RENEW')
             ->assertJsonPath('data.disposition_label', 'Interested')->json('data.id');
-        $this->assertEquals(['id' => $specificId, 'code' => 'RENEW', 'label' => 'Interested'], SoftphoneCall::findOrFail($saved)->disposition_snapshot);
+        $this->assertEquals(['id' => $specificId, 'code' => 'RENEW', 'label' => 'Interested', 'campaign_id' => $campaignId], SoftphoneCall::findOrFail($saved)->disposition_snapshot);
         $this->assertDatabaseHas('configuration_records', ['id' => $specificId, 'name' => 'Interested']);
         $this->getJson($calls)->assertOk()->assertJsonPath('data.0.disposition_label', 'Interested');
 

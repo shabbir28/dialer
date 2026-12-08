@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { AlertCircle, ChevronDown, CircleDashed, Moon, Sun, X } from 'lucide-react'
-import { useBlocker } from 'react-router-dom'
+import { Link, useBlocker } from 'react-router-dom'
 
 export function Button({
   variant = 'secondary',
@@ -65,8 +65,10 @@ export function DailyVolume({days,caption}:{days:{day:string;count:number}[];cap
     </div>
   </figure>
 }
-export function RegisterSummary({metrics}: {metrics: {label:string; value:number|string}[]}) {
-  return <dl className="register-summary">{metrics.map(({label,value})=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+export function RegisterSummary({metrics}: {metrics: {label:string; value:number|string; to?:string}[]}) {
+  return <dl className="register-summary">{metrics.map(({label,value,to})=><div key={label} className={to ? 'linked-metric' : undefined}>
+    <dt>{to ? <Link to={to}>{label}</Link> : label}</dt><dd>{value}</dd>
+  </div>)}</dl>
 }
 export function Status({
   children,

@@ -8435,6 +8435,262 @@
         ]
       }
     },
+    "/api/v1/organizations/{organization}/disposition-activity": {
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "List saved call dispositions",
+        "operationId": "listDispositionActivity",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "campaign",
+            "schema": {
+              "type": "string",
+              "pattern": "^(global|[1-9][0-9]{0,17})$"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "source",
+                          "id",
+                          "call_id",
+                          "saved_at",
+                          "disposition",
+                          "campaign",
+                          "agent",
+                          "number",
+                          "extension"
+                        ],
+                        "properties": {
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "Softphone",
+                              "Call record"
+                            ]
+                          },
+                          "id": {
+                            "type": "integer"
+                          },
+                          "call_id": {
+                            "type": "integer"
+                          },
+                          "saved_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "disposition": {
+                            "type": "string"
+                          },
+                          "campaign": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "agent": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "number": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "extension": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "description": "Returns saved call outcomes for authorized workspace administrators in a half-open UTC date range. Campaign filters use the disposition campaign ID. Global selects outcomes without a recorded campaign.",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ]
+    },
+    "/api/v1/organizations/{organization}/disposition-activity/export": {
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Export all matching saved call dispositions as CSV",
+        "operationId": "exportDispositionActivity",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "campaign",
+            "schema": {
+              "type": "string",
+              "pattern": "^(global|[1-9][0-9]{0,17})$"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "description": "Downloads every matching saved call disposition as UTF-8 CSV. Requires the report read permissions plus reports.manage. Timestamps use UTC.",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ]
+    },
     "/api/v1/auth/csrf": {
       "get": {
         "operationId": "initializeCsrf",

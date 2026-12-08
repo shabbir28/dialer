@@ -1,5 +1,11 @@
 # Custom Dialer implementation and verification
 
+## Saved call disposition activity · 9 December 2026
+
+Settings → Dispositions includes a View Disposition card with the selected campaign’s count for today. The report lists one row per saved Softphone or call-register disposition. Date filters use the saved time in the viewer’s local timezone. Weeks run Monday through Sunday. The CSV covers the entire selection and uses UTC timestamps. Admin and Super Admin need workspace membership and call, callback, campaign and reporting read permissions. Export also requires reporting management permission.
+
+New Softphone wrap-ups retain the campaign ID separately from the disposition label in the existing snapshot. Older snapshots use the linked disposition’s campaign, including archived dispositions. Legacy outcomes without an attributable campaign appear under Workspace-wide only. The report requires no schema migration. Local regression tests checked date boundaries, legacy rows, filtered exports, formula-safe CSV, access denial and workspace isolation. [API regression tests](../backend/tests/Integration/DispositionActivityTest.php)
+
 ## Dispositions register campaign filter · 9 December 2026
 
 Settings → Dispositions filters the table and summary by campaign ID. All campaigns shows the full register. Workspace-wide only selects records without a campaign. Local Chrome tests exercised FE and Medicare, an empty campaign, combined search and category filters, pagination, and a 390px viewport. The production build and 32 frontend unit tests passed. [Browser regression](../frontend/tests/disposition-filter-browser.mjs)
