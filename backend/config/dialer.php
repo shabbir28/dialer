@@ -13,6 +13,10 @@ return [
         'directory' => env('ASTERISK_RECORDINGS_DIR', ''),
         'retention_days' => (int) env('DIALER_RECORDING_RETENTION_DAYS', 30),
     ],
+    // Programmable voice: the loopback address the call server hands routed calls to (empty turns it off).
+    'voice' => [
+        'agi' => env('DIALER_VOICE_AGI', '127.0.0.1:4574'),
+    ],
     'asterisk' => [
         'host' => env('ASTERISK_AMI_HOST', '127.0.0.1'),
         'port' => (int) env('ASTERISK_AMI_PORT', 5038),

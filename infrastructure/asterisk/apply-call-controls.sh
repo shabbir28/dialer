@@ -28,9 +28,11 @@ install -d -m 0750 -o asterisk -g asterisk /var/spool/asterisk/monitor
 usermod -aG asterisk www-data
 setenv ASTERISK_RECORDINGS_DIR /var/spool/asterisk/monitor
 setenv ASTERISK_QUEUES_FILE /var/lib/dialer-asterisk/queues_dialer.conf
+setenv DIALER_VOICE_AGI 127.0.0.1:4574
 
 # Services
 install -m 0644 "$here/custom-dialer-calls.service" /etc/systemd/system/custom-dialer-calls.service
+install -m 0644 "$here/custom-dialer-voice.service" /etc/systemd/system/custom-dialer-voice.service
 cat > /etc/systemd/system/dialer-asterisk-queues.path <<'U'
 [Unit]
 Description=Watch the dialer queue members file
@@ -50,14 +52,14 @@ Type=oneshot
 ExecStart=/usr/sbin/asterisk -rx "module reload app_queue.so"
 U
 systemctl daemon-reload
-systemctl enable --now dialer-asterisk-queues.path custom-dialer-calls >/dev/null
+systemctl enable --now dialer-asterisk-queues.path custom-dialer-calls custom-dialer-voice >/dev/null
 
 # Load it all
 asterisk -rx 'manager reload' >/dev/null
 asterisk -rx 'module reload app_confbridge.so' >/dev/null
 asterisk -rx 'module reload app_queue.so' >/dev/null
 asterisk -rx 'dialplan reload' >/dev/null
-systemctl restart php8.4-fpm custom-dialer-calls
+systemctl restart php8.4-fpm custom-dialer-calls custom-dialer-voice
 # Regenerate the DID routes (now with recording) and the queue members from the extension list
 SYNC=$(mktemp /tmp/dialer-sync.XXXXXX.php)
 cat > "$SYNC" <<'P'

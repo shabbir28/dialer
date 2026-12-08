@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Agents;
 
 use App\Modules\Workspace\ConfigurationRecord;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -21,6 +22,7 @@ final class ExtensionRouting
         private readonly string $routesFile,
         private readonly string $queuesFile = '',
         private readonly string $recordingsDirectory = '',
+        private readonly string $voiceAgi = '',
     ) {}
 
     /** Never throws: a save must not fail because of the call server. */
@@ -29,6 +31,7 @@ final class ExtensionRouting
         try {
             $rows = ConfigurationRecord::where('kind', 'extension-profiles')->where('fields->status', 'Active')->whereNotNull('fields->number')->orderBy('id')->get();
             $routes = [];
+            $voice = $this->voiceRoutes();
             $members = [];
             foreach ($rows as $row) {
                 $number = (string) ($row->fields['number'] ?? '');
@@ -41,14 +44,38 @@ final class ExtensionRouting
                 }
                 $did = $this->did((string) ($row->fields['caller_id'] ?? ''));
                 if ($did !== null && preg_match('/^[0-9]{2,8}$/D', $number) === 1) {
-                    $routes[$did] ??= $number;
+                    if (!isset($voice[$did])) {
+                        $routes[$did] ??= $number;
+                    }
                 }
             }
-            $this->write($routes);
+            $this->write($routes, $voice);
             $this->writeQueues($members);
         } catch (Throwable) {
             Log::warning('extension_routing.sync_failed');
         }
+    }
+
+    /** @return array<string, true> National DIDs of approved, active numbers whose route is programmable voice. */
+    private function voiceRoutes(): array
+    {
+        if ($this->voiceAgi === '') {
+            return [];
+        }
+        $found = [];
+        foreach (ConfigurationRecord::where('kind', 'did-preferences')->where('fields->route_type', 'webhook')->get() as $row) {
+            if (($row->fields['active'] ?? true) === false || !isset($row->fields['voice_url'])) {
+                continue;
+            }
+            $destination = DB::table('inbound_destinations')->where('organization_id', $row->organization_id)->where('id', (int) $row->name)
+                ->where('kind', 'did')->where('status', 'approved')->first(['code']);
+            $did = $destination === null ? null : $this->did(substr((string) $destination->code, 4));
+            if ($did !== null) {
+                $found[$did] = true;
+            }
+        }
+
+        return $found;
     }
 
     /** The national form of a DID: digits only, without a leading + or 1 country code. */
@@ -62,8 +89,9 @@ final class ExtensionRouting
         return preg_match('/^[0-9]{7,15}$/D', $digits) === 1 ? $digits : null;
     }
 
-    /** @param array<string, string> $routes DID => extension number */
-    private function write(array $routes): void
+    /** @param array<string, string> $routes DID => extension number
+     *  @param array<string, true> $voice DIDs that are handed to programmable voice */
+    private function write(array $routes, array $voice = []): void
     {
         if ($this->routesFile === '') {
             return;
@@ -76,6 +104,17 @@ final class ExtensionRouting
                 .' same => n,Dial(PJSIP/'.$number.",40)\n same => n,Hangup()\n";
             foreach (['1', '+1'] as $prefix) {
                 $text .= 'exten => '.$prefix.$did.',1,Goto('.$did.",1)\n";
+            }
+        }
+        foreach ($voice as $did => $_) {
+            $text .= 'exten => '.$did.',1,NoOp(DID '.$did.' from ${CALLERID(num)} to programmable voice)'."
+"
+                .' same => n,AGI(agi://'.$this->voiceAgi.','.$did.")
+ same => n,Hangup()
+";
+            foreach (['1', '+1'] as $prefix) {
+                $text .= 'exten => '.$prefix.$did.',1,Goto('.$did.",1)
+";
             }
         }
         $this->replace($this->routesFile, $text);
