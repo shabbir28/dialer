@@ -730,7 +730,8 @@
               "queue",
               "voicemail",
               "conference",
-              "time-condition"
+              "time-condition",
+              "webhook"
             ],
             "x-section": "Routing"
           },
@@ -816,6 +817,47 @@
             "title": "Header values replace what the lead already has",
             "type": "boolean",
             "x-section": "Recording & capture"
+          },
+          "voice_url": {
+            "title": "Voice URL",
+            "type": "string",
+            "maxLength": 500,
+            "x-section": "Routing"
+          },
+          "voice_method": {
+            "title": "Method",
+            "type": "string",
+            "enum": [
+              "POST",
+              "GET"
+            ],
+            "x-section": "Routing"
+          },
+          "voice_fallback_url": {
+            "title": "Fallback URL",
+            "type": "string",
+            "maxLength": 500,
+            "x-section": "Routing"
+          },
+          "voice_secret": {
+            "title": "Signing secret",
+            "type": "string",
+            "maxLength": 128,
+            "x-section": "Routing",
+            "writeOnly": true
+          },
+          "voice_secret_set": {
+            "title": "Signing secret saved",
+            "type": "boolean",
+            "x-section": "Routing",
+            "readOnly": true
+          },
+          "voice_timeout_ms": {
+            "title": "Fetch timeout",
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 30000,
+            "x-section": "Routing"
           }
         }
       }

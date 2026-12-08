@@ -22,7 +22,7 @@ interface Destination {
   name: string
   kind: 'did' | 'queue'
   status: string
-  settings?: {active?:boolean;description?:string;queue_id?:number;route_type?:NumberRouteKind;route_id?:number;max_wait_seconds?:number;wrap_up_seconds?:number;strategy?:string;agent_ids?:number[]}
+  settings?: {active?:boolean;description?:string;queue_id?:number;route_type?:NumberRouteKind;route_id?:number;voice_url?:string;max_wait_seconds?:number;wrap_up_seconds?:number;strategy?:string;agent_ids?:number[]}
 }
 interface Flow {
   id: number
@@ -76,6 +76,7 @@ function InboundPage({ view }: { view?: 'Numbers' | 'IVR' | 'Queues' }) {
   const route = (row:Destination) => {
     const kind=row.settings?.route_type??(row.settings?.queue_id?'queue':undefined)
     const id=row.settings?.route_id??row.settings?.queue_id
+    if (kind==='webhook')return numberRouteLabels.webhook+(row.settings?.voice_url?' · '+row.settings.voice_url.replace(/^https:\/\//,'').split('/')[0]:'')
     if (!kind||!id)return 'Unassigned'
     const label=kind==='queue'?dest.data?.find(target=>target.kind==='queue'&&target.id===id)?.name:
       targets.data?.[kind].find(target=>target.id===id)?.name

@@ -41,7 +41,7 @@ final class InboundController
             ->get()->keyBy(fn (ConfigurationRecord $record) => $record->kind.':'.$record->name);
         return ApiResponse::page($r, $rows, fn ($row) => [
             ...(array) $row,
-            'settings' => (object) ($preferences->get($row->kind.'-preferences:'.$row->id)?->fields ?? []),
+            'settings' => (object) ResourcePreferences::publicFields($preferences->get($row->kind.'-preferences:'.$row->id)?->fields ?? []),
         ]);
     }
 

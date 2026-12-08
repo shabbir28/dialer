@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Workspace;
 
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Validator;
@@ -36,7 +37,18 @@ final class ResourcePreferences
 
     private function view(string $kind, ?ConfigurationRecord $record): array
     {
-        return ['kind'=>$kind, 'version'=>$record?->version ?? 0, 'settings'=>(object) ($record?->fields ?? [])];
+        return ['kind'=>$kind, 'version'=>$record?->version ?? 0, 'settings'=>(object) self::publicFields($record?->fields ?? [])];
+    }
+
+    /** The signing secret is stored encrypted and never leaves the server: callers only learn that one is saved. */
+    public static function publicFields(array $fields): array
+    {
+        if (isset($fields['voice_secret'])) {
+            $fields['voice_secret_set'] = true;
+        }
+        unset($fields['voice_secret']);
+
+        return $fields;
     }
 
     public function read(int $organization, string $kind, int $id): array
@@ -93,6 +105,16 @@ final class ResourcePreferences
             };
             if ($query->where('organization_id',$organization)->whereIn('id',$ids)->count() !== count($ids)) {
                 throw ValidationException::withMessages(['settings.'.$key=>['Choose a current record from this organization.']]);
+            }
+        }
+        if ($kind === 'did') {
+            // A new secret is encrypted; a saved one is kept while the client still reports it as set; otherwise it is dropped.
+            $keep = ($values['voice_secret_set'] ?? false) === true ? ($record?->fields['voice_secret'] ?? null) : null;
+            unset($values['voice_secret_set']);
+            if (isset($values['voice_secret'])) {
+                $values['voice_secret'] = Crypt::encryptString($values['voice_secret']);
+            } elseif ($keep !== null && ($values['route_type'] ?? null) === 'webhook') {
+                $values['voice_secret'] = $keep;
             }
         }
         $record ??= new ConfigurationRecord();

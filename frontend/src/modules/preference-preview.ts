@@ -1,6 +1,7 @@
 export type PreviewKind='list'|'queue'|'did'
 export const numberRouteLabels={
   extension:'Extension',ivr:'IVR menu',queue:'Queue',voicemail:'Voicemail box',conference:'Conference','time-condition':'Time condition',
+  webhook:'Programmable voice (webhook)',
 }
 export type NumberRouteKind=keyof typeof numberRouteLabels
 export const numberFilterLabels={
@@ -54,6 +55,7 @@ export function previewPreferences(kind:PreviewKind,p:Preferences,input:PreviewI
   if(match?.decision==='Block')return 'Stopped by inbound filter · '+numberFilterLabels[match.field]+'.'
   const route=p.route_type as NumberRouteKind|undefined
   if(!route&&!p.queue_id)return 'No destination configured.'
+  if(route==='webhook')return p.voice_url?'Fetch call instructions from '+String(p.voice_url)+' · '+String(p.voice_method??'POST')+' · Recording off.':'Enter the voice URL for this route.'
   if(route&&!p.route_id)return 'Choose a destination for this route.'
   if(input.destinationUnavailable)return 'The saved destination is unavailable for this preview.'
   const target=input.destinationLabel??(route ? numberRouteLabels[route]+' #'+p.route_id : 'queue #'+p.queue_id)
