@@ -79,3 +79,5 @@ Super Admin can select active dispositions linked to individual campaigns in the
 M14-T02 supports filtering the Settings register by a single campaign, including campaigns with no dispositions, or by workspace-wide dispositions. [Campaign filter verification](../docs/PROJECT_STATUS.md#dispositions-register-campaign-filter--9-december-2026)
 
 M14-T03 exposes saved call dispositions by campaign and save time with a separately authorized full CSV export. The View Disposition card opens the daily report from Settings. [Report verification](../docs/PROJECT_STATUS.md#saved-call-disposition-activity--9-december-2026)
+
+The saved activity report and its CSV now resolve customer names from accessible workspace leads and omit the Call ID, Source and Number columns. [Local verification](../docs/PROJECT_STATUS.md#disposition-report-customer-names--9-december-2026)

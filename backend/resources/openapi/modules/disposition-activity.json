@@ -77,7 +77,8 @@
                           "campaign",
                           "agent",
                           "number",
-                          "extension"
+                          "extension",
+                          "customer_name"
                         ],
                         "properties": {
                           "source": {
@@ -123,6 +124,13 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "customer_name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Current lead name in the workspace, when authorized and unambiguous."
                           }
                         }
                       }
@@ -230,7 +238,7 @@
             "$ref": "#/components/responses/WorkspaceError422"
           }
         },
-        "description": "Downloads every matching saved call disposition as UTF-8 CSV. Requires the report read permissions plus reports.manage. Timestamps use UTC."
+        "description": "Downloads every matching saved call disposition as UTF-8 CSV. Requires the report read permissions plus reports.manage. Timestamps use UTC. Columns are Saved at (UTC), Disposition, Campaign, Agent, Customer name and Extension. Customer name is blank when unavailable."
       },
       "parameters": [
         {

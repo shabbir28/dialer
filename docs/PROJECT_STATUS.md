@@ -1,5 +1,11 @@
 # Custom Dialer implementation and verification
 
+## Disposition report customer names · 9 December 2026
+
+The View Disposition table and CSV show saved time, disposition, campaign, agent, customer name and extension. Call-register rows use the linked lead. Softphone rows use a unique full telephone number match on an active lead in the same workspace. Unmatched, shared and archived contacts have a blank name. Reading names requires the workspace’s lead-read permission. The existing JSON fields remain compatible. No migration is required.
+
+PostgreSQL tests passed 101 assertions including filtered CSV values, shared numbers, archived lists, organization isolation and permission redaction. Local Chrome verified the visible columns, campaign and calendar filters, export and the mobile layout. The frontend passed 33 unit tests, TypeScript and its production build. The published OpenAPI contract validated.
+
 ## Saved call disposition activity · 9 December 2026
 
 Settings → Dispositions includes a View Disposition card with the selected campaign’s count for today. The report lists one row per saved Softphone or call-register disposition. Date filters use the saved time in the viewer’s local timezone. Weeks run Monday through Sunday. The CSV covers the entire selection and uses UTC timestamps. Admin and Super Admin need workspace membership and call, callback, campaign and reporting read permissions. Export also requires reporting management permission.

@@ -14,12 +14,11 @@ import { readDirectory } from '../organizations/directory'
 interface Outcome {
   id: number
   source: 'Softphone' | 'Call record'
-  call_id: number
   saved_at: string
   disposition: string
   campaign: string | null
   agent: string | null
-  number: string | null
+  customer_name: string | null
   extension: string | null
 }
 
@@ -109,10 +108,8 @@ export function DispositionActivityPage({ org }: { org: number }) {
             {id:'disposition',label:'Disposition',value:row => row.disposition},
             {id:'campaign',label:'Campaign',value:row => row.campaign ?? '—'},
             {id:'agent',label:'Agent',value:row => row.agent ?? '—'},
-            {id:'number',label:'Number',value:row => row.number ?? '—'},
+            {id:'customer_name',label:'Customer name',value:row => row.customer_name ?? '—'},
             {id:'extension',label:'Extension',value:row => row.extension ?? '—'},
-            {id:'call',label:'Call ID',value:row => row.call_id},
-            {id:'source',label:'Source',value:row => row.source},
           ]} />}
   </div>
 }
