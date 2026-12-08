@@ -1,5 +1,9 @@
 # Custom Dialer implementation and verification
 
+## Dispositions register campaign filter · 9 December 2026
+
+Settings → Dispositions filters the table and summary by campaign ID. All campaigns shows the full register. Workspace-wide only selects records without a campaign. Local Chrome tests exercised FE and Medicare, an empty campaign, combined search and category filters, pagination, and a 390px viewport. The production build and 32 frontend unit tests passed. [Browser regression](../frontend/tests/disposition-filter-browser.mjs)
+
 ## Super Admin disposition campaign labels · 8 December 2026
 
 At Softphone wrap-up, Super Admin sees all active dispositions in the selected workspace. The dropdown shows each disposition with its campaign and labels global entries “All campaigns”. Submitting the record ID keeps the plain disposition label in Settings and call history, including when a global and a campaign-specific disposition share a name. Other roles keep their existing scope and callback permissions. The change requires no migration. [API regression tests](../backend/tests/Integration/SoftphoneCallTest.php)
