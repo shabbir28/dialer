@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Installs the warm transfer, queue, recording and hold support on the call server. Run as root on the call server
+# from this directory, after the matching dialer release is deployed. Safe to run again: every changed file is
+# backed up once with a .before-call-controls suffix, and nothing is replaced when it is already current.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+env_file=/srv/custom-dialer/backend/.env
+[[ $EUID -eq 0 ]] || { echo 'Run as root.' >&2; exit 1; }
+
+backup() { [[ -e $1 && ! -e $1.before-call-controls ]] && cp -p "$1" "$1.before-call-controls" || true; }
+setenv() { grep -q "^$1=" "$env_file" && sed -i "s|^$1=.*|$1=$2|" "$env_file" || echo "$1=$2" >> "$env_file"; }
+ensure_line() { grep -qxF "$2" "$1" || printf '\n%s\n' "$2" >> "$1"; }
+
+# Dialplan, conference profiles and the generated queue/route files
+backup /etc/asterisk/extensions_dialer.conf
+install -m 0640 -o root -g asterisk "$here/extensions_dialer.conf" /etc/asterisk/extensions_dialer.conf
+install -m 0640 -o root -g asterisk "$here/confbridge_dialer.conf" /etc/asterisk/confbridge_dialer.conf
+backup /etc/asterisk/confbridge.conf; ensure_line /etc/asterisk/confbridge.conf '#include confbridge_dialer.conf'
+[[ -e /var/lib/dialer-asterisk/queues_dialer.conf ]] || install -m 0640 -o www-data -g asterisk /dev/null /var/lib/dialer-asterisk/queues_dialer.conf
+backup /etc/asterisk/queues.conf; ensure_line /etc/asterisk/queues.conf '#include /var/lib/dialer-asterisk/queues_dialer.conf'
+
+# The dialer may start listening to call events, move calls and pause recordings (loopback manager login only)
+backup /etc/asterisk/manager_dialer.conf
+sed -i 's/^read = .*/read = system,call/; s/^write = .*/write = originate,call,system/' /etc/asterisk/manager_dialer.conf
+
+# Recordings: written by Asterisk, readable by the dialer through the asterisk group
+install -d -m 0750 -o asterisk -g asterisk /var/spool/asterisk/monitor
+usermod -aG asterisk www-data
+setenv ASTERISK_RECORDINGS_DIR /var/spool/asterisk/monitor
+setenv ASTERISK_QUEUES_FILE /var/lib/dialer-asterisk/queues_dialer.conf
+
+# Services
+install -m 0644 "$here/custom-dialer-calls.service" /etc/systemd/system/custom-dialer-calls.service
+cat > /etc/systemd/system/dialer-asterisk-queues.path <<'U'
+[Unit]
+Description=Watch the dialer queue members file
+
+[Path]
+PathChanged=/var/lib/dialer-asterisk/queues_dialer.conf
+
+[Install]
+WantedBy=multi-user.target
+U
+cat > /etc/systemd/system/dialer-asterisk-queues.service <<'U'
+[Unit]
+Description=Reload the Asterisk queues after the dialer changes the members
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/asterisk -rx "module reload app_queue.so"
+U
+systemctl daemon-reload
+systemctl enable --now dialer-asterisk-queues.path custom-dialer-calls >/dev/null
+
+# Load it all
+asterisk -rx 'manager reload' >/dev/null
+asterisk -rx 'module reload app_confbridge.so' >/dev/null
+asterisk -rx 'module reload app_queue.so' >/dev/null
+asterisk -rx 'dialplan reload' >/dev/null
+systemctl restart php8.4-fpm custom-dialer-calls
+# Regenerate the DID routes (now with recording) and the queue members from the extension list
+sudo -u www-data php8.4 - <<'P'
+<?php
+require '/srv/custom-dialer/backend/vendor/autoload.php';
+$app = require '/srv/custom-dialer/backend/bootstrap/app.php';
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+app(App\Modules\Agents\ExtensionRouting::class)->sync();
+echo "routes and queue regenerated\n";
+P
+echo 'Call controls installed.'

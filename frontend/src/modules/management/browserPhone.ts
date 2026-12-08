@@ -75,6 +75,7 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
               callbacks.current.onAnswered()
             } else if (next === SessionState.Terminated) {
               audio.srcObject = null
+              mutedRef.current = false; heldRef.current = false
               if (session.current === invitation) session.current = null
               setIncoming(null)
               if (!stopped) setState('ready')
@@ -147,12 +148,34 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
       })
     }
   }, [])
-  const mute = useCallback((muted: boolean) => {
+  const mutedRef = useRef(false)
+  const heldRef = useRef(false)
+  const applyTracks = useCallback(() => {
     const handler = session.current?.sessionDescriptionHandler
-    if (handler instanceof SessionDescriptionHandler) {
-      handler.peerConnection?.getSenders().forEach((sender) => { if (sender.track) sender.track.enabled = !muted })
-    }
+    if (!(handler instanceof SessionDescriptionHandler)) return
+    handler.peerConnection?.getSenders().forEach((sender) => { if (sender.track) sender.track.enabled = !mutedRef.current && !heldRef.current })
+    handler.peerConnection?.getReceivers().forEach((receiver) => { receiver.track.enabled = !heldRef.current })
   }, [])
+  /** Stops sending your voice (and keeps it stopped through a hold) until switched off. */
+  const mute = useCallback((muted: boolean) => { mutedRef.current = muted; applyTracks() }, [applyTracks])
+  /**
+   * Puts the call on hold or takes it off hold with a re-INVITE. The call server then plays music to the customer.
+   * Resolves true when the call server accepted the change.
+   */
+  const hold = useCallback((on: boolean) => new Promise<boolean>((resolve) => {
+    const current = session.current
+    if (!current || heldRef.current === on) { resolve(heldRef.current === on); return }
+    const options = current.sessionDescriptionHandlerOptionsReInvite as Record<string, unknown>
+    options.hold = on
+    current.sessionDescriptionHandlerOptionsReInvite = options
+    heldRef.current = on
+    current.invite({
+      requestDelegate: {
+        onAccept: () => { applyTracks(); resolve(true) },
+        onReject: () => { heldRef.current = !on; options.hold = !on; applyTracks(); resolve(false) },
+      },
+    }).catch(() => { heldRef.current = !on; options.hold = !on; applyTracks(); resolve(false) })
+  }), [applyTracks])
 
-  return { state, problem, incoming, listen, answerIncoming, declineIncoming, expectCall, hangup, mute, applyNoiseReduction }
+  return { state, problem, incoming, listen, answerIncoming, declineIncoming, expectCall, hangup, mute, hold, applyNoiseReduction }
 }

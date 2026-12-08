@@ -35,6 +35,14 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         ->whereNumber('organization')->name('softphone.webrtc');
     Route::post('organizations/{organization}/softphone/dial', \App\Modules\Agents\SoftphoneDialController::class)
         ->whereNumber('organization')->name('softphone.dial');
+    Route::controller(\App\Modules\Agents\SoftphoneControlController::class)->prefix('organizations/{organization}/softphone')->whereNumber('organization')->group(function (): void {
+        Route::get('warm-transfer', 'warmState')->name('softphone.warm.state');
+        Route::post('warm-transfer', 'warmStart')->name('softphone.warm.start');
+        Route::post('warm-transfer/merge', 'warmMerge')->name('softphone.warm.merge');
+        Route::post('warm-transfer/cancel', 'warmCancel')->name('softphone.warm.cancel');
+        Route::post('queue-transfer', 'queueTransfer')->name('softphone.queue-transfer');
+        Route::post('recording', 'recording')->name('softphone.recording');
+    });
     Route::controller(\App\Modules\Agents\SoftphoneLiveController::class)->group(function (): void {
         Route::get('organizations/{organization}/softphone/live', 'state')->whereNumber('organization')->name('softphone.live');
         Route::get('organizations/{organization}/softphone/transfer-targets', 'targets')->whereNumber('organization')->name('softphone.transfer-targets');

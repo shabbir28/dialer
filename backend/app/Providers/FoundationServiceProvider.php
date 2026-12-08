@@ -35,7 +35,7 @@ final class FoundationServiceProvider extends ServiceProvider
         $this->app->bind(\App\Modules\Agents\WebRtcEndpoints::class, fn () => new \App\Modules\Agents\WebRtcEndpoints(
             (string) config('dialer.softphone.secret'), (string) config('dialer.softphone.endpoints_file'), (array) config('dialer.softphone.reserved')));
         $this->app->bind(\App\Modules\Agents\ExtensionRouting::class, fn ($app) => new \App\Modules\Agents\ExtensionRouting(
-            $app->make(\App\Modules\Agents\WebRtcEndpoints::class), (string) config('dialer.softphone.did_routes_file')));
+            $app->make(\App\Modules\Agents\WebRtcEndpoints::class), (string) config('dialer.softphone.did_routes_file'), (string) config('dialer.softphone.queues_file'), (string) config('dialer.recordings.directory')));
         $this->app->bind(\App\Modules\Provider\LeadSnapshotReader::class, \App\Modules\Provider\MockLeadSnapshot::class);
     }
 

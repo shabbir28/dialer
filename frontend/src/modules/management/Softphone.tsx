@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AudioLines, Delete, Grid3x3, Mic, MicOff, Pause, Phone, PhoneForwarded, PhoneIncoming, PhoneOff, PhoneOutgoing, Play, RefreshCw, Volume2, VolumeX } from 'lucide-react'
+import { AudioLines, Delete, Grid3x3, Mic, MicOff, Pause, Phone, PhoneForwarded, PhoneIncoming, PhoneOff, CircleDot, Users, PhoneOutgoing, Play, RefreshCw, Volume2, VolumeX } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button, DirtyFormGuard, ErrorState, Field, PageHeader, Skeleton, Status } from '../../ui'
 import { DataTable } from '../../DataTable'
@@ -186,6 +186,12 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
   const [panel, setPanel] = useState<'none' | 'keypad' | 'transfer'>('none')
   const [sent, setSent] = useState('')
   const [transfer, setTransfer] = useState('')
+  const [transferMode, setTransferMode] = useState<'blind' | 'warm' | 'queue'>('blind')
+  // Warm transfer: consult another extension while the customer waits, then join all three and leave.
+  const [warm, setWarm] = useState<'none' | 'consulting' | 'conference'>('none')
+  const [warmWith, setWarmWith] = useState('')
+  const [recording, setRecording] = useState<'recording' | 'paused'>('recording')
+  const [recordingOn, setRecordingOn] = useState(false)
   const customerAnswered = useRef(false)
   const directionRef = useRef<Direction>('outbound')
   const transferRef = useRef<string | null>(null)
@@ -240,10 +246,18 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
   // The call server tells us when the customer really answers.
   const progress = useQuery({
     queryKey: ['softphone-live', org, dialedAt],
-    queryFn: ({ signal }) => apiRequest<{ state: string; connected_seconds: number | null }>(base + '/live?since=' + encodeURIComponent(dialedAt), { signal }),
-    enabled: liveMode && directionRef.current === 'outbound' && phase === 'ringing' && dialedAt !== '',
-    refetchInterval: 1000, gcTime: 0, retry: false,
+    queryFn: ({ signal }) => apiRequest<{ state: string; connected_seconds: number | null; recording?: boolean }>(base + '/live?since=' + encodeURIComponent(dialedAt), { signal }),
+    enabled: liveMode && directionRef.current === 'outbound' && (phase === 'ringing' || phase === 'connected') && dialedAt !== '',
+    refetchInterval: phase === 'ringing' ? 1000 : 4000, gcTime: 0, retry: false,
   })
+  const recordingFlag = progress.data?.data.recording
+  useEffect(() => { if (recordingFlag !== undefined && phase === 'connected') setRecordingOn(recordingFlag) }, [recordingFlag, phase])
+  const consult = useQuery({
+    queryKey: ['softphone-warm', org, warmWith],
+    queryFn: ({ signal }) => apiRequest<{ state: string; consult_joined: boolean }>(base + '/warm-transfer', { signal }),
+    enabled: warm === 'consulting', refetchInterval: 1000, gcTime: 0, retry: false,
+  })
+  const consultJoined = consult.data?.data.consult_joined === true
   const silentSince = useRef(0)
   useEffect(() => {
     if (!liveMode || phase !== 'ringing') { silentSince.current = 0; return }
@@ -274,13 +288,13 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
   }, [incomingFrom, phase]) // eslint-disable-line react-hooks/exhaustive-deps
   const targets = useQuery({
     queryKey: ['softphone-targets', org],
-    queryFn: ({ signal }) => apiRequest<{ extensions: { number: string; name: string }[] }>(base + '/transfer-targets', { signal }),
+    queryFn: ({ signal }) => apiRequest<{ extensions: { number: string; name: string }[]; queues: { id: string; name: string }[] }>(base + '/transfer-targets', { signal }),
     enabled: phase === 'connected' && panel === 'transfer' && (canDispatch || canUseBrowserPhone),
   })
   const play = useTones(sound)
 
   function reset() {
-    setPhase('idle'); setCall(null); setMuted(false); setHeld(false); setPanel('none'); setSent('')
+    setPhase('idle'); setCall(null); setMuted(false); setHeld(false); setPanel('none'); setSent(''); setWarm('none'); setWarmWith(''); setTransferMode('blind'); setRecording('recording'); setRecordingOn(false)
     setTransfer(''); setSeconds(0); setDisposition(''); setNotes(''); setError('')
   }
   function start(direction: Direction, target: string, live = false) {
@@ -361,6 +375,14 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
     if (!liveRef.current) { void authorized('transfer', () => finish('completed', target)); return }
     setRequestingAction(true); setError('')
     try {
+      if (transferMode === 'warm') {
+        const started = await apiRequest<{ dispatched: boolean }>(base + '/warm-transfer', { method: 'POST', body: JSON.stringify({ extension: target }) })
+        if (started.data.dispatched) {
+          setWarm('consulting'); setWarmWith(target); setPanel('none')
+          setLiveNote('Calling ' + target + '. The customer is on hold until you join the three of you or cancel.')
+        } else setError('The call server did not start the consult, so the call stays with you.')
+        return
+      }
       const result = await apiRequest<{ dispatched: boolean }>(base + '/transfer', { method: 'POST', body: JSON.stringify({ extension: target }) })
       if (result.data.dispatched) {
         transferRef.current = target; setPanel('none')
@@ -368,6 +390,60 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
       } else setError('The call server did not move the call, so it stays with you.')
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'The call could not be transferred.')
+    } finally {
+      setRequestingAction(false)
+    }
+  }
+  async function toggleHold() {
+    const next = !held
+    if (!liveRef.current) { setHeld(next); return }
+    setRequestingAction(true); setError('')
+    const accepted = await browser.hold(next)
+    setRequestingAction(false)
+    if (accepted) setHeld(next)
+    else setError('The call server did not accept the ' + (next ? 'hold' : 'resume') + ' request.')
+  }
+  async function toggleRecording() {
+    const action = recording === 'paused' ? 'resume' : 'pause'
+    setRequestingAction(true); setError('')
+    try {
+      const result = await apiRequest<{ recording: string }>(base + '/recording', { method: 'POST', body: JSON.stringify({ action }) })
+      if (result.data.recording === 'paused' || result.data.recording === 'recording') setRecording(result.data.recording)
+      else setError('The recording could not be changed because the call is not being recorded.')
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'The recording could not be changed.')
+    } finally {
+      setRequestingAction(false)
+    }
+  }
+  async function warmStep(step: 'merge' | 'cancel') {
+    setRequestingAction(true); setError('')
+    try {
+      await apiRequest(base + '/warm-transfer/' + step, { method: 'POST', body: '{}' })
+      if (step === 'merge') {
+        transferRef.current = warmWith
+        setWarm('conference'); setLiveNote('Three-way call. You can leave: ' + warmWith + ' and the customer stay connected.')
+      } else {
+        setWarm('none'); setWarmWith(''); setLiveNote('The consult was cancelled. You are back with the customer.')
+      }
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'The warm transfer step failed.')
+    } finally {
+      setRequestingAction(false)
+    }
+  }
+  async function submitQueue() {
+    const queue = targets.data?.data.queues[0]
+    if (!queue) return
+    setRequestingAction(true); setError('')
+    try {
+      const result = await apiRequest<{ dispatched: boolean }>(base + '/queue-transfer', { method: 'POST', body: JSON.stringify({ queue: queue.id }) })
+      if (result.data.dispatched) {
+        transferRef.current = queue.name; setPanel('none')
+        setLiveNote('The customer is moved to the ' + queue.name + '. They wait there until an agent who is not on another call is free.')
+      } else setError('The call server did not move the call, so it stays with you.')
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'The call could not be moved to the queue.')
     } finally {
       setRequestingAction(false)
     }
@@ -566,28 +642,51 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
                   <div className="phone-controls">
                     <button type="button" aria-pressed={muted} onClick={() => { const next = !muted; setMuted(next); if (liveMode) browser.mute(next) }}>{muted ? <MicOff /> : <Mic />}{muted ? 'Unmute' : 'Mute'}</button>
                     {liveMode && <button type="button" aria-pressed={noise} onClick={toggleNoise}><AudioLines />Noise {noise ? 'on' : 'off'}</button>}
-                    {!liveMode && <button type="button" aria-pressed={held} onClick={() => setHeld(!held)}>{held ? <Play /> : <Pause />}{held ? 'Resume' : 'Hold'}</button>}
+                    {warm === 'none' && <button type="button" aria-pressed={held} disabled={requestingAction} onClick={() => void toggleHold()}>{held ? <Play /> : <Pause />}{held ? 'Resume' : 'Hold'}</button>}
+                    {liveMode && recordingOn && <button type="button" aria-pressed={recording === 'paused'} disabled={requestingAction} onClick={() => void toggleRecording()}><CircleDot />{recording === 'paused' ? 'Resume recording' : 'Pause recording'}</button>}
                     {!liveMode && <button type="button" aria-pressed={panel === 'keypad'} onClick={() => setPanel(panel === 'keypad' ? 'none' : 'keypad')}><Grid3x3 />Keypad</button>}
-                    {allows('transfer') && <button type="button" aria-pressed={panel === 'transfer'} onClick={() => setPanel(panel === 'transfer' ? 'none' : 'transfer')}><PhoneForwarded />Transfer</button>}
+                    {allows('transfer') && warm === 'none' && <button type="button" aria-pressed={panel === 'transfer'} onClick={() => setPanel(panel === 'transfer' ? 'none' : 'transfer')}><PhoneForwarded />Transfer</button>}
                   </div>
                   {panel === 'keypad' && <><output aria-label="Digits sent">{sent || 'Press a key to send a tone'}</output>{keypad}</>}
-                  {panel === 'transfer' && allows('transfer') && (
-                    <form className="phone-transfer" onSubmit={(e) => { e.preventDefault(); void submitTransfer() }}>
-                      {targets.data?.data.extensions.length
-                        ? <Field label="Transfer to"><ExtensionPicker options={targets.data.data.extensions} value={transfer} onChange={setTransfer} /></Field>
-                        : <Field label="Transfer to"><input value={transfer} maxLength={36} onChange={(e) => setTransfer(e.target.value.trim())} placeholder={targets.isPending && targets.fetchStatus !== 'idle' ? 'Loading extensions…' : 'Extension or number'} /></Field>}
-                      <Button type="submit" variant="primary" disabled={!NUMBER.test(transfer) || requestingAction}>Transfer call</Button>
+                  {liveMode && recordingOn && <p role="status" className="phone-live"><CircleDot size={14} /> {recording === 'paused' ? 'Recording paused: nothing is being recorded.' : 'This call is being recorded.'}</p>}
+                  {warm === 'consulting' && (
+                    <div className="phone-transfer" role="group" aria-label="Warm transfer">
+                      <p role="status">{consultJoined ? 'You are talking to ' + warmWith + '. The customer is on hold.' : 'Calling ' + warmWith + '… the customer is on hold.'}</p>
+                      <div className="phone-pair">
+                        <Button variant="primary" disabled={!consultJoined || requestingAction} onClick={() => void warmStep('merge')}><Users />3-way call</Button>
+                        <Button disabled={requestingAction} onClick={() => void warmStep('cancel')}>Cancel consult</Button>
+                      </div>
+                    </div>
+                  )}
+                  {warm === 'conference' && <p role="status" className="phone-live"><Users size={14} /> Three-way call with {warmWith}. When you leave, they and the customer stay connected.</p>}
+                  {panel === 'transfer' && allows('transfer') && warm === 'none' && (
+                    <form className="phone-transfer" onSubmit={(e) => { e.preventDefault(); if (transferMode === 'queue') void submitQueue(); else void submitTransfer() }}>
+                      {liveMode && (
+                        <div className="phone-pair" role="group" aria-label="Transfer type">
+                          <Button aria-pressed={transferMode === 'blind'} onClick={() => setTransferMode('blind')}>Transfer</Button>
+                          <Button aria-pressed={transferMode === 'warm'} onClick={() => setTransferMode('warm')}>Warm transfer</Button>
+                          <Button aria-pressed={transferMode === 'queue'} onClick={() => setTransferMode('queue')}>To queue</Button>
+                        </div>
+                      )}
+                      {transferMode === 'queue' && liveMode
+                        ? <p>{targets.data?.data.queues[0] ? 'The customer waits in the ' + targets.data.data.queues[0].name + ' with music until an agent who is not on another call is free.' : 'No queue is available.'}</p>
+                        : targets.data?.data.extensions.length
+                          ? <Field label="Transfer to"><ExtensionPicker options={targets.data.data.extensions} value={transfer} onChange={setTransfer} /></Field>
+                          : <Field label="Transfer to"><input value={transfer} maxLength={36} onChange={(e) => setTransfer(e.target.value.trim())} placeholder={targets.isPending && targets.fetchStatus !== 'idle' ? 'Loading extensions…' : 'Extension or number'} /></Field>}
+                      {transferMode === 'queue' && liveMode
+                        ? <Button type="submit" variant="primary" disabled={!targets.data?.data.queues[0] || requestingAction}>Transfer to queue</Button>
+                        : <Button type="submit" variant="primary" disabled={!NUMBER.test(transfer) || requestingAction}>{transferMode === 'warm' && liveMode ? 'Start consult' : 'Transfer call'}</Button>}
                     </form>
                   )}
                   <MicrophoneCheck muted={muted || held} live={liveMode} />
                 </>
               )}
-              {live && allows('hangup') && (
+              {live && allows('hangup') && warm !== 'consulting' && (
                 <button type="button" className="phone-hangup" disabled={requestingAction} onClick={() => void authorized('hangup', () => {
                   if (liveMode) { liveRef.current = false; setLiveMode(false); browser.hangup() }
                   finish(phase === 'connected' ? 'completed' : 'cancelled')
                 })}>
-                  <PhoneOff size={18} />{phase === 'connected' ? 'Hang up' : 'Cancel call'}
+                  <PhoneOff size={18} />{warm === 'conference' ? 'Leave call' : phase === 'connected' ? 'Hang up' : 'Cancel call'}
                 </button>
               )}
               {error && <p role="alert">{error}</p>}

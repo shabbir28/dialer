@@ -20,22 +20,21 @@ use RuntimeException;
  */
 final class SoftphoneLiveController
 {
-    /** Recent calls only: older legs are leftovers that were never reported as finished. */
-    private const WINDOW_MINUTES = 15;
-
-    public function state(SoftphoneLiveRequest $request, int $organization, SoftphoneExtension $extensions): JsonResponse
+    public function state(SoftphoneLiveRequest $request, int $organization, SoftphoneExtension $extensions, SoftphoneCallLookup $calls): JsonResponse
     {
         DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
         $line = $extensions->resolve($organization, $request->user());
-        $call = $line === null ? null : $this->myCall($organization, SoftphoneExtension::browserEndpoint($line, $request->user()), $request->validated('since'));
+        $call = $line === null ? null : $calls->mine($organization, SoftphoneExtension::browserEndpoint($line, $request->user()), $request->validated('since'));
         if ($call === null) {
-            return ApiResponse::success($request, ['state' => 'none', 'call_id' => null, 'connected_seconds' => null])->header('Cache-Control', 'no-store');
+            return ApiResponse::success($request, ['state' => 'none', 'call_id' => null, 'connected_seconds' => null, 'recording' => false])->header('Cache-Control', 'no-store');
         }
         $answered = DB::table('call_legs')->where('call_id', $call->id)->whereNotNull('answered_at')->whereNull('ended_at')->min('answered_at');
         $state = ($call->state !== 'active' || $call->leg_ended !== null) ? 'ended' : ($answered !== null ? 'connected' : 'ringing');
 
         return ApiResponse::success($request, [
             'state' => $state, 'call_id' => (string) $call->id, 'direction' => $call->direction,
+            // True once the call server has started recording this call, so the screen only offers pause and resume when they apply.
+            'recording' => $answered !== null && DB::table('recording_metadata')->where('organization_id', $organization)->where('call_id', $call->id)->exists(),
             'connected_seconds' => $answered === null ? null : max(0, (int) Carbon::parse($answered)->diffInSeconds(now(), false)),
         ])->header('Cache-Control', 'no-store');
     }
@@ -45,10 +44,16 @@ final class SoftphoneLiveController
         DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
         $mine = (string) ($extensions->resolve($organization, $request->user())?->fields['number'] ?? '');
 
-        return ApiResponse::success($request, ['extensions' => array_values(array_filter($extensions->directory($organization), fn (array $row): bool => $row['number'] !== $mine))]);
+        $everyone = $extensions->directory($organization);
+
+        return ApiResponse::success($request, [
+            'extensions' => array_values(array_filter($everyone, fn (array $row): bool => $row['number'] !== $mine)),
+            // One queue per workspace: callers wait in it, with music, until an agent who is not on another call is free.
+            'queues' => $everyone === [] ? [] : [['id' => SoftphoneControlController::queueName($organization), 'name' => 'Support queue']],
+        ]);
     }
 
-    public function transfer(SoftphoneTransferRequest $request, int $organization, SoftphoneExtension $extensions, CallProvider $provider, CallEventBroadcaster $stream): JsonResponse
+    public function transfer(SoftphoneTransferRequest $request, int $organization, SoftphoneExtension $extensions, CallProvider $provider, CallEventBroadcaster $stream, SoftphoneCallLookup $calls): JsonResponse
     {
         DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
         $line = $extensions->resolve($organization, $request->user());
@@ -57,12 +62,8 @@ final class SoftphoneLiveController
         $known = collect($extensions->directory($organization))->pluck('number')->all();
         abort_unless(in_array($target, $known, true) && $target !== (string) $line->fields['number'], 422, 'Choose another extension in this workspace.');
 
-        $channel = null;
-        $call = $this->myCall($organization, SoftphoneExtension::browserEndpoint($line, $request->user()));
-        if ($call !== null && $call->state === 'active' && $call->leg_ended === null) {
-            $legs = DB::table('call_legs')->where('call_id', $call->id)->whereNull('ended_at')->whereNotNull('answered_at')->pluck('leg_ref');
-            $channel = $legs->first(fn (string $leg): bool => preg_match('/^PJSIP\/[A-Za-z_]+[A-Za-z0-9_]*-[0-9a-f]+$/D', $leg) === 1 && ! preg_match('/^PJSIP\/[0-9]+-/', $leg));
-        }
+        $call = $calls->active($organization, SoftphoneExtension::browserEndpoint($line, $request->user()));
+        $channel = $call === null ? null : $calls->customerChannel((int) $call->id);
         $input = ['extension' => $target, 'channel' => (string) $channel];
         $live = $channel !== null && $provider->supports('transfer');
         try {
@@ -78,13 +79,5 @@ final class SoftphoneLiveController
         $stream->publish($organization, ['operation' => 'transfer', 'action_id' => $id, 'call_id' => null, 'correlation_id' => null, 'at' => now()->utc()->toISOString()]);
 
         return ApiResponse::success($request, ['id' => $id, 'mode' => $outcome['mode'], 'dispatched' => $outcome['dispatched'], 'extension' => $target]);
-    }
-
-    private function myCall(int $organization, string $endpoint, ?string $since = null): ?object
-    {
-        return DB::table('call_legs as l')->join('call_records as c', 'c.id', '=', 'l.call_id')
-            ->where('c.organization_id', $organization)->where('c.last_event_at', '>', now()->subMinutes(self::WINDOW_MINUTES))
-            ->when($since !== null, fn ($query) => $query->where('c.started_at', '>=', Carbon::parse($since)))
-            ->where('l.leg_ref', 'like', 'PJSIP/'.$endpoint.'-%')->orderByDesc('c.id')->first(['c.id', 'c.state', 'c.direction', 'l.ended_at as leg_ended']);
     }
 }

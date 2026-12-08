@@ -8,6 +8,11 @@ return [
     // and only to the numbers listed in DIALER_LAB_DESTINATIONS.
     'call_provider' => env('DIALER_CALL_PROVIDER', 'mock'),
     'lab_destinations' => array_values(array_filter(array_map('trim', explode(',', (string) env('DIALER_LAB_DESTINATIONS', ''))))),
+    // Where the call server writes call recordings. Empty means calls are not recorded and no recording is listed.
+    'recordings' => [
+        'directory' => env('ASTERISK_RECORDINGS_DIR', ''),
+        'retention_days' => (int) env('DIALER_RECORDING_RETENTION_DAYS', 30),
+    ],
     'asterisk' => [
         'host' => env('ASTERISK_AMI_HOST', '127.0.0.1'),
         'port' => (int) env('ASTERISK_AMI_PORT', 5038),
@@ -22,5 +27,7 @@ return [
         'reserved' => array_values(array_filter(array_map('trim', explode(',', (string) env('ASTERISK_SOFTPHONE_RESERVED', '1002'))))),
         'websocket_url' => env('ASTERISK_WEBSOCKET_URL', ''),
         'did_routes_file' => env('ASTERISK_DID_ROUTES_FILE', ''),
+        // Generated queue members (one queue per workspace) for transfers to the queue.
+        'queues_file' => env('ASTERISK_QUEUES_FILE', ''),
     ],
 ];

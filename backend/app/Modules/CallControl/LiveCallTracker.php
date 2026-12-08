@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\CallControl;
 
 use App\Modules\Workspace\ConfigurationRecord;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -29,6 +30,8 @@ final class LiveCallTracker
             'DialBegin' => $this->dialBegin($event),
             'DialEnd' => $this->dialEnd($event),
             'Hangup' => $this->hangup($event),
+            'ConfbridgeJoin' => $this->room($event, true),
+            'ConfbridgeLeave' => $this->room($event, false),
             default => null,
         };
     }
@@ -72,6 +75,7 @@ final class LiveCallTracker
         }
         if (($event['DialStatus'] ?? '') === 'ANSWER') {
             DB::table('call_legs')->where('call_id', $leg->call_id)->where('leg_ref', $dest)->update(['answered_at' => now()]);
+            $this->recording((int) $leg->call_id, (string) ($event['Channel'] ?? ''), $dest, (string) ($event['Linkedid'] ?? ''));
         } else {
             DB::table('call_legs')->where('call_id', $leg->call_id)->where('leg_ref', $dest)->update(['ended_at' => now(), 'state' => 'completed']);
         }
@@ -94,6 +98,40 @@ final class LiveCallTracker
             DB::table('call_records')->where('id', $leg->call_id)->update(['state' => 'completed', 'ended_at' => now()]);
         }
         $this->touchById((int) $leg->call_id);
+    }
+
+    /** The dialplan records the carrier side of a connected call; this lists that file against the call. */
+    private function recording(int $call, string $from, string $to, string $linked): void
+    {
+        $directory = (string) config('dialer.recordings.directory');
+        $peer = fn (string $name): ?string => $this->channel($name);
+        $trunk = array_filter([$peer($from), $peer($to)], fn (?string $name): bool => $name !== null && $this->isTrunk($name));
+        if ($directory === '' || $trunk === [] || preg_match('/^[0-9]+\.[0-9]+$/D', $linked) !== 1) {
+            return;
+        }
+        $organization = DB::table('call_records')->where('id', $call)->value('organization_id');
+        if ($organization === null || DB::table('recording_metadata')->where('organization_id', $organization)->where('call_id', $call)->exists()) {
+            return;
+        }
+        DB::table('recording_metadata')->insert([
+            'organization_id' => $organization, 'call_id' => $call, 'label' => 'Call recording', 'subject_ref' => 'call-'.$call,
+            'storage_ref' => 'file:rec-'.$linked.'.wav', 'retain_until' => now()->addDays((int) config('dialer.recordings.retention_days')),
+        ]);
+    }
+
+    /** @param array<string, string> $event */
+    private function room(array $event, bool $joined): void
+    {
+        $room = (string) ($event['Conference'] ?? '');
+        $channel = (string) ($event['Channel'] ?? '');
+        if (preg_match('/^[cw]-[0-9a-f]{6,16}$/D', $room) !== 1 || $this->channel($channel) === null) {
+            return;
+        }
+        $members = array_values(array_diff((array) Cache::get('confbridge:'.$room, []), [$channel]));
+        if ($joined) {
+            $members[] = $channel;
+        }
+        Cache::put('confbridge:'.$room, $members, 7200);
     }
 
     private function channel(string $name): ?string
