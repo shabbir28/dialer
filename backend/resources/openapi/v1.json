@@ -15588,6 +15588,27 @@
                                 "null"
                               ],
                               "minimum": 0
+                            },
+                            "published_campaigns": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 0
+                            },
+                            "inbound_observations": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 0
+                            },
+                            "outbound_simulations": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 0
                             }
                           },
                           "required": [
@@ -15601,7 +15622,10 @@
                             "dial_patterns",
                             "calls_today",
                             "calls_this_month",
-                            "average_talk_seconds"
+                            "average_talk_seconds",
+                            "published_campaigns",
+                            "inbound_observations",
+                            "outbound_simulations"
                           ],
                           "additionalProperties": false
                         },
@@ -19229,7 +19253,7 @@
         "tags": [
           "Agents"
         ],
-        "summary": "Read the signed-in member’s enabled rehearsal extension",
+        "summary": "Read the member’s effective softphone line and availability",
         "operationId": "getMySoftphoneExtension",
         "parameters": [
           {
@@ -19272,7 +19296,8 @@
                               "additionalProperties": false,
                               "required": [
                                 "name",
-                                "number"
+                                "number",
+                                "id"
                               ],
                               "properties": {
                                 "name": {
@@ -19280,6 +19305,10 @@
                                 },
                                 "number": {
                                   "type": "string"
+                                },
+                                "id": {
+                                  "type": "integer",
+                                  "minimum": 1
                                 }
                               }
                             }
@@ -19329,7 +19358,7 @@
         "tags": [
           "Agents"
         ],
-        "summary": "Assign an available workspace softphone extension to the signed-in inventory manager",
+        "summary": "Select an active workspace line for Super Admin or change an authorized manager’s assignment",
         "operationId": "selectMySoftphoneExtension",
         "parameters": [
           {
@@ -19425,6 +19454,7 @@
             }
           }
         },
+        "description": "Super Admin selection is private to that member and workspace. Selection preserves extension ownership and the softphone switch. An inactive, archived or unnumbered line cannot be selected.",
         "security": [
           {
             "WorkspaceSession": []
@@ -19460,6 +19490,28 @@
           },
           {
             "$ref": "#/components/parameters/PerPage"
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "Start of the optional time window (UTC, inclusive). Send together with to.",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "description": "End of the optional time window (UTC, exclusive). Must be after from.",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+            }
           }
         ],
         "responses": {
@@ -19933,6 +19985,106 @@
                 "additionalProperties": false
               }
             }
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/extensions": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "List active numbered workspace lines for Super Admin softphone selection",
+        "operationId": "listSuperAdminSoftphoneLines",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "name",
+                          "number",
+                          "id"
+                        ],
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "integer",
+                            "minimum": 1
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
           }
         },
         "security": [

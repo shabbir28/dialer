@@ -90,7 +90,7 @@ export function OutboundInventory({kind}:{kind:Kind}){
   }
   async function saved(text:string){
     await Promise.all([cache.invalidateQueries({queryKey:['registry',assetUrl]}),cache.invalidateQueries({queryKey:['register',profileUrl]}),
-      cache.invalidateQueries({queryKey:['softphone',orgId]}),cache.invalidateQueries({queryKey:['overview']})])
+      cache.invalidateQueries({queryKey:['softphone',orgId]}),cache.invalidateQueries({queryKey:['softphone-lines',orgId]}),cache.invalidateQueries({queryKey:['overview']})])
     notify(text)
   }
   async function setEnabled(entry:Entry){

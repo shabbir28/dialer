@@ -20,7 +20,7 @@ final class SoftphoneCallRequest extends ApiRequest
     public function rules(): array
     {
         if ($this->isMethodSafe()) {
-            return self::paginationRules();
+            return self::paginationRules() + self::windowRules();
         }
         $completed = $this->input('outcome') === 'completed';
 

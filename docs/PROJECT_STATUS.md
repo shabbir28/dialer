@@ -1,5 +1,13 @@
 # Custom Dialer implementation and verification
 
+## Super Admin lines and refresh performance · 8 December 2026
+
+Super Admin selects a personal softphone line from active, numbered extensions in the current workspace. A selection survives reload and keeps the inventory assignment intact. When the line belongs to someone else, the browser uses a separate registration identity. Reserved numbers and live-provider eligibility checks still apply. The forward migration adds one nullable foreign key to the existing membership. [Softphone contract](../backend/resources/openapi/modules/softphone.json)
+
+Dashboard totals now come from the authorized overview response. The dashboard no longer downloads the campaign directory, inbound history, outbound simulations or the Softphone module on refresh. The Softphone requests call history for the selected dates. HTML displays an accessible loader through session startup. The Nginx asset snippet enables gzip and long-lived caching of hashed bundles, while the HTML revalidates. [Asset configuration](../infrastructure/nginx/custom-dialer-assets.conf)
+
+Local Chrome recorded 9 → 6 dashboard API requests. The four previous KPI endpoints issued 45 SQL statements combined on an isolated workspace, and the consolidated endpoint issued 25. The entry bundle decreased from 486.13 to 416.49 kB before compression. All 80 Foundation tests, 92 integration tests, 31 frontend tests and four shared contract checks passed. The suite validated 1,374 API responses. Chrome verified the loader before JavaScript and during session recovery, line selection and restricted-role access. The public site served an uncompressed 486,218-byte entry bundle before release. Three short production samples found no active query over one second or lock waits. Historical production statement timing was unavailable.
+
 ## Softphone extension selection and availability · 8 December 2026
 
 Settings → Softphone lists workspace inventory for members with carrier read access. A member with workspace management and carrier management permission can confirm a change to their own line. The transaction releases the previous assignment and claims the available extension together. Occupied, disabled and unconfigured lines cannot be selected. Softphone-only members see their own line.

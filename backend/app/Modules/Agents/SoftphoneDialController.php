@@ -29,20 +29,27 @@ final class SoftphoneDialController
         AgentDialerPolicy $dialer,
         OriginateGuard $guard,
         CallProvider $provider,
+        WebRtcEndpoints $endpoints,
         CallEventBroadcaster $stream,
     ): JsonResponse {
         DirectoryAccess::scope($request->user(), $organization);
         abort_if($dialer->state($organization, $request->user())['paused'], 409, 'Resume availability before starting a call.');
         $destination = $request->validated('destination');
-        $assigned = $extensions->resolve($organization, (int) $request->user()->getKey());
-        if ($assigned === null) {
+        $line = $extensions->resolve($organization, $request->user());
+        if ($line === null) {
             throw ValidationException::withMessages(['destination' => ['No active softphone extension is assigned to you.']]);
         }
-        abort_if($request->has('expected_extension') && $request->validated('expected_extension') !== (string) $assigned['number'],
+        $number = $line->fields['number'];
+        abort_if($request->has('expected_extension') && $request->validated('expected_extension') !== $number,
             409, 'Your extension changed. Refresh the softphone before dialing.');
         $eligibility = $guard->check($organization, $destination);
-        $input = ['extension' => (string) $assigned['number'], 'destination' => $destination];
+        $input = ['extension' => $number, 'destination' => $destination];
+        $endpoint = SoftphoneExtension::browserEndpoint($line, $request->user());
+        if ($endpoint !== $number) {
+            $input['browser_endpoint'] = $endpoint;
+        }
         $live = $eligibility['eligible'] && $provider->supports('click-to-call');
+        abort_if($live && $endpoint !== $number && ! $endpoints->supports($number), 409, 'Browser calling is unavailable for this line.');
         try {
             $outcome = $live ? $provider->perform($organization, 'click-to-call', $input) : (new MockCallProvider())->perform($organization, 'click-to-call', $input);
         } catch (RuntimeException) {

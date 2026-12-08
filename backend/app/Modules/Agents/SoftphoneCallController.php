@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Agents;
 
 use App\Modules\Foundation\Http\ApiResponse;
+use App\Modules\Foundation\Http\DateWindow;
 use App\Modules\Organizations\DirectoryAccess;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -22,8 +23,8 @@ final class SoftphoneCallController
         if ($actor->isAgent()) {
             $this->dialer->authorize($this->dialer->state($organization, $actor), 'call_history');
         }
-        $page = SoftphoneCall::where('organization_id', $organization)->where('user_id', $actor->getKey())
-            ->orderByDesc('id')->paginate($request->integer('per_page', 25));
+        $calls = SoftphoneCall::where('organization_id', $organization)->where('user_id', $actor->getKey());
+        $page = DateWindow::apply($calls, $request, 'started_at')->orderByDesc('id')->paginate($request->integer('per_page', 25));
 
         return ApiResponse::page($request, $page, static fn (SoftphoneCall $call): array => $call->summary());
     }
@@ -51,7 +52,7 @@ final class SoftphoneCallController
 
             return SoftphoneCall::firstOrCreate(
                 ['organization_id' => $organization, 'user_id' => $actor->getKey(), 'client_ref' => $input['client_ref']],
-                [...$input, 'extension' => $extensions->resolve($organization, (int) $actor->getKey())['number'] ?? null],
+                [...$input, 'extension' => $extensions->resolve($organization, $actor)?->fields['number'] ?? null],
             );
         }, 3);
 

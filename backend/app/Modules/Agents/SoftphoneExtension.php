@@ -8,8 +8,10 @@ use App\Modules\Carriers\CarrierAsset;
 use App\Modules\Carriers\InventoryProfiles;
 use App\Modules\Identity\User;
 use App\Modules\Workspace\ConfigurationRecord;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
-/** The member's active, softphone-enabled extension inside one organization. */
+/** Resolve and select a phone line only inside an authorized workspace. */
 final class SoftphoneExtension
 {
     /** The caller holds the workspace write lock for both profile updates. */
@@ -18,7 +20,7 @@ final class SoftphoneExtension
         $profiles = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'extension-profiles');
         $previous = (clone $profiles)->where('fields->assigned_user_id', $actor->id)->lockForUpdate()->first();
         if ($previous?->id === $id) {
-            abort_if($this->resolve($organization, $actor->id) === null, 409);
+            abort_if($this->resolve($organization, $actor) === null, 409);
             return;
         }
         abort_if($previous?->id !== $previousId, 409, 'Your assigned extension changed. Refresh and select it again.');
@@ -35,15 +37,52 @@ final class SoftphoneExtension
         $inventory->assignAvailableExtension($organization, $id, $actor);
     }
 
-    public function resolve(int $organization, int $user): ?array
+    public function activeProfiles(int $organization): Builder
     {
         $endpoints = CarrierAsset::where('organization_id', $organization)
             ->where('kind', 'endpoint')->whereNull('archived_at')->select('code');
-        $profile = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'extension-profiles')
-            ->where('fields->assigned_user_id', $user)->where('fields->softphone', 'Yes')
+        return ConfigurationRecord::where('organization_id', $organization)->where('kind', 'extension-profiles')
             ->where('fields->status', 'Active')->whereNotNull('fields->number')
-            ->whereIn('fields->asset_code', $endpoints)->first();
+            ->where('fields->number', '<>', '')->whereIn('fields->asset_code', $endpoints);
+    }
 
-        return $profile ? ['name' => $profile->name, 'number' => $profile->fields['number']] : null;
+    public function resolve(int $organization, User $actor): ?ConfigurationRecord
+    {
+        $query = $this->activeProfiles($organization);
+        if ($actor->isSuperAdmin()) {
+            $selected = DB::table('organization_memberships')->where('organization_id', $organization)
+                ->where('user_id', $actor->id)->value('softphone_profile_id');
+            if ($selected !== null) {
+                return $query->find($selected);
+            }
+        } else {
+            $query->where('fields->softphone', 'Yes');
+        }
+        return $query->where('fields->assigned_user_id', $actor->id)->first();
+    }
+
+    public function selectWorkspaceLine(int $organization, User $actor, int $id, ?int $previousId): void
+    {
+        abort_unless($actor->isSuperAdmin(), 403);
+        $this->activeProfiles($organization)->findOrFail($id);
+        $current = $this->resolve($organization, $actor)?->id;
+        abort_if($current !== $id && $current !== $previousId, 409, 'The selected line has changed. Refresh before switching.');
+        DB::table('organization_memberships')->where('organization_id', $organization)->where('user_id', $actor->id)
+            ->update(['softphone_profile_id' => $id]);
+    }
+
+    public static function summary(ConfigurationRecord $line): array
+    {
+        return ['id' => $line->id, 'name' => $line->name, 'number' => $line->fields['number']];
+    }
+
+    public static function browserEndpoint(ConfigurationRecord $line, User $actor): string
+    {
+        $number = $line->fields['number'];
+        if ($actor->isSuperAdmin() && (int) ($line->fields['assigned_user_id'] ?? 0) !== $actor->id) {
+            // The agent's existing numeric PJSIP endpoint allows only one registered contact.
+            return "sa-{$line->organization_id}-{$actor->id}-{$number}";
+        }
+        return $number;
     }
 }

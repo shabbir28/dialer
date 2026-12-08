@@ -80,4 +80,6 @@ The Remote Agents register saves campaign and safety preferences. The configurat
 
 ## Settings verification · 4 December 2026
 
+**8 December follow-up.** Isolated PostgreSQL and Chrome verified workspace-wide Super Admin line selection, persistence after refresh, preserved extension ownership and restricted Agent access. Personal call history now loads the selected date window. [Verification results](../docs/PROJECT_STATUS.md#super-admin-lines-and-refresh-performance--8-december-2026)
+
 Pause code preferences and grouped soundboards are saved per organization. The softphone resolves the current member's enabled extension and runs a synthetic keypad exercise. Agent timekeeping and native SIP remain open. See [verification commands and evidence](../docs/PROJECT_STATUS.md#settings-workflows--4-december-2026).

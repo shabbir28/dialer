@@ -37,8 +37,6 @@ import {
   ConsoleFrame,
 } from './ContactCenterLayouts'
 import { Headset, RadioTower, ScrollText, UserRound } from 'lucide-react'
-import FoundationConsole from './FoundationConsole'
-import Overview from './Overview'
 
 import { EmptyState, ErrorState, IconButton, Modal, Skeleton, ThemeButton } from './ui'
 import { WorkspaceProvider } from './WorkspaceProvider'
@@ -105,6 +103,8 @@ const PermittedModules = lazy(async () => {
   return { default: Tools }
 })
 const LoginPage = lazy(() => import('./identity').then((module) => ({ default: module.LoginPage })))
+const Overview = lazy(() => import('./Overview'))
+const FoundationConsole = lazy(() => import('./FoundationConsole'))
 const AgentPortal = lazy(() => import('./modules/agents/AgentPortal'))
 const ApiReference = lazy(() => import('./ApiReference'))
 const AccessPage = lazy(() => import('./identity').then((module) => ({ default: module.AccessPage })))
@@ -316,12 +316,7 @@ function ProductLayout(props: Parameters<typeof AdminLayout>[0]) {
   if (session && (path === '/lab' || path === '/foundation') && session.role !== 'super_admin')
     return <Navigate replace to={path === '/foundation' ? '/tools/foundation' : '/'} />
   if (path !== '/foundation' && path !== '/lab') {
-    if (sessionLoading)
-      return (
-        <AuthLayout>
-          <Skeleton label="Checking session" />
-        </AuthLayout>
-      )
+    if (sessionLoading) return <div className="workspace-boot" role="status">Loading workspace…</div>
     if (sessionError)
       return (
         <AuthLayout>
@@ -633,7 +628,7 @@ function AdminLayout({
           }
         >
           <Routes>
-            <Route path="/lab" element={<Overview />} />
+            <Route path="/lab" element={<Suspense fallback={<Skeleton label="Loading dashboard" />}><Overview /></Suspense>} />
             {/* Old bookmarks of the dashboard keep working. */}
             <Route path="/admin" element={<Navigate replace to="/admin/dashboard" />} />
             {pages

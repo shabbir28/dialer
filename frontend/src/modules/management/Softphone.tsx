@@ -4,6 +4,7 @@ import { AudioLines, Delete, Grid3x3, Mic, MicOff, Pause, Phone, PhoneForwarded,
 import { Link } from 'react-router-dom'
 import { Button, DirtyFormGuard, ErrorState, Field, PageHeader, Skeleton, Status } from '../../ui'
 import { DataTable } from '../../DataTable'
+import { todayChoice, windowUrl, type DateChoice } from '../../date-range'
 import { apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 import { readDirectory } from '../organizations/directory'
@@ -16,6 +17,7 @@ type Outcome = 'completed' | 'missed' | 'declined' | 'cancelled' | 'busy' | 'no_
 type Direction = 'inbound' | 'outbound'
 type Phase = 'idle' | 'dialing' | 'ringing' | 'incoming' | 'connected' | 'wrapup'
 type FarEnd = 'answers' | 'busy' | 'no_answer'
+type PhoneLine = { id: number; name: string; number: string }
 type ActiveCall = {
   ref: string; direction: Direction; number: string; startedAt: string; answeredAt: number | null
   outcome: Outcome | null; duration: number; transferredTo: string | null
@@ -113,13 +115,23 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
   const canUseBrowserPhone = !agent && session?.role !== 'agent'
   const assignment = useQuery({
     queryKey: ['softphone', org, session?.id],
-    queryFn: ({ signal }) => apiRequest<{ extension: { name: string; number: string } | null; paused: boolean; can_pause: boolean }>(base + '/extension', { signal }),
+    queryFn: ({ signal }) => apiRequest<{ extension: PhoneLine | null; paused: boolean; can_pause: boolean }>(base + '/extension', { signal }),
   })
   const extension = assignment.data?.data.extension
-  const inventory = useExtensionInventory(org, !agent)
-  const lines = inventory.profiles
-  const assigned = lines.find(line => Number(line.fields.assigned_user_id) === session?.id)
-  const selectable = (line: typeof lines[number]) => line.fields.softphone === 'Yes' && line.fields.status === 'Active' && !!line.fields.number
+  const workspaceWide = !agent && session?.role === 'super_admin'
+  const inventory = useExtensionInventory(workspaceWide ? null : org, !agent)
+  const choices = useQuery({
+    queryKey: ['softphone-lines', org, session?.id], enabled: workspaceWide,
+    queryFn: ({ signal }) => readDirectory<PhoneLine>(base + '/extensions', signal),
+  })
+  const currentId = workspaceWide ? extension?.id : inventory.ownAssignmentId
+  const lines = workspaceWide ? (choices.data ?? []).map(line => ({ ...line, reason: '' })) : inventory.profiles.map(line => ({
+    id: line.id, name: line.name, number: String(line.fields.number ?? line.fields.asset_code),
+    reason: line.fields.softphone !== 'Yes' || line.fields.status !== 'Active' || !line.fields.number ? 'Unavailable'
+      : line.fields.assigned_user_id != null && line.id !== currentId ? 'Assigned' : '',
+  }))
+  lines.sort((a,b) => a.number.localeCompare(b.number, undefined, { numeric: true }))
+  const choicesReady = workspaceWide ? choices.isSuccess : inventory.allowed && !inventory.pending && !inventory.failed
   const [selection, setSelection] = useState<{ extension_id: number; previous_id: number | null } | null>(null)
   const selected = lines.find(line => line.id === selection?.extension_id)
   const paused = agent?.paused ?? assignment.data?.data.paused
@@ -142,9 +154,11 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
   const changingControls = controls.isPending || selection !== null
   const canDial = allows('manual_dial') && ready
   const canReceive = allows('inbound_calls') && ready
+  const [historyDate, setHistoryDate] = useState<DateChoice>(todayChoice)
+  const historyUrl = windowUrl(base + '/calls', historyDate)
   const history = useQuery({
-    queryKey: ['softphone-calls', org, session?.id],
-    queryFn: ({ signal }) => readDirectory<SavedCall>(base + '/calls', signal),
+    queryKey: ['softphone-calls', org, session?.id, historyUrl],
+    queryFn: ({ signal }) => readDirectory<SavedCall>(historyUrl, signal),
     enabled: canReadHistory,
   })
   const [phase, setPhase] = useState<Phase>('idle')
@@ -361,7 +375,15 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
       {!agent && <PageHeader title="Softphone" description={browser.state === 'off' || browser.state === 'failed'
         ? 'Practice the full call flow and keep a history. Calls are simulated unless live calling is switched on for your extension.'
         : 'Your browser is the phone. Calls to numbers on the lab list are real; any other number is a rehearsal.'}>
-        <Button onClick={() => void history.refetch()} disabled={history.isFetching}><RefreshCw />Refresh</Button>
+        <Button onClick={() => {
+          void assignment.refetch()
+          if (workspaceWide) void choices.refetch()
+          else if (inventory.readable) inventory.retry()
+          if (canReadHistory) void history.refetch()
+        }} disabled={assignment.isFetching || history.isFetching || choices.isFetching}>
+          <RefreshCw className={assignment.isFetching || history.isFetching ? 'refresh-spin' : ''}/>
+          {assignment.isFetching || history.isFetching ? 'Refreshing…' : 'Refresh'}
+        </Button>
       </PageHeader>}
       {assignment.isError && <ErrorState message={assignment.error.message} retry={() => void assignment.refetch()} />}
       <div className="phone-layout">
@@ -370,18 +392,15 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
             <div className="phone-line">
               <label htmlFor="softphone-extension">Extension</label>
               <select id="softphone-extension" aria-label="Softphone extension"
-                value={selection?.extension_id ?? assigned?.id ?? ''}
-                disabled={!!agent || !inventory.allowed || inventory.pending || inventory.failed || !assignment.isSuccess || phase !== 'idle' || controls.isPending}
+                value={selection?.extension_id ?? (lines.some(line => line.id === currentId) ? currentId : '') ?? ''}
+                disabled={!!agent || !choicesReady || !assignment.isSuccess || phase !== 'idle' || controls.isPending}
                 onChange={event => {
                   controls.reset()
                   const id = Number(event.target.value)
-                  setSelection(id === assigned?.id ? null : { extension_id: id, previous_id: inventory.ownAssignmentId })
+                  setSelection(id === currentId ? null : { extension_id: id, previous_id: currentId ?? null })
                 }}>
-                {!assigned && <option value="" disabled>{extension ? extension.name + ' · ' + extension.number : assignment.isPending ? 'Loading…' : 'No extension linked'}</option>}
-                {lines.slice().sort((a,b)=>String(a.fields.number ?? '').localeCompare(String(b.fields.number ?? ''), undefined, {numeric:true})).map(line => {
-                  const reason = !selectable(line) ? 'Unavailable' : line.fields.assigned_user_id != null && line.id !== assigned?.id ? 'Assigned' : ''
-                  return <option key={line.id} value={line.id} disabled={!!reason}>{line.name} · {line.fields.number ?? line.fields.asset_code}{reason && ' — ' + reason}</option>
-                })}
+                <option value="" disabled>{extension ? extension.name + ' · ' + extension.number : assignment.isPending ? 'Loading…' : workspaceWide && lines.length ? 'Select extension' : 'No extension linked'}</option>
+                {lines.map(line => <option key={line.id} value={line.id} disabled={!!line.reason}>{line.name} · {line.number}{line.reason && ' — ' + line.reason}</option>)}
                 {inventory.unconfigured.map(line => <option key={line.code} value={'asset-'+line.code} disabled>{line.name} · {line.code} — Unconfigured</option>)}
               </select>
               {!extension && !assignment.isPending && session?.permissions.includes('carriers.read') && <Link to="/admin/phones">Assign one in Extensions</Link>}
@@ -395,10 +414,11 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
             </span>
           </header>
           {inventory.readable && inventory.failed && <ErrorState message="Could not load extension choices." retry={inventory.retry}/>}
+          {workspaceWide && choices.isError && <ErrorState message="Could not load extension choices." retry={() => void choices.refetch()}/>}
           {selection !== null && <section className="phone-switch" aria-label="Confirm extension change">
-            <p>Use {selected?.name ?? 'this extension'}{selected?.fields.number ? ' · ' + selected.fields.number : ''} for your softphone?
-              {selection.previous_id !== null && ' Your previous extension assignment will be released.'}</p>
-            <div><Button variant="primary" disabled={!selected || !selectable(selected) || selected.fields.assigned_user_id != null || controls.isPending}
+            <p>Use {selected?.name ?? 'this extension'}{selected && ' · ' + selected.number} for your softphone?
+              {!workspaceWide && selection.previous_id !== null && ' Your previous extension assignment will be released.'}</p>
+            <div><Button variant="primary" disabled={!selected || !!selected.reason || controls.isPending}
               onClick={() => controls.mutate(selection)}>Use extension</Button>
               <Button disabled={controls.isPending} onClick={() => {setSelection(null); controls.reset()}}>Cancel</Button></div>
           </section>}
@@ -508,7 +528,7 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
           {!canReadHistory ? <div className="panel p-4"><h2>My recent calls</h2><p className="text-muted">Call history is disabled for your group.</p></div> :
             history.isPending ? <Skeleton /> : history.isError ? <ErrorState message={history.error.message} retry={() => void history.refetch()} /> : (
             <DataTable
-              title="My recent calls" date={(r) => r.started_at}
+              title="My recent calls" serverDate={{value: historyDate, change: setHistoryDate}}
               register={agent ? { recordName: 'call', selectRows: false, emptyDescription: 'Saved rehearsal calls will appear here.' } : undefined}
               rows={rows}
               rowId={(r) => r.id}

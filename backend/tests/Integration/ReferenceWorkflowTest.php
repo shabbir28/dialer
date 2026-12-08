@@ -199,6 +199,8 @@ final class ReferenceWorkflowTest extends WorkspaceTestCase
             DB::table('call_legs')->insert(['call_id'=>$id,'leg_ref'=>'fixture','state'=>'ended','answered_at'=>$answered?'2026-12-03T09:02Z':null,'ended_at'=>'2026-12-03T09:05Z']);
         }
         $this->getJson('/api/v1/organizations/'.$org->id.'/overview')->assertOk()
+            ->assertJsonPath('data.metrics.inbound_observations',2)->assertJsonPath('data.metrics.outbound_simulations',0)
+            ->assertJsonPath('data.metrics.published_campaigns',0)
             ->assertJsonPath('data.metrics.calls_today',2)->assertJsonPath('data.metrics.calls_this_month',2)
             ->assertJsonPath('data.metrics.average_talk_seconds',180)->assertJsonCount(2,'data.recent_calls')
             ->assertJsonPath('data.recent_calls.0.direction','inbound')->assertJsonPath('data.recent_calls.0.talk_seconds',null);

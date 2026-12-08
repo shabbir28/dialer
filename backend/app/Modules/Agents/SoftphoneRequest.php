@@ -14,13 +14,15 @@ final class SoftphoneRequest extends ApiRequest
         $organization = (int) $this->route('organization');
 
         return $actor->hasPermission('softphone.read') && $actor->tokenCan('softphone.read')
-            && (! $this->routeIs('softphone.select') ||
+            && (! $this->routeIs('softphone.choices') || $actor->isSuperAdmin())
+            && (! $this->routeIs('softphone.select') || $actor->isSuperAdmin() ||
                 ($actor->hasPermission('carriers.manage', $organization) && $actor->tokenCan('carriers.manage')));
     }
 
     public function rules(): array
     {
         return match ($this->route()->getName()) {
+            'softphone.choices' => self::paginationRules(),
             'softphone.select' => [
                 'extension_id' => ['required', 'integer:strict', 'min:1'],
                 'previous_id' => ['present', 'nullable', 'integer:strict', 'min:1'],

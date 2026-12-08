@@ -32,9 +32,13 @@ final class AsteriskCallProvider implements CallProvider
         if (! preg_match('/^[0-9]{2,8}$/D', $extension) || ! preg_match('/^[0-9]{7,15}$/D', $destination)) {
             throw new RuntimeException('Click-to-call needs a numeric extension and destination.');
         }
+        $endpoint = $parameters['browser_endpoint'] ?? $extension;
+        if ($endpoint !== $extension && !preg_match("/^sa-{$organizationId}-[1-9][0-9]*-{$extension}$/D", $endpoint)) {
+            throw new RuntimeException('Invalid browser endpoint.');
+        }
         $actionId = 'dialer-'.Str::uuid();
         $response = $this->manager->action('Originate', [
-            'Channel' => 'PJSIP/'.$extension,
+            'Channel' => 'PJSIP/'.$endpoint,
             'Context' => $this->context,
             'Exten' => $destination,
             'Priority' => '1',

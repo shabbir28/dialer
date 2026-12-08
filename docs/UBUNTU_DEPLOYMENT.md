@@ -123,6 +123,19 @@ server {
     index index.html;
     add_header X-Content-Type-Options nosniff always;
 
+    # Vite gives these static assets content hashes. HTML must revalidate on refresh.
+    location ^~ /assets/ {
+        try_files $uri =404;
+        gzip on;
+        gzip_vary on;
+        gzip_types application/javascript text/javascript text/css;
+        expires 1y;
+    }
+
+    location = /index.html {
+        expires -1;
+    }
+
     location ^~ /api/v1/ {
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME /srv/custom-dialer/backend/public/index.php;

@@ -1,5 +1,7 @@
 # API implementation status
 
+Super Admin can list workspace lines through `GET /softphone/extensions` and select a persistent personal line with `PUT /softphone/extension`. Other roles retain their assignment rules. The call list accepts an optional UTC date window. The overview returns permission-scoped published campaign, inbound observation and outbound simulation totals. [Softphone](../backend/resources/openapi/modules/softphone.json) · [Overview](../backend/resources/openapi/modules/overview.json)
+
 Under the workspace softphone resource, `PUT /extension` checks the previous assignment and changes the signed-in manager’s line in one transaction. `PUT /presence` sets the member’s availability, and `GET /extension` includes its current state. `POST /dial` accepts an optional expected extension and rejects a changed line or paused membership before dispatch. [OpenAPI](../backend/resources/openapi/modules/softphone.json) · [Local verification](PROJECT_STATUS.md#softphone-extension-selection-and-availability--8-december-2026)
 
 Softphone rehearsal history accepts RFC 3339 timestamps with an explicit zone, stores them at whole-second precision and returns them in UTC. Duration is an integer number of seconds. Uncompleted calls use zero duration and a null transfer destination. [Softphone contract](../backend/resources/openapi/modules/softphone.json) · [Integration tests](../backend/tests/Integration/SoftphoneCallTest.php)
@@ -32,7 +34,7 @@ The local Laravel router registers **288 operations across 191 paths** under `/a
 | [access-roles.json](../backend/resources/openapi/modules/access-roles.json) | Organization role definitions and scoped assignments | 2 | 4 |
 | [resource-settings.json](../backend/resources/openapi/modules/resource-settings.json) | Versioned lead-list, queue and DID preferences | 2 | 4 |
 | [agents.json](../backend/resources/openapi/modules/agents.json) | Agent registry and replay | 4 | 7 |
-| [softphone.json](../backend/resources/openapi/modules/softphone.json) | Resolve the signed-in member's active extension and manage that member's rehearsal history | 2 | 3 |
+| [softphone.json](../backend/resources/openapi/modules/softphone.json) | Workspace line selection, availability, browser registration, dial and private call history | 6 | 8 |
 | [billing-integrations.json](../backend/resources/openapi/modules/billing-integrations.json) | Immutable rates, usage, API clients, signed receipts and CRM mappings | 11 | 17 |
 | [Key operation contracts](../tests/compose-key-operations.mjs) | Organization-scoped resource access, simulated call actions and event configuration | 73 | 108 |
 | [callbacks.json](../backend/resources/openapi/modules/callbacks.json) | Callbacks, dispositions and opt-outs | 4 | 7 |

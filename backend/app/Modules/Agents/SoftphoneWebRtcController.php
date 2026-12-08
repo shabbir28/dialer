@@ -18,10 +18,11 @@ final class SoftphoneWebRtcController
     {
         abort_if($request->user()->isAgent(), 403);
         DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
-        $assigned = $extensions->resolve($organization, (int) $request->user()->getKey());
-        $number = $assigned === null ? '' : (string) $assigned['number'];
+        $line = $extensions->resolve($organization, $request->user());
+        $number = $line?->fields['number'] ?? '';
+        $username = $line ? SoftphoneExtension::browserEndpoint($line, $request->user()) : '';
         $available = config('dialer.call_provider') === 'asterisk' && ! $dialer->state($organization, $request->user())['paused']
-            && $endpoints->supports($number) && $endpoints->ensure($number);
+            && $endpoints->ensure($number, $username);
         $url = (string) config('dialer.softphone.websocket_url');
         if ($url === '') {
             $url = ($request->isSecure() ? 'wss://' : 'ws://').$request->getHttpHost().'/ws';
@@ -30,9 +31,9 @@ final class SoftphoneWebRtcController
         return ApiResponse::success($request, [
             'available' => $available,
             'server' => $available ? $url : null,
-            'extension' => $available ? (string) $assigned['number'] : null,
-            'username' => $available ? (string) $assigned['number'] : null,
-            'password' => $available ? $endpoints->secret($number) : null,
+            'extension' => $available ? $number : null,
+            'username' => $available ? $username : null,
+            'password' => $available ? $endpoints->secret($username) : null,
         ])->header('Cache-Control', 'no-store');
     }
 }

@@ -69,20 +69,42 @@ final class SoftphoneDialTest extends TestCase
         $off = $this->desk($this->org, '1004', ['softphone' => 'No']);
         $foreign = $this->desk(Organization::create(['name' => (string) Str::uuid()]), '1002');
         $switch = fn ($id, $previous) => $this->putJson($url, ['extension_id' => $id, 'previous_id' => $previous]);
-        $switch($occupied->id, $first->id)->assertUnprocessable();
-        $switch($off->id, $first->id)->assertConflict();
+        $inactive = $this->desk($this->org, '1005', ['status' => 'Inactive']);
+        $this->getJson($url.'s')->assertOk()->assertJsonCount(4, 'data')->assertJsonMissing(['id' => $foreign->id])
+            ->assertJsonMissing(['id' => $inactive->id]);
+        $switch($inactive->id, $first->id)->assertNotFound();
+        $switch($occupied->id, $first->id)->assertOk();
+        $this->getJson($url)->assertOk()->assertJsonPath('data.extension.id', $occupied->id);
+        self::assertSame($other->id, $occupied->refresh()->fields['assigned_user_id']);
+        $file = tempnam(sys_get_temp_dir(), 'sa-line');
+        try {
+            config(['dialer.softphone.secret' => 'synthetic-test-key', 'dialer.softphone.endpoints_file' => $file, 'dialer.call_provider' => 'asterisk']);
+            $this->getJson(dirname($url).'/webrtc')->assertOk()->assertJsonPath('data.extension', '1003')
+                ->assertJsonPath('data.username', 'sa-'.$this->org->id.'-'.$this->user->id.'-1003');
+            self::assertStringNotContainsString('[1003]', file_get_contents($file));
+        } finally {
+            config(['dialer.call_provider' => 'mock']);
+            unlink($file);
+        }
+        $switch($off->id, $occupied->id)->assertOk();
         $switch($foreign->id, $first->id)->assertNotFound();
         $switch($second->id, null)->assertConflict();
         self::assertSame($this->user->id, $first->refresh()->fields['assigned_user_id']);
-        $switch($second->id, $first->id)->assertOk()->assertJsonPath('data.id', $second->id);
-        $switch($second->id, $first->id)->assertOk();
-        self::assertSame(2, $second->refresh()->version);
+        $switch($second->id, $off->id)->assertOk()->assertJsonPath('data.id', $second->id);
+        $switch($second->id, $off->id)->assertOk();
+        self::assertSame(1, $second->refresh()->version);
         $this->getJson($url)->assertOk()->assertJsonPath('data.extension.number', '1002');
-        self::assertArrayNotHasKey('assigned_user_id', $first->refresh()->fields);
+        self::assertSame($this->user->id, $first->refresh()->fields['assigned_user_id']);
+        self::assertArrayNotHasKey('assigned_user_id', $second->fields);
         $this->postJson(dirname($url).'/dial', ['destination' => '+15550100000', 'expected_extension' => '1001'])->assertConflict();
         $this->dial('+15550100000')->assertOk()->assertJsonPath('data.extension', '1002')->assertJsonPath('data.dispatched', false);
         $this->org->members()->updateExistingPivot($this->user->id, ['role' => 'viewer']);
-        $switch($first->id, $second->id)->assertForbidden();
+        $switch($first->id, $second->id)->assertOk();
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($other->refresh(), 'web')->withSession(['identity.version' => $other->session_version, 'identity.expires_at' => now()->addHour()->timestamp]);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.extension.id', $occupied->id);
+        $this->getJson($url.'s')->assertForbidden();
+        $switch($off->id, $occupied->id)->assertForbidden();
     }
 
     public function test_pausing_persists_and_prevents_new_calls_until_resumed(): void

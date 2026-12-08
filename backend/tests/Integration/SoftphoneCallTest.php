@@ -21,6 +21,9 @@ final class SoftphoneCallTest extends WorkspaceTestCase
 
         $this->postJson($url, $call)->assertCreated()->assertJsonPath('data.started_at', '2026-12-05T09:30:00Z');
         $this->getJson($url)->assertOk()->assertJsonPath('data.0.started_at', '2026-12-05T09:30:00Z');
+        $this->getJson($url.'?from=2026-12-05T00:00:00Z&to=2026-12-06T00:00:00Z')->assertOk()->assertJsonPath('meta.total', 1);
+        $this->getJson($url.'?from=2026-12-04T00:00:00Z&to=2026-12-05T09:30:00Z')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->getJson($url.'?from=2026-12-05T00:00:00Z')->assertUnprocessable();
         $this->postJson($url, [...$call, 'duration_seconds' => '42'])->assertUnprocessable();
         $this->postJson($url, [...$call, 'started_at' => '2026-02-30T09:30:00Z'])->assertUnprocessable();
     }

@@ -23,6 +23,7 @@ const ua = 'DialerBrowserTest/' + run
 const conferenceOnly = process.argv.includes('--conference')
 const reports = process.argv.includes('--reports')
 const platformAccess = process.argv.includes('--platform-access')
+const refreshProbe = process.argv.includes('--refresh')
 const agentPortal = process.argv.includes('--agent-portal')
 const monitoring = process.argv.includes('--monitoring'),
   domains = conferenceOnly || process.argv.includes('--domains'),
@@ -33,7 +34,7 @@ function seed(stage) {
   const res = spawnSync(php, [fixture, stage], {
     cwd: backend,
     env,
-    input: JSON.stringify({ run, password, scoped: monitoring || domains || routes || dashboard || reports || platformAccess || agentPortal, domains: domains || platformAccess || agentPortal, dashboard, agentPortal }),
+    input: JSON.stringify({ run, password, scoped: monitoring || domains || routes || dashboard || reports || platformAccess || agentPortal || refreshProbe, domains: domains || platformAccess || agentPortal, dashboard, agentPortal }),
     encoding: 'utf8',
     windowsHide: true,
   })
@@ -221,6 +222,53 @@ try {
   await page.getByLabel('Password', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await page.getByRole('heading', { name: 'Users', level:1, exact:true }).waitFor()
+  if (refreshProbe) {
+    let releaseEntry, releaseSession
+    const entryGate = new Promise(resolve => { releaseEntry = resolve })
+    const sessionGate = new Promise(resolve => { releaseSession = resolve })
+    await page.route('**/assets/index-*.js', async route => { await entryGate; await route.continue() })
+    await page.route('**/api/v1/auth/me', async route => { await sessionGate; await route.continue() })
+    const reload = page.reload({waitUntil:'domcontentloaded'})
+    const loader = page.getByRole('status').filter({hasText:'Loading workspace…'})
+    try {
+      await page.waitForRequest('**/assets/index-*.js')
+      await loader.waitFor()
+      const bootstrap = page.waitForRequest('**/api/v1/auth/me')
+      releaseEntry()
+      await bootstrap
+      await loader.waitFor()
+    } finally { releaseEntry(); releaseSession() }
+    await reload
+    await page.getByRole('heading', {name:'Users', exact:true}).waitFor()
+    await loader.waitFor({state:'detached'})
+    await page.unroute('**/assets/index-*.js')
+    await page.unroute('**/api/v1/auth/me')
+    for (const [path, ready] of [['dashboard','With a published version'], ['softphone','My recent calls']]) {
+      await page.goto(origin + '/admin/' + path)
+      const content = page.getByText(ready, {exact:true}).first()
+      await content.waitFor()
+      for (let i=0; i<3; i++) {
+        await page.reload({waitUntil:'domcontentloaded'})
+        await content.waitFor()
+        const readyMs = await page.evaluate(() => Math.round(performance.now()))
+        await page.waitForLoadState('networkidle')
+        const requests = await page.evaluate(() => performance.getEntriesByType('resource')
+          .filter(r => new URL(r.name).pathname.startsWith('/api/'))
+          .map(r => [new URL(r.name).pathname.replace(/\/organizations\/\d+/,'/organizations/:id'), Math.round(r.duration)]))
+        console.log(JSON.stringify({path, readyMs, requests}))
+        if (path === 'dashboard') {
+          assert.ok(!requests.some(([url]) => /\/(campaigns|inbound\/history|dialing\/simulations)$/.test(url)))
+          assert.ok(!await page.evaluate(() => performance.getEntriesByType('resource').some(r => /\/Softphone-[^/]+\.js/.test(r.name))))
+        } else {
+          assert.ok(await page.evaluate(() => performance.getEntriesByType('resource').some(r => {
+            const url = new URL(r.name)
+            return url.pathname.endsWith('/softphone/calls') && url.searchParams.has('from') && url.searchParams.has('to')
+          })))
+        }
+      }
+    }
+    await page.goto(origin + '/admin/identity/users')
+  }
   await page.getByRole('button', { name: 'Add user', exact:true }).click()
   const dialog = page.getByRole('dialog')
   const sections = dialog.getByRole('group', { name: 'User sections' })
@@ -284,7 +332,7 @@ try {
       if (number === '1001') await field.fill(number)
       else assert.equal(await field.inputValue(), number)
       await extensionEditor.getByLabel(/^Name/).fill('Desk ' + number)
-      await extensionEditor.getByRole('switch',{name:'Enable Softphone rehearsal'}).check()
+      await extensionEditor.getByRole('switch',{name:'Enable Softphone rehearsal'}).setChecked(number === '1001')
       await extensionEditor.getByRole('button',{name:'Create extension'}).click()
       await page.getByRole('row').filter({hasText:'Desk ' + number}).waitFor()
     }

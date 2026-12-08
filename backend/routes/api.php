@@ -25,6 +25,8 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         });
     Route::get('organizations/{organization}/softphone/extension', \App\Modules\Agents\SoftphoneController::class)
         ->whereNumber('organization')->name('softphone.extension');
+    Route::get('organizations/{organization}/softphone/extensions', [\App\Modules\Agents\SoftphoneController::class, 'choices'])
+        ->whereNumber('organization')->name('softphone.choices');
     Route::put('organizations/{organization}/softphone/extension', [\App\Modules\Agents\SoftphoneController::class, 'select'])
         ->whereNumber('organization')->name('softphone.select');
     Route::put('organizations/{organization}/softphone/presence', [\App\Modules\Agents\SoftphoneController::class, 'presence'])

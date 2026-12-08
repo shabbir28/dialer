@@ -29,9 +29,9 @@ final class WebRtcEndpoints
     }
 
     /** Makes sure the extension exists on the call server. Returns false when it could not be written. */
-    public function ensure(string $number): bool
+    public function ensure(string $number, string $username): bool
     {
-        if (! $this->supports($number)) {
+        if (! $this->supports($number) || ($username !== $number && !preg_match('/^sa-[1-9][0-9]*-[1-9][0-9]*-'.preg_quote($number, '/').'$/D', $username))) {
             return false;
         }
         if ($this->file === '') {
@@ -47,9 +47,9 @@ final class WebRtcEndpoints
                 return false;
             }
             $content = str_replace("\r", '', (string) stream_get_contents($handle));
-            if (! str_contains($content, "\n[".$number."]\ntype=endpoint") && ! str_starts_with($content, '['.$number."]\ntype=endpoint")) {
+            if (! str_contains("\n".$content, "\n[".$username."]\ntype=endpoint")) {
                 fseek($handle, 0, SEEK_END);
-                fwrite($handle, str_replace("\r", '', $this->block($number)));
+                fwrite($handle, str_replace("\r", '', $this->block($number, $username)));
                 fflush($handle);
             }
             flock($handle, LOCK_UN);
@@ -60,13 +60,13 @@ final class WebRtcEndpoints
         }
     }
 
-    private function block(string $number): string
+    private function block(string $number, string $username): string
     {
-        $secret = $this->secret($number);
+        $secret = $this->secret($username);
 
         return <<<CONF
 
-[{$number}]
+[{$username}]
 type=endpoint
 transport=transport-ws
 context=internal
@@ -78,17 +78,17 @@ rtp_symmetric=yes
 force_rport=yes
 rewrite_contact=yes
 dtmf_mode=rfc4733
-auth={$number}
-aors={$number}
+auth={$username}
+aors={$username}
 callerid=Softphone {$number} <{$number}>
 
-[{$number}]
+[{$username}]
 type=auth
 auth_type=userpass
-username={$number}
+username={$username}
 password={$secret}
 
-[{$number}]
+[{$username}]
 type=aor
 max_contacts=1
 remove_existing=yes
