@@ -1,0 +1,58 @@
+.signin-canvas {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 24px 16px;
+  background: var(--canvas);
+}
+
+.signin-panel {
+  width: min(100%, 408px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.signin-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  padding: 14px 24px;
+}
+
+.signin-bar .product-brand { font-size: 15px; }
+.signin-bar .product-brand > span { height: 30px; width: 30px; }
+.signin-bar .product-brand svg { height: 16px; width: 16px; }
+
+.signin-body { padding: 24px; }
+.signin-heading { margin-bottom: 22px; }
+.signin-heading h1 { font: 650 26px/1.2 var(--font-sans); letter-spacing: -.035em; }
+.signin-heading p { margin-top: 6px; color: var(--muted); font-size: 13px; }
+
+.signin-form { display: grid; gap: 14px; }
+.signin-form .field { gap: 6px; }
+.signin-form .field label { color: var(--ink); font-size: 13px; font-weight: 550; }
+.signin-form .field input { width: 100%; min-height: 44px; font-size: 16px; }
+.signin-form .field input:focus { border-color: var(--focus); }
+
+.signin-password { position: relative; }
+.signin-password input { padding-inline-end: 44px; }
+.signin-password button {
+  position: absolute;
+  inset-block: 4px;
+  inset-inline-end: 4px;
+  display: grid;
+  width: 36px;
+  place-items: center;
+  border-radius: 5px;
+  color: var(--muted);
+}
+.signin-password button:hover { color: var(--ink); background: var(--subtle); }
+
+.signin-form .btn-primary { justify-content: center; min-height: 44px; margin-top: 4px; }
+
+@media (max-width: 480px) {
+  .signin-bar, .signin-body { padding-inline: 20px; }
+}

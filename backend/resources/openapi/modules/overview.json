@@ -143,6 +143,27 @@
                                 "null"
                               ],
                               "minimum": 0
+                            },
+                            "published_campaigns": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 0
+                            },
+                            "inbound_observations": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 0
+                            },
+                            "outbound_simulations": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 0
                             }
                           },
                           "required": [
@@ -156,7 +177,10 @@
                             "dial_patterns",
                             "calls_today",
                             "calls_this_month",
-                            "average_talk_seconds"
+                            "average_talk_seconds",
+                            "published_campaigns",
+                            "inbound_observations",
+                            "outbound_simulations"
                           ],
                           "additionalProperties": false
                         },

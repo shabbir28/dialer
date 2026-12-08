@@ -60,7 +60,7 @@ function IntegrationPanel({org}:{org:number}) {
     {write&&(tab==='subscriptions'||tab==='mappings')&&<Button variant="primary" onClick={()=>setAction({mode:tab==='subscriptions'?'subscription':'mapping'})}>{tab==='subscriptions'?'Add subscription':'Create mapping'}</Button>}
     </PageHeader><Tabs label="Integration view" tabs={tabs} value={tab} onChange={setTab}/>
     {tab==='clients'? <section className="panel p-4"><h2>API keys</h2><p className="my-2 text-muted">Manage application keys and their allowed operations.</p>
-      <Link className="btn btn-primary" to={session?.role==='admin'?'/admin/api-keys':'/tools/api-keys'}>Manage API keys</Link></section>
+      <Link className="btn btn-primary" to={session?.permissions.includes('identity.users.read')?'/admin/api-keys':'/tools/api-keys'}>Manage API keys</Link></section>
     :selected.isLoading?<Skeleton label="Loading integrations"/>:selected.isError?<ErrorState message={selected.error.message} retry={()=>void selected.refetch()}/>:<>
     {tab==='subscriptions'&&<DataTable title="Local synthetic subscriptions" date={r=>r.created_at} rows={subs.data??[]} rowId={r=>r.id} columns={[
       {id:'name',label:'Subscription',value:r=>r.name},{id:'created',label:'Created',value:r=>new Date(r.created_at).toLocaleString()},{id:'event',label:'Event',value:()=>'call.completed'}]}

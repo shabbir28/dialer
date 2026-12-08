@@ -1,0 +1,200 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration;
+
+use App\Modules\Agents\ExtensionRouting;
+use App\Modules\CallControl\LiveCallTracker;
+use App\Modules\Identity\User;
+use App\Modules\Organizations\Organization;
+use App\Modules\Provider\CallProvider;
+use App\Modules\Workspace\ConfigurationRecord;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+final class SoftphoneLiveTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    private Organization $org;
+    private User $user;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->org = Organization::create(['name' => (string) Str::uuid()]);
+        $this->user = User::create(['name' => 'Synthetic', 'email' => Str::uuid().'@example.test', 'password' => Str::random(40), 'platform_role' => 'admin'])->refresh();
+        $this->org->members()->attach($this->user, ['role' => 'owner']);
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($this->user, 'web')->withSession(['identity.version' => $this->user->session_version, 'identity.expires_at' => now()->addHour()->timestamp]);
+        $this->extension('1001', 'Mine', $this->user->id, '+1 (442) 529-3660');
+        $this->extension('1002', 'Second agent');
+        $this->extension('1003', 'Third agent');
+    }
+
+    private function url(string $path): string
+    {
+        return '/api/v1/organizations/'.$this->org->id.'/softphone/'.$path;
+    }
+
+    private function extension(string $number, string $name, ?int $user = null, string $callerId = ''): void
+    {
+        DB::table('carrier_assets')->insert(['organization_id' => $this->org->id, 'code' => 'EP'.$number, 'kind' => 'endpoint', 'name' => $name]);
+        ConfigurationRecord::forceCreate(['organization_id' => $this->org->id, 'kind' => 'extension-profiles', 'name' => $name, 'version' => 1,
+            'fields' => array_filter(['assigned_user_id' => $user, 'softphone' => 'Yes', 'status' => 'Active', 'number' => $number, 'asset_code' => 'EP'.$number, 'caller_id' => $callerId])]);
+    }
+
+    /** @param array<string, string> $event */
+    private function event(array $event): void
+    {
+        $this->app->make(LiveCallTracker::class)->handle($event + ['Linkedid' => 'L1']);
+    }
+
+    public function test_the_timer_state_follows_the_call_server_and_starts_only_when_the_customer_answers(): void
+    {
+        $this->getJson($this->url('live'))->assertOk()->assertJsonPath('data.state', 'none');
+
+        $this->event(['Event' => 'DialBegin', 'Channel' => 'PJSIP/1001-0000000a', 'DestChannel' => 'PJSIP/connectivo-0000000b']);
+        $this->getJson($this->url('live'))->assertOk()->assertJsonPath('data.state', 'ringing')->assertJsonPath('data.connected_seconds', null);
+
+        $this->event(['Event' => 'DialEnd', 'Channel' => 'PJSIP/1001-0000000a', 'DestChannel' => 'PJSIP/connectivo-0000000b', 'DialStatus' => 'ANSWER']);
+        $this->getJson($this->url('live'))->assertOk()->assertJsonPath('data.state', 'connected')->assertJsonPath('data.direction', 'outbound');
+
+        $this->event(['Event' => 'Hangup', 'Channel' => 'PJSIP/connectivo-0000000b']);
+        $this->event(['Event' => 'Hangup', 'Channel' => 'PJSIP/1001-0000000a']);
+        $this->getJson($this->url('live'))->assertOk()->assertJsonPath('data.state', 'ended');
+        // A call that began before this dial request is not this call.
+        $this->getJson($this->url('live').'?since='.urlencode(now()->addMinute()->toIso8601String()))->assertOk()->assertJsonPath('data.state', 'none');
+        $this->getJson($this->url('live').'?since=not-a-date')->assertUnprocessable();
+    }
+
+    public function test_an_unanswered_call_never_looks_connected(): void
+    {
+        $this->event(['Event' => 'DialBegin', 'Channel' => 'PJSIP/1001-0000000a', 'DestChannel' => 'PJSIP/connectivo-0000000b']);
+        $this->event(['Event' => 'DialEnd', 'Channel' => 'PJSIP/1001-0000000a', 'DestChannel' => 'PJSIP/connectivo-0000000b', 'DialStatus' => 'BUSY']);
+        $this->getJson($this->url('live'))->assertOk()->assertJsonPath('data.state', 'ringing');
+        $this->event(['Event' => 'Hangup', 'Channel' => 'PJSIP/1001-0000000a']);
+        $this->getJson($this->url('live'))->assertJsonPath('data.state', 'ended');
+    }
+
+    public function test_calls_of_other_extensions_and_unknown_channels_are_not_mine_and_not_recorded(): void
+    {
+        $this->event(['Event' => 'DialBegin', 'Channel' => 'PJSIP/1002-0000000c', 'DestChannel' => 'PJSIP/connectivo-0000000d', 'Linkedid' => 'L2']);
+        $this->event(['Event' => 'DialBegin', 'Channel' => 'PJSIP/9999-0000000e', 'DestChannel' => 'PJSIP/connectivo-0000000f', 'Linkedid' => 'L3']);
+        $this->event(['Event' => 'DialBegin', 'Channel' => 'Local/1@x-0001;1', 'DestChannel' => 'PJSIP/connectivo-00000010', 'Linkedid' => 'L4']);
+        $this->getJson($this->url('live'))->assertOk()->assertJsonPath('data.state', 'none');
+        self::assertSame(1, DB::table('call_records')->where('organization_id', $this->org->id)->count());
+        self::assertSame(0, DB::table('call_records')->whereIn('correlation_id', ['L3', 'L4'])->count());
+    }
+
+    public function test_live_calls_report_shows_a_real_call_only_while_it_is_connected_or_dialing(): void
+    {
+        $this->event(['Event' => 'DialBegin', 'Channel' => 'PJSIP/connectivo-00000020', 'DestChannel' => 'PJSIP/1001-00000021', 'Linkedid' => 'L5']);
+        $report = fn () => $this->getJson('/api/v1/organizations/'.$this->org->id.'/monitoring/report?source=workspace')->assertOk();
+        $report()->assertJsonPath('data.calls.0.direction', 'inbound')->assertJsonPath('data.calls.0.state', 'Dialing');
+        $this->event(['Event' => 'DialEnd', 'Channel' => 'PJSIP/connectivo-00000020', 'DestChannel' => 'PJSIP/1001-00000021', 'DialStatus' => 'ANSWER']);
+        $report()->assertJsonPath('data.calls.0.state', 'Connected');
+        $this->event(['Event' => 'Hangup', 'Channel' => 'PJSIP/connectivo-00000020']);
+        $this->event(['Event' => 'Hangup', 'Channel' => 'PJSIP/1001-00000021']);
+        $report()->assertJsonCount(0, 'data.calls');
+    }
+
+    public function test_transfer_targets_list_every_other_extension_of_the_workspace(): void
+    {
+        $this->getJson($this->url('transfer-targets'))->assertOk()->assertJsonCount(2, 'data.extensions')
+            ->assertJsonPath('data.extensions.0.number', '1002')->assertJsonPath('data.extensions.1.number', '1003');
+    }
+
+    public function test_transfer_moves_only_the_customer_leg_to_a_known_extension(): void
+    {
+        $this->getJson($this->url('transfer-targets'))->assertOk();
+        $this->postJson($this->url('transfer'), ['extension' => '9999'])->assertUnprocessable();
+        $this->postJson($this->url('transfer'), ['extension' => '1001'])->assertUnprocessable();
+        $this->postJson($this->url('transfer'), ['extension' => 'abc'])->assertUnprocessable();
+        $this->postJson($this->url('transfer'), ['extension' => '1002', 'extra' => 1])->assertUnprocessable();
+
+        $moved = new \ArrayObject();
+        $this->app->bind(CallProvider::class, fn () => new class($moved) implements CallProvider {
+            public function __construct(private \ArrayObject $moved) {}
+
+            public function supports(string $operation): bool
+            {
+                return $operation === 'transfer';
+            }
+
+            public function perform(int $organizationId, string $operation, array $parameters): array
+            {
+                $this->moved->append($parameters);
+
+                return ['mode' => 'live', 'dispatched' => true, 'provider_ref' => 'transfer-test'];
+            }
+        });
+        // Not connected yet: nothing is moved, the answer is only a simulation.
+        $this->postJson($this->url('transfer'), ['extension' => '1002'])->assertOk()->assertJsonPath('data.dispatched', false);
+        self::assertSame([], $moved->getArrayCopy());
+
+        $this->event(['Event' => 'DialBegin', 'Channel' => 'PJSIP/1001-0000000a', 'DestChannel' => 'PJSIP/connectivo-0000000b']);
+        $this->event(['Event' => 'DialEnd', 'Channel' => 'PJSIP/1001-0000000a', 'DestChannel' => 'PJSIP/connectivo-0000000b', 'DialStatus' => 'ANSWER']);
+        $this->postJson($this->url('transfer'), ['extension' => '1002'])->assertOk()->assertJsonPath('data.dispatched', true)->assertJsonPath('data.mode', 'live');
+        self::assertSame([['extension' => '1002', 'channel' => 'PJSIP/connectivo-0000000b']], $moved->getArrayCopy());
+        self::assertSame(2, DB::table('call_control_actions')->where('organization_id', $this->org->id)->where('operation', 'transfer')->count());
+    }
+
+    public function test_a_failing_transfer_returns_a_clean_conflict(): void
+    {
+        $this->event(['Event' => 'DialBegin', 'Channel' => 'PJSIP/1001-0000000a', 'DestChannel' => 'PJSIP/connectivo-0000000b']);
+        $this->event(['Event' => 'DialEnd', 'Channel' => 'PJSIP/1001-0000000a', 'DestChannel' => 'PJSIP/connectivo-0000000b', 'DialStatus' => 'ANSWER']);
+        $this->app->bind(CallProvider::class, fn () => new class implements CallProvider {
+            public function supports(string $operation): bool
+            {
+                return true;
+            }
+
+            public function perform(int $organizationId, string $operation, array $parameters): array
+            {
+                throw new \RuntimeException('secret detail');
+            }
+        });
+        $this->postJson($this->url('transfer'), ['extension' => '1002'])->assertStatus(409)->assertDontSee('secret detail');
+    }
+
+    public function test_adding_an_extension_with_a_did_connects_it_to_the_trunk(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'did');
+        $endpoints = tempnam(sys_get_temp_dir(), 'ep');
+        config(['dialer.softphone.secret' => 'synthetic-webrtc-secret', 'dialer.softphone.endpoints_file' => $endpoints, 'dialer.softphone.did_routes_file' => $file]);
+        $this->extension('1004', 'Added later', null, '(209) 259-2594');
+        // Saving the profile ran the sync through the model event.
+        $routes = (string) file_get_contents($file);
+        self::assertStringContainsString("exten => 2092592594,1,NoOp", $routes);
+        self::assertStringContainsString('Dial(PJSIP/1004,40)', $routes);
+        self::assertStringContainsString('exten => 4425293660,1,', $routes, 'an existing extension keeps its number');
+        self::assertStringContainsString('Dial(PJSIP/1001,40)', $routes);
+        self::assertStringContainsString('exten => +12092592594,1,Goto(2092592594,1)', $routes);
+        self::assertStringContainsString('[1004]', (string) file_get_contents($endpoints), 'the browser phone endpoint exists as well');
+        self::assertStringNotContainsString('Dial(PJSIP/1002', $routes, 'an extension without a DID gets no inbound route');
+
+        // Calling it again changes nothing.
+        $before = $routes;
+        $this->app->make(ExtensionRouting::class)->sync();
+        self::assertSame($before, (string) file_get_contents($file));
+        unlink($file);
+        unlink($endpoints);
+    }
+
+    public function test_a_reserved_extension_still_gets_a_personal_browser_line(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'ep');
+        $endpoints = new \App\Modules\Agents\WebRtcEndpoints('synthetic-webrtc-secret', $file, ['1002']);
+        self::assertFalse($endpoints->supports('1002'), 'the desk phone endpoint stays reserved');
+        self::assertFalse($endpoints->ensure('1002', '1002'));
+        self::assertTrue($endpoints->supports('1002', 'sa-1-2-1002'));
+        self::assertTrue($endpoints->ensure('1002', 'sa-1-2-1002'));
+        self::assertFalse($endpoints->ensure('1002', 'sa-1-2-1003'), 'the endpoint name must belong to the extension');
+        self::assertStringContainsString('[sa-1-2-1002]', (string) file_get_contents($file));
+        unlink($file);
+    }
+}

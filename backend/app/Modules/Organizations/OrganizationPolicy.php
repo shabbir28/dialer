@@ -19,6 +19,11 @@ final class OrganizationPolicy
         return $this->allows($actor, $organization, ["owner", "manager", "viewer"], "organizations.read");
     }
 
+    public function useSoftphone(User $actor, Organization $organization): bool
+    {
+        return $this->allows($actor, $organization, ['owner', 'manager', 'viewer'], 'softphone.read');
+    }
+
     public function manage(User $actor, Organization $organization): bool
     {
         return $this->allows($actor, $organization, ["owner", "manager"], "organizations.manage");

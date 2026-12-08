@@ -1,6 +1,12 @@
 # M05 — Agent management
 
+Settings → Softphone supports changing the signed-in manager’s own extension and persisting workspace-specific availability. Chrome and PostgreSQL exercise assignment conflicts, pause and resume. [Local verification](../docs/PROJECT_STATUS.md#softphone-extension-selection-and-availability--8-december-2026)
+
 The member-scoped softphone endpoint resolves an active, permitted extension for local rehearsal. PostgreSQL tests exercise organization isolation and disabling assignment access. Native SIP registration remains open. [Administrative workflow evidence](../docs/MORPHEUS_MODULES.md)
+
+The local rehearsal history preserves the instant supplied with a timestamp offset and returns it in UTC. Tests verify conversion, whole-second precision and rejection of invalid dates and string durations. [Integration tests](../backend/tests/Integration/SoftphoneCallTest.php)
+
+Agent accounts enter a dedicated workspace with their extension, pause and resume, supported phone controls and personal rehearsal history. The current group is checked before simulated phone actions and history writes. Native calling, lead editing and campaign assignment remain separate workflows. [Agent portal verification](../docs/PROJECT_STATUS.md#agent-portal-and-user-groups--8-december-2026)
 
 **Goal:** Represent authorized agent identities and observed session state.
 **Module dependencies:** 03,04
@@ -73,5 +79,7 @@ The Remote Agents register saves campaign and safety preferences. The configurat
 - [ ] PR and test evidence linked.
 
 ## Settings verification · 4 December 2026
+
+**8 December follow-up.** Isolated PostgreSQL and Chrome verified workspace-wide Super Admin line selection, persistence after refresh, preserved extension ownership and restricted Agent access. Personal call history now loads the selected date window. [Verification results](../docs/PROJECT_STATUS.md#super-admin-lines-and-refresh-performance--8-december-2026)
 
 Pause code preferences and grouped soundboards are saved per organization. The softphone resolves the current member's enabled extension and runs a synthetic keypad exercise. Agent timekeeping and native SIP remain open. See [verification commands and evidence](../docs/PROJECT_STATUS.md#settings-workflows--4-december-2026).

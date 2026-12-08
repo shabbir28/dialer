@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { randomUUID } from 'node:crypto'
-import { csrfHeader, apiRequest, ApiError } from '../src/workspace-api.ts'
+import { allowsWorkspaceOrigin, csrfHeader, apiRequest, ApiError } from '../src/workspace-api.ts'
 import { fixtureDates, summarizeCalls } from '../src/operations-fixture.ts'
 import { dayBounds, inBounds, optionLabel, presetDays, windowUrl } from '../src/date-range.ts'
 import { pageNumbers, pageRows, projectRows } from '../src/table-data.ts'
@@ -33,6 +33,10 @@ test('date presets count back whole calendar days', () => {
   assert.deepEqual(presetDays('1m', '2026-03-31'), { from: '2026-03-01', to: '2026-03-31' })
   assert.equal(optionLabel('7d', '2026-12-05'), 'Last 7 days · Nov 29 – Dec 5')
   assert.equal(optionLabel('today', '2026-12-05'), 'Today · Dec 5')
+})
+test('disposition report weeks run Monday to Sunday across year boundaries', () => {
+  assert.deepEqual(presetDays('this-week','2027-01-03'),{from:'2026-12-28',to:'2027-01-03'})
+  assert.deepEqual(presetDays('last-week','2027-01-04'),{from:'2026-12-28',to:'2027-01-03'})
 })
 test('date windows include the whole local day and keep other query parameters', () => {
   const now = new Date(2026, 11, 5, 15, 0)
@@ -74,6 +78,22 @@ test('CSRF token is read by exact cookie name and invalid encoding is refused', 
   assert.equal(csrfHeader('prefix-XSRF-TOKEN=something'), null)
   assert.equal(csrfHeader('XSRF-TOKEN=%ZZ'), null)
 })
+test('the public demo only allows the configured HTTPS origin', () => {
+  const demo = 'https://dialer.example.test'
+  assert.equal(allowsWorkspaceOrigin(new URL('http://127.0.0.1:5173')), true)
+  assert.equal(allowsWorkspaceOrigin(new URL(demo)), false)
+  assert.equal(allowsWorkspaceOrigin(new URL(demo), demo), true)
+  assert.equal(allowsWorkspaceOrigin(new URL('http://dialer.example.test'), demo), false)
+  assert.equal(allowsWorkspaceOrigin(new URL('https://dialer.example.test:8443'), demo), false)
+  assert.equal(allowsWorkspaceOrigin(new URL('https://dialer.example.test.other.test'), demo), false)
+  const ipDemo = 'https://203.0.113.7:18081'
+  assert.equal(allowsWorkspaceOrigin(new URL(ipDemo), ipDemo), true)
+  assert.equal(allowsWorkspaceOrigin(new URL('https://203.0.113.7'), ipDemo), false)
+  const transition = `${ipDemo},${demo}:18081`
+  assert.equal(allowsWorkspaceOrigin(new URL(ipDemo), transition), true)
+  assert.equal(allowsWorkspaceOrigin(new URL(`${demo}:18081`), transition), true)
+  assert.equal(allowsWorkspaceOrigin(new URL(demo), transition), false)
+})
 test('authenticated API client restricts destinations, correlates responses and supplies decoded CSRF only for mutations', async (t) => {
   const previous = ['location', 'document'].map((key) => [
     key,
@@ -111,4 +131,28 @@ test('authenticated API client restricts destinations, correlates responses and 
   await apiRequest('/api/v1/auth/me')
   await apiRequest('/api/v1/auth/logout', { method: 'POST', body: '{}' })
   assert.equal(req.mock.callCount(), 2)
+})
+
+test('workspace API handles invalid JSON responses and preserves HTTP error status', async (t) => {
+  const previousLocation = Object.getOwnPropertyDescriptor(globalThis, 'location')
+  Object.defineProperty(globalThis, 'location', { value: { hostname: '127.0.0.1' }, configurable: true })
+  t.after(() => {
+    if (previousLocation) Object.defineProperty(globalThis, 'location', previousLocation)
+    else delete globalThis.location
+  })
+  const responses = [
+    [200, '{broken response'],
+    [200, '"plain text"'],
+    [503, '{broken response'],
+  ]
+  const id = randomUUID()
+  const fetch = t.mock.method(globalThis, 'fetch', async () => {
+    const [status, body] = responses.shift()
+    return new Response(body, { status, headers: { 'Content-Type': 'application/json', 'X-Request-ID': id } })
+  })
+  for (const status of [0, 0, 503]) {
+    await assert.rejects(apiRequest('/api/v1/auth/me'), error =>
+      error instanceof ApiError && error.status === status && error.requestId === id && !error.message.includes('broken response'))
+  }
+  assert.equal(fetch.mock.callCount(), 3)
 })

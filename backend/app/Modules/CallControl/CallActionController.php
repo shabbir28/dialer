@@ -55,7 +55,7 @@ final class CallActionController
                     'organization_id' => $organization,
                     'call_id' => $target?->id,
                     'operation' => $operation,
-                    'mode' => 'simulation',
+                    'mode' => $outcome['mode'],
                     'parameters' => json_encode($input + ($definition['target'] === 'conference' ? ['conference_id' => $record] : []), JSON_THROW_ON_ERROR),
                     'key_id' => $request->user()->currentAccessToken()?->getKey(),
                     'created_at' => now(),

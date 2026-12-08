@@ -8,11 +8,32 @@ return [
     // and only to the numbers listed in DIALER_LAB_DESTINATIONS.
     'call_provider' => env('DIALER_CALL_PROVIDER', 'mock'),
     'lab_destinations' => array_values(array_filter(array_map('trim', explode(',', (string) env('DIALER_LAB_DESTINATIONS', ''))))),
+    // Where the call server writes call recordings. Empty means calls are not recorded and no recording is listed.
+    'recordings' => [
+        'directory' => env('ASTERISK_RECORDINGS_DIR', ''),
+        'retention_days' => (int) env('DIALER_RECORDING_RETENTION_DAYS', 30),
+    ],
+    // Programmable voice: the loopback address the call server hands routed calls to (empty turns it off).
+    'voice' => [
+        'agi' => env('DIALER_VOICE_AGI', '127.0.0.1:4574'),
+        // The sound folder language installed on the call server (for example en_US_f_Allison).
+        'language' => env('DIALER_VOICE_LANGUAGE', ''),
+    ],
     'asterisk' => [
         'host' => env('ASTERISK_AMI_HOST', '127.0.0.1'),
         'port' => (int) env('ASTERISK_AMI_PORT', 5038),
         'username' => env('ASTERISK_AMI_USER', ''),
         'secret' => env('ASTERISK_AMI_SECRET', ''),
         'context' => env('ASTERISK_ORIGINATE_CONTEXT', 'dialer-out'),
+    ],
+    // Browser phone (WebRTC). The secret is only ever read from the environment and handed to the one member assigned this extension.
+    'softphone' => [
+        'secret' => env('ASTERISK_SOFTPHONE_SECRET', ''),
+        'endpoints_file' => env('ASTERISK_SOFTPHONE_ENDPOINTS_FILE', ''),
+        'reserved' => array_values(array_filter(array_map('trim', explode(',', (string) env('ASTERISK_SOFTPHONE_RESERVED', '1002'))))),
+        'websocket_url' => env('ASTERISK_WEBSOCKET_URL', ''),
+        'did_routes_file' => env('ASTERISK_DID_ROUTES_FILE', ''),
+        // Generated queue members (one queue per workspace) for transfers to the queue.
+        'queues_file' => env('ASTERISK_QUEUES_FILE', ''),
     ],
 ];

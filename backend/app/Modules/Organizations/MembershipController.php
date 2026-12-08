@@ -43,9 +43,11 @@ final class MembershipController
         ) use ($request): array {
             $data = $request->validated();
             $id = $data["user_id"];
-            if (!User::query()->whereKey($id)->where("active", true)->exists()) {
+            $target = User::query()->whereKey($id)->where("active", true)->first();
+            if (! $target) {
                 throw ValidationException::withMessages(["user_id" => ["Select an active user."]]);
             }
+            $this->authorizeTarget($request->user(), $target);
             unset($data["user_id"]);
             $this->checkTeam($scope, $data);
             $scope->members()->attach($id, $data);
@@ -60,6 +62,7 @@ final class MembershipController
             Organization $scope,
         ) use ($request, $member): array {
             $record = $this->rows($scope->id)->where("m.user_id", $member)->firstOrFail();
+            $this->authorizeTarget($request->user(), User::query()->findOrFail($member));
             $data = $request->validated();
             if ($data === []) {
                 throw ValidationException::withMessages(["role" => ["Supply a role or team assignment."]]);
@@ -78,12 +81,29 @@ final class MembershipController
     {
         $result = $this->access->change($request, $organization, "own", "membership.removed", function (
             Organization $scope,
-        ) use ($member): array {
+        ) use ($request, $member): array {
             $record = $this->rows($scope->id)->where("m.user_id", $member)->firstOrFail();
+            $this->authorizeTarget($request->user(), User::query()->findOrFail($member));
             $this->keepOwner($scope, $record);
             $scope->members()->detach($member);
             return ["id" => $member];
         });
+        return ApiResponse::success($request, $result);
+    }
+
+    public function agentGroup(DirectoryRequest $request, int $organization, int $member): JsonResponse
+    {
+        $result = $this->access->change($request, $organization, 'manage', 'membership.agent_group.updated',
+            function (Organization $scope) use ($request, $member): array {
+                $record = $this->rows($scope->id)->where('m.user_id', $member)->firstOrFail();
+                abort_unless($record->is_agent && $record->active, 403);
+                $data = $request->validated();
+                $this->checkTeam($scope, $data);
+                $scope->members()->updateExistingPivot($member, $data);
+
+                return (array) $this->rows($scope->id)->where('m.user_id', $member)->firstOrFail();
+            });
+
         return ApiResponse::success($request, $result);
     }
 
@@ -92,7 +112,13 @@ final class MembershipController
         return DB::table("organization_memberships as m")
             ->join("users as u", "u.id", "=", "m.user_id")
             ->where("m.organization_id", $organization)
-            ->select("u.id", "u.name", "m.role", "m.team_id");
+            ->select('u.id', 'u.name', 'm.role', 'm.team_id', 'u.active')
+            ->selectRaw("u.platform_role = 'agent' AS is_agent");
+    }
+
+    private function authorizeTarget(User $actor, User $target): void
+    {
+        abort_if($target->isSuperAdmin() && ! $actor->isSuperAdmin(), 403);
     }
 
     private function keepOwner(Organization $scope, object $record): void

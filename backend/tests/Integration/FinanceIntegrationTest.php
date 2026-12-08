@@ -178,7 +178,7 @@ final class FinanceIntegrationTest extends TestCase
         $this->getJson($this->base.'/billing/summary')->assertOk()->assertJsonCount(2,'data.currencies');
         $this->postJson($rates,$rate)->assertForbidden();
         $this->signIn($this->member('operator'));
-        $this->getJson($entries)->assertForbidden();
+        $this->getJson($entries)->assertOk();
     }
 
     public function test_expiring_org_bound_bearer_and_private_field_maps(): void

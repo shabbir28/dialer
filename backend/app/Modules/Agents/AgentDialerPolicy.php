@@ -1,0 +1,50 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Agents;
+
+use App\Modules\Identity\User;
+use App\Modules\Organizations\DirectoryAccess;
+use App\Modules\Organizations\DialerRestrictions;
+use Illuminate\Support\Facades\DB;
+
+final class AgentDialerPolicy
+{
+    public function state(int $organization, User $actor): array
+    {
+        $membership = DB::table('organization_memberships as membership')
+            ->leftJoin('organization_teams as team', function ($join): void {
+                $join->on('team.id', '=', 'membership.team_id')->on('team.organization_id', '=', 'membership.organization_id');
+            })
+            ->where('membership.organization_id', $organization)->where('membership.user_id', $actor->id)
+            ->firstOrFail(['membership.agent_paused', 'team.id', 'team.name', 'team.dialer_restrictions']);
+        $denied = json_decode($membership->dialer_restrictions ?? '[]', true, flags: JSON_THROW_ON_ERROR);
+
+        return [
+            'mode' => 'simulation',
+            'paused' => $membership->agent_paused,
+            'group' => $membership->id === null ? null : ['id' => $membership->id, 'name' => $membership->name],
+            'permissions' => array_values(array_diff(DialerRestrictions::KEYS, $denied)),
+        ];
+    }
+
+    public function setPaused(int $organization, User $actor, bool $paused): array
+    {
+        return DB::transaction(function () use ($organization, $actor, $paused): array {
+            DirectoryAccess::scope($actor, $organization, 'useSoftphone', true);
+            $state = $this->state($organization, $actor);
+            if ($paused) {
+                $this->authorize($state, 'pause');
+            }
+            DB::table('organization_memberships')->where('organization_id', $organization)->where('user_id', $actor->id)
+                ->update(['agent_paused' => $paused]);
+            return [...$state, 'paused' => $paused];
+        }, 3);
+    }
+
+    public function authorize(array $state, string ...$actions): void
+    {
+        abort_if(array_diff($actions, $state['permissions']) !== [], 403);
+    }
+}

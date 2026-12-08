@@ -5,30 +5,85 @@ declare(strict_types=1);
 namespace App\Modules\Agents;
 
 use App\Modules\Foundation\Http\ApiResponse;
+use App\Modules\Foundation\Http\DateWindow;
 use App\Modules\Organizations\DirectoryAccess;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 
 /** A member's own softphone rehearsal history. Nothing here contacts a telephony provider. */
 final class SoftphoneCallController
 {
+    public function __construct(private readonly AgentDialerPolicy $dialer) {}
+
+    public function dispositions(SoftphoneRequest $request, int $organization): JsonResponse
+    {
+        $actor = $request->user();
+        DirectoryAccess::scope($actor, $organization, 'useSoftphone');
+        $allowCallbacks = ! $actor->isAgent() || in_array('callback_disposition', $this->dialer->state($organization, $actor)['permissions'], true);
+        $includeCampaigns = $actor->isSuperAdmin();
+        $choices = SoftphoneDispositions::available($organization, $allowCallbacks, $includeCampaigns)
+            ->select('configuration_records.id', 'configuration_records.name');
+        if ($includeCampaigns) {
+            $choices->addSelect('campaigns.name as campaign_name');
+        }
+        $page = $choices->orderByRaw("(fields->>'position')::integer")
+            ->orderBy('configuration_records.name')->orderBy('configuration_records.id')
+            ->paginate($request->integer('per_page', 25));
+        return ApiResponse::page($request, $page, static fn ($row): array => [
+            'id' => $row->id, 'label' => $row->name, 'campaign_name' => $row->campaign_name ?? null,
+        ]);
+    }
+
     public function index(SoftphoneCallRequest $request, int $organization): JsonResponse
     {
-        DirectoryAccess::scope($request->user(), $organization);
-        $page = SoftphoneCall::where('organization_id', $organization)->where('user_id', $request->user()->getKey())
-            ->orderByDesc('id')->paginate($request->integer('per_page', 25));
+        $actor = $request->user();
+        DirectoryAccess::scope($actor, $organization, 'useSoftphone');
+        if ($actor->isAgent()) {
+            $this->dialer->authorize($this->dialer->state($organization, $actor), 'call_history');
+        }
+        $calls = SoftphoneCall::where('organization_id', $organization)->where('user_id', $actor->getKey());
+        $page = DateWindow::apply($calls, $request, 'started_at')->orderByDesc('id')->paginate($request->integer('per_page', 25));
 
         return ApiResponse::page($request, $page, static fn (SoftphoneCall $call): array => $call->summary());
     }
 
     public function store(SoftphoneCallRequest $request, int $organization, SoftphoneExtension $extensions): JsonResponse
     {
-        DirectoryAccess::scope($request->user(), $organization);
+        $actor = $request->user();
         $input = $request->validated();
-        // The client reference makes a retried save return the first record.
-        $call = SoftphoneCall::firstOrCreate(
-            ['organization_id' => $organization, 'user_id' => $request->user()->getKey(), 'client_ref' => $input['client_ref']],
-            [...$input, 'extension' => $extensions->resolve($organization, (int) $request->user()->getKey())['number'] ?? null],
-        );
+        $input['started_at'] = CarbonImmutable::parse($input['started_at'])->utc();
+        $call = DB::transaction(function () use ($actor, $organization, $input, $extensions): SoftphoneCall {
+            DirectoryAccess::scope($actor, $organization, 'useSoftphone', $actor->isAgent());
+            $allowCallbacks = true;
+            if ($actor->isAgent()) {
+                $actions = [$input['direction'] === 'outbound' ? 'manual_dial' : 'inbound_calls'];
+                if (isset($input['transferred_to'])) {
+                    $actions[] = 'transfer';
+                }
+                if (in_array($input['outcome'], ['declined', 'cancelled'], true)) {
+                    $actions[] = 'hangup';
+                }
+                if ($input['disposition'] === 'callback_requested') {
+                    $actions[] = 'callback_disposition';
+                }
+                $state = $this->dialer->state($organization, $actor);
+                $this->dialer->authorize($state, ...$actions);
+                $allowCallbacks = in_array('callback_disposition', $state['permissions'], true);
+            }
+
+            return SoftphoneCall::firstOrCreate(
+                ['organization_id' => $organization, 'user_id' => $actor->getKey(), 'client_ref' => $input['client_ref']],
+                function () use ($input, $organization, $actor, $allowCallbacks, $extensions): array {
+                    $id = $input['disposition_id'] ?? null;
+                    unset($input['disposition_id']);
+                    if ($id !== null) {
+                        $input['disposition_snapshot'] = SoftphoneDispositions::snapshot($organization, $allowCallbacks, $id, $actor->isSuperAdmin());
+                    }
+                    return [...$input, 'extension' => $extensions->resolve($organization, $actor)?->fields['number'] ?? null];
+                },
+            );
+        }, 3);
 
         return ApiResponse::success($request, $call->summary(), $call->wasRecentlyCreated ? 201 : 200);
     }

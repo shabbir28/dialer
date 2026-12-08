@@ -4,24 +4,61 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity;
 
+use App\Modules\Organizations\Organization;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\HasApiTokens;
 
 final class User extends Authenticatable
 {
     use HasApiTokens;
 
-    public const ROLES = ['admin', 'auditor', 'operator'];
+    // Persist the original built-in identifiers for existing accounts and audit records.
+    public const ROLES = ['admin' => 'operator', 'super_admin' => 'admin', 'agent' => 'agent'];
+
+    private const STORED_ROLES = ['operator', 'admin', 'auditor'];
 
     private const SCOPED_DOMAINS = ['organizations', 'agents', 'compliance', 'leads', 'campaigns', 'calls', 'inbound', 'carriers',
         'routing', 'dialing', 'callbacks', 'recordings', 'monitoring', 'reports', 'provider'];
 
-    protected $fillable = ['name', 'email', 'password', 'platform_role'];
+    protected $fillable = ['name', 'email', 'password', 'platform_role', 'platform_role_id'];
     protected $hidden = ['password', 'session_version'];
 
     protected function casts(): array
     {
-        return ['password' => 'hashed', 'active' => 'boolean', 'session_version' => 'integer'];
+        return ['password' => 'hashed', 'active' => 'boolean', 'session_version' => 'integer', 'platform_role_id' => 'integer'];
+    }
+
+    public function customPlatformRole(): BelongsTo
+    {
+        return $this->belongsTo(PlatformRole::class, 'platform_role_id');
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        return $this->platform_role === self::ROLES['super_admin'];
+    }
+
+    public function isCustomRole(): bool
+    {
+        return $this->platform_role === 'custom';
+    }
+
+    public function isAgent(): bool
+    {
+        return $this->platform_role === self::ROLES['agent'];
+    }
+
+    public function scopeVisibleInIdentityDirectory(Builder $query, User $actor): Builder
+    {
+        if ($actor->isSuperAdmin()) {
+            return $query;
+        }
+
+        return $query->whereIn('users.platform_role', ['custom', self::ROLES['agent']])->whereIn('users.id', DB::table('organization_memberships')
+            ->select('user_id')->whereIn('organization_id', Organization::visibleTo($actor)->select('o.id')));
     }
 
     public function permissions(): array
@@ -29,13 +66,20 @@ final class User extends Authenticatable
         if (! $this->active) {
             return [];
         }
+        if ($this->isCustomRole()) {
+            return ['softphone.read'];
+        }
 
         $permissions = match ($this->platform_role) {
-            'admin' => ['identity.users.read', 'identity.users.manage', 'identity.sessions.revoke', 'identity.audit.read', 'organizations.create'],
-            'auditor' => ['identity.audit.read'],
+            'admin' => ['identity.users.read', 'identity.users.manage', 'identity.sessions.revoke', 'identity.audit.read',
+                'identity.roles.read', 'identity.roles.manage', 'organizations.create', 'settings.read', 'settings.manage', 'softphone.read'],
+            'operator' => ['identity.users.read', 'identity.users.create_custom', 'identity.roles.read'],
+            'auditor' => ['identity.audit.read', 'softphone.read'],
+            'agent' => ['agent-portal.read', 'softphone.read'],
             default => [],
         };
-        if (in_array($this->platform_role, self::ROLES, true)) {
+        if (in_array($this->platform_role, self::STORED_ROLES, true)) {
+            $permissions[] = 'qa.review';
             foreach (self::SCOPED_DOMAINS as $domain) {
                 $permissions[] = $domain.'.read';
                 if ($this->platform_role !== 'auditor') {
@@ -43,8 +87,10 @@ final class User extends Authenticatable
                 }
             }
         }
-        if ($this->platform_role === 'admin') {
+        if ($this->isSuperAdmin()) {
             array_push($permissions, 'system.read', 'system.manage', 'billing.read', 'billing.manage', 'integrations.read', 'integrations.manage');
+        } elseif ($this->platform_role === self::ROLES['admin']) {
+            array_push($permissions, 'system.read', 'billing.read', 'billing.manage', 'integrations.read', 'integrations.manage');
         } elseif ($this->platform_role === 'auditor') {
             array_push($permissions, 'billing.read', 'integrations.read');
         }
@@ -71,6 +117,15 @@ final class User extends Authenticatable
 
     public function summary(): array
     {
-        return ['id' => $this->getKey(), 'name' => $this->name, 'email' => $this->email, 'role' => $this->platform_role, 'active' => $this->active];
+        return [
+            'id' => $this->getKey(),
+            'name' => $this->name,
+            'email' => $this->email,
+            'role' => $this->isCustomRole() ? $this->customPlatformRole->code()
+                : (array_search($this->platform_role, self::ROLES, true) ?: 'admin'),
+            ...($this->isCustomRole() ? ['role_name' => $this->customPlatformRole->name] : []),
+            'active' => $this->active,
+            'restricted_access' => $this->platform_role === 'auditor',
+        ];
     }
 }

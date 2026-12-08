@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Agents;
+
+use App\Modules\CallControl\CallEventBroadcaster;
+use App\Modules\Foundation\Http\ApiResponse;
+use App\Modules\Organizations\DirectoryAccess;
+use App\Modules\Provider\CallProvider;
+use App\Modules\Provider\MockCallProvider;
+use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
+
+/**
+ * What the call server says about the signed-in member's current call (so the screen only starts its timer once the
+ * other person has really answered), who the call can be transferred to, and the transfer itself.
+ */
+final class SoftphoneLiveController
+{
+    public function state(SoftphoneLiveRequest $request, int $organization, SoftphoneExtension $extensions, SoftphoneCallLookup $calls): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
+        $line = $extensions->resolve($organization, $request->user());
+        $call = $line === null ? null : $calls->mine($organization, SoftphoneExtension::browserEndpoint($line, $request->user()), $request->validated('since'));
+        if ($call === null) {
+            return ApiResponse::success($request, ['state' => 'none', 'call_id' => null, 'connected_seconds' => null, 'recording' => false])->header('Cache-Control', 'no-store');
+        }
+        $answered = DB::table('call_legs')->where('call_id', $call->id)->whereNotNull('answered_at')->whereNull('ended_at')->min('answered_at');
+        $state = ($call->state !== 'active' || $call->leg_ended !== null) ? 'ended' : ($answered !== null ? 'connected' : 'ringing');
+
+        return ApiResponse::success($request, [
+            'state' => $state, 'call_id' => (string) $call->id, 'direction' => $call->direction,
+            // True once the call server has started recording this call, so the screen only offers pause and resume when they apply.
+            'recording' => $answered !== null && DB::table('recording_metadata')->where('organization_id', $organization)->where('call_id', $call->id)->exists(),
+            'connected_seconds' => $answered === null ? null : max(0, (int) Carbon::parse($answered)->diffInSeconds(now(), false)),
+        ])->header('Cache-Control', 'no-store');
+    }
+
+    public function targets(SoftphoneRequest $request, int $organization, SoftphoneExtension $extensions): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
+        $mine = (string) ($extensions->resolve($organization, $request->user())?->fields['number'] ?? '');
+
+        $everyone = $extensions->directory($organization);
+
+        return ApiResponse::success($request, [
+            'extensions' => array_values(array_filter($everyone, fn (array $row): bool => $row['number'] !== $mine)),
+            // One queue per workspace: callers wait in it, with music, until an agent who is not on another call is free.
+            'queues' => $everyone === [] ? [] : [['id' => SoftphoneControlController::queueName($organization), 'name' => 'Support queue']],
+        ]);
+    }
+
+    public function transfer(SoftphoneTransferRequest $request, int $organization, SoftphoneExtension $extensions, CallProvider $provider, CallEventBroadcaster $stream, SoftphoneCallLookup $calls): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
+        $line = $extensions->resolve($organization, $request->user());
+        abort_if($line === null, 422, 'No active softphone extension is assigned to you.');
+        $target = (string) $request->validated('extension');
+        $known = collect($extensions->directory($organization))->pluck('number')->all();
+        abort_unless(in_array($target, $known, true) && $target !== (string) $line->fields['number'], 422, 'Choose another extension in this workspace.');
+
+        $call = $calls->active($organization, SoftphoneExtension::browserEndpoint($line, $request->user()));
+        $channel = $call === null ? null : $calls->customerChannel((int) $call->id);
+        $input = ['extension' => $target, 'channel' => (string) $channel];
+        $live = $channel !== null && $provider->supports('transfer');
+        try {
+            $outcome = $live ? $provider->perform($organization, 'transfer', $input) : (new MockCallProvider())->perform($organization, 'transfer', $input);
+        } catch (RuntimeException) {
+            abort(409, 'The call server did not accept the transfer.');
+        }
+        $id = DB::table('call_control_actions')->insertGetId([
+            'organization_id' => $organization, 'call_id' => null, 'operation' => 'transfer', 'mode' => $outcome['mode'],
+            'parameters' => json_encode(['extension' => $target, 'source' => 'softphone', 'user_id' => $request->user()->getKey()], JSON_THROW_ON_ERROR),
+            'key_id' => null, 'created_at' => now(),
+        ]);
+        $stream->publish($organization, ['operation' => 'transfer', 'action_id' => $id, 'call_id' => null, 'correlation_id' => null, 'at' => now()->utc()->toISOString()]);
+
+        return ApiResponse::success($request, ['id' => $id, 'mode' => $outcome['mode'], 'dispatched' => $outcome['dispatched'], 'extension' => $target]);
+    }
+}

@@ -10,11 +10,26 @@ final class SoftphoneRequest extends ApiRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->hasPermission('agents.read');
+        $actor = $this->user();
+        $organization = (int) $this->route('organization');
+
+        return $actor->hasPermission('softphone.read') && $actor->tokenCan('softphone.read')
+            && (! $this->routeIs('softphone.choices') || $actor->isSuperAdmin())
+            && (! $this->routeIs('softphone.select') || $actor->isSuperAdmin() ||
+                ($actor->hasPermission('carriers.manage', $organization) && $actor->tokenCan('carriers.manage')));
     }
 
     public function rules(): array
     {
-        return [];
+        return match ($this->route()->getName()) {
+            'softphone.choices', 'softphone.dispositions' => self::paginationRules(),
+            'softphone.select' => [
+                'extension_id' => ['required', 'integer:strict', 'min:1'],
+                'previous_id' => ['present', 'nullable', 'integer:strict', 'min:1'],
+            ],
+            'softphone.caller-id' => ['number' => ['required', 'string', 'regex:/^\+?[0-9 ]{7,16}$/D']],
+            'softphone.presence' => ['paused' => ['required', 'boolean:strict']],
+            default => [],
+        };
     }
 }

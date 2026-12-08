@@ -52,7 +52,7 @@ final class IdentityHttpTest extends TestCase
         $this->server?->stop();
         if (isset($this->suffix)) {
             // This test uses separate HTTP processes and therefore owns only these unique fixtures.
-            $ids = User::query()->whereIn('email', array_map(fn ($n) => $n.'@'.$this->suffix, ['admin','auditor','operator','new']))->pluck('id');
+            $ids = User::query()->whereIn('email', array_map(fn ($n) => $n.'@'.$this->suffix, ['admin','auditor','operator','new','new-super']))->pluck('id');
             DB::table('identity_audit_events')->whereIn('actor_id', $ids)->delete();
             DB::table('sessions')->whereIn('user_id', $ids)->delete();
             DB::table('sessions')->where('user_agent', 'dialer-identity-test/'.$this->suffix)->delete();
@@ -75,31 +75,51 @@ final class IdentityHttpTest extends TestCase
         $client = $this->login($admin);
         $identity = $this->request($client, 'GET', 'auth/me', 200)['data'];
         self::assertContains('identity.users.manage', $identity['permissions']);
-        self::assertSame('admin', $identity['role']);
-        $this->request($client, 'PATCH', 'identity/users/'.$admin->id, 403, ['role'=>'operator']);
+        self::assertSame('super_admin', $identity['role']);
+        self::assertFalse($identity['restricted_access']);
+        $this->request($client, 'PATCH', 'identity/users/'.$admin->id, 403, ['role'=>'admin']);
         $this->request($client, 'DELETE', 'identity/users/'.$admin->id, 403);
         $this->request($client, 'GET', 'identity/users?per_page=101', 422);
         $this->request($client, 'GET', 'identity/audit?unknown=1', 422);
 
         $ordinary = $this->login($operator);
+        $identity = $this->request($ordinary, 'GET', 'auth/me', 200)['data'];
+        self::assertSame('admin', $identity['role']);
+        self::assertFalse($identity['restricted_access']);
         $this->request($ordinary, 'GET', 'identity/audit', 403);
-        $this->request($ordinary, 'GET', 'identity/users', 403);
-        $this->request($ordinary, 'PATCH', 'identity/users/'.$operator->id, 403, ['role'=>'admin']);
+        self::assertSame([], $this->request($ordinary, 'GET', 'identity/users', 200)['data']);
+        $this->request($ordinary, 'PATCH', 'identity/users/'.$operator->id, 403, ['role'=>'super_admin']);
         $this->request($ordinary, 'POST', 'identity/users/'.$admin->id.'/revoke-sessions', 403);
 
-        $values = ['email'=>'new@'.$this->suffix, 'password'=>$this->secret, 'name'=>'Synthetic operator', 'role'=>'operator'];
+        $values = ['email'=>'new@'.$this->suffix, 'password'=>$this->secret, 'name'=>'Synthetic Admin', 'role'=>'admin'];
+        $this->request($ordinary, 'POST', 'identity/users', 403, [...$values, 'role'=>'super_admin']);
+        $this->request($client, 'POST', 'identity/users', 422, [...$values, 'role'=>'operator']);
+        $this->request($client, 'POST', 'identity/users', 422, [...$values, 'role'=>'auditor']);
         $this->request($client, 'POST', 'identity/users', 422, [...$values, 'active'=>true]);
         $created = $this->request($client, 'POST', 'identity/users', 201, $values);
         $id = $created['data']['id'];
         self::assertTrue($created['data']['active']);
+        self::assertSame('admin', $created['data']['role']);
+        $super = $this->request($client, 'POST', 'identity/users', 201, [...$values, 'email'=>'new-super@'.$this->suffix, 'role'=>'super_admin']);
+        self::assertSame('super_admin', $super['data']['role']);
+        $superSession = $this->login(User::findOrFail($super['data']['id']));
+        $this->request($superSession, 'GET', 'identity/users', 200);
         $this->request($client, 'POST', 'identity/users', 422, $values);
-        $this->request($client, 'PATCH', 'identity/users/'.$id, 200, ['name'=>'Updated member','role'=>'auditor']);
+        $updated = $this->request($client, 'PATCH', 'identity/users/'.$id, 200, ['name'=>'Updated member','role'=>'super_admin']);
+        self::assertSame('super_admin', $updated['data']['role']);
+        $this->request($client, 'PATCH', 'identity/users/'.$id, 422, ['role'=>'auditor']);
         $this->request($client, 'POST', 'identity/users/'.$operator->id.'/revoke-sessions', 200);
         $this->request($ordinary, 'GET', 'auth/me', 401);
         $this->request($client, 'DELETE', 'identity/users/'.$id, 200);
         $this->request($guest, 'POST', 'auth/login', 401, ['email'=>$values['email'],'password'=>$this->secret]);
 
         $reader = $this->login($auditor);
+        $legacy = $this->request($reader, 'GET', 'auth/me', 200)['data'];
+        self::assertSame('admin', $legacy['role']);
+        self::assertTrue($legacy['restricted_access']);
+        self::assertNotContains('agents.manage', $legacy['permissions']);
+        $renamed = $this->request($client, 'PATCH', 'identity/users/'.$auditor->id, 200, ['name'=>'Renamed reviewer']);
+        self::assertTrue($renamed['data']['restricted_access']);
         $this->request($reader, 'GET', 'identity/users', 403);
         $audit = $this->request($reader, 'GET', 'identity/audit?per_page=100', 200);
         $entry = collect($audit['data'])->firstWhere('request_id', $created['meta']['request_id']);

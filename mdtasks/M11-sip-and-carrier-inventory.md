@@ -1,5 +1,7 @@
 # M11 — SIP and carrier inventory
 
+The extension editor suggests the next workspace number, accounts for reserved inventory codes and allows manual numbering. Existing numbers remain editable under the usual uniqueness checks. [Numbering tests](../frontend/tests/extension-number.test.mjs)
+
 Extension settings bind to existing organization inventory. Scoped CID sources can select a saved response mapping. The browser tests mapping against synthetic JSON. Provider interoperability remains open. [Administrative workflow evidence](../docs/MORPHEUS_MODULES.md)
 
 **Goal:** Track telephony infrastructure without exposing secrets.
@@ -20,7 +22,7 @@ SIP trunk profiles and per-server channel budgets now reference active inventory
 
 The evidence covers isolated development and synthetic records. Formal review and linked PR evidence remain open.
 
-Extension inventory supports reviewed CSV import, deduplication and CSV export. The user editor assigns an existing organization extension. Native endpoint provisioning remains open. [Administration review](../docs/MORPHEUS_MODULES.md)
+Extension inventory supports reviewed CSV import, deduplication and CSV export. The Add User extension dropdown lists active, unassigned entries in the chosen workspace and reflects new entries from Extensions. Chrome verified creation, assignment and the linked Softphone number using synthetic fixtures. Native endpoint provisioning remains open. [Verification](../docs/PROJECT_STATUS.md#sign-in-and-user-extension-assignment--8-december-2026)
 
 SIP Trunks now saves phone state, area code and line type conditions, edits lifecycle state and previews a single saved trunk with synthetic digits. The route planner applies the same rules during failover. The trunk editor saves decimal rates in the existing integer field and manages custom header rows. The evidence covers local authorization, profile revisions and synthetic route decisions. [Verification](../docs/PROJECT_STATUS.md#sip-trunk-workflow--4-december-2026)
 

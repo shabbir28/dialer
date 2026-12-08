@@ -30,7 +30,11 @@ Route::prefix("organizations/{organization}")->group(function (): void {
     Route::patch("memberships/{member}", [MembershipController::class, "update"])
         ->whereNumber("member")
         ->name("memberships.update");
-    Route::get("settings", [SettingsController::class, "show"])->name("settings.show");
-    Route::post("settings", [SettingsController::class, "store"])->name("settings.store");
-    Route::get("settings/history", [SettingsController::class, "history"])->name("settings.history");
+    Route::patch('memberships/{member}/agent-group', [MembershipController::class, 'agentGroup'])
+        ->whereNumber('member')->name('memberships.agent-group');
+    Route::middleware(\App\Modules\Workspace\RequireDomainPermission::class.':settings')->group(function (): void {
+        Route::get("settings", [SettingsController::class, "show"])->name("settings.show");
+        Route::post("settings", [SettingsController::class, "store"])->name("settings.store");
+        Route::get("settings/history", [SettingsController::class, "history"])->name("settings.history");
+    });
 });

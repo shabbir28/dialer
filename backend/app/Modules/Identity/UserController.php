@@ -10,7 +10,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\Rule;
 
 final class UserController
 {
@@ -20,7 +19,8 @@ final class UserController
     {
         Gate::authorize('viewAny', User::class);
         [$page, $limit] = IdentityInput::pagination($request);
-        $rows = User::orderBy('id')->paginate($limit, ['*'], 'page', $page);
+        $rows = User::query()->visibleInIdentityDirectory($request->user())->with('customPlatformRole')
+            ->orderBy('id')->paginate($limit, ['*'], 'page', $page);
 
         return ApiResponse::page($request, $rows, fn (User $user) => $user->summary());
     }
@@ -36,7 +36,10 @@ final class UserController
                     $fail('Use a password of up to 72 bytes without null characters.');
                 }
             }],
-            'role' => ['required', 'string', Rule::in(User::ROLES)],
+            'role' => ['required', 'string', PlatformRole::CODE_PATTERN],
+            'organization_id' => ['sometimes', 'integer:strict', 'min:1'],
+            'extension_id' => ['sometimes', 'integer:strict', 'min:1'],
+            'team_id' => ['sometimes', 'integer:strict', 'min:1'],
         ]);
 
         return ApiResponse::success($request, $this->admin->create($request, $values)->summary(), 201);
@@ -44,10 +47,10 @@ final class UserController
 
     public function update(Request $request, int $user): JsonResponse
     {
-        Gate::authorize('create', User::class);
+        Gate::authorize('manage', User::class);
         $changes = IdentityInput::read($request, [
             'name' => ['required_without:role', 'string', 'max:100'],
-            'role' => ['required_without:name', 'string', Rule::in(User::ROLES)],
+            'role' => ['required_without:name', 'string', PlatformRole::CODE_PATTERN],
         ]);
 
         return ApiResponse::success($request, $this->admin->change($request, $user, 'update', $changes)->summary());

@@ -41,7 +41,7 @@ final class InboundController
             ->get()->keyBy(fn (ConfigurationRecord $record) => $record->kind.':'.$record->name);
         return ApiResponse::page($r, $rows, fn ($row) => [
             ...(array) $row,
-            'settings' => (object) ($preferences->get($row->kind.'-preferences:'.$row->id)?->fields ?? []),
+            'settings' => (object) ResourcePreferences::publicFields($preferences->get($row->kind.'-preferences:'.$row->id)?->fields ?? []),
         ]);
     }
 
@@ -88,6 +88,10 @@ final class InboundController
                     "status" => "approved",
                     "approved_by" => $r->user()->id,
                 ]);
+                // An approved number that routes to programmable voice is handed to the call server now.
+                if (config('dialer.softphone.did_routes_file') !== '') {
+                    DB::afterCommit(static fn () => app(\App\Modules\Agents\ExtensionRouting::class)->sync());
+                }
                 return (array) DB::table("inbound_destinations")
                     ->where("id", $destination)
                     ->first(self::DESTINATION);

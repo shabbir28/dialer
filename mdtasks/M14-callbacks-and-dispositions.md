@@ -69,3 +69,15 @@ Use Eloquent for requested callbacks, cancellation and outcome history. The Lara
 ## Settings verification · 4 December 2026
 
 The disposition register exposes campaign scope, display position and outcome flags. Its editor retains separate overview and meaning sections. Existing suppression rules remain authoritative. See [verification commands and evidence](../docs/PROJECT_STATUS.md#settings-workflows--4-december-2026).
+
+## Softphone wrap-up · 8 December 2026
+
+M14-T02 and M14-T03 share the configured disposition register with standalone Softphone wrap-up. Only eligible workspace choices are offered. Saving a choice preserves its original code and display label in private call history. [Verification evidence](../docs/PROJECT_STATUS.md#configured-softphone-dispositions--8-december-2026)
+
+Super Admin can select active dispositions linked to individual campaigns in the current workspace. The picker displays each campaign beside the label and marks global entries “All campaigns”. It submits the selected record ID. The Settings register and call history keep the plain disposition label. [Role and persistence regression](../backend/tests/Integration/SoftphoneCallTest.php)
+
+M14-T02 supports filtering the Settings register by a single campaign, including campaigns with no dispositions, or by workspace-wide dispositions. [Campaign filter verification](../docs/PROJECT_STATUS.md#dispositions-register-campaign-filter--9-december-2026)
+
+M14-T03 exposes saved call dispositions by campaign and save time with a separately authorized full CSV export. The View Disposition card opens the daily report from Settings. [Report verification](../docs/PROJECT_STATUS.md#saved-call-disposition-activity--9-december-2026)
+
+The saved disposition table and CSV show Agent name and Customer number in separate columns. Call ID and Source remain hidden. [Report verification](../docs/PROJECT_STATUS.md#disposition-report-customer-numbers--9-december-2026)

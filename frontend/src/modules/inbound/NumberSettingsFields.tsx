@@ -5,8 +5,8 @@ import { apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 import { numberFilterLabels, numberRouteLabels, type NumberHeader, type NumberRouteKind, type NumberRule } from '../preference-preview'
 
-type Target = {id:number; name:string}
-export type NumberTargets=Record<NumberRouteKind,Target[]>
+type Target = {id:number; name:string; number?:string}
+export type NumberTargets=Record<Exclude<NumberRouteKind,'webhook'>,Target[]>
 
 export function useNumberTargets(enabled=true){
   const {orgId,session}=useWorkspace()
@@ -20,7 +20,8 @@ export function useNumberTargets(enabled=true){
 export function NumberRouteFields({kind,id,change,targets}:{
   kind:NumberRouteKind|'';id?:number;change:(kind:NumberRouteKind|'',id?:number)=>void;targets:ReturnType<typeof useNumberTargets>
 }){
-  const options=kind?targets.data?.[kind]??[]:[]
+  const listed=kind&&kind!=='webhook'
+  const options=listed?targets.data?.[kind]??[]:[]
   const missing=id!==undefined&&!options.some(item=>item.id===id)
   const label=kind==='queue'?'Destination queue':kind?numberRouteLabels[kind]:''
   return <>
@@ -28,7 +29,7 @@ export function NumberRouteFields({kind,id,change,targets}:{
       <option value="">Unassigned</option>
       {Object.entries(numberRouteLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}
     </select></Field>
-    {kind&&<Field label={label}>
+    {listed&&<Field label={label}>
       <select aria-label={label} value={id??''} disabled={targets.isPending||targets.isError}
         onChange={event=>change(kind,event.target.value?Number(event.target.value):undefined)}>
         <option value="">{targets.isPending?'Loading destinations…':'Choose a destination'}</option>
@@ -36,8 +37,8 @@ export function NumberRouteFields({kind,id,change,targets}:{
         {missing&&<option value={id}>Unavailable destination #{id}</option>}
       </select>
     </Field>}
-    {kind&&targets.isSuccess&&!options.length&&<p className="text-muted">There are no eligible destinations of this type.</p>}
-    {kind&&targets.isError&&<ErrorState message="Could not load route targets." retry={()=>void targets.refetch()}/>}
+    {listed&&targets.isSuccess&&!options.length&&<p className="text-muted">There are no eligible destinations of this type.</p>}
+    {listed&&targets.isError&&<ErrorState message="Could not load route targets." retry={()=>void targets.refetch()}/>}
   </>
 }
 
@@ -105,5 +106,35 @@ export function NumberHeaderMappings({rows,onChange}:{rows:NumberHeader[];onChan
     <div><Button disabled={rows.length>=12} onClick={()=>onChange([...rows,{header:'',kind:'custom',field:''}])}>
       <Plus size={14}/> Add a mapping
     </Button></div>
+  </div>
+}
+
+type Voice={values:Record<string,unknown>;change:(key:string,value?:string|number|boolean)=>void}
+
+/** Programmable voice: the address your own endpoint answers on for every call that reaches this number. */
+export function NumberVoiceFields({values,change}:Voice){
+  const secretSaved=values.voice_secret_set===true&&!values.voice_secret
+  // The demo lives on this site, and a voice address must be public https, so it is offered on a secure origin only.
+  const demo=typeof window!=='undefined'&&window.location.protocol==='https:'?window.location.origin+'/api/v1/voice/demo':''
+  return <div className="editor-wide grid gap-2">
+    <p className="text-muted">On every call we fetch call instructions from your endpoint. Only public https addresses are accepted.</p>
+    <Field label="Voice URL"><input type="url" required maxLength={500} placeholder="https://example.com/webhooks/voice"
+      value={String(values.voice_url??'')} onChange={event=>change('voice_url',event.target.value||undefined)}/>
+      {demo&&<div><Button onClick={()=>{change('voice_url',demo);change('voice_method','GET')}}>Use the built-in demo endpoint</Button>
+        <small className="text-muted"> A ready-made menu: 1 goes to your queue, 2 reads the caller's number back. Address: {demo}</small></div>}</Field>
+    <Field label="Method"><select aria-label="Method" value={String(values.voice_method??'POST')} onChange={event=>change('voice_method',event.target.value)}>
+      <option value="POST">POST — the call context as a form body</option><option value="GET">GET — the call context in the query string</option>
+    </select></Field>
+    <Field label="Fallback URL"><input type="url" maxLength={500} placeholder="https://example.com/webhooks/voice-backup"
+      value={String(values.voice_fallback_url??'')} onChange={event=>change('voice_fallback_url',event.target.value||undefined)}/>
+      <small className="text-muted">Fetched when the primary URL errors or times out. Leave empty and a failure simply ends the call.</small></Field>
+    <Field label="Signing secret"><input type="password" autoComplete="new-password" maxLength={128}
+      placeholder={secretSaved?'Saved — leave blank to keep it':'Optional'} value={String(values.voice_secret??'')}
+      onChange={event=>change('voice_secret',event.target.value||undefined)}/>
+      <small className="text-muted">When set, each request is signed with HMAC-SHA256 so your endpoint can prove the call came from here. It is stored encrypted and never shown again.</small>
+      {secretSaved&&<div><Button onClick={()=>change('voice_secret_set')}>Remove the saved secret</Button></div>}</Field>
+    <Field label="Fetch timeout (ms)"><input type="number" min={1000} max={30000} value={String(values.voice_timeout_ms??8000)}
+      onChange={event=>change('voice_timeout_ms',event.target.value===''?undefined:Number(event.target.value))}/>
+      <small className="text-muted">Milliseconds to wait for your document, from 1000 to 30000.</small></Field>
   </div>
 }

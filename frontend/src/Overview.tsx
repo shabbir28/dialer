@@ -26,7 +26,6 @@ import {
   summarizeCalls,
   type FixtureDate,
 } from './operations-fixture'
-import { readDirectory } from './modules/organizations/directory'
 import { useWorkspace } from './workspace-context'
 import { CallTraffic } from './CallTraffic'
 import { AgentDistribution } from './AgentDistribution'
@@ -57,6 +56,9 @@ interface OrganizationOverview {
     average_talk_seconds: number | null
     agents: number | null
     campaigns: number | null
+    published_campaigns: number | null
+    inbound_observations: number | null
+    outbound_simulations: number | null
     calls: number | null
     suppressions: number | null
   }
@@ -150,23 +152,6 @@ function LiveOverview() {
     queryFn: ({ signal }) =>
       apiRequest<OrganizationOverview>('/api/v1/organizations/' + orgId + '/overview', { signal }),
   })
-  const prefix = '/api/v1/organizations/' + orgId
-  const inbound = useQuery({
-    queryKey: ['org', orgId, 'inbound-count'],
-    enabled: !!orgId && !!session?.permissions.includes('inbound.read'),
-    queryFn: ({ signal }) => apiRequest<unknown[]>(prefix + '/inbound/history?per_page=1', { signal }),
-  })
-  const outbound = useQuery({
-    queryKey: ['org', orgId, 'dialing-count'],
-    enabled: !!orgId && !!session?.permissions.includes('dialing.read'),
-    queryFn: ({ signal }) => apiRequest<unknown[]>(prefix + '/dialing/simulations?per_page=1', { signal }),
-  })
-  const campaigns = useQuery({
-    queryKey: ['registry', prefix + '/campaigns'],
-    enabled: !!orgId && !!session?.permissions.includes('campaigns.read'),
-    queryFn: ({ signal }) =>
-      readDirectory<{ archived_at: string | null; current_version: number }>(prefix + '/campaigns', signal),
-  })
   const entry = query.data?.data
   const days = entry?.call_history ?? []
   return (
@@ -197,8 +182,8 @@ function LiveOverview() {
             disabled={query.isFetching}
             onClick={() => void query.refetch()}
           >
-            <RefreshCw size={14} />
-            Refresh
+            <RefreshCw size={14} className={query.isFetching ? 'refresh-spin' : ''} />
+            {query.isFetching ? 'Refreshing…' : 'Refresh'}
           </button>
         )}
         {entry && (
@@ -418,30 +403,21 @@ function LiveOverview() {
                       <ArrowUpRight aria-hidden="true" />
                     </Link>
                   </div>
-                  {campaigns.isError ? (
-                    <ErrorState
-                      message="Campaign totals unavailable."
-                      retry={() => void campaigns.refetch()}
-                    />
-                  ) : campaigns.isLoading ? (
-                    <Skeleton />
-                  ) : (
                     <div className="access-strip">
                       <div>
                         <span>With a published version</span>
                         <strong>
-                          {campaigns.data?.filter((c) => !c.archived_at && c.current_version > 0).length ??
-                            '—'}
+                          {entry.metrics.published_campaigns ?? '—'}
                         </strong>
                       </div>
                       <div>
                         <span>Awaiting first publication</span>
                         <strong>
-                          {campaigns.data?.filter((c) => !c.archived_at && !c.current_version).length ?? '—'}
+                          {entry.metrics.campaigns != null && entry.metrics.published_campaigns != null
+                            ? entry.metrics.campaigns - entry.metrics.published_campaigns : '—'}
                         </strong>
                       </div>
                     </div>
-                  )}
                 </section>
               )}
               <section className="panel">
@@ -457,23 +433,14 @@ function LiveOverview() {
                 <div className="access-strip">
                   <div>
                     <span>Inbound observations</span>
-                    <strong>{inbound.data?.meta.total ?? (inbound.isLoading ? '…' : '—')}</strong>
+                    <strong>{entry.metrics.inbound_observations ?? '—'}</strong>
                   </div>
                   <div>
                     <span>Outbound simulations</span>
-                    <strong>{outbound.data?.meta.total ?? (outbound.isLoading ? '…' : '—')}</strong>
+                    <strong>{entry.metrics.outbound_simulations ?? '—'}</strong>
                   </div>
                 </div>
                 <p className="scope-note">Organization totals. Outbound simulations count rehearsal runs.</p>
-                {inbound.isError && (
-                  <ErrorState message="Inbound history unavailable." retry={() => void inbound.refetch()} />
-                )}
-                {outbound.isError && (
-                  <ErrorState
-                    message="Simulation history unavailable."
-                    retry={() => void outbound.refetch()}
-                  />
-                )}
               </section>
               {entry.retention_reviews_due !== null && (
                 <section className="panel">

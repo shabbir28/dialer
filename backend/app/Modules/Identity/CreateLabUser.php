@@ -26,12 +26,12 @@ final class CreateLabUser extends Command
         $data = [
             'name' => $this->ask('Display name'),
             'email' => strtolower(trim((string) $this->ask('Synthetic email ending in .test'))),
-            'role' => $this->choice('Platform role', User::ROLES, 2),
+            'role' => $this->choice('Platform role', array_keys(User::ROLES), 0),
             'password' => $this->secret('Password (12 or more characters, up to 72 bytes)'),
         ];
         $validation = Validator::make($data, [
             'name' => ['required','string','max:100'], 'email' => ['required','email:rfc','ends_with:.test','max:254'],
-            'role' => ['required', Rule::in(User::ROLES)], 'password' => ['required','string','min:12'],
+            'role' => ['required', Rule::in(array_keys(User::ROLES))], 'password' => ['required','string','min:12'],
         ]);
         if ($validation->fails() || strlen((string) $data['password']) > 72 || str_contains((string) $data['password'], "\0")) {
             $this->error('Invalid profile or password. No account created.');
@@ -40,7 +40,7 @@ final class CreateLabUser extends Command
         }
         try {
             DB::transaction(function () use ($data): void {
-                $user = User::create(['name'=>$data['name'], 'email'=>$data['email'], 'platform_role'=>$data['role'], 'password'=>$data['password']]);
+                $user = User::create(['name'=>$data['name'], 'email'=>$data['email'], 'platform_role'=>User::ROLES[$data['role']], 'password'=>$data['password']]);
                 DB::table('identity_audit_events')->insert(['actor_id'=>null, 'action'=>'identity.user.provisioned_locally',
                     'scope'=>'platform', 'resource_id'=>(string) $user->id, 'request_id'=>(string) Str::uuid(), 'created_at'=>now()]);
             });

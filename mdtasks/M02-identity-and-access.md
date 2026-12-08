@@ -20,6 +20,12 @@ The role editor and PostgreSQL tests now cover direct and team assignments, perm
 
 The Users editor separates Profile, Access and Extension. Workspace access uses the existing organization membership policy. An organization owner can set the member's role and group. [Administration review](../docs/MORPHEUS_MODULES.md)
 
+The sign-in redesign passed desktop and mobile browser checks with the existing CSRF and session flow. Add User can assign an available extension while creating the account. Workspace membership, account creation and assignment are audited in one transaction. Browser and PostgreSQL tests verify a new extension assignment and reject unavailable or out-of-scope profiles. [Verification](../docs/PROJECT_STATUS.md#sign-in-and-user-extension-assignment--8-december-2026)
+
+The Access tab offers built-in and custom roles according to the actor's permissions. Super Admin can add named Softphone roles to the persistent platform directory. Admin can create users with those custom roles in a workspace where Admin can manage members. Custom roles grant access to the simulated Softphone and the user's workspace list. Admin can manage Dispositions under Settings. Existing audit accounts retain their audit access until explicitly reassigned. [Identity lifecycle and provisioning](../docs/architecture/IDENTITY.md)
+
+The built-in Agent role opens the Agent portal. Admin can create Agents in managed workspaces with optional group and extension assignments. PostgreSQL tests verified tenant isolation and denied access to the Users, Roles, Campaigns and Teams APIs from Agent sessions. [Agent access evidence](../docs/PROJECT_STATUS.md#agent-portal-and-user-groups--8-december-2026)
+
 ## Tickets
 
 ### M02-T01 — Identity lifecycle
@@ -41,6 +47,10 @@ The Users editor separates Profile, Access and Extension. Workspace access uses 
 - [ ] PR and test evidence linked.
 
 ### M02-T02 — RBAC
+
+The Roles table offers a full-page View action. Super Admin can rename custom roles and delete unassigned ones after confirmation. The backend checks the current role name and all account assignments, including inactive accounts, inside the write transaction. [API and authorization tests](../backend/tests/Integration/PlatformAccessTest.php)
+
+The platform role register opens both built-in and custom roles by stable role ID. The browser regression covers a legacy custom role also named agent, assignment labels and direct permission links after sign-in. [Verification](../docs/PROJECT_STATUS.md#agent-portal-and-user-groups--8-december-2026)
 **Status:** LOCALLY_VERIFIED  
 **Owner:** Unassigned  
 **Depends on:** M02-T01
@@ -49,7 +59,7 @@ The Users editor separates Profile, Access and Extension. Workspace access uses 
 **Implementation scope:** Define granular permissions and resource-level authorization.
 **Acceptance criteria:** Cross-role and unauthorized access tests pass.
 
-**Evidence.** The real HTTP suite exercised admin, auditor and operator roles, role escalation denial, self-demotion and self-deactivation denial, account updates, pagination and unknown parameters. Chrome exercised role assignment and account deactivation through the administration screen.
+**Evidence.** The HTTP suite covers the built-in, legacy audit and custom Softphone roles, including denied privilege escalation, workspace boundaries, deactivation controls and scoped settings. Chrome verified the Roles editor, the Access dropdown, Admin role assignment and Softphone-only navigation. [Platform access tests](../backend/tests/Integration/PlatformAccessTest.php)
 
 **Definition of done:**
 - [ ] Implementation or design artifact reviewed.

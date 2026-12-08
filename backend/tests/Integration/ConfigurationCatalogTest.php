@@ -68,6 +68,9 @@ final class ConfigurationCatalogTest extends WorkspaceTestCase
         $this->asMember($admin);
         $body['fields']['softphone'] = 'No';
         $this->patchJson($profiles.'/'.$record, $body + ['expected_version'=>1])->assertOk();
+        $this->getJson($endpoint)->assertOk()->assertJsonPath('data.extension.number','101');
+        $admin->update(['platform_role' => 'agent']);
+        $this->asMember($admin->refresh());
         $this->getJson($endpoint)->assertOk()->assertJsonPath('data.extension',null);
     }
 

@@ -1,0 +1,14 @@
+[Unit]
+Description=Custom Dialer call tracker (follows call events for Live Calls, the softphone timer and conferences)
+After=network.target asterisk.service postgresql.service
+
+[Service]
+User=www-data
+Group=www-data
+WorkingDirectory=/srv/custom-dialer/backend
+ExecStart=/usr/bin/php8.4 artisan dialer:track-calls --no-interaction
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,10 +1,11 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
-import { Headset, RadioTower, ClipboardList, PhoneIncoming, LogOut, LockKeyhole } from 'lucide-react'
+import { Headset, RadioTower, ClipboardList, PhoneIncoming, LogOut } from 'lucide-react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { readDirectory } from './modules/organizations/directory'
 import { renderScript } from './modules/management/settings-model'
 import { useWorkspace } from './workspace-context'
+import { isCustomRole } from './workspace-types'
 import { Button, EmptyState, ErrorState, PageHeader, Skeleton, ThemeButton } from './ui'
 
 const Monitor = lazy(() => import('./modules/monitoring/Monitor'))
@@ -27,15 +28,10 @@ export function AuthLayout({ children }: { children: ReactNode }) {
   }, [])
   return (
     <main className="signin-canvas">
-      <header className="signin-bar"><Brand /><ThemeButton /></header>
-      <section className="signin-panel">
-        <span className="signin-mark" aria-hidden="true"><LockKeyhole /></span>
-        {children}
-        <footer className="signin-foot">
-          <span><i className="signal-dot" />Simulated telephony</span>
-          <Link to="/lab">Open lab preview <span aria-hidden="true">↗</span></Link>
-        </footer>
-      </section>
+      <div className="signin-panel">
+        <header className="signin-bar"><Brand /><ThemeButton /></header>
+        <div className="signin-body">{children}</div>
+      </div>
     </main>
   )
 }
@@ -61,7 +57,7 @@ export function ConsoleFrame({
         <strong>{name}</strong>
         <ThemeButton/>
         {session?.permissions.includes('identity.users.read') && <Link to="/admin/dashboard">Administration</Link>}
-        {session?.role !== 'admin' && <Link to="/tools">Permitted modules</Link>}
+        {session && !isCustomRole(session.role) && session.role !== 'super_admin' && session.role !== 'agent' && <Link to="/tools">Permitted modules</Link>}
         {session?.permissions.includes('agents.read') && name !== 'Agent Screen' && (
           <Link to="/agent">Agent Screen</Link>
         )}
@@ -138,7 +134,8 @@ export function ScriptPreview() {
 }
 function useRehearsalRecords(kind:string, permission:string) {
   const {orgId,session}=useWorkspace()
-  const url='/api/v1/organizations/'+orgId+'/configuration/'+kind
+  const register = kind === 'agent-scripts' ? 'configuration-references' : 'configuration'
+  const url='/api/v1/organizations/'+orgId+'/'+register+'/'+kind
   return useQuery({queryKey:['register',url,'all'], enabled:Boolean(orgId && session?.permissions.includes(permission)),
     queryFn:({signal})=>readDirectory<{id:number;name:string;fields:Record<string,string>}>(url,signal)})
 }

@@ -32,6 +32,7 @@ export function OrganizationRoles(){
   const records=(roles.data??[]).filter(r=>(!group||r.groups.includes(group))&&(!member||r.members.includes(member)))
   return <section className="outbound-register"><PageHeader title="Roles" description="Configure organization permissions and assign them to members or groups.">
     <Button onClick={()=>void roles.refetch()} disabled={roles.isFetching}>Refresh</Button>
+    <Link className="btn btn-secondary" to="/admin/roles">Platform roles</Link>
     <Link className="btn btn-secondary" to="/admin/identity/users">Users</Link>
     {canEdit&&<Button variant="primary" onClick={()=>setEditing('new')}>New role</Button>}</PageHeader>
     {(group||member)&&<p>Showing roles assigned to the selected {group?'user group':'member'}.</p>}

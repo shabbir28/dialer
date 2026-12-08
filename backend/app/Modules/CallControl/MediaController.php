@@ -10,6 +10,7 @@ use App\Modules\Workspace\ConfigurationRecord;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
+use Symfony\Component\HttpFoundation\Response as BaseResponse;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 
@@ -29,21 +30,21 @@ final class MediaController
         return ApiResponse::page($request, $page, fn (object $row): array => [...(array) $row, 'retain_until' => $this->time($row->retain_until)]);
     }
 
-    public function downloadRecording(CallControlRequest $request, int $organization, int $recording): Response
+    public function downloadRecording(CallControlRequest $request, int $organization, int $recording): BaseResponse
     {
         DirectoryAccess::scope($request->user(), $organization);
-        $row = DB::table('recording_metadata')->where('organization_id', $organization)->where('id', $recording)->firstOrFail(['id']);
+        $row = DB::table('recording_metadata')->where('organization_id', $organization)->where('id', $recording)->firstOrFail(['id', 'storage_ref']);
 
-        return $this->audio('recording-'.$row->id.'.wav');
+        return $this->recording($row);
     }
 
-    public function downloadRecordingByCall(CallControlRequest $request, int $organization, string $call): Response
+    public function downloadRecordingByCall(CallControlRequest $request, int $organization, string $call): BaseResponse
     {
         DirectoryAccess::scope($request->user(), $organization);
         $record = CallActionController::findCall($organization, $call);
-        $row = DB::table('recording_metadata')->where('organization_id', $organization)->where('call_id', $record->id)->orderByDesc('id')->firstOrFail(['id']);
+        $row = DB::table('recording_metadata')->where('organization_id', $organization)->where('call_id', $record->id)->orderByDesc('id')->firstOrFail(['id', 'storage_ref']);
 
-        return $this->audio('recording-'.$row->id.'.wav');
+        return $this->recording($row);
     }
 
     public function voicemails(CallControlRequest $request, int $organization): JsonResponse
@@ -241,6 +242,23 @@ final class MediaController
 
         return ['configured' => $row !== null, 'url' => $fields['url'] ?? null, 'events' => $fields['events'] ?? [],
             'enabled' => (bool) ($fields['enabled'] ?? false), 'secret_set' => isset($fields['secret']), 'delivery' => 'mock'];
+    }
+
+    /** The real call recording when the call server wrote one; otherwise the silent synthetic clip. */
+    private function recording(object $row): BaseResponse
+    {
+        $directory = (string) config('dialer.recordings.directory');
+        $reference = (string) $row->storage_ref;
+        if ($directory !== '' && preg_match('/^file:(rec-[0-9]+\.[0-9]+\.wav)$/D', $reference, $match) === 1) {
+            $path = rtrim($directory, '/').'/'.$match[1];
+            abort_unless(is_file($path) && is_readable($path), 404, 'The recording file is not available.');
+
+            return response()->file($path, [
+                'Content-Type' => 'audio/wav', 'Content-Disposition' => 'attachment; filename="recording-'.$row->id.'.wav"', 'Cache-Control' => 'no-store',
+            ]);
+        }
+
+        return $this->audio('recording-'.$row->id.'.wav');
     }
 
     private function audio(string $name): Response

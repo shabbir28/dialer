@@ -70,20 +70,43 @@ final class OverviewController
         }
 
         $assets = DB::table('carrier_assets')->where('organization_id', $organization)->whereNull('archived_at');
+        $assetCounts = $actor->hasPermission('carriers.read')
+            ? $assets->whereIn('kind', ['endpoint', 'carrier'])->groupBy('kind')->selectRaw('kind, count(*) as total')->pluck('total', 'kind')
+            : null;
+        $campaignCounts = $actor->hasPermission('campaigns.read')
+            ? $campaigns->selectRaw('count(*) as total, count(*) filter (where current_version > 0) as published')->first()
+            : null;
+        $readCalls = $actor->hasPermission('calls.read');
+        $readInbound = $actor->hasPermission('inbound.read');
+        $inboundCount = null;
+        $callCount = null;
+        if ($readCalls && $readInbound) {
+            $counts = $calls->selectRaw("count(*) as total, count(*) filter (where direction = 'inbound') as inbound")->first();
+            $callCount = (int) $counts->total;
+            $inboundCount = (int) $counts->inbound;
+        } elseif ($readCalls) {
+            $callCount = $calls->count();
+        } elseif ($readInbound) {
+            $inboundCount = $calls->where('direction', 'inbound')->count();
+        }
         return ApiResponse::success($request, [
             'organization' => ['id' => $tenant->id, 'name' => $tenant->name], 'observed_at' => $now->toISOString(),
             'timezone' => $zone,
             'metrics' => [
-                'extensions' => $actor->hasPermission('carriers.read') ? (clone $assets)->where('kind', 'endpoint')->count() : null,
-                'sip_trunks' => $actor->hasPermission('carriers.read') ? $assets->where('kind', 'carrier')->count() : null,
+                'extensions' => $assetCounts === null ? null : (int) $assetCounts->get('endpoint', 0),
+                'sip_trunks' => $assetCounts === null ? null : (int) $assetCounts->get('carrier', 0),
                 'numbers' => $actor->hasPermission('inbound.read') ? DB::table('inbound_destinations')->where('organization_id', $organization)->where('kind', 'did')->count() : null,
                 'dial_patterns' => $actor->hasPermission('routing.read') ? DB::table('configuration_records')->where('organization_id', $organization)->where('kind', 'dial-patterns')->whereNull('deleted_at')->count() : null,
                 'calls_today' => $callsToday,
                 'calls_this_month' => $callsThisMonth,
                 'average_talk_seconds' => $averageTalk,
                 'agents' => $actor->hasPermission('agents.read') ? (clone $agents)->count() : null,
-                'campaigns' => $actor->hasPermission('campaigns.read') ? $campaigns->count() : null,
-                'calls' => $actor->hasPermission('calls.read') ? $calls->count() : null,
+                'campaigns' => $campaignCounts === null ? null : (int) $campaignCounts->total,
+                'published_campaigns' => $campaignCounts === null ? null : (int) $campaignCounts->published,
+                'calls' => $callCount,
+                'inbound_observations' => $inboundCount,
+                'outbound_simulations' => $actor->hasPermission('dialing.read')
+                    ? DB::table('dialing_simulations')->where('organization_id', $organization)->count() : null,
                 'suppressions' => $actor->hasPermission('compliance.read') ? $suppressions->count() : null,
             ],
             'retention_reviews_due' => $actor->hasPermission('compliance.manage') && $actor->can('manage', $tenant)

@@ -14,7 +14,7 @@ final class RecordingRequest extends ApiRequest
         $method = $this->route()->getActionMethod();
         $user = $this->user();
         if (in_array($method, ['grant', 'play', 'templates', 'assess', 'evaluations'], true)) {
-            return $user?->hasPermission('recordings.read') && in_array($user->platform_role, ['admin', 'auditor'], true);
+            return $user?->hasPermission('recordings.read') && $user->hasPermission('qa.review');
         }
         return $user?->hasPermission('recordings.' . ($this->isMethod('GET') ? 'read' : 'manage')) === true;
     }

@@ -39,3 +39,9 @@ test('ordered DID screening and header capture respect explicit inactive and bla
   assert.match(previewPreferences('did',p,{...sample,blocked:true}),/Stopped by blacklist/)
   assert.match(previewPreferences('did',{...p,active:false},sample),/Number is inactive/)
 })
+test('a programmable voice route needs a voice URL and then shows where the call instructions come from',()=>{
+  const p={route_type:'webhook',voice_method:'POST'}
+  assert.match(previewPreferences('did',p,input),/Enter the voice URL/)
+  assert.match(previewPreferences('did',{...p,voice_url:'https://hooks.example.org/voice'},input),/Fetch call instructions from https:\/\/hooks.example.org\/voice · POST/)
+  assert.match(previewPreferences('did',{...p,voice_url:'https://hooks.example.org/voice',active:false},input),/Number is inactive/)
+})

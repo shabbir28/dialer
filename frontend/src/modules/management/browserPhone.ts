@@ -1,0 +1,181 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Registerer, RegistererState, SessionState, UserAgent, type Invitation } from 'sip.js'
+import { SessionDescriptionHandler } from 'sip.js/lib/platform/web'
+
+export type BrowserPhoneDetails = { available: boolean; server: string | null; extension: string | null; username: string | null; password: string | null }
+export type BrowserPhoneState = 'off' | 'connecting' | 'ready' | 'in-call' | 'failed'
+
+/** How long after pressing Call a ring from the call server is accepted as our own call. */
+const EXPECT_MS = 45_000
+
+type Handlers = { onAnswered: () => void; onEnded: (answered: boolean) => void }
+
+/**
+ * Browser phone. It registers the signed-in member's extension with the call server over a secure WebSocket and picks
+ * up the call that the member has just asked for. Any other ring is offered to the member to answer or decline.
+ */
+export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handlers: Handlers, noiseReduction = true) {
+  const [state, setState] = useState<BrowserPhoneState>('off')
+  const [problem, setProblem] = useState('')
+  // A call that is ringing this extension and waits for the member to answer or decline.
+  const [incoming, setIncoming] = useState<{ from: string } | null>(null)
+  const audioEl = useRef<HTMLAudioElement | null>(null)
+  const expectUntil = useRef(0)
+  const session = useRef<Invitation | null>(null)
+  const callbacks = useRef(handlers)
+  const noise = useRef(noiseReduction)
+  noise.current = noiseReduction
+  callbacks.current = handlers
+
+  const server = details?.available ? details.server : null
+  const username = details?.username ?? null
+  const password = details?.password ?? null
+
+  useEffect(() => {
+    if (!server || !username || !password) { setState('off'); return }
+    const uri = UserAgent.makeURI('sip:' + username + '@' + window.location.hostname)
+    if (!uri) { setState('failed'); setProblem('The browser phone address is not valid.'); return }
+    const audio = new Audio()
+    audio.autoplay = true
+    let stopped = false
+    setState('connecting'); setProblem('')
+
+    const constraints = () => ({ audio: { echoCancellation: true, autoGainControl: true, noiseSuppression: noise.current }, video: false })
+    const blocked = () => { setProblem('The microphone was blocked, so the call could not be answered. Allow it in the browser and try again.') }
+    audioEl.current = audio
+    const agent = new UserAgent({
+      uri,
+      transportOptions: { server },
+      authorizationUsername: username,
+      authorizationPassword: password,
+      logLevel: 'error',
+      // The call server's own STUN service lets the browser tell it the public address behind a home or office router;
+      // without it the server would send sound to a private address and nothing would be heard.
+      sessionDescriptionHandlerFactoryOptions: { peerConnectionConfiguration: { iceServers: [{ urls: 'stun:' + window.location.hostname + ':3478' }] } },
+      delegate: {
+        onInvite: (invitation) => {
+          if (session.current) {
+            void invitation.reject({ statusCode: 486 })
+            return
+          }
+          session.current = invitation
+          let answered = false
+          invitation.stateChange.addListener((next) => {
+            if (next === SessionState.Established) {
+              answered = true
+              const handler = invitation.sessionDescriptionHandler
+              if (handler instanceof SessionDescriptionHandler) {
+                const stream = new MediaStream()
+                handler.peerConnection?.getReceivers().forEach((receiver) => { if (receiver.track) stream.addTrack(receiver.track) })
+                audio.srcObject = stream
+                void audio.play().catch(() => undefined)
+              }
+              setIncoming(null)
+              setState('in-call')
+              callbacks.current.onAnswered()
+            } else if (next === SessionState.Terminated) {
+              audio.srcObject = null
+              mutedRef.current = false; heldRef.current = false
+              if (session.current === invitation) session.current = null
+              setIncoming(null)
+              if (!stopped) setState('ready')
+              callbacks.current.onEnded(answered)
+            }
+          })
+          if (Date.now() <= expectUntil.current) {
+            // The ring that follows our own Call press: pick it up at once, but stay silent until the customer answers.
+            expectUntil.current = 0
+            audio.muted = true
+            void invitation.accept({ sessionDescriptionHandlerOptions: { constraints: constraints() } }).catch(blocked)
+          } else {
+            // Any other ring (a call to this extension, or a transfer): let the member choose.
+            audio.muted = false
+            setIncoming({ from: invitation.remoteIdentity.uri.user ?? 'Unknown' })
+          }
+        },
+      },
+    })
+    const registerer = new Registerer(agent, { expires: 300 })
+    registerer.stateChange.addListener((next) => {
+      if (stopped) return
+      if (next === RegistererState.Registered) { setState((current) => (current === 'in-call' ? current : 'ready')); setProblem('') }
+      if (next === RegistererState.Unregistered) setState((current) => (current === 'in-call' ? current : 'connecting'))
+    })
+    // A brand-new extension needs a moment before the call server knows it, so registering is retried for a short while.
+    const connect = async () => {
+      await agent.start()
+      for (let attempt = 1; !stopped; attempt++) {
+        try { await registerer.register(); return } catch {
+          if (attempt >= 8) throw new Error('register')
+          await new Promise((resolve) => window.setTimeout(resolve, 3000))
+        }
+      }
+    }
+    connect().catch(() => { if (!stopped) { setState('failed'); setProblem('The browser phone could not reach the call server.') } })
+
+    return () => {
+      stopped = true
+      session.current = null
+      void agent.stop().catch(() => undefined)
+    }
+  }, [server, username, password])
+
+  /** Hears the other side (true) or keeps the call silent (false). A call we placed stays silent until the customer answers. */
+  const listen = useCallback((on: boolean) => { if (audioEl.current) audioEl.current.muted = !on }, [])
+  const answerIncoming = useCallback(() => {
+    const current = session.current
+    if (current) void current.accept({ sessionDescriptionHandlerOptions: { constraints: { audio: { echoCancellation: true, autoGainControl: true, noiseSuppression: noise.current }, video: false } } })
+      .catch(() => setProblem('The microphone was blocked, so the call could not be answered. Allow it in the browser and try again.'))
+  }, [])
+  const declineIncoming = useCallback(() => {
+    const current = session.current
+    setIncoming(null)
+    if (current) void current.reject({ statusCode: 603 }).catch(() => undefined)
+  }, [])
+  /** Call just before asking the server to place a call, so the ring that follows is accepted. */
+  const expectCall = useCallback(() => { expectUntil.current = Date.now() + EXPECT_MS }, [])
+  const hangup = useCallback(() => {
+    expectUntil.current = 0
+    const current = session.current
+    if (current) void current.bye().catch(() => undefined)
+  }, [])
+  /** Switches background-noise suppression on the microphone of a call that is already running. */
+  const applyNoiseReduction = useCallback((on: boolean) => {
+    const handler = session.current?.sessionDescriptionHandler
+    if (handler instanceof SessionDescriptionHandler) {
+      handler.peerConnection?.getSenders().forEach((sender) => {
+        void sender.track?.applyConstraints({ echoCancellation: true, autoGainControl: true, noiseSuppression: on }).catch(() => undefined)
+      })
+    }
+  }, [])
+  const mutedRef = useRef(false)
+  const heldRef = useRef(false)
+  const applyTracks = useCallback(() => {
+    const handler = session.current?.sessionDescriptionHandler
+    if (!(handler instanceof SessionDescriptionHandler)) return
+    handler.peerConnection?.getSenders().forEach((sender) => { if (sender.track) sender.track.enabled = !mutedRef.current && !heldRef.current })
+    handler.peerConnection?.getReceivers().forEach((receiver) => { receiver.track.enabled = !heldRef.current })
+  }, [])
+  /** Stops sending your voice (and keeps it stopped through a hold) until switched off. */
+  const mute = useCallback((muted: boolean) => { mutedRef.current = muted; applyTracks() }, [applyTracks])
+  /**
+   * Puts the call on hold or takes it off hold with a re-INVITE. The call server then plays music to the customer.
+   * Resolves true when the call server accepted the change.
+   */
+  const hold = useCallback((on: boolean) => new Promise<boolean>((resolve) => {
+    const current = session.current
+    if (!current || heldRef.current === on) { resolve(heldRef.current === on); return }
+    const options = current.sessionDescriptionHandlerOptionsReInvite as Record<string, unknown>
+    options.hold = on
+    current.sessionDescriptionHandlerOptionsReInvite = options
+    heldRef.current = on
+    current.invite({
+      requestDelegate: {
+        onAccept: () => { applyTracks(); resolve(true) },
+        onReject: () => { heldRef.current = !on; options.hold = !on; applyTracks(); resolve(false) },
+      },
+    }).catch(() => { heldRef.current = !on; options.hold = !on; applyTracks(); resolve(false) })
+  }), [applyTracks])
+
+  return { state, problem, incoming, listen, answerIncoming, declineIncoming, expectCall, hangup, mute, hold, applyNoiseReduction }
+}

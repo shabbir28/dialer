@@ -34,14 +34,19 @@ export function csrfHeader(cookie: string): string | null {
   }
 }
 
+export function allowsWorkspaceOrigin(address: Pick<Location, 'hostname' | 'origin' | 'protocol'>, publicDemoOrigins?: string) {
+  return ['127.0.0.1', 'localhost', '[::1]'].includes(address.hostname) ||
+    (address.protocol === 'https:' && publicDemoOrigins?.split(',').includes(address.origin) === true)
+}
+
 export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<Envelope<T>> {
   const resource = path.split('?', 1)[0] ?? ''
   if (
     !/^\/api\/v1\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+(?:\.json)?$/i.test(resource) ||
     path.includes('#') ||
-    !['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
+    !allowsWorkspaceOrigin(location, import.meta.env?.VITE_PUBLIC_DEMO_ORIGIN)
   ) {
-    throw new ApiError(0, 'This request requires the local workspace.')
+    throw new ApiError(0, 'Open the workspace at its configured address.')
   }
   const method = (options.method ?? 'GET').toUpperCase()
   const headers = new Headers(options.headers)
@@ -54,6 +59,7 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
     headers.set('X-XSRF-TOKEN', token)
   }
   const timeout = AbortSignal.timeout(15000)
+  const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout
   const response = await fetch(path, {
     ...options,
     method,
@@ -62,11 +68,18 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
     mode: 'same-origin',
     credentials: 'same-origin',
     redirect: 'error',
-    signal: options.signal ? AbortSignal.any([options.signal, timeout]) : timeout,
+    signal,
   })
   const id = response.headers.get('X-Request-ID')
-  const contentType = response.headers.get('Content-Type') ?? ''
-  const body = contentType.includes('application/json') ? await response.json() : null
+  let body = null
+  if (response.headers.get('Content-Type')?.toLowerCase().includes('application/json')) {
+    try {
+      const json = await response.json()
+      if (json && typeof json === 'object' && !Array.isArray(json)) body = json
+    } catch (error) {
+      if (signal.aborted) throw error
+    }
+  }
   if (!response.ok) {
     if (response.status === 401 && typeof window !== 'undefined')
       window.dispatchEvent(new Event('workspace:unauthenticated'))

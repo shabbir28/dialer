@@ -596,6 +596,303 @@
         ]
       }
     },
+    "/api/v1/organizations/{organization}/agent-portal": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Read the signed-in Agent’s group and effective permissions",
+        "operationId": "getAgentPortal",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AgentPortalState"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/agent-portal/presence": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "put": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Pause or resume the signed-in Agent in the simulation",
+        "operationId": "updateAgentPresence",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AgentPortalState"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "paused"
+                ],
+                "properties": {
+                  "paused": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/agent-portal/actions": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Authorize a simulated phone action against the Agent’s current group",
+        "operationId": "authorizeAgentPhoneAction",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "mode",
+                        "action"
+                      ],
+                      "properties": {
+                        "mode": {
+                          "const": "simulation"
+                        },
+                        "action": {
+                          "type": "string",
+                          "enum": [
+                            "manual_dial",
+                            "inbound_calls",
+                            "transfer",
+                            "hangup"
+                          ]
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "action"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "manual_dial",
+                      "inbound_calls",
+                      "transfer",
+                      "hangup"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
     "/api/v1/organizations/{organization}/agents": {
       "parameters": [
         {
@@ -5434,6 +5731,7 @@
             "$ref": "#/components/responses/WorkspaceError422"
           }
         },
+        "description": "Access to Settings catalogs requires the additional settings permission, except Dispositions.",
         "security": [
           {
             "WorkspaceSession": []
@@ -5537,6 +5835,7 @@
             }
           }
         },
+        "description": "Access to Settings catalogs requires the additional settings permission, except Dispositions.",
         "security": [
           {
             "WorkspaceSession": []
@@ -5694,6 +5993,7 @@
             }
           }
         },
+        "description": "Access to Settings catalogs requires the additional settings permission, except Dispositions.",
         "security": [
           {
             "WorkspaceSession": []
@@ -5782,11 +6082,138 @@
             }
           }
         },
+        "description": "Access to Settings catalogs requires the additional settings permission, except Dispositions.",
         "security": [
           {
             "WorkspaceSession": []
           }
         ]
+      }
+    },
+    "/api/v1/organizations/{organization}/configuration-references/{kind}": {
+      "get": {
+        "operationId": "listConfigurationReferences",
+        "summary": "List configuration references for an operational workflow",
+        "tags": [
+          "Local configuration"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          },
+          {
+            "name": "organization",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "format": "int64"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "agent-scripts",
+                "audio-library",
+                "custom-fields",
+                "time-conditions"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List configuration references for an operational workflow",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "fields": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "fields"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "description": "Returns a limited read-only representation of settings used by campaign, script and lead workflows in a workspace."
       }
     },
     "/api/v1/organizations/{organization}/campaigns": {
@@ -8008,6 +8435,270 @@
         ]
       }
     },
+    "/api/v1/organizations/{organization}/disposition-activity": {
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "List saved call dispositions",
+        "operationId": "listDispositionActivity",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "campaign",
+            "schema": {
+              "type": "string",
+              "pattern": "^(global|[1-9][0-9]{0,17})$"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "source",
+                          "id",
+                          "call_id",
+                          "saved_at",
+                          "disposition",
+                          "campaign",
+                          "agent",
+                          "number",
+                          "extension",
+                          "customer_name"
+                        ],
+                        "properties": {
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "Softphone",
+                              "Call record"
+                            ]
+                          },
+                          "id": {
+                            "type": "integer"
+                          },
+                          "call_id": {
+                            "type": "integer"
+                          },
+                          "saved_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "disposition": {
+                            "type": "string"
+                          },
+                          "campaign": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "agent": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "number": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "extension": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "customer_name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Current lead name in the workspace, when authorized and unambiguous."
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "description": "Returns saved call outcomes for authorized workspace administrators in a half-open UTC date range. Campaign filters use the disposition campaign ID. Global selects outcomes without a recorded campaign.",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ]
+    },
+    "/api/v1/organizations/{organization}/disposition-activity/export": {
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Export all matching saved call dispositions as CSV",
+        "operationId": "exportDispositionActivity",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "campaign",
+            "schema": {
+              "type": "string",
+              "pattern": "^(global|[1-9][0-9]{0,17})$"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "description": "Downloads every matching saved call disposition as UTF-8 CSV. Requires the report read permissions plus reports.manage. Timestamps use UTC. Columns are Saved at (UTC), Disposition, Campaign, Agent name, Customer number and Extension. Customer number is the number saved with the call and is blank when no number was recorded.",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ]
+    },
     "/api/v1/auth/csrf": {
       "get": {
         "operationId": "initializeCsrf",
@@ -8381,7 +9072,8 @@
           "500": {
             "$ref": "#/components/responses/InternalError"
           }
-        }
+        },
+        "description": "Super Admin can list all platform accounts. Admin sees custom-role accounts in shared workspaces."
       },
       "post": {
         "operationId": "createIdentityUser",
@@ -8443,6 +9135,9 @@
           "403": {
             "$ref": "#/components/responses/WorkspaceError403"
           },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
           "419": {
             "$ref": "#/components/responses/WorkspaceError419"
           },
@@ -8479,12 +9174,22 @@
                     "writeOnly": true
                   },
                   "role": {
-                    "type": "string",
-                    "enum": [
-                      "admin",
-                      "auditor",
-                      "operator"
-                    ]
+                    "$ref": "#/components/schemas/PlatformRoleCode"
+                  },
+                  "organization_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Required for an Agent, a custom Softphone role, or an extension assignment. The caller must be authorized to manage this workspace."
+                  },
+                  "extension_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Optional ID of an active, unassigned extension profile in the specified workspace. Requires carrier management access. Account creation, workspace membership, and extension assignment are committed together."
+                  },
+                  "team_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Optional group ID in the assigned workspace. This field applies when creating an Agent."
                   }
                 },
                 "required": [
@@ -8497,7 +9202,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Super Admin can assign built-in or custom roles. Admin can only create custom-role users. A custom-role user joins the selected workspace as a viewer."
       }
     },
     "/api/v1/identity/users/{user}": {
@@ -8587,12 +9293,7 @@
                     "maxLength": 100
                   },
                   "role": {
-                    "type": "string",
-                    "enum": [
-                      "admin",
-                      "auditor",
-                      "operator"
-                    ]
+                    "$ref": "#/components/schemas/PlatformRoleCode"
                   }
                 },
                 "required": [],
@@ -8855,6 +9556,398 @@
             "$ref": "#/components/responses/InternalError"
           }
         }
+      }
+    },
+    "/api/v1/identity/roles": {
+      "get": {
+        "operationId": "listCustomPlatformRoles",
+        "summary": "List custom Softphone roles",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List custom Softphone roles",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CustomPlatformRole"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "description": "Returns the assignable custom roles and the count of active accounts visible to the caller."
+      },
+      "post": {
+        "operationId": "createCustomPlatformRole",
+        "summary": "Create a custom Softphone role",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "description": "Decoded value of the first-party XSRF-TOKEN cookie.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Create a custom Softphone role",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CustomPlatformRole"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "description": "Super Admin can create a named role with fixed access to the simulated Softphone."
+      }
+    },
+    "/api/v1/identity/roles/{role}": {
+      "parameters": [
+        {
+          "name": "role",
+          "in": "path",
+          "required": true,
+          "description": "Numeric ID from the custom role code. Built-in roles are protected.",
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "renameCustomPlatformRole",
+        "summary": "Rename a custom platform role",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "description": "Decoded value of the first-party XSRF-TOKEN cookie.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rename a custom platform role",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CustomPlatformRole"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "expected_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                },
+                "required": [
+                  "name",
+                  "expected_name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "description": "Requires Super Admin. The original role name must still match. Assigned accounts keep the same role."
+      },
+      "delete": {
+        "operationId": "deleteCustomPlatformRole",
+        "summary": "Delete an unassigned custom platform role",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "description": "Decoded value of the first-party XSRF-TOKEN cookie.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Delete an unassigned custom platform role",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "deleted"
+                      ],
+                      "properties": {
+                        "deleted": {
+                          "const": true
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expected_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                },
+                "required": [
+                  "expected_name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "description": "Requires Super Admin. The original role name must still match. Any existing account assignment prevents deletion."
       }
     },
     "/api/v1/organizations/{organization}/inbound/destinations": {
@@ -9684,6 +10777,9 @@
                               },
                               "name": {
                                 "type": "string"
+                              },
+                              "number": {
+                                "type": "string"
                               }
                             }
                           }
@@ -9743,6 +10839,9 @@
                                 "minimum": 1
                               },
                               "name": {
+                                "type": "string"
+                              },
+                              "number": {
                                 "type": "string"
                               }
                             }
@@ -9821,6 +10920,94 @@
             "WorkspaceSession": []
           }
         ]
+      }
+    },
+    "/api/v1/voice/demo": {
+      "get": {
+        "operationId": "demoVoiceGet",
+        "summary": "Programmable voice demo endpoint (GET)",
+        "tags": [
+          "Inbound"
+        ],
+        "description": "A public, ready-made voice endpoint for trying the programmable voice route of a number. It returns a MoXML document: a greeting and a menu (1 for the workspace queue, 2 to hear the caller's number). Reads only Digits and From. Not part of the workspace session.",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A voice document",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Play>hello-world</Play><Hangup/></Response>"
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "demoVoicePost",
+        "summary": "Programmable voice demo endpoint (POST)",
+        "tags": [
+          "Inbound"
+        ],
+        "description": "A public, ready-made voice endpoint for trying the programmable voice route of a number. It returns a MoXML document: a greeting and a menu (1 for the workspace queue, 2 to hear the caller's number). Reads only Digits and From. Not part of the workspace session.",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A voice document",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Play>hello-world</Play><Hangup/></Response>"
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
       }
     },
     "/api/v1/organizations/{organization}/lead-filters/preview": {
@@ -14499,6 +15686,122 @@
         ]
       }
     },
+    "/api/v1/organizations/{organization}/memberships/{member}/agent-group": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        },
+        {
+          "name": "member",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "patch": {
+        "tags": [
+          "Organizations"
+        ],
+        "summary": "Assign or clear a group for an active Agent workspace member",
+        "operationId": "assignOrganizationAgentGroup",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/OrgMember"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "team_id"
+                ],
+                "properties": {
+                  "team_id": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
     "/api/v1/organizations/{organization}/overview": {
       "parameters": [
         {
@@ -14643,6 +15946,27 @@
                                 "null"
                               ],
                               "minimum": 0
+                            },
+                            "published_campaigns": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 0
+                            },
+                            "inbound_observations": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 0
+                            },
+                            "outbound_simulations": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 0
                             }
                           },
                           "required": [
@@ -14656,7 +15980,10 @@
                             "dial_patterns",
                             "calls_today",
                             "calls_this_month",
-                            "average_talk_seconds"
+                            "average_talk_seconds",
+                            "published_campaigns",
+                            "inbound_observations",
+                            "outbound_simulations"
                           ],
                           "additionalProperties": false
                         },
@@ -18284,7 +19611,7 @@
         "tags": [
           "Agents"
         ],
-        "summary": "Read the signed-in member’s enabled rehearsal extension",
+        "summary": "Read the memberâ€™s effective softphone line and availability",
         "operationId": "getMySoftphoneExtension",
         "parameters": [
           {
@@ -18309,7 +19636,11 @@
                       "additionalProperties": false,
                       "required": [
                         "mode",
-                        "extension"
+                        "extension",
+                        "paused",
+                        "can_pause",
+                        "dids",
+                        "caller_id"
                       ],
                       "properties": {
                         "mode": {
@@ -18325,7 +19656,8 @@
                               "additionalProperties": false,
                               "required": [
                                 "name",
-                                "number"
+                                "number",
+                                "id"
                               ],
                               "properties": {
                                 "name": {
@@ -18333,10 +19665,46 @@
                                 },
                                 "number": {
                                   "type": "string"
+                                },
+                                "id": {
+                                  "type": "integer",
+                                  "minimum": 1
                                 }
                               }
                             }
                           ]
+                        },
+                        "paused": {
+                          "type": "boolean"
+                        },
+                        "can_pause": {
+                          "type": "boolean"
+                        },
+                        "dids": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "number",
+                              "display",
+                              "label"
+                            ],
+                            "properties": {
+                              "number": {
+                                "type": "string"
+                              },
+                              "display": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "caller_id": {
+                          "type": "string"
                         }
                       }
                     },
@@ -18366,6 +19734,113 @@
             "$ref": "#/components/responses/WorkspaceError422"
           }
         },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Select an active workspace line for Super Admin or change an authorized managerâ€™s assignment",
+        "operationId": "selectMySoftphoneExtension",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer",
+                          "minimum": 1
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "extension_id",
+                  "previous_id"
+                ],
+                "properties": {
+                  "extension_id": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "previous_id": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "description": "Super Admin selection is private to that member and workspace. Selection preserves extension ownership and the softphone switch. An inactive, archived or unnumbered line cannot be selected.",
         "security": [
           {
             "WorkspaceSession": []
@@ -18401,6 +19876,28 @@
           },
           {
             "$ref": "#/components/parameters/PerPage"
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "Start of the optional time window (UTC, inclusive). Send together with to.",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "description": "End of the optional time window (UTC, exclusive). Must be after from.",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+            }
           }
         ],
         "responses": {
@@ -18483,9 +19980,10 @@
                 "outcome": "completed",
                 "duration_seconds": 42,
                 "started_at": "2026-12-05T09:30:00Z",
-                "disposition": "information_provided",
+                "disposition": null,
                 "notes": "Synthetic rehearsal",
-                "transferred_to": null
+                "transferred_to": null,
+                "disposition_id": 17
               }
             }
           }
@@ -18561,6 +20059,1658 @@
           },
           "422": {
             "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/dial": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Place a call from my softphone extension",
+        "operationId": "dialFromSoftphone",
+        "description": "Asterisk rings the signed-in member's softphone extension first, then dials the destination through the carrier trunk. Suppressed, revoked or expired contacts are refused. Only numbers on the lab allowlist are dialed live; every other number is recorded as a simulation and never dispatched. Live calling needs DIALER_CALL_PROVIDER=asterisk on the server.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SoftphoneDialInput"
+              },
+              "example": {
+                "destination": "+15550100000"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Accepted. mode says whether the call went to the call server (live) or was only recorded (simulation).",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SoftphoneDial"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/webrtc": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Read the browser-phone connection details for my extension",
+        "operationId": "getMySoftphoneWebRtc",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "available",
+                        "server",
+                        "extension",
+                        "username",
+                        "password"
+                      ],
+                      "properties": {
+                        "available": {
+                          "type": "boolean"
+                        },
+                        "server": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "extension": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "username": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "password": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/presence": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "put": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Pause or resume new calls for this member in the workspace",
+        "operationId": "setSoftphonePresence",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "paused"
+                      ],
+                      "properties": {
+                        "paused": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "paused"
+                ],
+                "properties": {
+                  "paused": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/extensions": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "List active numbered workspace lines for Super Admin softphone selection",
+        "operationId": "listSuperAdminSoftphoneLines",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "name",
+                          "number",
+                          "id"
+                        ],
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "integer",
+                            "minimum": 1
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/dispositions": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "List configured wrap-up dispositions for the signed-in member",
+        "operationId": "listSoftphoneDispositions",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "id",
+                          "label",
+                          "campaign_name"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "campaign_name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Current campaign name for a campaign-specific choice, or null for All campaigns."
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "description": "Super Admin sees global and campaign-specific dispositions in the current workspace. Other members see eligible global dispositions. Agent group callback permissions apply. The campaign name is display metadata. Saving uses disposition_id and preserves the original disposition label.",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/live": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        },
+        {
+          "name": "since",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "description": "Only consider calls that started at or after this time."
+        }
+      ],
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Read what the call server says about my current call",
+        "operationId": "getMySoftphoneCallState",
+        "description": "The state is none, ringing (the customer or the next extension has not answered yet), connected (answered: connected_seconds counts from the answer) or ended. The softphone starts its timer only on connected. It reflects events recorded from the call server and never contains phone numbers.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "state",
+                        "call_id",
+                        "connected_seconds",
+                        "recording"
+                      ],
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "ringing",
+                            "connected",
+                            "ended"
+                          ]
+                        },
+                        "call_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "direction": {
+                          "type": "string"
+                        },
+                        "connected_seconds": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0
+                        },
+                        "recording": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/transfer-targets": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "List the extensions a call can be transferred to",
+        "operationId": "listSoftphoneTransferTargets",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "extensions",
+                        "queues"
+                      ],
+                      "properties": {
+                        "extensions": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "number",
+                              "name"
+                            ],
+                            "properties": {
+                              "number": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "queues": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^org[0-9]{1,9}support$"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/transfer": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Transfer my current call to another extension in the workspace",
+        "operationId": "transferSoftphoneCall",
+        "description": "The customer is moved out of my call and the chosen extension rings. Only extensions of the same workspace are accepted. Without live calling the request is recorded as a simulation and dispatched is false.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SoftphoneTransferInput"
+              },
+              "example": {
+                "extension": "1002"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "mode",
+                        "dispatched",
+                        "extension"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "mode": {
+                          "type": "string"
+                        },
+                        "dispatched": {
+                          "type": "boolean"
+                        },
+                        "extension": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/warm-transfer": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Read the state of my warm transfer",
+        "operationId": "getSoftphoneWarmTransfer",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "state",
+                        "extension",
+                        "consult_joined"
+                      ],
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "consulting",
+                            "conference"
+                          ]
+                        },
+                        "extension": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "consult_joined": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Start a warm transfer: consult another extension while the customer waits",
+        "operationId": "startSoftphoneWarmTransfer",
+        "description": "The customer waits with hold music, the agent talks to the chosen extension, and either joins all three (merge) or returns to the customer (cancel). Needs a connected call; without live calling nothing is moved and dispatched is false.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "mode",
+                        "dispatched",
+                        "state"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "mode": {
+                          "type": "string"
+                        },
+                        "dispatched": {
+                          "type": "boolean"
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "consulting"
+                          ]
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SoftphoneWarmTransferInput"
+              },
+              "example": {
+                "extension": "1002"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/warm-transfer/merge": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Join the customer, the consulted extension and me in one three-way call",
+        "operationId": "mergeSoftphoneWarmTransfer",
+        "description": "After this the agent may hang up: the other two stay connected.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "mode",
+                        "dispatched",
+                        "state",
+                        "extension"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "mode": {
+                          "type": "string"
+                        },
+                        "dispatched": {
+                          "type": "boolean"
+                        },
+                        "state": {
+                          "type": "string"
+                        },
+                        "extension": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/warm-transfer/cancel": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Cancel the consult and return to the customer",
+        "operationId": "cancelSoftphoneWarmTransfer",
+        "description": "The consulted extension is hung up and the customer is back on the line with the agent.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "mode",
+                        "dispatched",
+                        "state",
+                        "extension"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "mode": {
+                          "type": "string"
+                        },
+                        "dispatched": {
+                          "type": "boolean"
+                        },
+                        "state": {
+                          "type": "string"
+                        },
+                        "extension": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/queue-transfer": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Transfer my current call to the workspace queue",
+        "operationId": "transferSoftphoneCallToQueue",
+        "description": "The customer waits with music until an agent who is not on another call is free. Only the workspace's own queue is accepted.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "mode",
+                        "dispatched",
+                        "queue"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "mode": {
+                          "type": "string"
+                        },
+                        "dispatched": {
+                          "type": "boolean"
+                        },
+                        "queue": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SoftphoneQueueTransferInput"
+              },
+              "example": {
+                "queue": "org1support"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/recording": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Pause or resume the recording of my current call",
+        "operationId": "controlSoftphoneRecording",
+        "description": "Recording starts by itself when the call is connected. While paused neither side is recorded.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "mode",
+                        "dispatched",
+                        "recording"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "mode": {
+                          "type": "string"
+                        },
+                        "dispatched": {
+                          "type": "boolean"
+                        },
+                        "recording": {
+                          "type": "string",
+                          "enum": [
+                            "recording",
+                            "paused",
+                            "unavailable"
+                          ]
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SoftphoneRecordingInput"
+              },
+              "example": {
+                "action": "pause"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/caller-id": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "put": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Choose which of the member's numbers customers see on outbound calls",
+        "operationId": "setSoftphoneCallerId",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "caller_id"
+                      ],
+                      "properties": {
+                        "caller_id": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "number"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "number": {
+                    "type": "string",
+                    "pattern": "^\\+?[0-9 ]{7,16}$"
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -19964,6 +23114,7 @@
             "$ref": "#/components/responses/WorkspaceError422"
           }
         },
+        "description": "Access to Settings catalogs requires the additional settings permission, except Dispositions.",
         "security": [
           {
             "TenantClientToken": []
@@ -20065,6 +23216,7 @@
             }
           }
         },
+        "description": "Access to Settings catalogs requires the additional settings permission, except Dispositions.",
         "security": [
           {
             "TenantClientToken": []
@@ -21399,6 +24551,7 @@
             }
           }
         },
+        "description": "Access to Settings catalogs requires the additional settings permission, except Dispositions.",
         "security": [
           {
             "TenantClientToken": []
@@ -21495,6 +24648,7 @@
             }
           }
         },
+        "description": "Access to Settings catalogs requires the additional settings permission, except Dispositions.",
         "security": [
           {
             "TenantClientToken": []
@@ -29180,6 +32334,51 @@
           "version"
         ]
       },
+      "AgentPortalState": {
+        "type": "object",
+        "required": [
+          "mode",
+          "paused",
+          "group",
+          "permissions"
+        ],
+        "properties": {
+          "mode": {
+            "const": "simulation"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          },
+          "permissions": {
+            "$ref": "#/components/schemas/DialerRestrictions"
+          }
+        },
+        "additionalProperties": false
+      },
       "AgentRegistryEntry": {
         "type": "object",
         "properties": {
@@ -33790,15 +36989,19 @@
             "maxLength": 254
           },
           "role": {
-            "type": "string",
-            "enum": [
-              "admin",
-              "auditor",
-              "operator"
-            ]
+            "$ref": "#/components/schemas/PlatformRoleCode"
           },
           "active": {
             "type": "boolean"
+          },
+          "restricted_access": {
+            "type": "boolean",
+            "description": "True for an existing account retaining its previous audit access."
+          },
+          "role_name": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Display name when the account has a custom Softphone role."
           }
         },
         "required": [
@@ -33806,7 +37009,8 @@
           "name",
           "email",
           "role",
-          "active"
+          "active",
+          "restricted_access"
         ],
         "additionalProperties": false
       },
@@ -33828,21 +37032,25 @@
             "maxLength": 254
           },
           "role": {
-            "type": "string",
-            "enum": [
-              "admin",
-              "auditor",
-              "operator"
-            ]
+            "$ref": "#/components/schemas/PlatformRoleCode"
           },
           "active": {
             "type": "boolean"
+          },
+          "restricted_access": {
+            "type": "boolean",
+            "description": "True for an existing account retaining its previous audit access."
           },
           "permissions": {
             "type": "array",
             "items": {
               "type": "string"
             }
+          },
+          "role_name": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Display name when the account has a custom Softphone role."
           }
         },
         "required": [
@@ -33851,6 +37059,7 @@
           "email",
           "role",
           "active",
+          "restricted_access",
           "permissions"
         ],
         "additionalProperties": false
@@ -33931,6 +37140,39 @@
           "resource_id",
           "request_id",
           "created_at"
+        ],
+        "additionalProperties": false
+      },
+      "PlatformRoleCode": {
+        "type": "string",
+        "pattern": "^(?:admin|super_admin|agent|custom:[1-9][0-9]{0,17})$"
+      },
+      "CustomPlatformRole": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "pattern": "^custom:[1-9][0-9]{0,17}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "active_users": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "can_delete": {
+            "type": "boolean",
+            "description": "True for a role manager when no active or inactive account holds the role."
+          }
+        },
+        "required": [
+          "role",
+          "name",
+          "active_users",
+          "can_delete"
         ],
         "additionalProperties": false
       },
@@ -34960,6 +38202,16 @@
           "branch_id": {
             "type": "integer",
             "minimum": 1
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "dialer_restrictions": {
+            "$ref": "#/components/schemas/DialerRestrictions"
           }
         },
         "additionalProperties": false
@@ -34999,6 +38251,12 @@
                 "type": "null"
               }
             ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "is_agent": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -35077,6 +38335,16 @@
           "branch_id": {
             "type": "integer",
             "minimum": 1
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "dialer_restrictions": {
+            "$ref": "#/components/schemas/DialerRestrictions"
           }
         },
         "additionalProperties": false
@@ -35093,6 +38361,16 @@
           "branch_id": {
             "type": "integer",
             "minimum": 1
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "dialer_restrictions": {
+            "$ref": "#/components/schemas/DialerRestrictions"
           }
         },
         "additionalProperties": false,
@@ -35179,6 +38457,23 @@
           }
         },
         "additionalProperties": false
+      },
+      "DialerRestrictions": {
+        "type": "array",
+        "uniqueItems": true,
+        "maxItems": 7,
+        "items": {
+          "type": "string",
+          "enum": [
+            "manual_dial",
+            "inbound_calls",
+            "transfer",
+            "hangup",
+            "pause",
+            "callback_disposition",
+            "call_history"
+          ]
+        }
       },
       "ProviderSnapshot": {
         "type": "object",
@@ -35593,7 +38888,8 @@
               "queue",
               "voicemail",
               "conference",
-              "time-condition"
+              "time-condition",
+              "webhook"
             ],
             "x-section": "Routing"
           },
@@ -35679,6 +38975,47 @@
             "title": "Header values replace what the lead already has",
             "type": "boolean",
             "x-section": "Recording & capture"
+          },
+          "voice_url": {
+            "title": "Voice URL",
+            "type": "string",
+            "maxLength": 500,
+            "x-section": "Routing"
+          },
+          "voice_method": {
+            "title": "Method",
+            "type": "string",
+            "enum": [
+              "POST",
+              "GET"
+            ],
+            "x-section": "Routing"
+          },
+          "voice_fallback_url": {
+            "title": "Fallback URL",
+            "type": "string",
+            "maxLength": 500,
+            "x-section": "Routing"
+          },
+          "voice_secret": {
+            "title": "Signing secret",
+            "type": "string",
+            "maxLength": 128,
+            "x-section": "Routing",
+            "writeOnly": true
+          },
+          "voice_secret_set": {
+            "title": "Signing secret saved",
+            "type": "boolean",
+            "x-section": "Routing",
+            "readOnly": true
+          },
+          "voice_timeout_ms": {
+            "title": "Fetch timeout",
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 30000,
+            "x-section": "Routing"
           }
         }
       },
@@ -35974,23 +39311,16 @@
           },
           "started_at": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,6})?(?:Z|[+-](?:[01]\\d|2[0-3]):[0-5]\\d)$",
+            "description": "RFC 3339 timestamp with an explicit zone. History stores UTC timestamps at whole-second precision and discards fractional seconds."
           },
           "disposition": {
-            "anyOf": [
-              {
-                "type": "null"
-              },
-              {
-                "enum": [
-                  "information_provided",
-                  "callback_requested",
-                  "not_interested",
-                  "wrong_number",
-                  "voicemail_left"
-                ]
-              }
-            ]
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Code recorded at wrap-up."
           },
           "notes": {
             "anyOf": [
@@ -36013,6 +39343,13 @@
                 "pattern": "^(\\+?[0-9*#]{1,24}|ext_[A-Za-z0-9_]{1,32})$"
               }
             ]
+          },
+          "disposition_label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Display label recorded at wrap-up, including historical legacy labels."
           }
         },
         "required": [
@@ -36026,7 +39363,8 @@
           "started_at",
           "disposition",
           "notes",
-          "transferred_to"
+          "transferred_to",
+          "disposition_label"
         ]
       },
       "SoftphoneCallInput": {
@@ -36080,7 +39418,8 @@
                   "voicemail_left"
                 ]
               }
-            ]
+            ],
+            "description": "Legacy client value or null. Current clients select a configured disposition by ID."
           },
           "notes": {
             "anyOf": [
@@ -36103,6 +39442,28 @@
                 "pattern": "^(\\+?[0-9*#]{1,24}|ext_[A-Za-z0-9_]{1,32})$"
               }
             ]
+          },
+          "disposition_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Settings disposition ID for a new wrap-up. Send disposition as null when selecting by ID."
+          }
+        },
+        "if": {
+          "properties": {
+            "outcome": {
+              "const": "completed"
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "duration_seconds": {
+              "const": 0
+            },
+            "transferred_to": {
+              "type": "null"
+            }
           }
         },
         "required": [
@@ -36115,7 +39476,149 @@
           "disposition",
           "notes",
           "transferred_to"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "disposition_id"
+              ]
+            },
+            "then": {
+              "properties": {
+                "disposition": {
+                  "type": "null"
+                }
+              }
+            }
+          }
         ]
+      },
+      "SoftphoneDialInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "destination"
+        ],
+        "properties": {
+          "destination": {
+            "type": "string",
+            "pattern": "^\\+?[0-9]{7,20}$"
+          },
+          "expected_extension": {
+            "type": "string",
+            "pattern": "^[0-9]{1,16}$"
+          }
+        }
+      },
+      "SoftphoneDial": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "mode",
+          "dispatched",
+          "extension",
+          "eligibility",
+          "recorded_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "mode": {
+            "enum": [
+              "simulation",
+              "live"
+            ]
+          },
+          "dispatched": {
+            "type": "boolean"
+          },
+          "extension": {
+            "type": "string"
+          },
+          "eligibility": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "eligible",
+              "reason",
+              "subject_known"
+            ],
+            "properties": {
+              "eligible": {
+                "type": "boolean"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "subject_known": {
+                "type": "boolean"
+              }
+            }
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SoftphoneTransferInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "extension"
+        ],
+        "properties": {
+          "extension": {
+            "type": "string",
+            "pattern": "^[0-9]{2,8}$"
+          }
+        }
+      },
+      "SoftphoneWarmTransferInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "extension"
+        ],
+        "properties": {
+          "extension": {
+            "type": "string",
+            "pattern": "^[0-9]{2,8}$"
+          }
+        }
+      },
+      "SoftphoneQueueTransferInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "queue"
+        ],
+        "properties": {
+          "queue": {
+            "type": "string",
+            "pattern": "^org[0-9]{1,9}support$"
+          }
+        }
+      },
+      "SoftphoneRecordingInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "pause",
+              "resume"
+            ]
+          }
+        }
       },
       "SystemSettings": {
         "type": "object",

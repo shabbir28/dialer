@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Identity\SessionController;
 use App\Modules\Identity\UserController;
 use App\Modules\Identity\OrganizationRoleController;
+use App\Modules\Identity\PlatformRoleController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('web')->name('identity.')->group(function (): void {
@@ -13,6 +14,10 @@ Route::middleware('web')->name('identity.')->group(function (): void {
     Route::middleware(['auth:sanctum', 'identity.session'])->group(function (): void {
         Route::get('auth/me', [SessionController::class, 'me'])->name('me');
         Route::post('auth/logout', [SessionController::class, 'logout'])->name('logout');
+        Route::get('identity/roles', [PlatformRoleController::class, 'index'])->name('roles.index');
+        Route::post('identity/roles', [PlatformRoleController::class, 'store'])->name('roles.store');
+        Route::patch('identity/roles/{role}', [PlatformRoleController::class, 'update'])->where('role', '[1-9][0-9]{0,17}')->name('roles.update');
+        Route::delete('identity/roles/{role}', [PlatformRoleController::class, 'destroy'])->where('role', '[1-9][0-9]{0,17}')->name('roles.destroy');
         Route::get('identity/users', [UserController::class, 'index'])->name('users.index');
         Route::post('identity/users', [UserController::class, 'store'])->name('users.store');
         Route::patch('identity/users/{user}', [UserController::class, 'update'])->whereNumber('user')->name('users.update');

@@ -37,13 +37,11 @@ import {
   ConsoleFrame,
 } from './ContactCenterLayouts'
 import { Headset, RadioTower, ScrollText, UserRound } from 'lucide-react'
-import FoundationConsole from './FoundationConsole'
-import Overview from './Overview'
 
 import { EmptyState, ErrorState, IconButton, Modal, Skeleton, ThemeButton } from './ui'
 import { WorkspaceProvider } from './WorkspaceProvider'
 import { useWorkspace } from './workspace-context'
-import type { WorkspacePage } from './workspace-types'
+import { isCustomRole, platformRoleLabel, type SessionUser, type WorkspacePage } from './workspace-types'
 import { managementMenu, menuLabels } from './management-navigation'
 import { DestinationIcon, groupIcons } from './navigation-icons'
 import './design-system.css'
@@ -52,6 +50,7 @@ import './operations.css'
 import './command-center.css'
 import './workspace-design.css'
 import './reference-theme.css'
+import './sign-in.css'
 
 const PermittedModules = lazy(async () => {
   const { modulePages } = await import('./workspace-pages')
@@ -61,7 +60,7 @@ const PermittedModules = lazy(async () => {
     const available = [...foundationPages, ...modulePages].filter(
       (page) =>
         !['/', '/agent', '/supervisor', '/sign-in'].includes(page.path) &&
-        (!page.permission || session?.permissions.includes(page.permission)),
+        canOpenPage(page, session),
     )
     const selected = available.find((page) => page.path === path)
     return (
@@ -104,6 +103,9 @@ const PermittedModules = lazy(async () => {
   return { default: Tools }
 })
 const LoginPage = lazy(() => import('./identity').then((module) => ({ default: module.LoginPage })))
+const Overview = lazy(() => import('./Overview'))
+const FoundationConsole = lazy(() => import('./FoundationConsole'))
+const AgentPortal = lazy(() => import('./modules/agents/AgentPortal'))
 const ApiReference = lazy(() => import('./ApiReference'))
 const AccessPage = lazy(() => import('./identity').then((module) => ({ default: module.AccessPage })))
 const AuditPage = lazy(() => import('./identity').then((module) => ({ default: module.AuditPage })))
@@ -208,6 +210,11 @@ function sectionOf(page: WorkspacePage) {
   return managementMenu.find(group => group.links.some(([path]) => path === page.path))?.name
     ?? Object.keys(sections).find((group) => sections[group]?.includes(page.path)) ?? page.group
 }
+function canOpenPage(page: WorkspacePage, session: SessionUser | null) {
+  const settings = sectionOf(page) === 'Settings' && !['/disposition-codes', '/softphone'].includes(page.path)
+  return (!page.permission || session?.permissions.includes(page.permission)) &&
+    (!settings || session?.permissions.includes('settings.read'))
+}
 function directorySections(pages: WorkspacePage[]) {
   return pages.reduce<Record<string, string[]>>((groups, page) => {
     (groups[sectionOf(page)] ??= []).push(page.path)
@@ -240,7 +247,7 @@ function Shielded({ page }: { page: WorkspacePage }) {
         />
       )
     if (!session) return <Navigate to="/sign-in" replace state={{ next: page.path }} />
-    if (page.permission && !session.permissions.includes(page.permission))
+    if (!canOpenPage(page, session))
       return <ErrorState message="You do not have permission to open this page." />
     if (page.requiresOrg && directoryState === 'error')
       return (
@@ -306,24 +313,29 @@ function ProductLayout(props: Parameters<typeof AdminLayout>[0]) {
         </Suspense>
       </AuthLayout>
     )
-  if (session && (path === '/lab' || path === '/foundation') && session.role !== 'admin')
+  if (session && (path === '/lab' || path === '/foundation') && session.role !== 'super_admin')
     return <Navigate replace to={path === '/foundation' ? '/tools/foundation' : '/'} />
   if (path !== '/foundation' && path !== '/lab') {
-    if (sessionLoading)
-      return (
-        <AuthLayout>
-          <Skeleton label="Checking session" />
-        </AuthLayout>
-      )
+    if (sessionLoading) return <div className="workspace-boot" role="status">Loading workspace…</div>
     if (sessionError)
       return (
         <AuthLayout>
           <ErrorState message="The sign-in service is unavailable." retry={() => void refreshSession()} />
         </AuthLayout>
       )
-    if (!session) return <Navigate to="/sign-in" replace state={{ next: path }} />
-    const home =
-      session.role === 'operator' ? (session.permissions.includes('agents.read') ? '/agent' : '/tools') : session.role === 'auditor' ? '/supervisor' : '/admin/dashboard'
+    if (!session) return <Navigate to="/sign-in" replace state={{ next: path + search }} />
+    if (session.role === 'agent') {
+      return path === '/agent' ? (
+        <Suspense fallback={<Skeleton />}>
+          <AgentPortal />
+          {props.toast && <div className="toast" role="status">{props.toast}</div>}
+        </Suspense>
+      ) : <Navigate replace to="/agent" />
+    }
+    const management = session.permissions.includes('identity.users.read')
+    const memberHome = session.permissions.includes('agents.read') ? '/agent' : '/tools'
+    const home = management ? '/admin/dashboard' : session.restricted_access ? '/supervisor' : memberHome
+    if (isCustomRole(session.role) && path !== '/tools/softphone') return <Navigate replace to="/tools/softphone" />
     if (path === '/') return <Navigate replace to={home} />
     if (path === '/agent')
       return session.permissions.includes('agents.read') ? (
@@ -343,7 +355,7 @@ function ProductLayout(props: Parameters<typeof AdminLayout>[0]) {
           )}
         </Suspense>
       )
-    if (session.role !== 'admin')
+    if (!management)
       return (
         <Navigate
           replace
@@ -417,7 +429,7 @@ function AdminLayout({
     (p) =>
       (p.path !== '/sign-in' || !session) &&
       ((!p.authenticated && !p.permission && !p.requiresOrg) ||
-        (session && (!p.permission || session.permissions.includes(p.permission)))),
+        (session && canOpenPage(p, session))),
   )
   const visibleGroups = session ? managementMenu.filter(group => group.links.some(([path]) => nav.some(p => p.path === path))).map(g => g.name)
     : Object.keys(sections).filter(group => nav.some(p => sections[group]?.includes(p.path)))
@@ -518,7 +530,7 @@ function AdminLayout({
         </nav>
         {!isMobile && <button className="rail-account" aria-label="User profile" onClick={() => setOverlay('profile')}>
           <span className="account-initial">{session?.name.trim().slice(0, 1).toUpperCase() || <UserRound size={16}/>}</span>
-          <span><strong>{session?.name ?? 'Guest'}</strong><small>{session?.role ?? 'Preview access'}</small></span>
+          <span><strong>{session?.name ?? 'Guest'}</strong><small>{session ? platformRoleLabel(session) : 'Preview access'}</small></span>
           <ChevronsUpDown size={14}/>
         </button>}
       </>
@@ -616,7 +628,7 @@ function AdminLayout({
           }
         >
           <Routes>
-            <Route path="/lab" element={<Overview />} />
+            <Route path="/lab" element={<Suspense fallback={<Skeleton label="Loading dashboard" />}><Overview /></Suspense>} />
             {/* Old bookmarks of the dashboard keep working. */}
             <Route path="/admin" element={<Navigate replace to="/admin/dashboard" />} />
             {pages

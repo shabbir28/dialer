@@ -41,7 +41,7 @@ The report directory uses individual cards with source labels. Historical and sa
 **Implementation scope:** Implement scoped historical reports and pagination.
 **Acceptance criteria:** Totals reconcile against fixtures.
 
-**Local evidence.** Local-day PostgreSQL queries reconcile counts and averages across fixture dates, including timezone boundaries. The nine workspace reports were exercised with isolated records, filter validation and scoped permission checks. [PostgreSQL tests](../backend/tests/Integration/ReportTest.php) · [Verification report](../docs/PROJECT_STATUS.md)
+**Local evidence.** Local-day PostgreSQL queries reconcile counts and averages across fixture dates, including timezone boundaries. The nine workspace reports were exercised with isolated records, filter validation and scoped permission checks. Chrome also verified that the report period dialog rejects an invalid timezone and accepts a corrected one. [PostgreSQL tests](../backend/tests/Integration/ReportTest.php) · [Verification report](../docs/PROJECT_STATUS.md)
 
 **Definition of done:**
 - [ ] Implementation or design artifact reviewed.

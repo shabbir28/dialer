@@ -1601,6 +1601,112 @@
           }
         }
       }
+    },
+    "/api/v1/organizations/{organization}/memberships/{member}/agent-group": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "name": "member",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "patch": {
+        "tags": [
+          "Organizations"
+        ],
+        "summary": "Assign or clear a group for an active Agent workspace member",
+        "operationId": "assignOrganizationAgentGroup",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/OrgMember"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "team_id"
+                ],
+                "properties": {
+                  "team_id": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1688,6 +1794,16 @@
           "branch_id": {
             "type": "integer",
             "minimum": 1
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "dialer_restrictions": {
+            "$ref": "#/components/schemas/DialerRestrictions"
           }
         },
         "additionalProperties": false
@@ -1727,6 +1843,12 @@
                 "type": "null"
               }
             ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "is_agent": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -1805,6 +1927,16 @@
           "branch_id": {
             "type": "integer",
             "minimum": 1
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "dialer_restrictions": {
+            "$ref": "#/components/schemas/DialerRestrictions"
           }
         },
         "additionalProperties": false
@@ -1821,6 +1953,16 @@
           "branch_id": {
             "type": "integer",
             "minimum": 1
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "dialer_restrictions": {
+            "$ref": "#/components/schemas/DialerRestrictions"
           }
         },
         "additionalProperties": false,
@@ -1907,6 +2049,23 @@
           }
         },
         "additionalProperties": false
+      },
+      "DialerRestrictions": {
+        "type": "array",
+        "uniqueItems": true,
+        "maxItems": 7,
+        "items": {
+          "type": "string",
+          "enum": [
+            "manual_dial",
+            "inbound_calls",
+            "transfer",
+            "hangup",
+            "pause",
+            "callback_disposition",
+            "call_history"
+          ]
+        }
       }
     }
   }

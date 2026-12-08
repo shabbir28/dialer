@@ -13,7 +13,8 @@ final class LocalMediaRequest extends ApiRequest
         $domain = $this->routeIs('media.slots.*') ? 'agents' : 'recordings';
         $ability = $domain.'.'.($this->isMethodSafe() ? 'read' : 'manage');
         $actor = $this->user();
-        return $actor && $actor->hasPermission($ability) && $actor->tokenCan($ability)
+        return $actor && $actor->hasPermission($this->isMethodSafe() ? 'settings.read' : 'settings.manage')
+            && $actor->hasPermission($ability) && $actor->tokenCan($ability)
             && ($domain !== 'agents' || ($actor->hasPermission('recordings.read') && $actor->tokenCan('recordings.read')));
     }
 

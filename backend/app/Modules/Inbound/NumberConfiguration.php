@@ -18,12 +18,19 @@ final class NumberConfiguration
         'voicemail' => 'carriers.read',
         'conference' => 'inbound.read',
         'time-condition' => 'routing.read',
+        'webhook' => 'inbound.read',
     ];
+
+    /** Programmable voice: a document fetched from the owner's own endpoint decides what happens to the call. */
+    private const VOICE_KEYS = ['voice_url', 'voice_method', 'voice_fallback_url', 'voice_secret', 'voice_secret_set', 'voice_timeout_ms'];
 
     public function options(User $actor, int $organization): array
     {
         $options = [];
         foreach (self::READ_ABILITIES as $type => $permission) {
+            if ($type === 'webhook') {
+                continue; // Not a list of records: the destination is an address typed into the number.
+            }
             $options[$type] = $actor->hasPermission($permission, $organization) && $actor->tokenCan($permission)
                 ? $this->targets($organization, $type)->orderBy('name')->orderBy('id')->get()->all()
                 : [];
@@ -56,10 +63,13 @@ final class NumberConfiguration
     {
         $type = $next['route_type'] ?? null;
         $target = $next['route_id'] ?? null;
-        if (($type === null) !== ($target === null) || ($type !== null && isset($next['queue_id']))) {
-            throw ValidationException::withMessages(['settings.route_id' => ['Choose one route type and its destination.']]);
+        $webhook = $type === 'webhook';
+        if ($webhook ? $target !== null : ($type === null) !== ($target === null) || ($type !== null && isset($next['queue_id']))) {
+            throw ValidationException::withMessages(['settings.route_id' => [$webhook
+                ? 'A webhook route has no destination record.' : 'Choose one route type and its destination.']]);
         }
-        if ($type !== null) {
+        $this->validateVoice($actor, $organization, $next, $previous, $webhook);
+        if ($type !== null && !$webhook) {
             $changed = $type !== ($previous['route_type'] ?? null) || $target !== ($previous['route_id'] ?? null);
             $permission = self::READ_ABILITIES[$type];
             abort_if($changed && (!$actor->hasPermission($permission, $organization) || !$actor->tokenCan($permission)), 403);
@@ -97,6 +107,42 @@ final class NumberConfiguration
         }
     }
 
+    private function validateVoice(User $actor, int $organization, array $next, array $previous, bool $webhook): void
+    {
+        if (!$webhook) {
+            foreach (self::VOICE_KEYS as $key) {
+                if (isset($next[$key])) {
+                    throw ValidationException::withMessages(['settings.'.$key => ['Webhook settings only apply to the programmable voice route.']]);
+                }
+            }
+            return;
+        }
+        abort_if(($previous['route_type'] ?? null) !== 'webhook' && (!$actor->hasPermission('inbound.read', $organization) || !$actor->tokenCan('inbound.read')), 403);
+        if (!isset($next['voice_url'])) {
+            throw ValidationException::withMessages(['settings.voice_url' => ['Enter the address of your voice endpoint.']]);
+        }
+        foreach (['voice_url', 'voice_fallback_url'] as $key) {
+            if (isset($next[$key]) && !self::publicHttpsUrl($next[$key])) {
+                throw ValidationException::withMessages(['settings.'.$key => ['Use a public https:// address without a user name, password or fragment.']]);
+            }
+        }
+    }
+
+    /** https only, no embedded credentials, and never a loopback, private or reserved address or an internal host name. */
+    public static function publicHttpsUrl(string $value): bool
+    {
+        $parts = parse_url($value);
+        if ($parts === false || ($parts['scheme'] ?? '') !== 'https' || !isset($parts['host']) || isset($parts['user']) || isset($parts['pass']) || isset($parts['fragment'])) {
+            return false;
+        }
+        $host = strtolower(trim($parts['host'], '[]'));
+        if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
+            return filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+        }
+        return preg_match('/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/D', $host) === 1
+            && !preg_match('/\.(local|localhost|internal|lan|home|corp|test|invalid|example)$/D', $host);
+    }
+
     private function targets(int $organization, string $type): Builder
     {
         if (in_array($type, ['extension', 'voicemail'], true)) {
@@ -109,7 +155,7 @@ final class NumberConfiguration
                 ->where('asset.kind', 'endpoint')->whereNull('asset.archived_at')->whereNull('profile.deleted_at')
                 ->where('profile.fields->status', 'Active')
                 ->when($type === 'voicemail', fn (Builder $query) => $query->where('profile.fields->voicemail', 'Yes'))
-                ->select('profile.id', 'profile.name');
+                ->select('profile.id', 'profile.name', DB::raw("profile.fields->>'number' as number"));
         }
         $query = match ($type) {
             'ivr' => DB::table('inbound_flows'),

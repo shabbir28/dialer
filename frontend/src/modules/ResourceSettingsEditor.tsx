@@ -6,7 +6,7 @@ import { apiRequest, ApiError } from '../workspace-api'
 import { useWorkspace } from '../workspace-context'
 import { readDirectory } from './organizations/directory'
 import { PreferencePreview } from './PreferencePreview'
-import { NumberHeaderMappings, NumberRouteFields, NumberScreeningRules, useNumberTargets } from './inbound/NumberSettingsFields'
+import { NumberHeaderMappings, NumberRouteFields, NumberScreeningRules, NumberVoiceFields, useNumberTargets } from './inbound/NumberSettingsFields'
 import type { NumberHeader, NumberRouteKind, NumberRule, Preferences } from './preference-preview'
 
 type Kind = 'list' | 'queue' | 'did'
@@ -70,7 +70,7 @@ function SettingsForm({kind,id,duplicateId,name,code:storedCode,writable,close,s
   const [routeKind,setRouteKind]=useState<NumberRouteKind|''>(()=>
     (initial?.settings.route_type as NumberRouteKind|undefined)??(initial?.settings.queue_id?'queue':''))
   const routeId=prefs.route_id??prefs.queue_id
-  const targetLabel=routeKind?targets.data?.[routeKind].find(target=>target.id===routeId)?.name:undefined
+  const targetLabel=routeKind&&routeKind!=='webhook'?targets.data?.[routeKind].find(target=>target.id===routeId)?.name:undefined
   const [ownWindow,setOwnWindow]=useState(!!(initial?.settings.opens || initial?.settings.closes))
   const [version]=useState(initial?.version??0)
   const [error,setError]=useState('')
@@ -89,8 +89,10 @@ function SettingsForm({kind,id,duplicateId,name,code:storedCode,writable,close,s
   function changeRoute(nextKind:NumberRouteKind|'',target?:number){
     setDirty(true)
     setRouteKind(nextKind)
-    setPrefs(({queue_id,route_id,route_type,...other})=>nextKind&&target?
-      {...other,route_type:nextKind,route_id:target}:other)
+    setPrefs(({queue_id,route_id,route_type,voice_url,voice_method,voice_fallback_url,voice_secret,voice_secret_set,voice_timeout_ms,...other})=>
+      nextKind==='webhook'?{...other,route_type:'webhook',voice_method:'POST',voice_timeout_ms:8000,
+        ...(voice_url?{voice_url}:{}),...(voice_fallback_url?{voice_fallback_url}:{}),...(voice_secret?{voice_secret}:{}),...(voice_secret_set?{voice_secret_set}:{})}
+      :nextKind&&target?{...other,route_type:nextKind,route_id:target}:other)
   }
   async function submit(e:React.FormEvent) {
     e.preventDefault(); if(busy||!writable)return
@@ -102,7 +104,10 @@ function SettingsForm({kind,id,duplicateId,name,code:storedCode,writable,close,s
     if(kind==='did'&&!id&&!/^[1-9][0-9]{6,14}$/.test(digits)) {
       setTab(first);setError('Enter a valid number with 7 to 15 digits.');return
     }
-    if(kind==='did'&&routeKind&&!routeId) {
+    if(kind==='did'&&routeKind==='webhook'&&!String(prefs.voice_url??'').trim()) {
+      setTab(first);setError('Enter the voice URL for the programmable voice route.');return
+    }
+    if(kind==='did'&&routeKind&&routeKind!=='webhook'&&!routeId) {
       setTab(first);setError('Choose a destination for the selected route type.');return
     }
     if(!trimmedName || (!id && kind!=='list' && !/^[a-z][a-z0-9_-]{0,47}$/.test(newCode))) {
@@ -150,7 +155,8 @@ function SettingsForm({kind,id,duplicateId,name,code:storedCode,writable,close,s
               min={p.minimum} max={p.maximum} maxLength={p.maxLength} placeholder={k==='timezone'?'Asia/Karachi':undefined}
               onChange={e=>change(k,e.target.value===''?undefined:p.type==='integer'?Number(e.target.value):e.target.value)}/>}</Field>
   }
-  const numberOwned=['active','route_type','route_id','queue_id','screening_rules','capture_headers','replace_captured_values']
+  const numberOwned=['active','route_type','route_id','queue_id','screening_rules','capture_headers','replace_captured_values',
+    'voice_url','voice_method','voice_fallback_url','voice_secret','voice_secret_set','voice_timeout_ms']
   const currentFields=Object.entries(properties).filter(([key,property])=>
     property['x-section']===tab&&(kind!=='did'||!numberOwned.includes(key)))
   const nameInput=<Field label={kind==='list'?'List name':'Name'}><input required maxLength={100} value={recordName} onChange={event=>setName(event.target.value)}/></Field>
@@ -207,6 +213,10 @@ function SettingsForm({kind,id,duplicateId,name,code:storedCode,writable,close,s
           </fieldset>
         </section>
       </div>
+      {kind==='did'&&tab==='Routing'&&routeKind==='webhook'&&<section className="panel outbound-editor-group"><h2>Programmable voice</h2>
+        <fieldset className="editor-fields" onChange={()=>setDirty(true)} disabled={busy||!writable}>
+          <NumberVoiceFields values={prefs} change={(key,value)=>change(key,value)}/>
+        </fieldset></section>}
       <aside className="panel p-3"><PreferencePreview kind={kind} settings={prefs} destinationLabel={targetLabel}
         destinationUnavailable={!!routeId&&targets.isSuccess&&!targetLabel}/></aside>
     </>}

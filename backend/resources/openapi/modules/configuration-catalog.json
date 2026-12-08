@@ -105,7 +105,8 @@
           "422": {
             "$ref": "#/components/responses/WorkspaceError422"
           }
-        }
+        },
+        "description": "Access to Settings catalogs requires the additional settings permission, except Dispositions."
       },
       "post": {
         "tags": [
@@ -200,7 +201,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Access to Settings catalogs requires the additional settings permission, except Dispositions."
       }
     },
     "/api/v1/organizations/{organization}/configuration/{kind}/{record}": {
@@ -347,7 +349,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Access to Settings catalogs requires the additional settings permission, except Dispositions."
       },
       "delete": {
         "tags": [
@@ -427,7 +430,129 @@
               }
             }
           }
-        }
+        },
+        "description": "Access to Settings catalogs requires the additional settings permission, except Dispositions."
+      }
+    },
+    "/api/v1/organizations/{organization}/configuration-references/{kind}": {
+      "get": {
+        "operationId": "listConfigurationReferences",
+        "summary": "List configuration references for an operational workflow",
+        "tags": [
+          "Local configuration"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          },
+          {
+            "name": "organization",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "agent-scripts",
+                "audio-library",
+                "custom-fields",
+                "time-conditions"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List configuration references for an operational workflow",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "fields": {
+                            "type": "object",
+                            "additionalProperties": {
+                            "anyOf": [
+                              { "type": "string" },
+                              { "type": "integer" }
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "fields"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "description": "Returns a limited read-only representation of settings used by campaign, script and lead workflows in a workspace."
       }
     }
   },
@@ -438,20 +563,39 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "guest_pin": {"type": "string", "pattern": "^[0-9]{4,12}$", "writeOnly": true},
-          "host_pin": {"type": "string", "pattern": "^[0-9]{4,12}$", "writeOnly": true},
-          "clear_guest_pin": {"type": "boolean"},
-          "clear_host_pin": {"type": "boolean"}
+          "guest_pin": {
+            "type": "string",
+            "pattern": "^[0-9]{4,12}$",
+            "writeOnly": true
+          },
+          "host_pin": {
+            "type": "string",
+            "pattern": "^[0-9]{4,12}$",
+            "writeOnly": true
+          },
+          "clear_guest_pin": {
+            "type": "boolean"
+          },
+          "clear_host_pin": {
+            "type": "boolean"
+          }
         }
       },
       "ConferenceAccessStatus": {
         "type": "object",
         "readOnly": true,
         "additionalProperties": false,
-        "required": ["guest_pin_set", "host_pin_set"],
+        "required": [
+          "guest_pin_set",
+          "host_pin_set"
+        ],
         "properties": {
-          "guest_pin_set": {"type": "boolean"},
-          "host_pin_set": {"type": "boolean"}
+          "guest_pin_set": {
+            "type": "boolean"
+          },
+          "host_pin_set": {
+            "type": "boolean"
+          }
         }
       },
       "LocalConfigurationFields": {

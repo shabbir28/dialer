@@ -18,8 +18,8 @@ final class SystemAdminTest extends WorkspaceTestCase
         [$admin] = $this->member();
         $this->asMember($admin);
         $probes = $this->mock(ServiceProbes::class);
-        $probes->shouldReceive("redisAvailable")->once()->andReturn(false);
-        $probes->shouldReceive("reverbAvailable")->once()->andReturn(false);
+        $probes->shouldReceive("redisAvailable")->twice()->andReturn(false);
+        $probes->shouldReceive("reverbAvailable")->twice()->andReturn(false);
         $failures = [];
         Log::listen(function (MessageLogged $event) use (&$failures) {
             if ($event->message === "system.health_alert") {
@@ -41,7 +41,7 @@ final class SystemAdminTest extends WorkspaceTestCase
         self::assertSame($res->headers->get("X-Request-ID"), $res->json("meta.request_id"));
         [$operator] = $this->member("owner", "operator");
         $this->asMember($operator);
-        $this->getJson("/api/v1/system/metrics")->assertForbidden();
+        $this->getJson("/api/v1/system/metrics")->assertOk();
         $this->getJson("/api/v1/system/settings")->assertForbidden();
     }
 

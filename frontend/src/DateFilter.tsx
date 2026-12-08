@@ -2,7 +2,7 @@ import { CalendarDays } from 'lucide-react'
 import { dayText, optionLabel, presets, type DateChoice, type DatePreset } from './date-range'
 import './date-filter.css'
 
-export function DateFilter({ value, onChange }: { value: DateChoice; onChange: (next: DateChoice) => void }) {
+export function DateFilter({ value, onChange, options = presets }: { value: DateChoice; onChange: (next: DateChoice) => void; options?: DatePreset[] }) {
   const today = dayText(new Date())
   return (
     <div className="date-filter">
@@ -13,7 +13,7 @@ export function DateFilter({ value, onChange }: { value: DateChoice; onChange: (
             const preset = event.target.value as DatePreset
             onChange(preset === 'custom' ? { preset, from: value.from || today, to: value.to || today } : { preset, from: '', to: '' })
           }}>
-          {presets.map((preset) => <option key={preset} value={preset}>{optionLabel(preset, today)}</option>)}
+          {options.map((preset) => <option key={preset} value={preset}>{optionLabel(preset, today)}</option>)}
         </select>
       </label>
       {value.preset === 'custom' && (

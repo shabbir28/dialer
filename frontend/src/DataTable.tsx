@@ -45,6 +45,7 @@ export function DataTable<T>({
   rows,
   columns,
   rowId,
+  openRow,
   filter,
   actions,
   actionLabel,
@@ -60,12 +61,16 @@ export function DataTable<T>({
   register,
   date,
   serverDate,
+  toolbarSelect,
 }: {
   title: string
   rows: T[]
   columns: Column<T>[]
   rowId: (row: T) => string | number
+  /** Pointer shortcut for tables that also provide a keyboard-accessible record link. */
+  openRow?: (row: T) => void
   filter?: TableFilter<T>
+  toolbarSelect?: React.ComponentProps<typeof Select>
   actions?: (row: T) => ReactNode
   actionLabel?: (row: T) => string
   batchAction?: { label: string; run: (rows: T[]) => void }
@@ -133,7 +138,7 @@ export function DataTable<T>({
     setPage(1)
   }
   const current = matches.filter((r) => selected.has(rowId(r)))
-  const filtering = Boolean(search || filterValue)
+  const filtering = Boolean(search || filterValue || toolbarSelect?.value)
   // The chosen days hide everything: say so and offer the way back.
   const outsideDates = !filtering && dateChoice !== undefined && dateChoice.preset !== 'all' &&
     (serverDate ? total === 0 : dated.length === 0 && rows.length > 0)
@@ -174,6 +179,10 @@ export function DataTable<T>({
             }}
           />
         </label>}
+        {toolbarSelect && <Select {...toolbarSelect} onChange={value => {
+          toolbarSelect.onChange(value)
+          setPage(1)
+        }} />}
         {filter?.segmented ? <Tabs label={filter.label} value={filterValue}
           tabs={[{id:'',label:filter.allLabel??'All'}, ...filter.options.map(o=>({id:o.value,label:o.label}))]}
           onChange={value=>{setFilterValue(value);setPage(1)}} /> : filter && (
@@ -306,7 +315,10 @@ export function DataTable<T>({
             </thead>
             <tbody>
               {slice.rows.map((r) => (
-                <tr key={rowId(r)}>
+                <tr key={rowId(r)} className={openRow ? 'cursor-pointer' : undefined}
+                  onClick={openRow && (event => {
+                    if (event.target instanceof Element && !event.target.closest('a,button,input,label,select,textarea,[data-column="row-actions"]') && !window.getSelection()?.toString()) openRow(r)
+                  })}>
                   {selectable && <td>
                     <input
                       type="checkbox"

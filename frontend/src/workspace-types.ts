@@ -1,6 +1,25 @@
 import type { ComponentType } from 'react'
 import type { LucideIcon } from 'lucide-react'
 
+export const platformRoles = ['admin', 'super_admin', 'agent'] as const
+type BuiltInRole = (typeof platformRoles)[number]
+export type CustomRole = `custom:${number}`
+export type PlatformRole = BuiltInRole | CustomRole
+export const platformRoleLabels: Record<BuiltInRole, string> = { admin: 'Admin', super_admin: 'Super Admin', agent: 'Agent' }
+
+export function isCustomRole(role: string): role is CustomRole {
+  return role.startsWith('custom:')
+}
+
+export function customRoleLabel(name: string) {
+  const key = name.toLowerCase().replace(/[ ._-]+/g, '')
+  return platformRoles.some(role => role.replace('_', '') === key) ? name + ' (custom Softphone)' : name
+}
+
+export function platformRoleLabel(user: Pick<SessionUser, 'role' | 'role_name'>) {
+  return isCustomRole(user.role) ? customRoleLabel(user.role_name ?? 'Custom role') : platformRoleLabels[user.role]
+}
+
 export interface WorkspacePage {
   path: string
   title: string
@@ -16,7 +35,9 @@ export interface SessionUser {
   id: number
   name: string
   email: string
-  role: string
+  role: PlatformRole
+  role_name?: string
+  restricted_access: boolean
   permissions: string[]
 }
 

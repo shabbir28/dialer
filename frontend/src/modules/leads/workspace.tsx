@@ -86,13 +86,13 @@ function Leads() {
     setForm('')
     setEditing(null)
   }
-  const definitionsUrl='/api/v1/organizations/'+orgId+'/configuration/custom-fields'
+  const definitionsUrl='/api/v1/organizations/'+orgId+'/configuration-references/custom-fields'
   const definitions=useQuery({queryKey:['register',definitionsUrl,'all'],enabled:!!list && (form==='lead'||form==='edit'),
     queryFn:({signal})=>readDirectory<{name:string;fields:Record<string,string|number>}>(definitionsUrl,signal)})
   const definitionsByKey=new Map((definitions.data??[]).map(d=>[String(d.fields.key),d]))
   const customFields:InputField[]=[...(list?.fields??[])].sort((a,b)=>Number(definitionsByKey.get(a)?.fields.position??1000)-Number(definitionsByKey.get(b)?.fields.position??1000)).map(k=>{
     const d=definitionsByKey.get(k), f=d?.fields
-    return {name:'custom_'+k,label:d?.name??k,optional:f?.required!=='Yes',readOnly:f?.read_only==='Yes'&&session?.role!=='admin',
+    return {name:'custom_'+k,label:d?.name??k,optional:f?.required!=='Yes',readOnly:f?.read_only==='Yes'&&session?.role!=='super_admin',
       type:f?.type==='Date'?'date':f?.type==='Number'?'number':f?.type==='Long text'?'multiline':
         f?.type==='Email address'?'email':f?.type==='Phone number'?'tel':f?.type==='Web address'?'url':'text',
       options:f?.type==='Yes / no'?['','Yes','No']:

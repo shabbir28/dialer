@@ -1,0 +1,188 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Agents;
+
+use App\Modules\Workspace\ConfigurationRecord;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+/**
+ * Keeps the call server in step with the extension list. Every active extension gets its browser-phone endpoint, an
+ * extension that has a DID (its caller ID) gets an inbound route, and every workspace gets a queue whose members are its
+ * softphone extensions. So a number added through Add Extension rings that extension through the carrier trunk, and a
+ * transfer to the queue reaches it, without anybody editing the call server by hand.
+ */
+final class ExtensionRouting
+{
+    public function __construct(
+        private readonly WebRtcEndpoints $endpoints,
+        private readonly string $routesFile,
+        private readonly string $queuesFile = '',
+        private readonly string $recordingsDirectory = '',
+        private readonly string $voiceAgi = '',
+    ) {}
+
+    /** Never throws: a save must not fail because of the call server. */
+    public function sync(): void
+    {
+        try {
+            $rows = ConfigurationRecord::where('kind', 'extension-profiles')->where('fields->status', 'Active')->whereNotNull('fields->number')->orderBy('id')->get();
+            $routes = [];
+            $voice = $this->voiceRoutes();
+            $assigned = $this->assignedRoutes();
+            $members = [];
+            foreach ($rows as $row) {
+                $number = (string) ($row->fields['number'] ?? '');
+                $softphone = ($row->fields['softphone'] ?? '') === 'Yes';
+                if ($softphone && $this->endpoints->supports($number)) {
+                    $this->endpoints->ensure($number, $number);
+                }
+                if ($softphone && preg_match('/^[0-9]{2,8}$/D', $number) === 1) {
+                    $members[(int) $row->organization_id][] = $number;
+                }
+                $did = $this->did((string) ($row->fields['caller_id'] ?? ''));
+                if ($did !== null && preg_match('/^[0-9]{2,8}$/D', $number) === 1) {
+                    if (!isset($voice[$did]) && !isset($assigned[$did])) {
+                        $routes[$did] ??= $number;
+                    }
+                }
+            }
+            $this->write(array_diff_key($assigned, $voice) + $routes, $voice);
+            $this->writeQueues($members);
+        } catch (Throwable) {
+            Log::warning('extension_routing.sync_failed');
+        }
+    }
+
+    /**
+     * Numbers that were assigned to an extension from the Numbers page ring that extension's softphone.
+     *
+     * @return array<string, string> national DID => extension number
+     */
+    private function assignedRoutes(): array
+    {
+        $found = [];
+        foreach (ConfigurationRecord::where('kind', 'did-preferences')->where('fields->route_type', 'extension')->orderBy('id')->get() as $row) {
+            if (($row->fields['active'] ?? true) === false || !is_int($row->fields['route_id'] ?? null)) {
+                continue;
+            }
+            $destination = DB::table('inbound_destinations')->where('organization_id', $row->organization_id)->where('id', (int) $row->name)
+                ->where('kind', 'did')->where('status', 'approved')->first(['code']);
+            $extension = ConfigurationRecord::where('organization_id', $row->organization_id)->where('kind', 'extension-profiles')
+                ->where('fields->status', 'Active')->find($row->fields['route_id']);
+            $did = $destination === null ? null : $this->did(substr((string) $destination->code, 4));
+            $number = (string) ($extension?->fields['number'] ?? '');
+            if ($did !== null && preg_match('/^[0-9]{2,8}$/D', $number) === 1) {
+                $found[$did] ??= $number;
+            }
+        }
+
+        return $found;
+    }
+
+    /** @return array<string, true> National DIDs of approved, active numbers whose route is programmable voice. */
+    private function voiceRoutes(): array
+    {
+        if ($this->voiceAgi === '') {
+            return [];
+        }
+        $found = [];
+        foreach (ConfigurationRecord::where('kind', 'did-preferences')->where('fields->route_type', 'webhook')->get() as $row) {
+            if (($row->fields['active'] ?? true) === false || !isset($row->fields['voice_url'])) {
+                continue;
+            }
+            $destination = DB::table('inbound_destinations')->where('organization_id', $row->organization_id)->where('id', (int) $row->name)
+                ->where('kind', 'did')->where('status', 'approved')->first(['code']);
+            $did = $destination === null ? null : $this->did(substr((string) $destination->code, 4));
+            if ($did !== null) {
+                $found[$did] = true;
+            }
+        }
+
+        return $found;
+    }
+
+    /** The national form of a DID: digits only, without a leading + or 1 country code. */
+    private function did(string $value): ?string
+    {
+        $digits = preg_replace('/\D/', '', $value) ?? '';
+        if (strlen($digits) === 11 && $digits[0] === '1') {
+            $digits = substr($digits, 1);
+        }
+
+        return preg_match('/^[0-9]{7,15}$/D', $digits) === 1 ? $digits : null;
+    }
+
+    /** @param array<string, string> $routes DID => extension number
+     *  @param array<string, true> $voice DIDs that are handed to programmable voice */
+    private function write(array $routes, array $voice = []): void
+    {
+        if ($this->routesFile === '') {
+            return;
+        }
+        $text = "; Generated by the dialer from the extension list. Do not edit.\n";
+        foreach ($routes as $did => $number) {
+            // The carrier side of a connected call is recorded from the moment it is bridged.
+            $record = $this->recordingsDirectory === '' ? '' : ' same => n,MixMonitor('.$this->recordingsDirectory.'/rec-${CHANNEL(linkedid)}.wav,b)'."\n";
+            $text .= 'exten => '.$did.',1,NoOp(DID '.$did.' from ${CALLERID(num)})'."\n".$record
+                .' same => n,Dial(PJSIP/'.$number.",40)\n same => n,Hangup()\n";
+            foreach (['1', '+1'] as $prefix) {
+                $text .= 'exten => '.$prefix.$did.',1,Goto('.$did.",1)\n";
+            }
+        }
+        foreach ($voice as $did => $_) {
+            $text .= 'exten => '.$did.',1,NoOp(DID '.$did.' from ${CALLERID(num)} to programmable voice)'."
+"
+                .' same => n,AGI(agi://'.$this->voiceAgi.','.$did.")
+ same => n,Hangup()
+";
+            foreach (['1', '+1'] as $prefix) {
+                $text .= 'exten => '.$prefix.$did.',1,Goto('.$did.",1)
+";
+            }
+        }
+        $this->replace($this->routesFile, $text);
+    }
+
+    /** @param array<int, list<string>> $members organization id => extension numbers */
+    private function writeQueues(array $members): void
+    {
+        if ($this->queuesFile === '') {
+            return;
+        }
+        $text = "; Generated by the dialer from the extension list. Do not edit.\n";
+        foreach ($members as $organization => $numbers) {
+            // ringinuse=no: an agent who is on another call is skipped, and the caller waits with music until one is free.
+            $text .= '['.'org'.$organization."support]\nstrategy=rrmemory\nringinuse=no\ntimeout=20\nretry=2\nwrapuptime=2\n"
+                ."joinempty=yes\nleavewhenempty=no\nmusicclass=default\n";
+            foreach (array_unique($numbers) as $number) {
+                $text .= 'member => PJSIP/'.$number."\n";
+            }
+        }
+        $this->replace($this->queuesFile, $text);
+    }
+
+    private function replace(string $file, string $text): void
+    {
+        $handle = @fopen($file, 'c+b');
+        if ($handle === false) {
+            return;
+        }
+        try {
+            if (flock($handle, LOCK_EX)) {
+                if ((string) stream_get_contents($handle) !== $text) {
+                    ftruncate($handle, 0);
+                    rewind($handle);
+                    fwrite($handle, $text);
+                    fflush($handle);
+                }
+                flock($handle, LOCK_UN);
+            }
+        } finally {
+            fclose($handle);
+        }
+    }
+}

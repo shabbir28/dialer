@@ -1,0 +1,208 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration;
+
+use App\Modules\Agents\ExtensionRouting;
+use App\Modules\CallControl\LiveCallTracker;
+use App\Modules\CallControl\MediaController;
+use App\Modules\Identity\User;
+use App\Modules\Organizations\Organization;
+use App\Modules\Provider\CallProvider;
+use App\Modules\Workspace\ConfigurationRecord;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+final class SoftphoneControlTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    private Organization $org;
+    private User $user;
+    private \ArrayObject $sent;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Cache::flush();
+        $this->org = Organization::create(['name' => (string) Str::uuid()]);
+        $this->user = User::create(['name' => 'Synthetic', 'email' => Str::uuid().'@example.test', 'password' => Str::random(40), 'platform_role' => 'admin'])->refresh();
+        $this->org->members()->attach($this->user, ['role' => 'owner']);
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($this->user, 'web')->withSession(['identity.version' => $this->user->session_version, 'identity.expires_at' => now()->addHour()->timestamp]);
+        foreach ([['1001', $this->user->id], ['1002', null]] as [$number, $user]) {
+            DB::table('carrier_assets')->insert(['organization_id' => $this->org->id, 'code' => 'EP'.$number, 'kind' => 'endpoint', 'name' => 'Phone '.$number]);
+            ConfigurationRecord::forceCreate(['organization_id' => $this->org->id, 'kind' => 'extension-profiles', 'name' => 'Phone '.$number, 'version' => 1,
+                'fields' => array_filter(['assigned_user_id' => $user, 'softphone' => 'Yes', 'status' => 'Active', 'number' => $number, 'asset_code' => 'EP'.$number, 'caller_id' => $number === '1001' ? '4425293660' : ''])]);
+        }
+        $this->sent = new \ArrayObject();
+        $this->app->bind(CallProvider::class, fn () => new class($this->sent) implements CallProvider {
+            public function __construct(private \ArrayObject $sent) {}
+
+            public function supports(string $operation): bool
+            {
+                return true;
+            }
+
+            public function perform(int $organizationId, string $operation, array $parameters): array
+            {
+                $this->sent->append([$operation, $parameters]);
+
+                return ['mode' => 'live', 'dispatched' => true, 'provider_ref' => 'test'];
+            }
+        });
+    }
+
+    private function url(string $path): string
+    {
+        return '/api/v1/organizations/'.$this->org->id.'/softphone/'.$path;
+    }
+
+    /** @param array<string, string> $event */
+    private function event(array $event): void
+    {
+        $this->app->make(LiveCallTracker::class)->handle($event + ['Linkedid' => '1796754745.12']);
+    }
+
+    private function connect(): void
+    {
+        $this->event(['Event' => 'DialBegin', 'Channel' => 'PJSIP/1001-0000000a', 'DestChannel' => 'PJSIP/connectivo-0000000b']);
+        $this->event(['Event' => 'DialEnd', 'Channel' => 'PJSIP/1001-0000000a', 'DestChannel' => 'PJSIP/connectivo-0000000b', 'DialStatus' => 'ANSWER']);
+    }
+
+    public function test_a_warm_transfer_consults_then_joins_all_three_and_the_agent_can_leave(): void
+    {
+        $this->connect();
+        $start = $this->postJson($this->url('warm-transfer'), ['extension' => '1002'])->assertOk()->assertJsonPath('data.dispatched', true)->assertJsonPath('data.state', 'consulting');
+        [$operation, $input] = $this->sent[0];
+        self::assertSame('warm-start', $operation);
+        self::assertSame('PJSIP/connectivo-0000000b', $input['channel'], 'the customer is the carrier leg');
+        self::assertSame('PJSIP/1001-0000000a', $input['agent_channel']);
+        self::assertSame('1002', $input['extension']);
+        self::assertMatchesRegularExpression('/^c-[0-9a-f]{10}$/', $input['room']);
+        self::assertNotNull($start->json('data.id'));
+
+        $this->postJson($this->url('warm-transfer'), ['extension' => '1002'])->assertStatus(409);
+        $this->getJson($this->url('warm-transfer'))->assertOk()->assertJsonPath('data.state', 'consulting')->assertJsonPath('data.consult_joined', false);
+        // The consulted agent answers and joins the consult room.
+        $this->event(['Event' => 'ConfbridgeJoin', 'Conference' => $input['room'], 'Channel' => 'PJSIP/1002-0000000c']);
+        $this->getJson($this->url('warm-transfer'))->assertOk()->assertJsonPath('data.consult_joined', true);
+
+        $this->postJson($this->url('warm-transfer/merge'))->assertOk()->assertJsonPath('data.state', 'conference');
+        [$merge, $merged] = $this->sent[1];
+        self::assertSame('warm-merge', $merge);
+        self::assertSame($input['room'], $merged['room']);
+        self::assertSame('PJSIP/connectivo-0000000b', $merged['channel']);
+        $this->getJson($this->url('warm-transfer'))->assertJsonPath('data.state', 'conference');
+        // The agent leaves: the call server hangs up the agent's leg only, so the call stays active for the other two.
+        $this->event(['Event' => 'Hangup', 'Channel' => 'PJSIP/1001-0000000a']);
+        self::assertSame('active', DB::table('call_records')->where('organization_id', $this->org->id)->value('state'));
+    }
+
+    public function test_cancelling_the_consult_returns_the_customer_and_hangs_up_the_consulted_agent(): void
+    {
+        $this->connect();
+        $this->postJson($this->url('warm-transfer'), ['extension' => '1002'])->assertOk();
+        $room = $this->sent[0][1]['room'];
+        $this->event(['Event' => 'ConfbridgeJoin', 'Conference' => $room, 'Channel' => 'PJSIP/1002-0000000c']);
+        $this->postJson($this->url('warm-transfer/cancel'))->assertOk()->assertJsonPath('data.state', 'none');
+        [$operation, $input] = $this->sent[1];
+        self::assertSame('warm-cancel', $operation);
+        self::assertSame('PJSIP/1002-0000000c', $input['consult_channel']);
+        $this->getJson($this->url('warm-transfer'))->assertJsonPath('data.state', 'none');
+        $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => $room, 'Channel' => 'PJSIP/1002-0000000c']);
+        self::assertSame([], Cache::get('confbridge:'.$room));
+    }
+
+    public function test_warm_transfer_needs_a_connected_call_and_a_known_extension(): void
+    {
+        $this->postJson($this->url('warm-transfer'), ['extension' => '1002'])->assertOk()->assertJsonPath('data.mode', 'simulation')->assertJsonPath('data.dispatched', false);
+        self::assertCount(0, $this->sent);
+        $this->postJson($this->url('warm-transfer/merge'))->assertStatus(409);
+        $this->connect();
+        $this->postJson($this->url('warm-transfer'), ['extension' => '9999'])->assertUnprocessable();
+        $this->postJson($this->url('warm-transfer'), ['extension' => '1001'])->assertUnprocessable();
+        $this->postJson($this->url('warm-transfer'), ['extension' => '1002', 'extra' => 1])->assertUnprocessable();
+        $this->postJson($this->url('warm-transfer/merge'))->assertStatus(409);
+    }
+
+    public function test_the_queue_is_offered_and_a_call_can_be_moved_into_it(): void
+    {
+        $queue = 'org'.$this->org->id.'support';
+        $this->getJson($this->url('transfer-targets'))->assertOk()->assertJsonPath('data.queues.0.id', $queue);
+        $this->connect();
+        $this->postJson($this->url('queue-transfer'), ['queue' => 'org99999support'])->assertUnprocessable();
+        $this->postJson($this->url('queue-transfer'), ['queue' => 'x; Hangup'])->assertUnprocessable();
+        $this->postJson($this->url('queue-transfer'), ['queue' => $queue])->assertOk()->assertJsonPath('data.dispatched', true);
+        self::assertSame(['queue-transfer', ['queue' => $queue, 'channel' => 'PJSIP/connectivo-0000000b']], $this->sent[0]);
+    }
+
+    public function test_the_recording_can_be_paused_and_resumed_on_the_customer_leg(): void
+    {
+        $this->postJson($this->url('recording'), ['action' => 'pause'])->assertOk()->assertJsonPath('data.recording', 'unavailable');
+        self::assertCount(0, $this->sent);
+        $this->connect();
+        $this->postJson($this->url('recording'), ['action' => 'pause'])->assertOk()->assertJsonPath('data.recording', 'paused');
+        $this->postJson($this->url('recording'), ['action' => 'resume'])->assertOk()->assertJsonPath('data.recording', 'recording');
+        self::assertSame(['recording', ['state' => 'pause', 'channel' => 'PJSIP/connectivo-0000000b']], $this->sent[0]);
+        self::assertSame('resume', $this->sent[1][1]['state']);
+        $this->postJson($this->url('recording'), ['action' => 'erase'])->assertUnprocessable();
+    }
+
+    public function test_a_connected_call_is_listed_as_a_recording_and_the_real_file_is_served(): void
+    {
+        $directory = sys_get_temp_dir().'/rec'.Str::random(6);
+        mkdir($directory);
+        config(['dialer.recordings.directory' => $directory]);
+        $this->connect();
+        $row = DB::table('recording_metadata')->where('organization_id', $this->org->id)->first();
+        self::assertSame('file:rec-1796754745.12.wav', $row->storage_ref);
+        $this->getJson($this->url('live'))->assertOk()->assertJsonPath('data.recording', true);
+        $this->event(['Event' => 'DialEnd', 'Channel' => 'PJSIP/1001-0000000a', 'DestChannel' => 'PJSIP/connectivo-0000000b', 'DialStatus' => 'ANSWER']);
+        self::assertSame(1, DB::table('recording_metadata')->where('organization_id', $this->org->id)->count(), 'one recording per call');
+
+        $serve = fn () => (new \ReflectionMethod(MediaController::class, 'recording'))->invoke($this->app->make(MediaController::class), $row);
+        try {
+            $serve();
+            self::fail('a missing file must not be served');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            self::assertSame(404, $e->getStatusCode());
+        }
+        file_put_contents($directory.'/rec-1796754745.12.wav', 'RIFFreal');
+        $response = $serve();
+        self::assertInstanceOf(\Symfony\Component\HttpFoundation\BinaryFileResponse::class, $response);
+        self::assertSame('audio/wav', $response->headers->get('Content-Type'));
+        unlink($directory.'/rec-1796754745.12.wav');
+        rmdir($directory);
+    }
+
+    public function test_nothing_is_listed_as_recorded_while_recording_is_not_configured(): void
+    {
+        config(['dialer.recordings.directory' => '']);
+        $this->connect();
+        self::assertSame(0, DB::table('recording_metadata')->where('organization_id', $this->org->id)->count());
+    }
+
+    public function test_the_extension_list_generates_the_queue_and_records_inbound_calls(): void
+    {
+        $queues = tempnam(sys_get_temp_dir(), 'q');
+        $routes = tempnam(sys_get_temp_dir(), 'r');
+        $endpoints = tempnam(sys_get_temp_dir(), 'e');
+        config(['dialer.softphone.secret' => 'synthetic-secret', 'dialer.softphone.endpoints_file' => $endpoints, 'dialer.softphone.did_routes_file' => $routes,
+            'dialer.softphone.queues_file' => $queues, 'dialer.recordings.directory' => '/var/spool/asterisk/monitor']);
+        $this->app->make(ExtensionRouting::class)->sync();
+        $queue = (string) file_get_contents($queues);
+        self::assertStringContainsString('[org'.$this->org->id.'support]', $queue);
+        self::assertStringContainsString('ringinuse=no', $queue);
+        self::assertStringContainsString('member => PJSIP/1001', $queue);
+        self::assertStringContainsString('member => PJSIP/1002', $queue);
+        $inbound = (string) file_get_contents($routes);
+        self::assertStringContainsString('MixMonitor(/var/spool/asterisk/monitor/rec-${CHANNEL(linkedid)}.wav,b)', $inbound);
+        self::assertStringContainsString('Dial(PJSIP/1001,40)', $inbound);
+        array_map('unlink', [$queues, $routes, $endpoints]);
+    }
+}

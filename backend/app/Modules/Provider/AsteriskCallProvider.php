@@ -19,7 +19,7 @@ final class AsteriskCallProvider implements CallProvider
 
     public function supports(string $operation): bool
     {
-        return $operation === 'click-to-call';
+        return in_array($operation, ['click-to-call', 'transfer', 'warm-start', 'warm-merge', 'warm-cancel', 'queue-transfer', 'recording'], true);
     }
 
     public function perform(int $organizationId, string $operation, array $parameters): array
@@ -27,18 +27,26 @@ final class AsteriskCallProvider implements CallProvider
         if (! $this->supports($operation)) {
             return $this->simulation->perform($organizationId, $operation, $parameters);
         }
+        if ($operation !== 'click-to-call') {
+            return $this->control($operation, $parameters);
+        }
         $extension = (string) ($parameters['extension'] ?? '');
         $destination = PhoneNumber::digits((string) ($parameters['destination'] ?? ''));
         if (! preg_match('/^[0-9]{2,8}$/D', $extension) || ! preg_match('/^[0-9]{7,15}$/D', $destination)) {
             throw new RuntimeException('Click-to-call needs a numeric extension and destination.');
         }
+        $endpoint = $parameters['browser_endpoint'] ?? $extension;
+        if ($endpoint !== $extension && !preg_match("/^sa-{$organizationId}-[1-9][0-9]*-{$extension}$/D", $endpoint)) {
+            throw new RuntimeException('Invalid browser endpoint.');
+        }
         $actionId = 'dialer-'.Str::uuid();
         $response = $this->manager->action('Originate', [
-            'Channel' => 'PJSIP/'.$extension,
+            'Channel' => 'PJSIP/'.$endpoint,
             'Context' => $this->context,
             'Exten' => $destination,
             'Priority' => '1',
             'CallerID' => 'Dialer <'.$destination.'>',
+            'Variable' => 'DIALER_CID='.preg_replace('/\D/', '', (string) ($parameters['caller_id'] ?? '')),
             'Timeout' => '30000',
             'Async' => 'true',
             'ActionID' => $actionId,
@@ -48,5 +56,83 @@ final class AsteriskCallProvider implements CallProvider
         }
 
         return ['mode' => 'live', 'dispatched' => true, 'provider_ref' => $actionId];
+    }
+
+    private const CHANNEL = '/^PJSIP\/[A-Za-z0-9_-]+-[0-9a-f]{8}$/D';
+    private const ROOM = '/^[cw]-[0-9a-f]{6,16}$/D';
+
+    /**
+     * Call-control operations on channels that the dialer already tracks. Every channel, room, extension and queue
+     * is validated against a strict pattern before it reaches the call server.
+     *
+     * @param array<string, mixed> $parameters
+     * @return array{mode: string, dispatched: bool, provider_ref: string}
+     */
+    private function control(string $operation, array $parameters): array
+    {
+        $channel = (string) ($parameters['channel'] ?? '');
+        $extension = (string) ($parameters['extension'] ?? '');
+        $room = (string) ($parameters['room'] ?? '');
+        $valid = fn (string $value): bool => preg_match(self::CHANNEL, $value) === 1;
+        $fail = fn () => throw new RuntimeException('The call server did not accept the request.');
+        switch ($operation) {
+            case 'transfer':
+                if (! $valid($channel) || ! preg_match('/^[0-9]{2,8}$/D', $extension)) {
+                    throw new RuntimeException('A transfer needs a call channel and a numeric extension.');
+                }
+                $this->ok($this->manager->action('Redirect', ['Channel' => $channel, 'Context' => 'dialer-agent', 'Exten' => $extension, 'Priority' => '1']));
+                break;
+            case 'queue-transfer':
+                if (! $valid($channel) || ! preg_match('/^org[0-9]{1,9}support$/D', (string) ($parameters['queue'] ?? ''))) {
+                    throw new RuntimeException('A queue transfer needs a call channel and a queue.');
+                }
+                $this->ok($this->manager->action('Redirect', ['Channel' => $channel, 'Context' => 'dialer-queue', 'Exten' => (string) $parameters['queue'], 'Priority' => '1']));
+                break;
+            case 'warm-start':
+                // The agent and the customer leave their call together: the agent waits in the consult room, the customer waits with music.
+                $agent = (string) ($parameters['agent_channel'] ?? '');
+                if (! $valid($channel) || ! $valid($agent) || ! preg_match(self::ROOM, $room) || ! preg_match('/^[0-9]{2,8}$/D', $extension)) {
+                    throw new RuntimeException('A warm transfer needs both call channels, a room and an extension.');
+                }
+                $this->ok($this->manager->action('Redirect', [
+                    'Channel' => $agent, 'Context' => 'dialer-conf', 'Exten' => 'c-'.substr($room, 2), 'Priority' => '1',
+                    'ExtraChannel' => $channel, 'ExtraContext' => 'dialer-conf', 'ExtraExten' => 'w-'.substr($room, 2), 'ExtraPriority' => '1',
+                ]));
+                $this->ok($this->manager->action('Originate', [
+                    'Channel' => 'PJSIP/'.$extension, 'Context' => 'dialer-conf', 'Exten' => 'c-'.substr($room, 2), 'Priority' => '1',
+                    'CallerID' => 'Warm transfer <'.preg_replace('/\D/', '', (string) ($parameters['from'] ?? '')).'>', 'Timeout' => '30000', 'Async' => 'true',
+                    'ActionID' => 'dialer-'.Str::uuid(),
+                ]));
+                break;
+            case 'warm-merge':
+            case 'warm-cancel':
+                // Moving the customer into the consult room makes it a three-way call (merge) or puts the agent back with the customer (cancel).
+                if (! $valid($channel) || ! preg_match(self::ROOM, $room)) {
+                    throw new RuntimeException('A merge needs the customer channel and a room.');
+                }
+                $this->ok($this->manager->action('Redirect', ['Channel' => $channel, 'Context' => 'dialer-conf', 'Exten' => 'c-'.substr($room, 2), 'Priority' => '1']));
+                if ($operation === 'warm-cancel' && $valid((string) ($parameters['consult_channel'] ?? ''))) {
+                    $this->manager->action('Hangup', ['Channel' => (string) $parameters['consult_channel']]);
+                }
+                break;
+            case 'recording':
+                if (! $valid($channel) || ! in_array($parameters['state'] ?? null, ['pause', 'resume'], true)) {
+                    throw new RuntimeException('Recording control needs a call channel and pause or resume.');
+                }
+                $this->ok($this->manager->action('MixMonitorMute', ['Channel' => $channel, 'Direction' => 'both', 'State' => $parameters['state'] === 'pause' ? '1' : '0']));
+                break;
+            default:
+                $fail();
+        }
+
+        return ['mode' => 'live', 'dispatched' => true, 'provider_ref' => $operation.'-'.Str::uuid()];
+    }
+
+    /** @param array<string, string> $response */
+    private function ok(array $response): void
+    {
+        if (($response['Response'] ?? '') !== 'Success') {
+            throw new RuntimeException('The call server did not accept the request.');
+        }
     }
 }

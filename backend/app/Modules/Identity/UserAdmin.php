@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity;
 
+use App\Modules\Carriers\InventoryProfiles;
+use App\Modules\Organizations\DirectoryAccess;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -12,18 +14,50 @@ use Illuminate\Validation\ValidationException;
 
 final class UserAdmin
 {
+    public function __construct(private readonly InventoryProfiles $extensions) {}
+
     public function create(Request $request, array $values): User
     {
         try {
             return DB::transaction(function () use ($request, $values): User {
                 $actor = User::query()->lockForUpdate()->findOrFail($request->user()->id);
-                Gate::forUser($actor)->authorize('create', User::class);
+                Gate::forUser($actor)->authorize('createWithRole', [User::class, $values['role']]);
+                $assignment = PlatformRole::assignment($values['role']);
+                $organization = null;
+                $extension = $values['extension_id'] ?? null;
+                $team = $values['team_id'] ?? null;
+                if ($team !== null && $values['role'] !== 'agent') {
+                    throw ValidationException::withMessages(['team_id' => ['Choose the Agent role to set a user group during creation.']]);
+                }
+                if ($values['role'] === 'agent' || $assignment['platform_role_id'] !== null || $extension !== null) {
+                    if (! isset($values['organization_id'])) {
+                        throw ValidationException::withMessages(['organization_id' => ['Choose a workspace for this user.']]);
+                    }
+                    $organization = DirectoryAccess::scope($actor, $values['organization_id'], 'manage', true);
+                    if ($team !== null && !$organization->teams()->whereKey($team)->exists()) {
+                        throw ValidationException::withMessages(['team_id' => ['Choose a user group in this workspace.']]);
+                    }
+                    if ($extension !== null) {
+                        abort_unless($actor->hasPermission('carriers.manage', $organization->id), 403);
+                        abort_unless($actor->hasPermission('organizations.read', $organization->id), 403);
+                    }
+                } elseif (isset($values['organization_id'])) {
+                    throw ValidationException::withMessages(['organization_id' => ['Choose Agent, a custom Softphone role or an extension to set a workspace.']]);
+                }
                 $user = User::create(['name' => $values['name'], 'email' => $values['email'],
-                    'password' => $values['password'], 'platform_role' => $values['role']])->refresh();
+                    'password' => $values['password'], ...$assignment])->refresh();
                 AuditTrail::record($request, 'identity.user.created', 'platform', $user->id);
+                if ($organization !== null) {
+                    $organization->members()->attach($user->id, ['role' => 'viewer', 'team_id' => $team]);
+                    AuditTrail::record($request, 'membership.created', 'organization:'.$organization->id, $user->id);
+                    if ($extension !== null) {
+                        $this->extensions->assignAvailableExtension($organization->id, $extension, $user);
+                        AuditTrail::record($request, 'configuration.extension-profiles.updated', 'organization:'.$organization->id, $extension);
+                    }
+                }
 
                 return $user;
-            });
+            }, 3);
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['email' => ['Email is already in use.']]);
         }
@@ -44,10 +78,13 @@ final class UserAdmin
 
             $invalidate = $ability !== 'update';
             if ($ability === 'update') {
-                if (isset($changes['role']) && $changes['role'] !== $user->platform_role) {
-                    abort_if($actor->is($user), 403);
-                    $user->platform_role = $changes['role'];
-                    $invalidate = true;
+                if (isset($changes['role'])) {
+                    $assignment = PlatformRole::assignment($changes['role']);
+                    if ($assignment['platform_role'] !== $user->platform_role || $assignment['platform_role_id'] !== $user->platform_role_id) {
+                        abort_if($actor->is($user), 403);
+                        $user->fill($assignment);
+                        $invalidate = true;
+                    }
                 }
                 $user->name = $changes['name'] ?? $user->name;
             } elseif ($ability === 'deactivate') {

@@ -196,7 +196,19 @@ function Reports() {
             { name: 'timezone', label: 'Reporting timezone', initial: range.timezone },
           ]}
           schema={z
-            .object({ from: z.string().min(1), to: z.string().min(1), timezone: z.string().min(1) })
+            .object({
+              from: z.iso.date({ error: 'Enter a valid start date.' }),
+              to: z.iso.date({ error: 'Enter a valid end date.' }),
+              timezone: z.string().trim().refine((timeZone) => {
+                if (timeZone !== 'UTC' && !timeZone.includes('/')) return false
+                try {
+                  new Intl.DateTimeFormat('en', { timeZone })
+                  return true
+                } catch {
+                  return false
+                }
+              }, 'Enter a valid time zone such as UTC or Asia/Karachi.'),
+            })
             .refine((v) => v.from <= v.to && Date.parse(v.to) - Date.parse(v.from) < 31 * 86400000, {
               message: 'Select one to 31 days',
               path: ['to'],

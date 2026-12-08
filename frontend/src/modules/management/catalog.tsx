@@ -16,6 +16,7 @@ import {
 import { z } from 'zod'
 import definitions from '../../../../backend/resources/configuration-catalog.json'
 import { LocalMedia } from './LocalMedia'
+import { canViewDispositionActivity, DispositionActivityPage, DispositionMetrics } from './DispositionActivity'
 import { TelephonyPreview } from './TelephonyPreview'
 import { CidResponsePreview } from './CidResponsePreview'
 import {
@@ -115,6 +116,8 @@ function configurationMetrics(kind: string, rows: Row[], total: number) {
 function Catalog({ kind, definition: d }: { kind: string; definition: Definition }) {
   const { orgId, organizations, session, notify } = useWorkspace()
   const [params, setParams] = useSearchParams()
+  const [campaignFilter, setCampaignFilter] = useState({ orgId, value: '' })
+  const selectedCampaign = kind === 'disposition-codes' && campaignFilter.orgId === orgId ? campaignFilter.value : ''
   const [archive, setArchive] = useState<Editor | null>(null)
   const [media, setMedia] = useState<Row | null>(null)
   const [sample,setSample] = useState<Row | null>(null)
@@ -171,6 +174,23 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
     enabled: !!orgId,
     queryFn: ({ signal }) => readDirectory<Row>(base, signal),
   })
+  const rows = collection.data ?? []
+  const registerRows = selectedCampaign
+    ? rows.filter(row => String(row.fields.campaign_id ?? 'global') === selectedCampaign)
+    : rows
+  function dispositionCampaignOptions() {
+    const linked = new Set(rows.flatMap(row => row.fields.campaign_id == null ? [] : [String(row.fields.campaign_id)]))
+    const names = new Map([...linked].map(id => [id, 'Campaign #' + id]))
+    for (const campaign of campaigns.data ?? []) {
+      const id = String(campaign.id)
+      if (!campaign.archived_at || linked.has(id)) names.set(id, campaign.name)
+    }
+    return [
+      { value: '', label: 'All campaigns' },
+      { value: 'global', label: 'Workspace-wide only' },
+      ...[...names].sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => ({ value, label })),
+    ]
+  }
   const editingId = params.get('edit')
   const cidPath = '/api/v1/organizations/' + orgId + '/configuration/cid-apis'
   const cidMappings = useQuery({
@@ -391,6 +411,7 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
     await cache.invalidateQueries({ queryKey: ['register', base] })
     await cache.invalidateQueries({ queryKey: ['campaign-reference', base] })
     if (kind === 'extension-profiles') await cache.invalidateQueries({queryKey:['softphone',orgId]})
+    if (kind === 'disposition-codes') await cache.invalidateQueries({queryKey:['softphone-dispositions',orgId]})
     if (conference) await cache.invalidateQueries({queryKey:['inbound',orgId,'number-targets']})
     notify(archive ? 'Record archived' : 'Record saved')
   }
@@ -533,13 +554,19 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
         </>
       ) : (
         collection.isPending ? <Skeleton /> : collection.isError ? <ErrorState message={collection.error.message} retry={() => void collection.refetch()} /> : <>
-        <RegisterSummary metrics={configurationMetrics(kind, collection.data, collection.data.length)} />
+        {kind === 'disposition-codes' && orgId && canViewDispositionActivity(session)
+          ? <DispositionMetrics org={orgId} campaign={selectedCampaign} metrics={configurationMetrics(kind, registerRows, registerRows.length)} />
+          : <RegisterSummary metrics={configurationMetrics(kind, registerRows, registerRows.length)} />}
         <DataTable<Row>
           title={d.title}
           className={compactColumns[kind] ? 'outbound-table' : undefined}
           register={compactColumns[kind] ? {recordName:d.item,emptyDescription:d.description} : undefined}
           actionLabel={r=>r.name}
-          rows={collection.data} rowId={r => r.id} pageSize={25}
+          rows={registerRows} rowId={r => r.id} pageSize={25}
+          toolbarSelect={kind === 'disposition-codes' ? {
+            label: 'Filter by campaign', value: selectedCampaign, items: dispositionCampaignOptions(),
+            onChange: value => setCampaignFilter({ orgId, value }),
+          } : undefined}
           empty={'No ' + d.title.toLowerCase() + ' yet'}
           searchPlaceholder={registerViews[kind]?.search ?? 'Search ' + d.title.toLowerCase()}
           searchValue={compactColumns[kind] ? r => [r.name, ...Object.values(r.fields).filter(value => !Array.isArray(value))].join(' ') : undefined}
@@ -630,6 +657,15 @@ const icons = {
 export function CallDefaults() {
   return <Catalog kind="global-defaults" definition={definitions['global-defaults']} />
 }
+function DispositionsPage() {
+  const [params] = useSearchParams()
+  const { orgId, session } = useWorkspace()
+  if (params.get('view') === 'activity' && orgId) {
+    return canViewDispositionActivity(session) ? <DispositionActivityPage key={orgId} org={orgId} />
+      : <ErrorState message="You need call reporting access to view saved dispositions." />
+  }
+  return <Catalog kind="disposition-codes" definition={definitions['disposition-codes']} />
+}
 export const catalogPages: WorkspacePage[] = Object.entries(definitions)
   .filter(([kind]) => kind !== 'global-defaults' && kind !== 'blacklist')
   .map(([kind, definition]) => ({
@@ -640,5 +676,5 @@ export const catalogPages: WorkspacePage[] = Object.entries(definitions)
     authenticated: true,
     requiresOrg: true,
     permission: definition.domain + '.read',
-    Component: () => <Catalog kind={kind} definition={definition} />,
+    Component: kind === 'disposition-codes' ? DispositionsPage : () => <Catalog kind={kind} definition={definition} />,
   }))

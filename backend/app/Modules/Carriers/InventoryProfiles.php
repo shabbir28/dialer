@@ -49,6 +49,28 @@ final class InventoryProfiles
         $profile->save();
     }
 
+    /** Assign under the caller's organization write lock and user creation transaction. */
+    public function assignAvailableExtension(int $organization, int $id, User $user): void
+    {
+        $profile = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'extension-profiles')
+            ->whereKey($id)->lockForUpdate()->first();
+        $fields = $profile?->fields ?? [];
+        $error = ['extension_id' => ['Choose an active, unassigned extension in this workspace.']];
+        if (($fields['status'] ?? null) !== 'Active' || isset($fields['assigned_user_id'])) {
+            throw ValidationException::withMessages($error);
+        }
+
+        $fields['assigned_user_id'] = $user->id;
+        try {
+            self::validateExtension($organization, $fields, $profile->id);
+        } catch (ValidationException) {
+            throw ValidationException::withMessages($error);
+        }
+        $profile->fields = $fields;
+        $profile->version++;
+        $profile->save();
+    }
+
     public static function validateExtension(int $organization, array $fields, ?int $record): void
     {
         $code = $fields['asset_code'];
