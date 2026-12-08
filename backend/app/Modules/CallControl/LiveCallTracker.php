@@ -1,0 +1,152 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\CallControl;
+
+use App\Modules\Workspace\ConfigurationRecord;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Turns call-server events into the workspace's call records and legs, so Live Calls and the softphone can follow a
+ * real call as it rings, is answered and ends. Only PJSIP channels of a known extension are tracked, and only
+ * identifiers and times are stored: never phone numbers.
+ */
+final class LiveCallTracker
+{
+    /** Channel names look like PJSIP/1001-0000000a (an agent) or PJSIP/connectivo-0000000b (the carrier trunk). */
+    private const CHANNEL = '/^PJSIP\/([A-Za-z0-9_]+)-[0-9a-f]+$/D';
+
+    /** @var array<string, int|null> extension number => organization id */
+    private array $owners = [];
+
+    public function __construct(private readonly CallEventBroadcaster $stream) {}
+
+    /** @param array<string, string> $event */
+    public function handle(array $event): void
+    {
+        match ($event['Event'] ?? '') {
+            'DialBegin' => $this->dialBegin($event),
+            'DialEnd' => $this->dialEnd($event),
+            'Hangup' => $this->hangup($event),
+            default => null,
+        };
+    }
+
+    /** Closes calls that were never reported as finished, for example when the listener was stopped mid-call. */
+    public function closeStale(int $seconds = 7200): void
+    {
+        $limit = now()->subSeconds($seconds);
+        DB::table('call_legs')->whereNull('ended_at')->whereIn('call_id', DB::table('call_records')->where('last_event_at', '<', $limit)->where('state', 'active')->select('id'))
+            ->update(['ended_at' => now(), 'state' => 'completed']);
+        DB::table('call_records')->where('state', 'active')->where('last_event_at', '<', $limit)->update(['state' => 'completed', 'ended_at' => now()]);
+    }
+
+    /** @param array<string, string> $event */
+    private function dialBegin(array $event): void
+    {
+        $from = $this->channel($event['Channel'] ?? '');
+        $to = $this->channel($event['DestChannel'] ?? '');
+        $linked = (string) ($event['Linkedid'] ?? '');
+        if ($from === null || $to === null || $linked === '') {
+            return;
+        }
+        $agent = $this->isTrunk($from) ? $to : $from;
+        $organization = $this->owner($agent);
+        if ($organization === null) {
+            return;
+        }
+        $call = $this->record($organization, $linked, $this->isTrunk($from) ? 'inbound' : 'outbound');
+        $this->leg($call, $event['Channel'], false);
+        $this->leg($call, $event['DestChannel'], false);
+        $this->touch($organization, $call);
+    }
+
+    /** @param array<string, string> $event */
+    private function dialEnd(array $event): void
+    {
+        $dest = (string) ($event['DestChannel'] ?? '');
+        $leg = DB::table('call_legs')->where('leg_ref', $dest)->whereNull('ended_at')->orderByDesc('call_id')->first();
+        if ($leg === null) {
+            return;
+        }
+        if (($event['DialStatus'] ?? '') === 'ANSWER') {
+            DB::table('call_legs')->where('call_id', $leg->call_id)->where('leg_ref', $dest)->update(['answered_at' => now()]);
+        } else {
+            DB::table('call_legs')->where('call_id', $leg->call_id)->where('leg_ref', $dest)->update(['ended_at' => now(), 'state' => 'completed']);
+        }
+        $this->touchById((int) $leg->call_id);
+    }
+
+    /** @param array<string, string> $event */
+    private function hangup(array $event): void
+    {
+        $channel = (string) ($event['Channel'] ?? '');
+        if ($this->channel($channel) === null) {
+            return;
+        }
+        $leg = DB::table('call_legs')->where('leg_ref', $channel)->whereNull('ended_at')->orderByDesc('call_id')->first();
+        if ($leg === null) {
+            return;
+        }
+        DB::table('call_legs')->where('call_id', $leg->call_id)->where('leg_ref', $channel)->update(['ended_at' => now(), 'state' => 'completed']);
+        if (! DB::table('call_legs')->where('call_id', $leg->call_id)->whereNull('ended_at')->exists()) {
+            DB::table('call_records')->where('id', $leg->call_id)->update(['state' => 'completed', 'ended_at' => now()]);
+        }
+        $this->touchById((int) $leg->call_id);
+    }
+
+    private function channel(string $name): ?string
+    {
+        return preg_match(self::CHANNEL, $name, $match) === 1 ? $match[1] : null;
+    }
+
+    private function isTrunk(string $peer): bool
+    {
+        return ! ctype_digit($peer);
+    }
+
+    private function owner(string $extension): ?int
+    {
+        if (! array_key_exists($extension, $this->owners)) {
+            $this->owners[$extension] = ConfigurationRecord::where('kind', 'extension-profiles')->where('fields->number', $extension)->value('organization_id');
+        }
+
+        return $this->owners[$extension];
+    }
+
+    private function record(int $organization, string $linked, string $direction): int
+    {
+        $existing = DB::table('call_records')->where('organization_id', $organization)->where('correlation_id', $linked)->first();
+        if ($existing !== null) {
+            return (int) $existing->id;
+        }
+
+        return (int) DB::table('call_records')->insertGetId([
+            'organization_id' => $organization, 'correlation_id' => $linked, 'state' => 'active', 'direction' => $direction,
+            'started_at' => now(), 'last_event_at' => now(), 'leg_count' => 0, 'has_gaps' => false,
+        ]);
+    }
+
+    private function leg(int $call, string $channel, bool $answered): void
+    {
+        DB::table('call_legs')->insertOrIgnore([
+            'call_id' => $call, 'leg_ref' => $channel, 'state' => 'active', 'started_at' => now(), 'answered_at' => $answered ? now() : null,
+        ]);
+        DB::table('call_records')->where('id', $call)->update(['leg_count' => DB::table('call_legs')->where('call_id', $call)->count()]);
+    }
+
+    private function touchById(int $call): void
+    {
+        $organization = DB::table('call_records')->where('id', $call)->value('organization_id');
+        if ($organization !== null) {
+            $this->touch((int) $organization, $call);
+        }
+    }
+
+    private function touch(int $organization, int $call): void
+    {
+        DB::table('call_records')->where('id', $call)->update(['last_event_at' => now()]);
+        $this->stream->publish($organization, ['operation' => 'call-state', 'action_id' => null, 'call_id' => (string) $call, 'correlation_id' => null, 'at' => now()->utc()->toISOString()]);
+    }
+}

@@ -35,6 +35,11 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         ->whereNumber('organization')->name('softphone.webrtc');
     Route::post('organizations/{organization}/softphone/dial', \App\Modules\Agents\SoftphoneDialController::class)
         ->whereNumber('organization')->name('softphone.dial');
+    Route::controller(\App\Modules\Agents\SoftphoneLiveController::class)->group(function (): void {
+        Route::get('organizations/{organization}/softphone/live', 'state')->whereNumber('organization')->name('softphone.live');
+        Route::get('organizations/{organization}/softphone/transfer-targets', 'targets')->whereNumber('organization')->name('softphone.transfer-targets');
+        Route::post('organizations/{organization}/softphone/transfer', 'transfer')->whereNumber('organization')->name('softphone.transfer');
+    });
     Route::controller(\App\Modules\Agents\SoftphoneCallController::class)->group(function (): void {
         Route::get('organizations/{organization}/softphone/dispositions', 'dispositions')->whereNumber('organization')->name('softphone.dispositions');
         Route::get('organizations/{organization}/softphone/calls', 'index')->whereNumber('organization')->name('softphone.calls.index');

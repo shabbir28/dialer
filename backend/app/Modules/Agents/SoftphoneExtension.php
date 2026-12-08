@@ -85,4 +85,28 @@ final class SoftphoneExtension
         }
         return $number;
     }
+
+    /** The DID shown to the customer on this member's calls, when the extension has one (digits only). */
+    public function callerId(int $organization, string $number): string
+    {
+        $value = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'extension-profiles')
+            ->where('fields->number', $number)->first()?->fields['caller_id'] ?? '';
+
+        return preg_replace('/\D/', '', (string) $value) ?? '';
+    }
+
+    /**
+     * Every active softphone extension of the organization, for choosing who to transfer a call to.
+     *
+     * @return list<array{number: string, name: string}>
+     */
+    public function directory(int $organization): array
+    {
+        $endpoints = CarrierAsset::where('organization_id', $organization)->where('kind', 'endpoint')->whereNull('archived_at')->select('code');
+
+        return ConfigurationRecord::where('organization_id', $organization)->where('kind', 'extension-profiles')
+            ->where('fields->status', 'Active')->whereNotNull('fields->number')->whereIn('fields->asset_code', $endpoints)
+            ->orderBy('name')->limit(500)->get()
+            ->map(fn (ConfigurationRecord $row): array => ['number' => (string) $row->fields['number'], 'name' => (string) $row->name])->all();
+    }
 }

@@ -19,13 +19,16 @@ final class AsteriskCallProvider implements CallProvider
 
     public function supports(string $operation): bool
     {
-        return $operation === 'click-to-call';
+        return in_array($operation, ['click-to-call', 'transfer'], true);
     }
 
     public function perform(int $organizationId, string $operation, array $parameters): array
     {
         if (! $this->supports($operation)) {
             return $this->simulation->perform($organizationId, $operation, $parameters);
+        }
+        if ($operation === 'transfer') {
+            return $this->transfer((string) ($parameters['channel'] ?? ''), (string) ($parameters['extension'] ?? ''));
         }
         $extension = (string) ($parameters['extension'] ?? '');
         $destination = PhoneNumber::digits((string) ($parameters['destination'] ?? ''));
@@ -43,6 +46,7 @@ final class AsteriskCallProvider implements CallProvider
             'Exten' => $destination,
             'Priority' => '1',
             'CallerID' => 'Dialer <'.$destination.'>',
+            'Variable' => 'DIALER_CID='.preg_replace('/\D/', '', (string) ($parameters['caller_id'] ?? '')),
             'Timeout' => '30000',
             'Async' => 'true',
             'ActionID' => $actionId,
@@ -52,5 +56,19 @@ final class AsteriskCallProvider implements CallProvider
         }
 
         return ['mode' => 'live', 'dispatched' => true, 'provider_ref' => $actionId];
+    }
+
+    /** Moves the customer's channel out of the agent's call and rings another extension instead. */
+    private function transfer(string $channel, string $extension): array
+    {
+        if (! preg_match('/^PJSIP\/[A-Za-z0-9_]+-[0-9a-f]+$/D', $channel) || ! preg_match('/^[0-9]{2,8}$/D', $extension)) {
+            throw new RuntimeException('A transfer needs a call channel and a numeric extension.');
+        }
+        $response = $this->manager->action('Redirect', ['Channel' => $channel, 'Context' => 'dialer-agent', 'Exten' => $extension, 'Priority' => '1']);
+        if (($response['Response'] ?? '') !== 'Success') {
+            throw new RuntimeException('The call server did not accept the transfer.');
+        }
+
+        return ['mode' => 'live', 'dispatched' => true, 'provider_ref' => 'transfer-'.Str::uuid()];
     }
 }

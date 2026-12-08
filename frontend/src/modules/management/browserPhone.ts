@@ -12,13 +12,14 @@ type Handlers = { onAnswered: () => void; onEnded: (answered: boolean) => void }
 
 /**
  * Browser phone. It registers the signed-in member's extension with the call server over a secure WebSocket and picks
- * up only the call that the member has just asked for. Any other ring is declined.
+ * up the call that the member has just asked for. Any other ring is offered to the member to answer or decline.
  */
 export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handlers: Handlers, noiseReduction = true) {
   const [state, setState] = useState<BrowserPhoneState>('off')
   const [problem, setProblem] = useState('')
-  // True once sound from the call server is actually arriving, so the page can stop its own ringing tone.
-  const [heard, setHeard] = useState(false)
+  // A call that is ringing this extension and waits for the member to answer or decline.
+  const [incoming, setIncoming] = useState<{ from: string } | null>(null)
+  const audioEl = useRef<HTMLAudioElement | null>(null)
   const expectUntil = useRef(0)
   const session = useRef<Invitation | null>(null)
   const callbacks = useRef(handlers)
@@ -39,6 +40,9 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
     let stopped = false
     setState('connecting'); setProblem('')
 
+    const constraints = () => ({ audio: { echoCancellation: true, autoGainControl: true, noiseSuppression: noise.current }, video: false })
+    const blocked = () => { setProblem('The microphone was blocked, so the call could not be answered. Allow it in the browser and try again.') }
+    audioEl.current = audio
     const agent = new UserAgent({
       uri,
       transportOptions: { server },
@@ -50,16 +54,12 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
       sessionDescriptionHandlerFactoryOptions: { peerConnectionConfiguration: { iceServers: [{ urls: 'stun:' + window.location.hostname + ':3478' }] } },
       delegate: {
         onInvite: (invitation) => {
-          if (Date.now() > expectUntil.current || session.current) {
+          if (session.current) {
             void invitation.reject({ statusCode: 486 })
             return
           }
-          expectUntil.current = 0
           session.current = invitation
           let answered = false
-          let meter: number | undefined
-          let meterContext: AudioContext | undefined
-          setHeard(false)
           invitation.stateChange.addListener((next) => {
             if (next === SessionState.Established) {
               answered = true
@@ -69,32 +69,28 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
                 handler.peerConnection?.getReceivers().forEach((receiver) => { if (receiver.track) stream.addTrack(receiver.track) })
                 audio.srcObject = stream
                 void audio.play().catch(() => undefined)
-                try {
-                  meterContext = new AudioContext()
-                  const analyser = meterContext.createAnalyser()
-                  analyser.fftSize = 512
-                  meterContext.createMediaStreamSource(stream).connect(analyser)
-                  const samples = new Uint8Array(analyser.fftSize)
-                  meter = window.setInterval(() => {
-                    analyser.getByteTimeDomainData(samples)
-                    if (samples.some((sample) => Math.abs(sample - 128) > 6)) setHeard(true)
-                  }, 300)
-                } catch { /* the page then keeps its own tone going */ }
               }
+              setIncoming(null)
               setState('in-call')
               callbacks.current.onAnswered()
             } else if (next === SessionState.Terminated) {
               audio.srcObject = null
-              if (meter !== undefined) window.clearInterval(meter)
-              void meterContext?.close().catch(() => undefined)
-              session.current = null
+              if (session.current === invitation) session.current = null
+              setIncoming(null)
               if (!stopped) setState('ready')
               callbacks.current.onEnded(answered)
             }
           })
-          invitation.accept({ sessionDescriptionHandlerOptions: { constraints: { audio: { echoCancellation: true, autoGainControl: true, noiseSuppression: noise.current }, video: false } } }).catch(() => {
-            setProblem('The microphone was blocked, so the call could not be answered. Allow it in the browser and try again.')
-          })
+          if (Date.now() <= expectUntil.current) {
+            // The ring that follows our own Call press: pick it up at once, but stay silent until the customer answers.
+            expectUntil.current = 0
+            audio.muted = true
+            void invitation.accept({ sessionDescriptionHandlerOptions: { constraints: constraints() } }).catch(blocked)
+          } else {
+            // Any other ring (a call to this extension, or a transfer): let the member choose.
+            audio.muted = false
+            setIncoming({ from: invitation.remoteIdentity.uri.user ?? 'Unknown' })
+          }
         },
       },
     })
@@ -123,6 +119,18 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
     }
   }, [server, username, password])
 
+  /** Hears the other side (true) or keeps the call silent (false). A call we placed stays silent until the customer answers. */
+  const listen = useCallback((on: boolean) => { if (audioEl.current) audioEl.current.muted = !on }, [])
+  const answerIncoming = useCallback(() => {
+    const current = session.current
+    if (current) void current.accept({ sessionDescriptionHandlerOptions: { constraints: { audio: { echoCancellation: true, autoGainControl: true, noiseSuppression: noise.current }, video: false } } })
+      .catch(() => setProblem('The microphone was blocked, so the call could not be answered. Allow it in the browser and try again.'))
+  }, [])
+  const declineIncoming = useCallback(() => {
+    const current = session.current
+    setIncoming(null)
+    if (current) void current.reject({ statusCode: 603 }).catch(() => undefined)
+  }, [])
   /** Call just before asking the server to place a call, so the ring that follows is accepted. */
   const expectCall = useCallback(() => { expectUntil.current = Date.now() + EXPECT_MS }, [])
   const hangup = useCallback(() => {
@@ -146,5 +154,5 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
     }
   }, [])
 
-  return { state, problem, heard, expectCall, hangup, mute, applyNoiseReduction }
+  return { state, problem, incoming, listen, answerIncoming, declineIncoming, expectCall, hangup, mute, applyNoiseReduction }
 }

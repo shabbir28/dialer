@@ -16,7 +16,6 @@ import './softphone.css'
 type Outcome = 'completed' | 'missed' | 'declined' | 'cancelled' | 'busy' | 'no_answer'
 type Direction = 'inbound' | 'outbound'
 type Phase = 'idle' | 'dialing' | 'ringing' | 'incoming' | 'connected' | 'wrapup'
-type FarEnd = 'answers' | 'busy' | 'no_answer'
 type PhoneLine = { id: number; name: string; number: string }
 type ActiveCall = {
   ref: string; direction: Direction; number: string; startedAt: string; answeredAt: number | null
@@ -56,6 +55,28 @@ function useTones(enabled: boolean) {
       oscillator.stop(audio.currentTime + milliseconds / 1000)
     }
   }
+}
+
+/** A searchable list of extensions: type a number or a name to narrow it down, then pick one. */
+function ExtensionPicker({ options, value, onChange }: { options: { number: string; name: string }[]; value: string; onChange: (number: string) => void }) {
+  const [query, setQuery] = useState('')
+  const needle = query.trim().toLowerCase()
+  const shown = options.filter((option) => (option.number + ' ' + option.name).toLowerCase().includes(needle))
+  return (
+    <div className="phone-picker">
+      <input role="searchbox" aria-label="Search extensions" placeholder="Search extension or name" value={query} onChange={(e) => setQuery(e.target.value)} />
+      <ul role="listbox" aria-label="Extensions">
+        {shown.map((option) => (
+          <li key={option.number} role="option" aria-selected={value === option.number}>
+            <button type="button" aria-pressed={value === option.number} onClick={() => onChange(option.number)}>
+              <b>{option.number}</b> · {option.name}
+            </button>
+          </li>
+        ))}
+        {shown.length === 0 && <li className="text-muted">No extension matches.</li>}
+      </ul>
+    </div>
+  )
 }
 
 function MicrophoneCheck({ muted, live = false }: { muted: boolean; live?: boolean }) {
@@ -160,13 +181,16 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
   const [phase, setPhase] = useState<Phase>('idle')
   const [number, setNumber] = useState('')
   const [call, setCall] = useState<ActiveCall | null>(null)
-  const [farEnd, setFarEnd] = useState<FarEnd>('answers')
   const [muted, setMuted] = useState(false)
   const [held, setHeld] = useState(false)
   const [panel, setPanel] = useState<'none' | 'keypad' | 'transfer'>('none')
   const [sent, setSent] = useState('')
   const [transfer, setTransfer] = useState('')
-  const [dnd, setDnd] = useState(false)
+  const customerAnswered = useRef(false)
+  const directionRef = useRef<Direction>('outbound')
+  const transferRef = useRef<string | null>(null)
+  // Server time of the dial request: only call state recorded after it belongs to this call.
+  const [dialedAt, setDialedAt] = useState('')
   const [sound, setSound] = useState(true)
   // Background-noise suppression on the microphone. On unless the agent turned it off on this computer.
   const [noise, setNoise] = useState(() => { try { return localStorage.getItem('softphone.noise') !== 'off' } catch { return true } })
@@ -196,24 +220,73 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
   const browser = useBrowserPhone(canUseBrowserPhone && !paused && phoneDetails?.extension === extension?.number ? phoneDetails : undefined, {
     onAnswered: () => {
       if (!liveRef.current) return
-      setCall((current) => current && { ...current, answeredAt: Date.now() })
-      setSeconds(0); setPhase('connected')
-      setLiveNote('Your browser phone is connected. The customer’s phone is being dialed: you will hear it ring, then them.')
+      if (directionRef.current === 'inbound') {
+        customerAnswered.current = true
+        setCall((current) => current && { ...current, answeredAt: Date.now() })
+        setSeconds(0); setPhase('connected'); setLiveNote('')
+        return
+      }
+      // Our own leg is up. The customer is only being called: no timer until they pick up.
+      setPhase('ringing')
+      setLiveNote('Calling the customer. The timer starts when they pick up.')
     },
-    onEnded: (answered) => {
+    onEnded: () => {
       if (!liveRef.current) return
       liveRef.current = false; setLiveMode(false)
-      finish(answered ? 'completed' : 'cancelled')
+      const answered = customerAnswered.current
+      finish(answered ? 'completed' : directionRef.current === 'inbound' ? 'missed' : 'cancelled', transferRef.current)
     },
   }, noise)
+  // The call server tells us when the customer really answers.
+  const progress = useQuery({
+    queryKey: ['softphone-live', org, dialedAt],
+    queryFn: ({ signal }) => apiRequest<{ state: string; connected_seconds: number | null }>(base + '/live?since=' + encodeURIComponent(dialedAt), { signal }),
+    enabled: liveMode && directionRef.current === 'outbound' && phase === 'ringing' && dialedAt !== '',
+    refetchInterval: 1000, gcTime: 0, retry: false,
+  })
+  const silentSince = useRef(0)
+  useEffect(() => {
+    if (!liveMode || phase !== 'ringing') { silentSince.current = 0; return }
+    const live = progress.data?.data
+    if (live?.state === 'connected') {
+      const elapsed = live.connected_seconds ?? 0
+      customerAnswered.current = true
+      browser.listen(true)
+      setCall((current) => current && { ...current, answeredAt: Date.now() - elapsed * 1000 })
+      setSeconds(elapsed); setPhase('connected'); setLiveNote('')
+    } else if (live?.state === 'none' || progress.isError) {
+      // The call server reports nothing at all (its call tracker is off): fall back to treating the call as answered.
+      silentSince.current ||= Date.now()
+      if (Date.now() - silentSince.current > 15_000) {
+        customerAnswered.current = true
+        browser.listen(true)
+        setCall((current) => current && { ...current, answeredAt: Date.now() })
+        setSeconds(0); setPhase('connected'); setLiveNote('Call progress is not being reported, so the timer started when the line connected.')
+      }
+    } else silentSince.current = 0
+  }, [progress.data, progress.dataUpdatedAt, progress.isError, liveMode, phase]) // eslint-disable-line react-hooks/exhaustive-deps
+  // A call that rings this extension (a customer on our number, or a transfer) is offered for answer or decline.
+  const incomingFrom = browser.incoming?.from
+  useEffect(() => {
+    if (!incomingFrom || phase !== 'idle') return
+    liveRef.current = true; setLiveMode(true)
+    start('inbound', incomingFrom, true)
+  }, [incomingFrom, phase]) // eslint-disable-line react-hooks/exhaustive-deps
+  const targets = useQuery({
+    queryKey: ['softphone-targets', org],
+    queryFn: ({ signal }) => apiRequest<{ extensions: { number: string; name: string }[] }>(base + '/transfer-targets', { signal }),
+    enabled: phase === 'connected' && panel === 'transfer' && (canDispatch || canUseBrowserPhone),
+  })
   const play = useTones(sound)
 
   function reset() {
     setPhase('idle'); setCall(null); setMuted(false); setHeld(false); setPanel('none'); setSent('')
     setTransfer(''); setSeconds(0); setDisposition(''); setNotes(''); setError('')
   }
-  function start(direction: Direction, target: string) {
+  function start(direction: Direction, target: string, live = false) {
     reset()
+    directionRef.current = direction; customerAnswered.current = false; transferRef.current = null
+    if (!live) { liveRef.current = false; setLiveMode(false) }
     setCall({ ref: crypto.randomUUID(), direction, number: target, startedAt: stamp(), answeredAt: null, outcome: null, duration: 0, transferredTo: null })
     setPhase(direction === 'outbound' ? 'dialing' : 'incoming')
   }
@@ -225,6 +298,7 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
     setPhase('wrapup'); setPanel('none')
   }
   function answer() {
+    if (liveRef.current) { browser.answerIncoming(); return }
     setCall((current) => current && { ...current, answeredAt: Date.now() })
     setSeconds(0); setPhase('connected')
   }
@@ -265,10 +339,11 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
     if (!/^\+?[0-9]{7,20}$/.test(target)) return setLiveNote('Simulation only: live calls need a full phone number.')
     setLiveNote('Contacting the call server…')
     try {
-      const result = await apiRequest<{ mode: string; dispatched: boolean; extension: string; eligibility: { reason: string } }>(base + '/dial', {
+      const result = await apiRequest<{ mode: string; dispatched: boolean; extension: string; recorded_at: string; eligibility: { reason: string } }>(base + '/dial', {
         method: 'POST', body: JSON.stringify({ destination: target, expected_extension: extension?.number }),
       })
       const data = result.data
+      setDialedAt(new Date(new Date(data.recorded_at).getTime() - 2000).toISOString())
       if (!data.dispatched) { liveRef.current = false; setLiveMode(false) }
       setLiveNote(data.dispatched
         ? (liveRef.current
@@ -278,6 +353,23 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
     } catch (e) {
       liveRef.current = false; setLiveMode(false)
       setLiveNote(e instanceof Error ? e.message : 'The live call could not be started.')
+    }
+  }
+  async function submitTransfer() {
+    if (!NUMBER.test(transfer)) return
+    const target = transfer
+    if (!liveRef.current) { void authorized('transfer', () => finish('completed', target)); return }
+    setRequestingAction(true); setError('')
+    try {
+      const result = await apiRequest<{ dispatched: boolean }>(base + '/transfer', { method: 'POST', body: JSON.stringify({ extension: target }) })
+      if (result.data.dispatched) {
+        transferRef.current = target; setPanel('none')
+        setLiveNote('Transferring to ' + target + '. This call ends here once they are connected.')
+      } else setError('The call server did not move the call, so it stays with you.')
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'The call could not be transferred.')
+    } finally {
+      setRequestingAction(false)
     }
   }
   function press(key: string) {
@@ -307,8 +399,8 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
       play([440, 480], 900)
       const ring = window.setInterval(() => play([440, 480], 900), 2500)
       const timer = window.setTimeout(
-        () => (phase === 'incoming' ? finish('missed') : farEnd === 'answers' ? answer() : finish(farEnd)),
-        phase === 'incoming' ? 20000 : farEnd === 'no_answer' ? 6000 : 2200,
+        () => (phase === 'incoming' ? finish('missed') : answer()),
+        phase === 'incoming' ? 20000 : 2200,
       )
       return () => { window.clearInterval(ring); window.clearTimeout(timer) }
     }
@@ -319,13 +411,13 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
     try { localStorage.setItem('softphone.noise', next ? 'on' : 'off') } catch { /* the choice then lasts for this visit only */ }
     browser.applyNoiseReduction(next)
   }
-  // Ringing tone made in this browser every 3 seconds while a live call is being connected, until real sound arrives.
+  // Ringing tone made in this browser every 3 seconds for as long as the call is not connected: until the customer picks up.
   useEffect(() => {
-    if (!liveMode || phase !== 'connected' || browser.heard) return
+    if (!liveMode || (phase !== 'ringing' && phase !== 'dialing' && phase !== 'incoming')) return
     play([440, 480], 1000)
     const ring = window.setInterval(() => play([440, 480], 1000), 3000)
     return () => window.clearInterval(ring)
-  }, [liveMode, phase, browser.heard, sound]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [liveMode, phase, sound]) // eslint-disable-line react-hooks/exhaustive-deps
   const answeredAt = call?.answeredAt
   useEffect(() => {
     if (phase !== 'connected' || !answeredAt) return
@@ -348,7 +440,7 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
       })
       reset(); setNumber(''); setLiveNote('')
       await cache.invalidateQueries({ queryKey: ['softphone-calls', org] })
-      notify('Rehearsal call saved')
+      notify('Call saved')
     } catch (e) {
       if (e instanceof ApiError && e.fields.disposition_id) {
         setError(e.fields.disposition_id)
@@ -362,7 +454,7 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
 
   const live = phase === 'dialing' || phase === 'ringing' || phase === 'connected'
   const state = {
-    idle: paused ? (agent ? 'Unavailable' : 'Paused') : !assignment.isSuccess ? 'Unavailable' : dnd ? 'Do not disturb' : 'Ready', dialing: 'Dialing…', ringing: 'Ringing…', incoming: 'Incoming call',
+    idle: paused ? (agent ? 'Unavailable' : 'Paused') : !assignment.isSuccess ? 'Unavailable' : 'Ready', dialing: 'Dialing…', ringing: 'Ringing…', incoming: 'Incoming call',
     connected: held ? 'On hold' : 'Connected', wrapup: 'Wrap-up',
   }[phase]
   const rows = history.data ?? []
@@ -451,13 +543,6 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
               </> : <p className="text-muted">{paused ? 'Resume availability to start new calls.' : !ready ? 'Waiting for softphone availability.' : 'Manual dial is disabled for your group.'}</p>}
               {error && <p role="alert">{error}</p>}
               <div className="phone-options">
-                {canDial && <Field label="Simulated other side">
-                  <select value={farEnd} onChange={(e) => setFarEnd(e.target.value as FarEnd)}>
-                    <option value="answers">Answers</option><option value="busy">Is busy</option><option value="no_answer">Does not answer</option>
-                  </select>
-                </Field>}
-                {canReceive && <Button disabled={dnd || requestingAction || changingControls} onClick={() => void authorized('inbound_calls', () => start('inbound', NUMBER.test(number) ? number : 'ext_caller'))}><PhoneIncoming />Simulate incoming call</Button>}
-                <Button aria-pressed={dnd} onClick={() => setDnd(!dnd)}>Do not disturb</Button>
                 <Button aria-pressed={sound} onClick={() => setSound(!sound)}>{sound ? <Volume2 /> : <VolumeX />}Tones</Button>
                 <Button aria-pressed={noise} onClick={toggleNoise}><AudioLines />Noise reduction: {noise ? 'on' : 'off'}</Button>
               </div>
@@ -473,7 +558,7 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
               {phase === 'incoming' && (
                 <div className="phone-pair">
                   <button type="button" className="phone-call" onClick={answer}><Phone size={18} />Answer</button>
-                  {allows('hangup') && <button type="button" className="phone-hangup" disabled={requestingAction} onClick={() => void authorized('hangup', () => finish('declined'))}><PhoneOff size={18} />Decline</button>}
+                  {allows('hangup') && <button type="button" className="phone-hangup" disabled={requestingAction} onClick={() => void authorized('hangup', () => { if (liveRef.current) { liveRef.current = false; setLiveMode(false); browser.declineIncoming() } finish('declined') })}><PhoneOff size={18} />Decline</button>}
                 </div>
               )}
               {phase === 'connected' && (
@@ -483,12 +568,14 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
                     {liveMode && <button type="button" aria-pressed={noise} onClick={toggleNoise}><AudioLines />Noise {noise ? 'on' : 'off'}</button>}
                     {!liveMode && <button type="button" aria-pressed={held} onClick={() => setHeld(!held)}>{held ? <Play /> : <Pause />}{held ? 'Resume' : 'Hold'}</button>}
                     {!liveMode && <button type="button" aria-pressed={panel === 'keypad'} onClick={() => setPanel(panel === 'keypad' ? 'none' : 'keypad')}><Grid3x3 />Keypad</button>}
-                    {!liveMode && allows('transfer') && <button type="button" aria-pressed={panel === 'transfer'} onClick={() => setPanel(panel === 'transfer' ? 'none' : 'transfer')}><PhoneForwarded />Transfer</button>}
+                    {allows('transfer') && <button type="button" aria-pressed={panel === 'transfer'} onClick={() => setPanel(panel === 'transfer' ? 'none' : 'transfer')}><PhoneForwarded />Transfer</button>}
                   </div>
                   {panel === 'keypad' && <><output aria-label="Digits sent">{sent || 'Press a key to send a tone'}</output>{keypad}</>}
                   {panel === 'transfer' && allows('transfer') && (
-                    <form className="phone-transfer" onSubmit={(e) => { e.preventDefault(); if (NUMBER.test(transfer)) void authorized('transfer', () => finish('completed', transfer)) }}>
-                      <Field label="Transfer to"><input value={transfer} maxLength={36} onChange={(e) => setTransfer(e.target.value.trim())} placeholder="Extension or number" /></Field>
+                    <form className="phone-transfer" onSubmit={(e) => { e.preventDefault(); void submitTransfer() }}>
+                      {targets.data?.data.extensions.length
+                        ? <Field label="Transfer to"><ExtensionPicker options={targets.data.data.extensions} value={transfer} onChange={setTransfer} /></Field>
+                        : <Field label="Transfer to"><input value={transfer} maxLength={36} onChange={(e) => setTransfer(e.target.value.trim())} placeholder={targets.isPending && targets.fetchStatus !== 'idle' ? 'Loading extensions…' : 'Extension or number'} /></Field>}
                       <Button type="submit" variant="primary" disabled={!NUMBER.test(transfer) || requestingAction}>Transfer call</Button>
                     </form>
                   )}
@@ -503,7 +590,6 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
                   <PhoneOff size={18} />{phase === 'connected' ? 'Hang up' : 'Cancel call'}
                 </button>
               )}
-              {phase === 'connected' && !allows('hangup') && <Button onClick={() => finish('completed')}>Simulate other side ending call</Button>}
               {error && <p role="alert">{error}</p>}
             </div>
           )}

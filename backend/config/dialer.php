@@ -21,5 +21,6 @@ return [
         'endpoints_file' => env('ASTERISK_SOFTPHONE_ENDPOINTS_FILE', ''),
         'reserved' => array_values(array_filter(array_map('trim', explode(',', (string) env('ASTERISK_SOFTPHONE_RESERVED', '1002'))))),
         'websocket_url' => env('ASTERISK_WEBSOCKET_URL', ''),
+        'did_routes_file' => env('ASTERISK_DID_ROUTES_FILE', ''),
     ],
 ];

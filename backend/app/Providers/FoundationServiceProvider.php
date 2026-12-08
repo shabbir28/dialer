@@ -34,11 +34,21 @@ final class FoundationServiceProvider extends ServiceProvider
         });
         $this->app->bind(\App\Modules\Agents\WebRtcEndpoints::class, fn () => new \App\Modules\Agents\WebRtcEndpoints(
             (string) config('dialer.softphone.secret'), (string) config('dialer.softphone.endpoints_file'), (array) config('dialer.softphone.reserved')));
+        $this->app->bind(\App\Modules\Agents\ExtensionRouting::class, fn ($app) => new \App\Modules\Agents\ExtensionRouting(
+            $app->make(\App\Modules\Agents\WebRtcEndpoints::class), (string) config('dialer.softphone.did_routes_file')));
         $this->app->bind(\App\Modules\Provider\LeadSnapshotReader::class, \App\Modules\Provider\MockLeadSnapshot::class);
     }
 
     public function boot(): void
     {
+        // An extension that is added or changed is connected to the call server right away.
+        foreach (['saved', 'deleted'] as $event) {
+            \App\Modules\Workspace\ConfigurationRecord::$event(function ($record): void {
+                if ($record->kind === 'extension-profiles' && config('dialer.softphone.did_routes_file') !== '') {
+                    app(\App\Modules\Agents\ExtensionRouting::class)->sync();
+                }
+            });
+        }
         DB::prohibitDestructiveCommands();
         // Initial setup needs no key yet. Validate the lab target even during setup.
         $initialSetup = $this->app->runningInConsole()

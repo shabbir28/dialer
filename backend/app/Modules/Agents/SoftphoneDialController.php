@@ -43,7 +43,7 @@ final class SoftphoneDialController
         abort_if($request->has('expected_extension') && $request->validated('expected_extension') !== $number,
             409, 'Your extension changed. Refresh the softphone before dialing.');
         $eligibility = $guard->check($organization, $destination);
-        $input = ['extension' => $number, 'destination' => $destination];
+        $input = ['extension' => $number, 'destination' => $destination, 'caller_id' => $extensions->callerId($organization, $number)];
         $endpoint = SoftphoneExtension::browserEndpoint($line, $request->user());
         if ($endpoint !== $number) {
             $input['browser_endpoint'] = $endpoint;
