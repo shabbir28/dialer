@@ -243,7 +243,7 @@ function InboundPage({ view }: { view?: 'Numbers' | 'IVR' | 'Queues' }) {
         />
       )}
       {importing&&<NumberImport base={base} mode={importing} close={()=>setImporting(null)} saved={count=>saved(`${count} number ${count===1?'draft':'drafts'} imported`)}/>}
-      {editor && (
+      {editor && editor.kind !== 'assign' && (
         <InboundEditor
           fixedKind={fixedKind}
           base={base}
