@@ -16,10 +16,16 @@ $app = Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api.php',
         apiPrefix: 'api/v1',
         commands: __DIR__.'/../routes/console.php',
+        then: static function (): void {
+            \Illuminate\Support\Facades\Route::get('/internal/network-access', static fn () => response()->noContent())
+                ->middleware(\App\Modules\SystemAdmin\EnforceIpAccess::class);
+        },
     )
+    ->withCommands([\App\Modules\SystemAdmin\RecoverIpAccess::class])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prepend(RequestContext::class);
         $middleware->prependToGroup('api', ValidateRouteIdentifiers::class);
+        $middleware->prependToGroup('api', \App\Modules\SystemAdmin\EnforceIpAccess::class);
         $middleware->redirectGuestsTo(static fn () => null);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

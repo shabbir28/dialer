@@ -32,6 +32,7 @@ const destinations: Record<string, LucideIcon> = {
   '/voicemail': Voicemail,
   '/identity/users': ContactRound,
   '/roles': ShieldUser,
+  '/security': ShieldBan,
   '/api-keys': KeyRound,
   '/user-groups': Group,
   '/dial-patterns': Regex,

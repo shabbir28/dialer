@@ -5,6 +5,7 @@ export interface WorkspaceContextValue {
   session: SessionUser | null
   sessionLoading: boolean
   sessionError: boolean
+  networkDenied: boolean
   refreshSession(): Promise<void>
   signedIn(user: SessionUser): void
   signOut(): Promise<void>

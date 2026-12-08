@@ -88,7 +88,7 @@ final class User extends Authenticatable
             }
         }
         if ($this->isSuperAdmin()) {
-            array_push($permissions, 'system.read', 'system.manage', 'billing.read', 'billing.manage', 'integrations.read', 'integrations.manage');
+            array_push($permissions, 'system.read', 'system.manage', 'security.manage', 'billing.read', 'billing.manage', 'integrations.read', 'integrations.manage');
         } elseif ($this->platform_role === self::ROLES['admin']) {
             array_push($permissions, 'system.read', 'billing.read', 'billing.manage', 'integrations.read', 'integrations.manage');
         } elseif ($this->platform_role === 'auditor') {

@@ -81,6 +81,10 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
     }
   }
   if (!response.ok) {
+    if (response.status === 403 && body?.error?.code === 'ip_not_allowed') {
+      window.dispatchEvent(new Event('workspace:network-denied'))
+      throw new ApiError(403, 'This IP address is not on the access list.', id)
+    }
     if (response.status === 401 && typeof window !== 'undefined')
       window.dispatchEvent(new Event('workspace:unauthenticated'))
     const messages: Record<number, string> = {
