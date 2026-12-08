@@ -78,6 +78,8 @@ try {
   await main.getByRole('link', {name:'View Disposition', exact:true}).click()
   await main.getByRole('heading', {name:'View Disposition', level:1}).waitFor()
   await main.getByRole('cell',{name:'Call back',exact:true}).waitFor()
+  await main.getByRole('columnheader', {name:'Agent name',exact:true}).waitFor()
+  await main.getByRole('cell', {name:'Reviewer',exact:true}).waitFor()
   await main.getByRole('columnheader', {name:'Customer number',exact:true}).waitFor()
   await main.getByRole('cell', {name:'+12025550107',exact:true}).waitFor()
   assert.equal(await main.getByRole('cell', {name:'Taylor Reed',exact:true}).count(), 0)

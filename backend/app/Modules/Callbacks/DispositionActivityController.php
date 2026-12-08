@@ -23,7 +23,7 @@ final class DispositionActivityController
         return response()->streamDownload(static function () use ($rows): void {
             $file = fopen('php://output', 'wb');
             fwrite($file, "\xEF\xBB\xBF");
-            fputcsv($file, ['Saved at (UTC)', 'Disposition', 'Campaign', 'Agent', 'Customer number', 'Extension'], ',', '"', '');
+            fputcsv($file, ['Saved at (UTC)', 'Disposition', 'Campaign', 'Agent name', 'Customer number', 'Extension'], ',', '"', '');
             foreach ($rows->cursor() as $row) {
                 $entry = DispositionActivity::describe($row);
                 $cells = [$entry['saved_at'], $entry['disposition'], $entry['campaign'],

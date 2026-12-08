@@ -107,7 +107,7 @@ export function DispositionActivityPage({ org }: { org: number }) {
             {id:'saved',label:'Saved at',value:row => formatter.format(new Date(row.saved_at))},
             {id:'disposition',label:'Disposition',value:row => row.disposition},
             {id:'campaign',label:'Campaign',value:row => row.campaign ?? '—'},
-            {id:'agent',label:'Agent',value:row => row.agent ?? '—'},
+            {id:'agent',label:'Agent name',value:row => row.agent ?? '—'},
             {id:'number',label:'Customer number',value:row => row.number ?? '—'},
             {id:'extension',label:'Extension',value:row => row.extension ?? '—'},
           ]} />}

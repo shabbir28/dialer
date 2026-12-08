@@ -80,4 +80,4 @@ M14-T02 supports filtering the Settings register by a single campaign, including
 
 M14-T03 exposes saved call dispositions by campaign and save time with a separately authorized full CSV export. The View Disposition card opens the daily report from Settings. [Report verification](../docs/PROJECT_STATUS.md#saved-call-disposition-activity--9-december-2026)
 
-The saved disposition table and CSV show the customer number recorded with the call. Call ID and Source remain hidden. [Report verification](../docs/PROJECT_STATUS.md#disposition-report-customer-numbers--9-december-2026)
+The saved disposition table and CSV show Agent name and Customer number in separate columns. Call ID and Source remain hidden. [Report verification](../docs/PROJECT_STATUS.md#disposition-report-customer-numbers--9-december-2026)

@@ -2,7 +2,7 @@
 
 ## Disposition report customer numbers · 9 December 2026
 
-View Disposition and its CSV show the customer number saved with the call. A call without a recorded number has an empty CSV cell and a dash in the table. The JSON contract continues to support existing clients. The CSV uses the existing spreadsheet-safety handling for international numbers.
+View Disposition and its CSV label the agent who saved the result as **Agent name**. The adjacent **Customer number** column shows the number saved with the call. A call without a recorded number has an empty CSV cell and a dash in the table. The JSON contract continues to support existing clients. The CSV uses the existing spreadsheet-safety handling for international numbers.
 
 ## Disposition report customer names · 9 December 2026
 
