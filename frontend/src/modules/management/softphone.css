@@ -3,7 +3,13 @@
 .phone { overflow: hidden; }
 .phone > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
 .phone > header div { display: grid; min-width: 0; }
-.phone > header strong { overflow-wrap: anywhere; }
+.phone > header { flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.phone-line { flex: 1 1 128px; gap: 3px; }
+.phone-line label { color: var(--quiet); font-size: 11px; }
+.phone-line select { width: 100%; min-width: 0; min-height: 32px; font-size: 13px; text-overflow: ellipsis; }
+.phone-availability, .phone-switch > div { display: flex; align-items: center; gap: 6px; }
+.phone-availability .btn { min-height: 30px; padding: 3px 8px; font-size: 12px; }
+.phone-switch { display: grid; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 13px; }
 .phone > header a { color: var(--accent); font-size: 12px; }
 .phone-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 16px; }
 .phone-display { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--canvas); padding: 0 8px; }

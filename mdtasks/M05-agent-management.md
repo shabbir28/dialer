@@ -1,5 +1,7 @@
 # M05 — Agent management
 
+Settings → Softphone supports changing the signed-in manager’s own extension and persisting workspace-specific availability. Chrome and PostgreSQL exercise assignment conflicts, pause and resume. [Local verification](../docs/PROJECT_STATUS.md#softphone-extension-selection-and-availability--8-december-2026)
+
 The member-scoped softphone endpoint resolves an active, permitted extension for local rehearsal. PostgreSQL tests exercise organization isolation and disabling assignment access. Native SIP registration remains open. [Administrative workflow evidence](../docs/MORPHEUS_MODULES.md)
 
 The local rehearsal history preserves the instant supplied with a timestamp offset and returns it in UTC. Tests verify conversion, whole-second precision and rejection of invalid dates and string durations. [Integration tests](../backend/tests/Integration/SoftphoneCallTest.php)

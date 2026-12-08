@@ -26,16 +26,20 @@ final class SoftphoneDialController
         SoftphoneDialRequest $request,
         int $organization,
         SoftphoneExtension $extensions,
+        AgentDialerPolicy $dialer,
         OriginateGuard $guard,
         CallProvider $provider,
         CallEventBroadcaster $stream,
     ): JsonResponse {
         DirectoryAccess::scope($request->user(), $organization);
+        abort_if($dialer->state($organization, $request->user())['paused'], 409, 'Resume availability before starting a call.');
         $destination = $request->validated('destination');
         $assigned = $extensions->resolve($organization, (int) $request->user()->getKey());
         if ($assigned === null) {
             throw ValidationException::withMessages(['destination' => ['No active softphone extension is assigned to you.']]);
         }
+        abort_if($request->has('expected_extension') && $request->validated('expected_extension') !== (string) $assigned['number'],
+            409, 'Your extension changed. Refresh the softphone before dialing.');
         $eligibility = $guard->check($organization, $destination);
         $input = ['extension' => (string) $assigned['number'], 'destination' => $destination];
         $live = $eligibility['eligible'] && $provider->supports('click-to-call');

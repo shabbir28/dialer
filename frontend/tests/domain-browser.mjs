@@ -520,7 +520,7 @@ export async function verifyDomains({page,origin,organizationId,observer,confere
   await trunks.getByRole('option',{name:/Synthetic trunk/}).waitFor({state:'attached'})
   assert.equal(await trunks.getByRole('option',{name:/Lab (phone|server)/}).count(),0)
   await go('/admin/softphone','Softphone')
-  await page.getByText('No extension linked',{exact:true}).waitFor()
+  await page.getByLabel('Softphone extension').getByRole('option',{name:'No extension linked',exact:true}).waitFor({state:'attached'})
   await page.getByRole('link',{name:'Assign one in Extensions'}).click()
   await page.getByRole('button',{name:'Import',exact:true}).click()
   await dialog.getByLabel('CSV contents').fill('Code,Name\nCSV_DESK,Imported desk')
@@ -545,7 +545,7 @@ export async function verifyDomains({page,origin,organizationId,observer,confere
   await checkColumns(['Extension','Name','Caller ID','Status','SIP','Voicemail','Presence','Toll allow','Profile created','Actions'])
   await capture('extensions-register')
   await go('/admin/softphone','Softphone')
-  await page.getByText('Rehearsal desk · 110',{exact:true}).waitFor()
+  await page.getByLabel('Softphone extension').locator('option:checked').filter({hasText:'Rehearsal desk · 110'}).waitFor({state:'attached'})
   // Answered outbound call with tones, hold, mute and transfer, saved to history.
   await page.getByRole('button',{name:'Key 1',exact:true}).click()
   await page.getByRole('button',{name:'Key 2',exact:true}).click()

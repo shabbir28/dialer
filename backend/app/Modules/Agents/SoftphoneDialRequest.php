@@ -17,6 +17,9 @@ final class SoftphoneDialRequest extends ApiRequest
 
     public function rules(): array
     {
-        return ['destination' => ['required', 'string', 'regex:/^\+?[0-9]{7,20}$/D']];
+        return [
+            'destination' => ['required', 'string', 'regex:/^\+?[0-9]{7,20}$/D'],
+            'expected_extension' => ['sometimes', 'string', 'regex:/^[0-9]{1,16}$/D'],
+        ];
     }
 }

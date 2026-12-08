@@ -7,7 +7,6 @@ namespace App\Modules\Agents;
 use App\Modules\Foundation\Http\ApiResponse;
 use App\Modules\Organizations\DirectoryAccess;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\DB;
 
 final class AgentPortalController
 {
@@ -22,19 +21,7 @@ final class AgentPortalController
 
     public function presence(AgentPortalRequest $request, int $organization): JsonResponse
     {
-        $actor = $request->user();
-        $paused = $request->validated('paused');
-        $state = DB::transaction(function () use ($actor, $organization, $paused): array {
-            DirectoryAccess::scope($actor, $organization, 'useSoftphone', true);
-            $state = $this->dialer->state($organization, $actor);
-            if ($paused) {
-                $this->dialer->authorize($state, 'pause');
-            }
-            DB::table('organization_memberships')->where('organization_id', $organization)->where('user_id', $actor->id)
-                ->update(['agent_paused' => $paused]);
-
-            return [...$state, 'paused' => $paused];
-        }, 3);
+        $state = $this->dialer->setPaused($organization, $request->user(), $request->validated('paused'));
 
         return ApiResponse::success($request, $state);
     }

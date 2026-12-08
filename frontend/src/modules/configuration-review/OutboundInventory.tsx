@@ -11,6 +11,7 @@ import { ActionForm, type InputField, type FormValues } from '../RegisterTools'
 import { readDirectory } from '../organizations/directory'
 import { downloadInventory } from '../inventory-csv'
 import { ExtensionImport } from './ExtensionImport'
+import { nextExtensionNumber } from './nextExtensionNumber'
 import { RecordForm, Review, type RecordRow } from './workspace'
 import { SipHeaderRows, TrunkConditions, TrunkRehearsal, normalizeTrunkConditions, type TrunkCondition } from './TrunkTools'
 import '../management/outbound.css'
@@ -108,6 +109,7 @@ export function OutboundInventory({kind}:{kind:Kind}){
   if(params.has('record')&&!row)return <EmptyState title="Inventory record unavailable"><Button onClick={()=>setParams({})}>Return to {title}</Button></EmptyState>
   if(canWrite&&(view==='create'||(row&&(view==='duplicate'||(view==='edit'&&!row.archived_at)))))return <InventoryEditor
     key={view+':'+row?.id} kind={kind} mode={view} entry={row} assetUrl={assetUrl}
+    suggestedNumber={!trunk && view==='create' ? nextExtensionNumber(profiles.data.map(p=>p.fields.number),inventory.data.map(item=>item.code)) : undefined}
     close={()=>row?open(row):setParams({})} saved={saved}/>
   const statusColumn:Column<Entry>={id:'status',label:'Status',value:configuredStatus,
     render:entry=><Status tone={configuredStatus(entry)===activeLabel?'good':configuredStatus(entry)==='Draining'?'warn':'neutral'}>{configuredStatus(entry)}</Status>}
@@ -223,7 +225,7 @@ export function OutboundInventory({kind}:{kind:Kind}){
 type ProfileField={key:string;label:string;type?:string;optional?:boolean;options?:string[];
   initial?:string;control?:string;min?:number;max?:number;format?:string;pattern?:string;help?:string}
 
-function InventoryEditor({kind,entry,mode,assetUrl,close,saved}:{kind:Kind;entry?:Entry;mode:Mode;assetUrl:string;close:()=>void;saved:(text:string)=>Promise<void>}){
+function InventoryEditor({kind,entry,mode,assetUrl,suggestedNumber,close,saved}:{kind:Kind;entry?:Entry;mode:Mode;assetUrl:string;suggestedNumber?:string;close:()=>void;saved:(text:string)=>Promise<void>}){
   const {orgId,session}=useWorkspace()
   const trunk=kind==='carrier'
   const editing=mode==='edit'
@@ -232,7 +234,7 @@ function InventoryEditor({kind,entry,mode,assetUrl,close,saved}:{kind:Kind;entry
   const defaults:Record<string,string>=trunk?{
     status:'ready',driver:'PJSIP',peer:'Other SIP peer',port:'5060',transport:'UDP',auth:'IP allowlist',codec:'PCMU',
     dtmf:'RFC4733',media:'RTP',three_way:'disabled',group_id:'1',channel_limit:'1',
-  }:{status:'Active',ring_seconds:'30'}
+  }:{status:'Active',ring_seconds:'30',number:suggestedNumber??''}
   const memberUrl='/api/v1/organizations/'+orgId+'/memberships'
   const memberAccess=!!session?.permissions.includes('organizations.read')
   const members=useQuery({queryKey:['directory',memberUrl],enabled:!trunk&&memberAccess,

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AudioLines, Delete, Grid3x3, Mic, MicOff, Pause, Phone, PhoneForwarded, PhoneIncoming, PhoneOff, PhoneOutgoing, Play, RefreshCw, Volume2, VolumeX } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button, DirtyFormGuard, ErrorState, Field, PageHeader, Skeleton, Status } from '../../ui'
@@ -8,6 +8,7 @@ import { apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 import { readDirectory } from '../organizations/directory'
 import { useBrowserPhone, type BrowserPhoneDetails } from './browserPhone'
+import { extensionProfilesUrl, useExtensionInventory } from './UserExtension'
 import { agentPortalPath, type AgentAction, type AgentState, type DialerPermission } from '../agents/agent-permissions'
 import './softphone.css'
 
@@ -107,15 +108,40 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
   const cache = useQueryClient()
   const base = '/api/v1/organizations/' + org + '/softphone'
   const allows = (permission: DialerPermission) => !agent || agent.permissions.includes(permission)
-  const canDial = allows('manual_dial') && !agent?.paused
-  const canReceive = allows('inbound_calls') && !agent?.paused
   const canReadHistory = allows('call_history')
   const canDispatch = !agent && session?.permissions.includes('agents.read') === true
   const canUseBrowserPhone = !agent && session?.role !== 'agent'
   const assignment = useQuery({
     queryKey: ['softphone', org, session?.id],
-    queryFn: ({ signal }) => apiRequest<{ extension: { name: string; number: string } | null }>(base + '/extension', { signal }),
+    queryFn: ({ signal }) => apiRequest<{ extension: { name: string; number: string } | null; paused: boolean; can_pause: boolean }>(base + '/extension', { signal }),
   })
+  const extension = assignment.data?.data.extension
+  const inventory = useExtensionInventory(org, !agent)
+  const lines = inventory.profiles
+  const assigned = lines.find(line => Number(line.fields.assigned_user_id) === session?.id)
+  const selectable = (line: typeof lines[number]) => line.fields.softphone === 'Yes' && line.fields.status === 'Active' && !!line.fields.number
+  const [selection, setSelection] = useState<{ extension_id: number; previous_id: number | null } | null>(null)
+  const selected = lines.find(line => line.id === selection?.extension_id)
+  const paused = agent?.paused ?? assignment.data?.data.paused
+  const controls = useMutation({
+    mutationFn: async (change: { paused: boolean } | { extension_id: number; previous_id: number | null }) => {
+      await apiRequest(base + ('paused' in change ? '/presence' : '/extension'), { method: 'PUT', body: JSON.stringify(change) })
+    },
+    onSuccess: (_, change) => {
+      if ('extension_id' in change) { setSelection(null); notify('Softphone extension updated') }
+    },
+    onSettled: async (_, __, change) => {
+      await Promise.all([
+        cache.invalidateQueries({queryKey: ['softphone', org]}),
+        cache.invalidateQueries({queryKey: ['agent-portal', org]}),
+        ...('extension_id' in change ? [cache.invalidateQueries({queryKey: ['register', extensionProfilesUrl(org)]})] : []),
+      ])
+    },
+  })
+  const ready = assignment.isSuccess && paused === false
+  const changingControls = controls.isPending || selection !== null
+  const canDial = allows('manual_dial') && ready
+  const canReceive = allows('inbound_calls') && ready
   const history = useQuery({
     queryKey: ['softphone-calls', org, session?.id],
     queryFn: ({ signal }) => readDirectory<SavedCall>(base + '/calls', signal),
@@ -145,12 +171,13 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
   const [liveMode, setLiveMode] = useState(false)
   const liveRef = useRef(false)
   const webrtc = useQuery({
-    queryKey: ['softphone-webrtc', org, session?.id],
+    queryKey: ['softphone-webrtc', org, session?.id, extension?.number],
     queryFn: ({ signal }) => apiRequest<BrowserPhoneDetails>(base + '/webrtc', { signal }),
-    enabled: canUseBrowserPhone,
-    staleTime: 5 * 60_000,
+    enabled: canUseBrowserPhone && !!extension && paused === false,
+    gcTime: 0,
   })
-  const browser = useBrowserPhone(canUseBrowserPhone ? webrtc.data?.data : undefined, {
+  const phoneDetails = webrtc.data?.data
+  const browser = useBrowserPhone(canUseBrowserPhone && !paused && phoneDetails?.extension === extension?.number ? phoneDetails : undefined, {
     onAnswered: () => {
       if (!liveRef.current) return
       setCall((current) => current && { ...current, answeredAt: Date.now() })
@@ -164,7 +191,6 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
     },
   }, noise)
   const play = useTones(sound)
-  const extension = assignment.data?.data.extension
 
   function reset() {
     setPhase('idle'); setCall(null); setMuted(false); setHeld(false); setPanel('none'); setSent('')
@@ -206,7 +232,7 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
   }
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (!canDial) return
+    if (!canDial || changingControls) return
     const target = number.trim()
     if (!NUMBER.test(target)) return setError('Enter digits (up to 24, with optional +, * or #) or an ext_ reference.')
     void authorized('manual_dial', () => {
@@ -215,7 +241,7 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
       liveRef.current = goLive
       setLiveMode(goLive)
       if (goLive) browser.expectCall()
-      if (canDispatch) void placeLiveCall(target)
+      if (canDispatch && extension) void placeLiveCall(target)
     })
   }
   // Ask the server to place the real call. The rehearsal screen keeps running either way, and the note says what really happened.
@@ -224,7 +250,7 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
     setLiveNote('Contacting the call server…')
     try {
       const result = await apiRequest<{ mode: string; dispatched: boolean; extension: string; eligibility: { reason: string } }>(base + '/dial', {
-        method: 'POST', body: JSON.stringify({ destination: target }),
+        method: 'POST', body: JSON.stringify({ destination: target, expected_extension: extension?.number }),
       })
       const data = result.data
       if (!data.dispatched) { liveRef.current = false; setLiveMode(false) }
@@ -315,7 +341,7 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
 
   const live = phase === 'dialing' || phase === 'ringing' || phase === 'connected'
   const state = {
-    idle: agent?.paused ? 'Unavailable' : dnd ? 'Do not disturb' : 'Ready', dialing: 'Dialing…', ringing: 'Ringing…', incoming: 'Incoming call',
+    idle: paused ? (agent ? 'Unavailable' : 'Paused') : !assignment.isSuccess ? 'Unavailable' : dnd ? 'Do not disturb' : 'Ready', dialing: 'Dialing…', ringing: 'Ringing…', incoming: 'Incoming call',
     connected: held ? 'On hold' : 'Connected', wrapup: 'Wrap-up',
   }[phase]
   const rows = history.data ?? []
@@ -341,13 +367,42 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
       <div className="phone-layout">
         <section className="panel phone" aria-label="Phone">
           <header>
-            <div>
-              <strong>{extension ? extension.name + ' · ' + extension.number : assignment.isPending ? 'Loading…' : 'No extension linked'}</strong>
+            <div className="phone-line">
+              <label htmlFor="softphone-extension">Extension</label>
+              <select id="softphone-extension" aria-label="Softphone extension"
+                value={selection?.extension_id ?? assigned?.id ?? ''}
+                disabled={!!agent || !inventory.allowed || inventory.pending || inventory.failed || !assignment.isSuccess || phase !== 'idle' || controls.isPending}
+                onChange={event => {
+                  controls.reset()
+                  const id = Number(event.target.value)
+                  setSelection(id === assigned?.id ? null : { extension_id: id, previous_id: inventory.ownAssignmentId })
+                }}>
+                {!assigned && <option value="" disabled>{extension ? extension.name + ' · ' + extension.number : assignment.isPending ? 'Loading…' : 'No extension linked'}</option>}
+                {lines.slice().sort((a,b)=>String(a.fields.number ?? '').localeCompare(String(b.fields.number ?? ''), undefined, {numeric:true})).map(line => {
+                  const reason = !selectable(line) ? 'Unavailable' : line.fields.assigned_user_id != null && line.id !== assigned?.id ? 'Assigned' : ''
+                  return <option key={line.id} value={line.id} disabled={!!reason}>{line.name} · {line.fields.number ?? line.fields.asset_code}{reason && ' — ' + reason}</option>
+                })}
+                {inventory.unconfigured.map(line => <option key={line.code} value={'asset-'+line.code} disabled>{line.name} · {line.code} — Unconfigured</option>)}
+              </select>
               {!extension && !assignment.isPending && session?.permissions.includes('carriers.read') && <Link to="/admin/phones">Assign one in Extensions</Link>}
               {!extension && !assignment.isPending && agent && <small>Ask an administrator to assign your extension.</small>}
             </div>
-            <Status tone={phase === 'idle' && !dnd && !agent?.paused ? 'good' : 'warn'}>{state}</Status>
+            <span className="phone-availability">
+              <Status tone={state === 'Ready' ? 'good' : 'warn'}>{state}</Status>
+              {!agent && (assignment.data?.data.can_pause || paused) && <Button
+                aria-label={paused ? 'Resume calls' : 'Pause calls'} disabled={phase !== 'idle' || controls.isPending || selection !== null}
+                onClick={() => controls.mutate({ paused: !paused })}>{paused ? <Play /> : <Pause />}{paused ? 'Resume' : 'Pause'}</Button>}
+            </span>
           </header>
+          {inventory.readable && inventory.failed && <ErrorState message="Could not load extension choices." retry={inventory.retry}/>}
+          {selection !== null && <section className="phone-switch" aria-label="Confirm extension change">
+            <p>Use {selected?.name ?? 'this extension'}{selected?.fields.number ? ' · ' + selected.fields.number : ''} for your softphone?
+              {selection.previous_id !== null && ' Your previous extension assignment will be released.'}</p>
+            <div><Button variant="primary" disabled={!selected || !selectable(selected) || selected.fields.assigned_user_id != null || controls.isPending}
+              onClick={() => controls.mutate(selection)}>Use extension</Button>
+              <Button disabled={controls.isPending} onClick={() => {setSelection(null); controls.reset()}}>Cancel</Button></div>
+          </section>}
+          {controls.isError && <ErrorState message={controls.error.message}/>}
 
           {browser.state !== 'off' && (
             <p role="status" className="phone-live">
@@ -365,8 +420,8 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
                   <button type="button" aria-label="Erase last digit" disabled={!number} onClick={() => setNumber(number.slice(0, -1))}><Delete size={18} /></button>
                 </div>
                 {keypad}
-                <button type="submit" className="phone-call" disabled={!number || requestingAction}><Phone size={18} />Call</button>
-              </> : <p className="text-muted">{agent?.paused ? 'Resume availability to start new calls.' : 'Manual dial is disabled for your group.'}</p>}
+                <button type="submit" className="phone-call" disabled={!number || requestingAction || changingControls}><Phone size={18} />Call</button>
+              </> : <p className="text-muted">{paused ? 'Resume availability to start new calls.' : !ready ? 'Waiting for softphone availability.' : 'Manual dial is disabled for your group.'}</p>}
               {error && <p role="alert">{error}</p>}
               <div className="phone-options">
                 {canDial && <Field label="Simulated other side">
@@ -374,7 +429,7 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
                     <option value="answers">Answers</option><option value="busy">Is busy</option><option value="no_answer">Does not answer</option>
                   </select>
                 </Field>}
-                {canReceive && <Button disabled={dnd || requestingAction} onClick={() => void authorized('inbound_calls', () => start('inbound', NUMBER.test(number) ? number : 'ext_caller'))}><PhoneIncoming />Simulate incoming call</Button>}
+                {canReceive && <Button disabled={dnd || requestingAction || changingControls} onClick={() => void authorized('inbound_calls', () => start('inbound', NUMBER.test(number) ? number : 'ext_caller'))}><PhoneIncoming />Simulate incoming call</Button>}
                 <Button aria-pressed={dnd} onClick={() => setDnd(!dnd)}>Do not disturb</Button>
                 <Button aria-pressed={sound} onClick={() => setSound(!sound)}>{sound ? <Volume2 /> : <VolumeX />}Tones</Button>
                 <Button aria-pressed={noise} onClick={toggleNoise}><AudioLines />Noise reduction: {noise ? 'on' : 'off'}</Button>

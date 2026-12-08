@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Agents;
 
 use App\Modules\Identity\User;
+use App\Modules\Organizations\DirectoryAccess;
 use App\Modules\Organizations\DialerRestrictions;
 use Illuminate\Support\Facades\DB;
 
@@ -26,6 +27,20 @@ final class AgentDialerPolicy
             'group' => $membership->id === null ? null : ['id' => $membership->id, 'name' => $membership->name],
             'permissions' => array_values(array_diff(DialerRestrictions::KEYS, $denied)),
         ];
+    }
+
+    public function setPaused(int $organization, User $actor, bool $paused): array
+    {
+        return DB::transaction(function () use ($organization, $actor, $paused): array {
+            DirectoryAccess::scope($actor, $organization, 'useSoftphone', true);
+            $state = $this->state($organization, $actor);
+            if ($paused) {
+                $this->authorize($state, 'pause');
+            }
+            DB::table('organization_memberships')->where('organization_id', $organization)->where('user_id', $actor->id)
+                ->update(['agent_paused' => $paused]);
+            return [...$state, 'paused' => $paused];
+        }, 3);
     }
 
     public function authorize(array $state, string ...$actions): void

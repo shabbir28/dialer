@@ -1,5 +1,7 @@
 # API implementation status
 
+Under the workspace softphone resource, `PUT /extension` checks the previous assignment and changes the signed-in manager’s line in one transaction. `PUT /presence` sets the member’s availability, and `GET /extension` includes its current state. `POST /dial` accepts an optional expected extension and rejects a changed line or paused membership before dispatch. [OpenAPI](../backend/resources/openapi/modules/softphone.json) · [Local verification](PROJECT_STATUS.md#softphone-extension-selection-and-availability--8-december-2026)
+
 Softphone rehearsal history accepts RFC 3339 timestamps with an explicit zone, stores them at whole-second precision and returns them in UTC. Duration is an integer number of seconds. Uncompleted calls use zero duration and a null transfer destination. [Softphone contract](../backend/resources/openapi/modules/softphone.json) · [Integration tests](../backend/tests/Integration/SoftphoneCallTest.php)
 
 The platform role directory lists custom Softphone roles and limits role creation to Super Admin. Creating a custom-role user requires workspace authorization and an explicit organization ID. The role code and display name are returned by the identity APIs. Restricted Settings catalogs require the additional Settings permission, with a separate read-only reference endpoint for campaign and lead workflows. [Identity contract](../backend/resources/openapi/modules/identity.json) · [Configuration contract](../backend/resources/openapi/modules/configuration-catalog.json)

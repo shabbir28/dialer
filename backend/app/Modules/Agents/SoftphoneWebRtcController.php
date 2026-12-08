@@ -14,13 +14,14 @@ use Illuminate\Http\JsonResponse;
  */
 final class SoftphoneWebRtcController
 {
-    public function __invoke(SoftphoneRequest $request, int $organization, SoftphoneExtension $extensions, WebRtcEndpoints $endpoints): JsonResponse
+    public function __invoke(SoftphoneRequest $request, int $organization, SoftphoneExtension $extensions, WebRtcEndpoints $endpoints, AgentDialerPolicy $dialer): JsonResponse
     {
         abort_if($request->user()->isAgent(), 403);
         DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
         $assigned = $extensions->resolve($organization, (int) $request->user()->getKey());
         $number = $assigned === null ? '' : (string) $assigned['number'];
-        $available = config('dialer.call_provider') === 'asterisk' && $endpoints->supports($number) && $endpoints->ensure($number);
+        $available = config('dialer.call_provider') === 'asterisk' && ! $dialer->state($organization, $request->user())['paused']
+            && $endpoints->supports($number) && $endpoints->ensure($number);
         $url = (string) config('dialer.softphone.websocket_url');
         if ($url === '') {
             $url = ($request->isSecure() ? 'wss://' : 'ws://').$request->getHttpHost().'/ws';

@@ -1,5 +1,13 @@
 # Custom Dialer implementation and verification
 
+## Softphone extension selection and availability · 8 December 2026
+
+Settings → Softphone lists workspace inventory for members with carrier read access. A member with workspace management and carrier management permission can confirm a change to their own line. The transaction releases the previous assignment and claims the available extension together. Occupied, disabled and unconfigured lines cannot be selected. Softphone-only members see their own line.
+
+Pause and Resume persist on the member’s workspace membership. Pausing blocks new softphone dial requests and browser registration. The selector and availability control lock during a call and wrap-up. New extension forms suggest an editable number from the workspace inventory, starting at 1001 in an empty workspace. The existing PostgreSQL schema supports these changes.
+
+Local verification used the mock provider, isolated PostgreSQL and Chrome. The browser exercise creates 1001 and 1002, switches between them, reloads the selected line and verifies that pause survives a reload. TypeScript, the production build, 31 frontend tests, four shared checks, 80 Foundation tests and 92 PostgreSQL integration tests passed. OpenAPI validated 1,363 integration responses. Chrome also verified the desktop and mobile layouts and the active-call controls using synthetic calls. The two new session-protected PUT operations bring route parity to 298 operations across 199 paths. Public deployment is pending. [Backend regression tests](../backend/tests/Integration/SoftphoneDialTest.php) · [Browser regression](../frontend/tests/identity-browser.mjs) · [Numbering tests](../frontend/tests/extension-number.test.mjs)
+
 ## Platform role actions · 8 December 2026
 
 The Roles table opens a full permission page from View. Super Admin can rename a custom role and confirm deletion of an unassigned role. PATCH and DELETE reject stale role names. Deletion checks active and inactive assignments. Both writes record the actor and request ID in the audit trail. Built-in roles are protected. This update requires no migration.

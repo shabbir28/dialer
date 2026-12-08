@@ -7,31 +7,37 @@ import { Button, ErrorState, Field, Skeleton } from '../../ui'
 import { readDirectory } from '../organizations/directory'
 
 type Profile = { id: number; version: number; name: string; fields: Record<string, string | number> }
-type Endpoint = { code: string; kind: string; archived_at: string | null }
+type Endpoint = { code: string; kind: string; name: string; archived_at: string | null }
 
 export function extensionProfilesUrl(workspaceId: number | null | undefined) {
   return `/api/v1/organizations/${workspaceId}/configuration/extension-profiles`
 }
 
-function useExtensionInventory(workspaceId: number | null | undefined) {
+export function useExtensionInventory(workspaceId: number | null | undefined, browse = false) {
   const { session, organizations } = useWorkspace()
   const workspace = organizations.find(item => item.id === workspaceId)
   const allowed = !!workspace && ['owner', 'manager'].includes(workspace.role) &&
     ['carriers.read', 'carriers.manage'].every(permission => session?.permissions.includes(permission))
+  const readable = !!workspace && !!session?.permissions.includes('carriers.read') && !!session?.permissions.includes('organizations.read')
+  const enabled = allowed || (browse && readable)
   const assetsUrl = `/api/v1/organizations/${workspaceId}/carrier-assets`
   const profilesUrl = extensionProfilesUrl(workspaceId)
   const inventory = useQuery({
-    queryKey: ['registry', assetsUrl], enabled: allowed, refetchOnMount: 'always',
+    queryKey: ['registry', assetsUrl], enabled, refetchOnMount: 'always',
     queryFn: ({ signal }) => readDirectory<Endpoint>(assetsUrl, signal),
   })
   const profiles = useQuery({
-    queryKey: ['register', profilesUrl, 'all'], enabled: allowed, refetchOnMount: 'always',
+    queryKey: ['register', profilesUrl, 'all'], enabled, refetchOnMount: 'always',
     queryFn: ({ signal }) => readDirectory<Profile>(profilesUrl, signal),
   })
   const activeCodes = new Set(inventory.data?.filter(item => item.kind === 'endpoint' && !item.archived_at).map(item => item.code))
-  const existing = profiles.data?.filter(p => activeCodes.has(String(p.fields.asset_code))) ?? []
+  const existing = enabled ? profiles.data?.filter(p => activeCodes.has(String(p.fields.asset_code))) ?? [] : []
+  const configuredCodes = new Set(existing.map(profile => String(profile.fields.asset_code)))
   return {
     allowed,
+    readable: enabled,
+    ownAssignmentId: enabled ? profiles.data?.find(p => Number(p.fields.assigned_user_id) === session?.id)?.id ?? null : null,
+    unconfigured: enabled ? inventory.data?.filter(item => activeCodes.has(item.code) && !configuredCodes.has(item.code)) ?? [] : [],
     profiles: existing,
     available: existing.filter(p => p.fields.status === 'Active' && p.fields.assigned_user_id == null),
     pending: inventory.isPending || profiles.isPending,

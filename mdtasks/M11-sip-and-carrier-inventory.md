@@ -1,5 +1,7 @@
 # M11 — SIP and carrier inventory
 
+The extension editor suggests the next workspace number, accounts for reserved inventory codes and allows manual numbering. Existing numbers remain editable under the usual uniqueness checks. [Numbering tests](../frontend/tests/extension-number.test.mjs)
+
 Extension settings bind to existing organization inventory. Scoped CID sources can select a saved response mapping. The browser tests mapping against synthetic JSON. Provider interoperability remains open. [Administrative workflow evidence](../docs/MORPHEUS_MODULES.md)
 
 **Goal:** Track telephony infrastructure without exposing secrets.

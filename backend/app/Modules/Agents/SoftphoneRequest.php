@@ -10,11 +10,23 @@ final class SoftphoneRequest extends ApiRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->hasPermission('softphone.read');
+        $actor = $this->user();
+        $organization = (int) $this->route('organization');
+
+        return $actor->hasPermission('softphone.read') && $actor->tokenCan('softphone.read')
+            && (! $this->routeIs('softphone.select') ||
+                ($actor->hasPermission('carriers.manage', $organization) && $actor->tokenCan('carriers.manage')));
     }
 
     public function rules(): array
     {
-        return [];
+        return match ($this->route()->getName()) {
+            'softphone.select' => [
+                'extension_id' => ['required', 'integer:strict', 'min:1'],
+                'previous_id' => ['present', 'nullable', 'integer:strict', 'min:1'],
+            ],
+            'softphone.presence' => ['paused' => ['required', 'boolean:strict']],
+            default => [],
+        };
     }
 }

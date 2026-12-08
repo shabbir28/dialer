@@ -50,6 +50,55 @@ final class SoftphoneDialTest extends TestCase
         $this->postJson('/api/v1/organizations/'.$this->org->id.'/softphone/dial', ['destination' => '+15550100000', 'extra' => 1])->assertUnprocessable();
     }
 
+    private function desk(Organization $org, string $number, array $fields = []): ConfigurationRecord
+    {
+        $code = 'EXT-'.$number;
+        DB::table('carrier_assets')->insert(['organization_id' => $org->id, 'code' => $code, 'kind' => 'endpoint', 'name' => $code]);
+        return ConfigurationRecord::forceCreate(['organization_id' => $org->id, 'kind' => 'extension-profiles', 'name' => $code, 'version' => 1,
+            'fields' => [...$fields, 'number' => $number, 'asset_code' => $code] + ['softphone' => 'Yes', 'status' => 'Active']]);
+    }
+
+    public function test_switching_extensions_is_atomic_scoped_and_used_for_the_next_simulation(): void
+    {
+        $url = '/api/v1/organizations/'.$this->org->id.'/softphone/extension';
+        $first = $this->desk($this->org, '1001', ['assigned_user_id' => $this->user->id]);
+        $second = $this->desk($this->org, '1002');
+        $other = User::create(['name' => 'Other', 'email' => Str::uuid().'@example.test', 'password' => Str::random(40), 'platform_role' => 'agent']);
+        $this->org->members()->attach($other, ['role' => 'viewer']);
+        $occupied = $this->desk($this->org, '1003', ['assigned_user_id' => $other->id]);
+        $off = $this->desk($this->org, '1004', ['softphone' => 'No']);
+        $foreign = $this->desk(Organization::create(['name' => (string) Str::uuid()]), '1002');
+        $switch = fn ($id, $previous) => $this->putJson($url, ['extension_id' => $id, 'previous_id' => $previous]);
+        $switch($occupied->id, $first->id)->assertUnprocessable();
+        $switch($off->id, $first->id)->assertConflict();
+        $switch($foreign->id, $first->id)->assertNotFound();
+        $switch($second->id, null)->assertConflict();
+        self::assertSame($this->user->id, $first->refresh()->fields['assigned_user_id']);
+        $switch($second->id, $first->id)->assertOk()->assertJsonPath('data.id', $second->id);
+        $switch($second->id, $first->id)->assertOk();
+        self::assertSame(2, $second->refresh()->version);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.extension.number', '1002');
+        self::assertArrayNotHasKey('assigned_user_id', $first->refresh()->fields);
+        $this->postJson(dirname($url).'/dial', ['destination' => '+15550100000', 'expected_extension' => '1001'])->assertConflict();
+        $this->dial('+15550100000')->assertOk()->assertJsonPath('data.extension', '1002')->assertJsonPath('data.dispatched', false);
+        $this->org->members()->updateExistingPivot($this->user->id, ['role' => 'viewer']);
+        $switch($first->id, $second->id)->assertForbidden();
+    }
+
+    public function test_pausing_persists_and_prevents_new_calls_until_resumed(): void
+    {
+        $base = '/api/v1/organizations/'.$this->org->id.'/softphone';
+        $this->assignExtension();
+        $this->putJson($base.'/presence', ['paused' => 'yes'])->assertUnprocessable();
+        $this->putJson($base.'/presence', ['paused' => true])->assertOk()->assertJsonPath('data.paused', true);
+        $this->getJson($base.'/extension')->assertOk()->assertJsonPath('data.paused', true);
+        $this->getJson($base.'/webrtc')->assertOk()->assertJsonPath('data.available', false)->assertJsonPath('data.password', null);
+        $this->dial('+15550100000')->assertConflict();
+        self::assertSame(0, DB::table('call_control_actions')->where('organization_id', $this->org->id)->count());
+        $this->putJson($base.'/presence', ['paused' => false])->assertOk()->assertJsonPath('data.paused', false);
+        $this->dial('+15550100000')->assertOk()->assertJsonPath('data.dispatched', false);
+    }
+
     public function test_the_call_is_a_simulation_while_live_calling_is_off(): void
     {
         $this->assignExtension();

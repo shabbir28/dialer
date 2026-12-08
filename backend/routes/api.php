@@ -25,6 +25,10 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         });
     Route::get('organizations/{organization}/softphone/extension', \App\Modules\Agents\SoftphoneController::class)
         ->whereNumber('organization')->name('softphone.extension');
+    Route::put('organizations/{organization}/softphone/extension', [\App\Modules\Agents\SoftphoneController::class, 'select'])
+        ->whereNumber('organization')->name('softphone.select');
+    Route::put('organizations/{organization}/softphone/presence', [\App\Modules\Agents\SoftphoneController::class, 'presence'])
+        ->whereNumber('organization')->name('softphone.presence');
     Route::get('organizations/{organization}/softphone/webrtc', \App\Modules\Agents\SoftphoneWebRtcController::class)
         ->whereNumber('organization')->name('softphone.webrtc');
     Route::post('organizations/{organization}/softphone/dial', \App\Modules\Agents\SoftphoneDialController::class)
