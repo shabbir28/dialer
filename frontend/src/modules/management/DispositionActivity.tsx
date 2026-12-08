@@ -18,7 +18,7 @@ interface Outcome {
   disposition: string
   campaign: string | null
   agent: string | null
-  customer_name: string | null
+  number: string | null
   extension: string | null
 }
 
@@ -108,7 +108,7 @@ export function DispositionActivityPage({ org }: { org: number }) {
             {id:'disposition',label:'Disposition',value:row => row.disposition},
             {id:'campaign',label:'Campaign',value:row => row.campaign ?? '—'},
             {id:'agent',label:'Agent',value:row => row.agent ?? '—'},
-            {id:'customer_name',label:'Customer name',value:row => row.customer_name ?? '—'},
+            {id:'number',label:'Customer number',value:row => row.number ?? '—'},
             {id:'extension',label:'Extension',value:row => row.extension ?? '—'},
           ]} />}
   </div>

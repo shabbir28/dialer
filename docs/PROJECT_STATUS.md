@@ -1,5 +1,9 @@
 # Custom Dialer implementation and verification
 
+## Disposition report customer numbers · 9 December 2026
+
+View Disposition and its CSV show the customer number saved with the call. A call without a recorded number has an empty CSV cell and a dash in the table. The JSON contract continues to support existing clients. The CSV uses the existing spreadsheet-safety handling for international numbers.
+
 ## Disposition report customer names · 9 December 2026
 
 The View Disposition table and CSV show saved time, disposition, campaign, agent, customer name and extension. Call-register rows use the linked lead. Softphone rows use a unique full telephone number match on an active lead in the same workspace. Unmatched, shared and archived contacts have a blank name. Reading names requires the workspace’s lead-read permission. The existing JSON fields remain compatible. No migration is required.

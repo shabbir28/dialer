@@ -8679,7 +8679,7 @@
             "$ref": "#/components/responses/WorkspaceError422"
           }
         },
-        "description": "Downloads every matching saved call disposition as UTF-8 CSV. Requires the report read permissions plus reports.manage. Timestamps use UTC. Columns are Saved at (UTC), Disposition, Campaign, Agent, Customer name and Extension. Customer name is blank when unavailable.",
+        "description": "Downloads every matching saved call disposition as UTF-8 CSV. Requires the report read permissions plus reports.manage. Timestamps use UTC. Columns are Saved at (UTC), Disposition, Campaign, Agent, Customer number and Extension. Customer number is the number saved with the call and is blank when no number was recorded.",
         "security": [
           {
             "WorkspaceSession": []

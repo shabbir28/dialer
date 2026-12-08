@@ -40,7 +40,7 @@ try {
     if (url.pathname === reportPath) reportCalls.push(url)
     const chosenCampaign = campaigns.find(item => String(item.id) === url.searchParams.get('campaign'))?.name ?? 'Medicare'
     const data = url.pathname === reportPath ? [{id: 12, call_id: 12, source: 'Softphone', saved_at: new Date().toISOString(),
-      disposition: 'Call back', campaign: chosenCampaign, agent: 'Reviewer', number: '1001', customer_name: 'Taylor Reed', extension: '101'}] : endpoints.get(url.pathname) ?? []
+      disposition: 'Call back', campaign: chosenCampaign, agent: 'Reviewer', number: '+12025550107', customer_name: 'Taylor Reed', extension: '101'}] : endpoints.get(url.pathname) ?? []
     const id = randomUUID()
     return route.fulfill({ json: { data, meta: { request_id: id, page: 1, total: Array.isArray(data) ? data.length : 1 } },
       headers: { 'Content-Type': 'application/json', 'X-Request-ID': id } })
@@ -78,9 +78,10 @@ try {
   await main.getByRole('link', {name:'View Disposition', exact:true}).click()
   await main.getByRole('heading', {name:'View Disposition', level:1}).waitFor()
   await main.getByRole('cell',{name:'Call back',exact:true}).waitFor()
-  await main.getByRole('columnheader', {name:'Customer name',exact:true}).waitFor()
-  await main.getByRole('cell', {name:'Taylor Reed',exact:true}).waitFor()
-  for (const name of ['Number', 'Call ID', 'Source']) {
+  await main.getByRole('columnheader', {name:'Customer number',exact:true}).waitFor()
+  await main.getByRole('cell', {name:'+12025550107',exact:true}).waitFor()
+  assert.equal(await main.getByRole('cell', {name:'Taylor Reed',exact:true}).count(), 0)
+  for (const name of ['Customer name', 'Call ID', 'Source']) {
     assert.equal(await main.getByRole('columnheader', {name,exact:true}).count(), 0)
   }
   assert.equal(await filter.inputValue(), '2')

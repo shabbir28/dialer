@@ -59,10 +59,11 @@ final class DispositionActivityTest extends WorkspaceTestCase
         $csv = $this->get($url.'/export'.$period)->assertOk()->assertDownload('call-dispositions.csv')->streamedContent();
         self::assertCount(6, explode("\n", trim($csv)));
         $lines = explode("\n", trim($csv));
-        self::assertSame(['Saved at (UTC)','Disposition','Campaign','Agent','Customer name','Extension'],
+        self::assertSame(['Saved at (UTC)','Disposition','Campaign','Agent','Customer number','Extension'],
             str_getcsv(substr($lines[0], 3), ',', '"', ''));
-        self::assertSame('Taylor Reed', str_getcsv($lines[1], ',', '"', '')[4]);
-        self::assertStringNotContainsString('12025550107', $csv);
+        self::assertSame('', str_getcsv($lines[1], ',', '"', '')[4]); // Call register has no recorded phone number.
+        self::assertSame("'+12025550107", str_getcsv($lines[2], ',', '"', '')[4]);
+        self::assertStringNotContainsString('Taylor Reed', $csv);
         self::assertStringNotContainsString('Foreign Customer', $csv);
         self::assertStringContainsString("'=unsafe", $csv);
         self::assertStringNotContainsString('outside', $csv);

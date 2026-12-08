@@ -14,19 +14,20 @@ final class DispositionActivityController
     public function __invoke(DispositionActivityRequest $request, int $organization, DispositionActivity $activity): JsonResponse|StreamedResponse
     {
         DirectoryAccess::scope($request->user(), $organization);
+        $export = $request->routeIs('disposition-activity.export');
         $rows = $activity->rows($organization, $request->validated('from'), $request->validated('to'), $request->validated('campaign'),
-            $request->user()->hasPermission('leads.read', $organization));
-        if (!$request->routeIs('disposition-activity.export')) {
+            !$export && $request->user()->hasPermission('leads.read', $organization));
+        if (!$export) {
             return ApiResponse::page($request, $rows->paginate($request->integer('per_page', 25)), DispositionActivity::describe(...));
         }
         return response()->streamDownload(static function () use ($rows): void {
             $file = fopen('php://output', 'wb');
             fwrite($file, "\xEF\xBB\xBF");
-            fputcsv($file, ['Saved at (UTC)', 'Disposition', 'Campaign', 'Agent', 'Customer name', 'Extension'], ',', '"', '');
+            fputcsv($file, ['Saved at (UTC)', 'Disposition', 'Campaign', 'Agent', 'Customer number', 'Extension'], ',', '"', '');
             foreach ($rows->cursor() as $row) {
                 $entry = DispositionActivity::describe($row);
                 $cells = [$entry['saved_at'], $entry['disposition'], $entry['campaign'],
-                    $entry['agent'], $entry['customer_name'], $entry['extension']];
+                    $entry['agent'], $entry['number'], $entry['extension']];
                 $safe = array_map(static function ($value): string {
                     $text = (string) $value;
                     return preg_match('/^\s*[=+@-]|^[\t\r\n]/u', $text) ? "'".$text : $text;
