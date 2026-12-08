@@ -59,7 +59,8 @@ asterisk -rx 'module reload app_queue.so' >/dev/null
 asterisk -rx 'dialplan reload' >/dev/null
 systemctl restart php8.4-fpm custom-dialer-calls
 # Regenerate the DID routes (now with recording) and the queue members from the extension list
-sudo -u www-data php8.4 - <<'P'
+SYNC=$(mktemp /tmp/dialer-sync.XXXXXX.php)
+cat > "$SYNC" <<'P'
 <?php
 require '/srv/custom-dialer/backend/vendor/autoload.php';
 $app = require '/srv/custom-dialer/backend/bootstrap/app.php';
@@ -67,4 +68,7 @@ $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 app(App\Modules\Agents\ExtensionRouting::class)->sync();
 echo "routes and queue regenerated\n";
 P
+chmod 644 "$SYNC"
+sudo -u www-data php8.4 "$SYNC"
+rm -f "$SYNC"
 echo 'Call controls installed.'
