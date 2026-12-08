@@ -49,7 +49,7 @@ final class SoftphoneDialController
             $input['browser_endpoint'] = $endpoint;
         }
         $live = $eligibility['eligible'] && $provider->supports('click-to-call');
-        abort_if($live && $endpoint !== $number && ! $endpoints->supports($number), 409, 'Browser calling is unavailable for this line.');
+        abort_if($live && $endpoint !== $number && ! $endpoints->supports($number, $endpoint), 409, 'Browser calling is unavailable for this line.');
         try {
             $outcome = $live ? $provider->perform($organization, 'click-to-call', $input) : (new MockCallProvider())->perform($organization, 'click-to-call', $input);
         } catch (RuntimeException) {

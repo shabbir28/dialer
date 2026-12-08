@@ -184,4 +184,17 @@ final class SoftphoneLiveTest extends TestCase
         unlink($file);
         unlink($endpoints);
     }
+
+    public function test_a_reserved_extension_still_gets_a_personal_browser_line(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'ep');
+        $endpoints = new \App\Modules\Agents\WebRtcEndpoints('synthetic-webrtc-secret', $file, ['1002']);
+        self::assertFalse($endpoints->supports('1002'), 'the desk phone endpoint stays reserved');
+        self::assertFalse($endpoints->ensure('1002', '1002'));
+        self::assertTrue($endpoints->supports('1002', 'sa-1-2-1002'));
+        self::assertTrue($endpoints->ensure('1002', 'sa-1-2-1002'));
+        self::assertFalse($endpoints->ensure('1002', 'sa-1-2-1003'), 'the endpoint name must belong to the extension');
+        self::assertStringContainsString('[sa-1-2-1002]', (string) file_get_contents($file));
+        unlink($file);
+    }
 }

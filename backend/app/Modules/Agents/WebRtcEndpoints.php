@@ -18,9 +18,15 @@ final class WebRtcEndpoints
         private readonly array $reserved = [],
     ) {}
 
-    public function supports(string $number): bool
+    /**
+     * A reserved number keeps its own numeric endpoint (for example a desk phone). A personal browser line of that
+     * number has a different endpoint name, so it is still allowed.
+     */
+    public function supports(string $number, ?string $username = null): bool
     {
-        return $this->master !== '' && preg_match('/^[0-9]{2,8}$/D', $number) === 1 && ! in_array($number, $this->reserved, true);
+        $own = $username === null || $username === $number;
+
+        return $this->master !== '' && preg_match('/^[0-9]{2,8}$/D', $number) === 1 && ! ($own && in_array($number, $this->reserved, true));
     }
 
     public function secret(string $number): string
@@ -31,7 +37,7 @@ final class WebRtcEndpoints
     /** Makes sure the extension exists on the call server. Returns false when it could not be written. */
     public function ensure(string $number, string $username): bool
     {
-        if (! $this->supports($number) || ($username !== $number && !preg_match('/^sa-[1-9][0-9]*-[1-9][0-9]*-'.preg_quote($number, '/').'$/D', $username))) {
+        if (! $this->supports($number, $username) || ($username !== $number && !preg_match('/^sa-[1-9][0-9]*-[1-9][0-9]*-'.preg_quote($number, '/').'$/D', $username))) {
             return false;
         }
         if ($this->file === '') {
