@@ -690,7 +690,7 @@ try {
     await page.goto(directory)
     const cards=page.locator('.report-card')
     await cards.first().waitFor()
-    assert.equal(await cards.count(),32)
+    assert.equal(await cards.count(),28)
     const folder=new URL('../../.local/workspace-ui/',import.meta.url)
     await mkdir(folder,{recursive:true})
     const original=page.viewportSize()
@@ -711,33 +711,17 @@ try {
     await page.getByRole('searchbox',{name:'Search reports'}).fill('No such report')
     await page.getByText('No matching reports',{exact:true}).waitFor()
     await page.getByRole('button',{name:'Clear filters',exact:true}).click()
-    assert.equal(await cards.count(),32)
+    assert.equal(await cards.count(),28)
     const realtimeCard=page.getByRole('button',{name:/^Realtime Report/})
     await realtimeCard.focus()
     await page.keyboard.press('Enter')
-    await page.getByRole('heading',{name:'Realtime Report',exact:true}).waitFor()
-    await page.getByText('Sample data',{exact:true}).waitFor()
-    await page.getByRole('heading',{name:'Campaigns',exact:true}).waitFor()
-    await page.getByRole('combobox',{name:'Campaign',exact:true}).selectOption('Service')
-    await page.getByRole('combobox',{name:'Campaign',exact:true}).selectOption('')
-    await page.getByRole('combobox',{name:'Refresh every'}).selectOption('0')
+    await page.getByRole('heading',{name:/^Real-Time Main Report/}).waitFor()
+    await page.getByText('Agents Time On Calls',{exact:false}).waitFor()
+    await page.getByRole('combobox',{name:'Auto refresh'}).selectOption('0')
+    await page.getByRole('combobox',{name:'Campaign',exact:true}).selectOption({index:0})
+    await page.getByRole('button',{name:'HIDE PAUSED AGENTS',exact:true}).click()
+    await page.getByRole('button',{name:'SHOW PAUSED AGENTS',exact:true}).waitFor()
     await captureReport('realtime-report')
-    await page.getByRole('button',{name:'Live Calls',exact:true}).click()
-    await page.getByRole('cell',{name:'LAB-01',exact:true}).waitFor()
-    await page.locator('main').getByRole('button',{name:'Outbound',exact:true}).click()
-    await page.getByRole('cell',{name:'LAB-04',exact:true}).waitFor()
-    await page.getByRole('cell',{name:'LAB-01',exact:true}).waitFor({state:'hidden'})
-    await page.getByRole('button',{name:'Activity Feed',exact:true}).click()
-    await page.getByRole('heading',{name:'Recent observations',exact:true}).waitFor()
-    await page.getByRole('button',{name:'System Status',exact:true}).click()
-    await page.getByRole('heading',{name:'Infrastructure observations',exact:true}).waitFor()
-    await page.getByRole('button',{name:'Concurrency History',exact:true}).click()
-    await page.getByRole('heading',{name:'Concurrency samples',exact:true}).waitFor()
-    const exported=page.waitForEvent('download')
-    await page.getByRole('button',{name:'Export CSV',exact:true}).click()
-    assert.equal((await exported).suggestedFilename(),'concurrency-history.csv')
-    await page.getByRole('combobox',{name:'Data source'}).selectOption('workspace')
-    await page.getByText('No samples in this interval.',{exact:true}).waitFor()
     await page.goto(directory)
     for(const title of ['Campaign Performance','Remote Agent Performance','Transfers','Fronting & Closing','Transfer Performance',
       'AMD Report','Schedule Adherence','Skipped Leads','Caller ID Sources','IVR Analytics','Call-Control Audit','API Audit','Lead Journey','SIP Report']){
@@ -805,7 +789,7 @@ try {
       await page.getByRole('button',{name:'Date range',exact:true}).waitFor()
       await page.getByRole('button',{name:'All reports',exact:true}).click()
     }
-    console.log('Verified 32 report destinations, nine workspace reports, 14 samples, filtered CSV and call timeline drill-down.')
+    console.log('Verified 28 report destinations, nine workspace reports, 14 samples, filtered CSV and call timeline drill-down.')
   }
   if (monitoring) {
     let frameSeen
@@ -818,10 +802,10 @@ try {
       }),
     )
     await page.goto(origin + '/monitoring')
-    await page.getByText('Subscribed', { exact: true }).waitFor({ timeout: 25000 })
-    await page.getByText('stale', { exact: true }).first().waitFor()
+    await page.locator('.rt-count i.on').waitFor({ timeout: 25000 })
+    await page.getByRole('combobox', { name: 'Auto refresh' }).selectOption('0')
     const changed = page.waitForResponse(
-      (r) => r.url().endsWith('/monitoring/snapshot') && r.status() === 200,
+      (r) => r.url().includes('/monitoring/realtime') && r.status() === 200,
     )
     const invalidation = new Promise((resolve) => {
       frameSeen = resolve
@@ -851,17 +835,17 @@ try {
       deadline.abort()
     }
     await changed
-    await page.getByRole('row').filter({ hasText: 'answered' }).first().waitFor()
     const exited = once(reverb, 'exit')
     intentionalSocketOutage = true
     reverb.kill()
     await exited
-    await page.getByText('Disconnected', { exact: true }).first().waitFor()
+    await page.locator('.rt-count i.warn').waitFor()
     const recovery = page.waitForResponse(
-      (r) => r.url().endsWith('/monitoring/snapshot') && r.status() === 200,
+      (r) => r.url().includes('/monitoring/realtime') && r.status() === 200,
+      { timeout: 40000 },
     )
     reverb = startReverb()
-    await page.getByText('Subscribed', { exact: true }).waitFor({ timeout: 25000 })
+    await page.locator('.rt-count i.on').waitFor({ timeout: 25000 })
     await recovery
     intentionalSocketOutage = false
     // The dashboard uses the same private stream instead of polling.

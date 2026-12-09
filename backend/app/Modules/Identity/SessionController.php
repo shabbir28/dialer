@@ -31,6 +31,7 @@ final class SessionController
         }
         $request->session()->regenerate();
         $user = $guard->user();
+        \Illuminate\Support\Facades\DB::table('organization_memberships')->where('user_id', $user->id)->update(['agent_status_at' => now()]);
         $request->session()->put([
             'identity.version' => $user->session_version,
             'identity.expires_at' => now()->addHours(8)->timestamp,

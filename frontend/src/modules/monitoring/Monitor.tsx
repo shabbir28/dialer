@@ -1,177 +1,240 @@
-import { useEffect, useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import Echo from 'laravel-echo'
-import Pusher from 'pusher-js'
-import { RefreshCw } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
-import { Button, ErrorState, PageHeader, Skeleton, Status, Tabs } from '../../ui'
-import { ReportPanels, type LiveReport, type ReportView } from './ReportPanels'
+import { ErrorState, Skeleton } from '../../ui'
+import { readDirectory } from '../organizations/directory'
+import { useMonitoringStream } from './useMonitoringStream'
+import type { AgentStatus, MainReport } from './types'
+import './realtime.css'
 
-interface EventItem {
-  event_id: string
-  version: 1
-  source: 'agent' | 'call'
-  resource_id: number
-  state: string
-  observed_at: string
+const REFRESH_CHOICES = [3, 5, 10, 30, 0]
+const DIAL_LEVELS = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 8, 10, 15, 20, 25, 30, 40]
+type CampaignRow = { id: number; parent_id?: number | null; configuration: { revision: number; options: Record<string, unknown> } }
+
+const pad = (n: number) => String(n).padStart(2, '0')
+const clock = (seconds: number) => `${pad(Math.floor(seconds / 60))}:${pad(seconds % 60)}`
+const hms = (seconds: number) => `${pad(Math.floor(seconds / 3600))}:${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`
+
+/** Row colour follows the status and how long the agent has been in it. */
+function tone(status: AgentStatus, seconds: number) {
+  if (status === 'INCALL') return seconds > 300 ? 'call-5' : seconds > 60 ? 'call-1' : seconds > 10 ? 'call-10' : 'call'
+  if (status === 'PAUSED') return seconds > 300 ? 'paused-5' : seconds > 60 ? 'paused-1' : 'paused'
+  if (status === 'DISPO') return 'dispo'
+  return seconds > 300 ? 'ready-5' : seconds > 60 ? 'ready-1' : 'ready'
 }
-export interface Snapshot {
-  version: 1
-  organization_id: number
-  source: 'synthetic'
-  as_of: string
-  events: EventItem[]
-  provider: {
-    state: 'unknown' | 'fresh' | 'stale' | 'disconnected'
-    observed_at: string | null
-    infrastructure: { name: string; state: string; observed_at: string; freshness: string }[]
-  }
-  stream: { app_key: string; port: number; channel: string } | null
-}
-const views: {id:ReportView;label:string}[] = [
-  {id:'overview',label:'Realtime Report'},{id:'activity',label:'Activity Feed'},
-  {id:'concurrency',label:'Concurrency History'},{id:'calls',label:'Live Calls'},
-  {id:'system',label:'System Status'},
+const LEGEND: [string, string][] = [
+  ['chat', 'Agent chatting'], ['ready', 'Agent waiting for call'], ['ready-5', 'Agent waiting for call > 5 minutes'],
+  ['dispo', 'Agent in disposition (wrap-up)'], ['call-1', 'Agent on call > 1 minute'], ['paused', 'Agent Paused'],
+  ['paused-5', 'Agent Paused > 5 minutes'], ['email', 'Agent in email'], ['ready-1', 'Agent waiting for call > 1 minute'],
+  ['call-10', 'Agent on call > 10 seconds'], ['notready', 'Agent phone not ready'], ['call-5', 'Agent on call > 5 minutes'],
+  ['paused-1', 'Agent Paused > 1 minute'], ['threeway', 'Agent in 3-WAY > 10 seconds'], ['dead', 'Agent on a dead call'],
 ]
 
 export default function Monitor() {
-  const [params,setParams]=useSearchParams()
-  const view=views.find(item=>item.id===params.get('view'))??views[0]!
-  const [refreshEvery,setRefreshEvery]=useState(5000)
-  const [source,setSource]=useState('auto')
-  const [campaign,setCampaign]=useState('')
   const { orgId, session } = useWorkspace()
   const cache = useQueryClient()
-  const path = '/api/v1/organizations/' + orgId + '/monitoring'
-  const key = ['monitoring', session?.id, orgId] as const
-  const query = useQuery({
+  const [params, setParams] = useSearchParams()
+  const campaign = params.get('campaign') ?? ''
+  const team = params.get('team') ?? ''
+  const hidePaused = params.get('hide_paused') === '1'
+  const hideWaiting = params.get('hide_waiting') === '1'
+  const more = params.get('more') === '1'
+  const refreshSeconds = params.has('refresh') ? Number(params.get('refresh')) : 5
+  const set = (changes: Record<string, string | null>) => {
+    const next = new URLSearchParams(params)
+    for (const [key, value] of Object.entries(changes)) {
+      if (value === null || value === '') next.delete(key)
+      else next.set(key, value)
+    }
+    setParams(next, { replace: true })
+  }
+
+  const base = '/api/v1/organizations/' + orgId
+  const key = ['monitoring-main', session?.id, orgId, campaign, team, hidePaused] as const
+  const query = useQuery<MainReport>({
     queryKey: key,
-    queryFn: ({ signal }) => apiRequest<Snapshot>(path + '/snapshot', { signal }),
-    refetchInterval: refreshEvery||false,
+    placeholderData: (previous) => previous,
+    refetchInterval: refreshSeconds > 0 ? refreshSeconds * 1000 : false,
+    queryFn: ({ signal }) => {
+      const search = new URLSearchParams()
+      if (campaign) search.set('campaign_id', campaign)
+      if (team) search.set('team_id', team)
+      if (hidePaused) search.set('hide_paused', '1')
+      return apiRequest<MainReport>(base + '/monitoring/realtime?' + search, { signal }).then((r) => r.data)
+    },
   })
-  const report=useQuery({
-    queryKey:['monitoring-report',session?.id,orgId,source],
-    queryFn:({signal})=>apiRequest<LiveReport>(path+'/report?source='+source,{signal}).then(result=>result.data),
-    refetchInterval: source==='auto'||source==='workspace'?refreshEvery||false:false,
-  })
-  const data = query.data?.data
-  const stream = data?.stream
-  const [connection, setConnection] = useState('Disconnected')
+  // The server tells us when something changed, so the page is current between timed reloads too.
+  const stream = useMonitoringStream(() => void cache.invalidateQueries({ queryKey: ['monitoring-main', session?.id, orgId] }), { minIntervalMs: 1500 })
+
+  const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    if (!stream || !orgId || !session) return
-    let disposed = false
-    const authRequests = new AbortController()
-    const secure = location.protocol === 'https:'
-    setConnection('Connecting')
-    const client = new Pusher(stream.app_key, {
-      cluster: 'local',
-      wsHost: secure ? location.hostname : '127.0.0.1',
-      wsPort: stream.port,
-      wssPort: Number(location.port || '443'),
-      forceTLS: secure,
-      enabledTransports: ['ws'],
-      disableStats: true,
-      channelAuthorization: {
-        customHandler: async (params, callback) => {
-          try {
-            const { data } = await apiRequest<{ auth: string }>(path + '/subscriptions', {
-              method: 'POST',
-              body: JSON.stringify({ socket_id: params.socketId, channel_name: params.channelName }),
-              signal: authRequests.signal,
-            })
-            if (!disposed) callback(null, data)
-          } catch {
-            if (!disposed) callback(new Error('Subscription denied.'), null)
-          }
-        },
-      },
-    })
-    const echo = new Echo({ broadcaster: 'reverb', key: stream.app_key, client, withoutInterceptors: true })
-    const refresh = () => {
-      if (disposed) return
-      void cache.invalidateQueries({ queryKey: ['monitoring', session.id, orgId], exact: true })
-      void cache.invalidateQueries({ queryKey: ['monitoring-report', session.id, orgId] })
-    }
-    client.connection.bind('state_change', ({ current }: { current: string }) => {
-      if (!disposed && current !== 'connected')
-        setConnection(current === 'connecting' ? 'Connecting' : 'Disconnected')
-    })
-    echo
-      .private(stream.channel)
-      .subscribed(() => {
-        if (!disposed) {
-          setConnection('Subscribed')
-          refresh()
-        }
-      })
-      .listen('.monitoring.changed', refresh)
-      .error(() => {
-        if (!disposed) setConnection('Subscription denied')
-      })
-    return () => {
-      disposed = true
-      authRequests.abort()
-      // Closing this dedicated socket releases its private channel on Reverb.
-      echo.disconnect()
-    }
-  }, [stream?.app_key, stream?.port, stream?.channel, orgId, session?.id, path, cache])
-  const reportData=report.data
-  const sampleActivity=!!reportData&&reportData.source!=='workspace'&&
-    (source!=='auto'||!data?.events.length)
-  const activeCampaign=reportData?.campaigns.some(row=>row.name===campaign)?campaign:''
-  const refreshing=query.isFetching||report.isFetching
-  const refresh=()=>{void query.refetch();void report.refetch()}
-  return <div className="grid min-w-0 gap-3">
-    <PageHeader title={view.label} description="Calls, agents and infrastructure observations for this workspace.">
-      <Link className="btn btn-secondary" to={(session?.permissions.includes('identity.users.read')?'/admin':'/tools')+'/reports'}>All reports</Link>
-      {view.id==='system'&&<Link className="btn btn-secondary" to={(session?.permissions.includes('identity.users.read')?'/admin':'/tools')+'/foundation'}>Application health</Link>}
-      <Button onClick={refresh} disabled={refreshing}><RefreshCw size={14}/>Refresh snapshot</Button>
-    </PageHeader>
-    <Tabs label="Realtime reports" tabs={views} value={view.id} onChange={id=>{
-      const next=new URLSearchParams(params)
-      if(id==='overview')next.delete('view');else next.set('view',id)
-      setParams(next)
-      setCampaign('')
-    }}/>
-    <section className="panel flex flex-wrap items-end gap-x-4 gap-y-2 p-3" aria-label="Report controls">
-      {(view.id==='overview'||view.id==='calls')&&<label className="field">
-        <span>Campaign</span>
-        <select aria-label="Campaign" value={activeCampaign} onChange={event=>setCampaign(event.target.value)}>
-          <option value="">All campaigns</option>
-          {Array.from(new Set(reportData?.campaigns.map(row=>row.name))).map(name=><option key={name}>{name}</option>)}
-        </select>
-      </label>}
-      <label className="field"><span>Refresh every</span>
-        <select aria-label="Refresh every" value={refreshEvery} onChange={event=>setRefreshEvery(Number(event.target.value))}>
-          <option value={5000}>5 seconds</option><option value={15000}>15 seconds</option>
-          <option value={30000}>30 seconds</option><option value={0}>Manual</option>
-        </select>
-      </label>
-      {view.id!=='system'&&<label className="field"><span>Data source</span>
-        <select aria-label="Data source" value={source} onChange={event=>{setSource(event.target.value);setCampaign('')}}>
-          <option value="auto">Auto</option><option value="workspace">Workspace observations</option>
-          <option value="service-desk">Sample · Service desk</option><option value="after-hours">Sample · After hours</option>
-        </select>
-      </label>}
-      {data&&<dl className="flex flex-wrap items-center gap-4 pb-1 text-xs">
-        <div><dt className="text-muted">Private stream</dt>
-          <dd><Status tone={stream&&connection==='Subscribed'?'good':'warn'}>{stream?connection:'Polling'}</Status></dd></div>
-        <div><dt className="text-muted">Provider sample</dt>
-          <dd><Status tone={data.provider.state==='fresh'?'good':'warn'}>{data.provider.state}</Status></dd></div>
-      </dl>}
-    </section>
-    {view.id==='activity'&&sampleActivity&&<p className="text-sm text-muted">Sample data{source==='auto'?' · No call or agent events have been recorded in this workspace.':''}</p>}
-    {reportData&&view.id!=='activity'&&view.id!=='system'&&<div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-      <Status tone={reportData.source==='workspace'?'neutral':'warn'}>{reportData.source==='workspace'?'Workspace observations':'Sample data'}</Status>
-      <span>As of {new Date(reportData.as_of).toLocaleString()}</span>
-      {source==='auto'&&reportData.source!=='workspace'&&<span>Recent workspace observations are unavailable.</span>}
-      {reportData.limited&&<span>Showing up to 500 recent calls and agents.</span>}
-    </div>}
-    {(query.isError||report.isError)&&<ErrorState message="The latest observations could not be loaded." retry={refresh}/>}
-    {(query.isPending||report.isPending)?<Skeleton label="Loading realtime report"/>:
-      data&&reportData&&<ReportPanels report={reportData} snapshot={data} view={view.id}
-        campaign={activeCampaign} selectCampaign={setCampaign} sampleActivity={sampleActivity}/>}
-  </div>
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const report = query.data
+  const elapsed = Math.max(0, Math.floor((now - query.dataUpdatedAt) / 1000))
+  const remaining = refreshSeconds > 0 ? Math.max(0, refreshSeconds - elapsed) : null
+
+  const canTune = !!session?.permissions.includes('campaigns.manage')
+  const [level, setLevel] = useState('')
+  useEffect(() => {
+    setLevel(report?.settings.dial_level == null ? '' : String(report.settings.dial_level))
+  }, [report?.settings.dial_level, campaign])
+  const levels = useMemo(() => {
+    const current = report?.settings.dial_level
+    return current != null && !DIAL_LEVELS.includes(current) ? [...DIAL_LEVELS, current].sort((a, b) => a - b) : DIAL_LEVELS
+  }, [report?.settings.dial_level])
+  const apply = useMutation({
+    mutationFn: async () => {
+      const ids = (report?.campaigns ?? []).filter((c) => !campaign || c.id === Number(campaign) || c.parent_id === Number(campaign)).map((c) => c.id)
+      const rows = await readDirectory<CampaignRow>(base + '/campaigns', new AbortController().signal)
+      for (const id of ids) {
+        const row = rows.find((r) => r.id === id)
+        if (!row) continue
+        await apiRequest(base + '/campaigns/' + id, {
+          method: 'PATCH',
+          body: JSON.stringify({ expected_revision: row.configuration.revision, options: { ...row.configuration.options, dial_level: Number(level) } }),
+        })
+      }
+    },
+    onSuccess: () => cache.invalidateQueries({ queryKey: ['monitoring-main', session?.id, orgId] }),
+  })
+  const scopedCount = (report?.campaigns ?? []).filter((c) => !campaign || c.id === Number(campaign) || c.parent_id === Number(campaign)).length
+  const confirmApply = () => {
+    if (!level) return
+    if (scopedCount > 1 && !window.confirm(`Set the dial level to ${level} on ${scopedCount} campaigns?`)) return
+    apply.mutate()
+  }
+
+  if (!orgId) return <Skeleton label="Loading live monitoring" />
+  if (query.isPending) return <Skeleton label="Loading live monitoring" />
+  if (query.isError && !report) return <ErrorState message="The live report could not be loaded." retry={() => void query.refetch()} />
+  if (!report) return null
+
+  const live = report.live
+  const agentsLabel = report.scope.team ? report.scope.team : 'All teams'
+  const socketLive = stream === 'live'
+  const metric = (value: number, label: string) => (
+    <div className="rt-metric"><b>{value}</b><span>{label}</span></div>
+  )
+
+  return (
+    <div className="rt-page" aria-label="Live monitoring">
+      <section className="rt-bar">
+        <Link className="rt-back" to="/dashboard">← Call Monitoring</Link>
+        <h1 className="rt-title">Real-Time Main Report: <span>{report.scope.label}</span></h1>
+        <label className="rt-inline">Campaign
+          <select aria-label="Campaign" className="rt-campaign" value={campaign} onChange={(e) => set({ campaign: e.target.value })}>
+            <option value="">All campaigns</option>
+            {report.campaigns.map((c) => <option key={c.id} value={c.id}>{c.parent_id ? '↳ ' : ''}{c.name}</option>)}
+          </select>
+        </label>
+        <label className="rt-inline">Dial Level:
+          <select aria-label="Dial level" value={level} onChange={(e) => setLevel(e.target.value)} disabled={!canTune}>
+            {level === '' && <option value="">—</option>}
+            {levels.map((v) => <option key={v} value={v}>{v}</option>)}
+          </select>
+        </label>
+        <button type="button" className="rt-apply" onClick={confirmApply} disabled={!canTune || !level || apply.isPending}>{apply.isPending ? 'Applying…' : 'Apply'}</button>
+        <span className="rt-dialer"><i className={report.settings.dialer === 'ON' ? 'on' : ''} />DIALLER {report.settings.dialer}</span>
+        <span className="rt-spacer" />
+        <button type="button" className="rt-reload" onClick={() => void query.refetch()} disabled={query.isFetching}>RELOAD NOW</button>
+        <label className="rt-inline">Auto refresh
+          <select aria-label="Auto refresh" value={refreshSeconds} onChange={(e) => set({ refresh: e.target.value })}>
+            {REFRESH_CHOICES.map((s) => <option key={s} value={s}>{s === 0 ? 'Off' : s + ' s'}</option>)}
+          </select>
+        </label>
+        <span className="rt-count" title={socketLive ? 'Live updates connected' : 'Waiting for the live connection'}>
+          refresh: {remaining ?? '—'} <i className={socketLive ? 'on' : 'warn'} />
+        </span>
+      </section>
+      {apply.isError && <p className="rt-error" role="alert">The dial level could not be saved. Reload and try again.</p>}
+
+      <section className="rt-options">
+        <div className="rt-scope"><b>Report options</b> · {report.scope.campaign_id ? report.scope.label : 'all campaigns'} · {report.scope.team ?? 'all user groups'} · all in-groups</div>
+        <label className="rt-inline">User group
+          <select aria-label="User group" value={team} onChange={(e) => set({ team: e.target.value })}>
+            <option value="">All user groups</option>
+            {report.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
+        </label>
+        <nav className="rt-quick" aria-label="Quick filters">
+          <button type="button" className={!team ? 'is-on' : ''} onClick={() => set({ team: null })}>ALL AGENTS</button>
+          {report.teams.map((t) => (
+            <button key={t.id} type="button" className={team === String(t.id) ? 'is-on' : ''} onClick={() => set({ team: String(t.id) })}>{t.name.toUpperCase()} ONLY</button>
+          ))}
+          <button type="button" className={hideWaiting ? 'is-on' : ''} onClick={() => set({ hide_waiting: hideWaiting ? null : '1' })}>{hideWaiting ? 'SHOW' : 'HIDE'} WAITING CALLS</button>
+          <button type="button" className={more ? 'is-on' : ''} onClick={() => set({ more: more ? null : '1' })}>{more ? '−VIEW LESS' : '+VIEW MORE'}</button>
+          <button type="button" className={hidePaused ? 'is-on' : ''} onClick={() => set({ hide_paused: hidePaused ? null : '1' })}>{hidePaused ? 'SHOW' : 'HIDE'} PAUSED AGENTS</button>
+        </nav>
+      </section>
+
+      <section className="rt-stats" aria-label="Dialer statistics">
+        <dl>
+          <div><dt>DIAL LEVEL:</dt><dd>{report.settings.dial_level ?? '—'}</dd></div>
+          <div><dt>DIALABLE LEADS:</dt><dd>{report.leads.dialable}</dd></div>
+          <div><dt>CALLBACKS:</dt><dd>{report.leads.callbacks}</dd></div>
+          <div><dt>ACTIVE FILES:</dt><dd>{report.leads.active_files}</dd></div>
+        </dl>
+        <dl>
+          <div><dt>CALLS TODAY:</dt><dd>{report.today.calls}</dd></div>
+          <div><dt>DROPPED / ANSWERED:</dt><dd>{report.today.dropped} / {report.today.answered}</dd></div>
+          <div><dt>DROPPED PERCENT:</dt><dd>{report.today.drop_percent}%</dd></div>
+          <div><dt>TALKED TODAY:</dt><dd>{hms(report.today.talk_seconds)}</dd></div>
+          <div><dt>AGENTS (READY):</dt><dd>{live.agents_waiting}</dd></div>
+        </dl>
+        <dl>
+          <div><dt>DIAL METHOD:</dt><dd>{report.settings.dial_method ?? '—'}</dd></div>
+          <div><dt>AUTO-DIAL:</dt><dd className={report.settings.auto_dial ? 'rt-on' : 'rt-off'}>{report.settings.auto_dial ? 'ON' : 'OFF'}</dd></div>
+          <div><dt>RING TIME:</dt><dd>{report.settings.ring_seconds ?? '—'} s · <span className="rt-sub">MAX WAIT:</span> {report.settings.max_wait_seconds ?? '—'} s</dd></div>
+          <div><dt>TIME:</dt><dd>{new Date(now).toLocaleString()}</dd></div>
+          {more && <div><dt>DIALLER:</dt><dd className="rt-off">{report.settings.dialer}</dd></div>}
+        </dl>
+      </section>
+
+      <section className="rt-live" aria-label="Live counts">
+        <div className="rt-grid">
+          {metric(live.active_calls, 'current active calls')}
+          {metric(live.ringing, 'calls ringing')}
+          {!hideWaiting && metric(live.waiting, 'calls waiting for agents')}
+          {metric(live.connecting, 'calls being connected')}
+          {metric(live.agents_logged_in, 'agents logged in')}
+          {metric(live.agents_in_calls, 'agents in calls')}
+          {metric(live.agents_waiting, 'agents waiting')}
+          {metric(live.agents_paused, 'paused agents')}
+        </div>
+        <div className="rt-trunks">
+          {report.trunks.map((t, i) => (
+            <div key={t.code} className={'rt-trunk t' + (i % 2)}><b>{t.active}</b> calls from <strong>{t.code}</strong> <span>· {t.today} today</span></div>
+          ))}
+        </div>
+      </section>
+
+      <section className="rt-table" aria-label="Agents time on calls">
+        <p className="rt-caption">Agents Time On Calls · {agentsLabel} · {new Date(now).toLocaleString()}</p>
+        <table>
+          <thead><tr>{['STATION', 'USER', 'TEAM', 'STATUS', 'MM:SS', 'CAMPAIGN', 'CALLS', 'CUSTOMER', 'BOT', 'IN-GROUPS'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+          <tbody>
+            {report.agents.length === 0 && <tr><td className="rt-empty" colSpan={10}>No agents are logged in.</td></tr>}
+            {report.agents.map((a) => {
+              const seconds = a.seconds + elapsed
+              return (
+                <tr key={a.id} className={'tone-' + tone(a.status, seconds)}>
+                  <td>{a.station ?? '—'}</td><td>{a.user}</td><td>{a.team ?? '—'}</td><td>{a.status}</td><td>{clock(seconds)}</td>
+                  <td>{a.campaign ?? '—'}</td><td>{a.calls}</td><td>{a.customer ?? '—'}</td><td>{a.bot ?? '—'}</td><td>{a.in_groups ?? '—'}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+        <p className="rt-foot">{report.agents.length} agents logged in on all servers</p>
+      </section>
+
+      <section className="rt-legend" aria-label="Colour legend">
+        {LEGEND.map(([cls, label]) => <div key={cls}><i className={'tone-' + cls} />{label}</div>)}
+      </section>
+    </div>
+  )
 }

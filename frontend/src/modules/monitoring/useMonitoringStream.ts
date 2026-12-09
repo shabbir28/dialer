@@ -4,7 +4,7 @@ import Echo from 'laravel-echo'
 import Pusher from 'pusher-js'
 import { apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
-import type { Snapshot } from './Monitor'
+import type { Snapshot } from './types'
 
 export type StreamState = 'connecting' | 'live' | 'offline' | 'denied' | 'unavailable'
 

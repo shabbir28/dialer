@@ -14134,6 +14134,117 @@
         }
       }
     },
+    "/api/v1/organizations/{organization}/monitoring/realtime": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Monitoring"
+        ],
+        "operationId": "getRealtimeMainReport",
+        "summary": "Read the live main report: dialer settings, today's calls, live counts and signed-in agents",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "in": "query",
+            "name": "campaign_id",
+            "description": "Limit the report to one campaign and its groups.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "team_id",
+            "description": "Show only agents of one agent group.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "hide_paused",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Live main report",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RealtimeMainReport"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "request_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "required": [
+                        "request_id"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
     "/api/v1/organizations": {
       "parameters": [],
       "get": {
@@ -38506,6 +38617,371 @@
             }
           }
         }
+      },
+      "RealtimeMainReport": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "scope": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "campaign_id": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "team_id": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "team": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "label",
+              "campaign_id",
+              "team_id",
+              "team"
+            ]
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "dial_level": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "dial_method": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "auto_dial": {
+                "type": "boolean"
+              },
+              "dialer": {
+                "type": "string",
+                "enum": [
+                  "ON",
+                  "OFF"
+                ]
+              },
+              "ring_seconds": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "max_wait_seconds": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "dial_level",
+              "dial_method",
+              "auto_dial",
+              "dialer",
+              "ring_seconds",
+              "max_wait_seconds"
+            ]
+          },
+          "leads": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "dialable": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "callbacks": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "active_files": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "dialable",
+              "callbacks",
+              "active_files"
+            ]
+          },
+          "today": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "calls": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "answered": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "dropped": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "talk_seconds": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "drop_percent": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "calls",
+              "answered",
+              "dropped",
+              "talk_seconds",
+              "drop_percent"
+            ]
+          },
+          "live": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "active_calls": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "ringing": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "waiting": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "connecting": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "agents_logged_in": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "agents_in_calls": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "agents_waiting": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "agents_paused": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "active_calls",
+              "ringing",
+              "waiting",
+              "connecting",
+              "agents_logged_in",
+              "agents_in_calls",
+              "agents_waiting",
+              "agents_paused"
+            ]
+          },
+          "trunks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "active": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "today": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "code",
+                "active",
+                "today"
+              ]
+            }
+          },
+          "agents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "station": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "user": {
+                  "type": "string"
+                },
+                "team": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "READY",
+                    "PAUSED",
+                    "INCALL",
+                    "DISPO"
+                  ]
+                },
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "campaign": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "calls": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "customer": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "bot": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "in_groups": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "session",
+                    "provider"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "station",
+                "user",
+                "team",
+                "status",
+                "seconds",
+                "campaign",
+                "calls",
+                "customer",
+                "bot",
+                "in_groups",
+                "source"
+              ]
+            }
+          },
+          "teams": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ]
+            }
+          },
+          "campaigns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "parent_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "parent_id"
+              ]
+            }
+          }
+        },
+        "required": [
+          "as_of",
+          "scope",
+          "settings",
+          "leads",
+          "today",
+          "live",
+          "trunks",
+          "agents",
+          "teams",
+          "campaigns"
+        ]
       },
       "Organization": {
         "type": "object",

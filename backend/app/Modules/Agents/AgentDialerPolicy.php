@@ -38,7 +38,7 @@ final class AgentDialerPolicy
                 $this->authorize($state, 'pause');
             }
             DB::table('organization_memberships')->where('organization_id', $organization)->where('user_id', $actor->id)
-                ->update(['agent_paused' => $paused]);
+                ->update(['agent_paused' => $paused, 'agent_status_at' => now()]);
             return [...$state, 'paused' => $paused];
         }, 3);
     }

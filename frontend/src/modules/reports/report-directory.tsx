@@ -15,11 +15,7 @@ import { ReportHeader, ReportRangeControl, type ReportHeading, type ReportPeriod
 type Report = readonly [name: string, coverage: string, path?: string, permission?: string]
 const groups: Record<string, { icon: LucideIcon; reports: readonly Report[] }> = {
   'Real-Time': { icon: Activity, reports: [
-    ['Realtime Report', 'Calls waiting, agent activity, campaigns and carrier observations.', '/monitoring', 'monitoring.read'],
-    ['Activity Feed', 'Recent call and agent events.', '/monitoring?view=activity', 'monitoring.read'],
-    ['Concurrency History', 'Active channel samples over time.', '/monitoring?view=concurrency', 'monitoring.read'],
-    ['Live Calls', 'Active calls by direction, state, queue and age.', '/monitoring?view=calls', 'monitoring.read'],
-    ['System Status', 'Infrastructure observations and provider freshness.', '/monitoring?view=system', 'monitoring.read'],
+    ['Realtime Report', 'Dialer settings, today\'s calls, live counts and agents time on calls.', '/monitoring', 'monitoring.read'],
   ] },
   Performance: { icon: ChartNoAxesCombined, reports: [
     ['Campaign Performance', 'Attempts, connect rate, talk time, abandons and sales by campaign.'],
