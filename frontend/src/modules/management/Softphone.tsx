@@ -16,7 +16,7 @@ import './softphone.css'
 type Outcome = 'completed' | 'missed' | 'declined' | 'cancelled' | 'busy' | 'no_answer'
 type Direction = 'inbound' | 'outbound'
 type Phase = 'idle' | 'dialing' | 'ringing' | 'incoming' | 'connected' | 'wrapup'
-type PhoneNumber = { number: string; display: string; label: string }
+type PhoneNumber = { number: string; display: string; label: string; kind: 'inbound' | 'extension'; routes_to: string }
 type PhoneLine = { id: number; name: string; number: string }
 type ActiveCall = {
   ref: string; direction: Direction; number: string; startedAt: string; answeredAt: number | null
@@ -171,6 +171,7 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
   // The numbers shown on the phone: an agent sees what is assigned to their extension, a super admin every inbound number.
   const numbers = assignment.data?.data.dids ?? []
   const outbound = assignment.data?.data.caller_id ?? ''
+  const inboundNumbers = numbers.filter(item => item.kind === 'inbound')
   const pickNumber = useMutation({
     mutationFn: (number: string) => apiRequest(base + '/caller-id', { method: 'PUT', body: JSON.stringify({ number }) }),
     onSuccess: () => notify('Outbound number updated'),
@@ -598,18 +599,26 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
             </span>
           </header>
           {assignment.isSuccess && extension && <div className="phone-did" aria-label="Phone numbers">
-            {workspaceWide ? <>
-              <label htmlFor="softphone-number">Number</label>
-              <select id="softphone-number" aria-label="Softphone number" value={outbound} disabled={!numbers.length || phase !== 'idle' || pickNumber.isPending}
-                onChange={event => pickNumber.mutate(event.target.value)}>
-                {!numbers.length && <option value="">No inbound numbers yet</option>}
-                {numbers.map(item => <option key={item.number} value={item.number}>{item.display}{item.label ? ' — ' + item.label : ''}</option>)}
-              </select>
-              <small>All inbound numbers of this workspace. The one you pick is shown to customers on your outbound calls.</small>
-            </> : numbers.length
-              ? <><span className="phone-did-label">Your number{numbers.length > 1 ? 's' : ''}</span>
-                {numbers.map(item => <strong key={item.number} title={item.label}>{item.display}</strong>)}</>
-              : <small>No number is assigned to your extension yet.</small>}
+            <div className="phone-did-group" aria-label="Inbound numbers">
+              <span className="phone-did-label">Inbound number{inboundNumbers.length === 1 ? '' : 's'} <small>(customers call these)</small></span>
+              {inboundNumbers.length
+                ? inboundNumbers.map(item => <div key={item.number} className="phone-did-row">
+                  <strong>{item.display}</strong>
+                  <small>{item.label && item.label + ' · '}rings {item.routes_to === 'Not assigned' ? 'nobody yet' : item.routes_to.toLowerCase()}</small>
+                </div>)
+                : <small>{workspaceWide ? 'No inbound numbers yet. Add one under Inbound → Numbers.' : 'No inbound number is assigned to your extension yet.'}</small>}
+            </div>
+            <div className="phone-did-group" aria-label="Outbound number">
+              <label htmlFor="softphone-number" className="phone-did-label">Outbound number <small>(customers see this when you call)</small></label>
+              {numbers.length > 1 && workspaceWide
+                ? <select id="softphone-number" aria-label="Outbound number" value={outbound} disabled={phase !== 'idle' || pickNumber.isPending}
+                  onChange={event => pickNumber.mutate(event.target.value)}>
+                  {numbers.map(item => <option key={item.number} value={item.number}>{item.display} — {item.kind === 'inbound' ? 'inbound number' : 'extension caller ID'}</option>)}
+                </select>
+                : <div className="phone-did-row" id="softphone-number">
+                  {outbound ? <strong>{numbers.find(item => item.number === outbound)?.display ?? outbound}</strong> : <small>No outbound number is set for this extension.</small>}
+                </div>}
+            </div>
             {pickNumber.isError && <ErrorState message={pickNumber.error.message}/>}
           </div>}
           {inventory.readable && inventory.failed && <ErrorState message="Could not load extension choices." retry={inventory.retry}/>}
