@@ -58,7 +58,7 @@ function CampaignScreen({orgId,settings}:{orgId:number;settings:boolean}){
   const team=(v:OptionValues[string]|undefined)=>Array.isArray(v)?v.map(id=>reference(id,teams.data)).join(', ')||'—':reference(v,teams.data)
   const [removing,setRemoving]=useState<CampaignRow|null>(null)
   const [open,setOpen]=useState<Set<number>>(()=>new Set())
-  const toggle=(id:number)=>setOpen(prev=>{const next=new Set(prev);if(next.has(id))next.delete(id);else next.add(id);return next})
+  const toggle=(id:number)=>setOpen(prev=>prev.has(id)?new Set():new Set([id]))
   const url=(r:CampaignRow,action='open')=>path+(action==='edit'?'/settings':'')+'?record='+r.id+(action==='duplicate'?'&view=duplicate':action==='sub'?'&view=sub':'')
   const parentOf=(r:CampaignRow)=>r.parent_id?rows.find(p=>p.id===r.parent_id):undefined
   const childrenOf=(r:CampaignRow)=>rows.filter(c=>c.parent_id===r.id)
@@ -103,7 +103,7 @@ function CampaignScreen({orgId,settings}:{orgId:number;settings:boolean}){
         {canEdit&&<Button variant="primary" onClick={()=>navigate(path+'?view=new')}><Plus size={14}/>New campaign</Button>}
       </PageHeader>
       <RegisterSummary metrics={['Campaigns','Active','Paused','Draft'].map(label=>({label,value:label==='Campaigns'?rows.length:rows.filter(r=>state(r)===label).length}))}/>
-      <DataTable title="Campaigns" className="campaign-register" rows={rows.filter(r=>!r.parent_id||!parentOf(r)||open.has(r.parent_id))} rowId={r=>r.id}
+      <DataTable title="Campaigns" className="campaign-register" selectRows={false} rows={rows.filter(r=>!r.parent_id||!parentOf(r)||open.has(r.parent_id))} rowId={r=>r.id}
         empty="No campaigns yet" emptyDescription="A campaign sets how one calling effort dials: the mode, trunks, recording and agent groups. Create one to start."
         emptyAction={canEdit?<Button variant="primary" onClick={()=>navigate(path+'?view=new')}><Plus size={14}/>New campaign</Button>:undefined} actionLabel={r=>r.name} actions={actions} searchPlaceholder="Search campaign name" searchValue={r=>r.name}
         initialSort={{id:'campaign',direction:'asc'}} filter={{label:'Status',segmented:true,options:statuses.map(value=>({value,label:value})),match:(r,s)=>state(r)===s}}

@@ -61,6 +61,7 @@ export function DataTable<T>({
   className = '',
   searchValue,
   register,
+  selectRows = true,
   date,
   serverDate,
   toolbarSelect,
@@ -93,6 +94,8 @@ export function DataTable<T>({
   /** The same control when the server applies the window. */
   serverDate?: { value: DateChoice; change: (value: DateChoice) => void }
   register?: { recordName: string; selectRows?: boolean; emptyDescription: string; emptyAction?: ReactNode }
+  /** Set false to drop the row checkboxes. */
+  selectRows?: boolean
 }) {
   const id = useId()
   const [search, setSearch] = useState('')
@@ -136,7 +139,7 @@ export function DataTable<T>({
   const total = serverPage?.total ?? matches.length
   const count = register ? total : serverPage?.total ?? dated.length
   const recordName = register?.recordName ?? 'record'
-  const selectable = !register || register.selectRows
+  const selectable = selectRows && (!register || register.selectRows)
   const size = serverPage?.size ?? chosenSize
   const changePage = serverPage?.change ?? setPage
   const changeSize = serverPage ? serverPage.resize : (next: number) => {
