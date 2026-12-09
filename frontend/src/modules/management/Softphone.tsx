@@ -617,6 +617,16 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     })
 
   const live = phase === 'dialing' || phase === 'ringing' || phase === 'connected'
+  // Tell the server which phase the call is in (with a heartbeat) so Live Monitoring shows this agent in a call.
+  const reportedPhase = phase === 'incoming' ? 'ringing' : phase
+  useEffect(() => {
+    const send = (value: string, keepalive = false) => { void apiRequest(base + '/call-state', { method: 'PUT', body: JSON.stringify({ phase: value }), keepalive }).catch(() => undefined) }
+    send(reportedPhase)
+    if (reportedPhase === 'idle') return
+    const beat = window.setInterval(() => send(reportedPhase), 15000)
+    return () => window.clearInterval(beat)
+  }, [base, reportedPhase])
+  useEffect(() => () => { void apiRequest(base + '/call-state', { method: 'PUT', body: JSON.stringify({ phase: 'idle' }), keepalive: true }).catch(() => undefined) }, [base])
   const state = {
     idle: paused ? (agent ? 'Unavailable' : 'Paused') : !assignment.isSuccess || !extension ? 'Unavailable' : 'Ready', dialing: 'Dialing…', ringing: 'Ringing…', incoming: 'Incoming call',
     connected: held ? 'On hold' : 'Connected', wrapup: 'Wrap-up',

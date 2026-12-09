@@ -72,4 +72,11 @@ final class SoftphoneController
         $state = $this->dialer->setPaused($organization, $request->user(), $request->validated('paused'));
         return ApiResponse::success($request, ['paused' => $state['paused']]);
     }
+
+    public function callState(SoftphoneRequest $request, int $organization): JsonResponse
+    {
+        $phase = $request->validated('phase');
+        $this->dialer->setCallState($organization, $request->user(), $phase);
+        return ApiResponse::success($request, ['phase' => $phase]);
+    }
 }

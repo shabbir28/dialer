@@ -17,6 +17,7 @@ final class MonitoringRealtime
 {
     /** A call is "live" while its last event is this recent. */
     private const FRESH_SECONDS = 120;
+    private const CALL_HEARTBEAT_SECONDS = 45;
     /** A member counts as logged in while their session was active this recently. */
     private const LOGGED_IN_SECONDS = 600;
     private const AGENT_LIMIT = 300;
@@ -41,6 +42,15 @@ final class MonitoringRealtime
         $agents = $this->agents($organization, $selected, $scopeIds, $allowed, $team?->id, $hidePaused, $now);
         $agentCounts = array_count_values(array_column($agents, 'status'));
         $calls = $this->calls($organization, $now);
+        // Browser softphone calls leave no provider observation, so the agents' reported phases add to the live counts.
+        $phases = array_count_values(array_filter(array_column($agents, 'phase')));
+        $softphone = ($phases['dialing'] ?? 0) + ($phases['ringing'] ?? 0) + ($phases['connected'] ?? 0);
+        $calls['live']['active_calls'] += $softphone;
+        $calls['live']['ringing'] += ($phases['dialing'] ?? 0) + ($phases['ringing'] ?? 0);
+        $agents = array_map(function (array $row): array {
+            unset($row['phase']);
+            return $row;
+        }, $agents);
 
         return [
             'as_of' => $now->toISOString(),
@@ -180,7 +190,7 @@ final class MonitoringRealtime
             ->when($selected !== null, fn ($q) => $q->whereIn('m.user_id', DB::table('campaign_assignments')->where('organization_id', $organization)
                 ->whereIn('campaign_id', array_unique([...$scopeIds, (int) $selected->id]))->select('user_id')))
             ->orderBy('u.name')->limit(self::AGENT_LIMIT)
-            ->get(['u.id', 'u.name', 't.name as team', 'm.agent_paused', 'm.agent_status_at']);
+            ->get(['u.id', 'u.name', 't.name as team', 'm.agent_paused', 'm.agent_status_at', 'm.agent_call_state', 'm.agent_call_state_at', 'm.agent_call_seen_at']);
         $ids = $members->pluck('id')->all() ?: [0];
         $stations = DB::table('configuration_records')->where('organization_id', $organization)->where('kind', 'extension-profiles')
             ->whereIn(DB::raw("(fields->>'assigned_user_id')::bigint"), $ids)->get(['fields'])
@@ -195,9 +205,15 @@ final class MonitoringRealtime
         $rows = [];
         foreach ($members as $member) {
             $since = $member->agent_status_at ?? null;
+            // The softphone reports its call phase with a heartbeat; a silent browser stops counting as in a call.
+            $phase = $member->agent_call_state !== null && $member->agent_call_seen_at !== null
+                && Carbon::parse($member->agent_call_seen_at)->gte($now->copy()->subSeconds(self::CALL_HEARTBEAT_SECONDS)) ? $member->agent_call_state : null;
+            if ($phase !== null) {
+                $since = $member->agent_call_state_at;
+            }
             $rows[] = [
                 'id' => 'user:'.$member->id, 'station' => ($stations[$member->id] ?? '') ?: null, 'user' => $member->name, 'team' => $member->team,
-                'status' => $member->agent_paused ? 'PAUSED' : 'READY',
+                'status' => $phase === 'wrapup' ? 'DISPO' : ($phase !== null ? 'INCALL' : ($member->agent_paused ? 'PAUSED' : 'READY')), 'phase' => $phase,
                 'seconds' => max(0, (int) ($since !== null ? Carbon::parse($since)->diffInSeconds($now) : $now->timestamp - (int) ($lastSeen[$member->id] ?? $now->timestamp))),
                 'campaign' => ($assigned->get($member->id)?->pluck('name')->first()), 'calls' => (int) ($today[$member->id] ?? 0),
                 'customer' => null, 'bot' => null, 'in_groups' => null, 'source' => 'session',

@@ -43,6 +43,23 @@ final class AgentDialerPolicy
         }, 3);
     }
 
+    /** Record the softphone's call phase. A repeated phase only refreshes the heartbeat; 'idle' clears the call. */
+    public function setCallState(int $organization, User $actor, string $phase): void
+    {
+        DirectoryAccess::scope($actor, $organization, 'useSoftphone', true);
+        $membership = DB::table('organization_memberships')->where('organization_id', $organization)->where('user_id', $actor->id);
+        $now = now();
+        if ($phase === 'idle') {
+            $membership->update(['agent_call_state' => null, 'agent_call_state_at' => null, 'agent_call_seen_at' => null]);
+            return;
+        }
+        $changed = (clone $membership)->where(fn ($q) => $q->whereNull('agent_call_state')->orWhere('agent_call_state', '<>', $phase))
+            ->update(['agent_call_state' => $phase, 'agent_call_state_at' => $now, 'agent_call_seen_at' => $now]);
+        if ($changed === 0) {
+            $membership->update(['agent_call_seen_at' => $now]);
+        }
+    }
+
     public function authorize(array $state, string ...$actions): void
     {
         abort_if(array_diff($actions, $state['permissions']) !== [], 403);

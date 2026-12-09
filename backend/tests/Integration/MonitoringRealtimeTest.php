@@ -86,4 +86,47 @@ final class MonitoringRealtimeTest extends WorkspaceTestCase
         $this->assertNotContains('Medicare agent', array_column($seen['agents'], 'user'));
         $this->getJson($path.'?campaign_id='.$med)->assertNotFound();
     }
+
+    public function test_softphone_call_phase_shows_the_agent_in_a_call_until_the_heartbeat_stops(): void
+    {
+        [$super, $org] = $this->member();
+        $this->asMember($super);
+        $path = '/api/v1/organizations/'.$org->id.'/monitoring/realtime';
+        $fe = $this->postJson('/api/v1/organizations/'.$org->id.'/campaigns', ['code' => 'FE', 'name' => 'FE', 'kind' => 'outreach',
+            'options' => ['dial_mode' => 'Manual', 'requested_status' => 'Active']])->assertCreated()->json('data.id');
+        $agent = User::create(['email' => Str::uuid().'@example.test', 'name' => 'Caller', 'password' => Str::random(36), 'platform_role' => 'agent'])->refresh();
+        DB::table('organization_memberships')->insert(['organization_id' => $org->id, 'user_id' => $agent->id, 'role' => 'viewer', 'agent_paused' => false]);
+        DB::table('campaign_assignments')->insert(['organization_id' => $org->id, 'user_id' => $agent->id, 'campaign_id' => $fe, 'created_at' => now()]);
+        DB::table('sessions')->insert(['id' => Str::random(40), 'user_id' => $agent->id, 'payload' => '', 'last_activity' => now()->timestamp]);
+        $state = '/api/v1/organizations/'.$org->id.'/softphone/call-state';
+
+        $this->asMember($agent);
+        $this->putJson($state, ['phase' => 'bogus'])->assertUnprocessable();
+        $this->putJson($state, ['phase' => 'connected'])->assertOk()->assertJsonPath('data.phase', 'connected');
+        $this->asMember($super);
+        $report = $this->getJson($path)->assertOk()->assertJsonPath('data.live.agents_in_calls', 1)->assertJsonPath('data.live.agents_waiting', 0)
+            ->assertJsonPath('data.live.active_calls', 1)->assertJsonPath('data.live.ringing', 0)->json('data');
+        $this->assertSame('INCALL', $report['agents'][0]['status']);
+        $this->assertArrayNotHasKey('phase', $report['agents'][0]);
+
+        $this->asMember($agent);
+        $this->putJson($state, ['phase' => 'dialing'])->assertOk();
+        $this->asMember($super);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.live.ringing', 1)->assertJsonPath('data.live.active_calls', 1);
+
+        $this->asMember($agent);
+        $this->putJson($state, ['phase' => 'wrapup'])->assertOk();
+        $this->asMember($super);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.agents.0.status', 'DISPO')->assertJsonPath('data.live.active_calls', 0);
+
+        // A browser that stopped sending heartbeats no longer counts as in a call.
+        DB::table('organization_memberships')->where('user_id', $agent->id)->update(['agent_call_state' => 'connected', 'agent_call_seen_at' => now()->subSeconds(120)]);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.agents.0.status', 'READY')->assertJsonPath('data.live.active_calls', 0);
+
+        $this->asMember($agent);
+        $this->putJson($state, ['phase' => 'connected'])->assertOk();
+        $this->putJson($state, ['phase' => 'idle'])->assertOk();
+        $this->asMember($super);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.agents.0.status', 'READY');
+    }
 }
