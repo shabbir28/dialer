@@ -90,6 +90,21 @@ export function WorkspaceProvider({
     window.addEventListener('workspace:unauthenticated', expire)
     return () => window.removeEventListener('workspace:unauthenticated', expire)
   }, [clear])
+  // The live dashboard runs on a websocket and makes no HTTP requests, so keep the session fresh while
+  // someone is actually looking at the page. Hidden tabs do not ping and still time out when idle.
+  const signedInUser = session?.id ?? null
+  useEffect(() => {
+    if (!signedInUser) return
+    const ping = () => {
+      if (document.visibilityState === 'visible') void apiRequest('/api/v1/auth/me').catch(() => undefined)
+    }
+    const timer = window.setInterval(ping, 5 * 60 * 1000)
+    document.addEventListener('visibilitychange', ping)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', ping)
+    }
+  }, [signedInUser])
   const refreshOrganizations = useCallback(async () => {
     const user = currentUser.current
     if (!user) return

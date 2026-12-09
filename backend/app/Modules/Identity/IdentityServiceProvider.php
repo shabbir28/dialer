@@ -20,7 +20,7 @@ final class IdentityServiceProvider extends ServiceProvider
             'auth.defaults.guard' => 'web', 'auth.providers.users.model' => User::class,
             'sanctum.routes' => false, 'session.driver' => 'database', 'session.connection' => 'pgsql',
             'session.cookie' => 'dialer_session', 'session.http_only' => true, 'session.domain' => null,
-            'session.same_site' => 'lax', 'session.lifetime' => 30, 'session.encrypt' => true,
+            'session.same_site' => 'lax', 'session.lifetime' => 120, 'session.encrypt' => true,
         ]);
     }
 

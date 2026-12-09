@@ -31,7 +31,7 @@ final class CreateLabUser extends Command
         ];
         $validation = Validator::make($data, [
             'name' => ['required','string','max:100'], 'email' => ['required','email:rfc','ends_with:@goconnectivo.com','max:254'],
-            'role' => ['required', Rule::in(array_keys(User::ROLES))], 'password' => ['required','string','min:12'],
+            'role' => ['required', Rule::in(array_keys(User::ROLES))], 'password' => ['required','string','min:8'],
         ]);
         if ($validation->fails() || strlen((string) $data['password']) > 72 || str_contains((string) $data['password'], "\0")) {
             $this->error('Invalid profile or password. No account created.');

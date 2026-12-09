@@ -40,7 +40,7 @@ const newUser = z.object({
   email: z.email('Enter a valid email address.').max(254).endsWith('@goconnectivo.com', 'Use an @goconnectivo.com email address.'),
   password: z
     .string()
-    .min(12, 'Use at least 12 characters.')
+    .min(8, 'Use at least 8 characters.')
     .refine(
       (v) => new TextEncoder().encode(v).length <= 72 && !v.includes('\u0000'),
       'Use at most 72 bytes without null characters.',
@@ -387,7 +387,7 @@ function UserEditor({
                     type="password"
                     autoComplete="new-password"
                     required
-                    minLength={12}
+                    minLength={8}
                   />
                 </Field>
               </>

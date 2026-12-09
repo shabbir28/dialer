@@ -31,7 +31,7 @@ final class UserController
         $values = IdentityInput::read($request, [
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'string', 'max:254', 'email:rfc', 'ends_with:@goconnectivo.com'],
-            'password' => ['bail', 'required', 'string', 'min:12', function (string $key, string $value, $fail): void {
+            'password' => ['bail', 'required', 'string', 'min:8', function (string $key, string $value, $fail): void {
                 if (strlen($value) > 72 || str_contains($value, "\0")) {
                     $fail('Use a password of up to 72 bytes without null characters.');
                 }

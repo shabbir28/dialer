@@ -147,7 +147,7 @@ final class IdentityHttpTest extends TestCase
         }
         $this->request($replay, 'GET', 'auth/me', 401);
         $fresh = $this->login($operator);
-        DB::table('sessions')->where('user_id', $operator->id)->update(['last_activity'=>now()->subMinutes(32)->timestamp]);
+        DB::table('sessions')->where('user_id', $operator->id)->update(['last_activity'=>now()->subMinutes(122)->timestamp]);
         $this->request($fresh, 'GET', 'auth/me', 401);
     }
 
