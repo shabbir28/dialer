@@ -9164,7 +9164,7 @@
                     "type": "string",
                     "format": "email",
                     "maxLength": 254,
-                    "pattern": "\\.test$"
+                    "pattern": "@goconnectivo\\.com$"
                   },
                   "password": {
                     "type": "string",

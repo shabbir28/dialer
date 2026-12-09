@@ -75,7 +75,7 @@ final class PlatformAccessTest extends WorkspaceTestCase
         $this->asMember($admin);
         $this->getJson($roles)->assertOk()->assertJsonFragment(['role' => $role, 'name' => 'Service Desk']);
         $this->postJson($roles, ['name' => 'Other'])->assertForbidden();
-        $values = ['name' => 'Synthetic desk', 'email' => Str::uuid().'@example.test', 'password' => Str::random(32)];
+        $values = ['name' => 'Synthetic desk', 'email' => Str::uuid().'@goconnectivo.com', 'password' => Str::random(32)];
         $this->postJson($users, $values + ['role' => 'admin'])->assertForbidden();
         $this->postJson($users, $values + ['role' => 'super_admin'])->assertForbidden();
         $this->postJson($users, $values + ['role' => $role])->assertUnprocessable();
@@ -90,7 +90,7 @@ final class PlatformAccessTest extends WorkspaceTestCase
             ->assertCreated()->assertJsonPath('data.role', $role)->assertJsonPath('data.role_name', 'Service Desk')->json('data.id');
         $this->assertDatabaseHas('organization_memberships', ['user_id' => $desk, 'organization_id' => $home->id, 'role' => 'viewer']);
         $this->asMember($foreignOwner);
-        $other = $this->postJson($users, [...$values, 'email' => Str::uuid().'@example.test', 'role' => $role, 'organization_id' => $foreign->id])
+        $other = $this->postJson($users, [...$values, 'email' => Str::uuid().'@goconnectivo.com', 'role' => $role, 'organization_id' => $foreign->id])
             ->assertCreated()->json('data.id');
         $this->asMember($admin);
         $this->getJson($users)->assertOk()->assertJsonFragment(['id' => $desk])->assertJsonMissing(['id' => $other]);
@@ -170,7 +170,7 @@ final class PlatformAccessTest extends WorkspaceTestCase
         ])->assertCreated();
         $profile = $this->getJson($base.'/configuration/extension-profiles')->assertOk()->json('data.0.id');
         $role = $this->postJson('/api/v1/identity/roles', ['name' => 'Training desk access'])->assertCreated()->json('data.role');
-        $values = ['name' => 'Synthetic trainee', 'email' => Str::uuid().'@example.test', 'password' => Str::random(32), 'role' => $role];
+        $values = ['name' => 'Synthetic trainee', 'email' => Str::uuid().'@goconnectivo.com', 'password' => Str::random(32), 'role' => $role];
 
         $this->postJson($users, $values + ['organization_id' => $workspace->id, 'extension_id' => $foreignProfile])
             ->assertUnprocessable()->assertJsonValidationErrors('extension_id', 'error.details');
@@ -185,7 +185,7 @@ final class PlatformAccessTest extends WorkspaceTestCase
             'resource_id' => $profile, 'action' => 'configuration.extension-profiles.updated', 'actor_id' => $super->id,
         ]);
 
-        $duplicate = array_replace($values, ['email' => Str::uuid().'@example.test']);
+        $duplicate = array_replace($values, ['email' => Str::uuid().'@goconnectivo.com']);
         $this->postJson($users, $duplicate + ['organization_id' => $workspace->id, 'extension_id' => $profile])->assertUnprocessable();
         $this->assertDatabaseMissing('users', ['email' => $duplicate['email']]);
     }

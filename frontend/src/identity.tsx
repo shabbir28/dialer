@@ -35,7 +35,7 @@ const credentials = z.object({
 })
 const newUser = z.object({
   name: z.string().trim().min(1, 'Enter a name.').max(100),
-  email: z.email('Enter a valid email address.').max(254).endsWith('.test', 'Use a synthetic .test address.'),
+  email: z.email('Enter a valid email address.').max(254).endsWith('@goconnectivo.com', 'Use an @goconnectivo.com email address.'),
   password: z
     .string()
     .min(12, 'Use at least 12 characters.')
@@ -361,7 +361,7 @@ function UserEditor({
                 <Field label="Email" error={errors.email?.message}>
                   <input {...register('email')} type="email" required autoComplete="off" />
                 </Field>
-                <Field label="Temporary password" error={errors.password?.message}>
+                <Field label="Password" error={errors.password?.message}>
                   <input
                     {...register('password')}
                     type="password"

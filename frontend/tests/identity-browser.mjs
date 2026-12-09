@@ -18,7 +18,7 @@ const php = process.env.DIALER_TEST_PHP ?? (existsSync(localPhp) ? localPhp : 'p
 const env = { ...process.env, APP_ENV: 'testing', CACHE_STORE: 'file', QUEUE_CONNECTION: 'sync', TELEPHONY_PROVIDER: 'mock', DIALER_CALL_PROVIDER: 'mock' }
 const run = randomBytes(16).toString('hex')
 const password = randomBytes(24).toString('base64url')
-const email = (prefix) => prefix + '-' + run + '@workspace.test'
+const email = (prefix) => prefix + '-' + run + '@goconnectivo.com'
 const ua = 'DialerBrowserTest/' + run
 const conferenceOnly = process.argv.includes('--conference')
 const reports = process.argv.includes('--reports')
@@ -279,7 +279,7 @@ try {
   await dialog.getByLabel('Name', { exact: true }).fill('Browser member')
   await dialog.getByLabel('Email', { exact: true }).fill(email('member'))
   const memberPassword = randomBytes(24).toString('base64url')
-  await dialog.getByLabel('Temporary password').fill(memberPassword)
+  await dialog.getByLabel('Password', { exact: true }).fill(memberPassword)
   await sections.getByRole('button', { name: 'Extension' }).click()
   if (organizationId) {
     await dialog.getByLabel('Workspace').selectOption(String(organizationId))
@@ -410,7 +410,7 @@ try {
       const phonePassword = randomBytes(24).toString('base64url')
       await editor.getByLabel('Name', { exact: true }).fill('Softphone lab user')
       await editor.getByLabel('Email', { exact: true }).fill(email('phone'))
-      await editor.getByLabel('Temporary password').fill(phonePassword)
+      await editor.getByLabel('Password', { exact: true }).fill(phonePassword)
       await editor.getByRole('button', { name: 'Access', exact: true }).click()
       const choices = editor.getByLabel('Platform role')
       await choices.getByRole('option', { name: roleName }).waitFor({ state: 'attached' })
@@ -531,7 +531,7 @@ try {
     const agentPassword = randomBytes(24).toString('base64url')
     await dialog.getByLabel('Name', { exact: true }).fill('Browser Agent')
     await dialog.getByLabel('Email', { exact: true }).fill(email('agent'))
-    await dialog.getByLabel('Temporary password').fill(agentPassword)
+    await dialog.getByLabel('Password', { exact: true }).fill(agentPassword)
     await dialog.getByRole('button', { name: 'Access', exact: true }).click()
     await dialog.getByLabel('Platform role').getByRole('option', {name: legacyLabel, exact: true}).waitFor({state:'attached'})
     await page.unroute(rolesEndpoint)
