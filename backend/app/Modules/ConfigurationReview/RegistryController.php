@@ -70,6 +70,7 @@ final class RegistryController
                         'created_at' => now(), 'updated_at' => now(),
                     ]);
                     $this->storeOptions($id, $request->validated('options'));
+                    $this->applyNow($row, $id, 1, $request->user()->id);
                 }
                 return $row->toArray();
             });
@@ -95,6 +96,7 @@ final class RegistryController
                     'created_at'=>now(), 'updated_at'=>now(),
                 ]);
                 $this->storeOptions($id, $request->validated('options'));
+                $this->applyNow($row, $id, $latest + 1, $request->user()->id);
             }
             $row->update($request->safe()->only(['name','provider_key']));
             if ($type === RegistryType::Carrier && $request->has('profile')) {
@@ -221,6 +223,16 @@ final class RegistryController
             $data['options'] = json_decode($data['options'] ?? '{}', flags: JSON_THROW_ON_ERROR);
         }
         return $data;
+    }
+
+    /** Saving a campaign applies it straight away: the saved version becomes the published one. */
+    private function applyNow(RegistryRecord $row, int $revision, int $version, int $author): void
+    {
+        DB::table('campaign_configuration_versions')->where('id', $revision)->update([
+            'review_state' => 'published', 'reviewer_id' => $author, 'approved_at' => now(), 'published_at' => now(), 'updated_at' => now(),
+        ]);
+        $row->current_version = $version;
+        $row->save();
     }
 
     private function storeOptions(int $revision, array $options): void

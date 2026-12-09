@@ -8,31 +8,24 @@ import { useWorkspace } from '../../workspace-context'
 import { apiRequest } from '../../workspace-api'
 import { readDirectory } from '../organizations/directory'
 import { CampaignEditor } from './CampaignEditor'
-import { Review, type RecordRow } from './workspace'
+import { type RecordRow } from './workspace'
 import type { OptionValues } from './CampaignOptions'
 import './campaign.css'
 
 export type CampaignRow = RecordRow & {parent_id?:number|null; configuration:{
-  revision:number; options:OptionValues; published_options:OptionValues; published_state:'active'|'paused'|null; review_state?:'draft'|'approved'|'published'|null
+  revision:number; options:OptionValues; published_options:OptionValues; published_state:'active'|'paused'|null
 }}
-const statuses=['Active','Awaiting approval','Ready to publish','Paused','Draft','Completed']
+const statuses=['Active','Paused','Draft','Completed']
 function state(row:CampaignRow) {
   if(row.archived_at)return 'Archived'
   const {published_state,published_options}=row.configuration
-  if(!published_state){
-    // Choosing Active only requests it: a second person approves the saved version, then it is published.
-    if(row.configuration.options.requested_status==='Active'){
-      if(row.configuration.review_state==='draft')return 'Awaiting approval'
-      if(row.configuration.review_state==='approved')return 'Ready to publish'
-    }
-    return 'Draft'
-  }
+  if(!published_state)return 'Draft'
   if(published_options.requested_status==='Completed'||published_options.requested_status==='Archived'||published_options.requested_status==='Draft')return published_options.requested_status
   return published_state==='active'?'Active':'Paused'
 }
 function displayOptions(row:CampaignRow){return row.current_version?row.configuration.published_options:row.configuration.options}
 function text(v:OptionValues[string]|undefined){return v===undefined?'—':typeof v==='boolean'?(v?'On':'Off'):String(v)}
-function badge(row:CampaignRow){const s=state(row);return <Status tone={s==='Active'?'good':s==='Paused'||s==='Awaiting approval'||s==='Ready to publish'?'warn':'neutral'}>{s}</Status>}
+function badge(row:CampaignRow){const s=state(row);return <Status tone={s==='Active'?'good':s==='Paused'?'warn':'neutral'}>{s}</Status>}
 type Lookup={id:number;name:string;kind?:string;archived_at?:string|null}
 function useLookup(base:string,path:string,allowed:boolean){
   return useQuery({queryKey:['campaign-reference',base+'/'+path],enabled:allowed,queryFn:({signal})=>readDirectory<Lookup>(base+'/'+path,signal)})
@@ -84,7 +77,7 @@ function CampaignScreen({orgId,settings}:{orgId:number;settings:boolean}){
   if(canEdit && (view==='new'||(row&&(view==='duplicate'||(view==='sub'&&canAddSub(row))||(view==='edit'&&!row.archived_at)))))return <CampaignEditor
     key={view+':'+record} base={base} source={row} restored={location.state?.campaignOptions} duplicate={view==='duplicate'||view==='sub'}
     subOf={view==='sub'?row:undefined} close={()=>navigate(row?url(row):path)}
-    saved={async id=>{await changed(view==='edit'?'Campaign changes saved for review':view==='sub'?'Group created':'Campaign created');navigate(path+'?record='+id,{replace:true})}}/>
+    saved={async id=>{await changed(view==='edit'?'Campaign changes saved':view==='sub'?'Group created':'Campaign created');navigate(path+'?record='+id,{replace:true})}}/>
   const actions=(r:CampaignRow)=><>
     <Link className="btn btn-quiet" to={url(r)}>Open</Link>
     {canEdit && <>{!r.archived_at&&<Link className="btn btn-quiet" to={url(r,'edit')}>Edit settings</Link>}
@@ -102,14 +95,13 @@ function CampaignScreen({orgId,settings}:{orgId:number;settings:boolean}){
       </PageHeader>
       {parentOf(row)&&<p className="campaign-lineage"><CornerDownRight size={14}/>Group of <Link to={url(parentOf(row)!)}>{parentOf(row)!.name}</Link></p>}
       {!row.parent_id&&childrenOf(row).length>0&&<p className="campaign-lineage">Groups: {childrenOf(row).map((c,i)=><span key={c.id}>{i>0&&', '}<Link to={url(c)}>{c.name}</Link></span>)}</p>}
-      <CampaignDetails row={row} base={base} org={org} trunk={trunk} team={team} path={path} owner={canEdit&&membership?.role==='owner'} changed={changed}
-        draft={canEdit&&!row.archived_at?(options)=>navigate(url(row,'edit'),{state:{campaignOptions:options}}):undefined}/>
+      <CampaignDetails row={row} base={base} org={org} trunk={trunk} team={team} path={path}/>
     </>:<>
       <PageHeader title={settings?'Campaign Settings':'Campaigns'} description={rows.filter(r=>state(r)==='Active').length+' of '+rows.length+' campaigns active.'}>
         <Button disabled={registry.isFetching} onClick={()=>void registry.refetch()}><RefreshCw size={14}/>Refresh</Button>
         {canEdit&&<Button variant="primary" onClick={()=>navigate(path+'?view=new')}><Plus size={14}/>New campaign</Button>}
       </PageHeader>
-      <RegisterSummary metrics={['Campaigns','Active','Pending','Paused','Draft'].map(label=>({label,value:label==='Campaigns'?rows.length:label==='Pending'?rows.filter(r=>['Awaiting approval','Ready to publish'].includes(state(r))).length:rows.filter(r=>state(r)===label).length}))}/>
+      <RegisterSummary metrics={['Campaigns','Active','Paused','Draft'].map(label=>({label,value:label==='Campaigns'?rows.length:rows.filter(r=>state(r)===label).length}))}/>
       <DataTable title="Campaigns" className="campaign-register" selectRows={false} rows={rows.filter(r=>!r.parent_id||!parentOf(r)||open.has(r.parent_id))} rowId={r=>r.id}
         empty="No campaigns yet" emptyDescription="A campaign sets how one calling effort dials: the mode, trunks, recording and agent groups. Create one to start."
         emptyAction={canEdit?<Button variant="primary" onClick={()=>navigate(path+'?view=new')}><Plus size={14}/>New campaign</Button>:undefined} actionLabel={r=>r.name} actions={actions} searchPlaceholder="Search campaign name" searchValue={r=>r.name}
@@ -143,8 +135,8 @@ function CampaignScreen({orgId,settings}:{orgId:number;settings:boolean}){
   </div>
 }
 type LeadList={id:number;name:string;summary?:{campaign_id:number|null;leads:number;timezone:string|null;active:boolean|null}}
-function CampaignDetails({row,base,org,path,owner,trunk,team,changed,draft}:{row:CampaignRow;base:string;org:string;path:string;owner:boolean;draft?:(options?:OptionValues)=>void;
-  trunk:(v:OptionValues[string]|undefined)=>string;team:(v:OptionValues[string]|undefined)=>string;changed:(s:string)=>Promise<void>}){
+function CampaignDetails({row,base,org,path,trunk,team}:{row:CampaignRow;base:string;org:string;path:string;
+  trunk:(v:OptionValues[string]|undefined)=>string;team:(v:OptionValues[string]|undefined)=>string}){
   const {session}=useWorkspace()
   const [params,setParams]=useSearchParams()
   const tab=params.get('tab')??'Overview'
@@ -161,7 +153,7 @@ function CampaignDetails({row,base,org,path,owner,trunk,team,changed,draft}:{row
     ['Trunks, recording and agents',[['Manual trunk',trunk(o.manual_trunk)],['Auto-dial trunk',trunk(o.auto_trunk)],['3-way / transfer trunk',trunk(o.transfer_trunk)],['Answering-machine detection',text(o.classify_answer)],['Recording',text(o.record)],['Agent groups',team(o.team_ids??o.team_id)]]],
   ]
   return <><div className="campaign-tags">{badge(row)}<span>{text(o.dial_mode)}</span></div>
-    <Tabs label="Campaign details" value={tab} tabs={['Overview','Lead lists','Hopper','Version history'].map(label=>({id:label,label}))}
+    <Tabs label="Campaign details" value={tab} tabs={['Overview','Lead lists','Hopper'].map(label=>({id:label,label}))}
       onChange={t=>setParams({record:String(row.id),tab:t})}/>
     {tab==='Overview'&&<>
       <RegisterSummary metrics={Object.entries({dialing:'Dialing now',waiting:'Waiting for an agent',connected:'Connected',in_hopper:'In the hopper',
@@ -188,6 +180,5 @@ function CampaignDetails({row,base,org,path,owner,trunk,team,changed,draft}:{row
             options:['Ready','Queued','In call','Hold','Done','DNC'].map(value=>({value,label:value})),match:(entry,value)=>entry.status===value}}
           columns={[{id:'subject',label:'Lead reference',value:e=>e.subject},{id:'status',label:'Status',value:e=>e.status}]}/></>:
       <EmptyState title="Hopper feed unavailable">This campaign has no mapped queue observation.</EmptyState>)}
-    {tab==='Version history'&&<Review row={row} domain="campaigns" base={base} userId={session?.id} owner={owner} changed={changed} draft={draft}/>}
   </>
 }

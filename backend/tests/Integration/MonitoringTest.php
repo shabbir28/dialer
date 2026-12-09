@@ -107,7 +107,7 @@ final class MonitoringTest extends WorkspaceTestCase
         $valid = $insert($actor, $now + 300, $actor->session_version, $now);
         $insert($actor, $now - 1, $actor->session_version, $now);
         $insert($actor, $now + 300, $actor->session_version + 1, $now);
-        $insert($actor, $now + 300, $actor->session_version, $now - 2000);
+        $insert($actor, $now + 300, $actor->session_version, $now - 7300);
         $insert($actor, $now + 300, $actor->session_version, $now, true);
         $insert($outsider, $now + 300, $outsider->session_version, $now);
         $recipients = app(\App\Modules\Monitoring\MonitoringRecipients::class);
