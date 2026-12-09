@@ -44,7 +44,7 @@ final class UserPolicy
 
     public function deactivate(User $actor, User $target): bool
     {
-        return $this->update($actor, $target) && ! $actor->is($target);
+        return $this->update($actor, $target) && ! $actor->is($target) && ! $target->isSuperAdmin();
     }
 
     public function revokeSessions(User $actor, User $target): bool

@@ -530,7 +530,7 @@ export function UsersPage() {
                         Revoke sessions
                       </Button>
                     )}
-                    {r.active && canManage && r.id !== session?.id && (
+                    {r.active && canManage && r.id !== session?.id && r.role !== 'super_admin' && (
                       <Button
                         onClick={() => {
                           perform.reset()

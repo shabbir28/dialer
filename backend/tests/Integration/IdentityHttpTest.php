@@ -115,6 +115,10 @@ final class IdentityHttpTest extends TestCase
         $this->request($client, 'PATCH', 'identity/users/'.$id, 422, ['role'=>'auditor']);
         $this->request($client, 'POST', 'identity/users/'.$operator->id.'/revoke-sessions', 200);
         $this->request($ordinary, 'GET', 'auth/me', 401);
+        // A super admin account can never be removed, whoever asks; an admin or agent can.
+        $this->request($client, 'DELETE', 'identity/users/'.$id, 403);
+        $this->request($client, 'DELETE', 'identity/users/'.$super['data']['id'], 403);
+        $this->request($client, 'PATCH', 'identity/users/'.$id, 200, ['role'=>'admin']);
         $this->request($client, 'DELETE', 'identity/users/'.$id, 200);
         $this->request($guest, 'POST', 'auth/login', 401, ['email'=>$values['email'],'password'=>$this->secret]);
 
