@@ -63,6 +63,39 @@ if (monitoring)
     REVERB_APP_SECRET: randomBytes(32).toString('hex'),
     REVERB_PORT: String(await availablePort()),
   })
+async function verifyPortalHeader(page, view) {
+  const header = page.locator('.station-head')
+  const original = page.viewportSize()
+  const capture = process.env.DIALER_UI_CAPTURE
+  await header.waitFor()
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of [1440, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    if (capture === 'portal-header-before' || capture === 'portal-header-after') {
+      const folder = new URL('../../.local/run/' + capture + '/', import.meta.url)
+      await mkdir(folder, { recursive: true })
+      await header.screenshot({ path: fileURLToPath(new URL(view + '-' + width + '.png', folder)) })
+    }
+    const problem = await header.evaluate(bar => {
+      const bounds = bar.getBoundingClientRect()
+      const glyph = bar.querySelector('.brand-glyph').getBoundingClientRect()
+      const name = bar.querySelector('.brand-name').getBoundingClientRect()
+      if (name.left < glyph.right || Math.abs((glyph.top + glyph.bottom) - (name.top + name.bottom)) > 3)
+        return 'wordmark is not aligned beside the logo'
+      const items = [...bar.querySelectorAll('.brand-glyph, .brand-name, strong, a, button')].map(el => el.getBoundingClientRect())
+      for (const [i, a] of items.entries()) {
+        if (a.width <= 0 || a.left < 0 || a.right > innerWidth + 1 || a.top < bounds.top - 1 || a.bottom > bounds.bottom + 1)
+          return 'header item outside the header'
+        if (items.slice(i + 1).some(b => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top))
+          return 'header items overlap'
+      }
+      return null
+    })
+    assert.equal(problem, null, view + ' at ' + width + 'px: ' + problem)
+  }
+  await page.setViewportSize(original)
+}
+
 function startReverb() {
   const proc = spawn(
     php,
@@ -316,6 +349,15 @@ try {
     } finally { await memberContext.close() }
   }
   if (platformAccess) {
+    await page.goto(origin + '/tools/softphone?from=tools')
+    await page.waitForURL(origin + '/admin/softphone?from=tools')
+    await page.getByRole('heading', { name: 'Softphone', exact: true }).waitFor()
+    await page.getByRole('navigation', { name: 'Workspace navigation', exact: true }).waitFor()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: 'Open navigation' }).click()
+    await page.getByRole('navigation', { name: 'Mobile workspace navigation' }).waitFor()
+    await page.keyboard.press('Escape')
+    await page.setViewportSize({ width: 1280, height: 900 })
     const roleName = 'Softphone ' + run
     await page.goto(origin + '/admin/phones')
     await page.getByRole('button', { name: 'New extension', exact: true }).click()
@@ -352,10 +394,11 @@ try {
     assert.equal(await page.getByLabel('Number to call').count(),0)
     await page.getByRole('button',{name:'Resume calls'}).click()
     await page.getByLabel('Number to call').waitFor()
-    await page.getByRole('button',{name:'Simulate incoming call'}).click()
+    await page.getByLabel('Number to call').fill('109')
+    await page.getByRole('button',{name:'Call',exact:true}).click()
     assert.equal(await line.isDisabled(),true)
     assert.equal(await page.getByRole('button',{name:'Pause calls'}).isDisabled(),true)
-    await page.getByRole('button',{name:'Decline',exact:true}).click()
+    await page.getByRole('button',{name:'Hang up',exact:true}).click()
     await page.getByRole('button',{name:'Discard',exact:true}).click()
     if (process.env.DIALER_UI_CAPTURE === 'softphone-controls') {
       const folder = new URL('../../.local/run/softphone-controls/', import.meta.url)
@@ -438,12 +481,18 @@ try {
       await member.getByRole('heading', { name: 'Dispositions', level: 1, exact: true }).waitFor()
       await member.goto(origin + '/admin/global-settings')
       await member.getByText('You do not have permission to open this page.').waitFor()
-      await member.goto(origin + '/admin/softphone')
+      await member.goto(origin + '/tools/softphone')
+      await member.waitForURL(origin + '/admin/softphone')
+      await member.getByRole('navigation', { name: 'Workspace navigation', exact: true }).waitFor()
       await member.getByText('You do not have permission to open this page.').waitFor()
 
       const phone = await signInAs(phoneContext, 'phone', phonePassword, '/admin/identity/users')
       await phone.waitForURL(origin + '/tools/softphone')
       await phone.getByRole('heading', { name: 'Softphone', exact: true }).waitFor()
+      await verifyPortalHeader(phone, 'user')
+      await phone.getByRole('button', { name: /Switch to (light|dark) theme/ }).click()
+      await verifyPortalHeader(phone, 'user-alternate-theme')
+      assert.equal(await phone.getByRole('navigation', { name: 'Workspace navigation', exact: true }).count(), 0)
       const ownLine = phone.getByLabel('Softphone extension')
       await ownLine.locator('option:checked').filter({hasText:'Training desk · 109'}).waitFor({state:'attached'})
       assert.equal(await ownLine.locator('option').count(), 1)
@@ -459,6 +508,12 @@ try {
     console.log('Verified role creation, rename, deletion, assignment protection, Admin view-only actions, extension assignment and Softphone navigation.')
   }
   if (agentPortal) {
+    const csrf = (await context.cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')
+    const disposition = await context.request.post(origin + '/api/v1/organizations/' + organizationId + '/configuration/disposition-codes', {
+      headers: { Accept: 'application/json', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) },
+      data: { name: 'Training contact', fields: { code: 'TRAIN_CONTACT', position: 1, category: 'Contact' } },
+    })
+    assert.equal(disposition.status(), 201)
     // Legacy custom names can match the Agent role on installations that predate it.
     const legacyRole = 'custom:777000'
     const rolesEndpoint = '**/api/v1/identity/roles?*'
@@ -554,6 +609,8 @@ try {
       await agent.waitForURL(origin + '/agent')
       await agent.getByRole('heading', { name: 'Agent', exact: true }).waitFor()
       await agent.getByText('Inbound desk', { exact: true }).waitFor()
+      await verifyPortalHeader(agent, 'agent')
+      assert.equal(await agent.getByRole('navigation', { name: 'Workspace navigation', exact: true }).count(), 0)
       await agent.getByLabel('Softphone extension').locator('option:checked').filter({hasText:'Training headset · 116'}).waitFor({state:'attached'})
       await agent.getByText('Manual dial is disabled for your group.').waitFor()
       assert.equal(await agent.getByRole('link', { name: 'Administration' }).count(), 0)
@@ -583,7 +640,7 @@ try {
       await agent.getByLabel('Number to call').fill('2025550116')
       await agent.getByRole('button', { name: 'Call', exact: true }).click()
       await agent.getByRole('button', { name: 'Hang up', exact: true }).click()
-      await agent.getByLabel('Disposition').selectOption('information_provided')
+      await agent.getByLabel('Disposition').selectOption({ label: 'Training contact' })
       await agent.getByRole('button', { name: 'Save call', exact: true }).click()
       await agent.getByRole('row').filter({ hasText: '2025550116' }).waitFor()
       assert.equal(livePhoneRequests, 0)

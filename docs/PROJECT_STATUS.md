@@ -1,5 +1,11 @@
 # Custom Dialer implementation and verification
 
+## Portal header and Softphone navigation · 9 December 2026
+
+The tools and Agent headers now keep the Dialvora wordmark and screen title aligned. Administration accounts opening the tools link for Softphone enter the admin workspace with its sidebar and existing page permissions. Agent and Softphone-only accounts retain their own portal navigation.
+
+Local Chrome reproduced the original overlap at 1440px. The portal browser checks cover 320, 390, 768 and 1440px, both Softphone themes, desktop admin navigation and the mobile menu. The frontend passed 33 unit tests and the TypeScript and Vite build. To repeat the browser checks against the isolated PostgreSQL fixtures, run `node frontend/tests/identity-browser.mjs --platform-access --agent-portal` after building the frontend.
+
 ## Dialvora redesign | 9 December 2026
 
 The signed-in dashboard uses the active workspace and its private monitoring channel. Six KPI panels, masked call rows, recent hang-ups, call activity and agent presence share one report. A committed observation triggers a refresh. While the socket is offline, the dashboard checks for changes every 30 seconds. Stale and unobserved agents are excluded from the online count. Unreported call metadata remains unknown. The administrative shell and sign-in page share Geist typography and the light and dark themes.

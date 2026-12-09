@@ -341,6 +341,8 @@ function ProductLayout(props: Parameters<typeof AdminLayout>[0]) {
     const memberHome = session.permissions.includes('agents.read') ? '/agent' : '/tools'
     const home = management ? '/admin/dashboard' : session.restricted_access ? '/supervisor' : memberHome
     if (isCustomRole(session.role) && path !== '/tools/softphone') return <Navigate replace to="/tools/softphone" />
+    if (management && !isCustomRole(session.role) && path === '/tools/softphone')
+      return <Navigate replace to={'/admin/softphone' + search} />
     if (path === '/') return <Navigate replace to={home} />
     if (path === '/agent')
       return session.permissions.includes('agents.read') ? (
