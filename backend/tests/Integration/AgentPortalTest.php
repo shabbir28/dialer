@@ -28,7 +28,7 @@ final class AgentPortalTest extends WorkspaceTestCase
             $callbackIds[] = $this->postJson($codes, ['name' => 'Follow up '.$i, 'fields' => $fields + ['code' => 'CB'.$i, 'position' => 1]])
                 ->assertCreated()->json('data.id');
         }
-        $values = ['name' => 'Synthetic Agent', 'email' => Str::uuid().'@example.test', 'password' => Str::random(32), 'role' => 'agent'];
+        $values = ['name' => 'Synthetic Agent', 'email' => Str::uuid().'@goconnectivo.com', 'password' => Str::random(32), 'role' => 'agent'];
         $this->postJson($users, $values)->assertUnprocessable();
         $this->postJson($users, $values + ['organization_id' => $workspace->id, 'team_id' => $foreignTeam])->assertUnprocessable();
         $this->assertDatabaseMissing('users', ['email' => $values['email']]);
