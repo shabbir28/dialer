@@ -33,22 +33,24 @@ export function OrganizationSettings({ id, canEdit }: { id: number; canEdit: boo
   return (
     <div className="space-y-4">
       <section className="panel p-6">
-        <h2>Organization settings</h2>
-        <dl className="grid gap-4 sm:grid-cols-3">
+        <div className="flex items-start justify-between gap-4">
+          <h2>Organization settings</h2>
+          {canEdit && <Button onClick={() => setEditing(true)}>Edit settings</Button>}
+        </div>
+        <dl className="mt-4 grid gap-4 sm:grid-cols-3">
           <div>
-            <dt>Time zone</dt>
-            <dd>{settings.timezone}</dd>
+            <dt className="text-xs text-[var(--muted)]">Time zone</dt>
+            <dd className="mt-1 font-medium">{settings.timezone}</dd>
           </div>
           <div>
-            <dt>Week starts</dt>
-            <dd>{settings.week_start}</dd>
+            <dt className="text-xs text-[var(--muted)]">Week starts</dt>
+            <dd className="mt-1 font-medium capitalize">{settings.week_start}</dd>
           </div>
           <div>
-            <dt>Version</dt>
-            <dd>{settings.version}</dd>
+            <dt className="text-xs text-[var(--muted)]">Revision</dt>
+            <dd className="mt-1 font-medium">{settings.version === 0 ? 'Default (not yet edited)' : 'v' + settings.version}</dd>
           </div>
         </dl>
-        {canEdit && <Button onClick={() => setEditing(true)}>Edit settings</Button>}
       </section>
       {history.isError ? (
         <ErrorState message={history.error.message} retry={() => void history.refetch()} />

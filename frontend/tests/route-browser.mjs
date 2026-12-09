@@ -115,13 +115,12 @@ export async function observeContracts() {
 }
 
 export async function verifyDashboard(page) {
-  await page.getByRole('heading', { name: 'Service health', exact: true }).waitFor()
-  await page.getByRole('heading', { name: 'Compliance alerts', exact: true }).waitFor()
-  const tabs = page.getByRole('group', { name: 'Audit history' })
-  await tabs.getByRole('button', { name: 'Configuration changes' }).click()
-  await page.getByRole('heading', { name: 'Recent configuration changes', exact: true }).waitFor()
-  await tabs.getByRole('button', { name: 'Recent activity' }).click()
-  await page.getByRole('heading', { name: 'Recent activity', exact: true }).waitFor()
+  for (const name of ['Live calls', 'Live activity', 'Agent status']) {
+    await page.getByRole('heading', { name, exact: true }).waitFor()
+  }
+  await page.getByLabel('Key metrics').waitFor()
+  await page.getByText('Active calls', { exact: true }).waitFor()
+  await page.getByText('API healthy').or(page.getByText('API unavailable')).waitFor()
 }
 
 export async function inspectRoutes({ page, origin, observer }) {
@@ -131,19 +130,7 @@ export async function inspectRoutes({ page, origin, observer }) {
   await page.getByRole('heading', { name: 'Dashboard',exact:true }).waitFor()
   await page.waitForLoadState('networkidle')
   const nav = page.getByRole('navigation', {name:'Workspace navigation',exact:true})
-  for (const button of await nav.getByRole('button').all()) {
-    if (await button.getAttribute('aria-expanded') === 'false') await button.click()
-  }
-  await page.setViewportSize({width:1280,height:640})
-  const lastLink = nav.getByRole('link').last()
-  await lastLink.scrollIntoViewIfNeeded()
-  const railScroll = await lastLink.evaluate(link => ({
-    visible:link.getBoundingClientRect().bottom <= innerHeight + 1,
-    documentMoved:window.scrollY > 0,
-    navigationOffset:link.closest('nav').scrollTop,
-  }))
-  assert.deepEqual(railScroll,{visible:true,documentMoved:true,navigationOffset:0},'Expanded sidebar must scroll with the document')
-  await page.evaluate(()=>window.scrollTo(0,0))
+  await page.setViewportSize({ width:1280, height:640 })
   for (const [group, links] of Object.entries({
     'Lists & DNC':['Lead Lists','Do Not Call','Blacklist'],
     Outbound:['Caller ID Sources','Transfer Destinations','Remote Agents','SIP Trunks','Extensions'],
@@ -152,12 +139,16 @@ export async function inspectRoutes({ page, origin, observer }) {
     Settings:['Dial Patterns','Audio Library','Soundboards','Time Conditions','Scripts','Dispositions','Pause Codes','Custom Fields','Lead Filters','Softphone','Global Settings'],
   })) {
     const section = nav.locator('section').filter({has:page.getByRole('button',{name:group,exact:true})})
+    // The sidebar is an accordion: open this group (which closes the others) before checking it.
+    const toggle = section.getByRole('button',{name:group,exact:true})
+    if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click()
+    assert.equal(await nav.locator('button[aria-expanded="true"]').count(),1,'Only the selected navigation group expands')
     for(const link of links) assert.equal(await section.getByRole('link',{name:link,exact:true}).count(),1,group+' / '+link)
   }
-  const paths = await nav.getByRole('link')
+  const paths = await nav.locator('a[href]')
     .evaluateAll((items) => [...new Set(items.map((item) => new URL(item.href).pathname))])
   assert.equal(paths.length,33,'Expected the reference administration destinations')
-  const symbols = await nav.getByRole('link').evaluateAll(links =>
+  const symbols = await nav.locator('a[href]').evaluateAll(links =>
     links.map(link => link.querySelector('svg[aria-hidden="true"]')?.innerHTML))
   assert.ok(symbols.every(Boolean), 'Each sidebar destination needs a decorative icon')
   assert.equal(new Set(symbols).size, paths.length, 'Each destination has a distinct symbol')
@@ -174,6 +165,16 @@ export async function inspectRoutes({ page, origin, observer }) {
     await mkdir(evidence, { recursive: true })
     await page.screenshot({ path: fileURLToPath(new URL('mobile-navigation-390.png', evidence)) })
   }
+  const mobileDialog = page.getByRole('dialog')
+  await mobileDialog.getByRole('button',{name:'Switch to light theme'}).click()
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({width:1440,height:960})
+  assert.equal(await page.getByRole('button',{name:'Switch to light theme'}).getAttribute('aria-pressed'),'true')
+  await page.getByRole('button',{name:'Switch to dark theme'}).click()
+  await page.setViewportSize({width:390,height:844})
+  await page.getByRole('button',{name:'Open navigation'}).click()
+  const outbound = mobile.getByRole('button',{name:'Outbound',exact:true})
+  if (await outbound.getAttribute('aria-expanded') === 'false') await outbound.click()
   await mobile.getByRole('link',{name:'SIP Trunks',exact:true}).click()
   await page.getByRole('heading',{name:'SIP Trunks',exact:true}).first().waitFor()
   assert.equal(await page.getByRole('dialog').count(),0)
@@ -243,7 +244,11 @@ export async function inspectRoutes({ page, origin, observer }) {
     for (const tabs of await page.locator('main .tabs').all()) {
       const initial = await tabs.locator('[aria-pressed=true]').textContent()
       for (const tab of await tabs.getByRole('button').all()) {
-        await tab.click()
+        try {
+          await tab.click()
+        } catch (cause) {
+          throw new Error('Tab interaction failed on '+path+' at '+page.viewportSize().width+'px: '+await tab.textContent(), {cause})
+        }
         await page.waitForLoadState('networkidle')
         await observer.drain()
         assert.equal(await page.locator('main [role=alert]').count(),0,'Tab error on '+path)

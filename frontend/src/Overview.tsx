@@ -1,23 +1,16 @@
 import { useId, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { apiRequest } from './workspace-api'
-import { loadLocalProbes, type ProbeResult } from './local-api'
 import { Link } from 'react-router-dom'
 import {
   Activity,
   ArrowRight,
-  ArrowUpRight,
-  RadioTower,
   CalendarDays,
   Check,
   Clock3,
-  RefreshCw,
   FlaskConical,
   Layers3,
   ShieldCheck,
   Signal,
   SlidersHorizontal,
-  Users,
 } from 'lucide-react'
 import {
   fixtureAgents,
@@ -27,12 +20,12 @@ import {
   type FixtureDate,
 } from './operations-fixture'
 import { useWorkspace } from './workspace-context'
+import { LiveDashboard } from './DashboardLive'
 import { CallTraffic } from './CallTraffic'
 import { AgentDistribution } from './AgentDistribution'
-import type { Snapshot } from './modules/monitoring/Monitor'
 import { DataTable } from './DataTable'
 import { Pagination, usePaged } from './Pagination'
-import { EmptyState, ErrorState, PageHeader, Select, Skeleton, Status, Tabs } from './ui'
+import { PageHeader, Select, Status, Tabs } from './ui'
 
 function dateLabel(date: string) {
   return new Intl.DateTimeFormat('en', {
@@ -41,429 +34,6 @@ function dateLabel(date: string) {
     month: 'long',
     year: 'numeric',
   }).format(new Date(date + 'T00:00:00Z'))
-}
-interface OrganizationOverview {
-  organization: { id: number; name: string }
-  retention_reviews_due: number | null
-  observed_at: string
-  metrics: {
-    extensions: number | null
-    sip_trunks: number | null
-    numbers: number | null
-    dial_patterns: number | null
-    calls_today: number | null
-    calls_this_month: number | null
-    average_talk_seconds: number | null
-    agents: number | null
-    campaigns: number | null
-    published_campaigns: number | null
-    inbound_observations: number | null
-    outbound_simulations: number | null
-    calls: number | null
-    suppressions: number | null
-  }
-  agent_states: { state: string; count: number }[] | null
-  call_history: { day: string; count: number }[] | null
-  timezone: string
-  recent_calls:
-    | {
-        id: number
-        started_at: string
-        direction: string
-        state: string
-        leg_count: number
-        talk_seconds: number | null
-      }[]
-    | null
-  recent_activity: { id: number; action: string; created_at: string }[] | null
-  recent_changes: { id: number; action: string; created_at: string }[] | null
-}
-function ServiceStatus() {
-  const { orgId, session } = useWorkspace()
-  const canMonitor = !!orgId && !!session?.permissions.includes('monitoring.read')
-  const sample = useQuery({
-    queryKey: ['monitoring', session?.id, orgId],
-    enabled: canMonitor,
-    queryFn: ({ signal }) =>
-      apiRequest<Snapshot>('/api/v1/organizations/' + orgId + '/monitoring/snapshot', { signal }),
-    refetchInterval: 30000,
-  })
-  const probes = useQuery({
-    queryKey: ['foundation', 'dashboard-probes'],
-    queryFn: ({ signal }) => loadLocalProbes(signal),
-    refetchInterval: 60000,
-  })
-  function label(probe?: ProbeResult) {
-    if (!probe) return probes.isPending ? 'Checking…' : 'Unavailable'
-    if ('problem' in probe) return 'Unavailable'
-    return probe.status === 200 ? 'Healthy' : 'Degraded'
-  }
-  return (
-    <section className="panel">
-      <div className="panel-heading">
-        <h2>Service health</h2>
-        <Link to="/admin/foundation">
-          Inspect probes
-          <ArrowUpRight aria-hidden="true" />
-        </Link>
-      </div>
-      <div className="access-strip">
-        <div>
-          <span>Laravel API</span>
-          <Status tone={label(probes.data?.health) === 'Healthy' ? 'good' : 'warn'}>
-            {label(probes.data?.health)}
-          </Status>
-        </div>
-        <div>
-          <span>Dependency readiness</span>
-          <Status tone={label(probes.data?.readiness) === 'Healthy' ? 'good' : 'warn'}>
-            {label(probes.data?.readiness)}
-          </Status>
-        </div>
-        {canMonitor && <div className="telemetry-label">Synthetic telephony</div>}
-        {canMonitor &&
-          (sample.data?.data.provider.infrastructure.length ? (
-            sample.data.data.provider.infrastructure.map((item) => (
-              <div key={item.name}>
-                <span>{item.name}</span>
-                <span className="sample-state" title={item.observed_at}>
-                  {item.state} · {item.freshness}
-                </span>
-              </div>
-            ))
-          ) : (
-            <div>
-              <span>Provider sample</span>
-              <span>{sample.isLoading ? 'Checking…' : 'Unavailable'}</span>
-            </div>
-          ))}
-      </div>
-    </section>
-  )
-}
-
-function LiveOverview() {
-  const { orgId, directoryState, refreshOrganizations, session } = useWorkspace()
-  const [history, setHistory] = useState<'activity' | 'configuration'>('activity')
-  const query = useQuery({
-    queryKey: ['org', orgId, 'overview'],
-    refetchInterval: 60000,
-    enabled: orgId !== null,
-    queryFn: ({ signal }) =>
-      apiRequest<OrganizationOverview>('/api/v1/organizations/' + orgId + '/overview', { signal }),
-  })
-  const entry = query.data?.data
-  const days = entry?.call_history ?? []
-  return (
-    <div className="command-center">
-      <PageHeader
-        title="Dashboard"
-        description={
-          entry
-            ? 'Operations overview · ' + entry.timezone
-            : 'Operations overview'
-        }
-      >
-        {session?.permissions.includes('reports.read') && (
-          <Link className="btn btn-secondary" to="/admin/reports">
-            Reports
-            <ArrowUpRight aria-hidden="true" />
-          </Link>
-        )}
-        {session?.permissions.includes('monitoring.read') && (
-          <Link className="btn btn-primary" to="/admin/monitoring">
-            <RadioTower aria-hidden="true" />
-            Live monitoring
-          </Link>
-        )}
-        {orgId && (
-          <button
-            className="btn btn-secondary"
-            disabled={query.isFetching}
-            onClick={() => void query.refetch()}
-          >
-            <RefreshCw size={14} className={query.isFetching ? 'refresh-spin' : ''} />
-            {query.isFetching ? 'Refreshing…' : 'Refresh'}
-          </button>
-        )}
-        {entry && (
-          <span className="last-seen">
-            Updated{' '}
-            <time dateTime={entry.observed_at}>
-              {new Date(entry.observed_at).toLocaleTimeString(undefined, {
-                hour: '2-digit',
-                minute: '2-digit',
-                timeZone: entry.timezone,
-              })}
-            </time>
-          </span>
-        )}
-      </PageHeader>
-      {directoryState === 'error' ? (
-        <ErrorState
-          message="Organization memberships could not be loaded."
-          retry={() => void refreshOrganizations()}
-        />
-      ) : !orgId && directoryState === 'loading' ? (
-        <Skeleton label="Loading memberships" />
-      ) : !orgId ? (
-        <section className="panel">
-          <EmptyState title="Select an organization">
-            Your workspace overview uses the active organization membership.
-          </EmptyState>
-        </section>
-      ) : query.isLoading ? (
-        <Skeleton />
-      ) : query.isError || !entry ? (
-        <ErrorState
-          message="The local organization overview is unavailable."
-          retry={() => void query.refetch()}
-        />
-      ) : (
-        <div className="desk-content">
-          <section className="inventory-line" aria-label="Configured telephony inventory">
-            <h2 className="inventory-title">Telephony inventory</h2>
-            <dl>
-              {[
-                ['Extensions', entry.metrics.extensions],
-                ['SIP trunks', entry.metrics.sip_trunks],
-                ['Numbers', entry.metrics.numbers],
-                ['Dial patterns', entry.metrics.dial_patterns],
-              ].map(([label, value]) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{value ?? '—'}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-          <dl className="desk-metrics" aria-label="Call metrics">
-            {[
-              {
-                label: 'Calls today',
-                value: entry.metrics.calls_today,
-                hint: 'Organization day · ' + entry.timezone,
-              },
-              { label: 'Live channels', value: null, hint: 'Native telemetry unavailable' },
-              {
-                label: 'Avg talk time',
-                value:
-                  entry.metrics.average_talk_seconds === null
-                    ? null
-                    : entry.metrics.average_talk_seconds + 's',
-                hint: 'Answered single-leg calls today',
-              },
-              {
-                label: 'Calls this month',
-                value: entry.metrics.calls_this_month,
-                hint: 'Month to date · ' + entry.timezone,
-              },
-            ].map(({ label, value, hint }) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value ?? '—'}</dd>
-                <small>{hint}</small>
-              </div>
-            ))}
-          </dl>
-              {entry.recent_calls && (
-                <div className="recent-call-list">
-                  <DataTable
-                    title="Recent calls"
-                    date={(r) => r.started_at}
-                    empty="No calls observed for this organization"
-                    pageSize={10}
-                    initialSort={{ id: 'when', direction: 'desc' }}
-                    rows={entry.recent_calls}
-                    rowId={(r) => r.id}
-                    columns={[
-                      {
-                        id: 'when',
-                        label: 'When (' + entry.timezone + ')',
-                        value: (r) => r.started_at,
-                        render: (r) =>
-                          new Date(r.started_at).toLocaleString(undefined, { timeZone: entry.timezone }),
-                      },
-                      { id: 'call', label: 'Call', value: (r) => r.id },
-                      {
-                        id: 'direction',
-                        label: 'Direction',
-                        value: (r) => r.direction,
-                        render: (r) => <span className="call-direction">{r.direction}</span>,
-                      },
-                      {
-                        id: 'state',
-                        label: 'State',
-                        value: (r) => r.state,
-                        render: (r) => (
-                          <span className="call-state" data-state={r.state}>
-                            {r.state}
-                          </span>
-                        ),
-                      },
-                      { id: 'legs', label: 'Legs', value: (r) => r.leg_count },
-                      {
-                        id: 'talk',
-                        label: 'Talk time',
-                        value: (r) => (r.talk_seconds === null ? '—' : r.talk_seconds + 's'),
-                      },
-                    ]}
-                  />
-                </div>
-              )}
-          <div className="overview-lead">
-            <div className="trend-cell">
-              {days.length ? (
-                <CallTraffic days={days} />
-              ) : (
-                <section className="panel">
-                  <div className="board-heading">
-                    <h2>Call traffic</h2>
-                  </div>
-                  <EmptyState
-                    title={
-                      entry.call_history === null
-                        ? 'Call history unavailable'
-                        : 'No call observations recorded'
-                    }
-                  />
-                </section>
-              )}
-            </div>
-            <ServiceStatus />
-          </div>
-          <div className="overview-detail">
-              <section className="panel staffing-panel">
-                <div className="panel-heading">
-                  <h2>Agent states</h2>
-                  {session?.permissions.includes('agents.read') && (
-                    <Link to="/admin/agents">
-                      Manage agents
-                      <ArrowUpRight aria-hidden="true" />
-                    </Link>
-                  )}
-                </div>
-                <AgentDistribution states={entry.agent_states} registered={entry.metrics.agents} />
-              </section>
-              {entry.recent_changes === null ? (
-                <section className="panel activity-ledger">
-                  <EmptyState title="Activity history unavailable" />
-                </section>
-              ) : (
-                <section className="activity-ledger panel">
-                  <Tabs
-                    label="Audit history"
-                    value={history}
-                    onChange={setHistory}
-                    tabs={[
-                      { id: 'activity', label: 'Recent activity' },
-                      { id: 'configuration', label: 'Configuration changes' },
-                    ]}
-                  />
-                  <DataTable
-                    key={history}
-                    title={history === 'activity' ? 'Recent activity' : 'Recent configuration changes'}
-                    date={(r) => r.created_at}
-                    empty={
-                      history === 'activity'
-                        ? 'No activity recorded yet'
-                        : 'No configuration changes recorded yet'
-                    }
-                    rows={(history === 'activity' ? entry.recent_activity : entry.recent_changes) ?? []}
-                    rowId={(r) => r.id}
-                    columns={[
-                      {
-                        id: 'action',
-                        label: 'Action',
-                        value: (r) => r.action,
-                        render: (r) => (
-                          <span className="audit-event" title={r.action}>
-                            {r.action.replaceAll('.', ' / ').replaceAll('_', ' ')}
-                          </span>
-                        ),
-                      },
-                      {
-                        id: 'time',
-                        label: 'Recorded at',
-                        value: (r) => r.created_at,
-                        render: (r) => new Date(r.created_at).toLocaleString(),
-                      },
-                    ]}
-                  />
-                </section>
-              )}
-          </div>
-          <div className="overview-support">
-              {session?.permissions.includes('campaigns.read') && (
-                <section className="panel">
-                  <div className="panel-heading">
-                    <h2>Campaign overview</h2>
-                    <Link to="/admin/campaigns">
-                      Campaigns
-                      <ArrowUpRight aria-hidden="true" />
-                    </Link>
-                  </div>
-                    <div className="access-strip">
-                      <div>
-                        <span>With a published version</span>
-                        <strong>
-                          {entry.metrics.published_campaigns ?? '—'}
-                        </strong>
-                      </div>
-                      <div>
-                        <span>Awaiting first publication</span>
-                        <strong>
-                          {entry.metrics.campaigns != null && entry.metrics.published_campaigns != null
-                            ? entry.metrics.campaigns - entry.metrics.published_campaigns : '—'}
-                        </strong>
-                      </div>
-                    </div>
-                </section>
-              )}
-              <section className="panel">
-                <div className="panel-heading">
-                  <h2>Inbound and outbound</h2>
-                  {session?.permissions.includes('calls.read') && (
-                    <Link to="/admin/call-history">
-                      History
-                      <ArrowUpRight aria-hidden="true" />
-                    </Link>
-                  )}
-                </div>
-                <div className="access-strip">
-                  <div>
-                    <span>Inbound observations</span>
-                    <strong>{entry.metrics.inbound_observations ?? '—'}</strong>
-                  </div>
-                  <div>
-                    <span>Outbound simulations</span>
-                    <strong>{entry.metrics.outbound_simulations ?? '—'}</strong>
-                  </div>
-                </div>
-                <p className="scope-note">Organization totals. Outbound simulations count rehearsal runs.</p>
-              </section>
-              {entry.retention_reviews_due !== null && (
-                <section className="panel">
-                  <div className="panel-heading">
-                    <h2>Compliance alerts</h2>
-                    <Link to="/admin/compliance">
-                      Review
-                      <ArrowUpRight aria-hidden="true" />
-                    </Link>
-                  </div>
-                  <div className="access-strip">
-                    <div>
-                      <span>Consent records due for retention review</span>
-                      <strong>{entry.retention_reviews_due}</strong>
-                    </div>
-                  </div>
-                </section>
-              )}
-          </div>
-        </div>
-      )}
-    </div>
-  )
 }
 export default function Overview() {
   const { session } = useWorkspace()
@@ -475,7 +45,7 @@ export default function Overview() {
   const areaId = useId()
   const metrics = series === 'volume' ? (['answered','unanswered'] as const) : (['answered'] as const)
   const max = Math.max(1, ...data.hours.flatMap(hour => metrics.map(metric => hour[metric])))
-  if (session) return <LiveOverview />
+  if (session) return <LiveDashboard />
   return (
     <div className="overview lab-desk">
       <PageHeader
@@ -495,21 +65,21 @@ export default function Overview() {
       <div className="fixture-metrics">
         {[
           {
-            name: 'Call observations',
+            name: 'Total calls',
             value: data.rows.length,
-            caption: 'Recorded in the fixture',
+            caption: 'In the selected day',
           },
           {
             name: 'Answer rate',
             value: data.rate + '%',
-            caption: `${data.answered} answered observations`,
+            caption: `${data.answered} answered calls`,
           },
           {
-            name: 'Observed agents',
+            name: 'Active agents',
             value: data.agents,
-            caption: 'Distinct agents in the ledger',
+            caption: 'Agents with calls this day',
           },
-          { name: 'Campaigns', value: data.campaigns, caption: 'With recorded observations' },
+          { name: 'Campaigns', value: data.campaigns, caption: 'With calls this day' },
         ].map(({ name, value, caption }) => (
           <article className="fixture-metric" key={name}>
             <div>
@@ -587,7 +157,7 @@ export default function Overview() {
           <footer>
             <span>
               <Clock3 />
-              Hourly observations · UTC
+              Calls per hour · UTC
             </span>
             <button onClick={() => setChartData(!chartData)} aria-expanded={chartData}>
               {chartData ? 'Hide data' : 'View data'}
@@ -633,7 +203,7 @@ export default function Overview() {
                   </div>
                   <div>
                     <strong>{name}</strong>
-                    <small>{count} call observations</small>
+                    <small>{count} calls</small>
                     <div className="mini-track">
                       <i style={{ width: `${(100 * count) / data.rows.length}%` }} />
                     </div>
@@ -644,7 +214,7 @@ export default function Overview() {
           </div>
           <footer className="card-caption">
             <FlaskConical />
-            Synthetic observations
+            Sample data
           </footer>
         </section>
       </div>
@@ -664,7 +234,7 @@ export default function Overview() {
               </span>
               <span>
                 <strong>{a}</strong>
-                <small>{data.rows.filter((r) => r.agent === a).length} observations</small>
+                <small>{data.rows.filter((r) => r.agent === a).length} calls</small>
               </span>
             </div>
           ))}

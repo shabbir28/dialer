@@ -20,7 +20,7 @@ export default function ApiReference() {
   const [history, setHistory] = useState<Record<string, History>>({})
   const filter = useRef<HTMLInputElement>(null)
   useEffect(() => {
-    window.document.title = 'API Reference · Custom Dialer'
+    window.document.title = 'API Reference · Dialvora'
     window.document.documentElement.dataset.theme = localStorage.getItem('dialer.theme') === 'light' ? 'light' : 'dark'
     const shortcut = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || (event.key !== 'k' && event.key !== '/')) return
@@ -93,7 +93,7 @@ export default function ApiReference() {
     <div className="docs">
       <header className="docs-top">
         <button type="button" className="docs-icon docs-menu" aria-label="Show documentation menu" aria-expanded={menu} onClick={() => setMenu(!menu)}><Menu size={18} aria-hidden="true" /></button>
-        <Link className="docs-brand" to="/"><span><BookOpen size={17} aria-hidden="true" /></span><b>Custom Dialer</b></Link>
+        <Link className="docs-brand" to="/"><span><BookOpen size={17} aria-hidden="true" /></span><b>Dialvora</b></Link>
         <small>{document ? 'v' + document.info.version : ''}</small>
         <nav aria-label="Documentation sections">
           <Link to="?doc=getting-started" aria-current={doc ? 'page' : undefined}><BookOpen size={15} aria-hidden="true" /> Guides</Link>

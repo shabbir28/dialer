@@ -243,7 +243,7 @@ try {
     await loader.waitFor({state:'detached'})
     await page.unroute('**/assets/index-*.js')
     await page.unroute('**/api/v1/auth/me')
-    for (const [path, ready] of [['dashboard','With a published version'], ['softphone','My recent calls']]) {
+    for (const [path, ready] of [['dashboard','Active calls'], ['softphone','My recent calls']]) {
       await page.goto(origin + '/admin/' + path)
       const content = page.getByText(ready, {exact:true}).first()
       await content.waitFor()
@@ -807,8 +807,30 @@ try {
     await page.getByText('Subscribed', { exact: true }).waitFor({ timeout: 25000 })
     await recovery
     intentionalSocketOutage = false
+    // The dashboard uses the same private stream instead of polling.
+    await page.goto(origin + '/admin/dashboard')
+    await page.locator('.live-status[data-state="live"]').waitFor({ timeout: 25000 })
+    await page.waitForLoadState('networkidle')
+    let reportRequests = 0
+    const countReports = (request) => { if (request.url().includes('/monitoring/report')) reportRequests++ }
+    page.on('request', countReports)
+    await wait(7000)
+    assert.equal(reportRequests, 0, 'The connected dashboard must not poll the live report')
+    const pushed = page.waitForResponse((r) => r.url().includes('/monitoring/report') && r.status() === 200, { timeout: 10000 })
+    const replay = await page.evaluate(async (org) => {
+      const xsrf = decodeURIComponent(document.cookie.split('; ').find((v) => v.startsWith('XSRF-TOKEN=')).slice(11))
+      const r = await fetch('/api/v1/organizations/' + org + '/calls/fixture-replays', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-XSRF-TOKEN': xsrf },
+        body: JSON.stringify({ scenario: 'partial' }), // a scenario not replayed yet, so new records are committed
+      })
+      return r.status
+    }, organizationId)
+    assert.equal(replay, 200)
+    await pushed
+    page.off('request', countReports)
     console.log(
-      'Passed actual private Echo/Reverb subscription, committed call invalidation, socket loss and reconnect snapshot.',
+      'Passed actual private Echo/Reverb subscription, committed call invalidation, socket loss and reconnect snapshot, and a push-driven dashboard with no polling.',
     )
   }
   if (dashboard) {
@@ -817,22 +839,21 @@ try {
     await verifyDashboard(page)
     const folder = fileURLToPath(new URL(designCapture ? '../../.local/phase02/'+process.env.DIALER_UI_CAPTURE+'/' : '../../.local/command-center/', import.meta.url))
     await mkdir(folder, { recursive: true })
-    await page.getByRole('heading', {name:'No agent state observations'}).waitFor()
+    await page.getByRole('heading', {name:'Agent status'}).waitFor()
     await page.evaluate(() => scrollTo(0, 0))
-    await page.getByText('Healthy', {exact:true}).first().waitFor()
+    await page.getByText('API healthy').waitFor()
     await page.screenshot({path: join(folder, 'empty.png')})
     seed('dashboard')
     await page.reload({waitUntil:'networkidle'})
-    const trace = page.getByRole('radiogroup', {name:'Call traffic display'})
-    const trend = trace.getByRole('radio', {name:'Trend'})
-    await trend.focus()
-    await page.keyboard.press('ArrowRight')
-    await trace.getByRole('radio', {name:'Table'}).and(page.locator(':focus')).waitFor()
-    await page.keyboard.press('Space')
-    await page.getByRole('table', {name:'Daily call observations in UTC'}).waitFor()
-    assert.equal(await page.locator('.traffic-values tbody tr').count(), 7)
-    await trend.click()
-    await page.locator('.trace-plot').waitFor()
+    await page.getByRole('heading', {name:'Live calls', exact:true}).waitFor()
+    assert.equal(await page.locator('.stat-grid .stat-card').count(), 6)
+    const callsTable = page.locator('.calls-table')
+    await callsTable.getByText('Customer', { exact:true }).waitFor()
+    assert.ok((await callsTable.innerText()).includes('••• 0187'))
+    assert.ok(!(await callsTable.innerText()).includes('+12025550187'))
+    assert.equal(await page.locator('.stat-card').filter({hasText:'Agents online'}).locator('.stat-value').innerText(), '3 / 5')
+    assert.equal(await page.locator('.agent-donut-label strong').innerText(), '3/5')
+    await page.getByRole('img', {name:'Live call activity over time'}).waitFor()
     for (const [width,height] of designCapture ? designSizes : [[1440,900],[1280,800],[1024,768],[390,844]]) {
       await page.setViewportSize({width,height})
       await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0) })
@@ -848,7 +869,7 @@ try {
     await page.screenshot({path:join(folder,'dashboard-light.png')})
     await page.getByRole('button', {name:'Switch to dark theme'}).click()
     console.log(
-      'Verified actual signed-in service health, compliance alerts, configuration changes and audit activity tabs.',
+      'Verified the signed-in live dashboard: six KPIs, live activity, agent status, live calls and service health.',
     )
   }
   if (routeTools) {

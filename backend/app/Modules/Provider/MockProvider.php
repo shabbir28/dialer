@@ -92,6 +92,9 @@ final class MockProvider implements ProviderRead
             "observed_at" => "2026-12-01T" . $time . "Z",
             "direction" => $call === "case-02" ? "inbound" : "outbound",
             "queue_code" => $call === "case-02" ? "service-desk" : null,
+            // Fictional 555-01xx numbers; the party is reported on each call's final hang-up only.
+            "customer_number" => $call === "case-02" ? "+15550100142" : "+15550100117",
+            "hangup_party" => match ($event) { "c01-04" => "agent", "c02-02" => "customer", default => null },
         ];
         $first = $fixture("c01-01", "case-01", "intake", "started", "09:24:00");
         $last = $fixture("c02-02", "case-02", "queue", "ended", "09:29:00");

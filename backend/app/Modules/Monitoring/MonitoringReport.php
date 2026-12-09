@@ -14,6 +14,9 @@ use Illuminate\Support\Facades\DB;
 final class MonitoringReport
 {
     private const LIMIT = 500;
+    /** Calls that ended within this window are listed as recent, with the party that hung up. */
+    private const RECENT_MINUTES = 15;
+    private const RECENT_LIMIT = 10;
 
     public function __construct(
         private readonly MockReportObservations $fixtures,
@@ -32,7 +35,7 @@ final class MonitoringReport
         $calls = DB::table('call_records as c')->where('c.organization_id', $organization)
             ->whereBetween('c.started_at', [$since, $now])
             ->orderByDesc('c.started_at')->orderByDesc('c.id')->limit(self::LIMIT + 1)
-            ->select('c.id', 'c.direction', 'c.state', 'c.queue_code', 'c.started_at', 'c.last_event_at')
+            ->select('c.id', 'c.direction', 'c.state', 'c.queue_code', 'c.started_at', 'c.ended_at', 'c.last_event_at', 'c.customer_number', 'c.hangup_party')
             ->get();
         $agents = DB::table('agent_registrations')->where('organization_id', $organization)
             ->whereNull('deleted_at')->orderByRaw('observed_at DESC NULLS LAST')->orderBy('id')
@@ -61,10 +64,22 @@ final class MonitoringReport
             $active[] = [
                 'id' => (string) $call->id, 'direction' => $call->direction, 'state' => $state,
                 'queue' => $call->queue_code, 'agent' => null, 'campaign' => null, 'trunk' => null,
+                'customer_number' => self::mask($call->customer_number), 'hung_up_by' => null,
                 'seconds' => (int) Carbon::parse($call->started_at)->diffInSeconds($now),
                 'observed_at' => Carbon::parse($call->last_event_at)->utc()->toISOString(),
             ];
         }
+        $recentSince = $now->copy()->subMinutes(self::RECENT_MINUTES);
+        $recent = $calls->filter(fn ($call): bool => $call->state === 'completed' && $call->ended_at
+                && Carbon::parse($call->ended_at)->between($recentSince, $now))
+            ->sortByDesc(fn ($call) => Carbon::parse($call->ended_at)->getTimestamp())->take(self::RECENT_LIMIT)
+            ->map(fn ($call): array => [
+                'id' => (string) $call->id, 'direction' => $call->direction, 'queue' => $call->queue_code,
+                'agent' => null, 'campaign' => null, 'customer_number' => self::mask($call->customer_number),
+                'hung_up_by' => $call->hangup_party,
+                'seconds' => (int) Carbon::parse($call->started_at)->diffInSeconds(Carbon::parse($call->ended_at)),
+                'ended_at' => Carbon::parse($call->ended_at)->utc()->toISOString(),
+            ])->values()->all();
         $roster = $agents->take(self::LIMIT)->map(fn ($agent): array => [
             'id' => (string) $agent->id, 'name' => $agent->name, 'campaign' => null,
             'state' => !$agent->observed_at ? 'Unobserved' :
@@ -91,7 +106,8 @@ final class MonitoringReport
         }
 
         return ['source' => 'workspace', 'as_of' => $now->toISOString(), 'limited' => $limited,
-            'attempts' => $calls->count(), 'answered' => $answered, 'abandoned' => null, 'calls' => $active, 'agents' => $roster,
+            'attempts' => $calls->count(), 'answered' => $answered, 'abandoned' => null, 'calls' => $active,
+            'recent_calls' => $recent, 'agents' => $roster,
             'campaigns' => $canReadCampaigns ? $this->campaigns($organization) : [], 'carriers' => [], 'samples' => $series];
     }
 
@@ -125,8 +141,15 @@ final class MonitoringReport
             'id' => $call['id'], 'direction' => $call['direction'],
             'state' => $call['state'] === 'Ringing' ? ($call['direction'] === 'inbound' && $call['queue'] ? 'Waiting' : 'Dialing') : $call['state'],
             'queue' => $call['queue'], 'agent' => $call['agent'], 'campaign' => $call['campaign'], 'trunk' => $call['trunk'],
+            'customer_number' => self::mask($call['customer_number'] ?? null), 'hung_up_by' => null,
             'seconds' => $call['state'] === 'Connected' ? $call['talk'] : $call['wait'], 'observed_at' => $stamp($call['at']),
         ]);
+        $recentRows = $calls->where('state', 'Ended')->sortByDesc('at')->take(self::RECENT_LIMIT)->map(fn (array $call): array => [
+            'id' => $call['id'], 'direction' => $call['direction'], 'queue' => $call['queue'], 'agent' => $call['agent'],
+            'campaign' => $call['campaign'], 'customer_number' => self::mask($call['customer_number'] ?? null),
+            'hung_up_by' => $call['hangup'] ?? null, 'seconds' => (int) $call['wait'] + (int) $call['talk'],
+            'ended_at' => $stamp($call['at']),
+        ])->values();
         $agents = $calls->filter(fn (array $row): bool => !!$row['agent'])->groupBy('agent')
             ->map(fn (Collection $rows, string $name): array => [
                 'id' => $name, 'name' => $name, 'state' => $active->where('agent', $name)->contains('state', 'Connected') ? 'On call' : 'Ready',
@@ -152,7 +175,17 @@ final class MonitoringReport
 
         return ['source' => $source, 'as_of' => $stamp($calls->max('at') ?? '00:00'), 'limited' => false,
             'attempts' => $calls->count(), 'answered' => $calls->sum('connected'), 'abandoned' => $calls->sum('abandoned'),
-            'calls' => $activeRows->all(), 'agents' => $agents, 'campaigns' => $campaigns, 'carriers' => $carriers, 'samples' => $samples];
+            'calls' => $activeRows->all(), 'recent_calls' => $recentRows->all(), 'agents' => $agents, 'campaigns' => $campaigns,
+            'carriers' => $carriers, 'samples' => $samples];
+    }
+
+    /** Live screens show only the start and the last four digits of a customer's number. */
+    public static function mask(?string $number): ?string
+    {
+        if ($number === null || strlen($number) < 8) {
+            return null;
+        }
+        return substr($number, 0, max(2, strlen($number) - 7)).' ••• '.substr($number, -4);
     }
 
     private function agentState(string $state): string

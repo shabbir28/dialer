@@ -18,7 +18,10 @@ final class MonitoringTest extends WorkspaceTestCase
         $this->asMember($actor);
         $path = '/api/v1/organizations/'.$org->id.'/monitoring/report';
         $this->getJson($path)->assertOk()->assertJsonPath('data.source', 'service-desk')
-            ->assertJsonPath('data.attempts', 4)->assertJsonCount(2, 'data.calls');
+            ->assertJsonPath('data.attempts', 4)->assertJsonCount(2, 'data.calls')
+            ->assertJsonPath('data.calls.0.customer_number', '+1555 ••• 0121')->assertJsonPath('data.calls.0.hung_up_by', null)
+            ->assertJsonCount(2, 'data.recent_calls')->assertJsonPath('data.recent_calls.0.hung_up_by', 'agent')
+            ->assertJsonPath('data.recent_calls.1.hung_up_by', 'customer');
         $this->getJson($path.'?source=workspace')->assertOk()->assertJsonPath('data.source', 'workspace')
             ->assertJsonCount(0, 'data.calls')->assertJsonCount(0, 'data.samples');
         $this->getJson($path.'?source=invalid')->assertUnprocessable();
@@ -35,6 +38,17 @@ final class MonitoringTest extends WorkspaceTestCase
                 'started_at' => $started, 'last_event_at' => $started, 'leg_count' => 1, 'has_gaps' => false]);
             DB::table('call_legs')->insert(['call_id' => $id, 'leg_ref' => 'fixture', 'state' => 'active', 'started_at' => $started]);
         }
+        foreach ([['Ended fixture', 5, 'customer'], ['Expired fixture', 40, 'agent']] as [$name, $endedAgo, $party]) {
+            DB::table('call_records')->insert(['organization_id' => $org->id, 'correlation_id' => $name, 'state' => 'completed',
+                'direction' => 'outbound', 'started_at' => now()->subMinutes($endedAgo + 2), 'ended_at' => now()->subMinutes($endedAgo),
+                'last_event_at' => now()->subMinutes($endedAgo), 'leg_count' => 1, 'has_gaps' => false,
+                'customer_number' => '+15550100177', 'hangup_party' => $party]);
+        }
+        $this->getJson($path)->assertOk()->assertJsonCount(1, 'data.recent_calls')
+            ->assertJsonPath('data.recent_calls.0.hung_up_by', 'customer')
+            ->assertJsonPath('data.recent_calls.0.customer_number', '+1555 ••• 0177')
+            ->assertJsonPath('data.recent_calls.0.seconds', 120)->assertDontSee('+15550100177');
+        DB::table('call_records')->whereIn('correlation_id', ['Ended fixture', 'Expired fixture'])->delete();
         $this->getJson($path)->assertOk()->assertJsonPath('data.source', 'workspace')->assertJsonPath('data.attempts', 2)
             ->assertJsonCount(1, 'data.calls')->assertJsonPath('data.calls.0.state', 'Waiting')
             ->assertJsonPath('data.calls.0.queue', 'support')->assertJsonPath('data.samples.11.channels', 1)

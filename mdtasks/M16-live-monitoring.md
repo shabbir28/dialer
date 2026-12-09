@@ -67,3 +67,5 @@ The Realtime Report opens directly from the report directory and shows scoped ca
 - [ ] PR and test evidence linked.
 
 Formal review and the linked PR remain open. Native verification uses synthetic records and loopback services. [Frontend verification](../docs/FRONTEND_ARCHITECTURE.md)
+
+**Local verification, 9 December 2026.** The Dialvora dashboard uses private Reverb events to refresh authorized workspace snapshots. Local Chrome verified updates after commit, reconnect recovery, masked live and ended calls, and exclusion of stale agents from the online count. [Verification results](../docs/PROJECT_STATUS.md)

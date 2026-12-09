@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
-import { Headset, RadioTower, ClipboardList, PhoneIncoming, LogOut } from 'lucide-react'
+import { BrandMark } from './BrandMark'
+import { AsciiBackdrop } from './AsciiBackdrop'
+import { RadioTower, ClipboardList, PhoneIncoming, LogOut } from 'lucide-react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { readDirectory } from './modules/organizations/directory'
@@ -14,22 +16,22 @@ const Reports = lazy(() =>
 )
 export function Brand() {
   return (
-    <div className="product-brand">
-      <span>
-        <Headset aria-hidden="true" />
-      </span>
-      Custom Dialer
+    <div className="product-brand brand-logo" aria-label="Dialvora">
+      <BrandMark />
     </div>
   )
 }
 export function AuthLayout({ children }: { children: ReactNode }) {
   useEffect(() => {
-    document.title = 'Sign in · Custom Dialer'
+    document.title = 'Sign in · Dialvora'
   }, [])
   return (
     <main className="signin-canvas">
+      <AsciiBackdrop />
+      <div className="signin-glow" aria-hidden="true" />
+      <div className="signin-theme"><ThemeButton /></div>
       <div className="signin-panel">
-        <header className="signin-bar"><Brand /><ThemeButton /></header>
+        <header className="signin-bar"><Brand /></header>
         <div className="signin-body">{children}</div>
       </div>
     </main>
@@ -48,7 +50,7 @@ export function ConsoleFrame({
     useWorkspace()
   const [failure, setFailure] = useState(false)
   useEffect(() => {
-    document.title = name + ' · Custom Dialer'
+    document.title = name + ' · Dialvora'
   }, [name])
   return (
     <div className="station">

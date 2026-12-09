@@ -120,7 +120,7 @@ export function LoginPage() {
     <>
       <div className="signin-heading">
         <h1>Sign in</h1>
-        <p>Access your contact center workspace.</p>
+        <p>Access your Dialvora contact center workspace.</p>
       </div>
       <form className="signin-form" noValidate onSubmit={handleSubmit((values) => login.mutate(values))}>
         <div className="field">
@@ -129,6 +129,7 @@ export function LoginPage() {
             {...register('email')}
             id="signin-email"
             type="email"
+            placeholder="you@company.com"
             autoComplete="username"
             aria-invalid={!!errors.email}
             aria-describedby={errors.email ? 'signin-email-error' : undefined}
@@ -143,6 +144,7 @@ export function LoginPage() {
               {...register('password')}
               id="signin-password"
               type={visible ? 'text' : 'password'}
+              placeholder="Enter your password"
               autoComplete="current-password"
               aria-invalid={!!errors.password}
               aria-describedby={errors.password ? 'signin-password-error' : undefined}

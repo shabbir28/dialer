@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { Headset, Plus } from 'lucide-react'
 import { DataTable } from '../../DataTable'
-import { Button, ErrorState, Field, Modal, PageHeader, Skeleton, Status } from '../../ui'
+import { Button, ErrorState, Field, Modal, PageHeader, Skeleton, Status, formatStamp } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
 import { apiRequest } from '../../workspace-api'
 import type { WorkspacePage } from '../../workspace-types'
@@ -16,6 +16,20 @@ interface Agent {
   state: string
   observed_at: string | null
 }
+const stateTones = {
+  available: 'good',
+  connected: 'good',
+  paused: 'warn',
+  wrap_up: 'warn',
+  unknown: 'warn',
+  offline: 'neutral',
+} as const
+const actionLabels = {
+  rename: 'Rename',
+  simulate: 'Simulate state',
+  replay: 'Replay events',
+  archive: 'Archive…',
+} as const
 type Action = 'register' | 'rename' | 'simulate' | 'archive' | 'replay'
 interface Target {
   action: Action
@@ -39,7 +53,7 @@ function AgentRegistry() {
     <>
       <PageHeader
         title="Manage Agents"
-        description="Scoped agent mappings and their latest synthetic observation"
+        description="Agents in this organization and the latest state each one reported."
       >
         {allowed && (
           <Button variant="primary" onClick={() => setTarget({ action: 'register' })}>
@@ -57,25 +71,48 @@ function AgentRegistry() {
           title="Registered agents"
           rows={rows.data ?? []}
           rowId={(r) => r.id}
-          empty="No registered agents"
+          empty="No agents yet"
+          emptyDescription="An agent links a name to a provider reference. Register one to see its state here once the provider reports it."
+          emptyAction={
+            allowed ? (
+              <Button variant="primary" onClick={() => setTarget({ action: 'register' })}>
+                <Plus size={16} />
+                Register agent
+              </Button>
+            ) : undefined
+          }
           columns={[
             { id: 'name', label: 'Agent', value: (r) => r.name },
-            { id: 'mapping', label: 'Provider reference', value: (r) => r.provider_id },
+            { id: 'mapping', label: 'Provider ID', value: (r) => r.provider_id },
             {
               id: 'state',
-              label: 'Observed state',
+              label: 'State',
               value: (r) => r.state,
-              render: (r) => <Status tone={r.state === 'unknown' ? 'warn' : 'neutral'}>{r.state}</Status>,
+              render: (r) => (
+                <Status tone={stateTones[r.state as keyof typeof stateTones] ?? 'neutral'}>
+                  {r.state.replaceAll('_', ' ')}
+                </Status>
+              ),
             },
-            { id: 'observed', label: 'Observed at', value: (r) => r.observed_at ?? 'No observation' },
+            {
+              id: 'observed',
+              label: 'Last update',
+              value: (r) => r.observed_at ?? '',
+              render: (r) => formatStamp(r.observed_at, 'Not reported yet'),
+            },
           ]}
+          actionLabel={(r) => r.name}
           actions={
             allowed
               ? (row) => (
                   <>
-                    {(['rename', 'replay', 'simulate', 'archive'] as const).map((action) => (
-                      <Button key={action} onClick={() => setTarget({ action, row })}>
-                        {action.charAt(0).toUpperCase() + action.slice(1)}
+                    {(['rename', 'simulate', 'replay', 'archive'] as const).map((action) => (
+                      <Button
+                        key={action}
+                        variant={action === 'archive' ? 'danger' : 'quiet'}
+                        onClick={() => setTarget({ action, row })}
+                      >
+                        {actionLabels[action]}
                       </Button>
                     ))}
                   </>

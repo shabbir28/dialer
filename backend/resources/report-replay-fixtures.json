@@ -20,7 +20,8 @@
         "pdd": 450,
         "state": "Connected",
         "at": "09:02",
-        "caller_id_source": "Support pool"
+        "caller_id_source": "Support pool",
+        "customer_number": "+15550100121"
       },
       {
         "id": "LAB-02",
@@ -41,7 +42,9 @@
         "pdd": 780,
         "state": "Ended",
         "at": "09:03",
-        "caller_id_source": "Support pool"
+        "caller_id_source": "Support pool",
+        "customer_number": "+15550100135",
+        "hangup": "customer"
       },
       {
         "id": "LAB-03",
@@ -62,7 +65,9 @@
         "pdd": 310,
         "state": "Ended",
         "at": "09:04",
-        "caller_id_source": "Outreach pool"
+        "caller_id_source": "Outreach pool",
+        "customer_number": "+15550100148",
+        "hangup": "agent"
       },
       {
         "id": "LAB-04",
@@ -83,7 +88,8 @@
         "pdd": 550,
         "state": "Ringing",
         "at": "09:05",
-        "caller_id_source": "Outreach pool"
+        "caller_id_source": "Outreach pool",
+        "customer_number": "+15550100156"
       }
     ],
     "samples": [
@@ -219,7 +225,9 @@
         "pdd": 780,
         "state": "Ended",
         "at": "21:00",
-        "caller_id_source": "Support pool"
+        "caller_id_source": "Support pool",
+        "customer_number": "+15550100163",
+        "hangup": "customer"
       }
     ],
     "samples": [

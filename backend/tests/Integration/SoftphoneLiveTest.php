@@ -53,6 +53,25 @@ final class SoftphoneLiveTest extends TestCase
         $this->app->make(LiveCallTracker::class)->handle($event + ['Linkedid' => 'L1']);
     }
 
+    public function test_dashboard_is_notified_only_after_the_call_observation_commits(): void
+    {
+        $organizations = [];
+        $this->app['events']->listen('calls.observations.changed', function (int $organization) use (&$organizations): void {
+            $organizations[] = $organization;
+        });
+        $observation = ['Event' => 'DialBegin', 'Channel' => 'PJSIP/1001-0000000a', 'DestChannel' => 'PJSIP/trunk-0000000b'];
+        DB::beginTransaction();
+        try {
+            $this->event($observation);
+            self::assertSame([], $organizations);
+        } finally {
+            DB::rollBack();
+        }
+        self::assertSame([], $organizations);
+        DB::transaction(fn () => $this->event($observation));
+        self::assertSame([$this->org->id], $organizations);
+    }
+
     public function test_the_timer_state_follows_the_call_server_and_starts_only_when_the_customer_answers(): void
     {
         $this->getJson($this->url('live'))->assertOk()->assertJsonPath('data.state', 'none');

@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
-import { AlertCircle, ChevronDown, CircleDashed, Moon, Sun, X } from 'lucide-react'
+import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { AlertCircle, ChevronDown, Inbox, Moon, Sun, X } from 'lucide-react'
+import { setAppScheme, useAppScheme } from './theme'
 import { Link, useBlocker } from 'react-router-dom'
 
 export function Button({
@@ -21,16 +22,19 @@ export function IconButton({
   )
 }
 export function ThemeButton() {
-  const [dark,setDark]=useState(()=>localStorage.getItem('dialer.theme')!=='light')
-  const toggle=()=>{
-    const next=dark?'light':'dark'
-    document.documentElement.dataset.theme=next
-    localStorage.setItem('dialer.theme',next)
-    setDark(!dark)
-  }
+  const dark = useAppScheme() === 'dark'
+  const toggle = () => setAppScheme(dark ? 'light' : 'dark')
   return <IconButton label={dark?'Switch to light theme':'Switch to dark theme'} onClick={toggle}>
     {dark?<Sun/>:<Moon/>}
   </IconButton>
+}
+/** Light/dark switch shown as a two-option segmented control (sidebar footer). */
+export function ThemeSegment() {
+  const dark = useAppScheme() === 'dark'
+  return <div className="theme-segment" role="group" aria-label="Colour theme">
+    <button type="button" aria-label="Switch to light theme" aria-pressed={!dark} onClick={()=>setAppScheme('light')}><Sun aria-hidden="true"/></button>
+    <button type="button" aria-label="Switch to dark theme" aria-pressed={dark} onClick={()=>setAppScheme('dark')}><Moon aria-hidden="true"/></button>
+  </div>
 }
 export function PageHeader({
   title,
@@ -52,6 +56,14 @@ export function PageHeader({
   )
 }
 const shortDate = new Intl.DateTimeFormat('en', {month:'short',day:'numeric',timeZone:'UTC'})
+const stamp = new Intl.DateTimeFormat('en', {dateStyle:'medium',timeStyle:'short',timeZone:'UTC'})
+
+/** Readable UTC timestamp for tables; falls back to the raw text when it is not a date. */
+export function formatStamp(iso: string | null | undefined, fallback = '—') {
+  if (!iso) return fallback
+  const date = new Date(iso)
+  return Number.isNaN(date.getTime()) ? iso : stamp.format(date) + ' UTC'
+}
 
 export function DailyVolume({days,caption}:{days:{day:string;count:number}[];caption:string}) {
   const peak = Math.max(1,...days.map(day=>day.count))
@@ -98,7 +110,7 @@ export function ErrorState({ message, retry }: { message: string; retry?: () => 
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="state-box">
-      <CircleDashed />
+      <Inbox aria-hidden="true" />
       <div>
         <h3>{title}</h3>
         {children && <p>{children}</p>}

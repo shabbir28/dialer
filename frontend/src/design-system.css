@@ -6,9 +6,16 @@
   font-display: swap;
   src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
 }
+@font-face {
+  font-family: 'Geist Variable';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('@fontsource-variable/geist/files/geist-latin-wght-normal.woff2') format('woff2');
+}
 
 @theme {
-  --font-sans: 'Inter Variable', Inter, 'Segoe UI', system-ui, sans-serif;
+  --font-sans: 'Geist Variable', 'Inter Variable', Inter, 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'Cascadia Code', Consolas, monospace;
   --spacing: 0.25rem;
   --radius-control: 0.5rem;

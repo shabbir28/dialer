@@ -1,0 +1,32 @@
+/* Top bar: search on the left, notification and greeting with avatar on the right. */
+.shell .topbar { height: 64px; padding: 0 28px; gap: 16px; background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; }
+html:has(.shell) { scroll-padding-top: 72px; }
+.shell .topbar .top-leading { flex: 0 0 auto; gap: 8px; }
+.shell .topbar .breadcrumbs { display: none; }
+.shell .topbar .top-leading .icon-btn { width: 34px; height: 34px; border-radius: 8px; border: 0; background: transparent; color: var(--quiet); }
+.shell .topbar .top-leading .icon-btn:hover { background: var(--subtle); color: var(--ink); }
+
+.shell .top-actions { flex: 1; gap: 10px; justify-content: flex-end; }
+.shell .top-actions .search-trigger { order: -1; margin-right: auto; width: 340px; height: 40px; padding: 0 10px 0 12px; gap: 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--quiet); font-size: 13.5px; }
+.shell .top-actions .search-trigger:hover { border-color: var(--control-line); }
+.shell .top-actions .search-trigger svg { width: 17px; height: 17px; flex: none; }
+.shell .top-actions .search-trigger span { flex: 1; text-align: left; }
+.shell .top-actions .search-trigger kbd { font-family: inherit; font-size: 11px; color: var(--quiet); background: var(--subtle); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; }
+
+.shell .top-actions .icon-btn { position: relative; width: 38px; height: 38px; border-radius: 8px; border: 0; background: var(--subtle); color: var(--muted); }
+.shell .top-actions .icon-btn:hover { color: var(--ink); background: color-mix(in srgb, var(--subtle) 70%, var(--line)); }
+.shell .top-actions .icon-btn svg { width: 18px; height: 18px; }
+.shell .top-actions .alert-dot { position: absolute; top: 8px; right: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--error); box-shadow: 0 0 0 2px var(--subtle); }
+
+.shell .top-actions .profile-trigger.top-profile { display: inline-flex; align-items: center; gap: 12px; width: auto; height: 40px; margin-left: 10px; padding: 0 0 0 4px; border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: var(--ink); }
+.shell .top-actions .top-greeting { font-size: 14px; font-weight: 500; color: var(--ink); white-space: nowrap; }
+.shell .top-actions .top-avatar { font-size: 13px; font-weight: 600; }
+
+@media (max-width: 1000px) { .shell .top-actions .search-trigger { width: 240px; } }
+@media (max-width: 740px) {
+  .shell .topbar { height: 56px; padding: 0 10px; gap: 8px; position: relative; }
+  html:has(.shell) { scroll-padding-top: 0; }
+  .shell .top-actions .search-trigger { order: 0; margin-right: 0; width: 38px; padding: 0; justify-content: center; background: var(--subtle); border: 0; }
+  .shell .top-actions .search-trigger span, .shell .top-actions .search-trigger kbd, .shell .top-actions .top-greeting { display: none; }
+  .shell .top-actions .profile-trigger.top-profile { margin-left: 0; padding: 0; }
+}

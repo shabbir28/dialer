@@ -1,8 +1,11 @@
 import { EmptyState } from './ui'
 
+// Same meaning as the status badges in the agent tables: ready is green, paused or busy is amber,
+// offline is grey, and anything on a call uses the accent.
 const tones: Record<string, string> = {
-  available: 'var(--chart-a)', offline: 'var(--chart-b)', paused: 'var(--chart-c)',
-  busy: 'var(--warn)', on_call: 'var(--good)',
+  available: 'var(--good)', paused: 'var(--warn)', busy: 'var(--warn)', wrap_up: 'var(--warn)',
+  offline: 'var(--quiet)', unknown: 'var(--quiet)',
+  on_call: 'var(--chart-a)', connected: 'var(--chart-a)',
 }
 
 export function AgentDistribution({ states, registered }: {

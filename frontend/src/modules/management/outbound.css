@@ -88,3 +88,18 @@
   .inbound-numbers-table .status{padding-inline:5px;font-size:11px;gap:4px}
   .inbound-numbers-table .status i{width:4px;height:4px}
 }
+
+@media (max-width: 700px) {
+  .outbound-register .outbound-table > .table-toolbar:has(.select-wrap) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .outbound-register .outbound-table > .table-toolbar:has(.select-wrap) .search-input {
+    flex: 1 0 100%;
+  }
+  .outbound-register .outbound-table > .table-toolbar:has(.select-wrap) .tabs {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+}

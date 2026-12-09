@@ -1,0 +1,101 @@
+/*
+ * Dialvora theme. Light mode follows the approved reference: white navigation, soft grey canvas,
+ * white cards with hairline borders, royal-blue accent. Dark mode is black and charcoal.
+ * Imported last; delete this file and its import in App.tsx to return to the previous theme.
+ */
+:root {
+  --canvas: #f5f6fa;
+  --surface: #ffffff;
+  --subtle: #f4f5f9;
+  --line: #eceef4;
+  --control-line: #dfe2ea;
+  --ink: #1d2433;
+  --muted: #475066;
+  --quiet: #8a91a3;
+  --accent: #3858e9;
+  --accent-ink: #ffffff;
+  --accent-tint: #edf1ff;
+  --good: #16a34a;
+  --good-bg: #e3f7ea;
+  --warn: #c58a06;
+  --warn-bg: #fdf3d4;
+  --error: #e5484d;
+  --error-bg: #fde8e8;
+  --info: #2f9be8;
+  --info-bg: #e3f2fd;
+  --signal: #3858e9;
+  --chart-a: #3858e9;
+  --chart-b: #6ec1f6;
+  --chart-c: #f5c042;
+  --bar-muted: #d5d9e4;
+  --focus: #3858e9;
+  --action: #3858e9;
+  --action-ink: #ffffff;
+  --action-line: #3858e9;
+  --selected: #edf1ff;
+  --table-stripe: #fafbfd;
+  --table-head: #f7f8fb;
+  --rail: #ffffff;
+  --rail-text: #4b5366;
+  --rail-muted: #8a91a3;
+  --rail-line: #eceef4;
+  --radius-panel: 8px;
+  --shadow-sm: 0 1px 2px #1d24330a;
+  --card-shadow: 0 1px 2px #1d24330a;
+}
+:root[data-theme='dark'] {
+  --canvas: #0a0a0b;
+  --surface: #141415;
+  --subtle: #1b1b1d;
+  --line: #242426;
+  --control-line: #2f2f32;
+  --ink: #ededee;
+  --muted: #b5b5ba;
+  --quiet: #85858c;
+  --accent: #6b86ff;
+  --accent-ink: #ffffff;
+  --accent-tint: #1d2135;
+  --good: #3ccf7c;
+  --good-bg: #13251a;
+  --warn: #f2b33d;
+  --warn-bg: #2a2110;
+  --error: #f26d6d;
+  --error-bg: #2d1617;
+  --info: #5bb8f5;
+  --info-bg: #102331;
+  --signal: #6b86ff;
+  --chart-a: #5a78ff;
+  --chart-b: #6ec1f6;
+  --chart-c: #f2bd45;
+  --bar-muted: #34343a;
+  --focus: #6b86ff;
+  --action: #4766f0;
+  --action-ink: #ffffff;
+  --action-line: #4766f0;
+  --selected: #1d2135;
+  --table-stripe: #141415;
+  --table-head: #18181a;
+  --rail: #0f0f10;
+  --rail-text: #b5b5ba;
+  --rail-muted: #85858c;
+  --rail-line: #1f1f21;
+  --chart-board: var(--surface);
+  --shadow-sm: none;
+  --card-shadow: none;
+}
+
+/* One design language for every screen: hairline cards, 8px corners, quiet controls */
+.panel, .card, .data-panel, .command-center .panel, .kpi { border-radius: 8px; background: var(--surface); border-color: var(--line); box-shadow: var(--card-shadow); }
+.btn, .command-center .btn, .icon-btn, .search-input, select, .field input, .field select, .field textarea { border-radius: 7px; }
+.btn { font-weight: 550; }
+.btn-primary { background: var(--action); border-color: var(--action-line); color: var(--action-ink); }
+.btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--action) 88%, black); }
+.btn-secondary { background: var(--surface); border-color: var(--control-line); }
+th, .data-panel th { background: var(--table-head); color: var(--quiet); font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.page-intro h1, .command-center .page-intro h1 { font-size: 26px; font-weight: 650; letter-spacing: -.02em; }
+a { color: var(--accent); }
+.tabs button[aria-pressed='true'], .activity-ledger > .tabs button[aria-pressed='true'] { border-bottom-color: var(--accent); }
+:root .tabs button[aria-pressed='true'] { border-bottom: 2px solid var(--accent); }
+:root :is(.table-toolbar, .traffic, .campaign-choice) .tabs button[aria-pressed='true'] { border: 0; background: var(--selected); color: var(--accent); }
+:root .campaign-switch input:checked { background: var(--action); }
+.main-area { background: var(--canvas); }

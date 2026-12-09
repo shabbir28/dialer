@@ -1,63 +1,86 @@
+import type { ComponentType } from 'react'
+import type { LucideIcon } from 'lucide-react'
 import {
-  ArrowRightLeft, AudioLines, BookOpenCheck, CalendarClock, ChartNoAxesCombined, CirclePause,
-  CircleUserRound, ClipboardList, ContactRound, FileSearchCorner, Fingerprint, Gauge, Group,
-  Handshake, Hash, HeartPulse, IdCard, KeyRound, Laptop, ListChecks, ListFilter, ListOrdered,
-  ListTree, LogIn, Megaphone, MonitorCheck, Music2, Network, NotebookTabs, NotebookText,
-  Phone, PhoneCall, PhoneIncoming, PhoneOff, PhoneOutgoing, Regex, Settings2, ShieldBan,
-  ShieldUser, SlidersHorizontal, SquareUserRound, TextCursorInput, UsersRound, Voicemail,
-  Workflow, ServerCog, GitFork, Cable, type LucideIcon,
-} from 'lucide-react'
+  IconAddressBook, IconAdjustmentsHorizontal, IconAntenna, IconArrowsExchange, IconBan, IconCalendarTime,
+  IconChartBar, IconCode, IconDeviceLaptop, IconFilter, IconFingerprint, IconForms, IconGauge, IconGitFork,
+  IconHash, IconHeartHandshake, IconHeartRateMonitor, IconIdBadge2, IconKey, IconListCheck, IconListDetails,
+  IconLogin, IconMicrophone, IconMusic, IconNetwork, IconPhone, IconPhoneCall, IconPhoneIncoming,
+  IconPhoneOff, IconPhoneOutgoing, IconPlayerPause, IconPlugConnected, IconRoute, IconScript, IconSettings,
+  IconShare, IconShieldCheck, IconSpeakerphone, IconStack2, IconUserCog, IconUserSearch, IconUsers,
+  IconUsersGroup, IconWaveform, IconLayoutDashboard,
+} from '@tabler/icons-react'
 
-const destinations: Record<string, LucideIcon> = {
-  '/': Gauge,
-  '/reports': ChartNoAxesCombined,
-  '/campaigns': Megaphone,
-  '/search-lead': FileSearchCorner,
-  '/lead-vendors': Handshake,
-  '/leads': NotebookTabs,
-  '/dnc': PhoneOff,
-  '/blacklist': ShieldBan,
-  '/caller-id-sources': IdCard,
-  '/transfer-destinations': ArrowRightLeft,
-  '/remote-agents': Laptop,
-  '/carriers': Network,
-  '/sip-profiles': Cable,
-  '/load-balancing': ServerCog,
-  '/dialplan-entries': GitFork,
-  '/phones': PhoneCall,
-  '/numbers': Hash,
-  '/ivr': Workflow,
-  '/queues': ListOrdered,
-  '/conferences': UsersRound,
-  '/voicemail': Voicemail,
-  '/identity/users': ContactRound,
-  '/roles': ShieldUser,
-  '/api-keys': KeyRound,
-  '/user-groups': Group,
-  '/dial-patterns': Regex,
-  '/audio-library': Music2,
-  '/soundboards': AudioLines,
-  '/time-conditions': CalendarClock,
-  '/agent-scripts': NotebookText,
-  '/disposition-codes': ListChecks,
-  '/pause-codes': CirclePause,
-  '/custom-fields': TextCursorInput,
-  '/lead-filters': ListFilter,
-  '/softphone': Phone,
-  '/global-settings': SlidersHorizontal,
-  '/foundation': HeartPulse,
-  '/sign-in': LogIn,
+type TablerIcon = ComponentType<{ size?: number | string; stroke?: number; 'aria-hidden'?: boolean | 'true' }>
+type Entry = { icon: TablerIcon }
+
+/** One outline icon per destination. Icons inherit the current navigation state. */
+const destinations: Record<string, Entry> = {
+  '/': { icon: IconLayoutDashboard },
+  '/reports': { icon: IconChartBar },
+  '/campaigns': { icon: IconSpeakerphone },
+  '/search-lead': { icon: IconUserSearch },
+  '/lead-vendors': { icon: IconHeartHandshake },
+  '/leads': { icon: IconAddressBook },
+  '/dnc': { icon: IconPhoneOff },
+  '/blacklist': { icon: IconBan },
+  '/caller-id-sources': { icon: IconIdBadge2 },
+  '/transfer-destinations': { icon: IconArrowsExchange },
+  '/remote-agents': { icon: IconDeviceLaptop },
+  '/carriers': { icon: IconNetwork },
+  '/sip-profiles': { icon: IconPlugConnected },
+  '/load-balancing': { icon: IconShare },
+  '/dialplan-entries': { icon: IconGitFork },
+  '/phones': { icon: IconPhoneCall },
+  '/numbers': { icon: IconHash },
+  '/ivr': { icon: IconRoute },
+  '/queues': { icon: IconStack2 },
+  '/conferences': { icon: IconUsers },
+  '/voicemail': { icon: IconMicrophone },
+  '/identity/users': { icon: IconUserCog },
+  '/roles': { icon: IconShieldCheck },
+  '/api-keys': { icon: IconKey },
+  '/user-groups': { icon: IconUsersGroup },
+  '/dial-patterns': { icon: IconCode },
+  '/audio-library': { icon: IconMusic },
+  '/soundboards': { icon: IconWaveform },
+  '/time-conditions': { icon: IconCalendarTime },
+  '/agent-scripts': { icon: IconScript },
+  '/disposition-codes': { icon: IconListCheck },
+  '/pause-codes': { icon: IconPlayerPause },
+  '/custom-fields': { icon: IconForms },
+  '/lead-filters': { icon: IconFilter },
+  '/softphone': { icon: IconPhone },
+  '/global-settings': { icon: IconAdjustmentsHorizontal },
+  '/foundation': { icon: IconHeartRateMonitor },
+  '/sign-in': { icon: IconLogin },
 }
 
-export const groupIcons: Record<string, LucideIcon> = {
-  'Lists & DNC': ListTree, Outbound: PhoneOutgoing, Inbound: PhoneIncoming,
-  Access: Fingerprint, Settings: Settings2,
-  Dashboard: Gauge, 'Live Monitoring': MonitorCheck, Campaigns: Megaphone, Agents: SquareUserRound,
-  Users: ContactRound, 'User Groups': Group, Lists: ClipboardList, Scripts: BookOpenCheck,
-  Reports: ChartNoAxesCombined, Recordings: AudioLines, Admin: Settings2, Account: CircleUserRound,
+const groups: Record<string, Entry> = {
+  'Lists & DNC': { icon: IconListDetails },
+  Outbound: { icon: IconPhoneOutgoing },
+  Inbound: { icon: IconPhoneIncoming },
+  Access: { icon: IconFingerprint },
+  Settings: { icon: IconSettings },
+  Dashboard: { icon: IconLayoutDashboard },
+  'Live Monitoring': { icon: IconAntenna },
+  Campaigns: { icon: IconSpeakerphone },
+  Admin: { icon: IconGauge },
+  Reports: { icon: IconChartBar },
+}
+
+function Tile({ entry, size }: { entry: Entry; size: number }) {
+  const Icon = entry.icon
+  return <span className="nav-tile"><Icon size={size} stroke={1.5} aria-hidden="true" /></span>
 }
 
 export function DestinationIcon({ path, fallback }: { path: string; fallback: LucideIcon }) {
-  const Icon = destinations[path] ?? fallback
-  return <Icon aria-hidden="true" />
+  const entry = destinations[path]
+  if (!entry) { const Fallback = fallback; return <Fallback aria-hidden="true" /> }
+  return <Tile entry={entry} size={19} />
+}
+
+export function GroupIcon({ group, fallback }: { group: string; fallback: LucideIcon }) {
+  const entry = groups[group]
+  if (!entry) { const Fallback = fallback; return <Fallback size={16} aria-hidden="true" /> }
+  return <Tile entry={entry} size={19} />
 }

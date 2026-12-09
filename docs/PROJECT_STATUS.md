@@ -1,5 +1,13 @@
 # Custom Dialer implementation and verification
 
+## Dialvora redesign | 9 December 2026
+
+The signed-in dashboard uses the active workspace and its private monitoring channel. Six KPI panels, masked call rows, recent hang-ups, call activity and agent presence share one report. A committed observation triggers a refresh. While the socket is offline, the dashboard checks for changes every 30 seconds. Stale and unobserved agents are excluded from the online count. Unreported call metadata remains unknown. The administrative shell and sign-in page share Geist typography and the light and dark themes.
+
+Local PostgreSQL checks confirmed one migration ledger entry, both nullable columns on `call_records` and the validated hang-up party constraint in `custom-dialer` and the isolated `dialer_test`. Laravel passed 125 foundation tests and 125 integration tests. The integration run validated 1,528 responses. All 314 registered API operations matched the OpenAPI contract. The frontend passed 33 unit tests, four shared fixture tests, TypeScript and the Vite production build. Local Chrome exercised the private Reverb subscription, a committed update, disconnect and recovery, masked call rows and stale presence. Chrome also checked 64 authenticated screens at six viewport widths (384 screen/width checks) and validated 295 HTTP responses during that run. Verification used synthetic records. The native call tracker supplies call states and legs. Customer number and hang-up party appear only for observations that supply those fields. Workspace calls without an attributable agent or campaign leave those cells unknown.
+
+[Dashboard](../frontend/src/DashboardLive.tsx) · [Monitoring integration tests](../backend/tests/Integration/MonitoringTest.php) · [Browser verification](../frontend/tests/identity-browser.mjs)
+
 ## Disposition report customer numbers · 9 December 2026
 
 View Disposition and its CSV label the agent who saved the result as **Agent name**. The adjacent **Customer number** column shows the number saved with the call. A call without a recorded number has an empty CSV cell and a dash in the table. The JSON contract continues to support existing clients. The CSV uses the existing spreadsheet-safety handling for international numbers.

@@ -69,10 +69,24 @@ try {
                     ]);
                 }
             }
-            foreach (['available', 'available', 'paused', 'offline'] as $i => $state) {
+            foreach (['active', 'completed'] as $state) {
+                $ended = $state === 'completed' ? $now->subMinute() : null;
+                $started = $now->subMinutes(2);
+                $call = DB::table('call_records')->insertGetId([
+                    'organization_id' => $org->id, 'correlation_id' => 'dashboard-'.$state,
+                    'customer_number' => '+12025550187', 'hangup_party' => $ended ? 'customer' : null,
+                    'direction' => 'inbound', 'state' => $state, 'started_at' => $started,
+                    'ended_at' => $ended, 'last_event_at' => $ended ?? $now, 'leg_count' => 1, 'has_gaps' => false,
+                ]);
+                DB::table('call_legs')->insert([
+                    'call_id' => $call, 'leg_ref' => 'lab', 'state' => $state, 'started_at' => $started,
+                    'answered_at' => $started->addSeconds(3), 'ended_at' => $ended,
+                ]);
+            }
+            foreach (['available', 'available', 'paused', 'offline', 'available'] as $i => $state) {
                 DB::table('agent_registrations')->insert([
                     'organization_id' => $org->id, 'name' => 'Lab agent '.$i, 'provider_id' => 'lab-'.$i,
-                    'state' => $state, 'observed_at' => $now,
+                    'state' => $state, 'observed_at' => $i === 4 ? $now->subHours(3) : $now,
                 ]);
             }
         });
@@ -90,7 +104,7 @@ try {
                     cleanupSyntheticDomains((int) $org);
                 }
                 if (!empty($input['dashboard'])) {
-                    DB::table('agent_registrations')->where('organization_id', $org)->whereIn('provider_id', ['lab-0','lab-1','lab-2','lab-3'])->delete();
+                    DB::table('agent_registrations')->where('organization_id', $org)->whereIn('provider_id', ['lab-0','lab-1','lab-2','lab-3','lab-4'])->delete();
                 }
                 $calls = DB::table('call_records')->where('organization_id',$org)->pluck('id');
                 DB::table('call_events')->where('organization_id',$org)->delete();

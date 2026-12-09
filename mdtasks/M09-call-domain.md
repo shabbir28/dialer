@@ -67,3 +67,5 @@ Store scoped calls, legs and accepted event identifiers. Rebuild the timeline in
 - [x] API/schema documentation updated where applicable.
 - [x] Authorization, audit and error paths verified.
 - [ ] PR and test evidence linked.
+
+**Local verification, 9 December 2026.** Optional customer number and hang-up party fields were verified on both local databases. Call history redaction and rejection of malformed or conflicting provider metadata passed in the isolated PostgreSQL suite. [Verification results](../docs/PROJECT_STATUS.md)

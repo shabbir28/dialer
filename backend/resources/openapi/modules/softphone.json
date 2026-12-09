@@ -16,7 +16,7 @@
         "tags": [
           "Agents"
         ],
-        "summary": "Read the memberâ€™s effective softphone line and availability",
+        "summary": "Read the member's effective softphone line and availability",
         "operationId": "getMySoftphoneExtension",
         "parameters": [
           {
@@ -144,7 +144,7 @@
         "tags": [
           "Agents"
         ],
-        "summary": "Select an active workspace line for Super Admin or change an authorized managerâ€™s assignment",
+        "summary": "Select an active workspace line for Super Admin or change an authorized manager's assignment",
         "operationId": "selectMySoftphoneExtension",
         "parameters": [
           {

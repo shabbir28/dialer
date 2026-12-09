@@ -16,7 +16,6 @@ import {
   Building2,
   Check,
   ChevronRight,
-  ChevronsUpDown,
   FolderOpen,
   LayoutDashboard,
   LogIn,
@@ -38,18 +37,24 @@ import {
 } from './ContactCenterLayouts'
 import { Headset, RadioTower, ScrollText, UserRound } from 'lucide-react'
 
-import { EmptyState, ErrorState, IconButton, Modal, Skeleton, ThemeButton } from './ui'
+import { EmptyState, ErrorState, IconButton, Modal, Skeleton, ThemeSegment } from './ui'
 import { WorkspaceProvider } from './WorkspaceProvider'
 import { useWorkspace } from './workspace-context'
 import { isCustomRole, platformRoleLabel, type SessionUser, type WorkspacePage } from './workspace-types'
 import { managementMenu, menuLabels } from './management-navigation'
-import { DestinationIcon, groupIcons } from './navigation-icons'
+import { Avatar, Indicator } from '@mantine/core'
+import { IconUser } from '@tabler/icons-react'
+import { BrandMark } from './BrandMark'
+import { DestinationIcon, GroupIcon } from './navigation-icons'
 import './design-system.css'
 import './styles.css'
 import './operations.css'
 import './command-center.css'
 import './workspace-design.css'
 import './reference-theme.css'
+import './topbar.css'
+import './sidebar.css'
+import './ref-theme.css'
 import './sign-in.css'
 
 const PermittedModules = lazy(async () => {
@@ -385,7 +390,6 @@ function AdminLayout({
   const [groupOverrides, setGroupOverrides] = useState<Record<string, boolean>>({})
   const [busy, setBusy] = useState(false)
   const [accountError, setAccountError] = useState('')
-  const [probe, setProbe] = useState<{ mode: string; label: string }>({ mode: 'fixture', label: 'Fixtures' })
   const [featurePages, setFeaturePages] = useState<WorkspacePage[] | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
@@ -447,7 +451,7 @@ function AdminLayout({
     localStorage.setItem('dialer.nav', collapsed ? 'collapsed' : 'expanded')
   }, [collapsed])
   useEffect(() => {
-    document.title = title + ' · Custom Dialer'
+    document.title = title + ' · Dialvora'
     setOverlay(null)
     setAccountError('')
     window.scrollTo(0, 0)
@@ -460,25 +464,14 @@ function AdminLayout({
         setOverlay((old) => (old === 'search' ? null : 'search'))
       }
     }
-    const update = (e: Event) => {
-      const detail = (e as CustomEvent<{ mode: string; label: string }>).detail
-      setProbe(detail)
-    }
     window.addEventListener('keydown', shortcut)
-    window.addEventListener('workspace:probe', update)
-    return () => {
-      window.removeEventListener('keydown', shortcut)
-      window.removeEventListener('workspace:probe', update)
-    }
+    return () => window.removeEventListener('keydown', shortcut)
   }, [])
   function navContent(isMobile = false) {
     return (
       <>
-        <Link to={session ? '/admin/dashboard' : '/lab'} className="wordmark" aria-label="Custom Dialer overview">
-          <span className="brand-mark" aria-hidden="true">
-            <Headset size={20} />
-          </span>
-          <strong>Custom Dialer</strong>
+        <Link to={session ? '/admin/dashboard' : '/lab'} className="wordmark brand-logo" aria-label="Dialvora overview">
+          <BrandMark />
         </Link>
         <nav aria-label={isMobile ? 'Mobile workspace navigation' : 'Workspace navigation'}>
           {visibleGroups.map((group) => {
@@ -488,7 +481,7 @@ function AdminLayout({
               const match = nav.find(p => p.path === path)
               return match ? [{page: match, label}] : []
             })
-            const Icon = groupIcons[group] ?? links[0]?.page.icon ?? FolderOpen
+            const fallbackIcon = links[0]?.page.icon ?? FolderOpen
             const caption = session && railCaptions[group] ? <div className='rail-caption'>{railCaptions[group]}</div> : null
             if (session && items.length === 1 && links[0]) {
               const {page: destination, label} = links[0]
@@ -502,10 +495,17 @@ function AdminLayout({
                 <button
                   type="button"
                   className="group-label group-switch"
+                  title={group}
+                  aria-label={group}
                   aria-expanded={isOpen(group)}
-                  onClick={() => setGroupOverrides((old) => ({ ...old, [group]: !isOpen(group) }))}
+                  onClick={(event) => {
+                    const opening = !isOpen(group)
+                    setGroupOverrides(Object.fromEntries(visibleGroups.map((g) => [g, g === group ? opening : false])))
+                    const section = event.currentTarget.closest('section')
+                    if (opening && section) requestAnimationFrame(() => section.scrollIntoView({ block: 'nearest' }))
+                  }}
                 >
-                  <Icon size={16} aria-hidden="true" />
+                  <GroupIcon group={group} fallback={fallbackIcon} />
                   <span>{group}</span>
                   <ChevronRight size={12} className="group-chevron" aria-hidden="true" />
                 </button>
@@ -528,11 +528,14 @@ function AdminLayout({
             )
           })}
         </nav>
-        {!isMobile && <button className="rail-account" aria-label="User profile" onClick={() => setOverlay('profile')}>
-          <span className="account-initial">{session?.name.trim().slice(0, 1).toUpperCase() || <UserRound size={16}/>}</span>
-          <span><strong>{session?.name ?? 'Guest'}</strong><small>{session ? platformRoleLabel(session) : 'Preview access'}</small></span>
-          <ChevronsUpDown size={14}/>
-        </button>}
+        <div className="rail-foot">
+          {session && (
+            <button type="button" className="rail-logout" onClick={() => void logout()} disabled={busy} title="Log out">
+              <LogOut aria-hidden="true" /><span>Log out</span>
+            </button>
+          )}
+          <ThemeSegment />
+        </div>
       </>
     )
   }
@@ -595,25 +598,17 @@ function AdminLayout({
               <span>Search workspace</span>
               <kbd>Ctrl K</kbd>
             </button>
-            <Link
-              to={session ? '/admin/foundation' : '/foundation'}
-              className="health-nav"
-              aria-label={'System health: ' + probe.label}
-            >
-              <i className="signal-dot" />
-              <span>{probe.mode === 'local' ? probe.label : session ? 'System health' : 'Fixture mode'}</span>
-            </Link>
-            <ThemeButton />
             <IconButton label="Notifications" onClick={() => setOverlay('alerts')}>
               <Bell />
               {alerts.length > 0 && <span className="alert-dot" />}
             </IconButton>
-            <button
-              className="profile-trigger compact-profile"
-              onClick={() => setOverlay('profile')}
-              aria-label="User profile"
-            >
-              {session ? session.name.trim().slice(0, 1).toUpperCase() : <UserRound />}
+            <button className="profile-trigger top-profile" onClick={() => setOverlay('profile')} aria-label="User profile">
+              <span className="top-greeting">Hi, {session ? session.name.trim().split(/\s+/)[0] : 'Guest'}</span>
+              <Indicator inline disabled={!session} color="teal" size={9} offset={3} position="bottom-end" withBorder>
+                <Avatar className="top-avatar" radius="xl" size={36} color="blue" variant="light">
+                  <IconUser size={19} stroke={1.8} />
+                </Avatar>
+              </Indicator>
             </button>
           </div>
         </header>
@@ -694,19 +689,31 @@ function AdminLayout({
           <div className="menu-list">
             {session ? (
               <>
-                <div className="profile-identity">
-                  <span className="account-initial">{session.name.trim().slice(0,1).toUpperCase()}</span>
-                  <div><strong>{session.name}</strong><small>{session.email}</small></div>
+                <div className="profile-card">
+                  <Indicator inline color="teal" size={12} offset={6} position="bottom-end" withBorder>
+                    <Avatar radius="xl" size={64} color="blue" variant="light"><IconUser size={32} stroke={1.6} /></Avatar>
+                  </Indicator>
+                  <div className="profile-who">
+                    <strong>{session.name}</strong>
+                    <small>{session.email}</small>
+                    <div className="profile-tags">
+                      <span className="profile-tag">{platformRoleLabel(session)}</span>
+                      {organizations.find((o) => o.id === orgId)?.name && <span className="profile-tag subtle">{organizations.find((o) => o.id === orgId)?.name}</span>}
+                      <span className="profile-tag online">Online</span>
+                    </div>
+                  </div>
                 </div>
-                {organizations.length > 1 && (
-                  <button onClick={() => setOverlay('org')}><Building2 />Switch workspace</button>
-                )}
-                <Link to="/admin/access">
-                  <UserRound />
-                  My Access
+                <div className="profile-section">Account</div>
+                <Link to="/admin/access" className="profile-item">
+                  <UserRound /><span><b>My Access</b><small>Your roles and permissions</small></span>
                 </Link>
-                <Link to="/tools"><FolderOpen/>All workspace tools</Link>
-                <button onClick={() => void logout()} disabled={busy}>
+                {organizations.length > 1 && (
+                  <button className="profile-item" onClick={() => setOverlay('org')}>
+                    <Building2 /><span><b>Switch workspace</b><small>{organizations.length} workspaces available</small></span>
+                  </button>
+                )}
+                <Link to="/tools" className="profile-item"><FolderOpen /><span><b>All workspace tools</b><small>Every module you can open</small></span></Link>
+                <button className="profile-signout" onClick={() => void logout()} disabled={busy}>
                   <LogOut />
                   Sign out
                 </button>

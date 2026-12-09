@@ -75,7 +75,7 @@ html:has(dialog[open]) { overflow-y: hidden; }
   .data-panel > .panel-heading, .data-panel > .table-toolbar { grid-column: 1 / -1; }
   .data-panel > .table-toolbar { justify-content: flex-start; padding: 4px 12px 8px; }
 }
-.state-box > svg { color: var(--accent); flex-shrink: 0; }
+.state-box > svg { color: var(--muted); opacity: .7; flex-shrink: 0; }
 .register-summary {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(132px, 100%), 1fr)); gap: 8px;
   background: none; border: 0; padding: 0; margin: 0 0 12px;

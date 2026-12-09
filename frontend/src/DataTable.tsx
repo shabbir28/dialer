@@ -54,6 +54,8 @@ export function DataTable<T>({
   serverPage,
   initialSort,
   empty = 'No records available',
+  emptyDescription,
+  emptyAction,
   searchPlaceholder,
   searchable = true,
   className = '',
@@ -78,6 +80,10 @@ export function DataTable<T>({
   serverPage?: { page: number; size: number; total: number; change: (page: number) => void; resize?: (size: number) => void; busy?: boolean }
   initialSort?: { id: string; direction: Direction }
   empty?: string
+  /** Explains what the table holds and how to add the first record. */
+  emptyDescription?: string
+  /** Shown under the empty message when nothing is filtered. */
+  emptyAction?: ReactNode
   searchPlaceholder?: string
   searchable?: boolean
   className?: string
@@ -150,7 +156,7 @@ export function DataTable<T>({
         <Button onClick={() => changeDate(allTimeChoice)}>Show all time</Button>
       </div>
     : <EmptyState title={filtering ? 'No matching records' : empty}>
-        {filtering ? 'Try another search or filter.' : register?.emptyDescription}
+        {filtering ? 'Try another search or filter.' : register?.emptyDescription ?? emptyDescription}
       </EmptyState>
   function toggle(id: string | number) {
     setSelected((old) => {
@@ -252,9 +258,9 @@ export function DataTable<T>({
         </Modal>
       )}
       {matches.length === 0 ? (
-        register ? <div className="register-empty">
+        register || emptyAction ? <div className="register-empty">
           {emptyState}
-          {!filtering && !outsideDates && register.emptyAction}
+          {!filtering && !outsideDates && (register?.emptyAction ?? emptyAction)}
         </div> : emptyState
       ) : (
         <div className="table-scroll" tabIndex={0} aria-label={`${title} table`}>

@@ -81,4 +81,42 @@ final class CallHistoryTest extends WorkspaceTestCase
             ->assertDontSee("sensitive-fixture-field");
         $this->getJson("$base/$id")->assertJsonCount(1, "data.timeline");
     }
+
+    public function test_customer_number_and_hangup_party_are_stored_but_never_exposed_in_call_history(): void
+    {
+        [$actor, $org] = $this->member();
+        $this->asMember($actor);
+        $base = "/api/v1/organizations/{$org->id}/calls";
+        $this->postJson("$base/fixture-replays", ["scenario" => "complete"])->assertOk();
+        $this->assertDatabaseHas("call_records", [
+            "organization_id" => $org->id,
+            "correlation_id" => "case-01",
+            "customer_number" => "+15550100117",
+            "hangup_party" => "agent",
+        ]);
+        $id = $this->getJson($base)->json("data.0.id");
+        $this->getJson("$base/$id")->assertOk()->assertDontSee("+15550100117")->assertJsonMissingPath("data.customer_number");
+    }
+
+    public function test_malformed_or_contradictory_party_data_is_rejected(): void
+    {
+        [$actor, $org] = $this->member();
+        $this->asMember($actor);
+        $base = "/api/v1/organizations/{$org->id}/calls";
+        $event = fn (array $extra) => [
+            "organization_id" => $org->id, "event_id" => "e-" . md5(json_encode($extra)), "correlation_id" => "party-case",
+            "leg_ref" => "a", "kind" => "started", "observed_at" => "2026-12-01T09:00:00Z", ...$extra,
+        ];
+        $mock = $this->mock(ProviderRead::class);
+        $mock->shouldReceive("callEvents")->andReturn(
+            [$event(["customer_number" => "0300-1234567"])],
+            [$event(["hangup_party" => "agent"])],
+            [$event(["kind" => "ended", "hangup_party" => "caller"])],
+            [$event(["customer_number" => "+15550100190"]), $event(["kind" => "ended", "customer_number" => "+15550100191", "observed_at" => "2026-12-01T09:01:00Z"])],
+        );
+        foreach (range(1, 4) as $attempt) {
+            $this->postJson("$base/fixture-replays", ["scenario" => "complete"])->assertServiceUnavailable();
+        }
+        $this->assertDatabaseMissing("call_records", ["organization_id" => $org->id, "customer_number" => "+15550100191"]);
+    }
 }

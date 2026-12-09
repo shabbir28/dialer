@@ -202,3 +202,12 @@
   .mobile-nav nav :is(.nav-link,.group-switch) { min-height: 40px; }
   .topbar .breadcrumbs [aria-current] { max-width: 34vw; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
 }
+
+/* Empty registers: explain the screen and offer the first action. */
+.data-panel .register-empty { display: grid; justify-items: center; gap: 16px; padding: 40px 16px 44px; border: 0; border-top: 1px solid var(--line); border-radius: 0; text-align: center; }
+.data-panel .register-empty .state-box { flex-direction: column; align-items: center; gap: 10px; max-width: 48ch; padding: 0; border: 0; }
+.data-panel .register-empty .state-box > svg { width: 28px; height: 28px; }
+.data-panel .register-empty .state-box h3 { font-size: 15px; font-weight: 600; color: var(--ink); }
+/* Destructive menu item stays apart from the routine ones. */
+.record-actions .btn-danger { margin-top: 4px; background: transparent; border-color: transparent; color: var(--error); }
+.record-actions .btn-danger:not(:disabled):hover { background: var(--error-bg); box-shadow: none; }

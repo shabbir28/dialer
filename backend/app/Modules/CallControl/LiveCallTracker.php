@@ -188,6 +188,7 @@ final class LiveCallTracker
     private function touch(int $organization, int $call): void
     {
         DB::table('call_records')->where('id', $call)->update(['last_event_at' => now()]);
+        DB::afterCommit(fn () => event('calls.observations.changed', [$organization]));
         $this->stream->publish($organization, ['operation' => 'call-state', 'action_id' => null, 'call_id' => (string) $call, 'correlation_id' => null, 'at' => now()->utc()->toISOString()]);
     }
 }

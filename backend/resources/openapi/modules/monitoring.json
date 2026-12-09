@@ -497,6 +497,7 @@
           "answered",
           "abandoned",
           "calls",
+          "recent_calls",
           "agents",
           "campaigns",
           "carriers",
@@ -547,7 +548,9 @@
                 "campaign",
                 "trunk",
                 "seconds",
-                "observed_at"
+                "observed_at",
+                "customer_number",
+                "hung_up_by"
               ],
               "properties": {
                 "id": {
@@ -595,6 +598,27 @@
                 "observed_at": {
                   "type": "string",
                   "format": "date-time"
+                },
+                "customer_number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 24,
+                  "description": "Customer's number with the middle digits hidden, for example \"+1555 ••• 0117\". Null when the provider did not report it."
+                },
+                "hung_up_by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "agent",
+                    "customer",
+                    "system",
+                    null
+                  ],
+                  "description": "Which party ended the call. Always null while the call is in progress."
                 }
               }
             }
@@ -767,6 +791,80 @@
                   ],
                   "minimum": 0,
                   "maximum": 100
+                }
+              }
+            }
+          },
+          "recent_calls": {
+            "type": "array",
+            "maxItems": 10,
+            "description": "Calls that ended in the last 15 minutes, newest first.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "direction",
+                "queue",
+                "agent",
+                "campaign",
+                "customer_number",
+                "hung_up_by",
+                "seconds",
+                "ended_at"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "direction": {
+                  "type": "string"
+                },
+                "queue": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "agent": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "campaign": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "customer_number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 24,
+                  "description": "Customer's number with the middle digits hidden, for example \"+1555 ••• 0117\". Null when the provider did not report it."
+                },
+                "hung_up_by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "agent",
+                    "customer",
+                    "system",
+                    null
+                  ]
+                },
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "ended_at": {
+                  "type": "string",
+                  "format": "date-time"
                 }
               }
             }

@@ -92,7 +92,9 @@ function CampaignScreen({orgId,settings}:{orgId:number;settings:boolean}){
         {canEdit&&<Button variant="primary" onClick={()=>navigate(path+'?view=new')}><Plus size={14}/>New campaign</Button>}
       </PageHeader>
       <RegisterSummary metrics={['Campaigns','Active','Paused','Draft'].map(label=>({label,value:label==='Campaigns'?rows.length:rows.filter(r=>state(r)===label).length}))}/>
-      <DataTable title="Campaigns" className="campaign-register" rows={rows} rowId={r=>r.id} actionLabel={r=>r.name} actions={actions} searchPlaceholder="Search campaign name" searchValue={r=>r.name}
+      <DataTable title="Campaigns" className="campaign-register" rows={rows} rowId={r=>r.id}
+        empty="No campaigns yet" emptyDescription="A campaign sets how one calling effort dials: the mode, trunks, recording and agent groups. Create one to start."
+        emptyAction={canEdit?<Button variant="primary" onClick={()=>navigate(path+'?view=new')}><Plus size={14}/>New campaign</Button>:undefined} actionLabel={r=>r.name} actions={actions} searchPlaceholder="Search campaign name" searchValue={r=>r.name}
         initialSort={{id:'campaign',direction:'asc'}} filter={{label:'Status',segmented:true,options:statuses.map(value=>({value,label:value})),match:(r,s)=>state(r)===s}}
         columns={[
           {id:'campaign',label:'Campaign',value:r=>r.name,render:r=><div className="campaign-name"><Link to={url(r,settings && canEdit && !r.archived_at?'edit':'open')}>{r.name}</Link><small>{String(displayOptions(r).description??r.code)}</small></div>},

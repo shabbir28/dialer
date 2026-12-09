@@ -5,8 +5,11 @@ import { downloadInventory } from '../inventory-csv'
 import type { Snapshot } from './Monitor'
 import './realtime.css'
 
+type HangupParty = 'agent'|'customer'|'system'
 type Call = {id:string; direction:string; state:'Connected'|'Waiting'|'Dialing'; queue:string|null; agent:string|null;
-  campaign:string|null; trunk:string|null; seconds:number; observed_at:string}
+  campaign:string|null; trunk:string|null; customer_number:string|null; hung_up_by:HangupParty|null; seconds:number; observed_at:string}
+type RecentCall = {id:string; direction:string; queue:string|null; agent:string|null; campaign:string|null;
+  customer_number:string|null; hung_up_by:HangupParty|null; seconds:number; ended_at:string}
 type Agent = {id:string; name:string; state:string; campaign:string|null; observed_at:string|null}
 type Campaign = {name:string; attempts:number; answered:number|null; waiting:number; connected:number; dialing:number;
   drop_percent:number|null; online:number}
@@ -14,7 +17,7 @@ type Carrier = {name:string; attempts:number; answered:number; pdd_ms:number}
 type Sample = {at:string; channels:number; agents:number|null; attempts:number; answered:number; drop_percent:number|null}
 type Observation = Omit<Snapshot['events'][number],'resource_id'> & {resource_id:string|number}
 export type LiveReport = {source:'workspace'|'service-desk'|'after-hours';as_of:string;limited:boolean;
-  attempts:number;answered:number;abandoned:number|null;calls:Call[];agents:Agent[];campaigns:Campaign[];
+  attempts:number;answered:number;abandoned:number|null;calls:Call[];recent_calls:RecentCall[];agents:Agent[];campaigns:Campaign[];
   carriers:Carrier[];samples:Sample[]}
 
 export type ReportView = 'overview'|'activity'|'concurrency'|'calls'|'system'

@@ -19,6 +19,7 @@ final class CallHistory
     {
         $inserted = $duplicates = 0;
         $calls = [];
+        $partiesChanged = false;
         foreach ($this->provider->callEvents($organization, $scenario) as $input) {
             $id = ["required", "string", "max:120", 'regex:/^[A-Za-z0-9_.:-]+$/D'];
             if (
@@ -59,6 +60,9 @@ final class CallHistory
                 }
                 $call->forceFill(["direction" => $direction, "queue_code" => $queue])->save();
             }
+            if ($this->recordParties($call, $input)) {
+                $partiesChanged = true;
+            }
             $event = [
                 "organization_id" => $organization,
                 "event_id" => $input["event_id"],
@@ -89,7 +93,7 @@ final class CallHistory
         foreach ($calls as $call) {
             $this->project($call);
         }
-        if ($inserted > 0) {
+        if ($inserted > 0 || $partiesChanged) {
             DB::afterCommit(fn() => event("calls.observations.changed", [$organization]));
         }
         return [
@@ -98,6 +102,35 @@ final class CallHistory
             "calls" => count($calls),
             "source" => "synthetic",
         ];
+    }
+
+    /**
+     * Optional provider fields: the customer's E.164 number and, on an "ended" event, which party hung up.
+     * A value that contradicts one already recorded for the call is rejected like any other inconsistency.
+     */
+    private function recordParties(CallRecord $call, array $input): bool
+    {
+        $number = $input["customer_number"] ?? null;
+        $party = $input["hangup_party"] ?? null;
+        if (
+            ($number !== null && (!is_string($number) || !preg_match('/^\+[1-9][0-9]{6,14}$/D', $number))) ||
+            ($party !== null && (!in_array($party, ["agent", "customer", "system"], true) || $input["kind"] !== "ended"))
+        ) {
+            throw new ProviderUnavailable();
+        }
+        $changes = [];
+        foreach (["customer_number" => $number, "hangup_party" => $party] as $column => $value) {
+            if ($value === null) {
+                continue;
+            }
+            if ($call->{$column} !== null && $call->{$column} !== $value) {
+                throw new ProviderUnavailable();
+            }
+            if ($call->{$column} === null) {
+                $changes[$column] = $value;
+            }
+        }
+        return $changes !== [] && $call->forceFill($changes)->save();
     }
 
     private function project(CallRecord $call): void
