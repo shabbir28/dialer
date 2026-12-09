@@ -55,8 +55,11 @@ export async function verifyDialModes(page, origin, organizationId) {
     await page.getByRole('button', { name: 'Hang up', exact: true }).click()
     await page.getByRole('button', { name: 'Discard', exact: true }).click()
     await page.getByText('No eligible training leads remain.', { exact: true }).waitFor()
-    assert.equal(await picker.inputValue(), 'manual')
+    // Running out of leads leaves Active selected; the agent can still switch to Manual.
+    assert.equal(await picker.inputValue(), 'active')
+    await page.getByText('Choose Manual to dial a number yourself.').waitFor()
     assert.equal(queueReads.length, 3)
+    await picker.selectOption('manual')
     assert.equal(await page.getByLabel('Number to call').inputValue(), '')
     // Switching back to Manual must also cancel a lead lookup that has not returned yet.
     let release

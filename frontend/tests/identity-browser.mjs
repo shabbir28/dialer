@@ -382,6 +382,10 @@ try {
     await page.goto(origin + '/admin/softphone')
     const line = page.getByLabel('Softphone extension')
     for (const number of ['1001','1002']) {
+      // Active is the default and locks the extension picker, so switch to Manual before changing lines.
+      const picker = page.getByLabel('Dial mode', {exact:true})
+      await picker.waitFor()
+      if (await picker.inputValue() === 'active') await picker.selectOption('manual')
       await line.selectOption({label:'Desk ' + number + ' · ' + number})
       await page.getByRole('button',{name:'Use extension'}).click()
       await page.getByRole('region',{name:'Confirm extension change'}).waitFor({state:'hidden'})

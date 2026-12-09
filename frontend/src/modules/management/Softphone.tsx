@@ -131,10 +131,9 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const allows = (permission: DialerPermission) => !agent || agent.permissions.includes(permission)
   const canReadHistory = allows('call_history')
   const canDispatch = !agent && (session?.permissions.includes('agents.read') === true || session?.role.startsWith('custom:') === true)
-  const [mode, setMode] = useState<'active' | 'manual'>('manual')
+  const [wanted, setMode] = useState<'active' | 'manual'>('active')
   const [autoCall, setAutoCall] = useState(false)
   const [autoNotice, setAutoNotice] = useState('')
-  const canUseBrowserPhone = mode === 'manual' && !autoCall && !agent && session?.role !== 'agent'
   const assignment = useQuery({
     queryKey: ['softphone', org, session?.id],
     queryFn: ({ signal }) => apiRequest<{ extension: PhoneLine | null; paused: boolean; can_pause: boolean; can_receive: boolean; rehearsal: boolean; dids: PhoneNumber[]; caller_id: string }>(base + '/extension', { signal }),
@@ -157,6 +156,12 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const [selection, setSelection] = useState<{ extension_id: number; previous_id: number | null } | null>(null)
   const selected = lines.find(line => line.id === selection?.extension_id)
   const paused = agent?.paused ?? assignment.data?.data.paused
+  const autoUnavailable = !extension ? 'Link an extension to use Active.' :
+    !(agent || session?.role === 'agent' || session?.role.startsWith('custom:') || session?.permissions.includes('leads.read')) ? 'Active requires access to lead lists.' :
+    !allows('manual_dial') ? 'Dialing is disabled for your group.' : ''
+  // Active is the default; it falls back to Manual while Active is unavailable or the member is paused.
+  const mode: 'active' | 'manual' = autoUnavailable || paused ? 'manual' : wanted
+  const canUseBrowserPhone = mode === 'manual' && !autoCall && !agent && session?.role !== 'agent'
   const controls = useMutation({
     mutationFn: async (change: { paused: boolean } | { extension_id: number; previous_id: number | null }) => {
       await apiRequest(base + ('paused' in change ? '/presence' : '/extension'), { method: 'PUT', body: JSON.stringify(change) })
@@ -584,13 +589,6 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     return () => request.abort()
   }, [base, org, cache, lineId, offerReady, nextInbound, assignment.dataUpdatedAt, Boolean(agent)]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const autoUnavailable = !extension ? 'Link an extension to use Active.' :
-    !(agent || session?.role === 'agent' || session?.role.startsWith('custom:') || session?.permissions.includes('leads.read')) ? 'Active requires access to lead lists.' :
-    !allows('manual_dial') ? 'Dialing is disabled for your group.' : ''
-  useEffect(() => {
-    if (autoUnavailable || paused) setMode('manual')
-  }, [autoUnavailable, paused])
-
   function changeMode(next: DialMode) {
     setAutoNotice('')
     if (next === 'pause') {
@@ -612,7 +610,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       setAutoCall(true)
       setLiveNote('')
     }, message => {
-      setMode('manual')
+      // Running out of leads leaves Active selected; any other failure falls back to Manual.
+      if (!message.startsWith('No eligible')) setMode('manual')
       setAutoNotice(message)
     })
 
@@ -746,7 +745,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
           {liveNote && <p role="status" className="phone-live">{liveNote}</p>}
           {phase === 'idle' && (
             <form onSubmit={submit} className="phone-body">
-              {mode === 'active' ? <p role="status">Finding the next eligible lead…</p> : canDial ? <>
+              {mode === 'active' ? <p role="status">{autoNotice ? autoNotice + ' Choose Manual to dial a number yourself.' : 'Finding the next eligible lead…'}</p> : canDial ? <>
                 <div className="phone-display">
                   <input aria-label="Number to call" placeholder="Enter number" value={number} maxLength={36} autoComplete="off"
                     onChange={(e) => { setNumber(e.target.value.replace(/\s/g, '')); setError('') }} />
