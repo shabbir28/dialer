@@ -110,3 +110,4 @@
   .rt-grid { grid-template-columns: repeat(2, auto); }
   .rt-legend { grid-auto-flow: row; grid-template-columns: 1fr; grid-template-rows: none; }
 }
+.rt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

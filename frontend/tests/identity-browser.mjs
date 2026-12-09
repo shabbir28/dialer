@@ -819,7 +819,7 @@ try {
       }),
     )
     await page.goto(origin + '/monitoring')
-    await page.locator('.rt-count i.on').waitFor({ timeout: 25000 })
+    await page.locator('.rt-count i.on').waitFor({ state: 'attached', timeout: 25000 })
     await page.getByRole('combobox', { name: 'Auto refresh' }).selectOption('0')
     const changed = page.waitForResponse(
       (r) => r.url().includes('/monitoring/realtime') && r.status() === 200,
@@ -856,13 +856,13 @@ try {
     intentionalSocketOutage = true
     reverb.kill()
     await exited
-    await page.locator('.rt-count i.warn').waitFor()
+    await page.locator('.rt-count i.warn').waitFor({ state: 'attached' })
     const recovery = page.waitForResponse(
       (r) => r.url().includes('/monitoring/realtime') && r.status() === 200,
       { timeout: 40000 },
     )
     reverb = startReverb()
-    await page.locator('.rt-count i.on').waitFor({ timeout: 25000 })
+    await page.locator('.rt-count i.on').waitFor({ state: 'attached', timeout: 25000 })
     await recovery
     intentionalSocketOutage = false
     // The dashboard uses the same private stream instead of polling.

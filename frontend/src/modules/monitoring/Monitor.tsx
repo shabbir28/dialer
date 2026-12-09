@@ -9,7 +9,7 @@ import { useMonitoringStream } from './useMonitoringStream'
 import type { AgentStatus, MainReport } from './types'
 import './realtime.css'
 
-const REFRESH_CHOICES = [3, 5, 10, 30, 0]
+const REFRESH_CHOICES = [1, 3, 5, 10, 30, 0]
 const DIAL_LEVELS = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 8, 10, 15, 20, 25, 30, 40]
 type CampaignRow = { id: number; parent_id?: number | null; configuration: { revision: number; options: Record<string, unknown> } }
 
@@ -41,7 +41,7 @@ export default function Monitor() {
   const hidePaused = params.get('hide_paused') === '1'
   const hideWaiting = params.get('hide_waiting') === '1'
   const more = params.get('more') === '1'
-  const refreshSeconds = params.has('refresh') ? Number(params.get('refresh')) : 5
+  const refreshSeconds = params.has('refresh') ? Number(params.get('refresh')) : 3
   const set = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params)
     for (const [key, value] of Object.entries(changes)) {
@@ -75,7 +75,6 @@ export default function Monitor() {
   }, [])
   const report = query.data
   const elapsed = Math.max(0, Math.floor((now - query.dataUpdatedAt) / 1000))
-  const remaining = refreshSeconds > 0 ? Math.max(0, refreshSeconds - elapsed) : null
 
   const canTune = !!session?.permissions.includes('campaigns.manage')
   const [level, setLevel] = useState('')
@@ -146,8 +145,8 @@ export default function Monitor() {
             {REFRESH_CHOICES.map((s) => <option key={s} value={s}>{s === 0 ? 'Off' : s + ' s'}</option>)}
           </select>
         </label>
-        <span className="rt-count" title={socketLive ? 'Live updates connected' : 'Waiting for the live connection'}>
-          refresh: {remaining ?? '—'} <i className={socketLive ? 'on' : 'warn'} />
+        <span className="rt-count rt-sr" role="status">
+          {socketLive ? 'Live updates connected' : 'Waiting for the live connection'} <i className={socketLive ? 'on' : 'warn'} />
         </span>
       </section>
       {apply.isError && <p className="rt-error" role="alert">The dial level could not be saved. Reload and try again.</p>}
