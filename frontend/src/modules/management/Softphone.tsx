@@ -130,7 +130,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const base = '/api/v1/organizations/' + org + '/softphone'
   const allows = (permission: DialerPermission) => !agent || agent.permissions.includes(permission)
   const canReadHistory = allows('call_history')
-  const canDispatch = !agent && session?.permissions.includes('agents.read') === true
+  const canDispatch = !agent && (session?.permissions.includes('agents.read') === true || session?.role.startsWith('custom:') === true)
   const [mode, setMode] = useState<'active' | 'manual'>('manual')
   const [autoCall, setAutoCall] = useState(false)
   const [autoNotice, setAutoNotice] = useState('')

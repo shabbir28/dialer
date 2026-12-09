@@ -107,6 +107,21 @@ final class SoftphoneDialTest extends TestCase
         $switch($off->id, $occupied->id)->assertForbidden();
     }
 
+    public function test_custom_role_members_can_dial_from_their_extension_but_portal_agents_cannot(): void
+    {
+        $this->assignExtension();
+        $role = \App\Modules\Identity\PlatformRole::create(['name' => 'Desk '.Str::random(6), 'name_key' => Str::random(12)]);
+        $this->user->update(['platform_role' => 'custom', 'platform_role_id' => $role->id]);
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($this->user->refresh(), 'web')->withSession(['identity.version' => $this->user->session_version, 'identity.expires_at' => now()->addHour()->timestamp]);
+        $this->dial('+15550100000')->assertOk()->assertJsonPath('data.extension', '1001');
+
+        $this->user->update(['platform_role' => 'agent', 'platform_role_id' => null]);
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($this->user->refresh(), 'web')->withSession(['identity.version' => $this->user->session_version, 'identity.expires_at' => now()->addHour()->timestamp]);
+        $this->dial('+15550100000')->assertForbidden();
+    }
+
     public function test_pausing_persists_and_prevents_new_calls_until_resumed(): void
     {
         $base = '/api/v1/organizations/'.$this->org->id.'/softphone';
