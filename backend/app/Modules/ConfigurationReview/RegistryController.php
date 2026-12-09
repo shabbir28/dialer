@@ -42,6 +42,7 @@ final class RegistryController
                 'options' => json_decode($last?->options ?? '{}', flags: JSON_THROW_ON_ERROR),
                 'published_options' => json_decode($active?->options ?? '{}', flags: JSON_THROW_ON_ERROR),
                 'published_state' => $active?->desired_state,
+                'review_state' => $last?->review_state,
             ]];
         });
     }

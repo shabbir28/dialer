@@ -13,19 +13,26 @@ import type { OptionValues } from './CampaignOptions'
 import './campaign.css'
 
 export type CampaignRow = RecordRow & {parent_id?:number|null; configuration:{
-  revision:number; options:OptionValues; published_options:OptionValues; published_state:'active'|'paused'|null
+  revision:number; options:OptionValues; published_options:OptionValues; published_state:'active'|'paused'|null; review_state?:'draft'|'approved'|'published'|null
 }}
-const statuses=['Active','Paused','Draft','Completed']
+const statuses=['Active','Awaiting approval','Ready to publish','Paused','Draft','Completed']
 function state(row:CampaignRow) {
   if(row.archived_at)return 'Archived'
   const {published_state,published_options}=row.configuration
-  if(!published_state)return 'Draft'
+  if(!published_state){
+    // Choosing Active only requests it: a second person approves the saved version, then it is published.
+    if(row.configuration.options.requested_status==='Active'){
+      if(row.configuration.review_state==='draft')return 'Awaiting approval'
+      if(row.configuration.review_state==='approved')return 'Ready to publish'
+    }
+    return 'Draft'
+  }
   if(published_options.requested_status==='Completed'||published_options.requested_status==='Archived'||published_options.requested_status==='Draft')return published_options.requested_status
   return published_state==='active'?'Active':'Paused'
 }
 function displayOptions(row:CampaignRow){return row.current_version?row.configuration.published_options:row.configuration.options}
 function text(v:OptionValues[string]|undefined){return v===undefined?'—':typeof v==='boolean'?(v?'On':'Off'):String(v)}
-function badge(row:CampaignRow){const s=state(row);return <Status tone={s==='Active'?'good':s==='Paused'?'warn':'neutral'}>{s}</Status>}
+function badge(row:CampaignRow){const s=state(row);return <Status tone={s==='Active'?'good':s==='Paused'||s==='Awaiting approval'||s==='Ready to publish'?'warn':'neutral'}>{s}</Status>}
 type Lookup={id:number;name:string;kind?:string;archived_at?:string|null}
 function useLookup(base:string,path:string,allowed:boolean){
   return useQuery({queryKey:['campaign-reference',base+'/'+path],enabled:allowed,queryFn:({signal})=>readDirectory<Lookup>(base+'/'+path,signal)})
@@ -102,7 +109,7 @@ function CampaignScreen({orgId,settings}:{orgId:number;settings:boolean}){
         <Button disabled={registry.isFetching} onClick={()=>void registry.refetch()}><RefreshCw size={14}/>Refresh</Button>
         {canEdit&&<Button variant="primary" onClick={()=>navigate(path+'?view=new')}><Plus size={14}/>New campaign</Button>}
       </PageHeader>
-      <RegisterSummary metrics={['Campaigns','Active','Paused','Draft'].map(label=>({label,value:label==='Campaigns'?rows.length:rows.filter(r=>state(r)===label).length}))}/>
+      <RegisterSummary metrics={['Campaigns','Active','Pending','Paused','Draft'].map(label=>({label,value:label==='Campaigns'?rows.length:label==='Pending'?rows.filter(r=>['Awaiting approval','Ready to publish'].includes(state(r))).length:rows.filter(r=>state(r)===label).length}))}/>
       <DataTable title="Campaigns" className="campaign-register" selectRows={false} rows={rows.filter(r=>!r.parent_id||!parentOf(r)||open.has(r.parent_id))} rowId={r=>r.id}
         empty="No campaigns yet" emptyDescription="A campaign sets how one calling effort dials: the mode, trunks, recording and agent groups. Create one to start."
         emptyAction={canEdit?<Button variant="primary" onClick={()=>navigate(path+'?view=new')}><Plus size={14}/>New campaign</Button>:undefined} actionLabel={r=>r.name} actions={actions} searchPlaceholder="Search campaign name" searchValue={r=>r.name}

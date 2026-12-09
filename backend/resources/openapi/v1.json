@@ -35627,6 +35627,19 @@
               "published_options": {
                 "$ref": "#/components/schemas/CampaignOptions"
               },
+              "review_state": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "draft",
+                  "approved",
+                  "published",
+                  null
+                ],
+                "description": "Review state of the latest saved version; a campaign only becomes live once that version is approved by a second person and published."
+              },
               "published_state": {
                 "type": [
                   "string",

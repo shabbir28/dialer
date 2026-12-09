@@ -170,7 +170,7 @@ final class ReferenceWorkflowTest extends WorkspaceTestCase
         $edit = ['name'=>'Review desk','expected_revision'=>2,'options'=>['dial_mode'=>'Blended','requested_status'=>'Active','dial_level'=>1.5]];
         $this->patchJson($url.'/'.$id, $edit)->assertOk();
         $this->getJson($url)->assertOk()->assertJsonPath('data.0.configuration.revision',3)
-            ->assertJsonPath('data.0.configuration.options.dial_level',1.5)->assertJsonPath('data.0.configuration.published_state',null);
+            ->assertJsonPath('data.0.configuration.options.dial_level',1.5)->assertJsonPath('data.0.configuration.published_state',null)->assertJsonPath('data.0.configuration.review_state','draft');
         $this->getJson($versions)->assertOk()->assertJsonPath('data.0.desired_state','active')->assertJsonPath('data.0.review_state','draft');
         $this->patchJson($url.'/'.$id, ['name'=>'Stale'] + $edit)->assertConflict();
         $this->patchJson($url.'/'.$id, ['name'=>'Missing revision','options'=>[]])->assertUnprocessable();
