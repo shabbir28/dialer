@@ -50,3 +50,9 @@
 .campaign-name.is-sub > div { display: grid; }
 .campaign-lineage { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -6px 0 12px; font-size: 13px; color: var(--quiet); }
 .campaign-lineage svg { color: var(--quiet); }
+
+.campaign-name.has-toggle { display: flex; align-items: flex-start; gap: 6px; }
+.campaign-name.has-toggle > div { display: grid; gap: 2px; }
+.campaign-toggle { flex: none; width: 22px; height: 22px; display: inline-grid; place-items: center; margin-top: 0; border: 1px solid var(--line, rgba(128,128,128,.3)); border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; padding: 0; }
+.campaign-toggle:hover { color: var(--ink); background: rgba(128,128,128,.12); }
+.campaign-toggle.is-empty { border-color: transparent; cursor: default; pointer-events: none; }

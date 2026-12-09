@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration;
 
 use App\Modules\Identity\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 final class PlatformAccessTest extends WorkspaceTestCase
@@ -93,6 +94,12 @@ final class PlatformAccessTest extends WorkspaceTestCase
         $other = $this->postJson($users, [...$values, 'email' => Str::uuid().'@goconnectivo.com', 'role' => $role, 'organization_id' => $foreign->id])
             ->assertCreated()->json('data.id');
         $this->asMember($admin);
+        // Campaign isolation: with no shared campaign the Admin does not see the new user yet.
+        $this->getJson($users)->assertOk()->assertJsonMissing(['id' => $desk]);
+        $campaign = DB::table('campaigns')->insertGetId(['organization_id' => $home->id, 'code' => 'DESK', 'name' => 'Desk', 'kind' => 'service', 'provider_key' => 'desk', 'current_version' => 0]);
+        foreach ([$admin->id, $desk] as $member) {
+            DB::table('campaign_assignments')->insert(['organization_id' => $home->id, 'user_id' => $member, 'campaign_id' => $campaign, 'created_at' => now()]);
+        }
         $this->getJson($users)->assertOk()->assertJsonFragment(['id' => $desk])->assertJsonMissing(['id' => $other]);
         $this->getJson($roles)->assertOk()->assertJsonFragment(['role' => $role, 'name' => 'Service Desk', 'active_users' => 1]);
         $this->patchJson($users.'/'.$desk, ['name' => 'Changed'])->assertForbidden();

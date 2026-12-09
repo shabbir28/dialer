@@ -57,8 +57,14 @@ final class User extends Authenticatable
             return $query;
         }
 
+        // Campaign isolation: an Admin only sees users who share at least one assigned campaign with them
+        // (a user with no campaign is not visible until one is assigned).
         return $query->whereIn('users.platform_role', ['custom', self::ROLES['agent']])->whereIn('users.id', DB::table('organization_memberships')
-            ->select('user_id')->whereIn('organization_id', Organization::visibleTo($actor)->select('o.id')));
+            ->select('user_id')->whereIn('organization_id', Organization::visibleTo($actor)->select('o.id')))
+            ->whereExists(fn ($shared) => $shared->select(DB::raw(1))->from('campaign_assignments as theirs')
+                ->join('campaign_assignments as mine', fn ($join) => $join->on('mine.campaign_id', '=', 'theirs.campaign_id')
+                    ->on('mine.organization_id', '=', 'theirs.organization_id'))
+                ->whereColumn('theirs.user_id', 'users.id')->where('mine.user_id', $actor->id));
     }
 
     public function permissions(): array

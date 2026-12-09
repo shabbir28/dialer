@@ -24,7 +24,7 @@ final class RegistryController
         $type = RegistryType::for($request);
         $rows = $type->model()::where('organization_id', $organization)
             ->when($request->routeIs('carriers.index.key'), fn ($query) => $query->where('kind','endpoint'))
-            ->when($type === RegistryType::Campaign, fn ($query) => $this->campaigns->scope($query, $request->user(), $organization))
+            ->when($type === RegistryType::Campaign, fn ($query) => $this->campaigns->scope($query, $request->user(), $organization)->whereNull('archived_at'))
             ->orderBy('code')->orderBy('id')
             ->paginate($request->integer('per_page', 25));
 
@@ -113,6 +113,11 @@ final class RegistryController
             abort_if($row->archived_at, 409);
             $row->archived_at = now();
             $row->save();
+            if ($type === RegistryType::Campaign && !$row->parent_id) {
+                // Deleting a campaign removes its groups too; history stays retained.
+                DB::table('campaigns')->where('organization_id', $organization)->where('parent_id', $row->id)
+                    ->whereNull('archived_at')->update(['archived_at' => now()]);
+            }
             return $row->toArray();
         });
 

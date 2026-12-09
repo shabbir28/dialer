@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { CornerDownRight, GitBranchPlus, Plus, RefreshCw } from 'lucide-react'
+import { ChevronDown, ChevronRight, CornerDownRight, GitBranchPlus, Plus, RefreshCw } from 'lucide-react'
 import { Button, EmptyState, ErrorState, Modal, PageHeader, RegisterSummary, Skeleton, Status, Tabs } from '../../ui'
 import { DataTable } from '../../DataTable'
 import { useWorkspace } from '../../workspace-context'
@@ -15,7 +15,7 @@ import './campaign.css'
 export type CampaignRow = RecordRow & {parent_id?:number|null; configuration:{
   revision:number; options:OptionValues; published_options:OptionValues; published_state:'active'|'paused'|null
 }}
-const statuses=['Active','Paused','Draft','Archived','Completed']
+const statuses=['Active','Paused','Draft','Completed']
 function state(row:CampaignRow) {
   if(row.archived_at)return 'Archived'
   const {published_state,published_options}=row.configuration
@@ -57,6 +57,8 @@ function CampaignScreen({orgId,settings}:{orgId:number;settings:boolean}){
   const trunk=(v:OptionValues[string]|undefined)=>reference(v,trunks.data)
   const team=(v:OptionValues[string]|undefined)=>Array.isArray(v)?v.map(id=>reference(id,teams.data)).join(', ')||'—':reference(v,teams.data)
   const [removing,setRemoving]=useState<CampaignRow|null>(null)
+  const [open,setOpen]=useState<Set<number>>(()=>new Set())
+  const toggle=(id:number)=>setOpen(prev=>{const next=new Set(prev);if(next.has(id))next.delete(id);else next.add(id);return next})
   const url=(r:CampaignRow,action='open')=>path+(action==='edit'?'/settings':'')+'?record='+r.id+(action==='duplicate'?'&view=duplicate':action==='sub'?'&view=sub':'')
   const parentOf=(r:CampaignRow)=>r.parent_id?rows.find(p=>p.id===r.parent_id):undefined
   const childrenOf=(r:CampaignRow)=>rows.filter(c=>c.parent_id===r.id)
@@ -67,7 +69,7 @@ function CampaignScreen({orgId,settings}:{orgId:number;settings:boolean}){
     context.notify(message)
   }
   const archive=useMutation({mutationFn:(id:number)=>apiRequest(base+'/'+id,{method:'DELETE'}),onSuccess:async()=>{
-    setRemoving(null);await changed('Campaign archived');navigate(path)
+    const group=!!removing?.parent_id;setRemoving(null);await changed(group?'Group deleted':'Campaign deleted');navigate(path)
   }})
   if(registry.isPending)return <Skeleton label="Loading campaigns"/>
   if(registry.isError)return <ErrorState message={registry.error.message} retry={()=>void registry.refetch()}/>
@@ -81,7 +83,7 @@ function CampaignScreen({orgId,settings}:{orgId:number;settings:boolean}){
     {canEdit && <>{!r.archived_at&&<Link className="btn btn-quiet" to={url(r,'edit')}>Edit settings</Link>}
       {canAddSub(r)&&<Link className="btn btn-quiet" to={url(r,'sub')}>Add group</Link>}
       <Link className="btn btn-quiet" to={url(r,'duplicate')}>Duplicate</Link>
-      {!r.archived_at&&<Button variant="danger" onClick={()=>{archive.reset();setRemoving(r)}}>Archive…</Button>}</>}
+      {!r.archived_at&&<Button variant="danger" onClick={()=>{archive.reset();setRemoving(r)}}>Delete…</Button>}</>}
   </>
   return <div className="campaign-workspace">
     {row?<><Link className="text-link" to={path}>‹ Campaigns</Link>
@@ -89,7 +91,7 @@ function CampaignScreen({orgId,settings}:{orgId:number;settings:boolean}){
         {canAddSub(row)&&<Link className="btn btn-secondary" to={url(row,'sub')}><GitBranchPlus size={14}/>Add group</Link>}
         {canEdit&&!row.archived_at&&<Link className="btn btn-primary" to={url(row,'edit')}>Edit settings</Link>}
         {canEdit&&<Link className="btn btn-secondary" to={url(row,'duplicate')}>Duplicate</Link>}
-        {canEdit&&!row.archived_at&&<Button onClick={()=>{archive.reset();setRemoving(row)}}>Archive</Button>}
+        {canEdit&&!row.archived_at&&<Button onClick={()=>{archive.reset();setRemoving(row)}}>Delete</Button>}
       </PageHeader>
       {parentOf(row)&&<p className="campaign-lineage"><CornerDownRight size={14}/>Group of <Link to={url(parentOf(row)!)}>{parentOf(row)!.name}</Link></p>}
       {!row.parent_id&&childrenOf(row).length>0&&<p className="campaign-lineage">Groups: {childrenOf(row).map((c,i)=><span key={c.id}>{i>0&&', '}<Link to={url(c)}>{c.name}</Link></span>)}</p>}
@@ -101,7 +103,7 @@ function CampaignScreen({orgId,settings}:{orgId:number;settings:boolean}){
         {canEdit&&<Button variant="primary" onClick={()=>navigate(path+'?view=new')}><Plus size={14}/>New campaign</Button>}
       </PageHeader>
       <RegisterSummary metrics={['Campaigns','Active','Paused','Draft'].map(label=>({label,value:label==='Campaigns'?rows.length:rows.filter(r=>state(r)===label).length}))}/>
-      <DataTable title="Campaigns" className="campaign-register" rows={rows} rowId={r=>r.id}
+      <DataTable title="Campaigns" className="campaign-register" rows={rows.filter(r=>!r.parent_id||!parentOf(r)||open.has(r.parent_id))} rowId={r=>r.id}
         empty="No campaigns yet" emptyDescription="A campaign sets how one calling effort dials: the mode, trunks, recording and agent groups. Create one to start."
         emptyAction={canEdit?<Button variant="primary" onClick={()=>navigate(path+'?view=new')}><Plus size={14}/>New campaign</Button>:undefined} actionLabel={r=>r.name} actions={actions} searchPlaceholder="Search campaign name" searchValue={r=>r.name}
         initialSort={{id:'campaign',direction:'asc'}} filter={{label:'Status',segmented:true,options:statuses.map(value=>({value,label:value})),match:(r,s)=>state(r)===s}}
@@ -109,7 +111,12 @@ function CampaignScreen({orgId,settings}:{orgId:number;settings:boolean}){
           // Sorting by parent name keeps each group directly under its campaign.
           {id:'campaign',label:'Campaign',value:r=>parentOf(r)?parentOf(r)!.name+'\u0000'+r.name:r.name,render:r=>parentOf(r)
             ?<div className="campaign-name is-sub"><CornerDownRight size={14} aria-hidden="true"/><div><Link to={url(r,settings && canEdit && !r.archived_at?'edit':'open')}>{r.name}</Link><small>Group of {parentOf(r)!.name}</small></div></div>
-            :<div className="campaign-name"><Link to={url(r,settings && canEdit && !r.archived_at?'edit':'open')}>{r.name}</Link><small>{String(displayOptions(r).description??r.code)}{childrenOf(r).length>0?' · '+childrenOf(r).length+' group'+(childrenOf(r).length>1?'s':''):''}</small></div>},
+            :<div className="campaign-name has-toggle">
+              {childrenOf(r).length>0
+                ?<button type="button" className="campaign-toggle" aria-expanded={open.has(r.id)} aria-label={(open.has(r.id)?'Collapse':'Expand')+' groups of '+r.name} onClick={()=>toggle(r.id)}>
+                  {open.has(r.id)?<ChevronDown size={15} aria-hidden="true"/>:<ChevronRight size={15} aria-hidden="true"/>}</button>
+                :<span className="campaign-toggle is-empty" aria-hidden="true"/>}
+              <div><Link to={url(r,settings && canEdit && !r.archived_at?'edit':'open')}>{r.name}</Link><small>{String(displayOptions(r).description??r.code)}{childrenOf(r).length>0?' · '+childrenOf(r).length+' group'+(childrenOf(r).length>1?'s':''):''}</small></div></div>},
           {id:'mode',label:'Dial mode',value:r=>String(displayOptions(r).dial_mode??'—')},
           {id:'status',label:'Status',value:state,render:badge},
           {id:'level',label:'Dial level',value:r=>displayOptions(r).dial_level as number ?? '—'},
@@ -120,11 +127,11 @@ function CampaignScreen({orgId,settings}:{orgId:number;settings:boolean}){
           {id:'team',label:'Agent groups',value:r=>team(displayOptions(r).team_ids??displayOptions(r).team_id)},
         ]}/>
     </>}
-    {removing&&<Modal title="Archive campaign?" onClose={()=>{if(!archive.isPending)setRemoving(null)}}>
-      <p>Archive {removing.name} and retain its configuration history.</p>
+    {removing&&<Modal title={removing.parent_id?'Delete group?':'Delete campaign?'} onClose={()=>{if(!archive.isPending)setRemoving(null)}}>
+      <p>Delete {removing.name}{childrenOf(removing).length>0?' and its '+childrenOf(removing).length+' group'+(childrenOf(removing).length>1?'s':''):''}? It disappears from campaigns and user access.</p>
       {archive.isError&&<ErrorState message={archive.error.message}/>}
       <div className="actions"><Button disabled={archive.isPending} onClick={()=>setRemoving(null)}>Cancel</Button>
-        <Button variant="danger" disabled={archive.isPending} onClick={()=>archive.mutate(removing.id)}>Archive campaign</Button></div>
+        <Button variant="danger" disabled={archive.isPending} onClick={()=>archive.mutate(removing.id)}>{removing.parent_id?'Delete group':'Delete campaign'}</Button></div>
     </Modal>}
   </div>
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration;
 
 use App\Modules\Identity\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 final class AgentPortalTest extends WorkspaceTestCase
@@ -35,6 +36,11 @@ final class AgentPortalTest extends WorkspaceTestCase
 
         $agent = $this->postJson($users, $values + ['organization_id' => $workspace->id, 'team_id' => $group])
             ->assertCreated()->assertJsonPath('data.role', 'agent')->json('data.id');
+        $this->getJson($users)->assertOk()->assertJsonMissing(['id' => $agent]); // no shared campaign yet
+        $campaign = DB::table('campaigns')->insertGetId(['organization_id' => $workspace->id, 'code' => 'AGENTS', 'name' => 'Agents', 'kind' => 'service', 'provider_key' => 'agents', 'current_version' => 0]);
+        foreach ([$admin->id, $agent] as $member) {
+            DB::table('campaign_assignments')->insert(['organization_id' => $workspace->id, 'user_id' => $member, 'campaign_id' => $campaign, 'created_at' => now()]);
+        }
         $this->getJson($users)->assertOk()->assertJsonFragment(['id' => $agent])->assertJsonMissing(['id' => $super->id]);
         $this->getJson($portal)->assertForbidden();
         $this->patchJson($base.'/memberships/'.$super->id.'/agent-group', ['team_id' => $group])->assertForbidden();
