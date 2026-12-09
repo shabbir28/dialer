@@ -104,7 +104,13 @@ final class SoftphoneAutoTest extends WorkspaceTestCase
         [$limited] = $this->member('viewer', 'agent');
         $this->org->members()->attach($limited->id, ['role'=>'viewer']);
         $this->asMember($limited);
-        $this->getJson($this->url())->assertForbidden();
+        // Agents rehearse without lead-list access, but only from their own extension.
+        $this->getJson($this->url())->assertConflict();
+        $line = $this->record('extension-profiles', 'Agent desk', ['assigned_user_id'=>$limited->id, 'softphone'=>'Yes', 'status'=>'Active', 'number'=>'1002', 'asset_code'=>'TEST']);
+        $this->add('agent-subject', '12025550177');
+        $this->grant('agent-subject');
+        $this->getJson('/api/v1/organizations/'.$this->org->id.'/softphone/auto-next?extension_id='.$line.'&after_id=0')
+            ->assertOk()->assertJsonPath('data.mode', 'simulation');
     }
 
     public function test_scoped_campaign_lists_and_shared_numbers_in_the_auto_queue(): void

@@ -20,7 +20,9 @@ final class SoftphoneAutoController
     ): JsonResponse {
         $actor = $request->user();
         DirectoryAccess::scope($actor, $organization, 'useSoftphone');
-        abort_unless($actor->hasPermission('leads.read', $organization) && $actor->tokenCan('leads.read'), 403);
+        // Agents and custom-role members rehearse only the campaign lists assigned to them, without browsing lead lists.
+        $ownLeadsOnly = $actor->isAgent() || $actor->isCustomRole();
+        abort_unless($ownLeadsOnly || ($actor->hasPermission('leads.read', $organization) && $actor->tokenCan('leads.read')), 403);
         $state = $dialer->state($organization, $actor);
         $dialer->authorize($state, 'manual_dial');
         abort_if($state['paused'], 409, 'Resume your extension before starting Active mode.');
@@ -29,7 +31,7 @@ final class SoftphoneAutoController
 
         // Before campaign assignments are installed, regular members can use shared lists only.
         $campaignIds = $actor->isSuperAdmin() ? null : [];
-        if (!$actor->isSuperAdmin() && $actor->hasPermission('campaigns.read', $organization) && class_exists(CampaignAccess::class)) {
+        if (!$actor->isSuperAdmin() && ($ownLeadsOnly || $actor->hasPermission('campaigns.read', $organization)) && class_exists(CampaignAccess::class)) {
             $campaignIds = app(CampaignAccess::class)->ids($actor, $organization);
         }
         return ApiResponse::success($request, [

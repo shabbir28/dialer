@@ -585,7 +585,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   }, [base, org, cache, lineId, offerReady, nextInbound, assignment.dataUpdatedAt, Boolean(agent)]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const autoUnavailable = !extension ? 'Link an extension to use Active.' :
-    !session?.permissions.includes('leads.read') ? 'Active requires access to lead lists.' :
+    !(agent || session?.role === 'agent' || session?.role.startsWith('custom:') || session?.permissions.includes('leads.read')) ? 'Active requires access to lead lists.' :
     !allows('manual_dial') ? 'Dialing is disabled for your group.' : ''
   useEffect(() => {
     if (autoUnavailable || paused) setMode('manual')
