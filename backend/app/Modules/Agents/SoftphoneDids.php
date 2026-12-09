@@ -16,13 +16,20 @@ use Illuminate\Support\Facades\DB;
  */
 final class SoftphoneDids
 {
-    /** @return list<array{number: string, display: string, label: string}> */
+    /**
+     * Each number says what it is: an `inbound` number (customers call it; `routes_to` says who answers) or the
+     * extension's own `extension` caller ID (shown to customers on outbound calls only).
+     *
+     * @return list<array{number: string, display: string, label: string, kind: string, routes_to: string}>
+     */
     public function available(int $organization, User $actor, ?ConfigurationRecord $line): array
     {
         $destinations = DB::table('inbound_destinations')->where('organization_id', $organization)->where('kind', 'did')
             ->where('status', 'approved')->orderBy('name')->orderBy('id')->get(['id', 'code', 'name']);
         $preferences = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'did-preferences')
             ->whereIn('name', $destinations->pluck('id')->map(strval(...))->all())->get()->keyBy('name');
+        $extensions = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'extension-profiles')->get()
+            ->mapWithKeys(fn (ConfigurationRecord $row): array => [$row->id => (string) ($row->fields['number'] ?? '')]);
         $found = [];
         foreach ($destinations as $destination) {
             $fields = $preferences->get((string) $destination->id)?->fields ?? [];
@@ -30,12 +37,20 @@ final class SoftphoneDids
             $mine = $line !== null && ($fields['route_type'] ?? null) === 'extension' && ($fields['route_id'] ?? null) === $line->id
                 && ($fields['active'] ?? true) !== false;
             if ($national !== '' && ($actor->isSuperAdmin() || $mine)) {
-                $found[$national] ??= ['number' => $national, 'display' => self::display($national), 'label' => (string) ($fields['description'] ?? $destination->name)];
+                $label = (string) ($fields['description'] ?? $destination->name);
+                $found[$national] ??= ['number' => $national, 'display' => self::display($national),
+                    // A label that only repeats the number says nothing, so it is left out.
+                    'label' => self::national($label) === $national ? '' : $label, 'kind' => 'inbound',
+                    'routes_to' => match ($fields['route_type'] ?? null) {
+                        'extension' => ($extensions[$fields['route_id'] ?? 0] ?? '') !== '' ? 'Extension '.$extensions[$fields['route_id']] : 'Not assigned',
+                        'webhook' => 'Programmable voice', 'queue' => 'Queue', 'ivr' => 'IVR menu', 'voicemail' => 'Voicemail',
+                        'conference' => 'Conference', 'time-condition' => 'Time condition', default => 'Not assigned',
+                    }];
             }
         }
         $own = $line === null ? '' : self::national((string) ($line->fields['caller_id'] ?? ''));
         if ($own !== '' && !isset($found[$own])) {
-            $found[$own] = ['number' => $own, 'display' => self::display($own), 'label' => 'Extension caller ID'];
+            $found[$own] = ['number' => $own, 'display' => self::display($own), 'label' => '', 'kind' => 'extension', 'routes_to' => 'Extension '.$line->fields['number']];
         }
 
         return array_values($found);

@@ -75,7 +75,7 @@ final class SoftphoneDidsTest extends TestCase
     {
         $this->as($this->manager);
         $agent = $this->getJson($this->url('extension'))->assertOk();
-        self::assertSame([['number' => '2054600275', 'display' => '+1 205 460 0275', 'label' => 'Sales line']], $agent->json('data.dids'));
+        self::assertSame([['number' => '2054600275', 'display' => '+1 205 460 0275', 'label' => 'Sales line', 'kind' => 'inbound', 'routes_to' => 'Extension 1002']], $agent->json('data.dids'));
         $agent->assertJsonPath('data.caller_id', '2054600275');
 
         $this->as($this->admin);
@@ -83,6 +83,8 @@ final class SoftphoneDidsTest extends TestCase
         self::assertSame(['2054600275', '2054600276', '4425293660'], array_column($all->json('data.dids'), 'number'));
         // The draft number is not offered. The extension's own caller ID is the default until another number is picked.
         $all->assertJsonPath('data.caller_id', '4425293660');
+        self::assertSame(['inbound', 'inbound', 'extension'], array_column($all->json('data.dids'), 'kind'));
+        self::assertSame(['Extension 1002', 'Queue', 'Extension 1001'], array_column($all->json('data.dids'), 'routes_to'));
     }
 
     public function test_the_super_admin_picks_the_outbound_number_and_only_from_the_numbers_shown(): void

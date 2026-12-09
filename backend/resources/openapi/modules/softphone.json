@@ -93,7 +93,9 @@
                             "required": [
                               "number",
                               "display",
-                              "label"
+                              "label",
+                              "kind",
+                              "routes_to"
                             ],
                             "properties": {
                               "number": {
@@ -103,6 +105,16 @@
                                 "type": "string"
                               },
                               "label": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "inbound",
+                                  "extension"
+                                ]
+                              },
+                              "routes_to": {
                                 "type": "string"
                               }
                             }
