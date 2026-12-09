@@ -1,5 +1,15 @@
 # Custom Dialer implementation and verification
 
+## Campaign groups and per-user campaign access · 9 December 2026
+
+A campaign can have **groups**. Add one from a campaign's Actions menu; it starts from the campaign's settings and sits under it in the register. Groups are one level deep and always belong to a live campaign in the same workspace.
+
+Each member now sees only the campaigns assigned to them. Assigning a campaign also gives access to all of its groups. A member with no assignment sees no campaign data. Super Admin is not restricted, and a campaign a member creates is assigned to them. The scope applies to the campaign register and its versions, workspace overview counts, live-monitoring campaign statistics, lead lists, leads, search and filter preview, the hopper, dialing simulation and call-control campaign references. Other campaigns answer as not found. Assignment is set in **Add user** or **Edit user → Access → Campaign access**. Admins assign only agents and custom-role users, and only campaigns they can see themselves. Changes are audited.
+
+**Release note.** The `campaign_assignments` migration backfills every member who is not a Super Admin with the live top-level campaigns of their current workspaces, so nobody loses access when this release is activated. It is idempotent. Review the three-way effect before running `custom-dialer-deploy --migrate`: two additive migrations (`campaigns.parent_id`, `campaign_assignments`) and no destructive change. To undo, remove the assignments and drop the table and column; nothing else depends on them.
+
+Evidence on an isolated PostgreSQL test database: 4 new integration tests (access, validation, assignment scope, the release backfill) pass, and the campaign, monitoring, lead and reference workflow suites pass with OpenAPI response validation. The same 18 Softphone, Voice and platform-role integration tests fail on the unmodified remote tip and are unchanged by this work. The browser suite was not part of this verification.
+
 ## Portal header and Softphone navigation · 9 December 2026
 
 The tools and Agent headers now keep the Dialvora wordmark and screen title aligned. Administration accounts opening the tools link for Softphone enter the admin workspace with its sidebar and existing page permissions. Agent and Softphone-only accounts retain their own portal navigation.

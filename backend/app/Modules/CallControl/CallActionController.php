@@ -103,7 +103,8 @@ final class CallActionController
             'queue_id' => fn (int $id): bool => DB::table('inbound_destinations')->where('organization_id', $organization)->where('kind', 'queue')->where('id', $id)->exists(),
             'agent_id' => fn (int $id): bool => DB::table('organization_memberships')->where('organization_id', $organization)->where('user_id', $id)->exists(),
             'conference_id' => fn (int $id): bool => ConfigurationRecord::where('organization_id', $organization)->where('kind', 'conferences')->whereKey($id)->exists(),
-            'campaign_id' => fn (int $id): bool => DB::table('campaigns')->where('organization_id', $organization)->where('id', $id)->whereNull('archived_at')->exists(),
+            'campaign_id' => fn (int $id): bool => DB::table('campaigns')->where('organization_id', $organization)->where('id', $id)->whereNull('archived_at')->exists()
+                && app(\App\Modules\Campaigns\CampaignAccess::class)->allows(request()->user(), $organization, $id),
             'extension' => fn (string $code): bool => DB::table('carrier_assets')->where('organization_id', $organization)->where('kind', 'endpoint')->where('code', $code)->whereNull('archived_at')->exists(),
             'audio_id' => fn (int $id): bool => ConfigurationRecord::where('organization_id', $organization)->where('kind', 'audio-library')->whereKey($id)->exists(),
         ];

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\ConfigurationReview;
 
+use App\Modules\Campaigns\CampaignAccess;
 use App\Modules\Foundation\Http\ApiResponse;
 use App\Modules\Carriers\InventoryProfiles;
 use App\Modules\Organizations\DirectoryAccess;
@@ -14,14 +15,17 @@ use Illuminate\Support\Facades\DB;
 
 final class RegistryController
 {
-    public function __construct(private readonly DirectoryAccess $directory, private readonly ProviderRead $provider, private readonly InventoryProfiles $profiles) {}
+    public function __construct(private readonly DirectoryAccess $directory, private readonly ProviderRead $provider, private readonly InventoryProfiles $profiles,
+        private readonly CampaignAccess $campaigns) {}
 
     public function index(RegistryRequest $request, int $organization): JsonResponse
     {
         DirectoryAccess::scope($request->user(), $organization);
         $type = RegistryType::for($request);
         $rows = $type->model()::where('organization_id', $organization)
-            ->when($request->routeIs('carriers.index.key'), fn ($query) => $query->where('kind','endpoint'))->orderBy('code')->orderBy('id')
+            ->when($request->routeIs('carriers.index.key'), fn ($query) => $query->where('kind','endpoint'))
+            ->when($type === RegistryType::Campaign, fn ($query) => $this->campaigns->scope($query, $request->user(), $organization))
+            ->orderBy('code')->orderBy('id')
             ->paginate($request->integer('per_page', 25));
 
         if ($type !== RegistryType::Campaign || $request->routeIs('*.key')) {
@@ -47,7 +51,14 @@ final class RegistryController
         $type = RegistryType::for($request);
         $result = $this->directory->change($request, $organization, 'manage', $type->value.'.created',
             function () use ($type, $request, $organization) {
-                $row = $type->model()::create([...$request->safe()->only(['code','name','kind','provider_key']), 'organization_id' => $organization])->refresh();
+                if ($type === RegistryType::Campaign && $request->filled('parent_id')) {
+                    abort_unless($this->campaigns->allows($request->user(), $organization, $request->integer('parent_id')), 404);
+                }
+                $fields = $type === RegistryType::Campaign ? ['code','name','kind','provider_key','parent_id'] : ['code','name','kind','provider_key'];
+                $row = $type->model()::create([...$request->safe()->only($fields), 'organization_id' => $organization])->refresh();
+                if ($type === RegistryType::Campaign && !$row->parent_id) {
+                    $this->campaigns->grant($request->user(), $organization, $row->id);
+                }
                 if ($type === RegistryType::Carrier && $request->has('profile')) {
                     $this->profiles->save($request->user(),$row,$request->validated('profile'),0);
                 }
@@ -217,6 +228,9 @@ final class RegistryController
         if (request()->routeIs('carriers.*.key')) {
             $query->where('kind', 'endpoint');
         }
-        return ($lock ? $query->lockForUpdate() : $query)->firstOrFail();
+        $row = ($lock ? $query->lockForUpdate() : $query)->firstOrFail();
+        // Another campaign's records stay invisible: the same response as a campaign that does not exist.
+        abort_if($type === RegistryType::Campaign && !$this->campaigns->allows(request()->user(), $organization, $row->id), 404);
+        return $row;
     }
 }

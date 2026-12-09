@@ -14,6 +14,9 @@ final class LeadFilterPreviewController
     {
         DirectoryAccess::scope($request->user(), $organization);
         $list = LeadList::where('organization_id', $organization)->findOrFail($request->integer('list_id'));
+        $campaign = \App\Modules\Workspace\ConfigurationRecord::where('organization_id', $organization)->where('kind', 'list-preferences')
+            ->where('name', (string) $list->id)->value('fields->campaign_id');
+        abort_unless(app(\App\Modules\Campaigns\CampaignAccess::class)->allows($request->user(), $organization, $campaign), 404);
         $rules = $request->validated('rules');
         LeadFilterRules::validate($rules, 'rules');
         return ApiResponse::success($request, [

@@ -58,6 +58,7 @@ final class DialingController
                 ->where(["id" => $input["campaign_id"], "organization_id" => $organization])
                 ->whereNull("archived_at")
                 ->firstOrFail();
+            abort_unless(app(\App\Modules\Campaigns\CampaignAccess::class)->allows($r->user(), $organization, $campaign->id), 404);
             $steps = ["fixture_selected", "campaign_scope_verified"];
             if ($input["mode"] === "history_replay") {
                 $call = CallRecord::where("organization_id", $organization)->findOrFail($input["call_id"]);

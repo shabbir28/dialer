@@ -29,7 +29,8 @@ final class LeadHopperController
         $observed = collect($snapshot['campaigns'] ?? [])->keyBy('provider_id');
         $campaigns = [];
         $entries = [];
-        foreach (Campaign::where('organization_id',$organization)->whereNull('archived_at')->orderBy('name')->get(['id','name','provider_key']) as $campaign) {
+        $visible = app(\App\Modules\Campaigns\CampaignAccess::class)->scope(Campaign::where('organization_id',$organization)->whereNull('archived_at'), $request->user(), $organization);
+        foreach ($visible->orderBy('name')->get(['id','name','provider_key']) as $campaign) {
             $providerId = 'mock:'.$organization.':'.$campaign->provider_key;
             $queue = $observed->has($providerId) ? $this->provider->campaignOperations($organization,$providerId) : null;
             $campaigns[] = ['id'=>$campaign->id,'name'=>$campaign->name,'mapped'=>isset($queue['hopper'])];

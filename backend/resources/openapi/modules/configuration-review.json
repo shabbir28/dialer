@@ -194,6 +194,14 @@
                   },
                   "options": {
                     "$ref": "#/components/schemas/CampaignOptions"
+                  },
+                  "parent_id": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "description": "Create this campaign as a group of a live top-level campaign in the same organization."
                   }
                 },
                 "additionalProperties": false
@@ -1928,6 +1936,7 @@
         "required": [
           "id",
           "organization_id",
+          "parent_id",
           "code",
           "name",
           "kind",
@@ -1943,6 +1952,14 @@
           "organization_id": {
             "type": "integer",
             "minimum": 1
+          },
+          "parent_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "description": "The campaign this group belongs to; null for a top-level campaign."
           },
           "code": {
             "type": "string",

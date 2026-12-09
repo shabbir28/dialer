@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import './user-form.css'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -11,6 +12,7 @@ import { customRoleLabel, isCustomRole, platformRoleLabel, platformRoles, platfo
 import { DataTable } from './DataTable'
 import { extensionProfilesUrl, NewUserExtension, UserExtension } from './modules/management/UserExtension'
 import { UserOrganizationAccess } from './modules/management/UserOrganizationAccess'
+import { assignCampaigns, CampaignAccessEditor, CampaignsCell, NewUserCampaignPicker, useCampaignAssignments } from './modules/management/CampaignAccess'
 import { usePlatformRoles } from './modules/management/platform-roles'
 import './modules/management/outbound.css'
 import { downloadInventory } from './modules/inventory-csv'
@@ -234,8 +236,10 @@ function UserEditor({
   onClose: () => void
   onSaved: () => void
 }) {
-  const { session, orgId, organizations } = useWorkspace()
+  const { session, orgId, organizations, notify } = useWorkspace()
   const cache = useQueryClient()
+  // Campaigns chosen in "Add user"; saved right after the account is created.
+  const [newCampaigns, setNewCampaigns] = useState<Set<number>>(() => new Set())
   const canAssignBuiltIns = session?.permissions.includes('identity.users.manage') === true
   const roles = usePlatformRoles()
   const workspaces = organizations.filter(organization => organization.role === 'owner' || organization.role === 'manager')
@@ -266,6 +270,10 @@ function UserEditor({
   })
   const selectedRole = useWatch({ control, name: 'role' })
   const workspaceId = useWatch({ control, name: 'organization_id' })
+  useEffect(() => {
+    // The Access tab has no workspace field; fall back to the first workspace this person can manage.
+    if (!user && workspaceId === undefined && workspaces[0]) setValue('organization_id', workspaces[0].id)
+  }, [user, workspaceId, workspaces, setValue])
   const extensionId = useWatch({ control, name: 'extension_id' })
   const teamId = useWatch({ control, name: 'team_id' })
   const assigningWorkspace = !user && needsWorkspace(selectedRole)
@@ -281,6 +289,7 @@ function UserEditor({
         setValue('organization_id', event.target.value ? Number(event.target.value) : undefined, { shouldDirty: true })
         setValue('extension_id', undefined, { shouldDirty: true })
         setValue('team_id', undefined, { shouldDirty: true })
+        setNewCampaigns(new Set())
         clearErrors(['organization_id', 'extension_id', 'team_id'])
       }}>
         <option value="">Choose a workspace</option>
@@ -302,7 +311,16 @@ function UserEditor({
             }),
       })
     },
-    onSuccess: (_, { organization_id, extension_id }) => {
+    onSuccess: async (created, { organization_id, extension_id }) => {
+      if (!user && organization_id && newCampaigns.size) {
+        const id = (created as { data?: { id?: number } }).data?.id
+        try {
+          if (id) await assignCampaigns(organization_id, id, [...newCampaigns])
+          void cache.invalidateQueries({ queryKey: ['campaign-assignments'] })
+        } catch {
+          notify("User created, but campaign access was not saved. Open the user's Access tab to assign campaigns.")
+        }
+      }
       if (!user && extension_id && organization_id) {
         void cache.invalidateQueries({ queryKey: ['register', extensionProfilesUrl(organization_id)] })
         void cache.invalidateQueries({ queryKey: ['softphone', organization_id] })
@@ -346,13 +364,13 @@ function UserEditor({
           </div>
         </>
       ) : (
-        <form className="form-stack" noValidate onSubmit={handleSubmit((v) => save.mutate(v), (invalid) => {
+        <form className="form-stack user-form" noValidate onSubmit={handleSubmit((v) => save.mutate(v), (invalid) => {
           if (invalid.extension_id) setTab('Extension')
           else if (invalid.organization_id) setTab(assigningWorkspace ? 'Access' : 'Extension')
           else setTab(invalid.role || invalid.team_id ? 'Access' : 'Profile')
         })}>
           <Tabs label="User sections" tabs={['Profile', 'Access', 'Extension'].map(id => ({ id, label: id }))} value={tab} onChange={setTab} />
-          <section hidden={tab !== 'Profile'} className="space-y-3">
+          <section hidden={tab !== 'Profile'} className="space-y-3 user-grid">
             <Field label="Name" error={errors.name?.message}>
               <input {...register('name')} required maxLength={100} />
             </Field>
@@ -375,7 +393,7 @@ function UserEditor({
               </>
             )}
           </section>
-          <section hidden={tab !== 'Access'} className="space-y-3">
+          <section hidden={tab !== 'Access'} className="space-y-3 user-grid">
             <Field label="Platform role" error={errors.role?.message}>
               <select {...register('role')} aria-invalid={!!errors.role}>
                 {user?.restricted_access && <option value="">Keep existing restricted access</option>}
@@ -388,7 +406,6 @@ function UserEditor({
             </Field>
             {roles.isPending && <p role="status">Loading custom roles…</p>}
             {roles.isError && <ErrorState message="Could not load custom roles." retry={() => void roles.refetch()} />}
-            {assigningWorkspace && tab === 'Access' && workspacePicker}
             {choosingGroup && (teams.isError ? <ErrorState message="Could not load user groups." retry={() => void teams.refetch()} /> : (
               <Field label="User group" error={errors.team_id?.message}>
                 <select value={teamId ?? ''} disabled={teams.isPending} onChange={event => {
@@ -400,9 +417,11 @@ function UserEditor({
                 </select>
               </Field>
             ))}
-            {!user && <p>{selectedRole === 'agent' ? 'This user signs in to the Agent portal with the selected group’s dialer permissions.'
-              : assigningWorkspace ? 'This user will have Softphone access in the selected workspace.' : 'You can manage workspace access and groups after saving.'}</p>}
+            {!user && !!workspaceId && (
+              <NewUserCampaignPicker organization={workspaceId} role={selectedRole} value={newCampaigns} onChange={setNewCampaigns} disabled={save.isPending} />
+            )}
             {user?.active && tab === 'Access' && <UserOrganizationAccess userId={user.id} />}
+            {user?.active && tab === 'Access' && <CampaignAccessEditor user={user} />}
           </section>
           {tab === 'Extension' && (user ? (
             user.active ? <UserExtension userId={user.id} /> : <p>Extension assignment requires an active account.</p>
@@ -435,6 +454,7 @@ export function UsersPage() {
     canCreate = canManage || !!session?.permissions.includes('identity.users.create_custom'),
     canRevoke = !!session?.permissions.includes('identity.sessions.revoke')
   const query = useRecords<PlatformUser>('users', '/api/v1/identity/users')
+  const campaignAssignments = useCampaignAssignments()
   const exportUsers=useMutation({mutationFn:async()=>{
     const all=await readDirectory<PlatformUser>('/api/v1/identity/users',new AbortController().signal)
     downloadInventory('users.csv',[['ID','Name','Email','Platform role','Active'],...all.map(u=>[u.id,u.name,u.email,platformRoleLabel(u),u.active])])
@@ -501,6 +521,9 @@ export function UsersPage() {
             { id: 'email', label: 'Email', value: (r) => r.email },
             { id: 'role', label: 'Role', value: platformRoleLabel,
               render: (r) => <>{platformRoleLabel(r)} {r.restricted_access && <Status>Restricted access</Status>}</> },
+            { id: 'campaigns', label: 'Campaigns',
+              value: (r) => r.role === 'super_admin' ? 'All campaigns' : (campaignAssignments.data ?? []).filter((a) => a.user_id === r.id).map((a) => a.campaign_name).join(', '),
+              render: (r) => <CampaignsCell user={r} assignments={campaignAssignments.data} /> },
             {
               id: 'active',
               label: 'Status',

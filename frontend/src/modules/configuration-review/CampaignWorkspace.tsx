@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { Plus, RefreshCw } from 'lucide-react'
+import { CornerDownRight, GitBranchPlus, Plus, RefreshCw } from 'lucide-react'
 import { Button, EmptyState, ErrorState, Modal, PageHeader, RegisterSummary, Skeleton, Status, Tabs } from '../../ui'
 import { DataTable } from '../../DataTable'
 import { useWorkspace } from '../../workspace-context'
@@ -12,7 +12,7 @@ import { Review, type RecordRow } from './workspace'
 import type { OptionValues } from './CampaignOptions'
 import './campaign.css'
 
-export type CampaignRow = RecordRow & {configuration:{
+export type CampaignRow = RecordRow & {parent_id?:number|null; configuration:{
   revision:number; options:OptionValues; published_options:OptionValues; published_state:'active'|'paused'|null
 }}
 const statuses=['Active','Paused','Draft','Archived','Completed']
@@ -57,7 +57,11 @@ function CampaignScreen({orgId,settings}:{orgId:number;settings:boolean}){
   const trunk=(v:OptionValues[string]|undefined)=>reference(v,trunks.data)
   const team=(v:OptionValues[string]|undefined)=>Array.isArray(v)?v.map(id=>reference(id,teams.data)).join(', ')||'—':reference(v,teams.data)
   const [removing,setRemoving]=useState<CampaignRow|null>(null)
-  const url=(r:CampaignRow,action='open')=>path+(action==='edit'?'/settings':'')+'?record='+r.id+(action==='duplicate'?'&view=duplicate':'')
+  const url=(r:CampaignRow,action='open')=>path+(action==='edit'?'/settings':'')+'?record='+r.id+(action==='duplicate'?'&view=duplicate':action==='sub'?'&view=sub':'')
+  const parentOf=(r:CampaignRow)=>r.parent_id?rows.find(p=>p.id===r.parent_id):undefined
+  const childrenOf=(r:CampaignRow)=>rows.filter(c=>c.parent_id===r.id)
+  // Groups can be added to live top-level campaigns only (one level deep).
+  const canAddSub=(r:CampaignRow)=>canEdit&&!r.archived_at&&!r.parent_id
   async function changed(message:string){
     await cache.invalidateQueries({queryKey:['registry',base]})
     context.notify(message)
@@ -68,22 +72,27 @@ function CampaignScreen({orgId,settings}:{orgId:number;settings:boolean}){
   if(registry.isPending)return <Skeleton label="Loading campaigns"/>
   if(registry.isError)return <ErrorState message={registry.error.message} retry={()=>void registry.refetch()}/>
   if(record&&!row)return <EmptyState title="Campaign unavailable"><Link to={path}>Back to campaigns</Link></EmptyState>
-  if(canEdit && (view==='new'||(row&&(view==='duplicate'||(view==='edit'&&!row.archived_at)))))return <CampaignEditor
-    key={view+':'+record} base={base} source={row} restored={location.state?.campaignOptions} duplicate={view==='duplicate'} close={()=>navigate(row?url(row):path)}
-    saved={async id=>{await changed(view==='edit'?'Campaign changes saved for review':'Campaign created');navigate(path+'?record='+id,{replace:true})}}/>
+  if(canEdit && (view==='new'||(row&&(view==='duplicate'||(view==='sub'&&canAddSub(row))||(view==='edit'&&!row.archived_at)))))return <CampaignEditor
+    key={view+':'+record} base={base} source={row} restored={location.state?.campaignOptions} duplicate={view==='duplicate'||view==='sub'}
+    subOf={view==='sub'?row:undefined} close={()=>navigate(row?url(row):path)}
+    saved={async id=>{await changed(view==='edit'?'Campaign changes saved for review':view==='sub'?'Group created':'Campaign created');navigate(path+'?record='+id,{replace:true})}}/>
   const actions=(r:CampaignRow)=><>
     <Link className="btn btn-quiet" to={url(r)}>Open</Link>
     {canEdit && <>{!r.archived_at&&<Link className="btn btn-quiet" to={url(r,'edit')}>Edit settings</Link>}
+      {canAddSub(r)&&<Link className="btn btn-quiet" to={url(r,'sub')}>Add group</Link>}
       <Link className="btn btn-quiet" to={url(r,'duplicate')}>Duplicate</Link>
       {!r.archived_at&&<Button variant="danger" onClick={()=>{archive.reset();setRemoving(r)}}>Archive…</Button>}</>}
   </>
   return <div className="campaign-workspace">
     {row?<><Link className="text-link" to={path}>‹ Campaigns</Link>
       <PageHeader title={row.name} description={String(displayOptions(row).description ?? row.code)}>
+        {canAddSub(row)&&<Link className="btn btn-secondary" to={url(row,'sub')}><GitBranchPlus size={14}/>Add group</Link>}
         {canEdit&&!row.archived_at&&<Link className="btn btn-primary" to={url(row,'edit')}>Edit settings</Link>}
         {canEdit&&<Link className="btn btn-secondary" to={url(row,'duplicate')}>Duplicate</Link>}
         {canEdit&&!row.archived_at&&<Button onClick={()=>{archive.reset();setRemoving(row)}}>Archive</Button>}
       </PageHeader>
+      {parentOf(row)&&<p className="campaign-lineage"><CornerDownRight size={14}/>Group of <Link to={url(parentOf(row)!)}>{parentOf(row)!.name}</Link></p>}
+      {!row.parent_id&&childrenOf(row).length>0&&<p className="campaign-lineage">Groups: {childrenOf(row).map((c,i)=><span key={c.id}>{i>0&&', '}<Link to={url(c)}>{c.name}</Link></span>)}</p>}
       <CampaignDetails row={row} base={base} org={org} trunk={trunk} team={team} path={path} owner={canEdit&&membership?.role==='owner'} changed={changed}
         draft={canEdit&&!row.archived_at?(options)=>navigate(url(row,'edit'),{state:{campaignOptions:options}}):undefined}/>
     </>:<>
@@ -97,7 +106,10 @@ function CampaignScreen({orgId,settings}:{orgId:number;settings:boolean}){
         emptyAction={canEdit?<Button variant="primary" onClick={()=>navigate(path+'?view=new')}><Plus size={14}/>New campaign</Button>:undefined} actionLabel={r=>r.name} actions={actions} searchPlaceholder="Search campaign name" searchValue={r=>r.name}
         initialSort={{id:'campaign',direction:'asc'}} filter={{label:'Status',segmented:true,options:statuses.map(value=>({value,label:value})),match:(r,s)=>state(r)===s}}
         columns={[
-          {id:'campaign',label:'Campaign',value:r=>r.name,render:r=><div className="campaign-name"><Link to={url(r,settings && canEdit && !r.archived_at?'edit':'open')}>{r.name}</Link><small>{String(displayOptions(r).description??r.code)}</small></div>},
+          // Sorting by parent name keeps each group directly under its campaign.
+          {id:'campaign',label:'Campaign',value:r=>parentOf(r)?parentOf(r)!.name+'\u0000'+r.name:r.name,render:r=>parentOf(r)
+            ?<div className="campaign-name is-sub"><CornerDownRight size={14} aria-hidden="true"/><div><Link to={url(r,settings && canEdit && !r.archived_at?'edit':'open')}>{r.name}</Link><small>Group of {parentOf(r)!.name}</small></div></div>
+            :<div className="campaign-name"><Link to={url(r,settings && canEdit && !r.archived_at?'edit':'open')}>{r.name}</Link><small>{String(displayOptions(r).description??r.code)}{childrenOf(r).length>0?' · '+childrenOf(r).length+' group'+(childrenOf(r).length>1?'s':''):''}</small></div>},
           {id:'mode',label:'Dial mode',value:r=>String(displayOptions(r).dial_mode??'—')},
           {id:'status',label:'Status',value:state,render:badge},
           {id:'level',label:'Dial level',value:r=>displayOptions(r).dial_level as number ?? '—'},

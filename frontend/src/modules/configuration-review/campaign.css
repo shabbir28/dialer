@@ -43,3 +43,10 @@
 .campaign-assign li {display:flex;gap:10px;align-items:baseline;padding:5px 0}
 .campaign-assign li span {margin-right:auto}
 @media(max-width:700px){.campaign-workspace .campaign-register>.table-toolbar {grid-column:1/-1}.campaign-workspace .campaign-register>.panel-heading{display:none}.campaign-register .search-input{flex:1 0 100%}}
+
+/* Campaign groups sit indented under their campaign */
+.campaign-name.is-sub { display: flex; align-items: flex-start; gap: 8px; padding-left: 14px; }
+.campaign-name.is-sub > svg { margin-top: 3px; color: var(--quiet); flex: none; }
+.campaign-name.is-sub > div { display: grid; }
+.campaign-lineage { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -6px 0 12px; font-size: 13px; color: var(--quiet); }
+.campaign-lineage svg { color: var(--quiet); }

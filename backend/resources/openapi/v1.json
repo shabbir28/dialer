@@ -4271,6 +4271,214 @@
         ]
       }
     },
+    "/api/v1/organizations/{organization}/campaign-assignments": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/RequestId"
+        },
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Campaigns"
+        ],
+        "operationId": "listCampaignAssignments",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "List which members are assigned to which campaigns (only campaigns you can see)",
+        "responses": {
+          "200": {
+            "description": "Assignments",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "maxItems": 5000,
+                      "items": {
+                        "$ref": "#/components/schemas/CampaignAssignment"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/campaign-assignments/{user}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/RequestId"
+        },
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        },
+        {
+          "in": "path",
+          "name": "user",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "put": {
+        "tags": [
+          "Campaigns"
+        ],
+        "operationId": "replaceCampaignAssignments",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Set the campaigns a member can see. Members without campaigns see no campaign data; Super Admin is not restricted.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "campaign_ids"
+                ],
+                "properties": {
+                  "campaign_ids": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "description": "The complete list of campaigns for this member among the campaigns you can see. Assigning a campaign also gives access to all of its groups."
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The member's assignments",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "user_id",
+                        "campaign_ids"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "user_id": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "campaign_ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": 1
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ]
+      }
+    },
     "/api/v1/organizations/{organization}/compliance/consents": {
       "parameters": [
         {
@@ -6414,6 +6622,14 @@
                   },
                   "options": {
                     "$ref": "#/components/schemas/CampaignOptions"
+                  },
+                  "parent_id": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "description": "Create this campaign as a group of a live top-level campaign in the same organization."
                   }
                 },
                 "additionalProperties": false
@@ -22853,6 +23069,14 @@
                   },
                   "options": {
                     "$ref": "#/components/schemas/CampaignOptions"
+                  },
+                  "parent_id": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "description": "Create this campaign as a group of a live top-level campaign in the same organization."
                   }
                 },
                 "additionalProperties": false
@@ -33379,6 +33603,38 @@
         ],
         "additionalProperties": false
       },
+      "CampaignAssignment": {
+        "type": "object",
+        "required": [
+          "user_id",
+          "campaign_id",
+          "campaign_name",
+          "parent_id"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "user_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "campaign_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "campaign_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "parent_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          }
+        }
+      },
       "ConsentRecord": {
         "type": "object",
         "properties": {
@@ -35299,6 +35555,7 @@
         "required": [
           "id",
           "organization_id",
+          "parent_id",
           "code",
           "name",
           "kind",
@@ -35314,6 +35571,14 @@
           "organization_id": {
             "type": "integer",
             "minimum": 1
+          },
+          "parent_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "description": "The campaign this group belongs to; null for a top-level campaign."
           },
           "code": {
             "type": "string",

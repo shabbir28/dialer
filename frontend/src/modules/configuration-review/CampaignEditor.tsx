@@ -57,11 +57,13 @@ const hints: Record<string,string> = {
   Ratio:'Outbound dialing uses a configured dial level.', Blended:'Combines inbound queues and outbound dialing.',
   Inbound:'Queue calls only. No outbound dialing.', 'Press-1':'Callers confirm with a keypad selection.',
 }
-export function CampaignEditor({base,source,restored,duplicate,close,saved}:{base:string;source?:CampaignRow;restored?:OptionValues;duplicate:boolean;
+export function CampaignEditor({base,source,restored,duplicate,subOf,close,saved}:{base:string;source?:CampaignRow;restored?:OptionValues;duplicate:boolean;
+  /** When set, the new campaign is created as a group of this campaign, starting from its settings. */
+  subOf?:CampaignRow;
   close:()=>void;saved:(id:number)=>Promise<void>}) {
   const editing=!!source && !duplicate
   const [revision]=useState(source?.configuration.revision ?? 0)
-  const [name,setName]=useState(duplicate ? (source?.name ?? '')+' (copy)' : source?.name ?? '')
+  const [name,setName]=useState(subOf ? subOf.name+' – group' : duplicate ? (source?.name ?? '')+' (copy)' : source?.name ?? '')
   const [code,setCode]=useState(editing ? source.code : '')
   const [provider,setProvider]=useState(editing ? source.provider_key ?? '' : '')
   const [kind,setKind]=useState(source?.kind ?? 'outreach')
@@ -73,7 +75,8 @@ export function CampaignEditor({base,source,restored,duplicate,close,saved}:{bas
   const save=useMutation({
     mutationFn:async()=>{
       const payload=editing ? {name:name.trim(),provider_key:provider.trim()||null,expected_revision:revision,options} :
-        {name:name.trim(),code:code.trim()||('C-'+crypto.randomUUID().slice(0,12).toUpperCase()),kind,provider_key:provider.trim()||null,options}
+        {name:name.trim(),code:code.trim()||('C-'+crypto.randomUUID().slice(0,12).toUpperCase()),kind,provider_key:provider.trim()||null,options,
+          ...(subOf?{parent_id:subOf.id}:{})}
       return apiRequest<{id:number}>(base+(editing?'/'+source.id:''),{method:editing?'PATCH':'POST',body:JSON.stringify(payload)})
     },
   })
@@ -87,15 +90,16 @@ export function CampaignEditor({base,source,restored,duplicate,close,saved}:{bas
   return <section className="campaign-editor" role="region" aria-label="Record editor">
     <DirtyFormGuard dirty={dirty && !save.isSuccess}/>
     <form onSubmit={e=>{e.preventDefault();if(name.trim()&&!save.isPending)save.mutate()}} onChange={()=>setDirty(true)}>
-      <PageHeader title={editing?source.name:duplicate?'Duplicate campaign':'New campaign'} description={!name.trim()?'A campaign needs a name.':hints[String(options.dial_mode)]}>
+      <PageHeader title={editing?source.name:subOf?'New group':duplicate?'Duplicate campaign':'New campaign'}
+        description={!name.trim()?'A campaign needs a name.':subOf?'Group of '+subOf.name+'. It starts with the campaign\'s settings; change anything before saving.':hints[String(options.dial_mode)]}>
         <Button disabled={save.isPending} onClick={close}>Cancel</Button>
-        <Button type="submit" variant="primary" disabled={!name.trim()||save.isPending||save.isSuccess}>{save.isPending?'Saving…':editing?'Save changes':'Create campaign'}</Button>
+        <Button type="submit" variant="primary" disabled={!name.trim()||save.isPending||save.isSuccess}>{save.isPending?'Saving…':editing?'Save changes':subOf?'Create group':'Create campaign'}</Button>
       </PageHeader>
       {save.isError && <p role="alert" className="notice">{save.error instanceof ApiError && save.error.status===409 ?
         'Campaign changed or code is already in use. Reopen the campaign or choose another code.' :
         save.error instanceof ApiError && Object.keys(save.error.fields).length ? Object.values(save.error.fields).join(' ') : save.error.message}</p>}
       <CampaignOptions value={options} onChange={v=>{setDirty(true);setOptions(v)}}
-        identity={<Field label="Campaign name"><input required maxLength={100} autoFocus value={name} onChange={e=>setName(e.target.value)}/></Field>}
+        identity={<Field label={subOf?'Group name':'Campaign name'}><input required maxLength={100} autoFocus value={name} onChange={e=>setName(e.target.value)}/></Field>}
         advanced={<section className="campaign-card"><header><h2>Local registry</h2></header><div className="campaign-inputs">
           <Field label="Code"><input value={code} placeholder="Generated on creation" disabled={editing} maxLength={48} pattern="[A-Z0-9][A-Z0-9_\-]{0,47}" onChange={e=>setCode(e.target.value.toUpperCase())}/></Field>
           <Field label="Type"><select aria-label="Type" value={kind} disabled={editing} onChange={e=>setKind(e.target.value)}><option value="service">Service</option><option value="outreach">Outreach</option></select></Field>

@@ -22,7 +22,8 @@ final class OverviewController
         $localNow = $now->setTimezone($zone);
         $agents = DB::table('agent_registrations')->where('organization_id', $organization)->whereNull('deleted_at');
         $calls = DB::table('call_records')->where('organization_id', $organization);
-        $campaigns = DB::table('campaigns')->where('organization_id', $organization)->whereNull('archived_at');
+        $campaigns = app(\App\Modules\Campaigns\CampaignAccess::class)->scope(
+            DB::table('campaigns')->where('organization_id', $organization)->whereNull('archived_at'), $actor, $organization);
         $suppressions = \App\Modules\Compliance\ContactEligibility::activeSuppressions($organization);
         $activity = DB::table('identity_audit_events')->where('scope', 'organization:'.$organization)
             ->orderByDesc('created_at')->orderByDesc('id')->limit(8);
