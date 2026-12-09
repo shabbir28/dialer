@@ -6,6 +6,11 @@ namespace App\Modules\Identity;
 
 final class UserPolicy
 {
+    public function manageNetworkAccess(User $actor): bool
+    {
+        return $actor->active && $actor->isSuperAdmin();
+    }
+
     public function viewAny(User $actor): bool
     {
         return $actor->hasPermission('identity.users.read');

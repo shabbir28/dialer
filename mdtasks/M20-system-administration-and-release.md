@@ -47,6 +47,8 @@ Monitor the Laravel API, Reverb, workers, PostgreSQL and Redis with private oper
 - [ ] PR and test evidence linked.
 
 ### M20-T03 — Security and release review
+
+**IP policy evidence, 8 December 2026.** The Super Admin allowlist applies before application access and supports audited recovery after an address change. PostgreSQL and Chrome tests covered allowed and denied networks, rejected self-lockout and stale edits. Public ingress verification remains open. [Project evidence](../docs/PROJECT_STATUS.md#security-ip-allowlist--8-december-2026)
 **Status:** REVIEW  
 **Owner:** Unassigned  
 **Depends on:** M20-T02

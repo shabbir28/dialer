@@ -5,6 +5,7 @@ import { once } from 'node:events'
 import { mkdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { createServer } from 'node:net'
+import { get as httpGet } from 'node:http'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
@@ -222,6 +223,73 @@ try {
   await page.getByLabel('Password', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await page.getByRole('heading', { name: 'Users', level:1, exact:true }).waitFor()
+  if (process.argv.includes('--security')) {
+    await page.goto(origin+'/admin/security')
+    await page.getByRole('heading',{name:'Security',exact:true}).waitFor()
+    const savePolicy = page.getByRole('button',{name:'Save changes',exact:true})
+    const toggle = page.getByLabel('Restrict access to listed IPs')
+    const current = page.getByRole('button',{name:'Allow my IP'})
+    const request = () => page.waitForResponse(r => r.url().endsWith('/security/ip-allowlist') && r.request().method()==='PUT')
+    const initial = (await (await context.request.get(origin+'/api/v1/security/ip-allowlist')).json()).data
+    assert.equal(initial.enabled,false)
+    assert.deepEqual(initial.addresses,[])
+    assert.equal(initial.current_ip,'127.0.0.1')
+    let savedRevision
+    try {
+      await toggle.check()
+      assert.equal(await savePolicy.isDisabled(),true)
+      await current.click()
+      const added = request()
+      await savePolicy.click()
+      const reply = await added
+      assert.equal(reply.status(),200)
+      savedRevision = (await reply.json()).data.revision
+      // The PHP listener sees a different real loopback peer without relying on forwarding headers.
+      const excluded = await new Promise((resolve, reject) => {
+        const req = httpGet(upstream+'/api/v1/auth/csrf', {localAddress:'127.0.0.2', timeout:5000}, res => {
+          res.resume()
+          res.once('end', () => resolve(res.statusCode))
+        })
+        req.on('error', reject)
+        req.on('timeout', () => req.destroy(new Error('Local network policy check timed out')))
+      })
+      assert.equal(excluded,403)
+      await page.reload()
+      await page.getByText('Enforced',{exact:true}).waitFor()
+      await page.getByLabel('IPv4 or IPv6 address').fill('invalid')
+      await page.getByRole('button',{name:'Add IP',exact:true}).click()
+      await page.getByText(/Enter one IPv4 or IPv6 address/).waitFor()
+      await page.getByLabel('IPv4 or IPv6 address').fill('')
+      const evidence = new URL('../../.local/run/security-ui/',import.meta.url)
+      await mkdir(evidence,{recursive:true})
+      for(const width of [1440,390]) {
+        await page.setViewportSize({width,height:900})
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+        await page.screenshot({path:fileURLToPath(new URL('allowlist-'+width+'.png',evidence))})
+      }
+      await page.setViewportSize({width:1280,height:900})
+      await toggle.uncheck()
+      await page.getByRole('button',{name:'Remove 127.0.0.1'}).click()
+      const removed = request()
+      await savePolicy.click()
+      assert.equal((await removed).status(),200)
+      savedRevision = undefined
+      await page.getByText('Off',{exact:true}).waitFor()
+    } finally {
+      // Restore only the policy revision this isolated browser run wrote.
+      if (savedRevision) {
+        const csrf = (await context.cookies()).find(c=>c.name==='XSRF-TOKEN')
+        const restored = await context.request.put(origin+'/api/v1/security/ip-allowlist',{
+          headers:{'X-XSRF-TOKEN':decodeURIComponent(csrf.value),Accept:'application/json'},
+          data:{enabled:false,addresses:[],expected_revision:savedRevision},
+        })
+        assert.equal(restored.status(),200)
+      }
+    }
+    console.log('Verified IP enrollment, self-lockout prevention, activation, reload and removal in desktop and mobile Chrome.')
+    await page.goto(origin+'/admin/identity/users')
+    await page.getByRole('heading',{name:'Users',exact:true}).waitFor()
+  }
   if (refreshProbe) {
     let releaseEntry, releaseSession
     const entryGate = new Promise(resolve => { releaseEntry = resolve })

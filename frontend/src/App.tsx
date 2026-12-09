@@ -309,7 +309,8 @@ function WorkspaceApp() {
 }
 function ProductLayout(props: Parameters<typeof AdminLayout>[0]) {
   const { pathname: path, search } = useLocation()
-  const { session, sessionLoading, sessionError, refreshSession } = useWorkspace()
+  const { session, sessionLoading, sessionError, refreshSession, networkDenied } = useWorkspace()
+  if (networkDenied) return <AuthLayout><ErrorState message="This network is restricted. Ask a Super Admin to allow your IP address." retry={() => void refreshSession()} /></AuthLayout>
   if (path === '/sign-in')
     return (
       <AuthLayout>

@@ -12,6 +12,8 @@ Route::middleware('web')->name('identity.')->group(function (): void {
     Route::get('auth/csrf', [SessionController::class, 'csrf'])->name('csrf');
     Route::post('auth/login', [SessionController::class, 'login'])->middleware('throttle:identity-login')->name('login');
     Route::middleware(['auth:sanctum', 'identity.session'])->group(function (): void {
+        Route::get('security/ip-allowlist', [\App\Modules\SystemAdmin\IpAccessController::class, 'show'])->name('network.show');
+        Route::put('security/ip-allowlist', [\App\Modules\SystemAdmin\IpAccessController::class, 'update'])->name('network.update');
         Route::get('auth/me', [SessionController::class, 'me'])->name('me');
         Route::post('auth/logout', [SessionController::class, 'logout'])->name('logout');
         Route::get('identity/roles', [PlatformRoleController::class, 'index'])->name('roles.index');

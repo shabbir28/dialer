@@ -45,6 +45,12 @@ export async function compose() {
     }
   }
   addKeyOperations(document);
+  for (const [path, item] of Object.entries(document.paths)) {
+    if (['/api/v1/health', '/api/v1/ready'].includes(path)) continue;
+    for (const method of ['get', 'post', 'put', 'patch', 'delete']) {
+      if (item[method]) item[method].responses['403'] ??= { $ref: '#/components/responses/WorkspaceError403' };
+    }
+  }
   return document;
 }
 
