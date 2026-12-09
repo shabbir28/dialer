@@ -10,6 +10,7 @@ import {
   Routes,
   useLocation,
 } from 'react-router-dom'
+import { ReloadOnStaleBuild } from './ReloadOnStaleBuild'
 import {
   Activity,
   Bell,
@@ -792,7 +793,7 @@ const apiReference = <Suspense fallback={<Skeleton label="Loading API reference"
 const router = createBrowserRouter([
   { path: '/api-reference', element: apiReference },
   { path: '/admin/api-reference', element: apiReference },
-  { path: '*', element: <WorkspaceApp /> },
+  { path: '*', element: <WorkspaceApp />, errorElement: <ReloadOnStaleBuild /> },
 ])
 export default function App() {
   return (
