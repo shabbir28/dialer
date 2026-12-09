@@ -25,6 +25,8 @@ final class SoftphoneController
             'dids' => $this->dids->available($organization, $request->user(), $line),
             'caller_id' => $this->dids->selected($organization, $request->user(), $line),
             'paused' => $state['paused'],
+            'can_receive' => in_array('inbound_calls', $state['permissions'], true),
+            'rehearsal' => config('dialer.call_provider') === 'mock',
             'can_pause' => in_array('pause', $state['permissions'], true),
         ]);
     }

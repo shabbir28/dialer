@@ -43,6 +43,8 @@
                         "mode",
                         "extension",
                         "paused",
+                        "can_receive",
+                        "rehearsal",
                         "can_pause",
                         "dids",
                         "caller_id"
@@ -81,6 +83,14 @@
                         },
                         "paused": {
                           "type": "boolean"
+                        },
+                        "can_receive": {
+                          "type": "boolean",
+                          "description": "The member's group allows inbound calls. Availability and the selected extension are checked separately."
+                        },
+                        "rehearsal": {
+                          "type": "boolean",
+                          "description": "The configured call provider is the local mock."
                         },
                         "can_pause": {
                           "type": "boolean"
@@ -1992,6 +2002,132 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/auto-next": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Select the next consented training lead for a Softphone rehearsal",
+        "operationId": "getSoftphoneAutoLead",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "extension_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "after_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "mode",
+                        "lead"
+                      ],
+                      "properties": {
+                        "mode": {
+                          "const": "simulation"
+                        },
+                        "lead": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "id",
+                                "number"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                "number": {
+                                  "type": "string",
+                                  "pattern": "^[0-9]{7,15}$"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          }
+        },
+        "description": "Requires lead-read and Softphone access, the current extension and an available dialer. Shared lists are eligible. Campaign lists require current campaign access. Conflicting number ownership is checked across the organization. Returns one eligible training number or null. This read never originates a call."
       }
     }
   },

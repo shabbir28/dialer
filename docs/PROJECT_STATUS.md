@@ -9,6 +9,12 @@ Each member now sees only the campaigns assigned to them. Assigning a campaign a
 **Release note.** The `campaign_assignments` migration backfills every member who is not a Super Admin with the live top-level campaigns of their current workspaces, so nobody loses access when this release is activated. It is idempotent. Review the three-way effect before running `custom-dialer-deploy --migrate`: two additive migrations (`campaigns.parent_id`, `campaign_assignments`) and no destructive change. To undo, remove the assignments and drop the table and column; nothing else depends on them.
 
 Evidence on an isolated PostgreSQL test database: 4 new integration tests (access, validation, assignment scope, the release backfill) pass, and the campaign, monitoring, lead and reference workflow suites pass with OpenAPI response validation. The same 18 Softphone, Voice and platform-role integration tests fail on the unmodified remote tip and are unchanged by this work. The browser suite was not part of this verification.
+## Softphone dial modes and incoming availability
+
+**Locally verified.** The Softphone retains its original keypad and offers Manual, Active and Pause. Active rehearses one eligible training record at a time. Each read checks the selected extension, availability, permission, consent, DNC, blacklist and campaign scope. Members may use shared lists. When campaign assignments are installed, access to a parent also permits its groups. Without the assignment module, regular members can use shared lists only. Ambiguous phone-number ownership is excluded across the organization.
+
+Local Chrome exercised pause across refresh, two waiting callers in arrival order, wrap-up, DNC during Active and zero automatic provider dispatches. The isolated PostgreSQL run passed 16 tests and 279 assertions with 78 HTTP responses checked against OpenAPI. TypeScript, the production build, 34 frontend tests and four contract fixture checks passed. Real inbound queuing depends on existing operator PBX configuration. No schema migration is required.
+
 
 ## Portal header and Softphone navigation · 9 December 2026
 

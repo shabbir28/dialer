@@ -1,5 +1,8 @@
 # M05 — Agent management
 
+Softphone dial modes, campaign visibility and paused or busy handling passed isolated API and browser checks. [Verification](../docs/PROJECT_STATUS.md#softphone-dial-modes-and-incoming-availability)
+
+
 Local Chrome checked header alignment in the Agent and Softphone-only portals and sidebar navigation for administrative Softphone links. [Verification and commands](../docs/PROJECT_STATUS.md#portal-header-and-softphone-navigation--9-december-2026)
 
 Settings → Softphone supports changing the signed-in manager’s own extension and persisting workspace-specific availability. Chrome and PostgreSQL exercise assignment conflicts, pause and resume. [Local verification](../docs/PROJECT_STATUS.md#softphone-extension-selection-and-availability--8-december-2026)

@@ -24,7 +24,7 @@ try {
     if (!preg_match('/\A[a-f0-9]{32}\z/', $id)) {
         throw new RuntimeException();
     }
-    $emails = ["reviewer-{$id}@workspace.test", "member-{$id}@workspace.test", "phone-{$id}@workspace.test", "agent-{$id}@workspace.test"];
+    $emails = ["reviewer-{$id}@goconnectivo.com", "member-{$id}@goconnectivo.com", "phone-{$id}@goconnectivo.com", "agent-{$id}@goconnectivo.com"];
     $orgName = 'Browser lab '.$id;
     $organizationId = null;
     if ($argv[1] === 'prepare') {

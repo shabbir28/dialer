@@ -48,7 +48,7 @@ function AgentDesk({ orgId }: { orgId: number }) {
             <div className="min-w-0"><dt className="text-xs text-muted">User group</dt><dd className="mt-1 wrap-anywhere">{agent.group?.name ?? 'Unassigned'}</dd></div>
             <div><dt className="text-xs text-muted">Call mode</dt><dd className="mt-1">Simulation</dd></div>
           </dl>
-          <Softphone agent={agent} />
+          <Softphone agent={agent} presencePending={presence.isPending} />
         </>
       )}
     </div>

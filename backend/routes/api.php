@@ -26,6 +26,8 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
             Route::put('presence', 'presence')->name('agent-portal.presence');
             Route::post('actions', 'action')->name('agent-portal.action');
         });
+    Route::get('organizations/{organization}/softphone/auto-next', \App\Modules\Agents\SoftphoneAutoController::class)
+        ->whereNumber('organization')->name('softphone.auto-next');
     Route::get('organizations/{organization}/softphone/extension', \App\Modules\Agents\SoftphoneController::class)
         ->whereNumber('organization')->name('softphone.extension');
     Route::get('organizations/{organization}/softphone/extensions', [\App\Modules\Agents\SoftphoneController::class, 'choices'])

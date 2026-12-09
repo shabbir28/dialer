@@ -1,14 +1,24 @@
 .phone-layout { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); gap: 16px; align-items: start; }
 .phone-history { min-width: 0; }
-.phone { overflow: hidden; }
-.phone > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
-.phone > header div { display: grid; min-width: 0; }
-.phone > header { flex-wrap: wrap; align-items: flex-end; gap: 8px; }
-.phone-line { flex: 1 1 128px; gap: 3px; }
-.phone-line label { color: var(--quiet); font-size: 11px; }
-.phone-line select { width: 100%; min-width: 0; min-height: 32px; font-size: 13px; text-overflow: ellipsis; }
-.phone-availability, .phone-switch > div { display: flex; align-items: center; gap: 6px; }
-.phone-availability .btn { min-height: 30px; padding: 3px 8px; font-size: 12px; }
+.phone { overflow: hidden; container-type: inline-size; }
+.phone > header { display: grid; grid-template-columns: minmax(0, 1fr) 88px auto; align-items: end; gap: 4px 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.phone-line { display: grid; min-width: 0; gap: 3px; }
+.phone-line label { color: var(--quiet); font-size: 11px; line-height: 14px; }
+.phone-line select { width: 100%; min-width: 0; min-height: 32px; height: 32px; font-size: 13px; text-overflow: ellipsis; }
+.phone-line-help { grid-column: 1 / -1; justify-self: start; }
+.phone > header select { padding-inline: 6px 2px; }
+@container (max-width: 310px) {
+  .phone > header { grid-template-columns: minmax(0, 1fr) 88px; }
+  .phone-availability { grid-column: 2; grid-row: 2; justify-self: end; }
+  .phone-line-help { grid-column: 1; grid-row: 2; align-self: center; }
+}
+.phone-availability { display: inline-flex; align-items: center; height: 32px; }
+.phone-mode-note { margin: 0; padding: 4px 12px; font-size: 12px; color: var(--quiet); }
+.phone-switch > div, .phone-inbound-rehearsal { display: flex; align-items: center; gap: 8px; }
+.phone-inbound-rehearsal { padding: 4px 12px; font-size: 12px; color: var(--quiet); }
+@media (pointer: coarse) {
+  .phone-line select, .phone-availability { min-height: 44px; }
+}
 .phone-switch { display: grid; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 13px; }
 .phone > header a { color: var(--accent); font-size: 12px; }
 .phone-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 16px; }
