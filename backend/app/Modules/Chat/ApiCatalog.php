@@ -20,7 +20,7 @@ final class ApiCatalog
         $document = $this->document();
         $found = [];
         foreach ($document['paths'] ?? [] as $path => $item) {
-            if (!str_starts_with($path, '/api/v1/') || preg_match('#/(auth|chat|webrtc|sessions)(/|$)#', $path) === 1) {
+            if (!str_starts_with($path, '/api/v1/') || preg_match('#/(auth|chat|webrtc|sessions|call-control|integration-data)(/|$)#', $path) === 1) {
                 continue;
             }
             foreach (['get', 'post', 'put', 'patch', 'delete'] as $method) {
@@ -96,7 +96,14 @@ final class ApiCatalog
             return $out;
         }
 
-        return (string) (is_array($type) ? implode('|', $type) : $type).(isset($schema['maxLength']) ? ' max '.$schema['maxLength'] : '');
+        $text = (string) (is_array($type) ? implode('|', $type) : $type).(isset($schema['maxLength']) ? ' max '.$schema['maxLength'] : '')
+            .(isset($schema['pattern']) ? ' pattern '.$schema['pattern'] : '');
+        if (isset($schema['description']) && $depth <= 2) {
+            // Field notes carry rules the model cannot guess (which roles need a workspace, what a list replaces).
+            $text .= ' - '.mb_strimwidth((string) $schema['description'], 0, 160, '...');
+        }
+
+        return $text;
     }
 
     private function resolve(array $node, array $document): array

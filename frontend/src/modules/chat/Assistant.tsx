@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bot, Check, MessageSquarePlus, SendHorizontal, Sparkles, Trash2, X } from 'lucide-react'
+import { ArrowUp, Check, Plus, Sparkles, Trash2, X } from 'lucide-react'
 import { apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 import { ErrorState, Skeleton } from '../../ui'
@@ -8,10 +8,10 @@ import type { ChatAction, ChatItem, Conversation, ConversationList, Turn } from 
 import './chat.css'
 
 const SUGGESTIONS = [
-  'FE ki campaign bana do',
   'Meri saari campaigns dikhao',
-  'Aaj ki calls ka summary batao',
-  'Medicare campaign ka dial level 2 kar do',
+  'Aaj ka summary batao',
+  'FE naam ki campaign bana do',
+  'Ali ko agent bana do aur FE campaign assign karo',
 ]
 
 /** Plain text with **bold**, `code` and "- " lists. Nothing is rendered as HTML. */
@@ -25,35 +25,59 @@ function Rich({ text }: { text: string }) {
   let list: string[] = []
   const flush = () => { if (list.length) { const items = list; blocks.push(<ul key={'l' + blocks.length}>{items.map((item, i) => <li key={i}>{inline(item)}</li>)}</ul>); list = [] } }
   text.split('\n').forEach((line, index) => {
-    const bullet = /^\s*[-*•]\s+(.*)$/.exec(line)
+    const bullet = /^\s*(?:[-*•]|\d+[.)])\s+(.*)$/.exec(line)
     if (bullet) { list.push(bullet[1] ?? ''); return }
     flush()
-    blocks.push(line.trim() === '' ? <br key={'b' + index} /> : <p key={'p' + index}>{inline(line)}</p>)
+    if (line.trim() !== '') blocks.push(<p key={'p' + index}>{inline(line.replace(/^#+\s*/, ''))}</p>)
   })
   flush()
   return <>{blocks}</>
 }
 
-function ActionCard({ action, busy, onDecide }: { action: ChatAction; busy: boolean; onDecide: (decision: 'confirm' | 'cancel') => void }) {
+const STATE_LABEL: Record<ChatAction['status'], string> = { pending: 'Needs your OK', running: 'Running…', done: 'Done', failed: 'Failed', cancelled: 'Cancelled' }
+
+function ActionCard({ action, busy, onDecide }: { action: ChatAction; busy: boolean; onDecide: (decision: 'confirm' | 'cancel', password?: string) => void }) {
   const pending = action.status === 'pending'
+  const [password, setPassword] = useState('')
+  const missing = action.needs_password === true && password.length < 8
   return (
     <div className={'ai-action ai-' + action.status} role="group" aria-label="Proposed change">
-      <div className="ai-action-head">
-        <span className="ai-method">{action.method}</span>
-        <span className="ai-path">{action.path.replace(/^\/api\/v1\/organizations\/\d+/, '')}</span>
-        <span className="ai-state">{pending ? 'Needs your OK' : action.status === 'running' ? 'Running…' : action.status === 'done' ? 'Done' : action.status === 'failed' ? 'Failed' : 'Cancelled'}</span>
+      <div className="ai-action-row">
+        <span className="ai-state-dot" aria-hidden="true" />
+        <span className="ai-summary">{action.summary}</span>
+        <span className="ai-state">{STATE_LABEL[action.status]}</span>
       </div>
-      <p>{action.summary}</p>
+      <div className="ai-tech"><span className="ai-method">{action.method}</span><span className="ai-path">{action.path.replace(/^\/api\/v1\/organizations\/\d+/, '').replace(/^\/api\/v1/, '')}</span></div>
       {action.status === 'failed' && action.note && <p className="ai-note">{action.note}</p>}
+      {pending && action.needs_password && (
+        <label className="ai-secret">Password
+          <input type="password" autoComplete="new-password" minLength={8} maxLength={72} placeholder="8+ characters" value={password} onChange={(event) => setPassword(event.target.value)} />
+        </label>
+      )}
       {pending && (
         <div className="ai-action-buttons">
-          <button type="button" className="ai-confirm" disabled={busy} onClick={() => onDecide('confirm')}><Check size={14} />Confirm</button>
-          <button type="button" className="ai-cancel" disabled={busy} onClick={() => onDecide('cancel')}><X size={14} />Cancel</button>
+          <button type="button" disabled={busy} onClick={() => onDecide('cancel')}><X size={13} />Cancel</button>
+          <button type="button" className="ai-confirm" disabled={busy || missing} onClick={() => onDecide('confirm', action.needs_password ? password : undefined)}><Check size={13} />Confirm</button>
         </div>
       )}
     </div>
   )
 }
+
+/** Shows that the assistant is still working, with the seconds so a slow model does not look frozen. */
+function Working() {
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => { const timer = window.setInterval(() => setSeconds((s) => s + 1), 1000); return () => window.clearInterval(timer) }, [])
+  return (
+    <div className="ai-row ai-assistant" aria-label="Assistant is working">
+      <span className="ai-avatar"><Sparkles size={13} /></span>
+      <span className="ai-working"><span className="ai-dots"><i /><i /><i /></span>{seconds < 4 ? 'Soch raha hoon…' : 'Kaam ho raha hai… ' + seconds + 's'}</span>
+    </div>
+  )
+}
+
+// The model may think and call several tools; the server stops a turn after about a minute.
+const AI_TIMEOUT_MS = 100_000
 
 export default function Assistant() {
   const { orgId, session, notify } = useWorkspace()
@@ -64,6 +88,9 @@ export default function Assistant() {
   const [pendingText, setPendingText] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const bottom = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLTextAreaElement>(null)
+  // Grow the message box with its text, up to the CSS max height.
+  useEffect(() => { const box = input.current; if (box) { box.style.height = 'auto'; box.style.height = box.scrollHeight + 'px' } }, [text])
   const listKey = ['chat', orgId, session?.id]
 
   const list = useQuery({ queryKey: listKey, queryFn: ({ signal }) => apiRequest<ConversationList>(base + '/conversations', { signal }) })
@@ -85,13 +112,13 @@ export default function Assistant() {
     onSuccess: ({ data }) => { setActiveId(data.id); setNotice(null); void cache.invalidateQueries({ queryKey: listKey }) },
   })
   const send = useMutation({
-    mutationFn: async ({ id, content }: { id: number; content: string }) => (await apiRequest<Turn>(base + '/conversations/' + id + '/messages', { method: 'POST', body: JSON.stringify({ content }) })).data,
+    mutationFn: async ({ id, content }: { id: number; content: string }) => (await apiRequest<Turn>(base + '/conversations/' + id + '/messages', { method: 'POST', body: JSON.stringify({ content }) }, AI_TIMEOUT_MS)).data,
     onSuccess: accept,
     onError: (error) => setNotice(error instanceof Error ? error.message : 'The message could not be sent.'),
     onSettled: () => setPendingText(null),
   })
   const decide = useMutation({
-    mutationFn: async ({ id, decision }: { id: string; decision: 'confirm' | 'cancel' }) => (await apiRequest<Turn>(base + '/actions/' + id + '/' + decision, { method: 'POST' })).data,
+    mutationFn: async ({ id, decision, password }: { id: string; decision: 'confirm' | 'cancel'; password?: string }) => (await apiRequest<Turn>(base + '/actions/' + id + '/' + decision, { method: 'POST', ...(password ? { body: JSON.stringify({ password }) } : {}) }, AI_TIMEOUT_MS)).data,
     onSuccess: accept,
     onError: (error) => { setNotice(error instanceof Error ? error.message : 'The decision could not be saved.'); void cache.invalidateQueries({ queryKey: ['chat', orgId, session?.id, currentId] }) },
   })
@@ -125,40 +152,55 @@ export default function Assistant() {
   return (
     <div className="ai-page" aria-label="AI Assistant">
       <aside className="ai-rail">
-        <button type="button" className="ai-new" onClick={() => { setActiveId(null); create.mutate() }} disabled={create.isPending}><MessageSquarePlus size={15} />New chat</button>
+        <button type="button" className="ai-new" onClick={() => { setActiveId(null); create.mutate() }} disabled={create.isPending}><Plus size={14} />New chat</button>
+        <p className="ai-rail-label">Chats</p>
         <ul aria-label="Conversations">
           {conversations.map((c) => (
             <li key={c.id} className={c.id === currentId ? 'on' : ''}>
-              <button type="button" onClick={() => { setActiveId(c.id); setNotice(null) }}>{c.title}</button>
-              <button type="button" className="ai-del" aria-label={'Delete ' + c.title} onClick={() => remove.mutate(c.id)}><Trash2 size={13} /></button>
+              <button type="button" title={c.title} onClick={() => { setActiveId(c.id); setNotice(null) }}>{c.title}</button>
+              <button type="button" className="ai-del" aria-label={'Delete ' + c.title} onClick={() => remove.mutate(c.id)}><Trash2 size={12} /></button>
             </li>
           ))}
           {conversations.length === 0 && <li className="ai-empty-list">No chats yet</li>}
         </ul>
       </aside>
       <section className="ai-main">
-        <header className="ai-head"><Bot size={18} /><h1>AI Assistant</h1><span>Poocho ya bolo, main kar dunga. Har badlav se pehle aap ki Confirm.</span></header>
+        <header className="ai-head">
+          <span className="ai-logo"><Sparkles size={14} /></span>
+          <h1>{conversations.find((c) => c.id === currentId)?.title ?? 'AI Assistant'}</h1>
+          <span className={'ai-status' + (configured ? '' : ' off')}><i />{configured ? 'Ready' : 'Not set up'}</span>
+        </header>
         {!configured && <p className="ai-banner" role="alert">The AI key is not set up on the server yet. Ask your administrator to add it, then reload.</p>}
         <div className="ai-thread" role="log" aria-live="polite">
-          {shown.length === 0 && !conversation.isFetching && (
-            <div className="ai-welcome">
-              <Sparkles size={26} />
-              <h2>Kya karna hai?</h2>
-              <p>Campaigns, users, lists, reports, kuch bhi. Apni zaban mein likhein.</p>
-              <div className="ai-chips">{SUGGESTIONS.map((s) => <button key={s} type="button" disabled={!configured || busy} onClick={() => void submit(undefined, s)}>{s}</button>)}</div>
-            </div>
-          )}
-          {shown.map((item) => item.type === 'message'
-            ? <div key={item.type + item.id} className={'ai-msg ai-' + item.role}><Rich text={item.content} /></div>
-            : <ActionCard key={item.id} action={item} busy={busy} onDecide={(decision) => decide.mutate({ id: item.id, decision })} />)}
-          {busy && <div className="ai-msg ai-assistant ai-typing" aria-label="Assistant is working"><i /><i /><i /></div>}
-          {notice && <p className="ai-error" role="alert">{notice}</p>}
-          <div ref={bottom} />
+          <div className="ai-column">
+            {shown.length === 0 && !conversation.isFetching && (
+              <div className="ai-welcome">
+                <span className="ai-logo"><Sparkles size={20} /></span>
+                <h2>Aaj kya karna hai?</h2>
+                <p>Campaigns, users, leads, reports. English ya Roman Urdu mein likhein. Har badlav se pehle aap Confirm karenge.</p>
+                <div className="ai-chips">{SUGGESTIONS.map((s) => <button key={s} type="button" disabled={!configured || busy} onClick={() => void submit(undefined, s)}>{s}</button>)}</div>
+              </div>
+            )}
+            {shown.map((item) => item.type === 'message'
+              ? (
+                <div key={item.type + item.id} className={'ai-row ai-' + item.role}>
+                  {item.role === 'assistant' && <span className="ai-avatar"><Sparkles size={13} /></span>}
+                  <div className="ai-msg"><Rich text={item.content} /></div>
+                </div>
+              )
+              : <ActionCard key={item.id} action={item} busy={busy} onDecide={(decision, password) => decide.mutate({ id: item.id, decision, password })} />)}
+            {busy && <Working />}
+            {notice && <p className="ai-error" role="alert">{notice}</p>}
+            <div ref={bottom} />
+          </div>
         </div>
         <form className="ai-composer" onSubmit={(event) => void submit(event)}>
-          <textarea aria-label="Message" rows={1} maxLength={2000} placeholder="Yahan likhein… (Enter = bhejein, Shift+Enter = nayi line)" value={text}
-            onChange={(event) => setText(event.target.value)} onKeyDown={onKey} disabled={!configured} />
-          <button type="submit" aria-label="Send" disabled={!configured || busy || !text.trim()}><SendHorizontal size={17} /></button>
+          <div className="ai-box">
+            <textarea ref={input} aria-label="Message" rows={1} maxLength={2000} placeholder="Message likhein…" value={text}
+              onChange={(event) => setText(event.target.value)} onKeyDown={onKey} disabled={!configured} />
+            <button type="submit" aria-label="Send" disabled={!configured || busy || !text.trim()}><ArrowUp size={16} /></button>
+          </div>
+          <p className="ai-hint">Enter bhejta hai, Shift+Enter nayi line. Badlav sirf Confirm ke baad hote hain.</p>
         </form>
       </section>
     </div>

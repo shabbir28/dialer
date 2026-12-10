@@ -95,7 +95,7 @@ export function LoginPage() {
   const intended = location.state?.next
   const intendedPath = typeof intended === 'string' ? intended.split('?')[0] ?? '' : ''
   const destination =
-    /^\/(?!\/)[a-z\d/-]*$/i.test(intendedPath) && intendedPath !== '/sign-in'
+    /^\/(?!\/)[a-z\d/-]*$/i.test(intendedPath) && !['/sign-in', '/agent', '/supervisor'].includes(intendedPath)
       ? intended
       : '/'
   const {

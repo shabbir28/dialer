@@ -25,16 +25,16 @@ use Throwable;
 final class InternalApi
 {
     /** Sensitive areas the assistant never touches: sign-in, itself, secrets and the browser phone credentials. */
-    private const BLOCKED = '#(^|/)(auth|chat|password|passwords|token|tokens|secret|secrets|keys?|webrtc|sessions)(/|$)#i';
+    private const BLOCKED = '#(^|/)(auth|chat|password|passwords|token|tokens|secret|secrets|keys?|webrtc|sessions|call-control|integration-data)(/|$)#i';
     private const MAX_BYTES = 6000;
 
     public function __construct(private readonly Router $router) {}
 
     /** @return array{status: int, body: mixed} */
-    public function call(Request $origin, User $user, int $organization, string $method, string $path, array $data = []): array
+    public function call(Request $origin, User $user, int $organization, string $method, string $path, array $data = [], bool $allowSecret = false): array
     {
         $method = strtoupper($method);
-        $denied = $this->denied($method, $path, $organization, $data);
+        $denied = $this->denied($method, $path, $organization, $data, $allowSecret);
         if ($denied !== null) {
             return ['status' => 403, 'body' => ['error' => $denied]];
         }
@@ -44,8 +44,10 @@ final class InternalApi
             'HTTPS' => $origin->isSecure() ? 'on' : 'off', 'HTTP_USER_AGENT' => (string) $origin->userAgent(),
             'HTTP_ORIGIN' => (string) $origin->headers->get('Origin', ''), 'HTTP_REFERER' => (string) $origin->headers->get('Referer', ''),
         ];
+        // The body must be given explicitly: with a null body PHP would read php://input, which is the member's own chat
+        // message, and every sub-request would carry an unexpected "content" field.
         $sub = Request::create($path, $method, $method === 'GET' ? $data : [], [], [], array_filter($server, fn ($v) => $v !== ''),
-            $method === 'GET' ? null : json_encode($data, JSON_THROW_ON_ERROR));
+            $method === 'GET' ? '' : json_encode($data ?: new \stdClass(), JSON_THROW_ON_ERROR));
         $sub->setLaravelSession($origin->session());
         $sub->setUserResolver(fn () => $user);
 
@@ -75,7 +77,7 @@ final class InternalApi
     }
 
     /** Why a request is refused before it runs, or null when it may run. */
-    public function denied(string $method, string $path, int $organization, array $data): ?string
+    public function denied(string $method, string $path, int $organization, array $data, bool $allowSecret = false): ?string
     {
         if (!in_array($method, ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], true)) {
             return 'Unsupported method.';
@@ -89,8 +91,8 @@ final class InternalApi
         if (preg_match('#^/api/v1/organizations/(\d+)#', $path, $match) === 1 && (int) $match[1] !== $organization) {
             return 'Only the current workspace can be used.';
         }
-        if ($this->containsSecret($data)) {
-            return 'Passwords and secrets cannot be set through the assistant. Use the page for that.';
+        if (!$allowSecret && $this->containsSecret(preg_match('#^/api/v1/identity/users(/\d+)?$#', $path) === 1 ? array_diff_key($data, ['password' => 1]) : $data)) {
+            return 'Tokens, API keys and secrets cannot be set through the assistant. Use the page for that.';
         }
 
         return null;
@@ -115,7 +117,7 @@ final class InternalApi
     {
         $text = json_encode(self::mask($body), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '';
 
-        return Str::limit($text, self::MAX_BYTES, '…[truncated]');
+        return Str::limit($text, self::MAX_BYTES, 'â€¦[truncated]');
     }
 
     private static function mask(mixed $value, string $key = ''): mixed

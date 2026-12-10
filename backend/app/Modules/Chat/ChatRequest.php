@@ -13,6 +13,7 @@ final class ChatRequest extends ApiRequest
         return match ($this->route()->getName()) {
             'chat.conversations.store' => ['title' => ['sometimes', 'string', 'max:120']],
             'chat.messages.store' => ['content' => ['required', 'string', 'min:1', 'max:2000']],
+            'chat.actions.confirm' => ['password' => ['sometimes', 'string', 'min:8', 'max:72']],
             default => [],
         };
     }

@@ -80,10 +80,14 @@ final class ChatController
     public function confirm(ChatRequest $request, int $organization, string $action): JsonResponse
     {
         $user = $this->member($request, $organization);
+        $pending = DB::table('chat_actions')->where('id', $action)->first();
+        if ($pending !== null && Assistant::needsPassword($pending->method, $pending->path, (string) $pending->body) && !is_string($request->validated('password'))) {
+            return ApiResponse::error($request, 422, 'password_required', 'Type the new user\'s password in the box on the card (8 characters or more).');
+        }
         $row = $this->claim($request, $organization, $action);
         $notice = null;
         try {
-            $this->assistant->execute($request, $user, $organization, $action);
+            $this->assistant->execute($request, $user, $organization, $action, $request->validated('password'));
         } catch (ChatUnavailable $failure) {
             $notice = $failure->getMessage();
         }
@@ -146,7 +150,7 @@ final class ChatController
         // A staged change is shown after the assistant's explanation of it, not before.
         foreach ($messages as $message) {
             foreach ($actions->get($message->id, collect()) as $action) {
-                $held[] = ['type' => 'action', 'id' => $action->id, 'summary' => $action->summary, 'method' => $action->method, 'path' => $action->path,
+                $held[] = ['type' => 'action', 'id' => $action->id, 'summary' => $action->summary, 'method' => $action->method, 'path' => $action->path, 'needs_password' => Assistant::needsPassword($action->method, $action->path, (string) $action->body),
                     'status' => $action->status, 'note' => $action->result_note, 'at' => $this->iso($action->created_at)];
             }
             if (in_array($message->role, ['user', 'assistant'], true) && trim((string) $message->content) !== '') {

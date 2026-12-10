@@ -39,7 +39,7 @@ export function allowsWorkspaceOrigin(address: Pick<Location, 'hostname' | 'orig
     (address.protocol === 'https:' && publicDemoOrigins?.split(',').includes(address.origin) === true)
 }
 
-export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<Envelope<T>> {
+export async function apiRequest<T>(path: string, options: RequestInit = {}, timeoutMs = 15000): Promise<Envelope<T>> {
   const resource = path.split('?', 1)[0] ?? ''
   if (
     !/^\/api\/v1\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+(?:\.json)?$/i.test(resource) ||
@@ -58,7 +58,7 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
     if (!token) throw new ApiError(419, 'Your secure session needs to be refreshed.')
     headers.set('X-XSRF-TOKEN', token)
   }
-  const timeout = AbortSignal.timeout(15000)
+  const timeout = AbortSignal.timeout(timeoutMs)
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout
   const response = await fetch(path, {
     ...options,

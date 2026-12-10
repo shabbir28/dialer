@@ -201,7 +201,8 @@
                                   "path",
                                   "status",
                                   "note",
-                                  "at"
+                                  "at",
+                                  "needs_password"
                                 ],
                                 "properties": {
                                   "type": {
@@ -245,6 +246,10 @@
                                   "at": {
                                     "type": "string",
                                     "format": "date-time"
+                                  },
+                                  "needs_password": {
+                                    "type": "boolean",
+                                    "description": "True when the member must type a password on the card before confirming"
                                   }
                                 }
                               }
@@ -415,7 +420,8 @@
                                   "path",
                                   "status",
                                   "note",
-                                  "at"
+                                  "at",
+                                  "needs_password"
                                 ],
                                 "properties": {
                                   "type": {
@@ -459,6 +465,10 @@
                                   "at": {
                                     "type": "string",
                                     "format": "date-time"
+                                  },
+                                  "needs_password": {
+                                    "type": "boolean",
+                                    "description": "True when the member must type a password on the card before confirming"
                                   }
                                 }
                               }
@@ -677,7 +687,8 @@
                                   "path",
                                   "status",
                                   "note",
-                                  "at"
+                                  "at",
+                                  "needs_password"
                                 ],
                                 "properties": {
                                   "type": {
@@ -721,6 +732,10 @@
                                   "at": {
                                     "type": "string",
                                     "format": "date-time"
+                                  },
+                                  "needs_password": {
+                                    "type": "boolean",
+                                    "description": "True when the member must type a password on the card before confirming"
                                   }
                                 }
                               }
@@ -944,7 +959,8 @@
                                   "path",
                                   "status",
                                   "note",
-                                  "at"
+                                  "at",
+                                  "needs_password"
                                 ],
                                 "properties": {
                                   "type": {
@@ -988,6 +1004,10 @@
                                   "at": {
                                     "type": "string",
                                     "format": "date-time"
+                                  },
+                                  "needs_password": {
+                                    "type": "boolean",
+                                    "description": "True when the member must type a password on the card before confirming"
                                   }
                                 }
                               }
@@ -1025,6 +1045,29 @@
           },
           "419": {
             "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 72,
+                    "writeOnly": true,
+                    "description": "Only for actions with needs_password. Used once for the request and never stored or shown to the AI."
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -1147,7 +1190,8 @@
                                   "path",
                                   "status",
                                   "note",
-                                  "at"
+                                  "at",
+                                  "needs_password"
                                 ],
                                 "properties": {
                                   "type": {
@@ -1191,6 +1235,10 @@
                                   "at": {
                                     "type": "string",
                                     "format": "date-time"
+                                  },
+                                  "needs_password": {
+                                    "type": "boolean",
+                                    "description": "True when the member must type a password on the card before confirming"
                                   }
                                 }
                               }

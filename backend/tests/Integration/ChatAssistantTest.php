@@ -86,10 +86,86 @@ final class ChatAssistantTest extends WorkspaceTestCase
         $this->assertSame(1, DB::table('campaigns')->where('organization_id', $org->id)->where('code', 'FE')->count());
         $this->assertSame('done', $done['items'][2]['status']);
         $this->assertSame('FE campaign ban gayi.', array_values(array_filter($done['items'], fn ($i) => $i['type'] === 'message'))[2]['content']);
-        $systemNote = array_values(array_filter($this->seen[0]['messages'], fn ($m) => ($m['role'] ?? '') === 'system'));
+        $systemNote = array_values(array_filter($this->seen[0]['messages'], fn ($m) => str_starts_with((string) ($m['content'] ?? ''), '[App note]')));
         $this->assertStringContainsString('HTTP 201', end($systemNote)['content']);
         $this->postJson($base.'/actions/'.$action['id'].'/confirm')->assertConflict();
         $this->postJson($base.'/actions/'.$action['id'].'/cancel')->assertConflict();
+    }
+
+    public function test_a_new_users_password_is_typed_on_the_card_and_never_reaches_the_model(): void
+    {
+        [$super, $org] = $this->member();
+        $this->asMember($super);
+        $base = '/api/v1/organizations/'.$org->id.'/chat';
+        $users = '/api/v1/identity/users';
+        $this->model([]);
+        $id = $this->postJson($base.'/conversations', [])->assertCreated()->json('data.id');
+        $body = ['organization_id' => $org->id, 'name' => 'Umer', 'email' => 'umer.chat@goconnectivo.com', 'role' => 'agent'];
+
+        $this->model([
+            fn () => self::toolCall('change_api', ['method' => 'POST', 'path' => $users, 'summary' => 'Create Umer', 'body' => $body]),
+            fn () => self::say('Confirm karein, password card par likhein.'),
+        ]);
+        $sent = $this->postJson($base.'/conversations/'.$id.'/messages', ['content' => 'umer ko agent bana do'])->assertOk()->json('data');
+        $card = array_values(array_filter($sent['items'], fn ($i) => $i['type'] === 'action'));
+        $this->assertCount(1, $card);
+        $this->assertTrue($card[0]['needs_password']);
+
+        $this->postJson($base.'/actions/'.$card[0]['id'].'/confirm', [])->assertStatus(422)->assertJsonPath('error.code', 'password_required');
+        $this->postJson($base.'/actions/'.$card[0]['id'].'/confirm', ['password' => 'short'])->assertStatus(422);
+        $this->assertSame(0, DB::table('users')->where('email', 'umer.chat@goconnectivo.com')->count());
+        $this->assertSame('pending', DB::table('chat_actions')->where('id', $card[0]['id'])->value('status'));
+
+        $this->model([fn () => self::say('User ban gaya.')]);
+        $this->postJson($base.'/actions/'.$card[0]['id'].'/confirm', ['password' => 'Typed-On-Card-9'])->assertOk();
+        $this->assertSame(1, DB::table('users')->where('email', 'umer.chat@goconnectivo.com')->count());
+        $everything = json_encode([DB::table('chat_messages')->get(), DB::table('chat_actions')->get(), $this->seen]);
+        $this->assertStringNotContainsString('Typed-On-Card-9', $everything);
+        $this->assertStringNotContainsString('password', (string) DB::table('chat_actions')->where('id', $card[0]['id'])->value('body'), 'the staged action never holds a password');
+    }
+
+    public function test_a_password_the_member_gave_in_chat_is_used_and_no_copy_is_kept(): void
+    {
+        [$super, $org] = $this->member();
+        $this->asMember($super);
+        $base = '/api/v1/organizations/'.$org->id.'/chat';
+        $this->model([]);
+        $id = $this->postJson($base.'/conversations', [])->assertCreated()->json('data.id');
+        $this->model([
+            fn () => self::toolCall('change_api', ['method' => 'POST', 'path' => '/api/v1/identity/users', 'summary' => 'Create Sara',
+                'body' => ['organization_id' => $org->id, 'name' => 'Sara', 'email' => 'sara.chat@goconnectivo.com', 'role' => 'agent', 'password' => 'Given-In-Chat-7']]),
+            fn () => self::toolCall('change_api', ['method' => 'PUT', 'path' => '/api/v1/organizations/'.$org->id.'/provider/keys', 'summary' => 'x', 'body' => ['api_key' => 'abc']]),
+            fn () => self::say('Confirm karein.'),
+        ]);
+        $sent = $this->postJson($base.'/conversations/'.$id.'/messages', ['content' => 'sara ko agent bana do, password Given-In-Chat-7'])->assertOk()->json('data');
+        $card = array_values(array_filter($sent['items'], fn ($i) => $i['type'] === 'action'));
+        $this->assertCount(1, $card, 'only the user request was staged; other secrets stay refused');
+        $this->assertFalse($card[0]['needs_password'], 'the card does not ask again when the member already gave one');
+        $this->model([fn () => self::say('Ho gaya.')]);
+        $this->postJson($base.'/actions/'.$card[0]['id'].'/confirm', [])->assertOk();
+        $this->assertSame(1, DB::table('users')->where('email', 'sara.chat@goconnectivo.com')->count());
+        $this->assertStringNotContainsString('Given-In-Chat-7', (string) DB::table('chat_actions')->where('id', $card[0]['id'])->value('body'));
+    }
+
+    public function test_an_empty_body_is_sent_back_to_the_model_instead_of_being_staged(): void
+    {
+        [$super, $org] = $this->member();
+        $this->asMember($super);
+        $base = '/api/v1/organizations/'.$org->id.'/chat';
+        $campaigns = '/api/v1/organizations/'.$org->id.'/campaigns';
+        $this->model([]);
+        $id = $this->postJson($base.'/conversations', [])->assertCreated()->json('data.id');
+        $this->model([
+            fn () => self::toolCall('change_api', ['method' => 'POST', 'path' => $campaigns, 'summary' => 'Create FE']),
+            fn () => self::toolCall('change_api', ['method' => 'POST', 'path' => $campaigns, 'summary' => 'Create FE', 'body' => '{"code":"FE","name":"FE","kind":"outreach"}']),
+            fn () => self::say('Confirm karein.'),
+        ]);
+        $sent = $this->postJson($base.'/conversations/'.$id.'/messages', ['content' => 'FE bana do'])->assertOk()->json('data');
+        $cards = array_values(array_filter($sent['items'], fn ($i) => $i['type'] === 'action'));
+        $this->assertCount(1, $cards, 'only the request with a body reached the member');
+        $this->assertSame(['code' => 'FE', 'kind' => 'outreach', 'name' => 'FE'], json_decode((string) DB::table('chat_actions')->where('id', $cards[0]['id'])->value('body'), true));
+        $toolText = implode(' ', array_column(array_filter($this->seen[1]['messages'], fn ($m) => ($m['role'] ?? '') === 'tool'), 'content'));
+        $this->assertStringContainsString('body is empty', $toolText);
     }
 
     public function test_a_cancelled_action_never_runs_and_a_refused_path_is_never_staged(): void
@@ -101,7 +177,7 @@ final class ChatAssistantTest extends WorkspaceTestCase
         $this->model([
             fn () => self::toolCall('change_api', ['method' => 'POST', 'path' => '/api/v1/auth/login', 'summary' => 'x', 'body' => []]),
             fn () => self::toolCall('change_api', ['method' => 'POST', 'path' => '/api/v1/organizations/'.($org->id + 1).'/campaigns', 'summary' => 'other workspace', 'body' => []]),
-            fn () => self::toolCall('change_api', ['method' => 'POST', 'path' => '/api/v1/identity/users', 'summary' => 'user', 'body' => ['name' => 'A', 'password' => 'longenough1']]),
+            fn () => self::toolCall('change_api', ['method' => 'POST', 'path' => '/api/v1/identity/users', 'summary' => 'secret', 'body' => ['name' => 'A', 'api_key' => 'longenough1']]),
             fn () => self::toolCall('change_api', ['method' => 'POST', 'path' => '/api/v1/organizations/'.$org->id.'/campaigns', 'summary' => 'Create FE',
                 'body' => ['code' => 'FE', 'name' => 'FE', 'kind' => 'outreach']]),
             fn () => self::say('Confirm?'),
