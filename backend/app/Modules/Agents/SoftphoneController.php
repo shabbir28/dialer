@@ -81,6 +81,14 @@ final class SoftphoneController
         return ApiResponse::success($request, app(\App\Modules\Campaigns\CampaignSettings::class)->effective($request->user(), $organization));
     }
 
+    /** The agent screen counters the member's campaign shows (today's calls and talk, queue, leads). */
+    public function agentStats(SoftphoneRequest $request, int $organization): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
+
+        return ApiResponse::success($request, app(\App\Modules\Campaigns\CampaignSettings::class)->agentStats($request->user(), $organization));
+    }
+
     /** The pause codes of the member's campaigns, and whether one must be chosen to pause. */
     public function pauseCodes(SoftphoneRequest $request, int $organization): JsonResponse
     {

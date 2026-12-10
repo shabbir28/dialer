@@ -35,6 +35,12 @@ function AgentDesk({ orgId }: { orgId: number }) {
     queryFn: async ({ signal }) => (await apiRequest<{ codes: { code: string; name: string }[]; required: boolean }>('/api/v1/organizations/' + orgId + '/softphone/pause-codes', { signal })).data,
   })
   const [picking, setPicking] = useState(false)
+  // Hide Call Log Info: Y keeps the agent's call history off the agent screen.
+  const campaignRules = useQuery({
+    queryKey: ['softphone-campaign-settings', orgId, session?.id],
+    queryFn: async ({ signal }) => (await apiRequest<{ settings: Record<string, string> | null }>('/api/v1/organizations/' + orgId + '/softphone/campaign-settings', { signal })).data.settings,
+  })
+  const hideLog = campaignRules.data?.hide_call_log_info === 'Y'
   const [code, setCode] = useState('')
   const togglePause = () => {
     if (!agent) return
@@ -73,7 +79,7 @@ function AgentDesk({ orgId }: { orgId: number }) {
             <div><dt className="text-xs text-muted">Call mode</dt><dd className="mt-1">Simulation</dd></div>
           </dl>
           <Softphone agent={agent} presencePending={presence.isPending} />
-          {agent.permissions.includes('call_history') && <CallHistory />}
+          {agent.permissions.includes('call_history') && !hideLog && <CallHistory />}
         </>
       )}
     </div>

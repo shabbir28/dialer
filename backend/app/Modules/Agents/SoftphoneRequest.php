@@ -23,7 +23,7 @@ final class SoftphoneRequest extends ApiRequest
     {
         return match ($this->route()->getName()) {
             'softphone.choices', 'softphone.dispositions' => self::paginationRules(),
-            'softphone.pause-codes', 'softphone.campaign-settings' => [],
+            'softphone.pause-codes', 'softphone.campaign-settings', 'softphone.agent-stats' => [],
             'softphone.auto-next' => [
                 'extension_id' => ['required', 'integer', 'min:1'],
                 'after_id' => ['sometimes', 'integer', 'min:0'],

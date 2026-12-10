@@ -179,6 +179,14 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     return () => window.clearInterval(timer)
   }, [wrapUntil])
   const dispoMax = Number(rules?.dispo_max ?? 0)
+  // Agent screen counters the campaign shows: today's calls and talk, calls in queue, leads in the campaign lists.
+  const showsStats = !!rules && (rules.agent_screen_time_display !== 'DISABLED' || rules.display_queue_count === 'Y' || rules.agent_display_dialable_leads === 'Y')
+  const agentStats = useQuery({
+    queryKey: ['softphone-agent-stats', org, session?.id],
+    enabled: showsStats,
+    refetchInterval: 15000,
+    queryFn: async ({ signal }) => (await apiRequest<{ calls_today: number | null; talk_seconds_today: number | null; average_talk_seconds: number | null; queue_count: number | null; dialable_leads: number | null }>(base + '/agent-stats', { signal })).data,
+  })
   // Agent Pause Max Seconds / Agent Ready Max Seconds Logout: an agent paused, or ready and idle, for too long is signed out.
   const pauseMax = Number(rules?.pause_max ?? 0)
   const readyMax = Number(rules?.ready_max_logout ?? 0)
@@ -754,6 +762,15 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
             <AutoDialMode mode={paused ? 'pause' : mode} onChange={changeMode}
               disabled={!assignment.isSuccess || changingControls || (phase !== 'idle' && !autoCall)}
               activeDisabled={!!autoUnavailable} pauseDisabled={!assignment.data?.data.can_pause && !paused} />
+            {showsStats && agentStats.data && (
+              <dl className="phone-stats" aria-label="Your numbers today">
+                {agentStats.data.calls_today !== null && <div><dt>Calls today</dt><dd>{agentStats.data.calls_today}</dd></div>}
+                {agentStats.data.talk_seconds_today !== null && <div><dt>Talk time</dt><dd>{clock(agentStats.data.talk_seconds_today)}</dd></div>}
+                {agentStats.data.average_talk_seconds !== null && <div><dt>Average talk</dt><dd>{clock(agentStats.data.average_talk_seconds)}</dd></div>}
+                {agentStats.data.queue_count !== null && <div><dt>Calls in queue</dt><dd>{agentStats.data.queue_count}</dd></div>}
+                {agentStats.data.dialable_leads !== null && <div><dt>Dialable leads</dt><dd>{agentStats.data.dialable_leads}</dd></div>}
+              </dl>
+            )}
             {idleLeft > 0 && idleLeft <= 30 && (
               <div className="phone-wrap phone-warn" role="alert">You will be signed out in {idleLeft}s ({idleKind === 'paused' ? 'paused too long' : 'idle too long'}).</div>
             )}

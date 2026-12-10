@@ -74,7 +74,21 @@ final class CampaignAgentSettingsTest extends WorkspaceTestCase
         $this->assertNotNull($settings->manualDialRefusal($lead, $org->id, '3055550202'), 'a number only in another list is refused');
         $this->assertNotNull($settings->manualDialRefusal($lead, $org->id, '3055559999'));
         $this->assertNull($settings->manualDialRefusal($super, $org->id, '3055559999'), 'no campaign filter for a Super Admin');
+        // Agent screen counters: off until the campaign shows them.
         $this->asMember($lead);
+        $this->getJson($base.'/softphone/agent-stats')->assertOk()->assertJsonPath('data.calls_today', null)->assertJsonPath('data.queue_count', 0);
+        $this->asMember($super);
+        $row = collect($this->getJson($base.'/campaigns?per_page=100')->json('data'))->firstWhere('id', $campaign);
+        $options = $row['configuration']['options'];
+        $options['vicidial'] += ['agent_screen_time_display' => 'ENABLED_FULL', 'agent_display_dialable_leads' => 'Y', 'display_queue_count' => 'N'];
+        $this->patchJson($base.'/campaigns/'.$campaign, ['expected_revision' => $row['configuration']['revision'], 'options' => $options])->assertOk();
+        foreach ([30, 90] as $seconds) {
+            DB::table('softphone_calls')->insert(['organization_id' => $org->id, 'user_id' => $lead->id, 'client_ref' => (string) Str::uuid(), 'direction' => 'outbound',
+                'number' => '3055550101', 'outcome' => 'completed', 'duration_seconds' => $seconds, 'started_at' => now(), 'created_at' => now()]);
+        }
+        $this->asMember($lead);
+        $this->assertSame(['calls_today' => 2, 'talk_seconds_today' => 120, 'average_talk_seconds' => 60, 'queue_count' => null, 'dialable_leads' => 1],
+            $this->getJson($base.'/softphone/agent-stats')->assertOk()->json('data'));
         $this->getJson($base.'/softphone/campaign-settings')->assertOk()->assertJsonPath('data.settings.pause_max', '600')
             ->assertJsonPath('data.settings.ready_max_logout', '900')->assertJsonPath('data.settings.manual_dial_filter', 'DNC_AND_CAMPLISTS');
     }

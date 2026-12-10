@@ -84,3 +84,7 @@
 .phone-pause-pick select { height: 30px; min-width: 160px; }
 .phone-wrap { display: flex; align-items: center; gap: 8px; flex-basis: 100%; order: 6; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 12%, transparent); font-size: 13px; font-weight: 600; }
 .phone-warn { background: color-mix(in srgb, var(--error, #d1343b) 14%, transparent); color: var(--error, #d1343b); }
+.phone-stats { display: flex; flex-wrap: wrap; gap: 6px 16px; flex-basis: 100%; order: 4; margin: 0; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 12px; }
+.phone-stats div { display: flex; gap: 5px; align-items: baseline; }
+.phone-stats dt { color: var(--muted); }
+.phone-stats dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }

@@ -24978,7 +24978,11 @@
                             "agent_pause_codes_active",
                             "pause_max",
                             "ready_max_logout",
-                            "manual_dial_filter"
+                            "manual_dial_filter",
+                            "agent_screen_time_display",
+                            "display_queue_count",
+                            "agent_display_dialable_leads",
+                            "hide_call_log_info"
                           ],
                           "properties": {
                             "per_call_notes": {
@@ -25022,9 +25026,139 @@
                             },
                             "manual_dial_filter": {
                               "type": "string"
+                            },
+                            "agent_screen_time_display": {
+                              "type": "string"
+                            },
+                            "display_queue_count": {
+                              "type": "string"
+                            },
+                            "agent_display_dialable_leads": {
+                              "type": "string"
+                            },
+                            "hide_call_log_info": {
+                              "type": "string"
                             }
                           },
                           "description": "Null unless the campaign was saved on the VICIdial campaign screens."
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/agent-stats": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Read the agent screen counters the member's campaign shows",
+        "operationId": "readSoftphoneAgentStats",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "calls_today",
+                        "talk_seconds_today",
+                        "average_talk_seconds",
+                        "queue_count",
+                        "dialable_leads"
+                      ],
+                      "properties": {
+                        "calls_today": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0
+                        },
+                        "talk_seconds_today": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0
+                        },
+                        "average_talk_seconds": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0
+                        },
+                        "queue_count": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0
+                        },
+                        "dialable_leads": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0
                         }
                       }
                     },

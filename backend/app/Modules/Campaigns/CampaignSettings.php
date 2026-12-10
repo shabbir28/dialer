@@ -13,7 +13,8 @@ final class CampaignSettings
     /** The VICIdial settings the softphone follows for the agent's campaign. */
     public const AGENT_KEYS = ['per_call_notes', 'wrapup_seconds', 'wrapup_message', 'wrapup_bypass', 'disable_dispo_screen', 'disable_dispo_status',
         'dispo_max', 'dispo_max_dispo', 'pause_after_each_call', 'scheduled_callbacks', 'agent_pause_codes_active',
-        'pause_max', 'ready_max_logout', 'manual_dial_filter'];
+        'pause_max', 'ready_max_logout', 'manual_dial_filter', 'agent_screen_time_display', 'display_queue_count',
+        'agent_display_dialable_leads', 'hide_call_log_info'];
 
     public function __construct(private readonly CampaignAccess $access) {}
 
@@ -83,17 +84,67 @@ final class CampaignSettings
         if ($effective['settings'] === null || ! str_contains($effective['settings']['manual_dial_filter'], 'CAMPLISTS')) {
             return null;
         }
-        $campaign = $effective['campaign']['id'];
-        $campaigns = DB::table('campaigns')->where('organization_id', $organization)->whereNull('archived_at')
-            ->where(fn ($q) => $q->where('id', $campaign)->orWhere('parent_id', $campaign))->pluck('id')->all();
-        $lists = DB::table('configuration_records')->where('organization_id', $organization)->where('kind', 'list-preferences')->whereNull('deleted_at')
-            ->whereIn(DB::raw("(fields->>'campaign_id')::bigint"), $campaigns ?: [0])->pluck('name')->map(fn ($id): int => (int) $id)->all();
+        $lists = $this->campaignLists($organization, $effective['campaign']['id']);
         $digits = preg_replace('/\D/', '', $destination) ?? '';
         $national = strlen($digits) === 11 && $digits[0] === '1' ? substr($digits, 1) : $digits;
         $found = $lists !== [] && DB::table('lead_records')->where('organization_id', $organization)->whereNull('deleted_at')->whereIn('list_id', $lists)
             ->whereIn(DB::raw("attributes->>'phone_number'"), array_values(array_unique([$destination, $digits, '+'.$digits, $national, '1'.$national])))->exists();
 
         return $found ? null : 'This number is not in the lead lists of your campaign.';
+    }
+
+    /** @return list<int> the live lead lists linked to a campaign or one of its groups (either way a list can be linked) */
+    public function campaignLists(int $organization, int $campaign): array
+    {
+        $campaigns = DB::table('campaigns')->where('organization_id', $organization)->whereNull('archived_at')
+            ->where(fn ($q) => $q->where('id', $campaign)->orWhere('parent_id', $campaign))->pluck('id')->all() ?: [0];
+        $linked = DB::table('configuration_records')->where('organization_id', $organization)->where('kind', 'list-preferences')->whereNull('deleted_at')
+            ->whereIn(DB::raw("(fields->>'campaign_id')::bigint"), $campaigns)->pluck('name')->map(fn ($id): int => (int) $id);
+        $own = DB::table('lead_lists')->where('organization_id', $organization)->whereIn(DB::raw("(fields->>'campaign_id')::bigint"), $campaigns)->pluck('id');
+
+        return DB::table('lead_lists')->where('organization_id', $organization)->whereNull('deleted_at')
+            ->whereIn('id', $linked->merge($own)->unique()->all() ?: [0])->pluck('id')->map(fn ($id): int => (int) $id)->all();
+    }
+
+    /**
+     * What the agent screen shows for the member's campaign: today's calls and talk time (Agent Screen Time Display),
+     * calls waiting in queue (Agent Display Queue Count) and the leads in the campaign's lists (Agent Display Dialable
+     * Leads). A part the campaign does not show is null.
+     *
+     * @return array{calls_today: int|null, talk_seconds_today: int|null, average_talk_seconds: int|null, queue_count: int|null, dialable_leads: int|null}
+     */
+    public function agentStats(User $user, int $organization): array
+    {
+        $effective = $this->effective($user, $organization);
+        $settings = $effective['settings'];
+        $stats = ['calls_today' => null, 'talk_seconds_today' => null, 'average_talk_seconds' => null, 'queue_count' => null, 'dialable_leads' => null];
+        if ($settings === null) {
+            return $stats;
+        }
+        $time = $settings['agent_screen_time_display'];
+        if ($time !== 'DISABLED') {
+            $today = DB::table('softphone_calls')->where('organization_id', $organization)->where('user_id', $user->id)
+                ->where('started_at', '>=', now()->startOfDay())->selectRaw('count(*) as calls, coalesce(sum(duration_seconds), 0) as talk')->first();
+            $stats['calls_today'] = (int) $today->calls;
+            $stats['talk_seconds_today'] = (int) $today->talk;
+            if ($time !== 'ENABLED_BASIC' && $time !== 'ENABLED_BASIC_RANGE') {
+                $stats['average_talk_seconds'] = $today->calls > 0 ? intdiv((int) $today->talk, (int) $today->calls) : 0;
+            }
+        }
+        if ($settings['display_queue_count'] === 'Y') {
+            $fresh = now()->subSeconds(90);
+            $stats['queue_count'] = DB::table('call_records as r')->where('r.organization_id', $organization)->where('r.direction', 'inbound')
+                ->where('r.state', 'active')->whereNotNull('r.queue_code')->where('r.last_event_at', '>=', $fresh)
+                ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('call_legs as l')->whereColumn('l.call_id', 'r.id')->whereNotNull('l.answered_at'))
+                ->count();
+        }
+        if ($settings['agent_display_dialable_leads'] === 'Y') {
+            $lists = $this->campaignLists($organization, $effective['campaign']['id']);
+            $stats['dialable_leads'] = $lists === [] ? 0 : DB::table('lead_records')->where('organization_id', $organization)
+                ->whereNull('deleted_at')->whereIn('list_id', $lists)->count();
+        }
+
+        return $stats;
     }
 
     /**
