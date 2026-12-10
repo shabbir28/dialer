@@ -1,70 +1,83 @@
-/** The VICIdial admin menu: one entry per sidebar item, every link pointing at the matching page of this app. */
-export interface MenuLink { label: string; path: string }
-export interface MenuSection { id: string; label: string; title: string; links: MenuLink[] }
+/** The VICIdial admin menu: every sub-item of the real admin rail. A link either shows a native listing (`view`), opens the matching page of this app (`path`), or has no page yet. */
+export type NativeView = 'users' | 'campaigns' | 'lists' | 'scripts' | 'filters' | 'groups' | 'remote'
+export interface MenuLink { label: string; path?: string; view?: NativeView; group?: number }
+export interface MenuSection { id: string; label: string; title: string; home: 'reports' | 'cards' | 'first'; links: MenuLink[]; top?: MenuLink[] }
 
 export const vicidialMenu: MenuSection[] = [
-  { id: 'reports', label: 'Reports', title: 'Server Stats and Reports', links: [] },
-  { id: 'users', label: 'Users', title: 'Users', links: [
-    { label: 'Show Users', path: '/identity/users' },
+  { id: 'reports', label: 'Reports', title: 'Server Stats and Reports', home: 'reports', links: [] },
+  { id: 'users', label: 'Users', title: 'Users', home: 'first', links: [
+    { label: 'Show Users', view: 'users' },
     { label: 'Add A New User', path: '/identity/users' },
+    { label: 'Copy User', path: '/identity/users' },
     { label: 'Search For A User', path: '/identity/users' },
-    { label: 'Roles and Permissions', path: '/roles' },
+    { label: 'User Stats', path: '/reports' },
+    { label: 'User Status', path: '/monitoring' },
+    { label: 'Time Sheet' },
   ] },
-  { id: 'campaigns', label: 'Campaigns', title: 'Campaigns', links: [
-    { label: 'Show Campaigns', path: '/campaigns' },
-    { label: 'Add A New Campaign', path: '/campaigns' },
-    { label: 'Statuses (Dispositions)', path: '/disposition-codes' },
-    { label: 'Pause Codes', path: '/pause-codes' },
-    { label: 'Lead Filters', path: '/lead-filters' },
-    { label: 'Custom Fields', path: '/custom-fields' },
-    { label: 'Callbacks', path: '/callbacks' },
-    { label: 'Call Times', path: '/time-conditions' },
-  ] },
-  { id: 'lists', label: 'Lists', title: 'Lists', links: [
-    { label: 'Show Lists', path: '/leads' },
+  { id: 'campaigns', label: 'Campaigns', title: 'Campaigns', home: 'first',
+    top: [{ label: 'Show Campaigns', view: 'campaigns' }, { label: 'Add A New Campaign', path: '/campaigns' }, { label: 'Copy Campaign', path: '/campaigns' }, { label: 'Real-Time Campaigns Summary', path: '/monitoring' }],
+    links: [
+      { label: 'Campaigns Main', view: 'campaigns' },
+      { label: 'Statuses', path: '/disposition-codes' },
+      { label: 'HotKeys', path: '/disposition-codes' },
+      { label: 'Lead Recycle' },
+      { label: 'Auto-Alt Dial' },
+      { label: 'List Mix' },
+      { label: 'Pause Codes', path: '/pause-codes' },
+      { label: 'Presets' },
+      { label: 'AC-CID' },
+    ] },
+  { id: 'lists', label: 'Lists', title: 'Lists', home: 'first', links: [
+    { label: 'Show Lists', view: 'lists' },
     { label: 'Add A New List', path: '/leads' },
-    { label: 'Load New Leads', path: '/leads' },
     { label: 'Search For A Lead', path: '/search-lead' },
-    { label: 'Add Number To DNC', path: '/dnc' },
-    { label: 'Blacklist', path: '/blacklist' },
-    { label: 'Lead Vendors', path: '/lead-vendors' },
+    { label: 'Add A New Lead', path: '/leads' },
+    { label: 'Add-Delete DNC Number', path: '/dnc' },
+    { label: 'Load New Leads', path: '/leads' },
   ] },
-  { id: 'scripts', label: 'Scripts', title: 'Scripts', links: [
-    { label: 'Show Scripts', path: '/agent-scripts' },
+  { id: 'scripts', label: 'Scripts', title: 'Scripts', home: 'first', links: [
+    { label: 'Show Scripts', view: 'scripts' },
     { label: 'Add A New Script', path: '/agent-scripts' },
   ] },
-  { id: 'filters', label: 'Filters', title: 'Filters', links: [
-    { label: 'Show Filters', path: '/lead-filters' },
+  { id: 'filters', label: 'Filters', title: 'Filters', home: 'first', links: [
+    { label: 'Show Filters', view: 'filters' },
     { label: 'Add A New Filter', path: '/lead-filters' },
   ] },
-  { id: 'inbound', label: 'Inbound', title: 'Inbound', links: [
-    { label: 'Inbound Numbers (DIDs)', path: '/numbers' },
-    { label: 'Call Menus (IVR)', path: '/ivr' },
-    { label: 'Inbound Groups (Queues)', path: '/queues' },
-    { label: 'Voicemail', path: '/voicemail' },
-    { label: 'Conferences', path: '/conferences' },
+  { id: 'inbound', label: 'Inbound', title: 'Inbound', home: 'cards', links: [
+    { label: 'Show In-Groups', path: '/queues', group: 0 }, { label: 'Add A New In-Group', path: '/queues', group: 0 }, { label: 'Copy In-Group', path: '/queues', group: 0 },
+    { label: 'Show DIDs', path: '/numbers', group: 1 }, { label: 'Add A New DID', path: '/numbers', group: 1 }, { label: 'Copy DID', path: '/numbers', group: 1 },
+    { label: 'Show Call Menus', path: '/ivr', group: 2 }, { label: 'Add A New Call Menu', path: '/ivr', group: 2 }, { label: 'Copy Call Menu', path: '/ivr', group: 2 },
+    { label: 'Filter Phone Groups', group: 3 }, { label: 'Add Filter Phone Group', group: 3 }, { label: 'Add-Delete FPG Number', group: 3 },
   ] },
-  { id: 'groups', label: 'User Groups', title: 'User Groups', links: [
-    { label: 'Show User Groups', path: '/user-groups' },
+  { id: 'groups', label: 'User Groups', title: 'User Groups', home: 'first', links: [
+    { label: 'Show User Groups', view: 'groups' },
     { label: 'Add A New User Group', path: '/user-groups' },
+    { label: 'Group Hourly Report', path: '/reports' },
+    { label: 'Bulk Group Change', path: '/user-groups' },
   ] },
-  { id: 'remote', label: 'Remote Agents', title: 'Remote Agents', links: [
-    { label: 'Show Remote Agents', path: '/remote-agents' },
+  { id: 'remote', label: 'Remote Agents', title: 'Remote Agents', home: 'first', links: [
+    { label: 'Show Remote Agents', view: 'remote' },
     { label: 'Add New Remote Agents', path: '/remote-agents' },
+    { label: 'Show Extension Groups' },
+    { label: 'Add Extension Group' },
   ] },
-  { id: 'admin', label: 'Admin', title: 'Admin', links: [
-    { label: 'Carriers', path: '/carriers' },
-    { label: 'Phones', path: '/phones' },
-    { label: 'Servers', path: '/servers' },
-    { label: 'Audio Store', path: '/audio-library' },
-    { label: 'Soundboards', path: '/soundboards' },
-    { label: 'Dial Patterns', path: '/dial-patterns' },
-    { label: 'Softphone', path: '/softphone' },
-    { label: 'System Settings', path: '/global-settings' },
-    { label: 'Security', path: '/security' },
-    { label: 'API Keys', path: '/api-keys' },
+  { id: 'admin', label: 'Admin', title: 'Administration', home: 'cards', links: [
+    { label: 'Call Times', path: '/time-conditions' }, { label: 'Shifts' }, { label: 'Phones', path: '/phones' }, { label: 'Templates' },
+    { label: 'Carriers', path: '/carriers' }, { label: 'Servers', path: '/servers' }, { label: 'Conferences', path: '/conferences' },
+    { label: 'System Settings', path: '/global-settings' }, { label: 'Screen Labels' }, { label: 'Screen Colors' },
+    { label: 'System Statuses', path: '/disposition-codes' }, { label: 'Status Groups' }, { label: 'CID Groups' },
+    { label: 'Voicemail', path: '/voicemail' }, { label: 'Audio Store', path: '/audio-library' }, { label: 'Music On Hold' },
+    { label: 'VM Message Groups' }, { label: 'Settings Containers' }, { label: 'IP Lists' }, { label: 'Queue Groups' },
     { label: 'VICIdial Server Link', path: '/vicidial-link' },
   ] },
+]
+
+/** The Inbound home: four cards, each with its three actions (labels match the sub-items above). */
+export const inboundCards: { title: string; actions: string[] }[] = [
+  { title: 'Inbound Groups', actions: ['Show In-Groups', 'Add A New In-Group', 'Copy In-Group'] },
+  { title: 'Inbound DIDs', actions: ['Show DIDs', 'Add A New DID', 'Copy DID'] },
+  { title: 'Call Menus', actions: ['Show Call Menus', 'Add A New Call Menu', 'Copy Call Menu'] },
+  { title: 'Filter Phone Groups', actions: ['Filter Phone Groups', 'Add Filter Phone Group', 'Add-Delete FPG Number'] },
 ]
 
 /** The Reports home page: the same groups and report names VICIdial lists. A report without a page here opens a short notice. */

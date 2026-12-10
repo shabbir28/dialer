@@ -1,12 +1,13 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { BarChart3, Cog, ExternalLink, Filter, List, ListChecks, Megaphone, Monitor, PhoneIncoming, ScrollText, UserCog, Users, UsersRound, type LucideIcon } from 'lucide-react'
+import { BarChart3, CalendarClock, Cable, Clock as ClockIcon, Cog, Container, ExternalLink, Files, Filter, Hash, LayoutTemplate, Layers, List, ListChecks, ListTree, Mailbox, Megaphone, Monitor, Music, Network, Palette, Phone, PhoneIncoming, Presentation, ScrollText, Server, Settings, Tags, UserCog, Users, UsersRound, Voicemail, Grid3x3, type LucideIcon } from 'lucide-react'
 import { Button, ErrorState, Field, PageHeader, Skeleton } from '../../ui'
 import { apiRequest, ApiError } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 import type { WorkspacePage } from '../../workspace-types'
-import { reportColumns, vicidialMenu, type MenuLink, type MenuSection } from './menu'
+import { inboundCards, reportColumns, vicidialMenu, type MenuLink, type MenuSection } from './menu'
+import { NativeListing, type Go } from './listings'
 import './vicidial.css'
 
 const ADDRESS = /^https?:\/\/[^@/\s]+(\/[^\s]*)?$/i
@@ -97,7 +98,35 @@ function Clock() {
   return <time>{date} {now.toLocaleTimeString('en-US', { hour12: true })}</time>
 }
 
-type Open = { label: string; path?: string; section: string } | null
+/** Tile icons for the Admin home, and the label VICIdial shows on the tile when it differs from the rail. */
+const tileIcons: Record<string, LucideIcon> = {
+  'Call Times': ClockIcon, Shifts: CalendarClock, Phones: Phone, Templates: LayoutTemplate, Carriers: Cable, Servers: Server, Conferences: Presentation,
+  'System Settings': Settings, 'Screen Labels': Tags, 'Screen Colors': Palette, 'System Statuses': ListChecks, 'Status Groups': ListTree, 'CID Groups': Hash,
+  Voicemail: Voicemail, 'Audio Store': Files, 'Music On Hold': Music, 'VM Message Groups': Mailbox, 'Settings Containers': Container, 'IP Lists': Network,
+  'Queue Groups': Layers, 'VICIdial Server Link': ExternalLink,
+}
+const tileNames: Record<string, string> = { 'Screen Labels': 'Agent Screen Labels' }
+const columnSizes = [6, 7, 4, 4]
+const cardIcons: Record<string, LucideIcon> = { 'Inbound Groups': PhoneIncoming, 'Inbound DIDs': List, 'Call Menus': Grid3x3, 'Filter Phone Groups': Filter }
+
+type Open = { label: string; path?: string; view?: MenuLink['view']; section: string } | null
+
+function Tiles({ links, open }: { links: MenuLink[]; open: (link: MenuLink) => void }) {
+  let start = 0
+  return <div className="vd-tiles">{columnSizes.map((size, column) => { const slice = links.slice(start, start += size)
+    return <div key={column}>{slice.map(link => { const TileIcon = tileIcons[link.label] ?? Cog
+      return <button key={link.label} type="button" className="vd-tile" onClick={() => open(link)}><span><TileIcon size={30} aria-hidden="true" /></span><b>{tileNames[link.label] ?? link.label}</b></button> })}</div> })}</div>
+}
+
+function InboundCards({ links, open }: { links: MenuLink[]; open: (link: MenuLink) => void }) {
+  return <div className="vd-cards">{inboundCards.map(card => { const CardIcon = cardIcons[card.title] ?? PhoneIncoming
+    return <div key={card.title} className="vd-card-row">
+      <span className="vd-card-icon"><CardIcon size={34} aria-hidden="true" /></span>
+      <b className="vd-card-title">{card.title}</b>
+      <div className="vd-card-links">{card.actions.map(action => { const link = links.find(item => item.label === action)
+        return link ? <button key={action} type="button" onClick={() => open(link)}>{action}</button> : null })}</div>
+    </div>})}</div>
+}
 
 function VicidialAdmin() {
   const { session } = useWorkspace()
@@ -114,37 +143,50 @@ function VicidialAdmin() {
   const current: MenuSection = vicidialMenu.find(item => item.id === section) ?? vicidialMenu[0]!
   const Icon = icons[current.id] ?? List
   const go = (id: string) => { setSection(id); setOpen(null) }
-  const openLink = (link: MenuLink | { label: string; path?: string }) => setOpen({ label: link.label, path: link.path, section })
+  const openLink = (link: { label: string; path?: string; view?: MenuLink['view'] }, target = section) => setOpen({ label: link.label, path: link.path, view: link.view, section: target })
+  /** A section with a list opens it straight away, like VICIdial; Reports, Inbound and Admin open their home page. */
+  const shown: Open = open ?? (current.home === 'first' ? { ...current.links[0]!, section: current.id } : null)
+  const goTarget: Go = target => openLink(target)
+
+  let body
+  if (shown?.view) body = <NativeListing key={shown.label} view={shown.view} go={goTarget} />
+  else if (shown) body = <>
+    <h1 className="vd-head"><Icon size={34} aria-hidden="true" /><span>{shown.label}</span></h1>
+    {shown.path ? <div className="vd-content"><Body key={shown.label} path={shown.path} label={shown.label} registry={registry} /></div>
+      : <p className="vd-note" role="status">“{shown.label}” is not available in this workspace yet. The pages that are available are linked from the menu.</p>}
+  </>
+  else if (current.id === 'reports') body = <>
+    <h1 className="vd-head"><Icon size={34} aria-hidden="true" /><span>{current.title}<small> (System Summary)</small></span></h1>
+    <div className="vd-cols">{reportColumns.map((column, index) => <div key={index}>
+      {column.map(group => <section key={group.heading}>
+        <h2>{group.heading}</h2>
+        <ul>{group.reports.map((report, position) => <li key={report.label + position}><button type="button" onClick={() => openLink(report)}>{report.label}</button></li>)}</ul>
+      </section>)}
+    </div>)}</div>
+  </>
+  else body = <>
+    <h1 className="vd-head"><Icon size={34} aria-hidden="true" /><span>{current.title}</span></h1>
+    {current.id === 'inbound' ? <InboundCards links={current.links} open={openLink} /> : <Tiles links={current.links} open={openLink} />}
+  </>
 
   return <div className="vd">
     <aside className="vd-side">
       <button type="button" className="vd-logo" onClick={() => go('reports')} aria-label="VICIdial administration home"><b>VICI</b>dial</button>
       <h2>ADMINISTRATION</h2>
       <nav aria-label="VICIdial sections">
-        {vicidialMenu.map(item => { const ItemIcon = icons[item.id] ?? ListChecks
-          return <button key={item.id} type="button" aria-current={section === item.id ? 'page' : undefined} onClick={() => go(item.id)}><ItemIcon size={14} aria-hidden="true" />{item.label}</button> })}
+        {vicidialMenu.map(item => { const ItemIcon = icons[item.id] ?? ListChecks; const active = section === item.id
+          return <div key={item.id} className={active ? 'vd-sec on' : 'vd-sec'}>
+            <button type="button" aria-expanded={active && item.links.length > 0} aria-current={active ? 'page' : undefined} onClick={() => go(item.id)}><ItemIcon size={14} aria-hidden="true" />{item.label}</button>
+            {active && item.links.length > 0 && <ul>{item.links.map((link, index) => <li key={link.label + index} className={index > 0 && link.group !== undefined && link.group !== item.links[index - 1]!.group ? 'split' : undefined}>
+              <button type="button" aria-current={shown?.label === link.label ? 'page' : undefined} onClick={() => openLink(link, item.id)}>{link.label}</button></li>)}</ul>}
+          </div> })}
       </nav>
       <footer>VICIdial-style view<br />of this workspace<br />Dialvora</footer>
     </aside>
     <div className="vd-right">
       <div className="vd-top"><span><button type="button" onClick={() => go('reports')}>HOME</button> | {session?.name ?? 'Guest'}</span><Clock /></div>
-      <main className="vd-main">
-        <h1 className="vd-head"><Icon size={34} aria-hidden="true" /><span>{open ? open.label : current.title}{!open && current.id === 'reports' && <small> (System Summary)</small>}</span></h1>
-        {open && <p className="vd-subnav">
-          {current.links.map((link, index) => <span key={link.label + index}>{index > 0 && ' | '}
-            <button type="button" aria-current={open.label === link.label ? 'page' : undefined} onClick={() => openLink(link)}>{link.label}</button></span>)}
-        </p>}
-        {open ? (open.path ? <div className="vd-content"><Body key={open.label} path={open.path} label={open.label} registry={registry} /></div>
-          : <p className="vd-note" role="status">“{open.label}” is not available in this workspace yet. The reports that are available are linked on this page.</p>)
-        : current.id === 'reports' ? <div className="vd-cols">
-          {reportColumns.map((column, index) => <div key={index}>
-            {column.map(group => <section key={group.heading}>
-              <h2>{group.heading}</h2>
-              <ul>{group.reports.map((report, position) => <li key={report.label + position}><button type="button" onClick={() => openLink(report)}>{report.label}</button></li>)}</ul>
-            </section>)}
-          </div>)}
-        </div> : <section className="vd-cols one"><div><ul>{current.links.map((link, index) => <li key={link.label + index}><button type="button" onClick={() => openLink(link)}>{link.label}</button></li>)}</ul></div></section>}
-      </main>
+      {current.top && <p className="vd-topnav">{current.top.map((link, index) => <span key={link.label}>{index > 0 && <i>|</i>}<button type="button" onClick={() => openLink(link)}>{link.label}</button></span>)}</p>}
+      <main className="vd-main">{body}</main>
     </div>
   </div>
 }
