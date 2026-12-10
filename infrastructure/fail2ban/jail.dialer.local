@@ -1,20 +1,18 @@
 # Install as /etc/fail2ban/jail.d/dialer-nginx.local. The SSH jail is not touched.
+# backend = auto is required: the Debian default is systemd, which ignores logpath.
 [nginx-dialer-limit-req]
 enabled  = true
 filter   = nginx-dialer-limit-req
+backend  = auto
 port     = http,https
 logpath  = /var/log/nginx/error.log
 maxretry = 20
 findtime = 10m
 bantime  = 1h
 
-[nginx-http-auth]
-enabled  = true
-port     = http,https
-logpath  = /var/log/nginx/error.log
-
 [nginx-botsearch]
 enabled  = true
+backend  = auto
 port     = http,https
 logpath  = /var/log/nginx/access.log
 maxretry = 5

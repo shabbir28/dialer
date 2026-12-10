@@ -226,9 +226,9 @@ ssh -p 60337 -o ExitOnForwardFailure=yes -N -L 127.0.0.1:8081:127.0.0.1:8081 -L 
 
 Open [Sign in](http://127.0.0.1:8081/sign-in) on your workstation. Verify that sign-in, organization selection, Reports and Live Monitoring work. Use a synthetic Softphone rehearsal to verify saved history and check that the browser can subscribe to private monitoring over the tunnel. Keep a record of the exact Git commit and migration receipts. [Release and rollback checks](OPERATIONS_AND_RELEASE.md)
 
-## 7. Nginx hardening (prepared, not applied)
+## 7. Nginx hardening (applied to the public server on 2026-12-11)
 
-These files close the audit findings "request rate limiting", "connection rate limiting" and "Fail2Ban Nginx protection not enabled". They are authored in the repository only. Nothing has been copied to or run on any server, and `nginx -t` has not been run because the development host has no Nginx. Review and test on the isolated staging site first.
+These files close the audit findings "request rate limiting", "connection rate limiting", "Fail2Ban Nginx protection not enabled" and "duplicate server names". They were applied to the public Nginx on 2026-12-11 after a backup (`/root/nginx-hardening-backup-*` on the server). Only Nginx and Fail2Ban configuration changed; the application release was not touched. Executed on the server: `nginx -t` passed with no warnings, reload, site and API answered 200, a sign-in flood returned 429 after the burst, `fail2ban-regex` matched the logged rejections, jails `nginx-dialer-limit-req`, `nginx-botsearch` and `sshd` active. The public server listens directly (no gateway), so no real-IP setting was needed. The duplicate was an identical second `listen 443` block in `custom-dialer-public`, which Nginx was already ignoring; it was removed. Not executed: a ban of a real external address.
 
 | Finding | File | Where it goes |
 | --- | --- | --- |
