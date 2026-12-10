@@ -889,7 +889,8 @@ try {
     const before = (await api(campaigns)).data.length
     await page.goto(origin + '/assistant')
     await page.getByRole('heading', { name: 'AI Assistant', exact: true }).waitFor()
-    await page.getByRole('button', { name: 'FE ki campaign bana do' }).click()
+    await page.getByLabel('Message').fill('Create a campaign named FE')
+    await page.getByLabel('Message').press('Enter')
     const card = page.getByRole('group', { name: 'Proposed change' })
     await card.waitFor({ timeout: 30000 })
     await card.getByText('Create the FE campaign (Active, Manual dialing)').waitFor()
@@ -907,12 +908,12 @@ try {
     // The conversation is still there after a reload, and the list shows it.
     await page.reload()
     await page.getByText('campaign ban gayi aur Active hai.').waitFor()
-    await page.getByRole('list', { name: 'Conversations' }).getByText('FE ki campaign bana do').waitFor()
+    await page.getByRole('list', { name: 'Conversations' }).getByText('Create a campaign named FE').waitFor()
     // Phones fit a narrow screen without sideways scrolling.
     await page.setViewportSize({ width: 390, height: 800 })
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'assistant overflows at 390px')
     await page.setViewportSize({ width: 1280, height: 900 })
-    await page.getByLabel('Delete FE ki campaign bana do').click()
+    await page.getByLabel('Delete Create a campaign named FE').click()
     await page.getByText('No chats yet').waitFor()
     fakeAi.close()
     console.log('Verified the assistant: read-only lookups, staged change, Confirm, real campaign created through the normal API, reload and delete.')

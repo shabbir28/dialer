@@ -93,6 +93,10 @@
 .ai-composer { flex: none; padding: 8px 14px 12px; }
 .ai-box { width: min(760px, 100%); margin: 0 auto; display: flex; align-items: flex-end; gap: 6px; padding: 6px 6px 6px 12px; border-radius: 14px; border: 1px solid var(--ai-line); background: var(--ai-soft); }
 .ai-box:focus-within { border-color: color-mix(in srgb, var(--ai-accent) 60%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ai-accent) 14%, transparent); }
+/* The app theme styles every textarea; inside the composer the box itself is the only frame. */
+:root .ai-page .ai-box textarea, :root .ai-page .ai-box textarea:focus, :root[data-theme='dark'] .ai-page .ai-box textarea, :root[data-theme='dark'] .ai-page .ai-box textarea:focus {
+  background: transparent !important; border: 0 !important; box-shadow: none !important; outline: none !important; border-radius: 0 !important;
+}
 .ai-box textarea { flex: 1; resize: none; border: 0; outline: 0; background: transparent; color: var(--ai-ink); font: inherit; font-size: 13.5px; line-height: 1.45; padding: 6px 0; max-height: 160px; min-height: 22px; }
 .ai-box button { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 10px; border: 0; background: var(--ai-accent); color: #fff; cursor: pointer; flex: none; }
 .ai-box button:disabled { opacity: .4; cursor: default; }
