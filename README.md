@@ -37,3 +37,16 @@ node frontend/tests/identity-browser.mjs --reports --monitoring
 From `backend`, `php vendor/bin/phpunit` runs the foundation suite. Run `php vendor/bin/phpunit tests/Integration` for the isolated PostgreSQL suite. The [API verification guide](docs/API_IMPLEMENTATION_STATUS.md) shows how to enable OpenAPI response validation during the integration run.
 
 Super Admin manages network access from **Access → Security**. [IP allowlist setup and recovery](docs/SECURITY_IP_ACCESS.md)
+
+## AI Assistant
+
+The **AI Assistant** page (`/assistant`) lets an Admin or Super Admin ask for things in plain language, for example "FE ki campaign bana do". The model looks up endpoints in the OpenAPI document, reads data, and stages every change; nothing is changed until the member presses **Confirm**. Each request runs through the normal `/api/v1` routes with the member's own session, so policies, campaign scope and validation apply. Passwords, tokens and keys, sign-in, the assistant itself and the browser-phone credentials are refused, and phone numbers and emails are shortened before they reach the model.
+
+Set these in the server's `.env` (never commit them; the key is not sent to the browser):
+
+```
+OPENAI_API_KEY=
+OPENAI_MODEL=gpt-4.1
+```
+
+Without the key the page opens and says the assistant is not set up. Tests use a scripted model (`backend/tests/Integration/ChatAssistantTest.php`, `frontend/tests/identity-browser.mjs --assistant`).

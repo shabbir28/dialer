@@ -26,6 +26,13 @@ return [
         'secret' => env('ASTERISK_AMI_SECRET', ''),
         'context' => env('ASTERISK_ORIGINATE_CONTEXT', 'dialer-out'),
     ],
+    // AI assistant. The key is only ever read from the environment; it is never sent to the browser.
+    'assistant' => [
+        'key' => env('OPENAI_API_KEY', ''),
+        'model' => env('OPENAI_MODEL', 'gpt-4.1'),
+        'base_url' => rtrim((string) env('OPENAI_BASE_URL', 'https://api.openai.com/v1'), '/'),
+        'timeout' => (int) env('OPENAI_TIMEOUT', 40),
+    ],
     // Browser phone (WebRTC). The secret is only ever read from the environment and handed to the one member assigned this extension.
     'softphone' => [
         'secret' => env('ASTERISK_SOFTPHONE_SECRET', ''),

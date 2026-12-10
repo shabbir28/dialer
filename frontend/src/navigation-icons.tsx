@@ -7,7 +7,7 @@ import {
   IconLogin, IconMicrophone, IconMusic, IconNetwork, IconPhone, IconPhoneCall, IconPhoneIncoming,
   IconPhoneOff, IconPhoneOutgoing, IconPlayerPause, IconPlugConnected, IconRoute, IconScript, IconSettings,
   IconShare, IconShieldCheck, IconSpeakerphone, IconStack2, IconUserCog, IconUserSearch, IconUsers,
-  IconUsersGroup, IconWaveform, IconLayoutDashboard, IconHistory,
+  IconUsersGroup, IconWaveform, IconLayoutDashboard, IconHistory, IconSparkles,
 } from '@tabler/icons-react'
 
 type TablerIcon = ComponentType<{ size?: number | string; stroke?: number; 'aria-hidden'?: boolean | 'true' }>
@@ -16,6 +16,7 @@ type Entry = { icon: TablerIcon }
 /** One outline icon per destination. Icons inherit the current navigation state. */
 const destinations: Record<string, Entry> = {
   '/': { icon: IconLayoutDashboard },
+  '/assistant': { icon: IconSparkles },
   '/reports': { icon: IconChartBar },
   '/call-history': { icon: IconHistory },
   '/campaigns': { icon: IconSpeakerphone },
@@ -64,6 +65,7 @@ const groups: Record<string, Entry> = {
   Access: { icon: IconFingerprint },
   Settings: { icon: IconSettings },
   Dashboard: { icon: IconLayoutDashboard },
+  'AI Assistant': { icon: IconSparkles },
   'Live Monitoring': { icon: IconAntenna },
   Campaigns: { icon: IconSpeakerphone },
   Admin: { icon: IconGauge },
