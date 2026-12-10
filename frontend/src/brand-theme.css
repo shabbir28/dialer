@@ -200,3 +200,42 @@
 :root .state-box > svg { flex: none; width: 22px; height: 22px; margin-top: 2px; color: var(--brand-teal); }
 :root .state-box h3 { margin: 0 0 6px; font-size: 15px; font-weight: 700; }
 :root .state-box p { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--quiet); }
+
+/* ---- Clean-up pass: calmer surfaces, gradient only on key accents ---- */
+:root {
+  --grad-soft: rgba(52, 157, 175, .09);
+  --canvas: #f5f8fa;
+}
+:root[data-theme='dark'] { --grad-soft: rgba(52, 157, 175, .16); }
+/* Plain page background, no aurora */
+:root body { background-image: none; background-color: var(--canvas); }
+/* Sidebar: flat and clean */
+:root .sidebar { background: var(--surface); backdrop-filter: none; border-right: 1px solid var(--line); }
+:root[data-theme='dark'] .sidebar { background: #0e1a20; }
+:root .sidebar .nav-link.selected { background: rgba(52, 157, 175, .12); box-shadow: none; color: #0b0f14; }
+:root[data-theme='dark'] .sidebar .nav-link.selected { color: #f1f6f8; background: rgba(52, 157, 175, .22); }
+:root .sidebar .nav-link:hover:not(.selected) { background: rgba(52, 157, 175, .07); transform: none; }
+/* Tables: light flat header, quiet row hover */
+:root thead th { background: #eef5f7; color: #0b0f14; border-bottom: 1px solid var(--line); }
+:root[data-theme='dark'] thead th { background: #16303a; color: #f1f6f8; }
+:root tbody tr:hover { background: rgba(52, 157, 175, .06); }
+:root tbody tr { border-bottom: 1px solid var(--line); }
+/* Empty states and chips: flat tint */
+:root .state-box { background: #f1f7f9; border: 1px solid #dbe8ec; }
+:root[data-theme='dark'] .state-box { background: rgba(52, 157, 175, .10); border-color: #234049; }
+:root :is(.pill, .status-good) { background-image: none; }
+/* Header hairline: thinner and softer */
+:root .topbar::after { height: 1px; opacity: .6; }
+/* Cards: white, subtle border, light shadow */
+:root :is(.stat-card, .rd-panel) { background: var(--surface); }
+:root[data-theme='dark'] :is(.stat-card, .rd-panel) { background: #111e24; }
+:root .stat-card::after { opacity: .07; }
+:root :is(.station):not(.state-box *) { border-top: 1px solid var(--line); border-image: none; }
+/* Heading underline stays tiny; keep titles solid */
+:root .page-intro h1::after { width: 36px; height: 3px; }
+/* Leads table toolbar: title and list picker on one tidy row */
+:root section[aria-label='Leads'] .table-toolbar { display: flex; align-items: center; gap: 16px; padding: 6px 2px 4px; margin-top: 14px; }
+:root section[aria-label='Leads'] .table-toolbar h2 { margin: 0; font-size: 18px; font-weight: 700; }
+:root section[aria-label='Leads'] .table-toolbar label { display: inline-flex; align-items: center; gap: 10px; color: var(--quiet); font-size: 13px; }
+/* Sort arrow and column padding in the Leads table */
+:root section[aria-label='Leads'] :is(th, td) { padding: 12px 16px; }
