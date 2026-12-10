@@ -193,3 +193,10 @@
 :root :is(td, th) { padding: 12px 14px; }
 :root p { line-height: 1.55; }
 :root .page-intro { padding-bottom: 6px; }
+
+/* Empty-state box: no gradient edge, comfortable padding, icon aligned with the text */
+:root :is(.station, .state-box):not(.state-box *):is(.state-box) { border: 1px solid var(--line); border-image: none; border-radius: 14px; }
+:root .state-box { display: flex; align-items: flex-start; gap: 14px; padding: 22px 24px; margin: 4px 0 0; }
+:root .state-box > svg { flex: none; width: 22px; height: 22px; margin-top: 2px; color: var(--brand-teal); }
+:root .state-box h3 { margin: 0 0 6px; font-size: 15px; font-weight: 700; }
+:root .state-box p { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--quiet); }
