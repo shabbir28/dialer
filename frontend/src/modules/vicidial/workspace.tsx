@@ -104,15 +104,13 @@ function VicidialAdmin() {
       </nav>
     </header>
     <div className="vd-body">
-      <aside className="vd-side" aria-label={current ? current.label + ' links' : 'Sections'}>
-        <h2>{current?.label ?? 'Home'}</h2>
-        <ul>
-          {(current?.links ?? vicidialMenu.map(item => ({ label: item.label, path: item.id }))).map((link, index) => <li key={link.label + index}>
-            <button type="button" aria-current={active?.label === link.label ? 'page' : undefined}
-              onClick={() => current ? setActive(link) : pick(link.path)}>{link.label}</button>
-          </li>)}
-        </ul>
-      </aside>
+      <div className="vd-sub" role="navigation" aria-label={current ? current.label + ' links' : 'Sections'}>
+        {(current?.links ?? vicidialMenu.map(item => ({ label: item.label, path: item.id }))).map((link, index) => <span key={link.label + index}>
+          {index > 0 && <i aria-hidden="true">|</i>}
+          <button type="button" aria-current={active?.label === link.label ? 'page' : undefined}
+            onClick={() => current ? setActive(link) : pick(link.path)}>{link.label}</button>
+        </span>)}
+      </div>
       <main className="vd-main">
         {active ? <>
           <h1 className="vd-title">{active.label}</h1>
