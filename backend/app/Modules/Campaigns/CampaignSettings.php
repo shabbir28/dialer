@@ -12,7 +12,8 @@ final class CampaignSettings
 {
     /** The VICIdial settings the softphone follows for the agent's campaign. */
     public const AGENT_KEYS = ['per_call_notes', 'wrapup_seconds', 'wrapup_message', 'wrapup_bypass', 'disable_dispo_screen', 'disable_dispo_status',
-        'dispo_max', 'dispo_max_dispo', 'pause_after_each_call', 'scheduled_callbacks', 'agent_pause_codes_active'];
+        'dispo_max', 'dispo_max_dispo', 'pause_after_each_call', 'scheduled_callbacks', 'agent_pause_codes_active',
+        'pause_max', 'ready_max_logout', 'manual_dial_filter'];
 
     public function __construct(private readonly CampaignAccess $access) {}
 
@@ -69,6 +70,30 @@ final class CampaignSettings
         }
 
         return $query->pluck('o.options')->map(fn ($json): array => json_decode((string) $json, true) ?: [])->all();
+    }
+
+    /**
+     * Manual Dial Filter: with a CAMPLISTS option the member may only dial numbers found in the lead lists linked to
+     * their campaign (or its groups). Returns why a number is refused, or null when it may be dialed. Do Not Call and
+     * suppressed numbers are always refused elsewhere, whatever this setting says.
+     */
+    public function manualDialRefusal(User $user, int $organization, string $destination): ?string
+    {
+        $effective = $this->effective($user, $organization);
+        if ($effective['settings'] === null || ! str_contains($effective['settings']['manual_dial_filter'], 'CAMPLISTS')) {
+            return null;
+        }
+        $campaign = $effective['campaign']['id'];
+        $campaigns = DB::table('campaigns')->where('organization_id', $organization)->whereNull('archived_at')
+            ->where(fn ($q) => $q->where('id', $campaign)->orWhere('parent_id', $campaign))->pluck('id')->all();
+        $lists = DB::table('configuration_records')->where('organization_id', $organization)->where('kind', 'list-preferences')->whereNull('deleted_at')
+            ->whereIn(DB::raw("(fields->>'campaign_id')::bigint"), $campaigns ?: [0])->pluck('name')->map(fn ($id): int => (int) $id)->all();
+        $digits = preg_replace('/\D/', '', $destination) ?? '';
+        $national = strlen($digits) === 11 && $digits[0] === '1' ? substr($digits, 1) : $digits;
+        $found = $lists !== [] && DB::table('lead_records')->where('organization_id', $organization)->whereNull('deleted_at')->whereIn('list_id', $lists)
+            ->whereIn(DB::raw("attributes->>'phone_number'"), array_values(array_unique([$destination, $digits, '+'.$digits, $national, '1'.$national])))->exists();
+
+        return $found ? null : 'This number is not in the lead lists of your campaign.';
     }
 
     /**

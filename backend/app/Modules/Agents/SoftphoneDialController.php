@@ -43,6 +43,11 @@ final class SoftphoneDialController
         $number = $line->fields['number'];
         abort_if($request->has('expected_extension') && $request->validated('expected_extension') !== $number,
             409, 'Your extension changed. Refresh the softphone before dialing.');
+        // The campaign's Manual Dial Filter may limit manual calls to the numbers in its lead lists.
+        $refusal = app(\App\Modules\Campaigns\CampaignSettings::class)->manualDialRefusal($request->user(), $organization, $destination);
+        if ($refusal !== null) {
+            throw ValidationException::withMessages(['destination' => [$refusal]]);
+        }
         $eligibility = $guard->check($organization, $destination);
         $input = ['extension' => $number, 'destination' => $destination, 'caller_id' => $dids->selected($organization, $request->user(), $line) ?: $extensions->callerId($organization, $number)];
         $endpoint = SoftphoneExtension::browserEndpoint($line, $request->user());

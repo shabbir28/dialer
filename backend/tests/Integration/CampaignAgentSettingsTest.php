@@ -49,4 +49,33 @@ final class CampaignAgentSettingsTest extends WorkspaceTestCase
         $this->asMember($super);
         $this->getJson($base.'/softphone/campaign-settings')->assertOk()->assertJsonPath('data.settings', null);
     }
+
+    public function test_manual_dial_filter_limits_manual_calls_to_the_campaigns_lead_lists(): void
+    {
+        [$super, $org] = $this->member();
+        $this->asMember($super);
+        $base = '/api/v1/organizations/'.$org->id;
+        $campaign = $this->postJson($base.'/campaigns', ['code' => 'MDF', 'name' => 'Filtered', 'kind' => 'outreach', 'options' => ['vicidial' => [
+            'manual_dial_filter' => 'DNC_AND_CAMPLISTS', 'pause_max' => '600', 'ready_max_logout' => '900']]])->assertCreated()->json('data.id');
+        $mine = DB::table('lead_lists')->insertGetId(['organization_id' => $org->id, 'name' => 'Campaign list', 'fields' => '[]']);
+        $other = DB::table('lead_lists')->insertGetId(['organization_id' => $org->id, 'name' => 'Other list', 'fields' => '[]']);
+        DB::table('configuration_records')->insert(['organization_id' => $org->id, 'kind' => 'list-preferences', 'name' => (string) $mine,
+            'fields' => json_encode(['campaign_id' => $campaign]), 'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        foreach ([[$mine, '3055550101'], [$other, '3055550202']] as [$list, $phone]) {
+            DB::table('lead_records')->insert(['organization_id' => $org->id, 'list_id' => $list, 'subject_ref' => 'sub_'.Str::lower(Str::random(8)),
+                'attributes' => json_encode(['phone_number' => $phone]), 'provenance' => 'lab']);
+        }
+        $lead = User::find($this->postJson('/api/v1/identity/users', ['name' => 'Dialer', 'email' => 'dialer.'.Str::lower(Str::random(6)).'@goconnectivo.com',
+            'password' => 'Lead-12345678', 'role' => 'team_lead', 'organization_id' => $org->id])->assertCreated()->json('data.id'));
+        $this->putJson($base.'/campaign-assignments/'.$lead->id, ['campaign_ids' => [$campaign]])->assertOk();
+
+        $settings = app(\App\Modules\Campaigns\CampaignSettings::class);
+        $this->assertNull($settings->manualDialRefusal($lead, $org->id, '13055550101'), 'a number in the campaign list may be dialed');
+        $this->assertNotNull($settings->manualDialRefusal($lead, $org->id, '3055550202'), 'a number only in another list is refused');
+        $this->assertNotNull($settings->manualDialRefusal($lead, $org->id, '3055559999'));
+        $this->assertNull($settings->manualDialRefusal($super, $org->id, '3055559999'), 'no campaign filter for a Super Admin');
+        $this->asMember($lead);
+        $this->getJson($base.'/softphone/campaign-settings')->assertOk()->assertJsonPath('data.settings.pause_max', '600')
+            ->assertJsonPath('data.settings.ready_max_logout', '900')->assertJsonPath('data.settings.manual_dial_filter', 'DNC_AND_CAMPLISTS');
+    }
 }

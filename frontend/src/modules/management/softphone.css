@@ -83,3 +83,4 @@
 .phone-pause-pick { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex-basis: 100%; order: 5; }
 .phone-pause-pick select { height: 30px; min-width: 160px; }
 .phone-wrap { display: flex; align-items: center; gap: 8px; flex-basis: 100%; order: 6; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 12%, transparent); font-size: 13px; font-weight: 600; }
+.phone-warn { background: color-mix(in srgb, var(--error, #d1343b) 14%, transparent); color: var(--error, #d1343b); }

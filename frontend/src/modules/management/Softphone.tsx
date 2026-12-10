@@ -119,7 +119,7 @@ export function Softphone({ agent, presencePending = false }: { agent?: AgentSta
 }
 
 function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentState; presencePending: boolean }) {
-  const { session, notify } = useWorkspace()
+  const { session, notify, signOut } = useWorkspace()
   const cache = useQueryClient()
   const base = '/api/v1/organizations/' + org + '/softphone'
   const allows = (permission: DialerPermission) => !agent || agent.permissions.includes(permission)
@@ -179,6 +179,11 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     return () => window.clearInterval(timer)
   }, [wrapUntil])
   const dispoMax = Number(rules?.dispo_max ?? 0)
+  // Agent Pause Max Seconds / Agent Ready Max Seconds Logout: an agent paused, or ready and idle, for too long is signed out.
+  const pauseMax = Number(rules?.pause_max ?? 0)
+  const readyMax = Number(rules?.ready_max_logout ?? 0)
+  const [idleSince, setIdleSince] = useState(() => Date.now())
+  const [idleNow, setIdleNow] = useState(() => Date.now())
   const [inWrap, setInWrap] = useState(0)
   const autoSaved = useRef('')
   const [pausePicking, setPausePicking] = useState(false)
@@ -597,6 +602,23 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     }
   }
 
+  const idleKind = paused ? 'paused' : phase === 'idle' && assignment.isSuccess ? 'ready' : 'busy'
+  useEffect(() => { setIdleSince(Date.now()); setIdleNow(Date.now()) }, [idleKind, number])
+  const idleLimit = idleKind === 'paused' ? pauseMax : idleKind === 'ready' ? readyMax : 0
+  useEffect(() => {
+    if (idleLimit <= 0) return
+    const timer = window.setInterval(() => setIdleNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [idleLimit])
+  const idleLeft = idleLimit > 0 ? Math.max(0, idleLimit - Math.floor((idleNow - idleSince) / 1000)) : -1
+  const signingOut = useRef(false)
+  useEffect(() => {
+    if (idleLeft !== 0 || signingOut.current) return
+    signingOut.current = true
+    notify(idleKind === 'paused' ? 'Signed out: paused longer than your campaign allows.' : 'Signed out: idle longer than your campaign allows.')
+    void signOut()
+  }, [idleLeft]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Wrap-up rules: with the disposition screen disabled the call saves at once; Dispo Call Max Seconds saves it
   // with the campaign's status when the agent takes too long.
   useEffect(() => {
@@ -732,6 +754,9 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
             <AutoDialMode mode={paused ? 'pause' : mode} onChange={changeMode}
               disabled={!assignment.isSuccess || changingControls || (phase !== 'idle' && !autoCall)}
               activeDisabled={!!autoUnavailable} pauseDisabled={!assignment.data?.data.can_pause && !paused} />
+            {idleLeft > 0 && idleLeft <= 30 && (
+              <div className="phone-wrap phone-warn" role="alert">You will be signed out in {idleLeft}s ({idleKind === 'paused' ? 'paused too long' : 'idle too long'}).</div>
+            )}
             {wrapLeft > 0 && (
               <div className="phone-wrap" role="status">
                 <span>{rules?.wrapup_message || 'Wrap up'} · {wrapLeft}s</span>

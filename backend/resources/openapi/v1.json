@@ -24975,7 +24975,10 @@
                             "dispo_max_dispo",
                             "pause_after_each_call",
                             "scheduled_callbacks",
-                            "agent_pause_codes_active"
+                            "agent_pause_codes_active",
+                            "pause_max",
+                            "ready_max_logout",
+                            "manual_dial_filter"
                           ],
                           "properties": {
                             "per_call_notes": {
@@ -25009,6 +25012,15 @@
                               "type": "string"
                             },
                             "agent_pause_codes_active": {
+                              "type": "string"
+                            },
+                            "pause_max": {
+                              "type": "string"
+                            },
+                            "ready_max_logout": {
+                              "type": "string"
+                            },
+                            "manual_dial_filter": {
                               "type": "string"
                             }
                           },
