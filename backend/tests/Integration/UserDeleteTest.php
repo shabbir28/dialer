@@ -40,6 +40,19 @@ final class UserDeleteTest extends WorkspaceTestCase
         $this->deleteJson('/api/v1/identity/users/'.$id.'/account')->assertForbidden();
     }
 
+    public function test_a_deactivated_user_can_be_deleted(): void
+    {
+        [$super, $org] = $this->member();
+        $this->asMember($super);
+        $id = $this->postJson('/api/v1/identity/users', ['name' => 'Gone', 'email' => 'gone.'.Str::lower(Str::random(6)).'@goconnectivo.com',
+            'password' => 'Gone-1234567', 'role' => 'agent', 'organization_id' => $org->id])->assertCreated()->json('data.id');
+        $this->deleteJson('/api/v1/identity/users/'.$id)->assertOk();
+        $this->assertFalse(User::find($id)->active);
+
+        $this->deleteJson('/api/v1/identity/users/'.$id.'/account')->assertOk()->assertJsonPath('data.deleted', true);
+        $this->assertNotNull(User::find($id)->deleted_at);
+    }
+
     public function test_nobody_deletes_themselves_or_a_super_admin_and_an_agent_cannot_delete(): void
     {
         [$super, $org] = $this->member();

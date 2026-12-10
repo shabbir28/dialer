@@ -59,10 +59,10 @@ final class UserPolicy
         return $this->update($actor, $target) && ! $actor->is($target) && ! $target->isSuperAdmin();
     }
 
-    /** Deleting follows the same rules as deactivating: never yourself and never a Super Admin. */
+    /** Never yourself and never a Super Admin. Unlike editing, a deactivated account can be deleted too. */
     public function delete(User $actor, User $target): bool
     {
-        return $this->update($actor, $target) && ! $actor->is($target) && ! $target->isSuperAdmin() && $target->deleted_at === null;
+        return $this->manage($actor) && ! $actor->is($target) && ! $target->isSuperAdmin() && $target->deleted_at === null;
     }
 
     public function revokeSessions(User $actor, User $target): bool
