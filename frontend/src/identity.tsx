@@ -54,7 +54,7 @@ const newUser = z.object({
 function needsWorkspace(role: string) {
   return role === 'agent' || role === 'team_lead' || isCustomRole(role)
 }
-type PlatformUser = Omit<SessionUser, 'permissions'> & { active: boolean }
+export type PlatformUser = Omit<SessionUser, 'permissions'> & { active: boolean }
 type Audit = {
   id: number
   actor_id: number | null
@@ -227,7 +227,7 @@ export function AccessPage() {
     </>
   )
 }
-function UserEditor({
+export function UserEditor({
   user,
   onClose,
   onSaved,

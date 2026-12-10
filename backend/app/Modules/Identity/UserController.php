@@ -22,7 +22,7 @@ final class UserController
         $rows = User::query()->visibleInIdentityDirectory($request->user())->with('customPlatformRole')
             ->orderBy('id')->paginate($limit, ['*'], 'page', $page);
 
-        return ApiResponse::page($request, $rows, fn (User $user) => $user->summary());
+        return ApiResponse::page($request, $rows, fn (User $user) => [...$user->summary(), 'user_level' => $user->userLevel()]);
     }
 
     public function store(Request $request): JsonResponse

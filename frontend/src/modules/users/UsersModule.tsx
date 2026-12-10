@@ -1,0 +1,320 @@
+import { useMemo, useState, type FormEvent } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSearchParams } from 'react-router-dom'
+import { ChevronDown, ChevronRight } from 'lucide-react'
+import { Button, EmptyState, ErrorState, Modal, Skeleton } from '../../ui'
+import { useWorkspace } from '../../workspace-context'
+import { ApiError, apiRequest } from '../../workspace-api'
+import { readDirectory } from '../organizations/directory'
+import { UserEditor, type PlatformUser } from '../../identity'
+import catalog from '../../../../backend/resources/user-vicidial.json'
+import '../campaigns/campaigns.css'
+
+type Field = { key: string; label: string; type: 'choice' | 'text'; options?: string[]; max?: number; default: string; note?: string }
+type Section = { name: string; fields: Field[] }
+type Row = PlatformUser & { user_level?: number }
+type Settings = { id: number; user_level: number; vicidial: Record<string, string>; campaign_ranks: Record<string, number> }
+type Team = { id: number; name: string }
+type Member = { id: number; team_id: number | null }
+type Campaign = { id: number; code: string; name: string; parent_id?: number | null; archived_at?: string | null }
+
+const sections = (catalog as { sections: Section[] }).sections
+const LEVELS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
+/** As in VICIdial, the level decides what the account may do here: 1-6 Agent, 7 Team Lead, 8 Admin, 9 Super Admin. */
+const levelRole = (level: number) => (level >= 9 ? 'super_admin' : level === 8 ? 'admin' : level === 7 ? 'team_lead' : 'agent')
+const levelName = (level: number) => (level >= 9 ? 'Super Admin' : level === 8 ? 'Admin' : level === 7 ? 'Team Lead' : 'Agent')
+const errorText = (error: unknown) => error instanceof ApiError ? (Object.values(error.fields)[0] ?? error.message) : 'The change could not be saved.'
+
+export function UsersModule() {
+  const { session, orgId } = useWorkspace()
+  const cache = useQueryClient()
+  const [params, setParams] = useSearchParams()
+  const view = params.get('view') ?? ''
+  const go = (next: Record<string, string>) => setParams(next, { replace: false })
+  const perms = session?.permissions ?? []
+  const canCreate = perms.includes('identity.users.manage')
+  const canEdit = canCreate || perms.includes('identity.users.manage_team')
+  const users = useQuery({ queryKey: ['identity', 'users-vici', session?.id], queryFn: ({ signal }) => readDirectory<Row>('/api/v1/identity/users', signal) })
+  const org = orgId ? '/api/v1/organizations/' + orgId : null
+  const teams = useQuery({ queryKey: ['identity', 'teams', orgId], enabled: !!org && perms.includes('organizations.read'), queryFn: ({ signal }) => readDirectory<Team>(org + '/teams', signal) })
+  const members = useQuery({ queryKey: ['identity', 'members', orgId], enabled: !!org && perms.includes('organizations.read'), queryFn: ({ signal }) => readDirectory<Member>(org + '/memberships', signal) })
+  const groupOf = (id: number) => { const team = members.data?.find((m) => m.id === id)?.team_id; return teams.data?.find((t) => t.id === team)?.name ?? '' }
+  const rows = users.data ?? []
+  const selected = rows.find((r) => String(r.id) === params.get('user'))
+  const refresh = () => cache.invalidateQueries({ queryKey: ['identity'] })
+
+  return (
+    <section className="vc-page" aria-label="Users">
+      <header className="vc-head">
+        <h1>Users</h1>
+        <nav className="vc-nav" aria-label="User screens">
+          <button type="button" className={view === '' ? 'on' : ''} onClick={() => go({})}>Show Users</button>
+          {canCreate && <button type="button" className={view === 'add' ? 'on' : ''} onClick={() => go({ view: 'add' })}>Add A New User</button>}
+          {canCreate && <button type="button" className={view === 'copy' ? 'on' : ''} onClick={() => go({ view: 'copy' })}>Copy User</button>}
+          <button type="button" className={view === 'search' ? 'on' : ''} onClick={() => go({ view: 'search' })}>Search For A User</button>
+        </nav>
+      </header>
+      {users.isPending ? <Skeleton label="Loading users" />
+        : users.isError ? <ErrorState message="Users could not be loaded." retry={() => void users.refetch()} />
+        : view === 'add' && canCreate ? <AddUser teams={teams.data ?? []} onDone={async (id) => { await refresh(); go({ view: 'modify', user: String(id) }) }} />
+        : view === 'copy' && canCreate ? <CopyUser rows={rows} onDone={async (id) => { await refresh(); go({ view: 'modify', user: String(id) }) }} />
+        : view === 'search' ? <SearchUsers rows={rows} groupOf={groupOf} teams={teams.data ?? []} onModify={(id) => go({ view: 'modify', user: String(id) })} />
+        : view === 'modify' && selected ? <ModifyUser key={selected.id} user={selected} canEdit={canEdit} canLevel={canCreate} group={groupOf(selected.id)} onChanged={refresh} go={go} />
+        : <UserList rows={rows} groupOf={groupOf} onModify={(id) => go({ view: 'modify', user: String(id) })} />}
+    </section>
+  )
+}
+
+function UserTable({ rows, groupOf, onModify }: { rows: Row[]; groupOf: (id: number) => string; onModify: (id: number) => void }) {
+  if (rows.length === 0) return <EmptyState title="No users found" />
+  return (
+    <div className="vc-scroll">
+      <table className="vc-table">
+        <thead><tr><th>User ID</th><th>Full name</th><th>Level</th><th>Group</th><th>Active</th><th>Email</th><th aria-label="Actions" /></tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id}>
+              <td className="vc-code">{r.id}</td>
+              <td>{r.name}</td>
+              <td title={levelName(r.user_level ?? 1)}>{r.user_level ?? '—'}</td>
+              <td>{groupOf(r.id) || '---ALL---'}</td>
+              <td><span className={'vc-yn ' + (r.active ? 'y' : 'n')}>{r.active ? 'Y' : 'N'}</span></td>
+              <td className="vc-statuses">{r.email}</td>
+              <td><button type="button" className="vc-link" onClick={() => onModify(r.id)}>Modify</button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+function UserList({ rows, groupOf, onModify }: { rows: Row[]; groupOf: (id: number) => string; onModify: (id: number) => void }) {
+  const [all, setAll] = useState(false)
+  return (
+    <div className="vc-card">
+      <div className="vc-card-head"><h2>User listings</h2>
+        <label className="vc-check"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />show all users (including inactive)</label></div>
+      <UserTable rows={rows.filter((r) => all || r.active)} groupOf={groupOf} onModify={onModify} />
+    </div>
+  )
+}
+
+function SearchUsers({ rows, groupOf, teams, onModify }: { rows: Row[]; groupOf: (id: number) => string; teams: Team[]; onModify: (id: number) => void }) {
+  const [number, setNumber] = useState('')
+  const [name, setName] = useState('')
+  const [level, setLevel] = useState('')
+  const [group, setGroup] = useState('')
+  const found = rows.filter((r) => (!number || String(r.id) === number.trim() || r.email.toLowerCase().includes(number.trim().toLowerCase()))
+    && (!name || r.name.toLowerCase().includes(name.trim().toLowerCase())) && (!level || String(r.user_level) === level) && (!group || groupOf(r.id) === group))
+  return (
+    <div className="vc-card">
+      <div className="vc-card-head"><h2>Search for a user</h2></div>
+      <div className="vc-grid">
+        <label className="vc-row"><span className="vc-label">User ID or email</span><input aria-label="User ID or email" value={number} onChange={(e) => setNumber(e.target.value)} /></label>
+        <label className="vc-row"><span className="vc-label">Full Name</span><input aria-label="Full Name" value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label className="vc-row"><span className="vc-label">User Level</span><select aria-label="User Level" value={level} onChange={(e) => setLevel(e.target.value)}><option value="">Any</option>{LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}</select></label>
+        <label className="vc-row"><span className="vc-label">User Group</span><select aria-label="User Group" value={group} onChange={(e) => setGroup(e.target.value)}><option value="">Any</option>{teams.map((t) => <option key={t.id} value={t.name}>{t.name}</option>)}</select></label>
+      </div>
+      <UserTable rows={found} groupOf={groupOf} onModify={onModify} />
+    </div>
+  )
+}
+
+function useCreateUser(onDone: (id: number) => void) {
+  const { orgId } = useWorkspace()
+  return useMutation({
+    mutationFn: async ({ name, email, password, level, team, settings, campaigns }: { name: string; email: string; password: string; level: number; team?: string; settings?: Omit<Settings, 'id' | 'user_level'>; campaigns?: number[] }) => {
+      const role = levelRole(level)
+      const created = (await apiRequest<{ id: number }>('/api/v1/identity/users', { method: 'POST', body: JSON.stringify({
+        name, email, password, role, ...(orgId && role !== 'super_admin' ? { organization_id: orgId } : {}), ...(role === 'agent' && team ? { team_id: Number(team) } : {}) }) })).data
+      const { user_level: _ignored, ...vicidial } = settings?.vicidial ?? {}
+      await apiRequest('/api/v1/identity/users/' + created.id + '/settings', { method: 'PUT', body: JSON.stringify({ user_level: level,
+        ...(settings ? { vicidial, campaign_ranks: settings.campaign_ranks } : {}) }) })
+      if (orgId && campaigns?.length && role !== 'super_admin') {
+        await apiRequest('/api/v1/organizations/' + orgId + '/campaign-assignments/' + created.id, { method: 'PUT', body: JSON.stringify({ campaign_ids: campaigns }) })
+      }
+      return created.id
+    },
+    onSuccess: (id) => onDone(id),
+  })
+}
+
+function AddUser({ teams, onDone }: { teams: Team[]; onDone: (id: number) => void }) {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [name, setName] = useState('')
+  const [level, setLevel] = useState('1')
+  const [team, setTeam] = useState('')
+  const create = useCreateUser(onDone)
+  const submit = (event: FormEvent) => { event.preventDefault(); create.mutate({ name: name.trim(), email: email.trim(), password, level: Number(level), team }) }
+  return (
+    <form className="vc-card vc-form" onSubmit={submit}>
+      <div className="vc-card-head"><h2>Add a new user</h2></div>
+      <div className="vc-grid">
+        <label className="vc-row"><span className="vc-label">User (sign-in email)</span><input aria-label="User (sign-in email)" type="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+        <label className="vc-row"><span className="vc-label">Password</span><input aria-label="Password" type="password" autoComplete="new-password" required minLength={8} maxLength={72} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+        <label className="vc-row"><span className="vc-label">Full Name</span><input aria-label="Full Name" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label className="vc-row"><span className="vc-label">User Level</span><select aria-label="User Level" value={level} onChange={(e) => setLevel(e.target.value)}>{LEVELS.map((l) => <option key={l} value={l}>{l} - {levelName(Number(l))}</option>)}</select></label>
+        {levelRole(Number(level)) === 'agent' && (
+          <label className="vc-row"><span className="vc-label">User Group</span><select aria-label="User Group" value={team} onChange={(e) => setTeam(e.target.value)}><option value="">None</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+        )}
+      </div>
+      {create.isError && <p className="vc-error" role="alert">{errorText(create.error)}</p>}
+      <div className="vc-actions"><Button type="submit" variant="primary" disabled={create.isPending}>{create.isPending ? 'Saving…' : 'Submit'}</Button></div>
+    </form>
+  )
+}
+
+function CopyUser({ rows, onDone }: { rows: Row[]; onDone: (id: number) => void }) {
+  const { orgId } = useWorkspace()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [name, setName] = useState('')
+  const [source, setSource] = useState(rows[0] ? String(rows[0].id) : '')
+  const create = useCreateUser(onDone)
+  const [loading, setLoading] = useState(false)
+  const [problem, setProblem] = useState('')
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    setLoading(true)
+    setProblem('')
+    try {
+      // VICIdial copies the source user's level, settings and campaigns.
+      const settings = (await apiRequest<Settings>('/api/v1/identity/users/' + source + '/settings')).data
+      const assignments = orgId ? (await apiRequest<{ user_id: number; campaign_id: number }[]>('/api/v1/organizations/' + orgId + '/campaign-assignments')).data : []
+      create.mutate({ name: name.trim(), email: email.trim(), password, level: settings.user_level, settings: { vicidial: settings.vicidial, campaign_ranks: settings.campaign_ranks },
+        campaigns: assignments.filter((a) => String(a.user_id) === source).map((a) => a.campaign_id) })
+    } catch (error) {
+      setProblem(errorText(error))
+    } finally { setLoading(false) }
+  }
+  return (
+    <form className="vc-card vc-form" onSubmit={(e) => void submit(e)}>
+      <div className="vc-card-head"><h2>Copy user</h2></div>
+      <div className="vc-grid">
+        <label className="vc-row"><span className="vc-label">New user (sign-in email)</span><input aria-label="New user (sign-in email)" type="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+        <label className="vc-row"><span className="vc-label">Password</span><input aria-label="Password" type="password" autoComplete="new-password" required minLength={8} maxLength={72} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+        <label className="vc-row"><span className="vc-label">Full Name</span><input aria-label="Full Name" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label className="vc-row"><span className="vc-label">Source User</span><select aria-label="Source User" value={source} onChange={(e) => setSource(e.target.value)}>
+          {rows.filter((r) => r.role !== 'super_admin').map((r) => <option key={r.id} value={r.id}>{r.id} - {r.name}</option>)}</select></label>
+      </div>
+      {(create.isError || problem) && <p className="vc-error" role="alert">{problem || errorText(create.error)}</p>}
+      <div className="vc-actions"><Button type="submit" variant="primary" disabled={create.isPending || loading || !source}>{create.isPending || loading ? 'Copying…' : 'Submit'}</Button></div>
+    </form>
+  )
+}
+
+function ModifyUser({ user, canEdit, canLevel, group, onChanged, go }: { user: Row; canEdit: boolean; canLevel: boolean; group: string; onChanged: () => Promise<unknown> | void; go: (next: Record<string, string>) => void }) {
+  const { orgId, session, notify } = useWorkspace()
+  const url = '/api/v1/identity/users/' + user.id + '/settings'
+  const settings = useQuery({ queryKey: ['identity', 'user-settings', user.id], queryFn: async ({ signal }) => (await apiRequest<Settings>(url, { signal })).data })
+  const campaigns = useQuery({ queryKey: ['identity', 'rank-campaigns', orgId], enabled: !!orgId,
+    queryFn: ({ signal }) => readDirectory<Campaign>('/api/v1/organizations/' + orgId + '/campaigns', signal) })
+  if (settings.isPending) return <Skeleton label="Loading user" />
+  if (settings.isError) return <ErrorState message="This user's settings could not be loaded." retry={() => void settings.refetch()} />
+  return <ModifyForm key={JSON.stringify(settings.data)} user={user} data={settings.data} campaigns={(campaigns.data ?? []).filter((c) => !c.archived_at)} canEdit={canEdit}
+    canLevel={canLevel && user.id !== session?.id} group={group} url={url} onSaved={async () => { await settings.refetch(); await onChanged(); notify('User saved') }} onChanged={onChanged} go={go} />
+}
+
+function ModifyForm({ user, data, campaigns, canEdit, canLevel, group, url, onSaved, onChanged, go }: {
+  user: Row; data: Settings; campaigns: Campaign[]; canEdit: boolean; canLevel: boolean; group: string; url: string
+  onSaved: () => Promise<void>; onChanged: () => Promise<unknown> | void; go: (next: Record<string, string>) => void
+}) {
+  const { session, notify } = useWorkspace()
+  const [name, setName] = useState(user.name)
+  const [values, setValues] = useState(data.vicidial)
+  const [ranks, setRanks] = useState<Record<string, number>>(data.campaign_ranks ?? {})
+  const [closed, setClosed] = useState<Set<string>>(() => new Set(sections.slice(1).map((s) => s.name)))
+  const [editor, setEditor] = useState(false)
+  const [action, setAction] = useState<'revoke' | 'deactivate' | 'delete' | null>(null)
+  const dirty = name !== user.name || JSON.stringify(values) !== JSON.stringify(data.vicidial) || JSON.stringify(ranks) !== JSON.stringify(data.campaign_ranks ?? {})
+  const levelChanged = values.user_level !== String(data.user_level)
+  const save = useMutation({
+    mutationFn: async () => {
+      if (name.trim() !== user.name) await apiRequest('/api/v1/identity/users/' + user.id, { method: 'PATCH', body: JSON.stringify({ name: name.trim() }) })
+      const { user_level, ...vicidial } = values
+      await apiRequest(url, { method: 'PUT', body: JSON.stringify({ ...(levelChanged ? { user_level: Number(user_level) } : {}), vicidial, campaign_ranks: ranks }) })
+    },
+    onSuccess: onSaved,
+  })
+  const perform = useMutation({
+    mutationFn: () => apiRequest('/api/v1/identity/users/' + user.id + (action === 'revoke' ? '/revoke-sessions' : action === 'delete' ? '/account' : ''),
+      { method: action === 'revoke' ? 'POST' : 'DELETE', body: action === 'revoke' ? '{}' : undefined }),
+    onSuccess: async () => { notify(action === 'revoke' ? 'Sessions revoked' : action === 'delete' ? 'User deleted' : 'User deactivated'); const done = action; setAction(null); await onChanged(); if (done === 'delete') go({}) },
+  })
+  const toggle = (s: string) => setClosed((c) => { const n = new Set(c); n.has(s) ? n.delete(s) : n.add(s); return n })
+  const self = user.id === session?.id
+  const tops = useMemo(() => campaigns.filter((c) => !c.parent_id), [campaigns])
+
+  return (
+    <form className="vc-modify" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
+      <div className="vc-card">
+        <div className="vc-card-head"><h2>Modify a user: <b>{user.id}</b> <span className="vc-sub">· {user.email}</span></h2>
+          {canEdit && <button type="button" className="vc-link" onClick={() => setEditor(true)}>Profile, workspace and access</button>}</div>
+        <div className="vc-grid">
+          <label className="vc-row"><span className="vc-label">Full Name</span><input aria-label="Full Name" required maxLength={100} value={name} disabled={!canEdit || !user.active} onChange={(e) => setName(e.target.value)} /></label>
+          <label className="vc-row"><span className="vc-label">User Level</span>
+            <select aria-label="User Level" value={values.user_level} disabled={!canLevel || !user.active} onChange={(e) => setValues((v) => ({ ...v, user_level: e.target.value }))}>
+              {LEVELS.map((l) => <option key={l} value={l}>{l} - {levelName(Number(l))}</option>)}
+            </select>
+            {levelChanged && <small>Saving changes the role to {levelName(Number(values.user_level))}.</small>}</label>
+          <label className="vc-row"><span className="vc-label">User Group</span><input aria-label="User Group" value={group || '---ALL---'} disabled /></label>
+          <label className="vc-row"><span className="vc-label">Active</span><input aria-label="Active" value={user.active ? 'Y' : 'N'} disabled /></label>
+        </div>
+      </div>
+      {sections.map((section) => {
+        const fields = section.fields.filter((f) => f.key !== 'user_level')
+        const open = !closed.has(section.name)
+        return (
+          <div key={section.name} className="vc-card vc-section">
+            <button type="button" className="vc-section-head" aria-expanded={open} onClick={() => toggle(section.name)}>
+              {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}<span>{section.name}</span><em>{fields.length}</em></button>
+            {open && <div className="vc-grid">{fields.map((f) => (
+              <label key={f.key} className="vc-row"><span className="vc-label">{f.label}</span>
+                {f.type === 'choice'
+                  ? <select aria-label={f.label} value={values[f.key] ?? f.default} disabled={!canEdit || !user.active} onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}>
+                      {(f.options ?? []).map((o) => <option key={o} value={o}>{o}</option>)}</select>
+                  : <input aria-label={f.label} value={values[f.key] ?? ''} maxLength={f.max} disabled={!canEdit || !user.active} onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))} />}
+                {f.note && <small>{f.note}</small>}</label>
+            ))}</div>}
+          </div>
+        )
+      })}
+      <div className="vc-card vc-section">
+        <button type="button" className="vc-section-head" aria-expanded={!closed.has('ranks')} onClick={() => toggle('ranks')}>
+          {!closed.has('ranks') ? <ChevronDown size={15} /> : <ChevronRight size={15} />}<span>Campaign ranks</span><em>{tops.length}</em></button>
+        {!closed.has('ranks') && (tops.length === 0 ? <p className="vc-muted">No campaigns.</p> : (
+          <div className="vc-grid">{tops.map((c) => (
+            <label key={c.id} className="vc-row"><span className="vc-label">{c.code} - {c.name}</span>
+              <select aria-label={'Rank ' + c.code} value={String(ranks[String(c.id)] ?? 0)} disabled={!canEdit || !user.active}
+                onChange={(e) => setRanks((r) => ({ ...r, [String(c.id)]: Number(e.target.value) }))}>
+                {Array.from({ length: 19 }, (_, i) => 9 - i).map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
+          ))}</div>
+        ))}
+      </div>
+      {canEdit && (
+        <div className="vc-savebar">
+          {save.isError && <span className="vc-error" role="alert">{errorText(save.error)}</span>}
+          {user.active && <Button type="button" onClick={() => { perform.reset(); setAction('revoke') }}>Revoke sessions</Button>}
+          {user.active && !self && user.role !== 'super_admin' && <Button type="button" onClick={() => { perform.reset(); setAction('deactivate') }}>Deactivate</Button>}
+          {!self && user.role !== 'super_admin' && <Button type="button" variant="danger" onClick={() => { perform.reset(); setAction('delete') }}>Delete this user</Button>}
+          <Button type="submit" variant="primary" disabled={!dirty || save.isPending || !user.active}>{save.isPending ? 'Saving…' : 'Submit'}</Button>
+        </div>
+      )}
+      {editor && <UserEditor user={user} onClose={() => setEditor(false)} onSaved={() => { setEditor(false); notify('User saved'); void onChanged() }} />}
+      {action && (
+        <Modal title={action === 'revoke' ? 'Revoke sessions?' : action === 'delete' ? 'Delete user?' : 'Deactivate account?'} onClose={() => { if (!perform.isPending) setAction(null) }}>
+          <p>{user.name} {action === 'revoke' ? 'will need to sign in again.' : action === 'delete'
+            ? 'will be removed from the user list and lose access, workspaces and campaigns. The email address can be used again. Call history keeps the name. This cannot be undone.'
+            : 'will lose access to this workspace.'}</p>
+          {perform.isError && <p className="vc-error" role="alert">{errorText(perform.error)}</p>}
+          <div className="actions">
+            <Button variant="danger" disabled={perform.isPending} onClick={() => perform.mutate()}>Confirm</Button>
+            <Button onClick={() => setAction(null)} disabled={perform.isPending}>Cancel</Button>
+          </div>
+        </Modal>
+      )}
+    </form>
+  )
+}

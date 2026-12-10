@@ -28,7 +28,7 @@ final class User extends Authenticatable
 
     protected function casts(): array
     {
-        return ['password' => 'hashed', 'active' => 'boolean', 'session_version' => 'integer', 'platform_role_id' => 'integer', 'deleted_at' => 'datetime'];
+        return ['password' => 'hashed', 'active' => 'boolean', 'session_version' => 'integer', 'platform_role_id' => 'integer', 'deleted_at' => 'datetime', 'vicidial' => 'array'];
     }
 
     public function customPlatformRole(): BelongsTo
@@ -49,6 +49,21 @@ final class User extends Authenticatable
     public function isAgent(): bool
     {
         return $this->platform_role === self::ROLES['agent'];
+    }
+
+    /** VICIdial user level → this app's role: 1-6 Agent, 7 Team Lead, 8 Admin, 9 Super Admin. */
+    public const LEVEL_ROLES = [1 => 'agent', 2 => 'agent', 3 => 'agent', 4 => 'agent', 5 => 'agent', 6 => 'agent', 7 => 'team_lead', 8 => 'admin', 9 => 'super_admin'];
+
+    /** The VICIdial user level: the saved one while it still matches the role, otherwise the role's own level. */
+    public function userLevel(): int
+    {
+        $code = array_search($this->platform_role, self::ROLES, true) ?: ($this->isCustomRole() ? 'agent' : 'agent');
+        $saved = (int) ($this->vicidial['user_level'] ?? 0);
+        if ($saved >= 1 && $saved <= 9 && self::LEVEL_ROLES[$saved] === $code) {
+            return $saved;
+        }
+
+        return match ($code) { 'super_admin' => 9, 'admin' => 8, 'team_lead' => 7, default => 1 };
     }
 
     public function isTeamLead(): bool

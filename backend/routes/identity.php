@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Identity\SessionController;
 use App\Modules\Identity\UserController;
+use App\Modules\Identity\UserSettingsController;
 use App\Modules\Identity\OrganizationRoleController;
 use App\Modules\Identity\PlatformRoleController;
 use Illuminate\Support\Facades\Route;
@@ -24,6 +25,8 @@ Route::middleware('web')->name('identity.')->group(function (): void {
         Route::post('identity/users', [UserController::class, 'store'])->name('users.store');
         Route::patch('identity/users/{user}', [UserController::class, 'update'])->whereNumber('user')->name('users.update');
         Route::delete('identity/users/{user}', [UserController::class, 'deactivate'])->whereNumber('user')->name('users.deactivate');
+        Route::get('identity/users/{user}/settings', [UserSettingsController::class, 'show'])->whereNumber('user')->name('users.settings.show');
+        Route::put('identity/users/{user}/settings', [UserSettingsController::class, 'update'])->whereNumber('user')->name('users.settings.update');
         Route::delete('identity/users/{user}/account', [UserController::class, 'destroy'])->whereNumber('user')->name('users.delete');
         Route::post('identity/users/{user}/revoke-sessions', [UserController::class, 'revoke'])->whereNumber('user')->name('users.revoke');
         Route::get('identity/audit', [UserController::class, 'audit'])->name('audit');

@@ -11593,6 +11593,1471 @@
         }
       }
     },
+    "/api/v1/identity/users/{user}/settings": {
+      "parameters": [
+        {
+          "name": "user",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "readPlatformUserSettings",
+        "summary": "Read the VICIdial user screen settings of an account",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "description": "Decoded value of the first-party XSRF-TOKEN cookie.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Revoke all sessions for one account",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "user_level",
+                        "vicidial",
+                        "campaign_ranks"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "user_level": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9
+                        },
+                        "vicidial": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "force_change_password": {
+                              "type": "string",
+                              "enum": [
+                                "Y",
+                                "N"
+                              ]
+                            },
+                            "user_level": {
+                              "type": "string",
+                              "enum": [
+                                "1",
+                                "2",
+                                "3",
+                                "4",
+                                "5",
+                                "6",
+                                "7",
+                                "8",
+                                "9"
+                              ]
+                            },
+                            "phone_login": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 20
+                            },
+                            "voicemail_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 10
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "mobile_number": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 20
+                            },
+                            "user_code": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "user_location": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 255
+                            },
+                            "territory": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "user_nickname": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 50
+                            },
+                            "agent_choose_ingroups": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "agent_choose_blended": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "hotkeys_active": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "scheduled_callbacks": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "agentonly_callbacks": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "next_dial_my_callbacks": {
+                              "type": "string",
+                              "enum": [
+                                "NOT_ACTIVE",
+                                "ENABLED",
+                                "DISABLED"
+                              ]
+                            },
+                            "agentcall_manual": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1",
+                                "2"
+                              ]
+                            },
+                            "manual_dial_filter": {
+                              "type": "string",
+                              "enum": [
+                                "DISABLED",
+                                "NONE",
+                                "DNC_ONLY",
+                                "CAMPDNC_ONLY",
+                                "INTERNALDNC_ONLY",
+                                "DNC_AND_CAMPDNC",
+                                "CAMPLISTS_ONLY",
+                                "CAMPLISTS_ALL",
+                                "SYSTEM",
+                                "DNC_AND_CAMPLISTS",
+                                "CAMPDNC_ONLY_AND_CAMPLISTS",
+                                "INTERNALDNC_ONLY_AND_CAMPLISTS",
+                                "DNC_AND_CAMPDNC_AND_CAMPLISTS",
+                                "DNC_AND_CAMPLISTS_ALL",
+                                "CAMPDNC_ONLY_AND_CAMPLISTS_ALL",
+                                "INTERNALDNC_ONLY_AND_CAMPLISTS_ALL",
+                                "DNC_AND_CAMPDNC_AND_CAMPLISTS_ALL",
+                                "DNC_AND_SYSTEM",
+                                "CAMPDNC_ONLY_AND_SYSTEM",
+                                "INTERNALDNC_ONLY_AND_SYSTEM",
+                                "DNC_AND_CAMPDNC_AND_SYSTEM",
+                                "NONE_WITH_ALT",
+                                "DNC_ONLY_WITH_ALT",
+                                "CAMPDNC_ONLY_WITH_ALT",
+                                "INTERNALDNC_ONLY_WITH_ALT",
+                                "DNC_AND_CAMPDNC_WITH_ALT",
+                                "CAMPLISTS_ONLY_WITH_ALT",
+                                "CAMPLISTS_ALL_WITH_ALT",
+                                "SYSTEM_WITH_ALT",
+                                "DNC_AND_CAMPLISTS_WITH_ALT",
+                                "CAMPDNC_ONLY_AND_CAMPLISTS_WITH_ALT",
+                                "INTERNALDNC_ONLY_AND_CAMPLISTS_WITH_ALT",
+                                "DNC_AND_CAMPDNC_AND_CAMPLISTS_WITH_ALT",
+                                "DNC_AND_CAMPLISTS_ALL_WITH_ALT",
+                                "CAMPDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT",
+                                "INTERNALDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT",
+                                "DNC_AND_CAMPDNC_AND_CAMPLISTS_ALL_WITH_ALT",
+                                "DNC_AND_SYSTEM_WITH_ALT",
+                                "CAMPDNC_ONLY_AND_SYSTEM_WITH_ALT",
+                                "INTERNALDNC_ONLY_AND_SYSTEM_WITH_ALT",
+                                "DNC_AND_CAMPDNC_AND_SYSTEM_WITH_ALT",
+                                "NONE_WITH_ALT_ADDR3",
+                                "DNC_ONLY_WITH_ALT_ADDR3",
+                                "CAMPDNC_ONLY_WITH_ALT_ADDR3",
+                                "INTERNALDNC_ONLY_WITH_ALT_ADDR3",
+                                "DNC_AND_CAMPDNC_WITH_ALT_ADDR3",
+                                "CAMPLISTS_ONLY_WITH_ALT_ADDR3",
+                                "CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                                "SYSTEM_WITH_ALT_ADDR3",
+                                "DNC_AND_CAMPLISTS_WITH_ALT_ADDR3",
+                                "CAMPDNC_ONLY_AND_CAMPLISTS_WITH_ALT_ADDR3",
+                                "INTERNALDNC_ONLY_AND_CAMPLISTS_WITH_ALT_ADDR3",
+                                "DNC_AND_CAMPDNC_AND_CAMPLISTS_WITH_ALT_ADDR3",
+                                "DNC_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                                "CAMPDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                                "INTERNALDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                                "DNC_AND_CAMPDNC_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                                "DNC_AND_SYSTEM_WITH_ALT_ADDR3",
+                                "CAMPDNC_ONLY_AND_SYSTEM_WITH_ALT_ADDR3",
+                                "INTERNALDNC_ONLY_AND_SYSTEM_WITH_ALT_ADDR3",
+                                "DNC_AND_CAMPDNC_AND_SYSTEM_WITH_ALT_ADDR3",
+                                "CALLBACK",
+                                "DNC_AND_CALLBACK",
+                                "CAMPDNC_ONLY_AND_CALLBACK",
+                                "INTERNALDNC_ONLY_AND_CALLBACK",
+                                "DNC_AND_CAMPDNC_AND_CALLBACK",
+                                "NONE_WITH_ALT_AND_CALLBACK",
+                                "DNC_ONLY_WITH_ALT_AND_CALLBACK",
+                                "CAMPDNC_ONLY_WITH_ALT_AND_CALLBACK",
+                                "INTERNALDNC_ONLY_WITH_ALT_AND_CALLBACK",
+                                "DNC_AND_CAMPDNC_WITH_ALT_AND_CALLBACK",
+                                "NONE_WITH_ALT_ADDR3_AND_CALLBACK",
+                                "DNC_ONLY_WITH_ALT_ADDR3_AND_CALLBACK",
+                                "CAMPDNC_ONLY_WITH_ALT_ADDR3_AND_CALLBACK",
+                                "INTERNALDNC_ONLY_WITH_ALT_ADDR3_AND_CALLBACK",
+                                "DNC_AND_CAMPDNC_WITH_ALT_ADDR3_AND_CALLBACK"
+                              ]
+                            },
+                            "vicidial_recording": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "vicidial_transfers": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "closer_default_blended": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "vicidial_recording_override": {
+                              "type": "string",
+                              "enum": [
+                                "DISABLED",
+                                "NEVER",
+                                "ONDEMAND",
+                                "ALLCALLS",
+                                "ALLFORCE"
+                              ]
+                            },
+                            "alter_custdata_override": {
+                              "type": "string",
+                              "enum": [
+                                "NOT_ACTIVE",
+                                "ALLOW_ALTER"
+                              ]
+                            },
+                            "alter_custphone_override": {
+                              "type": "string",
+                              "enum": [
+                                "NOT_ACTIVE",
+                                "ALLOW_ALTER"
+                              ]
+                            },
+                            "agent_shift_enforcement_override": {
+                              "type": "string",
+                              "enum": [
+                                "DISABLED",
+                                "OFF",
+                                "START",
+                                "ALL"
+                              ]
+                            },
+                            "agent_call_log_view_override": {
+                              "type": "string",
+                              "enum": [
+                                "DISABLED",
+                                "Y",
+                                "N"
+                              ]
+                            },
+                            "hide_call_log_info": {
+                              "type": "string",
+                              "enum": [
+                                "DISABLED",
+                                "Y",
+                                "N",
+                                "SHOW_1",
+                                "SHOW_2",
+                                "SHOW_3",
+                                "SHOW_4",
+                                "SHOW_5",
+                                "SHOW_6",
+                                "SHOW_7",
+                                "SHOW_8",
+                                "SHOW_9",
+                                "SHOW_10"
+                              ]
+                            },
+                            "agent_lead_search": {
+                              "type": "string",
+                              "enum": [
+                                "DISABLED",
+                                "ENABLED",
+                                "LIVE_CALL_INBOUND",
+                                "LIVE_CALL_INBOUND_AND_MANUAL",
+                                "NOT_ACTIVE"
+                              ]
+                            },
+                            "lead_filter_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 255
+                            },
+                            "allow_alerts": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "preset_contact_search": {
+                              "type": "string",
+                              "enum": [
+                                "NOT_ACTIVE",
+                                "DISABLED"
+                              ]
+                            },
+                            "max_inbound_calls": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 5
+                            },
+                            "max_inbound_filter_enabled": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "max_hopper_calls": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 5
+                            },
+                            "max_hopper_calls_hour": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 5
+                            },
+                            "wrapup_seconds_override": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 5
+                            },
+                            "ready_max_logout": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 6
+                            },
+                            "status_group_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 255
+                            },
+                            "custom_one": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "custom_two": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "custom_three": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "custom_four": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "custom_five": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            }
+                          }
+                        },
+                        "campaign_ranks": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "integer",
+                            "minimum": -9,
+                            "maximum": 9
+                          },
+                          "description": "Rank per campaign id, -9 to 9."
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      },
+      "put": {
+        "operationId": "updatePlatformUserSettings",
+        "summary": "Save the VICIdial user screen settings; a new user level changes the role as in VICIdial",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "description": "Decoded value of the first-party XSRF-TOKEN cookie.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Revoke all sessions for one account",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "user_level",
+                        "vicidial",
+                        "campaign_ranks"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "user_level": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9
+                        },
+                        "vicidial": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "force_change_password": {
+                              "type": "string",
+                              "enum": [
+                                "Y",
+                                "N"
+                              ]
+                            },
+                            "user_level": {
+                              "type": "string",
+                              "enum": [
+                                "1",
+                                "2",
+                                "3",
+                                "4",
+                                "5",
+                                "6",
+                                "7",
+                                "8",
+                                "9"
+                              ]
+                            },
+                            "phone_login": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 20
+                            },
+                            "voicemail_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 10
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "mobile_number": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 20
+                            },
+                            "user_code": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "user_location": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 255
+                            },
+                            "territory": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "user_nickname": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 50
+                            },
+                            "agent_choose_ingroups": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "agent_choose_blended": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "hotkeys_active": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "scheduled_callbacks": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "agentonly_callbacks": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "next_dial_my_callbacks": {
+                              "type": "string",
+                              "enum": [
+                                "NOT_ACTIVE",
+                                "ENABLED",
+                                "DISABLED"
+                              ]
+                            },
+                            "agentcall_manual": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1",
+                                "2"
+                              ]
+                            },
+                            "manual_dial_filter": {
+                              "type": "string",
+                              "enum": [
+                                "DISABLED",
+                                "NONE",
+                                "DNC_ONLY",
+                                "CAMPDNC_ONLY",
+                                "INTERNALDNC_ONLY",
+                                "DNC_AND_CAMPDNC",
+                                "CAMPLISTS_ONLY",
+                                "CAMPLISTS_ALL",
+                                "SYSTEM",
+                                "DNC_AND_CAMPLISTS",
+                                "CAMPDNC_ONLY_AND_CAMPLISTS",
+                                "INTERNALDNC_ONLY_AND_CAMPLISTS",
+                                "DNC_AND_CAMPDNC_AND_CAMPLISTS",
+                                "DNC_AND_CAMPLISTS_ALL",
+                                "CAMPDNC_ONLY_AND_CAMPLISTS_ALL",
+                                "INTERNALDNC_ONLY_AND_CAMPLISTS_ALL",
+                                "DNC_AND_CAMPDNC_AND_CAMPLISTS_ALL",
+                                "DNC_AND_SYSTEM",
+                                "CAMPDNC_ONLY_AND_SYSTEM",
+                                "INTERNALDNC_ONLY_AND_SYSTEM",
+                                "DNC_AND_CAMPDNC_AND_SYSTEM",
+                                "NONE_WITH_ALT",
+                                "DNC_ONLY_WITH_ALT",
+                                "CAMPDNC_ONLY_WITH_ALT",
+                                "INTERNALDNC_ONLY_WITH_ALT",
+                                "DNC_AND_CAMPDNC_WITH_ALT",
+                                "CAMPLISTS_ONLY_WITH_ALT",
+                                "CAMPLISTS_ALL_WITH_ALT",
+                                "SYSTEM_WITH_ALT",
+                                "DNC_AND_CAMPLISTS_WITH_ALT",
+                                "CAMPDNC_ONLY_AND_CAMPLISTS_WITH_ALT",
+                                "INTERNALDNC_ONLY_AND_CAMPLISTS_WITH_ALT",
+                                "DNC_AND_CAMPDNC_AND_CAMPLISTS_WITH_ALT",
+                                "DNC_AND_CAMPLISTS_ALL_WITH_ALT",
+                                "CAMPDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT",
+                                "INTERNALDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT",
+                                "DNC_AND_CAMPDNC_AND_CAMPLISTS_ALL_WITH_ALT",
+                                "DNC_AND_SYSTEM_WITH_ALT",
+                                "CAMPDNC_ONLY_AND_SYSTEM_WITH_ALT",
+                                "INTERNALDNC_ONLY_AND_SYSTEM_WITH_ALT",
+                                "DNC_AND_CAMPDNC_AND_SYSTEM_WITH_ALT",
+                                "NONE_WITH_ALT_ADDR3",
+                                "DNC_ONLY_WITH_ALT_ADDR3",
+                                "CAMPDNC_ONLY_WITH_ALT_ADDR3",
+                                "INTERNALDNC_ONLY_WITH_ALT_ADDR3",
+                                "DNC_AND_CAMPDNC_WITH_ALT_ADDR3",
+                                "CAMPLISTS_ONLY_WITH_ALT_ADDR3",
+                                "CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                                "SYSTEM_WITH_ALT_ADDR3",
+                                "DNC_AND_CAMPLISTS_WITH_ALT_ADDR3",
+                                "CAMPDNC_ONLY_AND_CAMPLISTS_WITH_ALT_ADDR3",
+                                "INTERNALDNC_ONLY_AND_CAMPLISTS_WITH_ALT_ADDR3",
+                                "DNC_AND_CAMPDNC_AND_CAMPLISTS_WITH_ALT_ADDR3",
+                                "DNC_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                                "CAMPDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                                "INTERNALDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                                "DNC_AND_CAMPDNC_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                                "DNC_AND_SYSTEM_WITH_ALT_ADDR3",
+                                "CAMPDNC_ONLY_AND_SYSTEM_WITH_ALT_ADDR3",
+                                "INTERNALDNC_ONLY_AND_SYSTEM_WITH_ALT_ADDR3",
+                                "DNC_AND_CAMPDNC_AND_SYSTEM_WITH_ALT_ADDR3",
+                                "CALLBACK",
+                                "DNC_AND_CALLBACK",
+                                "CAMPDNC_ONLY_AND_CALLBACK",
+                                "INTERNALDNC_ONLY_AND_CALLBACK",
+                                "DNC_AND_CAMPDNC_AND_CALLBACK",
+                                "NONE_WITH_ALT_AND_CALLBACK",
+                                "DNC_ONLY_WITH_ALT_AND_CALLBACK",
+                                "CAMPDNC_ONLY_WITH_ALT_AND_CALLBACK",
+                                "INTERNALDNC_ONLY_WITH_ALT_AND_CALLBACK",
+                                "DNC_AND_CAMPDNC_WITH_ALT_AND_CALLBACK",
+                                "NONE_WITH_ALT_ADDR3_AND_CALLBACK",
+                                "DNC_ONLY_WITH_ALT_ADDR3_AND_CALLBACK",
+                                "CAMPDNC_ONLY_WITH_ALT_ADDR3_AND_CALLBACK",
+                                "INTERNALDNC_ONLY_WITH_ALT_ADDR3_AND_CALLBACK",
+                                "DNC_AND_CAMPDNC_WITH_ALT_ADDR3_AND_CALLBACK"
+                              ]
+                            },
+                            "vicidial_recording": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "vicidial_transfers": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "closer_default_blended": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "vicidial_recording_override": {
+                              "type": "string",
+                              "enum": [
+                                "DISABLED",
+                                "NEVER",
+                                "ONDEMAND",
+                                "ALLCALLS",
+                                "ALLFORCE"
+                              ]
+                            },
+                            "alter_custdata_override": {
+                              "type": "string",
+                              "enum": [
+                                "NOT_ACTIVE",
+                                "ALLOW_ALTER"
+                              ]
+                            },
+                            "alter_custphone_override": {
+                              "type": "string",
+                              "enum": [
+                                "NOT_ACTIVE",
+                                "ALLOW_ALTER"
+                              ]
+                            },
+                            "agent_shift_enforcement_override": {
+                              "type": "string",
+                              "enum": [
+                                "DISABLED",
+                                "OFF",
+                                "START",
+                                "ALL"
+                              ]
+                            },
+                            "agent_call_log_view_override": {
+                              "type": "string",
+                              "enum": [
+                                "DISABLED",
+                                "Y",
+                                "N"
+                              ]
+                            },
+                            "hide_call_log_info": {
+                              "type": "string",
+                              "enum": [
+                                "DISABLED",
+                                "Y",
+                                "N",
+                                "SHOW_1",
+                                "SHOW_2",
+                                "SHOW_3",
+                                "SHOW_4",
+                                "SHOW_5",
+                                "SHOW_6",
+                                "SHOW_7",
+                                "SHOW_8",
+                                "SHOW_9",
+                                "SHOW_10"
+                              ]
+                            },
+                            "agent_lead_search": {
+                              "type": "string",
+                              "enum": [
+                                "DISABLED",
+                                "ENABLED",
+                                "LIVE_CALL_INBOUND",
+                                "LIVE_CALL_INBOUND_AND_MANUAL",
+                                "NOT_ACTIVE"
+                              ]
+                            },
+                            "lead_filter_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 255
+                            },
+                            "allow_alerts": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "preset_contact_search": {
+                              "type": "string",
+                              "enum": [
+                                "NOT_ACTIVE",
+                                "DISABLED"
+                              ]
+                            },
+                            "max_inbound_calls": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 5
+                            },
+                            "max_inbound_filter_enabled": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "max_hopper_calls": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 5
+                            },
+                            "max_hopper_calls_hour": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 5
+                            },
+                            "wrapup_seconds_override": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 5
+                            },
+                            "ready_max_logout": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 6
+                            },
+                            "status_group_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 255
+                            },
+                            "custom_one": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "custom_two": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "custom_three": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "custom_four": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "custom_five": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            }
+                          }
+                        },
+                        "campaign_ranks": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "integer",
+                            "minimum": -9,
+                            "maximum": 9
+                          },
+                          "description": "Rank per campaign id, -9 to 9."
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "user_level": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9
+                  },
+                  "vicidial": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "force_change_password": {
+                        "type": "string",
+                        "enum": [
+                          "Y",
+                          "N"
+                        ]
+                      },
+                      "user_level": {
+                        "type": "string",
+                        "enum": [
+                          "1",
+                          "2",
+                          "3",
+                          "4",
+                          "5",
+                          "6",
+                          "7",
+                          "8",
+                          "9"
+                        ]
+                      },
+                      "phone_login": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 20
+                      },
+                      "voicemail_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 10
+                      },
+                      "email": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 100
+                      },
+                      "mobile_number": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 20
+                      },
+                      "user_code": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 100
+                      },
+                      "user_location": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 255
+                      },
+                      "territory": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 100
+                      },
+                      "user_nickname": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 50
+                      },
+                      "agent_choose_ingroups": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "agent_choose_blended": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "hotkeys_active": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "scheduled_callbacks": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "agentonly_callbacks": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "next_dial_my_callbacks": {
+                        "type": "string",
+                        "enum": [
+                          "NOT_ACTIVE",
+                          "ENABLED",
+                          "DISABLED"
+                        ]
+                      },
+                      "agentcall_manual": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1",
+                          "2"
+                        ]
+                      },
+                      "manual_dial_filter": {
+                        "type": "string",
+                        "enum": [
+                          "DISABLED",
+                          "NONE",
+                          "DNC_ONLY",
+                          "CAMPDNC_ONLY",
+                          "INTERNALDNC_ONLY",
+                          "DNC_AND_CAMPDNC",
+                          "CAMPLISTS_ONLY",
+                          "CAMPLISTS_ALL",
+                          "SYSTEM",
+                          "DNC_AND_CAMPLISTS",
+                          "CAMPDNC_ONLY_AND_CAMPLISTS",
+                          "INTERNALDNC_ONLY_AND_CAMPLISTS",
+                          "DNC_AND_CAMPDNC_AND_CAMPLISTS",
+                          "DNC_AND_CAMPLISTS_ALL",
+                          "CAMPDNC_ONLY_AND_CAMPLISTS_ALL",
+                          "INTERNALDNC_ONLY_AND_CAMPLISTS_ALL",
+                          "DNC_AND_CAMPDNC_AND_CAMPLISTS_ALL",
+                          "DNC_AND_SYSTEM",
+                          "CAMPDNC_ONLY_AND_SYSTEM",
+                          "INTERNALDNC_ONLY_AND_SYSTEM",
+                          "DNC_AND_CAMPDNC_AND_SYSTEM",
+                          "NONE_WITH_ALT",
+                          "DNC_ONLY_WITH_ALT",
+                          "CAMPDNC_ONLY_WITH_ALT",
+                          "INTERNALDNC_ONLY_WITH_ALT",
+                          "DNC_AND_CAMPDNC_WITH_ALT",
+                          "CAMPLISTS_ONLY_WITH_ALT",
+                          "CAMPLISTS_ALL_WITH_ALT",
+                          "SYSTEM_WITH_ALT",
+                          "DNC_AND_CAMPLISTS_WITH_ALT",
+                          "CAMPDNC_ONLY_AND_CAMPLISTS_WITH_ALT",
+                          "INTERNALDNC_ONLY_AND_CAMPLISTS_WITH_ALT",
+                          "DNC_AND_CAMPDNC_AND_CAMPLISTS_WITH_ALT",
+                          "DNC_AND_CAMPLISTS_ALL_WITH_ALT",
+                          "CAMPDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT",
+                          "INTERNALDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT",
+                          "DNC_AND_CAMPDNC_AND_CAMPLISTS_ALL_WITH_ALT",
+                          "DNC_AND_SYSTEM_WITH_ALT",
+                          "CAMPDNC_ONLY_AND_SYSTEM_WITH_ALT",
+                          "INTERNALDNC_ONLY_AND_SYSTEM_WITH_ALT",
+                          "DNC_AND_CAMPDNC_AND_SYSTEM_WITH_ALT",
+                          "NONE_WITH_ALT_ADDR3",
+                          "DNC_ONLY_WITH_ALT_ADDR3",
+                          "CAMPDNC_ONLY_WITH_ALT_ADDR3",
+                          "INTERNALDNC_ONLY_WITH_ALT_ADDR3",
+                          "DNC_AND_CAMPDNC_WITH_ALT_ADDR3",
+                          "CAMPLISTS_ONLY_WITH_ALT_ADDR3",
+                          "CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                          "SYSTEM_WITH_ALT_ADDR3",
+                          "DNC_AND_CAMPLISTS_WITH_ALT_ADDR3",
+                          "CAMPDNC_ONLY_AND_CAMPLISTS_WITH_ALT_ADDR3",
+                          "INTERNALDNC_ONLY_AND_CAMPLISTS_WITH_ALT_ADDR3",
+                          "DNC_AND_CAMPDNC_AND_CAMPLISTS_WITH_ALT_ADDR3",
+                          "DNC_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                          "CAMPDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                          "INTERNALDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                          "DNC_AND_CAMPDNC_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                          "DNC_AND_SYSTEM_WITH_ALT_ADDR3",
+                          "CAMPDNC_ONLY_AND_SYSTEM_WITH_ALT_ADDR3",
+                          "INTERNALDNC_ONLY_AND_SYSTEM_WITH_ALT_ADDR3",
+                          "DNC_AND_CAMPDNC_AND_SYSTEM_WITH_ALT_ADDR3",
+                          "CALLBACK",
+                          "DNC_AND_CALLBACK",
+                          "CAMPDNC_ONLY_AND_CALLBACK",
+                          "INTERNALDNC_ONLY_AND_CALLBACK",
+                          "DNC_AND_CAMPDNC_AND_CALLBACK",
+                          "NONE_WITH_ALT_AND_CALLBACK",
+                          "DNC_ONLY_WITH_ALT_AND_CALLBACK",
+                          "CAMPDNC_ONLY_WITH_ALT_AND_CALLBACK",
+                          "INTERNALDNC_ONLY_WITH_ALT_AND_CALLBACK",
+                          "DNC_AND_CAMPDNC_WITH_ALT_AND_CALLBACK",
+                          "NONE_WITH_ALT_ADDR3_AND_CALLBACK",
+                          "DNC_ONLY_WITH_ALT_ADDR3_AND_CALLBACK",
+                          "CAMPDNC_ONLY_WITH_ALT_ADDR3_AND_CALLBACK",
+                          "INTERNALDNC_ONLY_WITH_ALT_ADDR3_AND_CALLBACK",
+                          "DNC_AND_CAMPDNC_WITH_ALT_ADDR3_AND_CALLBACK"
+                        ]
+                      },
+                      "vicidial_recording": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "vicidial_transfers": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "closer_default_blended": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "vicidial_recording_override": {
+                        "type": "string",
+                        "enum": [
+                          "DISABLED",
+                          "NEVER",
+                          "ONDEMAND",
+                          "ALLCALLS",
+                          "ALLFORCE"
+                        ]
+                      },
+                      "alter_custdata_override": {
+                        "type": "string",
+                        "enum": [
+                          "NOT_ACTIVE",
+                          "ALLOW_ALTER"
+                        ]
+                      },
+                      "alter_custphone_override": {
+                        "type": "string",
+                        "enum": [
+                          "NOT_ACTIVE",
+                          "ALLOW_ALTER"
+                        ]
+                      },
+                      "agent_shift_enforcement_override": {
+                        "type": "string",
+                        "enum": [
+                          "DISABLED",
+                          "OFF",
+                          "START",
+                          "ALL"
+                        ]
+                      },
+                      "agent_call_log_view_override": {
+                        "type": "string",
+                        "enum": [
+                          "DISABLED",
+                          "Y",
+                          "N"
+                        ]
+                      },
+                      "hide_call_log_info": {
+                        "type": "string",
+                        "enum": [
+                          "DISABLED",
+                          "Y",
+                          "N",
+                          "SHOW_1",
+                          "SHOW_2",
+                          "SHOW_3",
+                          "SHOW_4",
+                          "SHOW_5",
+                          "SHOW_6",
+                          "SHOW_7",
+                          "SHOW_8",
+                          "SHOW_9",
+                          "SHOW_10"
+                        ]
+                      },
+                      "agent_lead_search": {
+                        "type": "string",
+                        "enum": [
+                          "DISABLED",
+                          "ENABLED",
+                          "LIVE_CALL_INBOUND",
+                          "LIVE_CALL_INBOUND_AND_MANUAL",
+                          "NOT_ACTIVE"
+                        ]
+                      },
+                      "lead_filter_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 255
+                      },
+                      "allow_alerts": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "preset_contact_search": {
+                        "type": "string",
+                        "enum": [
+                          "NOT_ACTIVE",
+                          "DISABLED"
+                        ]
+                      },
+                      "max_inbound_calls": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 5
+                      },
+                      "max_inbound_filter_enabled": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "max_hopper_calls": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 5
+                      },
+                      "max_hopper_calls_hour": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 5
+                      },
+                      "wrapup_seconds_override": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 5
+                      },
+                      "ready_max_logout": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 6
+                      },
+                      "status_group_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 255
+                      },
+                      "custom_one": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 100
+                      },
+                      "custom_two": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 100
+                      },
+                      "custom_three": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 100
+                      },
+                      "custom_four": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 100
+                      },
+                      "custom_five": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 100
+                      }
+                    }
+                  },
+                  "campaign_ranks": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "integer",
+                      "minimum": -9,
+                      "maximum": 9
+                    },
+                    "description": "Rank per campaign id, -9 to 9."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/organizations/{organization}/inbound/destinations": {
       "parameters": [
         {
@@ -43768,6 +45233,12 @@
             "type": "string",
             "maxLength": 80,
             "description": "Display name when the account has a custom Softphone role."
+          },
+          "user_level": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9,
+            "description": "VICIdial user level (listings only): 1-6 Agent, 7 Team Lead, 8 Admin, 9 Super Admin."
           }
         },
         "required": [

@@ -116,7 +116,7 @@ const AgentPortal = lazy(() => import('./modules/agents/AgentPortal'))
 const ApiReference = lazy(() => import('./ApiReference'))
 const AccessPage = lazy(() => import('./identity').then((module) => ({ default: module.AccessPage })))
 const AuditPage = lazy(() => import('./identity').then((module) => ({ default: module.AuditPage })))
-const UsersPage = lazy(() => import('./identity').then((module) => ({ default: module.UsersPage })))
+const UsersModule = lazy(() => import('./modules/users/UsersModule').then((module) => ({ default: module.UsersModule })))
 const publicPaths = new Set(['/lab', '/sign-in', '/foundation'])
 const foundationPages: WorkspacePage[] = [
   { path: '/', title: 'Overview', group: 'Workspace', icon: LayoutDashboard, Component: Overview },
@@ -173,7 +173,8 @@ const foundationPages: WorkspacePage[] = [
     group: 'Administration',
     icon: Users,
     permission: 'identity.users.read',
-    Component: UsersPage,
+    // The VICIdial user screens: list, add, copy, search and modify.
+    Component: UsersModule,
   },
   {
     path: '/identity/audit',
