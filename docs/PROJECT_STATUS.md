@@ -498,6 +498,12 @@ Route/permission inventory covers the full registered operation set. The browser
 
 The design uses local fonts, Tailwind tokens, shared forms and tables, light/dark modes, visible data sources and permission-aware navigation. Screenshots are local browser artifacts. [Desktop overview](../.local/phase02/after/authenticated-admin-1440.png) · [Mobile campaign management](../.local/phase02/after/authenticated-admin-campaigns-390.png) · [Dark guest overview](../.local/workspace-ui/overview-dark.png). [Design system](UI_DESIGN_SYSTEM.md) · [Frontend architecture](FRONTEND_ARCHITECTURE.md)
 
+## Bulk lead loading · 10 December 2026
+
+Lead lists gained a **Dialing** switch, bulk phone-number paste and CSV/XLSX import with a column matcher. New API: `POST lead-lists/{list}/bulk-imports` (preview/apply, 2,000 rows per request, numbers normalised to digits, repeats and suppressed numbers refused, "go with duplicate leads" option) and `PUT lead-lists/{list}/active` (stores `active` in the list preferences, which the Active softphone mode already reads; a list with no setting counts as on). No migration. Imported leads use provenance `authorized-import`, so the Active rehearsal, which takes `lab` leads with consent evidence only, does not pick them up; live calling stays limited to the lab list.
+
+Evidence: unit/feature suite, `tests/Integration`, frontend tests, `tsc`, Vite build, OpenAPI and route checks were re-run after merging the collaborator's Active-mode work; results are recorded in the commit. Not executed: a browser run of the new screens and the XLSX reader against a real workbook.
+
 ## Run locally and remaining gates
 
 Use separate PowerShell terminals in `backend` and `frontend`. Start Laravel with `php artisan serve --host=127.0.0.1 --port=8000`, Vite with `npm.cmd run dev` and the configured private stream with `php artisan reverb:start --host=127.0.0.1 --port=18085 --no-interaction`. Use `php artisan identity:create-lab-user` interactively for a synthetic account when needed. The [root guide](../README.md) covers the existing Herd toolchain, dependency installs, private configuration, migrations and tests.

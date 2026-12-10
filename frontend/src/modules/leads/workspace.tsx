@@ -11,6 +11,7 @@ import { useWorkspace } from '../../workspace-context'
 import { Button, EmptyState, ErrorState, Field, Modal, PageHeader, RegisterSummary, Skeleton, Status, Tabs } from '../../ui'
 import { DataTable } from '../../DataTable'
 import { downloadInventory } from '../inventory-csv'
+import { BulkLoad } from './BulkLoad'
 import '../list-register.css'
 import type { WorkspacePage } from '../../workspace-types'
 
@@ -69,6 +70,7 @@ function Leads() {
   const preferences = useQuery({queryKey:['resource-preferences',listUrl+'/settings'],enabled:!!list&&tab==='Overview',
     queryFn:({signal})=>apiRequest<{version:number;settings:Record<string,string|number|boolean>}>(listUrl+'/settings',{signal}).then(response=>response.data)})
   const [exporting,setExporting]=useState(false)
+  const [toggling,setToggling]=useState<number|null>(null)
   async function exportLeads(row:List) {
     if(exporting)return
     setExporting(true)
@@ -77,6 +79,14 @@ function Leads() {
       downloadInventory('lead-list-'+row.id+'.csv', [['subject_ref',...row.fields],...records.map(lead=>[lead.subject_ref,...row.fields.map(key=>lead.attributes[key]??'')])])
     } catch (cause) { notify(cause instanceof Error ? cause.message : 'Could not export leads') }
     finally {setExporting(false)}
+  }
+  async function setDialing(row:List,active:boolean) {
+    setToggling(row.id)
+    try {
+      await apiRequest(base+'/'+row.id+'/active',{method:'PUT',body:JSON.stringify({active})})
+      await changed(active?row.name+' is on: agents now dial from it':row.name+' is paused')
+    } catch (cause) { notify(cause instanceof Error ? cause.message : 'Could not change the list') }
+    finally { setToggling(null) }
   }
   const changed = async (message: string) => {
     await cache.invalidateQueries({ queryKey: ['register'] })
@@ -127,13 +137,15 @@ function Leads() {
       {!list&&<Button disabled={lists.isFetching} onClick={()=>void lists.refetch()}>Refresh</Button>}
       {!list&&<Link to={prefix+'/search-lead'} className="btn btn-secondary">Search leads</Link>}
       {list&&editable&&<Button onClick={()=>setForm('settings')}>Edit</Button>}
+      {editable&&<Button onClick={()=>setForm('paste')}>Paste numbers</Button>}
+      {editable&&<Button onClick={()=>setForm('file')}>Import file</Button>}
       {editable&&<Button onClick={()=>setForm(list?'import':'choose-import-list')}>Import leads</Button>}
       {list&&<Button disabled={exporting} onClick={()=>void exportLeads(list)}>Export</Button>}
       {!list&&canManage&&<Button variant="primary" onClick={()=>setForm('list')}>New list</Button>}
     </PageHeader>
     {!list ? <>
       <RegisterSummary metrics={[{label:'Lists',value:activeRows.length},{label:'Enabled',value:activeRows.filter(row=>listStatus(row)==='Enabled').length},
-        {label:'Leads',value:activeTotal},{label:'Loadable now',value:'—'}]}/>
+        {label:'Leads',value:activeTotal},{label:'Lists dialing',value:activeRows.filter(row=>row.summary?.active!==false).length}]}/>
       <DataTable title="Lists" rows={rows} rowId={row=>row.id} pageSize={25} empty="No lead lists"
         searchPlaceholder="Search list, description or campaign" searchValue={row=>[row.name,row.summary?.description,row.summary?.campaign].join(' ')}
         filter={{label:'Status',segmented:true,options:['Enabled','Disabled','Archived'].map(value=>({value,label:value})),match:(row,value)=>listStatus(row)===value}}
@@ -147,6 +159,10 @@ function Leads() {
           {id:'sales',label:'Sales',value:()=> '—'},
           {id:'loadable',label:'Loadable',value:()=> '—'},
           {id:'zone',label:'Timezone from',value:row=>row.summary?.timezone_from??row.summary?.timezone??'—'},
+          {id:'dialing',label:'Dialing',value:row=>row.summary?.active!==false?'On':'Paused',render:row=><label className="checkbox-row">
+            <input type="checkbox" aria-label={'Dial from '+row.name} checked={row.summary?.active!==false}
+              disabled={!canManage||listStatus(row)==='Archived'||toggling===row.id} onChange={event=>void setDialing(row,event.target.checked)}/>
+            {' '}{row.summary?.active!==false?'On':'Paused'}</label>},
           {id:'status',label:'Status',value:listStatus,render:row=><Status tone={listStatus(row)==='Enabled'?'good':'neutral'}>{listStatus(row)}</Status>},
         ]} actions={row=><>
           <Button onClick={()=>setList(row)}>Open</Button>
@@ -157,7 +173,7 @@ function Leads() {
           </>}
           <Button disabled={exporting} onClick={()=>void exportLeads(row)}>Export leads</Button>
         </>}/>
-      <p className="list-note">Sales and loadable counters require a campaign-level dialer feed.</p>
+      <p className="list-note">Tick Dialing to switch a list on: active agents are handed its numbers one at a time. Sales counters require a campaign-level dialer feed.</p>
     </> : <>
       {list.summary?.description&&<p className="list-note">{list.summary.description}</p>}
       <Tabs label="Lead list details" value={tab} onChange={setTab}
@@ -252,6 +268,8 @@ function Leads() {
           }}><option value="">Choose a list</option>{activeRows.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
           : <><p>Create a destination list before importing leads.</p><Button onClick={()=>setForm('list')}>New list</Button></>}
       </Modal>}
+      {(form==='paste'||form==='file')&&<BulkLoad kind={form} base={base} lists={activeRows.map(row=>({id:row.id,name:row.name}))} initialList={list?.id}
+        onClose={close} onDone={()=>void changed('Numbers loaded')}/>}
       {form==='import'&&list&&<LeadImport url={listUrl+'/imports'} close={close} saved={()=>changed('Leads imported')}/>}
       {(form === 'archive' || form === 'archiveList') && (
         <ActionForm

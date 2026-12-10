@@ -58,6 +58,16 @@ final class LeadsRequest extends ApiRequest
                 'mode' => ['required', Rule::in(['preview', 'apply'])],
                 'provenance' => ['required', Rule::in(['lab', 'authorized-import'])],
             ],
+            'bulk' => [
+                'mode' => ['required', Rule::in(['preview', 'apply'])],
+                'provenance' => ['required', Rule::in(['lab', 'authorized-import'])],
+                'allow_duplicates' => ['sometimes', 'boolean:strict'],
+                'rows' => ['required', 'array', 'list', 'min:1', 'max:'.LeadBulkImport::MAX_ROWS],
+                'rows.*' => ['array', 'min:1', 'max:'.LeadBulkImport::MAX_FIELDS],
+                'rows.*.phone_number' => ['required', 'string', 'max:40'],
+                'rows.*.*' => ['nullable', 'string', 'max:120'],
+            ],
+            'activate' => ['active' => ['required', 'boolean:strict']],
             default => [],
         };
     }

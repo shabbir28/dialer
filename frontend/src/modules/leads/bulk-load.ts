@@ -1,0 +1,117 @@
+// Reading phone numbers and spreadsheet rows for the bulk lead loader. Nothing here touches the network.
+
+export type Cell = string | number | boolean | Date | null | undefined
+export interface ParsedSheet { header: string[]; rows: string[][] }
+export type Target = 'ignore' | 'phone_number' | 'alt_phone' | 'first_name' | 'last_name' | 'email' | 'city' | 'state' | 'zip' | 'address' | 'custom'
+
+export const TARGETS: { value: Target; label: string }[] = [
+  { value: 'phone_number', label: 'Phone number' }, { value: 'first_name', label: 'First name' }, { value: 'last_name', label: 'Last name' },
+  { value: 'email', label: 'Email' }, { value: 'alt_phone', label: 'Alternate phone' }, { value: 'city', label: 'City' }, { value: 'state', label: 'State' },
+  { value: 'zip', label: 'Zip' }, { value: 'address', label: 'Address' }, { value: 'custom', label: 'Other field (keep column name)' }, { value: 'ignore', label: 'Do not import' },
+]
+export const CHUNK = 2000
+export const MAX_FILE_BYTES = 25 * 1024 * 1024
+
+/** Same rule as the server: digits only, ten digits are North American, 11 to 15 digits are accepted. */
+export function normalisePhone(raw: string): string | null {
+  let digits = raw.replace(/\D+/g, '')
+  if (digits.length === 10) digits = '1' + digits
+  return digits.length >= 11 && digits.length <= 15 ? digits : null
+}
+
+/** One number per line, or separated by commas, semicolons or spaces. A line that is not one number is split on spaces. */
+export function parsePasted(text: string): { total: number; unique: string[]; all: string[]; invalid: number } {
+  const seen = new Set<string>()
+  const all: string[] = []
+  let total = 0, invalid = 0
+  const count = (piece: string) => {
+    total++
+    const phone = normalisePhone(piece)
+    if (phone === null) invalid++
+    else { seen.add(phone); all.push(phone) }
+  }
+  for (const line of text.split(/[\n\r,;]+/)) {
+    const piece = line.trim()
+    if (!piece) continue
+    if (normalisePhone(piece) !== null) count(piece)
+    else for (const token of piece.split(/\s+/)) count(token)
+  }
+  return { total, unique: [...seen], all, invalid }
+}
+
+/** A small CSV reader: quoted fields, doubled quotes and line breaks inside quotes. */
+export function parseCsv(text: string): string[][] {
+  const rows: string[][] = []
+  let row: string[] = [], field = '', quoted = false
+  const input = text.replace(/^\uFEFF/, '')
+  for (let i = 0; i < input.length; i++) {
+    const c = input[i]
+    if (quoted) {
+      if (c === '"') { if (input[i + 1] === '"') { field += '"'; i++ } else quoted = false } else field += c
+    } else if (c === '"') quoted = true
+    else if (c === ',') { row.push(field); field = '' }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && input[i + 1] === '\n') i++
+      row.push(field); field = ''
+      if (row.some(cell => cell.trim() !== '')) rows.push(row)
+      row = []
+    } else field += c
+  }
+  row.push(field)
+  if (row.some(cell => cell.trim() !== '')) rows.push(row)
+  return rows
+}
+
+const text = (cell: Cell): string => cell === null || cell === undefined ? '' : cell instanceof Date ? cell.toISOString().slice(0, 10) : String(cell).trim()
+
+/** Reads a .csv, .xlsx or .xls file. The first row is the header. */
+export async function readSheetFile(file: File): Promise<ParsedSheet> {
+  if (file.size > MAX_FILE_BYTES) throw new Error('Choose a file under 25 MB.')
+  const name = file.name.toLowerCase()
+  let grid: Cell[][]
+  if (name.endsWith('.xlsx')) {
+    const { readSheet } = await import('read-excel-file/browser')
+    grid = (await readSheet(file)) as Cell[][]
+  } else if (name.endsWith('.csv') || name.endsWith('.txt') || file.type === 'text/csv') {
+    grid = parseCsv(await file.text())
+  } else throw new Error('Use a .csv or .xlsx file. For an older .xls, save it as .xlsx first.')
+  if (grid.length < 2) throw new Error('The file needs a header row and at least one data row.')
+  const width = Math.max(...grid.slice(0, 50).map(row => row.length))
+  const header = Array.from({ length: width }, (_, i) => text(grid[0]?.[i]) || 'Column ' + (i + 1))
+  return { header, rows: grid.slice(1).map(row => Array.from({ length: width }, (_, i) => text(row[i]))).filter(row => row.some(cell => cell !== '')) }
+}
+
+export function guessTarget(header: string): Target {
+  const h = header.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+  if (/\b(alt|alternate|secondary|home)\b.*(phone|number|tel)/.test(h)) return 'alt_phone'
+  if (/(phone|mobile|cell|tel|number|contact no)/.test(h)) return 'phone_number'
+  if (/^(first|fname|given)|first name/.test(h) || h === 'name') return 'first_name'
+  if (/^(last|lname|surname|family)|last name/.test(h)) return 'last_name'
+  if (/e ?mail/.test(h)) return 'email'
+  if (/^(city|town)$/.test(h)) return 'city'
+  if (/^(state|province)$/.test(h)) return 'state'
+  if (/(zip|postal)/.test(h)) return 'zip'
+  if (/address/.test(h)) return 'address'
+  return 'ignore'
+}
+
+export function customKey(header: string): string {
+  const key = header.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')
+  const safe = /^[a-z]/.test(key) ? key : 'f_' + key
+  return safe.slice(0, 31) || 'field'
+}
+
+/** Turns the sheet rows into the objects the server takes, following the chosen column targets. */
+export function mapRows(sheet: ParsedSheet, targets: Target[]): Record<string, string>[] {
+  return sheet.rows.map(row => {
+    const out: Record<string, string> = {}
+    targets.forEach((target, i) => {
+      if (target === 'ignore') return
+      const key = target === 'custom' ? customKey(sheet.header[i] ?? "") : target
+      const value = row[i] ?? ""
+      if (value !== "" && out[key] === undefined) out[key] = value
+    })
+    if (out.phone_number === undefined) out.phone_number = ''
+    return out
+  })
+}

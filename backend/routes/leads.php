@@ -26,6 +26,8 @@ Route::prefix('organizations/{organization}/lead-lists')->whereNumber('organizat
         Route::patch('records/{lead}', 'edit')->whereNumber('lead');
         Route::delete('records/{lead}', 'archiveRecord')->whereNumber('lead');
         Route::post('imports', 'import');
+        Route::post('bulk-imports', [\App\Modules\Leads\LeadBulkController::class, 'bulk']);
+        Route::put('active', [\App\Modules\Leads\LeadBulkController::class, 'activate']);
         Route::get('comparison', 'comparison');
     });
 });
