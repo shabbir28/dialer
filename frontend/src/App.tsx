@@ -38,7 +38,7 @@ import {
 } from './ContactCenterLayouts'
 import { Headset, RadioTower, ScrollText, UserRound } from 'lucide-react'
 
-import { EmptyState, ErrorState, IconButton, Modal, Skeleton, ThemeButton, ThemeSegment } from './ui'
+import { EmptyState, ErrorState, IconButton, Modal, Skeleton, ThemeButton } from './ui'
 import { WorkspaceProvider } from './WorkspaceProvider'
 import { useWorkspace } from './workspace-context'
 import { isCustomRole, platformRoleLabel, type SessionUser, type WorkspacePage } from './workspace-types'
@@ -539,7 +539,6 @@ function AdminLayout({
               <LogOut aria-hidden="true" /><span>Log out</span>
             </button>
           )}
-          <ThemeSegment />
         </div>
       </>
     )
