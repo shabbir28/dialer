@@ -89,7 +89,7 @@ final class User extends Authenticatable
             'auditor' => ['identity.audit.read', 'softphone.read'],
             'agent' => ['agent-portal.read', 'softphone.read'],
             // Reads only, within the campaigns the Team Lead is assigned to: dashboard, live monitoring, users and call history.
-            'team_lead' => ['identity.users.read', 'organizations.read', 'campaigns.read', 'monitoring.read', 'calls.read', 'agents.read', 'softphone.read'],
+            'team_lead' => ['identity.users.read', 'identity.users.manage_team', 'organizations.read', 'campaigns.read', 'monitoring.read', 'calls.read', 'agents.read', 'softphone.read'],
             default => [],
         };
         if (in_array($this->platform_role, self::STORED_ROLES, true)) {

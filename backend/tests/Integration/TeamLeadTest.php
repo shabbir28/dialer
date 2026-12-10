@@ -49,14 +49,25 @@ final class TeamLeadTest extends WorkspaceTestCase
             $this->assertNotContains($permission, $me['permissions']);
         }
 
-        // Users: only agents who share a campaign, and nothing can be changed.
+        // Users: only agents who share a campaign. Those can be renamed, signed out, deactivated and deleted;
+        // nobody else can, roles never change and no account is created.
         $ids = array_column($this->getJson('/api/v1/identity/users?per_page=100')->assertOk()->json('data'), 'id');
         $this->assertContains($mine, $ids);
         $this->assertNotContains($other, $ids);
         $this->postJson('/api/v1/identity/users', ['name' => 'X', 'email' => 'x.'.Str::random(5).'@goconnectivo.com', 'password' => 'Lead-12345678',
             'role' => 'agent', 'organization_id' => $org->id])->assertForbidden();
-        $this->deleteJson('/api/v1/identity/users/'.$mine)->assertForbidden();
-        $this->deleteJson('/api/v1/identity/users/'.$mine.'/account')->assertForbidden();
+        $this->patchJson('/api/v1/identity/users/'.$mine, ['name' => 'Mine Renamed'])->assertOk()->assertJsonPath('data.name', 'Mine Renamed');
+        $this->patchJson('/api/v1/identity/users/'.$mine, ['name' => 'Mine Renamed', 'role' => 'agent'])->assertOk();
+        $this->patchJson('/api/v1/identity/users/'.$mine, ['role' => 'admin'])->assertForbidden();
+        $this->patchJson('/api/v1/identity/users/'.$other, ['name' => 'Not mine'])->assertForbidden();
+        $this->patchJson('/api/v1/identity/users/'.$super->id, ['name' => 'Boss'])->assertForbidden();
+        $this->patchJson('/api/v1/identity/users/'.$lead, ['name' => 'Myself'])->assertForbidden();
+        $this->postJson('/api/v1/identity/users/'.$mine.'/revoke-sessions', [])->assertOk();
+        $this->deleteJson('/api/v1/identity/users/'.$other)->assertForbidden();
+        $this->deleteJson('/api/v1/identity/users/'.$other.'/account')->assertForbidden();
+        $this->deleteJson('/api/v1/identity/users/'.$super->id.'/account')->assertForbidden();
+        $this->assertSame('agent', User::find($mine)->platform_role);
+        $this->assertTrue(User::find($other)->active);
 
         // Dashboard and live monitoring open; the campaign list is limited and the dial level cannot be changed.
         $this->getJson('/api/v1/organizations/'.$org->id.'/overview')->assertOk();
@@ -72,5 +83,11 @@ final class TeamLeadTest extends WorkspaceTestCase
 
         // Not part of the Team Lead portal.
         $this->getJson('/api/v1/organizations/'.$org->id.'/chat/conversations')->assertForbidden();
+
+        // Finally the Team Lead deactivates and deletes their own agent.
+        $this->deleteJson('/api/v1/identity/users/'.$mine)->assertOk();
+        $this->assertFalse(User::find($mine)->active);
+        $this->deleteJson('/api/v1/identity/users/'.$mine.'/account')->assertOk()->assertJsonPath('data.deleted', true);
+        $this->assertNotNull(User::find($mine)->deleted_at);
     }
 }

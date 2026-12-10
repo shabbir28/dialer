@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity;
 
+use Illuminate\Support\Facades\DB;
+
 final class UserPolicy
 {
     public function manageNetworkAccess(User $actor): bool
@@ -51,7 +53,17 @@ final class UserPolicy
 
     public function update(User $actor, User $target): bool
     {
-        return $this->manage($actor) && $target->active;
+        return ($this->manage($actor) || $this->leads($actor, $target)) && $target->active;
+    }
+
+    /** A Team Lead looks after the agents (and custom Softphone users) who share one of the Team Lead's campaigns. */
+    public function leads(User $actor, User $target): bool
+    {
+        return $actor->isTeamLead() && $actor->hasPermission('identity.users.manage_team') && ! $actor->is($target)
+            && ($target->isAgent() || $target->isCustomRole())
+            && DB::table('campaign_assignments as theirs')->join('campaign_assignments as mine', fn ($join) => $join
+                ->on('mine.campaign_id', '=', 'theirs.campaign_id')->on('mine.organization_id', '=', 'theirs.organization_id'))
+                ->where('mine.user_id', $actor->getKey())->where('theirs.user_id', $target->getKey())->exists();
     }
 
     public function deactivate(User $actor, User $target): bool
@@ -62,12 +74,12 @@ final class UserPolicy
     /** Never yourself and never a Super Admin. Unlike editing, a deactivated account can be deleted too. */
     public function delete(User $actor, User $target): bool
     {
-        return $this->manage($actor) && ! $actor->is($target) && ! $target->isSuperAdmin() && $target->deleted_at === null;
+        return ($this->manage($actor) || $this->leads($actor, $target)) && ! $actor->is($target) && ! $target->isSuperAdmin() && $target->deleted_at === null;
     }
 
     public function revokeSessions(User $actor, User $target): bool
     {
-        return $actor->hasPermission('identity.sessions.revoke') && $target->active;
+        return ($actor->hasPermission('identity.sessions.revoke') || $this->leads($actor, $target)) && $target->active;
     }
 
     public function readAudit(User $actor): bool

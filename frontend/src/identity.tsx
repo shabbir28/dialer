@@ -241,6 +241,8 @@ function UserEditor({
   // Campaigns chosen in "Add user"; saved right after the account is created.
   const [newCampaigns, setNewCampaigns] = useState<Set<number>>(() => new Set())
   const canAssignBuiltIns = session?.permissions.includes('identity.users.manage') === true
+  // A Team Lead edits the name only; roles, workspaces and extensions stay with the administrators.
+  const leadOnly = session?.role === 'team_lead'
   const roles = usePlatformRoles()
   const workspaces = organizations.filter(organization => organization.role === 'owner' || organization.role === 'manager')
   const [confirmDiscard, setConfirmDiscard] = useState(false)
@@ -303,7 +305,7 @@ function UserEditor({
       return apiRequest(user ? '/api/v1/identity/users/' + user.id : '/api/v1/identity/users', {
         method: user ? 'PATCH' : 'POST',
         body: JSON.stringify(user
-          ? { name: values.name, ...(values.role ? { role: values.role } : {}) }
+          ? { name: values.name, ...(values.role && !leadOnly ? { role: values.role } : {}) }
           : {
               ...values,
               ...(needsWorkspace(values.role) || values.extension_id ? { organization_id } : {}),
@@ -369,7 +371,7 @@ function UserEditor({
           else if (invalid.organization_id) setTab(assigningWorkspace ? 'Access' : 'Extension')
           else setTab(invalid.role || invalid.team_id ? 'Access' : 'Profile')
         })}>
-          <Tabs label="User sections" tabs={['Profile', 'Access', 'Extension'].map(id => ({ id, label: id }))} value={tab} onChange={setTab} />
+          <Tabs label="User sections" tabs={(leadOnly ? ['Profile'] : ['Profile', 'Access', 'Extension']).map(id => ({ id, label: id }))} value={tab} onChange={setTab} />
           <section hidden={tab !== 'Profile'} className="space-y-3 user-grid">
             <Field label="Name" error={errors.name?.message}>
               <input {...register('name')} required maxLength={100} />
@@ -450,9 +452,10 @@ function UserEditor({
 export function UsersPage() {
   const { session, notify } = useWorkspace(),
     cache = useQueryClient()
-  const canManage = !!session?.permissions.includes('identity.users.manage'),
-    canCreate = canManage || !!session?.permissions.includes('identity.users.create_custom'),
-    canRevoke = !!session?.permissions.includes('identity.sessions.revoke')
+  // A Team Lead manages the agents shown to them (the server checks each one); everyone else needs full user management.
+  const canManage = !!session?.permissions.includes('identity.users.manage') || !!session?.permissions.includes('identity.users.manage_team'),
+    canCreate = !!session?.permissions.includes('identity.users.manage') || !!session?.permissions.includes('identity.users.create_custom'),
+    canRevoke = !!session?.permissions.includes('identity.sessions.revoke') || !!session?.permissions.includes('identity.users.manage_team')
   const query = useRecords<PlatformUser>('users', '/api/v1/identity/users')
   const campaignAssignments = useCampaignAssignments()
   const exportUsers=useMutation({mutationFn:async()=>{
@@ -498,7 +501,7 @@ export function UsersPage() {
           metrics={[
             { label: 'Platform accounts', value: query.data.pages[0]?.meta.total ?? rows.length },
             { label: 'Active in loaded records', value: rows.filter((row) => row.active).length },
-            ...(canManage ? [{
+            ...(session?.permissions.includes('identity.users.manage') ? [{
               label: 'Super admins in loaded records',
               value: rows.filter((row) => row.role === 'super_admin' && row.active).length,
             }] : []),

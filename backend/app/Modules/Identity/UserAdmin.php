@@ -71,7 +71,8 @@ final class UserAdmin
             $users = User::query()->whereIn('id', [$actorId, $id])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $actor = $users->get($actorId);
             $permission = $ability === 'revokeSessions' ? 'identity.sessions.revoke' : 'identity.users.manage';
-            abort_unless($actor && $actor->hasPermission($permission), 403);
+            // A Team Lead may act on their own agents; the policy below checks which ones.
+            abort_unless($actor && ($actor->hasPermission($permission) || $actor->hasPermission('identity.users.manage_team')), 403);
             $user = $users->get($id);
             abort_unless($user, 404);
             Gate::forUser($actor)->authorize($ability, $user);
@@ -82,6 +83,7 @@ final class UserAdmin
                     $assignment = PlatformRole::assignment($changes['role']);
                     if ($assignment['platform_role'] !== $user->platform_role || $assignment['platform_role_id'] !== $user->platform_role_id) {
                         abort_if($actor->is($user), 403);
+                        abort_unless($actor->hasPermission('identity.users.manage'), 403, 'A Team Lead cannot change roles.');
                         $user->fill($assignment);
                         $invalidate = true;
                     }
