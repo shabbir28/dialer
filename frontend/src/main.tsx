@@ -3,6 +3,9 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import { MantineRoot } from "./MantineRoot";
 import { reloadForNewBuild } from "./ReloadOnStaleBuild";
+import { restoreAppMode } from "./app-mode";
+
+restoreAppMode();
 
 // Vite reports a missing hashed file (a deploy replaced it) before the router sees the error.
 window.addEventListener("vite:preloadError", (event) => { if (reloadForNewBuild()) event.preventDefault(); });

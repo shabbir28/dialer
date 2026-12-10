@@ -9,6 +9,7 @@ import {
   RouterProvider,
   Routes,
   useLocation,
+  useNavigate,
 } from 'react-router-dom'
 import { ReloadOnStaleBuild } from './ReloadOnStaleBuild'
 import {
@@ -54,6 +55,8 @@ import './command-center.css'
 import './workspace-design.css'
 import './reference-theme.css'
 import './topbar.css'
+import './mode-switch.css'
+import { setAppMode, useAppMode } from './app-mode'
 import './sidebar.css'
 import './ref-theme.css'
 import './sign-in.css'
@@ -472,6 +475,13 @@ function AdminLayout({
   const visibleGroups = session ? managementMenu.filter(group => group.links.some(([path]) => nav.some(p => p.path === path))).map(g => g.name)
     : Object.keys(sections).filter(group => nav.some(p => sections[group]?.includes(p.path)))
   const title = (session && page && menuLabels.get(page.path)) || page?.title || 'Page unavailable'
+  const mode = useAppMode()
+  const navigate = useNavigate()
+  const vicidialPage = session ? nav.find(p => p.path === '/vicidial') : undefined
+  useEffect(() => {
+    // Opening the app in VICIdial mode lands on the VICIdial frame instead of the dashboard.
+    if (mode === 'vicidial' && vicidialPage && (adminPath === '/' || adminPath === '/lab')) navigate(href(vicidialPage), { replace: true })
+  }, [mode, vicidialPage?.path, adminPath])
   const activeGroup = page ? sectionOf(page) : ''
   const isOpen = (group: string) => groupOverrides[group] ?? (!session || group === activeGroup)
   useEffect(() => {
@@ -631,6 +641,10 @@ function AdminLayout({
               <span>Search workspace</span>
               <kbd>Ctrl K</kbd>
             </button>
+            {vicidialPage && <div className="mode-switch" role="group" aria-label="Interface mode">
+              <button type="button" aria-pressed={mode === 'software'} onClick={() => { setAppMode('software'); if (page?.path === '/vicidial') navigate('/admin/dashboard') }}>Software mode</button>
+              <button type="button" aria-pressed={mode === 'vicidial'} onClick={() => { setAppMode('vicidial'); navigate(href(vicidialPage)) }}>VICIdial mode</button>
+            </div>}
             <ThemeButton />
             <div className="notif-wrap" ref={notifRef}>
               <IconButton label="Notifications" onClick={() => setOverlay(overlay === 'alerts' ? null : 'alerts')}>

@@ -159,7 +159,7 @@ function VicidialAdmin() {
       : <p className="vd-note" role="status">“{shown.label}” is not available in this workspace yet. The pages that are available are linked from the menu.</p>}
   </>
   else if (current.id === 'reports') body = <>
-    <h1 className="vd-head"><Icon size={34} aria-hidden="true" /><span>{current.title}<small> (System Summary)</small></span></h1>
+    <h1 className="vd-head"><Icon size={34} aria-hidden="true" /><span>{current.title}</span></h1>
     <div className="vd-cols">{reportColumns.map((column, index) => <div key={index}>
       {column.map(group => <section key={group.heading}>
         <h2>{group.heading}</h2>

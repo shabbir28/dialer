@@ -1,0 +1,10 @@
+/* Header switch between Software mode and VICIdial mode */
+.mode-switch { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--subtle); }
+.mode-switch button { border: 0; background: transparent; color: var(--quiet); font: 600 12.5px/1 inherit; padding: 7px 12px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
+.mode-switch button:hover { color: var(--ink); }
+.mode-switch button[aria-pressed='true'] { background: var(--accent); color: #fff; }
+@media (max-width: 760px) { .mode-switch button { padding: 6px 8px; font-size: 11.5px; } }
+
+/* VICIdial mode: the VICIdial rail is the navigation, so the app sidebar steps aside. */
+html[data-mode='vicidial'] .shell { grid-template-columns: minmax(0, 1fr); }
+html[data-mode='vicidial'] .shell > .sidebar, html[data-mode='vicidial'] .shell .desktop-toggle { display: none; }
