@@ -7,7 +7,7 @@ import {
   IconLogin, IconMicrophone, IconMusic, IconNetwork, IconPhone, IconPhoneCall, IconPhoneIncoming,
   IconPhoneOff, IconPhoneOutgoing, IconPlayerPause, IconPlugConnected, IconRoute, IconScript, IconSettings,
   IconShare, IconShieldCheck, IconSpeakerphone, IconStack2, IconUserCog, IconUserSearch, IconUsers,
-  IconUsersGroup, IconWaveform, IconLayoutDashboard, IconHistory, IconSparkles, IconDeviceDesktop,
+  IconUsersGroup, IconWaveform, IconHeadphones, IconActivity, IconClock, IconServer, IconHeadset, IconCalendarEvent, IconLayoutDashboard, IconHistory, IconSparkles, IconDeviceDesktop,
 } from '@tabler/icons-react'
 
 type TablerIcon = ComponentType<{ size?: number | string; stroke?: number; 'aria-hidden'?: boolean | 'true' }>
@@ -19,6 +19,17 @@ const destinations: Record<string, Entry> = {
   '/assistant': { icon: IconSparkles },
   '/reports': { icon: IconChartBar },
   '/call-history': { icon: IconHistory },
+  '/monitoring': { icon: IconAntenna },
+  '/report-system-summary': { icon: IconActivity },
+  '/report-user-stats': { icon: IconChartBar },
+  '/report-calls-by-day': { icon: IconCalendarTime },
+  '/report-calls-by-hour': { icon: IconClock },
+  '/report-dispositions': { icon: IconListCheck },
+  '/report-server-health': { icon: IconServer },
+  '/recordings': { icon: IconHeadphones },
+  '/callbacks': { icon: IconCalendarEvent },
+  '/servers': { icon: IconServer },
+  '/agents': { icon: IconHeadset },
   '/vicidial': { icon: IconDeviceDesktop },
   '/campaigns': { icon: IconSpeakerphone },
   '/search-lead': { icon: IconUserSearch },

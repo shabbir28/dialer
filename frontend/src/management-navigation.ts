@@ -6,11 +6,13 @@ export const managementMenu = [
     name: 'Reports',
     links: [
       ['/reports', 'Reports'],
+      ['/monitoring', 'Real-Time'],
       ['/report-system-summary', 'System Summary'],
       ['/report-user-stats', 'User Stats'],
       ['/report-calls-by-day', 'Calls by Day'],
       ['/report-calls-by-hour', 'Calls by Hour'],
       ['/report-dispositions', 'Dispositions'],
+      ['/recordings', 'Recordings'],
       ['/report-server-health', 'Server Health'],
     ],
   },
@@ -22,6 +24,7 @@ export const managementMenu = [
       ['/leads', 'Lead Lists'],
       ['/dnc', 'Do Not Call'],
       ['/blacklist', 'Blacklist'],
+      ['/callbacks', 'Callbacks'],
     ],
   },
   {
@@ -42,6 +45,7 @@ export const managementMenu = [
       ['/remote-agents', 'Remote Agents'],
       ['/carriers', 'SIP Trunks'],
       ['/phones', 'Extensions'],
+      ['/servers', 'Servers'],
     ],
   },
   {
@@ -58,6 +62,7 @@ export const managementMenu = [
     name: 'Access',
     links: [
       ['/identity/users', 'Users'],
+      ['/agents', 'Agents'],
       ['/roles', 'Roles'],
       ['/api-keys', 'API Keys'],
       ['/user-groups', 'User Groups'],
