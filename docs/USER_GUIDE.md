@@ -37,19 +37,26 @@ Header mein **Software mode** aur **VICIdial mode** ka switch hai (sirf unko dik
 - VICIdial Users list ka **level** (owner 9, manager 7, agent 1, baaki 4) sirf dikhane ke liye nikala jata hai, database mein stored nahi.
 - Organization scope hamesha verified membership se aata hai, user ke bheje hue value se nahi.
 
-## 4. Software mode sidebar (50 pages, sab browser mein khol kar check hue)
+## 4. Software mode sidebar (59 links, sab browser mein khol kar check hue)
+
+Groups `frontend/src/management-navigation.ts` se hain (asli naam):
 
 | Group | Pages |
 | --- | --- |
-| Overview | Dashboard, AI Assistant |
-| Reports | Reports, Real-Time, System Summary, User Stats, Calls by Day, Calls by Hour, Dispositions, Recordings and QA, Server Health, Call History |
-| Outbound / Campaigns | Campaigns, Lead Lists, Do Not Call, Blacklist, Callbacks, Bots, Bot Settings, VICIdial, Search Lead, Lead Vendors, Caller ID Sources, Transfer Destinations, Remote Agents, Servers |
-| Telephony | SIP Trunks, Extensions, Numbers, IVR, Queues, Conferences, Voicemail |
-| Access | Users, Agents, Roles, API Keys, User Groups, Security |
-| Configuration | Dial Patterns, Audio Library, Soundboards, Time Conditions, Scripts, Dispositions, Pause Codes, Custom Fields, Lead Filters, Softphone, Global Settings |
+| Dashboard, AI Assistant | Dashboard, AI Assistant |
+| Reports | Reports, Real-Time, System Summary, User Stats, Calls by Day, Calls by Hour, Dispositions, Recordings, Server Health |
+| Call History | Call History |
+| Campaigns | Campaigns, Dialing |
+| Lists & DNC | Lead Lists, Do Not Call, Blacklist, Callbacks, Compliance |
+| Bots | Bots, Bot Settings |
+| VICIdial, Search Lead, Lead Vendors | VICIdial, Search Lead, Lead Vendors |
+| Outbound | Caller ID Sources, Transfer Destinations, Remote Agents, SIP Trunks, Extensions, Servers, Provider |
+| Inbound | Numbers, IVR, Queues, Conferences, Voicemail, Routing |
+| Access | Users, Agents, Roles, API Keys, User Groups, Organizations, Org Structure, Security |
+| Settings | Dial Patterns, Audio Library, Soundboards, Time Conditions, Scripts, Dispositions, Pause Codes, Custom Fields, Lead Filters, Softphone, Global Settings |
+| Administration | Billing, Integrations, System |
 
-(Group ke naam `management-navigation.ts` mein hain; upar ki grouping uska ghoomta-phirta khulasa hai.)
-Pages jo maujood hain lekin sidebar mein nahi: Compliance, Routing, Dialing, Billing, Integrations, System, Provider, Organizations. Inhe kis group mein rakhna hai, yeh faisla baqi hai.
+Dialing, Compliance, Provider, Routing, Organizations, Org Structure, Billing, Integrations aur System pehle maujood the lekin sidebar mein nahi the; ab hain. Gap audit: [SOFTWARE_MODE_AUDIT.md](SOFTWARE_MODE_AUDIT.md).
 
 ## 5. VICIdial mode ke sections
 
@@ -129,7 +136,7 @@ QA scoring:
 | Frontend types | `npx tsc --noEmit -p .` | OK |
 | Frontend tests | `npm run test` | 43 pass |
 | Build | `npx vite build` | OK |
-| Browser smoke (Playwright, Chrome) | login + sab sidebar links + har VICIdial rail item | Software 50/50, VICIdial 70/70 (23 notices), koi console error / 5xx nahi |
+| Browser smoke (Playwright, Chrome) | login + sab sidebar links + har VICIdial rail item | Software 59/59 (latest run), VICIdial 70/70 (23 notices), koi console error / 5xx nahi |
 
 Na-chalaye gaye checks: live server par migration, asli telephony data par koi report, mobile layout, populated rows (lab mein data kam), Redis, hosted CI.
 

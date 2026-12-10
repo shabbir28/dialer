@@ -8,6 +8,7 @@ import {
   IconPhoneOff, IconPhoneOutgoing, IconPlayerPause, IconPlugConnected, IconRoute, IconScript, IconSettings,
   IconShare, IconShieldCheck, IconSpeakerphone, IconStack2, IconUserCog, IconUserSearch, IconUsers,
   IconUsersGroup, IconWaveform, IconHeadphones, IconActivity, IconClock, IconServer, IconHeadset, IconCalendarEvent, IconLayoutDashboard, IconHistory, IconSparkles, IconDeviceDesktop,
+  IconBuildingSkyscraper, IconSitemap, IconCurrencyDollar, IconBroadcast, IconSettingsCog,
 } from '@tabler/icons-react'
 
 type TablerIcon = ComponentType<{ size?: number | string; stroke?: number; 'aria-hidden'?: boolean | 'true' }>
@@ -30,6 +31,15 @@ const destinations: Record<string, Entry> = {
   '/callbacks': { icon: IconCalendarEvent },
   '/servers': { icon: IconServer },
   '/agents': { icon: IconHeadset },
+  '/compliance': { icon: IconShieldCheck },
+  '/routing': { icon: IconRoute },
+  '/dialing': { icon: IconPhoneCall },
+  '/billing': { icon: IconCurrencyDollar },
+  '/integrations': { icon: IconPlugConnected },
+  '/system': { icon: IconSettingsCog },
+  '/provider': { icon: IconBroadcast },
+  '/organizations': { icon: IconBuildingSkyscraper },
+  '/organization-structure': { icon: IconSitemap },
   '/vicidial': { icon: IconDeviceDesktop },
   '/campaigns': { icon: IconSpeakerphone },
   '/search-lead': { icon: IconUserSearch },

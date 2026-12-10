@@ -17,7 +17,13 @@ export const managementMenu = [
     ],
   },
   { name: 'Call History', links: [['/call-history', 'Call History']] },
-  { name: 'Campaigns', links: [['/campaigns', 'Campaigns']] },
+  {
+    name: 'Campaigns',
+    links: [
+      ['/campaigns', 'Campaigns'],
+      ['/dialing', 'Dialing'],
+    ],
+  },
   {
     name: 'Lists & DNC',
     links: [
@@ -25,6 +31,7 @@ export const managementMenu = [
       ['/dnc', 'Do Not Call'],
       ['/blacklist', 'Blacklist'],
       ['/callbacks', 'Callbacks'],
+      ['/compliance', 'Compliance'],
     ],
   },
   {
@@ -46,6 +53,7 @@ export const managementMenu = [
       ['/carriers', 'SIP Trunks'],
       ['/phones', 'Extensions'],
       ['/servers', 'Servers'],
+      ['/provider', 'Provider'],
     ],
   },
   {
@@ -56,6 +64,7 @@ export const managementMenu = [
       ['/queues', 'Queues'],
       ['/conferences', 'Conferences'],
       ['/voicemail', 'Voicemail'],
+      ['/routing', 'Routing'],
     ],
   },
   {
@@ -66,6 +75,8 @@ export const managementMenu = [
       ['/roles', 'Roles'],
       ['/api-keys', 'API Keys'],
       ['/user-groups', 'User Groups'],
+      ['/organizations', 'Organizations'],
+      ['/organization-structure', 'Org Structure'],
       ['/security', 'Security'],
     ],
   },
@@ -83,6 +94,14 @@ export const managementMenu = [
       ['/lead-filters', 'Lead Filters'],
       ['/softphone', 'Softphone'],
       ['/global-settings', 'Global Settings'],
+    ],
+  },
+  {
+    name: 'Administration',
+    links: [
+      ['/billing', 'Billing'],
+      ['/integrations', 'Integrations'],
+      ['/system', 'System'],
     ],
   },
 ] satisfies { name: string; links: [string, string][] }[]
