@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { AlertCircle, ChevronDown, Inbox, Moon, Sun, X } from 'lucide-react'
 import { setAppScheme, useAppScheme } from './theme'
 import { Link, useBlocker } from 'react-router-dom'
@@ -121,9 +121,15 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
 type SkeletonVariant = 'table' | 'cards' | 'lines' | 'page' | 'dashboard'
 /** Shimmering placeholder shaped like the content it stands in for. */
 export function Skeleton({ label = 'Loading', variant = 'table' }: { label?: string; variant?: SkeletonVariant }) {
+  // Quick loads finish before the placeholder is worth showing, so it stays invisible (but keeps its space) for 180 ms and then fades in.
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setVisible(true), 180)
+    return () => window.clearTimeout(timer)
+  }, [])
   const bars = (count: number) => Array.from({ length: count }, (_, index) => <i key={index} className="sk-bar" />)
   return (
-    <div className={'skeleton sk-' + variant} role="status" aria-busy="true" aria-live="polite">
+    <div className={'skeleton sk-' + variant + (visible ? ' sk-show' : '')} role="status" aria-busy="true" aria-live="polite">
       <span className="sr-only">{label}</span>
       {variant === 'lines' && bars(3)}
       {(variant === 'page') && <div className="sk-title"><i className="sk-bar" /><i className="sk-bar" /></div>}

@@ -422,3 +422,8 @@
 :root .sk-panels .sk-table { padding: 14px; gap: 12px; min-height: 140px; }
 @media (max-width: 1280px) { :root .sk-six { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 900px) { :root .sk-six { grid-template-columns: repeat(2, minmax(0, 1fr)); } :root .sk-panels { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---- Skeleton: no flash on quick loads ---- */
+:root .skeleton { opacity: 0; transition: opacity .25s ease; }
+:root .skeleton.sk-show { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { :root .skeleton { transition: none; } }
