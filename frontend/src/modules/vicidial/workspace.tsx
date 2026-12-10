@@ -1,15 +1,17 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState, type ComponentType } from 'react'
+import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ExternalLink, Monitor } from 'lucide-react'
 import { Button, ErrorState, Field, PageHeader, Skeleton } from '../../ui'
 import { apiRequest, ApiError } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 import type { WorkspacePage } from '../../workspace-types'
+import { vicidialMenu, type MenuLink } from './menu'
 import './vicidial.css'
 
 const ADDRESS = /^https?:\/\/[^@/\s]+(\/[^\s]*)?$/i
 
-function VicidialPage() {
+function ServerLink() {
   const { orgId, session, notify } = useWorkspace()
   const cache = useQueryClient()
   const path = '/api/v1/organizations/' + orgId + '/vicidial-link'
@@ -67,6 +69,68 @@ function VicidialPage() {
   </div>
 }
 
+type Registry = Record<string, { Component: ComponentType; permission?: string }>
+
+/** Shows the page behind a menu link inside the VICIdial frame; pages that live outside the module list open in the main app. */
+function Body({ link, registry }: { link: MenuLink; registry: Registry | null }) {
+  const { session } = useWorkspace()
+  if (link.path === '/vicidial-link') return <ServerLink />
+  if (!registry) return <Skeleton variant="table" />
+  const page = registry[link.path]
+  if (!page) return <p className="vd-open">This page is part of the main app. <Link to={'/admin' + link.path}>Open {link.label}</Link></p>
+  if (page.permission && !session?.permissions.includes(page.permission)) return <ErrorState message="You do not have access to this page." />
+  return <Suspense fallback={<Skeleton variant="table" />}><page.Component /></Suspense>
+}
+
+function VicidialAdmin() {
+  const [section, setSection] = useState('home')
+  const [active, setActive] = useState<MenuLink | null>(null)
+  const [registry, setRegistry] = useState<Registry | null>(null)
+  useEffect(() => {
+    let live = true
+    void import('../../workspace-pages').then(({ modulePages }) => {
+      if (live) setRegistry(Object.fromEntries(modulePages.filter(page => page.path !== '/vicidial').map(page => [page.path, { Component: page.Component, permission: page.permission }])))
+    })
+    return () => { live = false }
+  }, [])
+  const current = vicidialMenu.find(item => item.id === section)
+  const pick = (id: string) => { setSection(id); setActive(null) }
+  return <div className="vd">
+    <header className="vd-bar">
+      <button type="button" className="vd-brand" onClick={() => pick('home')}>VICIdial <small>Administration</small></button>
+      <nav className="vd-menu" aria-label="VICIdial sections">
+        <button type="button" aria-current={section === 'home' ? 'page' : undefined} onClick={() => pick('home')}>Home</button>
+        {vicidialMenu.map(item => <button key={item.id} type="button" aria-current={section === item.id ? 'page' : undefined} onClick={() => pick(item.id)}>{item.label}</button>)}
+      </nav>
+    </header>
+    <div className="vd-body">
+      <aside className="vd-side" aria-label={current ? current.label + ' links' : 'Sections'}>
+        <h2>{current?.label ?? 'Home'}</h2>
+        <ul>
+          {(current?.links ?? vicidialMenu.map(item => ({ label: item.label, path: item.id }))).map((link, index) => <li key={link.label + index}>
+            <button type="button" aria-current={active?.label === link.label ? 'page' : undefined}
+              onClick={() => current ? setActive(link) : pick(link.path)}>{link.label}</button>
+          </li>)}
+        </ul>
+      </aside>
+      <main className="vd-main">
+        {active ? <>
+          <h1 className="vd-title">{active.label}</h1>
+          <div className="vd-content"><Body key={active.label} link={active} registry={registry} /></div>
+        </> : <>
+          <h1 className="vd-title">{current ? current.label : 'Administration'}</h1>
+          <div className="vd-grid">
+            {(current ? [current] : vicidialMenu).map(item => <section key={item.id} className="vd-card">
+              <h2><button type="button" onClick={() => pick(item.id)}>{item.label}</button></h2>
+              <ul>{item.links.map((link, index) => <li key={link.label + index}><button type="button" onClick={() => { setSection(item.id); setActive(link) }}>{link.label}</button></li>)}</ul>
+            </section>)}
+          </div>
+        </>}
+      </main>
+    </div>
+  </div>
+}
+
 export default [
-  { path: '/vicidial', title: 'VICIdial', group: 'VICIdial', icon: Monitor, authenticated: true, permission: 'leads.read', requiresOrg: true, Component: VicidialPage },
+  { path: '/vicidial', title: 'VICIdial', group: 'VICIdial', icon: Monitor, authenticated: true, permission: 'leads.read', requiresOrg: true, Component: VicidialAdmin },
 ] satisfies WorkspacePage[]
