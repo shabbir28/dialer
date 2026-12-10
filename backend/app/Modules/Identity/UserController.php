@@ -63,6 +63,13 @@ final class UserController
         return ApiResponse::success($request, $this->admin->change($request, $user, 'deactivate')->summary());
     }
 
+    public function destroy(Request $request, int $user): JsonResponse
+    {
+        IdentityInput::read($request, []);
+
+        return ApiResponse::success($request, ['id' => $this->admin->change($request, $user, 'delete')->id, 'deleted' => true]);
+    }
+
     public function revoke(Request $request, int $user): JsonResponse
     {
         IdentityInput::read($request, []);

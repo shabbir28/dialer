@@ -59,6 +59,12 @@ final class UserPolicy
         return $this->update($actor, $target) && ! $actor->is($target) && ! $target->isSuperAdmin();
     }
 
+    /** Deleting follows the same rules as deactivating: never yourself and never a Super Admin. */
+    public function delete(User $actor, User $target): bool
+    {
+        return $this->update($actor, $target) && ! $actor->is($target) && ! $target->isSuperAdmin() && $target->deleted_at === null;
+    }
+
     public function revokeSessions(User $actor, User $target): bool
     {
         return $actor->hasPermission('identity.sessions.revoke') && $target->active;

@@ -89,6 +89,15 @@ final class UserAdmin
                 $user->name = $changes['name'] ?? $user->name;
             } elseif ($ability === 'deactivate') {
                 $user->active = false;
+            } elseif ($ability === 'delete') {
+                // The row stays for history; access, workspaces, campaigns and the address are released.
+                $user->active = false;
+                $user->deleted_at = now();
+                $user->email = 'deleted-'.$user->id.'-'.now()->format('YmdHis').'@deleted.invalid';
+                DB::table('campaign_assignments')->where('user_id', $id)->delete();
+                DB::table('organization_memberships')->where('user_id', $id)->delete();
+                DB::table('chat_conversations')->where('user_id', $id)->delete();
+                DB::table('personal_access_tokens')->where('tokenable_type', User::class)->where('tokenable_id', $id)->delete();
             }
             if ($invalidate) {
                 $user->session_version++;
@@ -97,6 +106,7 @@ final class UserAdmin
             $user->save();
             $action = match ($ability) {
                 'deactivate' => 'identity.user.deactivated',
+                'delete' => 'identity.user.deleted',
                 'revokeSessions' => 'identity.sessions.revoked',
                 default => 'identity.user.updated',
             };

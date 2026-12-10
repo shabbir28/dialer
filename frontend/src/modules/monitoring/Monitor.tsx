@@ -36,7 +36,8 @@ export default function Monitor() {
   const { orgId, session } = useWorkspace()
   const cache = useQueryClient()
   const [params, setParams] = useSearchParams()
-  const campaign = params.get('campaign') ?? ''
+  const chosenCampaign = params.get('campaign') ?? ''
+  const chosenGroup = params.get('group') ?? ''
   const team = params.get('team') ?? ''
   const hidePaused = params.get('hide_paused') === '1'
   const hideWaiting = params.get('hide_waiting') === '1'
@@ -51,6 +52,13 @@ export default function Monitor() {
     setParams(next, { replace: true })
   }
 
+  // The Campaign picker lists top-level campaigns; the Group picker narrows to one of that campaign's groups.
+  // An old link that names a group as the campaign still works: the group's parent becomes the campaign.
+  const [campaignList, setCampaignList] = useState<{ id: number; name: string; parent_id?: number | null }[]>([])
+  const named = campaignList.find((c) => String(c.id) === chosenCampaign)
+  const parentCampaign = named?.parent_id ? String(named.parent_id) : chosenCampaign
+  const group = named?.parent_id ? chosenCampaign : chosenGroup
+  const campaign = group || parentCampaign
   const base = '/api/v1/organizations/' + orgId
   const key = ['monitoring-main', session?.id, orgId, campaign, team, hidePaused] as const
   const query = useQuery<MainReport>({
@@ -74,6 +82,7 @@ export default function Monitor() {
     return () => window.clearInterval(timer)
   }, [])
   const report = query.data
+  useEffect(() => { if (report?.campaigns) setCampaignList(report.campaigns) }, [report?.campaigns])
   const elapsed = Math.max(0, Math.floor((now - query.dataUpdatedAt) / 1000))
 
   const canTune = !!session?.permissions.includes('campaigns.manage')
@@ -113,6 +122,7 @@ export default function Monitor() {
   if (!report) return null
 
   const live = report.live
+  const groups = report.campaigns.filter((c) => parentCampaign !== '' && String(c.parent_id ?? '') === parentCampaign)
   const agentsLabel = report.scope.team ? report.scope.team : 'All teams'
   const socketLive = stream === 'live'
   const metric = (value: number, label: string) => (
@@ -125,9 +135,15 @@ export default function Monitor() {
         <Link className="rt-back" to="/dashboard">← Call Monitoring</Link>
         <h1 className="rt-title">Real-Time Main Report: <span>{report.scope.label}</span></h1>
         <label className="rt-inline">Campaign
-          <select aria-label="Campaign" className="rt-campaign" value={campaign} onChange={(e) => set({ campaign: e.target.value })}>
+          <select aria-label="Campaign" className="rt-campaign" value={parentCampaign} onChange={(e) => set({ campaign: e.target.value, group: null })}>
             <option value="">All campaigns</option>
-            {report.campaigns.map((c) => <option key={c.id} value={c.id}>{c.parent_id ? '↳ ' : ''}{c.name}</option>)}
+            {report.campaigns.filter((c) => !c.parent_id).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </label>
+        <label className="rt-inline">Group
+          <select aria-label="Group" value={group} onChange={(e) => set({ campaign: parentCampaign, group: e.target.value })} disabled={!parentCampaign || !groups.length}>
+            <option value="">All groups</option>
+            {groups.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </label>
         <label className="rt-inline">Dial Level:
@@ -153,12 +169,6 @@ export default function Monitor() {
 
       <section className="rt-options">
         <div className="rt-scope"><b>Report options</b> · {report.scope.campaign_id ? report.scope.label : 'all campaigns'} · {report.scope.team ?? 'all user groups'} · all in-groups</div>
-        <label className="rt-inline">User group
-          <select aria-label="User group" value={team} onChange={(e) => set({ team: e.target.value })}>
-            <option value="">All user groups</option>
-            {report.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </select>
-        </label>
         <nav className="rt-quick" aria-label="Quick filters">
           <button type="button" className={!team ? 'is-on' : ''} onClick={() => set({ team: null })}>ALL AGENTS</button>
           {report.teams.map((t) => (

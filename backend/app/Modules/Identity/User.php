@@ -28,7 +28,7 @@ final class User extends Authenticatable
 
     protected function casts(): array
     {
-        return ['password' => 'hashed', 'active' => 'boolean', 'session_version' => 'integer', 'platform_role_id' => 'integer'];
+        return ['password' => 'hashed', 'active' => 'boolean', 'session_version' => 'integer', 'platform_role_id' => 'integer', 'deleted_at' => 'datetime'];
     }
 
     public function customPlatformRole(): BelongsTo
@@ -53,6 +53,7 @@ final class User extends Authenticatable
 
     public function scopeVisibleInIdentityDirectory(Builder $query, User $actor): Builder
     {
+        $query->whereNull('users.deleted_at');
         if ($actor->isSuperAdmin()) {
             return $query;
         }
