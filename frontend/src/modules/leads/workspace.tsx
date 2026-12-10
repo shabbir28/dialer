@@ -83,7 +83,11 @@ function Leads() {
   const [assigning,setAssigning]=useState<number|null>(null)
   const canPickCampaign=!!canManage&&session?.permissions.includes('campaigns.read')===true
   const campaigns=useQuery({queryKey:['register','/api/v1/organizations/'+orgId+'/campaigns','lead-list-picker'],enabled:canPickCampaign,
-    queryFn:({signal})=>readDirectory<{id:number;name:string}>('/api/v1/organizations/'+orgId+'/campaigns',signal)})
+    queryFn:({signal})=>readDirectory<{id:number;name:string;parent_id?:number|null;archived_at?:string|null}>('/api/v1/organizations/'+orgId+'/campaigns',signal)})
+  const liveCampaigns=(campaigns.data??[]).filter(item=>!item.archived_at)
+  const byName=(a:{name:string},b:{name:string})=>a.name.localeCompare(b.name)
+  const campaignParents=liveCampaigns.filter(item=>!item.parent_id).sort(byName)
+  const campaignGroups=liveCampaigns.filter(item=>item.parent_id).sort(byName)
   async function setCampaign(row:List,value:string) {
     setAssigning(row.id)
     try {
@@ -170,7 +174,10 @@ function Leads() {
             <select aria-label={'Campaign for '+row.name} value={row.summary?.campaign_id??''} disabled={assigning===row.id||campaigns.isPending}
               onChange={event=>void setCampaign(row,event.target.value)}>
               <option value="">Not on a campaign</option>
-              {(campaigns.data??[]).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
+              {campaignParents.map(parent=><optgroup key={parent.id} label={parent.name}>
+                <option value={parent.id}>{parent.name} (whole campaign)</option>
+                {campaignGroups.filter(group=>group.parent_id===parent.id).map(group=><option key={group.id} value={group.id}>{parent.name} › {group.name}</option>)}
+              </optgroup>)}
             </select>:(row.summary?.campaign??'Not on a campaign')},
           {id:'leads',label:'Leads',value:row=>row.summary?.leads??0},
           {id:'sales',label:'Sales',value:()=> '—'},
