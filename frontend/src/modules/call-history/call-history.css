@@ -1,0 +1,4 @@
+.phone-row { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.phone-row svg { flex: none; width: 16px; height: 16px; }
+.phone-row[data-dir='inbound'] svg { color: #2fb67c; }
+.phone-row[data-dir='outbound'] svg { color: #349daf; }

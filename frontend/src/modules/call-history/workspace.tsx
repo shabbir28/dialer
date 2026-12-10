@@ -7,6 +7,7 @@ import { todayChoice, windowUrl, type DateChoice } from '../../date-range'
 import { useWorkspace } from '../../workspace-context'
 import { readDirectory } from '../organizations/directory'
 import type { WorkspacePage } from '../../workspace-types'
+import './call-history.css'
 
 interface Entry {
   id: number; direction: 'inbound' | 'outbound'; number: string; extension: string | null; outcome: string; duration_seconds: number
@@ -42,7 +43,7 @@ export function CallHistory() {
         actionLabel={row => row.number}
         columns={[
           { id: 'agent', label: 'Agent', value: row => row.agent, render: row => <>{row.agent}{row.extension && <small className="text-muted"> · ext {row.extension}</small>}</> },
-          { id: 'number', label: 'Number', value: row => row.number, render: row => <span className="phone-row">{row.direction === 'inbound' ? <PhoneIncoming size={15} /> : <PhoneOutgoing size={15} />} {row.number}</span> },
+          { id: 'number', label: 'Number', value: row => row.number, render: row => <span className="phone-row" data-dir={row.direction}>{row.direction === 'inbound' ? <PhoneIncoming size={15} /> : <PhoneOutgoing size={15} />} {row.number}</span> },
           { id: 'outcome', label: 'Outcome', value: row => outcomes[row.outcome] ?? row.outcome },
           { id: 'duration', label: 'Duration', value: row => row.duration_seconds, render: row => clock(row.duration_seconds) },
           { id: 'transfer', label: 'Transfer', value: transferText, render: row => row.relation === 'transferred_in' || row.transferred_to
