@@ -52,4 +52,25 @@ final class LeadBulkController
 
         return ApiResponse::success($request, $data);
     }
+
+    /** Puts a list on a campaign, or takes it off one when campaign_id is null. */
+    public function campaign(LeadsRequest $request, int $organization, int $list): JsonResponse
+    {
+        $data = $this->access->change($request, $organization, 'manage', 'leads.list.campaign', function () use ($request, $organization, $list): array {
+            LeadList::where('organization_id', $organization)->findOrFail($list);
+            $current = $this->preferences->read($organization, 'list', $list);
+            $settings = (array) $current['settings'];
+            $campaign = $request->validated('campaign_id');
+            if ($campaign === null) {
+                unset($settings['campaign_id']);
+            } else {
+                $settings['campaign_id'] = $campaign;
+            }
+            $saved = $this->preferences->save($request->user(), $organization, 'list', $list, (int) $current['version'], $settings);
+
+            return ['id' => $list, 'campaign_id' => ((array) $saved['settings'])['campaign_id'] ?? null];
+        });
+
+        return ApiResponse::success($request, $data);
+    }
 }

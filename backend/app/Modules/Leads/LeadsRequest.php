@@ -67,6 +67,7 @@ final class LeadsRequest extends ApiRequest
                 'rows.*.phone_number' => ['required', 'string', 'max:40'],
                 'rows.*.*' => ['nullable', 'string', 'max:120'],
             ],
+            'campaign' => ['campaign_id' => ['present', 'nullable', 'integer:strict', 'min:1']],
             'activate' => ['active' => ['required', 'boolean:strict']],
             default => [],
         };

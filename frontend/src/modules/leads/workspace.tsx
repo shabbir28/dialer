@@ -16,7 +16,7 @@ import '../list-register.css'
 import type { WorkspacePage } from '../../workspace-types'
 
 interface List {
-  summary?:{leads:number;active:boolean|null;timezone:string|null;campaign:string|null;archived:boolean;description:string|null;timezone_from:string|null}
+  summary?:{campaign_id?:number|null;leads:number;active:boolean|null;timezone:string|null;campaign:string|null;archived:boolean;description:string|null;timezone_from:string|null}
   id: number
   name: string
   fields: string[]
@@ -79,6 +79,18 @@ function Leads() {
       downloadInventory('lead-list-'+row.id+'.csv', [['subject_ref',...row.fields],...records.map(lead=>[lead.subject_ref,...row.fields.map(key=>lead.attributes[key]??'')])])
     } catch (cause) { notify(cause instanceof Error ? cause.message : 'Could not export leads') }
     finally {setExporting(false)}
+  }
+  const [assigning,setAssigning]=useState<number|null>(null)
+  const canPickCampaign=!!canManage&&session?.permissions.includes('campaigns.read')===true
+  const campaigns=useQuery({queryKey:['register','/api/v1/organizations/'+orgId+'/campaigns','lead-list-picker'],enabled:canPickCampaign,
+    queryFn:({signal})=>readDirectory<{id:number;name:string}>('/api/v1/organizations/'+orgId+'/campaigns',signal)})
+  async function setCampaign(row:List,value:string) {
+    setAssigning(row.id)
+    try {
+      await apiRequest(base+'/'+row.id+'/campaign',{method:'PUT',body:JSON.stringify({campaign_id:value===''?null:Number(value)})})
+      await changed(value===''?row.name+' removed from its campaign':row.name+' assigned to a campaign')
+    } catch (cause) { notify(cause instanceof Error ? cause.message : 'Could not change the campaign') }
+    finally { setAssigning(null) }
   }
   async function setDialing(row:List,active:boolean) {
     setToggling(row.id)
@@ -154,7 +166,12 @@ function Leads() {
           {id:'name',label:'List',value:row=>row.name,render:row=><div className="list-row-name">
             <Button className="text-link" variant="quiet" onClick={()=>setList(row)}>{row.name}</Button>
             {row.summary?.description&&<small>{row.summary.description}</small>}</div>},
-          {id:'campaign',label:'Campaign',value:row=>row.summary?.campaign??'Not on a campaign'},
+          {id:'campaign',label:'Campaign',value:row=>row.summary?.campaign??'Not on a campaign',render:row=>canPickCampaign&&listStatus(row)!=='Archived'?
+            <select aria-label={'Campaign for '+row.name} value={row.summary?.campaign_id??''} disabled={assigning===row.id||campaigns.isPending}
+              onChange={event=>void setCampaign(row,event.target.value)}>
+              <option value="">Not on a campaign</option>
+              {(campaigns.data??[]).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>:(row.summary?.campaign??'Not on a campaign')},
           {id:'leads',label:'Leads',value:row=>row.summary?.leads??0},
           {id:'sales',label:'Sales',value:()=> '—'},
           {id:'loadable',label:'Loadable',value:()=> '—'},

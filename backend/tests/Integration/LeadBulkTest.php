@@ -60,6 +60,20 @@ final class LeadBulkTest extends WorkspaceTestCase
         $this->getJson($base)->assertJsonPath('data.0.summary.active', false);
     }
 
+    public function test_a_list_is_put_on_a_campaign_of_its_own_workspace_only(): void
+    {
+        [$actor, $org] = $this->member();
+        $this->asMember($actor);
+        $base = "/api/v1/organizations/{$org->id}/lead-lists";
+        $list = $this->postJson($base, ['name' => 'Camp', 'fields' => []])->json('data.id');
+        $campaign = DB::table('campaigns')->insertGetId(['organization_id' => $org->id, 'code' => 'spring', 'name' => 'Spring', 'kind' => 'outreach', 'provider_key' => 'spring', 'created_at' => now(), 'updated_at' => now()]);
+        $this->putJson($base.'/'.$list.'/campaign', ['campaign_id' => $campaign])->assertOk()->assertJsonPath('data.campaign_id', $campaign);
+        $this->getJson($base)->assertJsonPath('data.0.summary.campaign', 'Spring');
+        $this->putJson($base.'/'.$list.'/campaign', ['campaign_id' => 99999999])->assertUnprocessable();
+        $this->putJson($base.'/'.$list.'/campaign', ['campaign_id' => null])->assertOk()->assertJsonPath('data.campaign_id', null);
+        $this->getJson($base)->assertJsonPath('data.0.summary.campaign', null);
+    }
+
     public function test_another_workspace_cannot_load_these_leads(): void
     {
         [$actor, $org] = $this->member();
