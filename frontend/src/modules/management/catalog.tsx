@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { FilterLeads } from './FilterLeads'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   BookOpen,
@@ -666,6 +667,9 @@ function DispositionsPage() {
   }
   return <Catalog kind="disposition-codes" definition={definitions['disposition-codes']} />
 }
+function LeadFiltersPage() {
+  return <><Catalog kind="lead-filters" definition={definitions['lead-filters']} /><FilterLeads /></>
+}
 export const catalogPages: WorkspacePage[] = Object.entries(definitions)
   .filter(([kind]) => kind !== 'global-defaults' && kind !== 'blacklist')
   .map(([kind, definition]) => ({
@@ -676,5 +680,5 @@ export const catalogPages: WorkspacePage[] = Object.entries(definitions)
     authenticated: true,
     requiresOrg: true,
     permission: definition.domain + '.read',
-    Component: kind === 'disposition-codes' ? DispositionsPage : () => <Catalog kind={kind} definition={definition} />,
+    Component: kind === 'disposition-codes' ? DispositionsPage : kind === 'lead-filters' ? LeadFiltersPage : () => <Catalog kind={kind} definition={definition} />,
   }))
