@@ -11,6 +11,13 @@ export const managementMenu = [
       ['/blacklist', 'Blacklist'],
     ],
   },
+  {
+    name: 'Bots',
+    links: [
+      ['/bots', 'Bots'],
+      ['/bot-settings', 'Bot Settings'],
+    ],
+  },
   { name: 'Search Lead', links: [['/search-lead', 'Search Lead']] },
   { name: 'Lead Vendors', links: [['/lead-vendors', 'Lead Vendors']] },
   {

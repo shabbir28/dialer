@@ -80,6 +80,20 @@ function Leads() {
     } catch (cause) { notify(cause instanceof Error ? cause.message : 'Could not export leads') }
     finally {setExporting(false)}
   }
+  type Source='bots'|'lead_files'|'both'
+  const sourceUrl='/api/v1/organizations/'+orgId+'/lead-source'
+  const source=useQuery({queryKey:['lead-source',orgId],queryFn:({signal})=>apiRequest<{source:Source}>(sourceUrl,{signal}).then(r=>r.data.source)})
+  const [savingSource,setSavingSource]=useState(false)
+  async function chooseSource(value:Source) {
+    if(savingSource||value===source.data)return
+    setSavingSource(true)
+    try {
+      await apiRequest(sourceUrl,{method:'PUT',body:JSON.stringify({source:value})})
+      await source.refetch()
+      notify(value==='bots'?'Dialer set to bot calls':value==='both'?'Dialer set to bot calls and lead files':'Dialer set to lead files')
+    } catch (cause) { notify(cause instanceof Error ? cause.message : 'Could not change the setting') }
+    finally { setSavingSource(false) }
+  }
   const [assigning,setAssigning]=useState<number|null>(null)
   const canPickCampaign=!!canManage&&session?.permissions.includes('campaigns.read')===true
   const campaigns=useQuery({queryKey:['register','/api/v1/organizations/'+orgId+'/campaigns','lead-list-picker'],enabled:canPickCampaign,
@@ -160,6 +174,17 @@ function Leads() {
       {!list&&canManage&&<Button variant="primary" onClick={()=>setForm('list')}>New list</Button>}
     </PageHeader>
     {!list ? <>
+      <section className="panel list-source" aria-label="Dialer source">
+        <div><strong>Agents are working on</strong>
+          <p className="list-note">{source.data==='bots'?'Bot calls only: agents take the calls the bots transfer to them. Lead files are not dialed.'
+            :source.data==='both'?'Bot calls and lead files: bots call, connected people go to agents, and lead lists switched on are dialed as well.'
+            :'Lead files only: agents dial the lists that are switched on. Bots are not connected yet, so bot calls start only when they are.'}</p></div>
+        <div className="list-source-options" role="group" aria-label="Dialer source">
+          {([['bots','Bot calls'],['lead_files','Lead files'],['both','Both']] as const).map(([value,label])=>
+            <Button key={value} aria-pressed={source.data===value} variant={source.data===value?'primary':'secondary'}
+              disabled={!canManage||savingSource||source.isPending} onClick={()=>void chooseSource(value)}>{label}</Button>)}
+        </div>
+      </section>
       <RegisterSummary metrics={[{label:'Lists',value:activeRows.length},{label:'Enabled',value:activeRows.filter(row=>listStatus(row)==='Enabled').length},
         {label:'Leads',value:activeTotal},{label:'Lists dialing',value:activeRows.filter(row=>row.summary?.active!==false).length}]}/>
       <DataTable title="Lists" rows={rows} rowId={row=>row.id} pageSize={25} empty="No lead lists"

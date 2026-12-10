@@ -6,6 +6,8 @@ use App\Modules\Leads\LeadController;
 use App\Modules\Workspace\ResourcePreferenceController;
 use Illuminate\Support\Facades\Route;
 
+Route::get('organizations/{organization}/lead-source', [\App\Modules\Leads\LeadBulkController::class, 'source'])->whereNumber('organization');
+Route::put('organizations/{organization}/lead-source', [\App\Modules\Leads\LeadBulkController::class, 'setSource'])->whereNumber('organization');
 Route::get('organizations/{organization}/lead-search', [LeadController::class, 'search'])->whereNumber('organization');
 Route::get('organizations/{organization}/lead-search/hopper', \App\Modules\Leads\LeadHopperController::class)->whereNumber('organization');
 Route::prefix('organizations/{organization}/lead-lists/{record}/settings')->whereNumber(['organization','record'])->group(function (): void {

@@ -74,6 +74,23 @@ final class LeadBulkTest extends WorkspaceTestCase
         $this->getJson($base)->assertJsonPath('data.0.summary.campaign', null);
     }
 
+    public function test_the_dialing_source_defaults_to_lead_files_and_is_kept_per_workspace(): void
+    {
+        [$actor, $org] = $this->member();
+        [$outsider, $other] = $this->member();
+        $this->asMember($actor);
+        $url = "/api/v1/organizations/{$org->id}/lead-source";
+        $this->getJson($url)->assertOk()->assertJsonPath('data.source', 'lead_files');
+        $this->putJson($url, ['source' => 'robots'])->assertUnprocessable();
+        $this->putJson($url, ['source' => 'both'])->assertOk()->assertJsonPath('data.source', 'both');
+        $this->putJson($url, ['source' => 'bots'])->assertOk();
+        $this->getJson($url)->assertJsonPath('data.source', 'bots');
+        $this->asMember($outsider);
+        $this->getJson("/api/v1/organizations/{$other->id}/lead-source")->assertJsonPath('data.source', 'lead_files');
+        $this->getJson($url)->assertNotFound();
+        $this->putJson($url, ['source' => 'lead_files'])->assertNotFound();
+    }
+
     public function test_another_workspace_cannot_load_these_leads(): void
     {
         [$actor, $org] = $this->member();

@@ -6,6 +6,7 @@ namespace App\Modules\Leads;
 
 use App\Modules\Foundation\Http\ApiResponse;
 use App\Modules\Organizations\DirectoryAccess;
+use App\Modules\Workspace\ConfigurationRecord;
 use App\Modules\Workspace\ResourcePreferences;
 use Illuminate\Http\JsonResponse;
 
@@ -72,5 +73,38 @@ final class LeadBulkController
         });
 
         return ApiResponse::success($request, $data);
+    }
+
+    /** Which feed the dialer works from: bot calls, lead files or both. Lead files until bots are connected. */
+    public function source(LeadsRequest $request, int $organization): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization);
+
+        return ApiResponse::success($request, ['source' => $this->currentSource($organization)]);
+    }
+
+    public function setSource(LeadsRequest $request, int $organization): JsonResponse
+    {
+        $data = $this->access->change($request, $organization, 'manage', 'leads.source.changed', function () use ($request, $organization): array {
+            $record = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'dial-source')->where('name', 'default')->first()
+                ?? new ConfigurationRecord();
+            $record->organization_id = $organization;
+            $record->kind = 'dial-source';
+            $record->name = 'default';
+            $record->fields = ['source' => $request->validated('source')];
+            $record->version = ($record->version ?? 0) + 1;
+            $record->save();
+
+            return ['id' => $organization, 'source' => $request->validated('source')];
+        });
+
+        return ApiResponse::success($request, ['source' => $data['source']]);
+    }
+
+    private function currentSource(int $organization): string
+    {
+        $source = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'dial-source')->where('name', 'default')->first()?->fields['source'] ?? null;
+
+        return in_array($source, ['bots', 'lead_files', 'both'], true) ? $source : 'lead_files';
     }
 }

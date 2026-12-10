@@ -1,0 +1,7 @@
+.bots-page { display: grid; gap: 14px; min-width: 0; max-width: 860px; }
+.bots-soon, .bots-plan { padding: 16px; }
+.bots-soon h2, .bots-plan h2 { margin: 0 0 8px; font-size: 15px; }
+.bots-soon p { margin: 0; color: var(--muted); }
+.bots-plan ul { display: grid; gap: 10px; margin: 0 0 14px; padding: 0; list-style: none; }
+.bots-plan li { display: grid; gap: 2px; }
+.bots-plan li span { color: var(--muted); font-size: 13px; }

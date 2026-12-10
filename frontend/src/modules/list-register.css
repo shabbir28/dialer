@@ -19,3 +19,6 @@
 .list-editor-section h2 {margin-bottom:0}
 .list-editor-section .field {margin:0}
 .list-editor-section :is(select,textarea,input:not([type=checkbox])){width:100%}
+.list-source {display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:12px 14px}
+.list-source p {margin:2px 0 0;max-width:620px}
+.list-source-options {display:flex;gap:6px}
