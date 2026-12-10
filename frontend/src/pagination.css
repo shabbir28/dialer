@@ -56,3 +56,7 @@
   .pager-position { display: block; }
   .pager-button { min-width: 38px; height: 36px; }
 }
+/* Compact pager: round arrows around "page / pages". */
+.pager-pages { gap: 14px; }
+.pager-pages .pager-button { min-width: 36px; width: 36px; height: 36px; padding: 0; border-radius: 50%; background: var(--subtle); }
+.pager-pages .pager-position { display: block; min-width: 56px; font-size: 14px; }

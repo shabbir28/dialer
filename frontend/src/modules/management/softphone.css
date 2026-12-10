@@ -1,6 +1,5 @@
-.phone-layout { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); gap: 16px; align-items: start; }
-.phone-history { min-width: 0; }
-.phone { overflow: hidden; container-type: inline-size; }
+.phone-layout { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; }
+.phone { overflow: hidden; container-type: inline-size; width: 100%; max-width: 440px; margin-inline: auto; }
 .phone > header { display: grid; grid-template-columns: minmax(0, 1fr) 88px auto; align-items: end; gap: 4px 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
 .phone-line { display: grid; min-width: 0; gap: 3px; }
 .phone-line label { color: var(--quiet); font-size: 11px; line-height: 14px; }

@@ -23100,6 +23100,110 @@
         ]
       }
     },
+    "/api/v1/organizations/{organization}/call-history": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "List call history: every agent for an administrator, own and transferred-in calls for an agent",
+        "operationId": "listCallHistory",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "Start of the optional time window (UTC, inclusive). Send together with to.",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "description": "End of the optional time window (UTC, exclusive). Must be after from.",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CallHistoryEntry"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
     "/api/v1/system/settings": {
       "parameters": [],
       "get": {
@@ -41610,6 +41714,122 @@
             ]
           }
         }
+      },
+      "CallHistoryEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "mode": {
+            "const": "simulation"
+          },
+          "extension": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "direction": {
+            "enum": [
+              "inbound",
+              "outbound"
+            ]
+          },
+          "number": {
+            "type": "string",
+            "pattern": "^(\\+?[0-9*#]{1,24}|ext_[A-Za-z0-9_]{1,32})$"
+          },
+          "outcome": {
+            "enum": [
+              "completed",
+              "missed",
+              "declined",
+              "cancelled",
+              "busy",
+              "no_answer"
+            ]
+          },
+          "duration_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 86400
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,6})?(?:Z|[+-](?:[01]\\d|2[0-3]):[0-5]\\d)$",
+            "description": "RFC 3339 timestamp with an explicit zone. History stores UTC timestamps at whole-second precision and discards fractional seconds."
+          },
+          "disposition": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Code recorded at wrap-up."
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "maxLength": 500
+              }
+            ]
+          },
+          "transferred_to": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "pattern": "^(\\+?[0-9*#]{1,24}|ext_[A-Za-z0-9_]{1,32})$"
+              }
+            ]
+          },
+          "disposition_label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Display label recorded at wrap-up, including historical legacy labels."
+          },
+          "agent": {
+            "type": "string"
+          },
+          "relation": {
+            "enum": [
+              "own",
+              "agent",
+              "transferred_in"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "mode",
+          "extension",
+          "direction",
+          "number",
+          "outcome",
+          "duration_seconds",
+          "started_at",
+          "disposition",
+          "notes",
+          "transferred_to",
+          "disposition_label",
+          "agent",
+          "relation"
+        ]
       },
       "SystemSettings": {
         "type": "object",

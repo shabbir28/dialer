@@ -2,6 +2,7 @@
 export const managementMenu = [
   { name: 'Dashboard', links: [['/', 'Dashboard']] },
   { name: 'Reports', links: [['/reports', 'Reports']] },
+  { name: 'Call History', links: [['/call-history', 'Call History']] },
   { name: 'Campaigns', links: [['/campaigns', 'Campaigns']] },
   {
     name: 'Lists & DNC',

@@ -38,7 +38,7 @@ import {
 } from './ContactCenterLayouts'
 import { Headset, RadioTower, ScrollText, UserRound } from 'lucide-react'
 
-import { EmptyState, ErrorState, IconButton, Modal, Skeleton, ThemeSegment } from './ui'
+import { EmptyState, ErrorState, IconButton, Modal, Skeleton, ThemeButton, ThemeSegment } from './ui'
 import { WorkspaceProvider } from './WorkspaceProvider'
 import { useWorkspace } from './workspace-context'
 import { isCustomRole, platformRoleLabel, type SessionUser, type WorkspacePage } from './workspace-types'
@@ -57,6 +57,7 @@ import './topbar.css'
 import './sidebar.css'
 import './ref-theme.css'
 import './sign-in.css'
+import './brand-theme.css'
 
 const PermittedModules = lazy(async () => {
   const { modulePages } = await import('./workspace-pages')
@@ -602,6 +603,7 @@ function AdminLayout({
               <span>Search workspace</span>
               <kbd>Ctrl K</kbd>
             </button>
+            <ThemeButton />
             <IconButton label="Notifications" onClick={() => setOverlay('alerts')}>
               <Bell />
               {alerts.length > 0 && <span className="alert-dot" />}
