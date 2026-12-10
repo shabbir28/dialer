@@ -1,11 +1,14 @@
 import type { ComponentType } from 'react'
 import type { LucideIcon } from 'lucide-react'
 
-export const platformRoles = ['admin', 'super_admin', 'agent'] as const
+export const platformRoles = ['admin', 'super_admin', 'agent', 'team_lead'] as const
 type BuiltInRole = (typeof platformRoles)[number]
 export type CustomRole = `custom:${number}`
 export type PlatformRole = BuiltInRole | CustomRole
-export const platformRoleLabels: Record<BuiltInRole, string> = { admin: 'Admin', super_admin: 'Super Admin', agent: 'Agent' }
+export const platformRoleLabels: Record<BuiltInRole, string> = { admin: 'Admin', super_admin: 'Super Admin', agent: 'Agent', team_lead: 'Team Lead' }
+
+/** A Team Lead opens only these pages (in their own campaigns): dashboard, live monitoring, users and call history. */
+export const teamLeadPages = ['/', '/monitoring', '/identity/users', '/call-history']
 
 export function isCustomRole(role: string): role is CustomRole {
   return role.startsWith('custom:')

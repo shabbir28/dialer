@@ -10,6 +10,7 @@ use App\Modules\Identity\AuditTrail;
 use App\Modules\Organizations\DirectoryAccess;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -70,6 +71,14 @@ final class CallHistoryController
         $everyone = ! $actor->isAgent() && ! $actor->isCustomRole() && $actor->hasPermission('agents.read', $organization);
         $calls = SoftphoneCall::query()->where('softphone_calls.organization_id', $organization)
             ->join('users', 'users.id', '=', 'softphone_calls.user_id')->select('softphone_calls.*', 'users.name as agent_name');
+        if ($actor->isTeamLead()) {
+            // A Team Lead sees the calls of the agents who share one of their campaigns, and their own.
+            $calls->where(fn ($query) => $query->where('softphone_calls.user_id', $actor->getKey())
+                ->orWhereIn('softphone_calls.user_id', DB::table('campaign_assignments as theirs')
+                    ->join('campaign_assignments as mine', fn ($join) => $join->on('mine.campaign_id', '=', 'theirs.campaign_id')
+                        ->on('mine.organization_id', '=', 'theirs.organization_id'))
+                    ->where('mine.organization_id', $organization)->where('mine.user_id', $actor->getKey())->select('theirs.user_id')));
+        }
         $mine = $this->extensions->resolve($organization, $actor)?->fields['number'] ?? null;
         if (! $everyone) {
             $calls->where(function ($query) use ($actor, $mine): void {

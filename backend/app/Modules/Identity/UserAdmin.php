@@ -29,7 +29,7 @@ final class UserAdmin
                 if ($team !== null && $values['role'] !== 'agent') {
                     throw ValidationException::withMessages(['team_id' => ['Choose the Agent role to set a user group during creation.']]);
                 }
-                if ($values['role'] === 'agent' || $assignment['platform_role_id'] !== null || $extension !== null) {
+                if ($values['role'] === 'agent' || $values['role'] === 'team_lead' || $assignment['platform_role_id'] !== null || $extension !== null) {
                     if (! isset($values['organization_id'])) {
                         throw ValidationException::withMessages(['organization_id' => ['Choose a workspace for this user.']]);
                     }

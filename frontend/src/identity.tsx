@@ -45,14 +45,14 @@ const newUser = z.object({
       (v) => new TextEncoder().encode(v).length <= 72 && !v.includes('\u0000'),
       'Use at most 72 bytes without null characters.',
     ),
-  role: z.string().regex(/^(?:admin|super_admin|agent|custom:[1-9][0-9]{0,17})?$/, 'Select an available platform role.'),
+  role: z.string().regex(/^(?:admin|super_admin|agent|team_lead|custom:[1-9][0-9]{0,17})?$/, 'Select an available platform role.'),
   organization_id: z.number().int().positive().optional(),
   extension_id: z.number().int().positive().optional(),
   team_id: z.number().int().positive().optional(),
 })
 
 function needsWorkspace(role: string) {
-  return role === 'agent' || isCustomRole(role)
+  return role === 'agent' || role === 'team_lead' || isCustomRole(role)
 }
 type PlatformUser = Omit<SessionUser, 'permissions'> & { active: boolean }
 type Audit = {

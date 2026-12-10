@@ -1526,7 +1526,7 @@
       },
       "PlatformRoleCode": {
         "type": "string",
-        "pattern": "^(?:admin|super_admin|agent|custom:[1-9][0-9]{0,17})$"
+        "pattern": "^(?:admin|super_admin|agent|team_lead|custom:[1-9][0-9]{0,17})$"
       },
       "CustomPlatformRole": {
         "type": "object",

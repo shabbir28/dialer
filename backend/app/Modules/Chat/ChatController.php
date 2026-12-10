@@ -109,7 +109,7 @@ final class ChatController
     {
         $user = $request->user();
         DirectoryAccess::scope($user, $organization);
-        abort_unless(!$user->isAgent() && !$user->isCustomRole() && $user->hasPermission('campaigns.read', $organization), 403);
+        abort_unless(!$user->isAgent() && !$user->isCustomRole() && !$user->isTeamLead() && $user->hasPermission('campaigns.read', $organization), 403);
 
         return $user;
     }

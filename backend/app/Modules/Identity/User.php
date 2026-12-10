@@ -16,7 +16,7 @@ final class User extends Authenticatable
     use HasApiTokens;
 
     // Persist the original built-in identifiers for existing accounts and audit records.
-    public const ROLES = ['admin' => 'operator', 'super_admin' => 'admin', 'agent' => 'agent'];
+    public const ROLES = ['admin' => 'operator', 'super_admin' => 'admin', 'agent' => 'agent', 'team_lead' => 'team_lead'];
 
     private const STORED_ROLES = ['operator', 'admin', 'auditor'];
 
@@ -51,6 +51,11 @@ final class User extends Authenticatable
         return $this->platform_role === self::ROLES['agent'];
     }
 
+    public function isTeamLead(): bool
+    {
+        return $this->platform_role === self::ROLES['team_lead'];
+    }
+
     public function scopeVisibleInIdentityDirectory(Builder $query, User $actor): Builder
     {
         $query->whereNull('users.deleted_at');
@@ -83,6 +88,8 @@ final class User extends Authenticatable
             'operator' => ['identity.users.read', 'identity.users.create_custom', 'identity.roles.read'],
             'auditor' => ['identity.audit.read', 'softphone.read'],
             'agent' => ['agent-portal.read', 'softphone.read'],
+            // Reads only, within the campaigns the Team Lead is assigned to: dashboard, live monitoring, users and call history.
+            'team_lead' => ['identity.users.read', 'organizations.read', 'campaigns.read', 'monitoring.read', 'calls.read', 'agents.read', 'softphone.read'],
             default => [],
         };
         if (in_array($this->platform_role, self::STORED_ROLES, true)) {
