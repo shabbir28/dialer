@@ -158,9 +158,29 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const canUseBrowserPhone = mode === 'manual' && !autoCall && !agent && session?.role !== 'agent'
   const pauseCodes = useQuery({
     queryKey: ['softphone-pause-codes', org, session?.id],
-    enabled: !agent && assignment.isSuccess,
+    enabled: assignment.isSuccess,
     queryFn: async ({ signal }) => (await apiRequest<{ codes: { code: string; name: string }[]; required: boolean }>(base + '/pause-codes', { signal })).data,
   })
+  // The VICIdial settings of the agent's campaign (null when the campaign was not set up on the VICIdial screens).
+  const campaignRules = useQuery({
+    queryKey: ['softphone-campaign-settings', org, session?.id],
+    enabled: assignment.isSuccess,
+    queryFn: async ({ signal }) => (await apiRequest<{ settings: Record<string, string> | null }>(base + '/campaign-settings', { signal })).data.settings,
+  })
+  const rules = campaignRules.data ?? null
+  const notesOn = rules?.per_call_notes !== 'DISABLED'
+  const dispoMode = rules?.disable_dispo_screen ?? 'DISPO_ENABLED'
+  const [wrapUntil, setWrapUntil] = useState(0)
+  const [clockNow, setClockNow] = useState(() => Date.now())
+  const wrapLeft = Math.max(0, Math.ceil((wrapUntil - clockNow) / 1000))
+  useEffect(() => {
+    if (!wrapUntil) return
+    const timer = window.setInterval(() => { setClockNow(Date.now()); if (Date.now() >= wrapUntil) setWrapUntil(0) }, 500)
+    return () => window.clearInterval(timer)
+  }, [wrapUntil])
+  const dispoMax = Number(rules?.dispo_max ?? 0)
+  const [inWrap, setInWrap] = useState(0)
+  const autoSaved = useRef('')
   const [pausePicking, setPausePicking] = useState(false)
   const [pauseCode, setPauseCode] = useState('')
   const controls = useMutation({
@@ -543,23 +563,29 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     return () => window.clearInterval(timer)
   }, [phase, answeredAt])
 
-  async function save() {
+  async function save(autoStatus?: string) {
     if (!call?.outcome || saving) return
     setSaving(true); setError('')
+    // Without a chosen disposition, the campaign may set the status (Disable Dispo Status / Dispo Call Max Status).
+    const fallback = autoStatus || (dispoMode !== 'DISPO_ENABLED' ? rules?.disable_dispo_status : '') || ''
     try {
       await apiRequest(base + '/calls', {
         method: 'POST',
         body: JSON.stringify({
           client_ref: call.ref, direction: call.direction, number: call.number, outcome: call.outcome,
           duration_seconds: call.duration, started_at: call.startedAt, disposition: null,
-          ...(disposition ? { disposition_id: Number(disposition) } : {}),
-          notes: notes.trim() || null, transferred_to: call.transferredTo,
+          ...(disposition && dispoMode === 'DISPO_ENABLED' ? { disposition_id: Number(disposition) } : fallback ? { auto_status: fallback } : {}),
+          notes: notesOn ? notes.trim() || null : null, transferred_to: call.transferredTo,
         }),
       })
       reset(); setNotes(''); setNumber(''); setLiveNote('')
       await cache.invalidateQueries({ queryKey: ['softphone-calls', org] })
       await cache.invalidateQueries({ queryKey: ['call-history', org] })
       notify('Call saved')
+      // Campaign wrap-up: a pause before the next call, and an automatic pause after each call.
+      const wrapSeconds = Number(rules?.wrapup_seconds ?? 0)
+      if (wrapSeconds > 0) { setClockNow(Date.now()); setWrapUntil(Date.now() + wrapSeconds * 1000) }
+      if (rules?.pause_after_each_call === 'Y' && !paused) changeMode('pause')
     } catch (e) {
       if (e instanceof ApiError && e.fields.disposition_id) {
         setError(e.fields.disposition_id)
@@ -570,6 +596,20 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       setSaving(false)
     }
   }
+
+  // Wrap-up rules: with the disposition screen disabled the call saves at once; Dispo Call Max Seconds saves it
+  // with the campaign's status when the agent takes too long.
+  useEffect(() => {
+    if (phase !== 'wrapup' || !call?.outcome) { setInWrap(0); return }
+    const started = Date.now()
+    const timer = window.setInterval(() => setInWrap(Math.floor((Date.now() - started) / 1000)), 1000)
+    return () => window.clearInterval(timer)
+  }, [phase, call?.ref, call?.outcome]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (phase !== 'wrapup' || !call?.outcome || saving || autoSaved.current === call.ref) return
+    if (dispoMode === 'DISPO_DISABLED') { autoSaved.current = call.ref; void save() }
+    else if (dispoMax > 0 && inWrap >= dispoMax) { autoSaved.current = call.ref; void save(rules?.dispo_max_dispo || undefined) }
+  }, [phase, call?.ref, call?.outcome, dispoMode, dispoMax, inWrap, saving]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!offerReady || !nextInbound || nextInbound.line !== lineId || pauseRequested.current) return
@@ -692,6 +732,12 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
             <AutoDialMode mode={paused ? 'pause' : mode} onChange={changeMode}
               disabled={!assignment.isSuccess || changingControls || (phase !== 'idle' && !autoCall)}
               activeDisabled={!!autoUnavailable} pauseDisabled={!assignment.data?.data.can_pause && !paused} />
+            {wrapLeft > 0 && (
+              <div className="phone-wrap" role="status">
+                <span>{rules?.wrapup_message || 'Wrap up'} · {wrapLeft}s</span>
+                {rules?.wrapup_bypass === 'ENABLED' && <Button type="button" variant="quiet" onClick={() => setWrapUntil(0)}>Bypass</Button>}
+              </div>
+            )}
             {pausePicking && (
               <div className="phone-pause-pick" role="group" aria-label="Pause code">
                 <select aria-label="Pause code" value={pauseCode} onChange={(e) => setPauseCode(e.target.value)}>
@@ -747,7 +793,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                   <button type="button" aria-label="Erase last digit" disabled={!number} onClick={() => setNumber(number.slice(0, -1))}><Delete size={18} /></button>
                 </div>
                 {keypad}
-                <button type="submit" className="phone-call" disabled={!number || requestingAction || changingControls}><Phone size={18} />Call</button>
+                <button type="submit" className="phone-call" disabled={!number || requestingAction || changingControls || wrapLeft > 0}><Phone size={18} />Call</button>
               </> : <p className="text-muted">{paused ? 'Resume availability to start new calls.' : !ready ? 'Waiting for softphone availability.' : 'Manual dial is disabled for your group.'}</p>}
               {error && <p role="alert">{error}</p>}
               <div className="phone-options">
@@ -831,7 +877,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
               <p className="phone-timer" role="status">
                 {outcomes[call.outcome]} · {clock(call.duration)}{call.transferredTo ? ' · Transferred to ' + call.transferredTo : ''}
               </p>
-              <Field label="Disposition">
+              {dispoMode === 'DISPO_ENABLED' && <Field label="Disposition">
                 <select aria-label="Disposition" value={disposition} disabled={saving || !wrapupChoices.isSuccess || !wrapupChoices.data.length}
                   onChange={(e) => { setDisposition(e.target.value); setError('') }}>
                   <option value="" hidden>{wrapupChoices.isPending ? 'Loading dispositions…'
@@ -841,10 +887,11 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                     {(choice.shortcut ? '[' + choice.shortcut + '] ' : '') + (session?.role === 'super_admin' ? choice.label + ' · ' + (choice.campaign_name ?? 'All campaigns') : choice.label)}
                   </option>)}
                 </select>
-              </Field>
-              {disposition && <Button type="button" variant="quiet" disabled={saving} onClick={() => setDisposition('')}>Clear disposition</Button>}
+              </Field>}
+              {dispoMax > 0 && <p className="phone-note-hint" role="status">Saves automatically in {Math.max(0, dispoMax - inWrap)}s.</p>}
+              {disposition && dispoMode === 'DISPO_ENABLED' && <Button type="button" variant="quiet" disabled={saving} onClick={() => setDisposition('')}>Clear disposition</Button>}
               {wrapupChoices.isError && <ErrorState message="Could not load dispositions." retry={() => void wrapupChoices.refetch()}/>}
-              <p className="phone-note-hint">{notes.trim() ? 'Your notes (side panel) will be saved with this call.' : 'Add notes in the side panel before saving.'}</p>
+              {notesOn && <p className="phone-note-hint">{notes.trim() ? 'Your notes (side panel) will be saved with this call.' : 'Add notes in the side panel before saving.'}</p>}
               {error && <p role="alert">{error}</p>}
               <div className="phone-pair">
                 <Button type="submit" variant="primary" disabled={saving}>{saving ? 'Saving…' : 'Save call'}</Button>
@@ -854,7 +901,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
           )}
         </section>
 
-        <SoftphoneNotes storageKey={'softphone-notes:' + org + ':' + (session?.id ?? '')} value={notes} onChange={setNotes} disabled={saving} />
+        {notesOn && <SoftphoneNotes storageKey={'softphone-notes:' + org + ':' + (session?.id ?? '')} value={notes} onChange={setNotes} disabled={saving} />}
       </div>
     </div>
   )

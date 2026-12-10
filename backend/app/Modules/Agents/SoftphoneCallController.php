@@ -15,13 +15,17 @@ use Illuminate\Support\Facades\DB;
 /** A member's own softphone rehearsal history. Nothing here contacts a telephony provider. */
 final class SoftphoneCallController
 {
-    public function __construct(private readonly AgentDialerPolicy $dialer, private readonly CampaignAccess $access) {}
+    public function __construct(private readonly AgentDialerPolicy $dialer, private readonly CampaignAccess $access,
+        private readonly \App\Modules\Campaigns\CampaignSettings $settings) {}
 
     public function dispositions(SoftphoneRequest $request, int $organization): JsonResponse
     {
         $actor = $request->user();
         DirectoryAccess::scope($actor, $organization, 'useSoftphone');
         $allowCallbacks = ! $actor->isAgent() || in_array('callback_disposition', $this->dialer->state($organization, $actor)['permissions'], true);
+        // The campaign's Scheduled Callbacks setting: N hides callback outcomes.
+        $settings = $this->settings->effective($actor, $organization)['settings'];
+        $allowCallbacks = $allowCallbacks && ($settings['scheduled_callbacks'] ?? 'Y') !== 'N';
         $includeCampaigns = $actor->isSuperAdmin();
         // Besides the shared dispositions, a member gets the statuses of the campaigns they work on.
         $campaigns = $includeCampaigns ? null : ($this->access->ids($actor, $organization) ?? []);
@@ -80,7 +84,17 @@ final class SoftphoneCallController
                 ['organization_id' => $organization, 'user_id' => $actor->getKey(), 'client_ref' => $input['client_ref']],
                 function () use ($input, $organization, $actor, $allowCallbacks, $extensions): array {
                     $id = $input['disposition_id'] ?? null;
-                    unset($input['disposition_id']);
+                    $auto = $input['auto_status'] ?? null;
+                    unset($input['disposition_id'], $input['auto_status']);
+                    if ($auto !== null) {
+                        // Only the statuses the campaign itself sets are accepted here.
+                        $effective = $this->settings->effective($actor, $organization);
+                        $allowed = array_filter([$effective['settings']['dispo_max_dispo'] ?? '', $effective['settings']['disable_dispo_status'] ?? '']);
+                        if (! in_array(strtoupper($auto), array_map('strtoupper', $allowed), true)) {
+                            throw \Illuminate\Validation\ValidationException::withMessages(['auto_status' => ['This status is not set by your campaign.']]);
+                        }
+                        $input['disposition_snapshot'] = ['id' => null, 'code' => strtoupper($auto), 'label' => strtoupper($auto), 'campaign_id' => $effective['campaign']['id'] ?? null];
+                    }
                     if ($id !== null) {
                         $input['disposition_snapshot'] = SoftphoneDispositions::snapshot($organization, $allowCallbacks, $id, $actor->isSuperAdmin(),
                             $actor->isSuperAdmin() ? null : ($this->access->ids($actor, $organization) ?? []));

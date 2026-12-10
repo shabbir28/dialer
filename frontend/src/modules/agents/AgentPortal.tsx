@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pause, Play, RefreshCw } from 'lucide-react'
 import { ConsoleFrame } from '../../ContactCenterLayouts'
@@ -23,19 +24,41 @@ function AgentDesk({ orgId }: { orgId: number }) {
     refetchInterval: 15000,
   })
   const presence = useMutation({
-    mutationFn: (paused: boolean) => apiRequest<AgentState>(path + '/presence', { method: 'PUT', body: JSON.stringify({ paused }) }),
-    onSuccess: (response) => cache.setQueryData(key, response),
+    mutationFn: ({ paused, code }: { paused: boolean; code?: string }) => apiRequest<AgentState>(path + '/presence', { method: 'PUT', body: JSON.stringify({ paused, ...(code ? { pause_code: code } : {}) }) }),
+    onSuccess: (response) => { cache.setQueryData(key, response); setPicking(false) },
     onError: () => void portal.refetch(),
   })
   const agent = portal.data?.data
+  // Campaign pause codes: the agent picks a reason before pausing (required when a campaign forces it).
+  const pauseCodes = useQuery({
+    queryKey: ['softphone-pause-codes', orgId, session?.id],
+    queryFn: async ({ signal }) => (await apiRequest<{ codes: { code: string; name: string }[]; required: boolean }>('/api/v1/organizations/' + orgId + '/softphone/pause-codes', { signal })).data,
+  })
+  const [picking, setPicking] = useState(false)
+  const [code, setCode] = useState('')
+  const togglePause = () => {
+    if (!agent) return
+    if (!agent.paused && pauseCodes.data?.codes.length) { setCode(pauseCodes.data.codes[0]?.code ?? ''); setPicking(true); return }
+    presence.mutate({ paused: !agent.paused })
+  }
   return (
     <div className="page-stack">
       <PageHeader title="Agent" description="Your extension and calls in this workspace.">
         <Button onClick={() => void portal.refetch()} disabled={portal.isFetching}><RefreshCw />Refresh access</Button>
         {agent && (agent.paused || agent.permissions.includes('pause')) && (
-          <Button variant="primary" disabled={presence.isPending} onClick={() => presence.mutate(!agent.paused)}>
+          <Button variant="primary" disabled={presence.isPending} onClick={togglePause}>
             {agent.paused ? <Play /> : <Pause />}{agent.paused ? 'Resume availability' : 'Pause availability'}
           </Button>
+        )}
+        {picking && (
+          <span className="phone-pause-pick" role="group" aria-label="Pause code">
+            <select aria-label="Pause code" value={code} onChange={(e) => setCode(e.target.value)}>
+              {!pauseCodes.data?.required && <option value="">No pause code</option>}
+              {pauseCodes.data?.codes.map((c) => <option key={c.code} value={c.code}>{c.code} - {c.name}</option>)}
+            </select>
+            <Button variant="primary" disabled={presence.isPending || (pauseCodes.data?.required && !code)} onClick={() => presence.mutate({ paused: true, code: code || undefined })}>Pause</Button>
+            <Button variant="quiet" onClick={() => setPicking(false)}>Cancel</Button>
+          </span>
         )}
       </PageHeader>
       {portal.isPending && <Skeleton label="Loading agent workspace" />}

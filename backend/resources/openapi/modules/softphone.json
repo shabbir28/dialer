@@ -2593,6 +2593,155 @@
           }
         }
       }
+    },
+    "/api/v1/organizations/{organization}/softphone/campaign-settings": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Read the VICIdial settings of the member's campaign that the softphone follows",
+        "operationId": "readSoftphoneCampaignSettings",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "campaign",
+                        "settings"
+                      ],
+                      "properties": {
+                        "campaign": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "additionalProperties": false,
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "settings": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "additionalProperties": false,
+                          "required": [
+                            "per_call_notes",
+                            "wrapup_seconds",
+                            "wrapup_message",
+                            "wrapup_bypass",
+                            "disable_dispo_screen",
+                            "disable_dispo_status",
+                            "dispo_max",
+                            "dispo_max_dispo",
+                            "pause_after_each_call",
+                            "scheduled_callbacks",
+                            "agent_pause_codes_active"
+                          ],
+                          "properties": {
+                            "per_call_notes": {
+                              "type": "string"
+                            },
+                            "wrapup_seconds": {
+                              "type": "string"
+                            },
+                            "wrapup_message": {
+                              "type": "string"
+                            },
+                            "wrapup_bypass": {
+                              "type": "string"
+                            },
+                            "disable_dispo_screen": {
+                              "type": "string"
+                            },
+                            "disable_dispo_status": {
+                              "type": "string"
+                            },
+                            "dispo_max": {
+                              "type": "string"
+                            },
+                            "dispo_max_dispo": {
+                              "type": "string"
+                            },
+                            "pause_after_each_call": {
+                              "type": "string"
+                            },
+                            "scheduled_callbacks": {
+                              "type": "string"
+                            },
+                            "agent_pause_codes_active": {
+                              "type": "string"
+                            }
+                          },
+                          "description": "Null unless the campaign was saved on the VICIdial campaign screens."
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2781,6 +2930,14 @@
             "type": "integer",
             "minimum": 1,
             "description": "Settings disposition ID for a new wrap-up. Send disposition as null when selecting by ID."
+          },
+          "auto_status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Za-z0-9]{1,6}$",
+            "description": "Dispo Call Max Status or Disable Dispo Status of the agent's campaign, used when no disposition was chosen."
           }
         },
         "if": {

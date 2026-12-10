@@ -73,6 +73,14 @@ final class SoftphoneController
         return ApiResponse::success($request, ['paused' => $state['paused'], 'pause_code' => $state['pause_code']]);
     }
 
+    /** The VICIdial settings of the member's campaign that the softphone follows (null when none apply). */
+    public function campaignSettings(SoftphoneRequest $request, int $organization): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
+
+        return ApiResponse::success($request, app(\App\Modules\Campaigns\CampaignSettings::class)->effective($request->user(), $organization));
+    }
+
     /** The pause codes of the member's campaigns, and whether one must be chosen to pause. */
     public function pauseCodes(SoftphoneRequest $request, int $organization): JsonResponse
     {

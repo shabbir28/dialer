@@ -37,6 +37,8 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         ->whereNumber('organization')->name('softphone.select');
     Route::put('organizations/{organization}/softphone/caller-id', [\App\Modules\Agents\SoftphoneController::class, 'callerId'])
         ->whereNumber('organization')->name('softphone.caller-id');
+    Route::get('organizations/{organization}/softphone/campaign-settings', [\App\Modules\Agents\SoftphoneController::class, 'campaignSettings'])
+        ->whereNumber('organization')->name('softphone.campaign-settings');
     Route::get('organizations/{organization}/softphone/pause-codes', [\App\Modules\Agents\SoftphoneController::class, 'pauseCodes'])
         ->whereNumber('organization')->name('softphone.pause-codes');
     Route::put('organizations/{organization}/softphone/presence', [\App\Modules\Agents\SoftphoneController::class, 'presence'])

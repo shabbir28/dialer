@@ -10,7 +10,51 @@ use Illuminate\Support\Facades\DB;
 /** Reads the published settings of the campaigns a member works on (VICIdial screen settings and sub-screen tables). */
 final class CampaignSettings
 {
+    /** The VICIdial settings the softphone follows for the agent's campaign. */
+    public const AGENT_KEYS = ['per_call_notes', 'wrapup_seconds', 'wrapup_message', 'wrapup_bypass', 'disable_dispo_screen', 'disable_dispo_status',
+        'dispo_max', 'dispo_max_dispo', 'pause_after_each_call', 'scheduled_callbacks', 'agent_pause_codes_active'];
+
     public function __construct(private readonly CampaignAccess $access) {}
+
+    /**
+     * The campaign whose VICIdial settings drive the member's softphone: the first live campaign they are assigned to
+     * (top-level campaigns first). Only a campaign saved on the VICIdial screens has settings; otherwise, and for a Super
+     * Admin, settings is null and the softphone keeps its usual behaviour.
+     *
+     * @return array{campaign: array{id: int, name: string}|null, settings: array<string, string>|null}
+     */
+    public function effective(User $user, int $organization): array
+    {
+        $ids = $this->access->ids($user, $organization);
+        if ($ids === null || $ids === []) {
+            return ['campaign' => null, 'settings' => null];
+        }
+        $row = DB::table('campaigns as c')
+            ->leftJoin('campaign_configuration_versions as v', fn ($join) => $join->on('v.registry_id', '=', 'c.id')->on('v.version', '=', 'c.current_version'))
+            ->leftJoin('campaign_version_options as o', 'o.version_id', '=', 'v.id')
+            ->where('c.organization_id', $organization)->whereNull('c.archived_at')->whereIn('c.id', $ids)
+            ->orderByRaw('c.parent_id is not null')->orderBy('c.id')->first(['c.id', 'c.name', 'o.options']);
+        if ($row === null) {
+            return ['campaign' => null, 'settings' => null];
+        }
+        $saved = (json_decode((string) $row->options, true) ?: [])['vicidial'] ?? null;
+        $campaign = ['id' => (int) $row->id, 'name' => (string) $row->name];
+        if (! is_array($saved)) {
+            return ['campaign' => $campaign, 'settings' => null];
+        }
+        $defaults = [];
+        foreach (json_decode((string) file_get_contents(resource_path('campaign-vicidial.json')), true)['sections'] as $section) {
+            foreach ($section['fields'] as $field) {
+                $defaults[$field['key']] = (string) $field['default'];
+            }
+        }
+        $settings = [];
+        foreach (self::AGENT_KEYS as $key) {
+            $settings[$key] = (string) ($saved[$key] ?? $defaults[$key] ?? '');
+        }
+
+        return ['campaign' => $campaign, 'settings' => $settings];
+    }
 
     /** @return list<array<string, mixed>> the published options of each live campaign the member can use */
     public function forMember(User $user, int $organization): array

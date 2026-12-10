@@ -85,5 +85,12 @@ final class CampaignSubScreensTest extends WorkspaceTestCase
 
         $this->asMember($agent);
         $this->putJson($presence, ['paused' => false])->assertOk()->assertJsonPath('data.pause_code', null);
+
+        // The Agent portal's own pause button follows the same rule.
+        $portal = '/api/v1/organizations/'.$org->id.'/agent-portal/presence';
+        $this->putJson($portal, ['paused' => true])->assertStatus(422);
+        $this->putJson($portal, ['paused' => true, 'pause_code' => 'LUNCH'])->assertOk()->assertJsonPath('data.paused', true);
+        $this->assertSame('LUNCH', DB::table('organization_memberships')->where('user_id', $agent->id)->value('agent_pause_code'));
+        $this->putJson($portal, ['paused' => false])->assertOk();
     }
 }
