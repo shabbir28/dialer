@@ -889,7 +889,8 @@ try {
     const before = (await api(campaigns)).data.length
     await page.goto(origin + '/assistant')
     await page.getByRole('heading', { name: 'AI Assistant', exact: true }).waitFor()
-    await page.getByRole('button', { name: 'Create a campaign named FE' }).click()
+    await page.getByLabel('Message').fill('Create a campaign named FE')
+    await page.getByLabel('Message').press('Enter')
     const card = page.getByRole('group', { name: 'Proposed change' })
     await card.waitFor({ timeout: 30000 })
     await card.getByText('Create the FE campaign (Active, Manual dialing)').waitFor()

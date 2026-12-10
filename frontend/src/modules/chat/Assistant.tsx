@@ -10,8 +10,8 @@ import './chat.css'
 const SUGGESTIONS = [
   'Show all my campaigns',
   "Give me today's summary",
-  'Create a campaign named FE',
-  'Make Ali an agent and assign the FE campaign',
+  'Which users are inactive?',
+  "Show today's call history",
 ]
 
 /** Plain text with **bold**, `code` and "- " lists. Nothing is rendered as HTML. */
