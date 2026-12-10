@@ -43,14 +43,14 @@
 
 /* ---- Gradient theme: teal #349daf -> orange #f88a1e ---- */
 :root {
-  --grad: linear-gradient(135deg, #349daf 0%, #f88a1e 100%);
-  --grad-soft: linear-gradient(135deg, rgba(52, 157, 175, .14) 0%, rgba(248, 138, 30, .14) 100%);
-  --grad-hover: linear-gradient(135deg, #2b8696 0%, #e07a12 100%);
-  --grad-line: linear-gradient(90deg, #349daf, #f88a1e);
+  --grad: linear-gradient(135deg, #349daf 0%, #f9a853 100%);
+  --grad-soft: linear-gradient(135deg, rgba(52, 157, 175, .14) 0%, rgba(249, 168, 83, .13) 100%);
+  --grad-hover: linear-gradient(135deg, #2b8696 0%, #f09a3e 100%);
+  --grad-line: linear-gradient(90deg, #349daf, #f9a853);
   --grad-shadow: 0 6px 18px rgba(52, 157, 175, .28);
 }
 :root[data-theme='dark'] {
-  --grad-soft: linear-gradient(135deg, rgba(52, 157, 175, .22) 0%, rgba(248, 138, 30, .2) 100%);
+  --grad-soft: linear-gradient(135deg, rgba(52, 157, 175, .22) 0%, rgba(249, 168, 83, .17) 100%);
   --grad-shadow: 0 6px 18px rgba(0, 0, 0, .45);
 }
 /* Primary actions */
@@ -65,7 +65,7 @@
 :root :is(.sidebar .brand-mark, .stat-icon, .metric-symbol, .avatar, .user-avatar) { background: var(--grad); color: #fff; border: 0; }
 /* Sidebar: selected item, accent bar and a gradient edge */
 :root .sidebar .nav-link.selected { background: var(--grad-soft); color: var(--ink, inherit); font-weight: 600; }
-:root .sidebar .nav-link.selected::before { background: linear-gradient(180deg, #349daf, #f88a1e); width: 3px; border-radius: 3px; }
+:root .sidebar .nav-link.selected::before { background: linear-gradient(180deg, #349daf, #f9a853); width: 3px; border-radius: 3px; }
 :root .sidebar .nav-link:hover:not(.selected) { background: var(--grad-soft); }
 :root .sidebar .nav-link.selected svg { color: var(--brand-teal); }
 /* Top bar: gradient hairline under the header */
@@ -87,5 +87,40 @@
 /* Selection and links */
 :root ::selection { background: rgba(248, 138, 30, .3); }
 /* Sign-in page */
-:root .signin-glow { background: radial-gradient(ellipse at 20% 0%, rgba(52,157,175,.35), transparent 60%), radial-gradient(ellipse at 85% 10%, rgba(248,138,30,.28), transparent 60%); }
+:root .signin-glow { background: radial-gradient(ellipse at 20% 0%, rgba(52,157,175,.35), transparent 60%), radial-gradient(ellipse at 85% 10%, rgba(249,168,83,.24), transparent 60%); }
 :root .signin-panel { border-top: 3px solid transparent; border-image: var(--grad-line) 1; }
+
+/* ---- Polish: depth, softness and motion ---- */
+:root {
+  --lift: 0 1px 2px rgba(13, 58, 66, .06), 0 8px 24px rgba(13, 58, 66, .07);
+  --lift-hover: 0 2px 4px rgba(13, 58, 66, .08), 0 14px 32px rgba(52, 157, 175, .18);
+  --r-card: 14px;
+}
+:root[data-theme='dark'] { --lift: 0 1px 2px rgba(0, 0, 0, .4), 0 10px 28px rgba(0, 0, 0, .35); --lift-hover: 0 2px 4px rgba(0, 0, 0, .5), 0 16px 34px rgba(52, 157, 175, .22); }
+/* Cards and panels */
+:root :is(.station, .state-box, .table-scroll, .panel, .card, .phone) { border-radius: var(--r-card); box-shadow: var(--lift); transition: box-shadow .2s ease, transform .2s ease; }
+:root :is(.station, .card):hover { box-shadow: var(--lift-hover); }
+/* Inputs: soft focus ring in teal with a warm edge */
+:root :is(input, select, textarea):not([type='checkbox']):not([type='radio']) { border-radius: 10px; transition: border-color .15s, box-shadow .15s; }
+:root :is(input, select, textarea):not([type='checkbox']):not([type='radio']):focus { border-color: #349daf; box-shadow: 0 0 0 3px rgba(52, 157, 175, .18); outline: none; }
+/* Table header and rows */
+:root thead th { background: var(--grad-soft); letter-spacing: .02em; }
+:root tbody tr { transition: background .15s; }
+:root tbody tr:hover { background: linear-gradient(90deg, rgba(52, 157, 175, .07), rgba(249, 168, 83, .06)); }
+/* Buttons: rounder, softer shadow */
+:root :is(.btn, .btn-primary, .phone-call, .mantine-Button-root) { border-radius: 10px; }
+:root :is(.btn-primary, .phone-call) { box-shadow: 0 4px 14px rgba(52, 157, 175, .28); }
+/* Sidebar: frosted look with gradient wash */
+:root .sidebar { background: linear-gradient(180deg, rgba(52, 157, 175, .08), rgba(249, 168, 83, .05)) , var(--surface, transparent); backdrop-filter: blur(8px); }
+:root .sidebar .nav-link { border-radius: 10px; transition: background .15s, transform .15s; }
+:root .sidebar .nav-link:hover { transform: translateX(2px); }
+/* Page background: faint aurora */
+:root body { background-image: radial-gradient(900px 420px at 0% -10%, rgba(52, 157, 175, .10), transparent 65%), radial-gradient(800px 380px at 100% -10%, rgba(249, 168, 83, .09), transparent 65%); background-attachment: fixed; }
+/* Header icon buttons */
+:root .topbar .icon-btn { border-radius: 10px; transition: background .15s, transform .15s; }
+:root .topbar .icon-btn:hover { background: var(--grad-soft); transform: translateY(-1px); }
+/* Orange accents are lighter everywhere */
+:root { --signal: #f9a853; --focus: #f9a853; --chart-b: #f9a853; }
+:root .alert-dot { background: #f9a853; }
+:root .tabs button[aria-pressed='true'] { border-bottom-color: #f9a853; }
+@media (prefers-reduced-motion: reduce) { :root * { transition: none !important; } }
