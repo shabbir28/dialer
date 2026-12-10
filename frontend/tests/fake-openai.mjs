@@ -16,7 +16,7 @@ export function startFakeOpenAi() {
       const lastUser = [...messages].map((m) => m.role).lastIndexOf('user')
       const tools = messages.slice(lastUser + 1).filter((m) => m.role === 'tool').length
       let message
-      if (last.role === 'system') message = { role: 'assistant', content: '**FE** campaign ban gayi aur Active hai.' }
+      if (last.role === 'system' || String(last.content ?? '').startsWith('[App note]')) message = { role: 'assistant', content: '**FE** campaign ban gayi aur Active hai.' }
       else if (tools === 0) message = tool('find_api', { query: 'campaign create' })
       else if (tools === 1) message = tool('get_api', { path: '/api/v1/organizations/' + org + '/campaigns', query: { per_page: 5 } })
       else if (tools === 2) message = tool('change_api', { method: 'POST', path: '/api/v1/organizations/' + org + '/campaigns', summary: 'Create the FE campaign (Active, Manual dialing)', body: { code: 'FE', name: 'FE', kind: 'outreach', options: { dial_mode: 'Manual', requested_status: 'Active' } } })

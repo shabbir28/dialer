@@ -8,10 +8,10 @@ import type { ChatAction, ChatItem, Conversation, ConversationList, Turn } from 
 import './chat.css'
 
 const SUGGESTIONS = [
-  'Meri saari campaigns dikhao',
-  'Aaj ka summary batao',
-  'FE naam ki campaign bana do',
-  'Ali ko agent bana do aur FE campaign assign karo',
+  'Show all my campaigns',
+  "Give me today's summary",
+  'Create a campaign named FE',
+  'Make Ali an agent and assign the FE campaign',
 ]
 
 /** Plain text with **bold**, `code` and "- " lists. Nothing is rendered as HTML. */
@@ -71,7 +71,7 @@ function Working() {
   return (
     <div className="ai-row ai-assistant" aria-label="Assistant is working">
       <span className="ai-avatar"><Sparkles size={13} /></span>
-      <span className="ai-working"><span className="ai-dots"><i /><i /><i /></span>{seconds < 4 ? 'Soch raha hoon…' : 'Kaam ho raha hai… ' + seconds + 's'}</span>
+      <span className="ai-working"><span className="ai-dots"><i /><i /><i /></span>{seconds < 4 ? 'Thinking…' : 'Working… ' + seconds + 's'}</span>
     </div>
   )
 }
@@ -176,8 +176,8 @@ export default function Assistant() {
             {shown.length === 0 && !conversation.isFetching && (
               <div className="ai-welcome">
                 <span className="ai-logo"><Sparkles size={20} /></span>
-                <h2>Aaj kya karna hai?</h2>
-                <p>Campaigns, users, leads, reports. English ya Roman Urdu mein likhein. Har badlav se pehle aap Confirm karenge.</p>
+                <h2>What would you like to do?</h2>
+                <p>Campaigns, users, leads and reports. Ask in plain words. You confirm every change before it happens.</p>
                 <div className="ai-chips">{SUGGESTIONS.map((s) => <button key={s} type="button" disabled={!configured || busy} onClick={() => void submit(undefined, s)}>{s}</button>)}</div>
               </div>
             )}
@@ -196,11 +196,11 @@ export default function Assistant() {
         </div>
         <form className="ai-composer" onSubmit={(event) => void submit(event)}>
           <div className="ai-box">
-            <textarea ref={input} aria-label="Message" rows={1} maxLength={2000} placeholder="Message likhein…" value={text}
+            <textarea ref={input} aria-label="Message" rows={1} maxLength={2000} placeholder="Type a message…" value={text}
               onChange={(event) => setText(event.target.value)} onKeyDown={onKey} disabled={!configured} />
             <button type="submit" aria-label="Send" disabled={!configured || busy || !text.trim()}><ArrowUp size={16} /></button>
           </div>
-          <p className="ai-hint">Enter bhejta hai, Shift+Enter nayi line. Badlav sirf Confirm ke baad hote hain.</p>
+          <p className="ai-hint">Enter to send, Shift+Enter for a new line. Changes happen only after you confirm.</p>
         </form>
       </section>
     </div>

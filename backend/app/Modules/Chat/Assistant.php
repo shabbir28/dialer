@@ -22,7 +22,7 @@ final class Assistant
         $deadline = microtime(true) + 80;
         for ($step = 0; $step < self::MAX_STEPS; $step++) {
             if (microtime(true) > $deadline) {
-                $this->say($conversation, 'assistant', 'Is mein zyada waqt lag gaya. Kripya apna sawal chhota karke dobara bhejein.');
+                $this->say($conversation, 'assistant', 'This took too long. Please send a shorter request and try again.');
                 return;
             }
             $reply = $this->model->complete($this->history($user, $organization, $conversation), self::tools());
@@ -36,7 +36,7 @@ final class Assistant
                 $this->say($conversation, 'tool', $this->tool($request, $user, $organization, $conversation, $message, $call), null, $call['id']);
             }
         }
-        $this->say($conversation, 'assistant', 'Main is kaam ko ek hi baar mein poora nahi kar saka. Kripya batayein ke agla qadam kya ho.');
+        $this->say($conversation, 'assistant', 'I could not finish this in one go. Tell me what to do next.');
     }
 
     /** Executes a member-approved action and lets the model report back (and continue if it has more to do). */
