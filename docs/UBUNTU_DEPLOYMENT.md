@@ -225,3 +225,16 @@ ssh -p 60337 -o ExitOnForwardFailure=yes -N -L 127.0.0.1:8081:127.0.0.1:8081 -L 
 ```
 
 Open [Sign in](http://127.0.0.1:8081/sign-in) on your workstation. Verify that sign-in, organization selection, Reports and Live Monitoring work. Use a synthetic Softphone rehearsal to verify saved history and check that the browser can subscribe to private monitoring over the tunnel. Keep a record of the exact Git commit and migration receipts. [Release and rollback checks](OPERATIONS_AND_RELEASE.md)
+
+## 7. Nginx hardening (prepared, not applied)
+
+These files close the audit findings "request rate limiting", "connection rate limiting" and "Fail2Ban Nginx protection not enabled". They are authored in the repository only. Nothing has been copied to or run on any server, and `nginx -t` has not been run because the development host has no Nginx. Review and test on the isolated staging site first.
+
+| Finding | File | Where it goes |
+| --- | --- | --- |
+| Request and connection rate limiting (zones) | `infrastructure/nginx/custom-dialer-rate-limit-zones.conf` | `/etc/nginx/conf.d/custom-dialer-rate-limit.conf` (http context) |
+| Request and connection rate limiting (use) | `infrastructure/nginx/custom-dialer-rate-limit.conf` | `include` inside the Dialvora server block; sign-in gets 5 requests per minute per address, API 20 per second, 429 on excess |
+| Fail2Ban Nginx protection | `infrastructure/fail2ban/nginx-dialer-limit-req.conf`, `infrastructure/fail2ban/jail.dialer.local` | `/etc/fail2ban/filter.d/` and `/etc/fail2ban/jail.d/dialer-nginx.local`; the SSH jail is untouched |
+| Duplicate server names | `infrastructure/nginx/check-nginx-security.sh` | Read-only audit that lists each duplicate `server_name` and its file. Remove or merge the extra block by hand after reviewing it |
+
+Apply order: install the zones file, add the include and the two `/api/v1/` lines, run `sudo nginx -t`, reload, then install the Fail2Ban filter and jail, run `sudo fail2ban-regex /var/log/nginx/error.log nginx-dialer-limit-req` and `sudo systemctl reload fail2ban`. Behind a gateway, configure `set_real_ip_from` and `real_ip_header` first, otherwise all visitors share one rate-limit budget and Fail2Ban would ban the gateway. Laravel's `identity-login` throttle remains the per-account limit. Roll back by removing the include and the zones file and reloading Nginx.
