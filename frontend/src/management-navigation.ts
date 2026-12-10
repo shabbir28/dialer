@@ -2,7 +2,18 @@
 export const managementMenu = [
   { name: 'Dashboard', links: [['/', 'Dashboard']] },
   { name: 'AI Assistant', links: [['/assistant', 'AI Assistant']] },
-  { name: 'Reports', links: [['/reports', 'Reports']] },
+  {
+    name: 'Reports',
+    links: [
+      ['/reports', 'Reports'],
+      ['/report-system-summary', 'System Summary'],
+      ['/report-user-stats', 'User Stats'],
+      ['/report-calls-by-day', 'Calls by Day'],
+      ['/report-calls-by-hour', 'Calls by Hour'],
+      ['/report-dispositions', 'Dispositions'],
+      ['/report-server-health', 'Server Health'],
+    ],
+  },
   { name: 'Call History', links: [['/call-history', 'Call History']] },
   { name: 'Campaigns', links: [['/campaigns', 'Campaigns']] },
   {

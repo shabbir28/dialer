@@ -1,6 +1,8 @@
 import { ChangePeriod, PeriodSelect } from './ReportLayout'
 import { useState } from 'react'
-import { ChartColumn } from 'lucide-react'
+import { Activity, BarChart3, CalendarDays, ChartColumn, Clock, ListChecks, Server } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { VdReport } from '../vicidial/VdReport'
 import { ReportDirectory } from './report-directory'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
@@ -224,7 +226,25 @@ function Reports() {
     </ChangePeriod.Provider>
   )
 }
+/** One sidebar entry per working report; each opens the same report the VICIdial Reports home opens. */
+function sidebarReport(spec: string[], label: string) {
+  return function SidebarReport() {
+    const navigate = useNavigate()
+    return <VdReport spec={spec} label={label} back={() => navigate(window.location.pathname.startsWith('/tools') ? '/tools/reports' : '/admin/reports')} />
+  }
+}
+const sidebarReports = [
+  ['/report-system-summary', 'System Summary', ['system-summary'], Activity, 'monitoring.read'],
+  ['/report-user-stats', 'User Stats', ['agent-calls'], BarChart3, 'agents.read'],
+  ['/report-calls-by-day', 'Calls by Day', ['calls-by-day'], CalendarDays, 'agents.read'],
+  ['/report-calls-by-hour', 'Calls by Hour', ['calls-by-hour'], Clock, 'agents.read'],
+  ['/report-dispositions', 'Dispositions', ['agent-dispositions'], ListChecks, 'agents.read'],
+  ['/report-server-health', 'Server Health', ['server-health'], Server, 'monitoring.read'],
+] as const
 export default [
+  ...sidebarReports.map(([path, title, spec, icon, permission]): WorkspacePage => ({
+    path, title, group: 'Insights', icon, requiresOrg: true, authenticated: true, permission, Component: sidebarReport([...spec], title),
+  })),
   {
     path: '/reports',
     title: 'Reports and analytics',
