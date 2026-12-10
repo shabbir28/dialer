@@ -36,6 +36,8 @@ final class SessionController
             'identity.version' => $user->session_version,
             'identity.expires_at' => now()->addHours(8)->timestamp,
         ]);
+        // Sign-ins and sign-outs make the VICIdial-style Time Sheet.
+        AuditTrail::recordFor($user->id, 'identity.session.signed_in', 'platform', $user->id, ApiResponse::requestId($request));
 
         return $this->identity($request, $user);
     }
@@ -50,6 +52,9 @@ final class SessionController
     public function logout(Request $request): JsonResponse
     {
         IdentityInput::read($request, []);
+        if ($request->user() !== null) {
+            AuditTrail::record($request, 'identity.session.signed_out', 'platform', $request->user()->id);
+        }
         Auth::guard('web')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

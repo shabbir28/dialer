@@ -2685,7 +2685,11 @@
                             "agent_screen_time_display",
                             "display_queue_count",
                             "agent_display_dialable_leads",
-                            "hide_call_log_info"
+                            "hide_call_log_info",
+                            "hotkeys_active",
+                            "manual_dial_allowed",
+                            "transfers_allowed",
+                            "recording_allowed"
                           ],
                           "properties": {
                             "per_call_notes": {
@@ -2741,9 +2745,37 @@
                             },
                             "hide_call_log_info": {
                               "type": "string"
+                            },
+                            "hotkeys_active": {
+                              "type": "string",
+                              "enum": [
+                                "Y",
+                                "N"
+                              ]
+                            },
+                            "manual_dial_allowed": {
+                              "type": "string",
+                              "enum": [
+                                "Y",
+                                "N"
+                              ]
+                            },
+                            "transfers_allowed": {
+                              "type": "string",
+                              "enum": [
+                                "Y",
+                                "N"
+                              ]
+                            },
+                            "recording_allowed": {
+                              "type": "string",
+                              "enum": [
+                                "Y",
+                                "N"
+                              ]
                             }
                           },
-                          "description": "Null unless the campaign was saved on the VICIdial campaign screens."
+                          "description": "Null unless the member's campaign was saved on the VICIdial campaign screens or the member has VICIdial user settings."
                         }
                       }
                     },

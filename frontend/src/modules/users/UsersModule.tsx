@@ -8,10 +8,11 @@ import { ApiError, apiRequest } from '../../workspace-api'
 import { readDirectory } from '../organizations/directory'
 import { UserEditor, type PlatformUser } from '../../identity'
 import catalog from '../../../../backend/resources/user-vicidial.json'
+import { TimeSheet, UserStats, UserStatus } from './UserActivity'
 import '../campaigns/campaigns.css'
 
 type Field = { key: string; label: string; type: 'choice' | 'text'; options?: string[]; max?: number; default: string; note?: string }
-type Section = { name: string; fields: Field[] }
+type Section = { name: string; fields: Field[]; min_level?: number }
 type Row = PlatformUser & { user_level?: number }
 type Settings = { id: number; user_level: number; vicidial: Record<string, string>; campaign_ranks: Record<string, number> }
 type Team = { id: number; name: string }
@@ -58,19 +59,24 @@ export function UsersModule() {
         : users.isError ? <ErrorState message="Users could not be loaded." retry={() => void users.refetch()} />
         : view === 'add' && canCreate ? <AddUser teams={teams.data ?? []} onDone={async (id) => { await refresh(); go({ view: 'modify', user: String(id) }) }} />
         : view === 'copy' && canCreate ? <CopyUser rows={rows} onDone={async (id) => { await refresh(); go({ view: 'modify', user: String(id) }) }} />
-        : view === 'search' ? <SearchUsers rows={rows} groupOf={groupOf} teams={teams.data ?? []} onModify={(id) => go({ view: 'modify', user: String(id) })} />
+        : view === 'search' ? <SearchUsers rows={rows} groupOf={groupOf} teams={teams.data ?? []} onOpen={(id, screen) => go({ view: screen, user: String(id) })} />
+        : view === 'stats' && selected ? <UserStats key={selected.id} id={selected.id} name={selected.name} />
+        : view === 'status' && selected ? <UserStatus key={selected.id} id={selected.id} name={selected.name} />
+        : view === 'time' && selected ? <TimeSheet key={selected.id} id={selected.id} name={selected.name} />
         : view === 'modify' && selected ? <ModifyUser key={selected.id} user={selected} canEdit={canEdit} canLevel={canCreate} group={groupOf(selected.id)} onChanged={refresh} go={go} />
-        : <UserList rows={rows} groupOf={groupOf} onModify={(id) => go({ view: 'modify', user: String(id) })} />}
+        : <UserList rows={rows} groupOf={groupOf} onOpen={(id, screen) => go({ view: screen, user: String(id) })} />}
     </section>
   )
 }
 
-function UserTable({ rows, groupOf, onModify }: { rows: Row[]; groupOf: (id: number) => string; onModify: (id: number) => void }) {
+type Open = (id: number, screen: 'modify' | 'stats' | 'status' | 'time') => void
+
+function UserTable({ rows, groupOf, onOpen }: { rows: Row[]; groupOf: (id: number) => string; onOpen: Open }) {
   if (rows.length === 0) return <EmptyState title="No users found" />
   return (
     <div className="vc-scroll">
       <table className="vc-table">
-        <thead><tr><th>User ID</th><th>Full name</th><th>Level</th><th>Group</th><th>Active</th><th>Email</th><th aria-label="Actions" /></tr></thead>
+        <thead><tr><th>User ID</th><th>Full name</th><th>Level</th><th>Group</th><th>Active</th><th>Email</th><th>Modify</th><th>Stats</th><th>Status</th><th>Time</th></tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.id}>
@@ -80,7 +86,10 @@ function UserTable({ rows, groupOf, onModify }: { rows: Row[]; groupOf: (id: num
               <td>{groupOf(r.id) || '---ALL---'}</td>
               <td><span className={'vc-yn ' + (r.active ? 'y' : 'n')}>{r.active ? 'Y' : 'N'}</span></td>
               <td className="vc-statuses">{r.email}</td>
-              <td><button type="button" className="vc-link" onClick={() => onModify(r.id)}>Modify</button></td>
+              <td><button type="button" className="vc-link" onClick={() => onOpen(r.id, 'modify')}>Modify</button></td>
+              <td><button type="button" className="vc-link" onClick={() => onOpen(r.id, 'stats')}>Stats</button></td>
+              <td><button type="button" className="vc-link" onClick={() => onOpen(r.id, 'status')}>Status</button></td>
+              <td><button type="button" className="vc-link" onClick={() => onOpen(r.id, 'time')}>Time</button></td>
             </tr>
           ))}
         </tbody>
@@ -89,18 +98,18 @@ function UserTable({ rows, groupOf, onModify }: { rows: Row[]; groupOf: (id: num
   )
 }
 
-function UserList({ rows, groupOf, onModify }: { rows: Row[]; groupOf: (id: number) => string; onModify: (id: number) => void }) {
+function UserList({ rows, groupOf, onOpen }: { rows: Row[]; groupOf: (id: number) => string; onOpen: Open }) {
   const [all, setAll] = useState(false)
   return (
     <div className="vc-card">
       <div className="vc-card-head"><h2>User listings</h2>
         <label className="vc-check"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />show all users (including inactive)</label></div>
-      <UserTable rows={rows.filter((r) => all || r.active)} groupOf={groupOf} onModify={onModify} />
+      <UserTable rows={rows.filter((r) => all || r.active)} groupOf={groupOf} onOpen={onOpen} />
     </div>
   )
 }
 
-function SearchUsers({ rows, groupOf, teams, onModify }: { rows: Row[]; groupOf: (id: number) => string; teams: Team[]; onModify: (id: number) => void }) {
+function SearchUsers({ rows, groupOf, teams, onOpen }: { rows: Row[]; groupOf: (id: number) => string; teams: Team[]; onOpen: Open }) {
   const [number, setNumber] = useState('')
   const [name, setName] = useState('')
   const [level, setLevel] = useState('')
@@ -116,7 +125,7 @@ function SearchUsers({ rows, groupOf, teams, onModify }: { rows: Row[]; groupOf:
         <label className="vc-row"><span className="vc-label">User Level</span><select aria-label="User Level" value={level} onChange={(e) => setLevel(e.target.value)}><option value="">Any</option>{LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}</select></label>
         <label className="vc-row"><span className="vc-label">User Group</span><select aria-label="User Group" value={group} onChange={(e) => setGroup(e.target.value)}><option value="">Any</option>{teams.map((t) => <option key={t.id} value={t.name}>{t.name}</option>)}</select></label>
       </div>
-      <UserTable rows={found} groupOf={groupOf} onModify={onModify} />
+      <UserTable rows={found} groupOf={groupOf} onOpen={onOpen} />
     </div>
   )
 }
@@ -251,7 +260,12 @@ function ModifyForm({ user, data, campaigns, canEdit, canLevel, group, url, onSa
     <form className="vc-modify" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
       <div className="vc-card">
         <div className="vc-card-head"><h2>Modify a user: <b>{user.id}</b> <span className="vc-sub">· {user.email}</span></h2>
-          {canEdit && <button type="button" className="vc-link" onClick={() => setEditor(true)}>Profile, workspace and access</button>}</div>
+          <div className="vc-tools">
+            <button type="button" className="vc-link" onClick={() => go({ view: 'stats', user: String(user.id) })}>User Stats</button>
+            <button type="button" className="vc-link" onClick={() => go({ view: 'status', user: String(user.id) })}>User Status</button>
+            <button type="button" className="vc-link" onClick={() => go({ view: 'time', user: String(user.id) })}>Time Sheet</button>
+            {canEdit && <button type="button" className="vc-link" onClick={() => setEditor(true)}>Profile, workspace and access</button>}
+          </div></div>
         <div className="vc-grid">
           <label className="vc-row"><span className="vc-label">Full Name</span><input aria-label="Full Name" required maxLength={100} value={name} disabled={!canEdit || !user.active} onChange={(e) => setName(e.target.value)} /></label>
           <label className="vc-row"><span className="vc-label">User Level</span>
@@ -263,7 +277,7 @@ function ModifyForm({ user, data, campaigns, canEdit, canLevel, group, url, onSa
           <label className="vc-row"><span className="vc-label">Active</span><input aria-label="Active" value={user.active ? 'Y' : 'N'} disabled /></label>
         </div>
       </div>
-      {sections.map((section) => {
+      {sections.filter((section) => !section.min_level || Number(values.user_level) >= section.min_level).map((section) => {
         const fields = section.fields.filter((f) => f.key !== 'user_level')
         const open = !closed.has(section.name)
         return (

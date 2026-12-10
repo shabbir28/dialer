@@ -16,6 +16,13 @@ final class CampaignSettings
         'pause_max', 'ready_max_logout', 'manual_dial_filter', 'agent_screen_time_display', 'display_queue_count',
         'agent_display_dialable_leads', 'hide_call_log_info'];
 
+    /** What the softphone does when no campaign is set up on the VICIdial screens (today's behaviour). */
+    private const NEUTRAL = ['per_call_notes' => 'ENABLED', 'wrapup_seconds' => '0', 'wrapup_message' => '', 'wrapup_bypass' => 'ENABLED',
+        'disable_dispo_screen' => 'DISPO_ENABLED', 'disable_dispo_status' => '', 'dispo_max' => '0', 'dispo_max_dispo' => '', 'pause_after_each_call' => 'N',
+        'scheduled_callbacks' => 'Y', 'agent_pause_codes_active' => 'N', 'pause_max' => '0', 'ready_max_logout' => '0', 'manual_dial_filter' => 'NONE',
+        'agent_screen_time_display' => 'DISABLED', 'display_queue_count' => 'N', 'agent_display_dialable_leads' => 'N', 'hide_call_log_info' => 'N',
+        'hotkeys_active' => 'Y', 'manual_dial_allowed' => 'Y', 'transfers_allowed' => 'Y', 'recording_allowed' => 'Y'];
+
     public function __construct(private readonly CampaignAccess $access) {}
 
     /**
@@ -26,6 +33,55 @@ final class CampaignSettings
      * @return array{campaign: array{id: int, name: string}|null, settings: array<string, string>|null}
      */
     public function effective(User $user, int $organization): array
+    {
+        $result = $this->campaignOnly($user, $organization);
+        $own = $user->isSuperAdmin() ? null : (DB::table('users')->where('id', $user->id)->value('vicidial'));
+        $own = is_string($own) ? (json_decode($own, true) ?: null) : null;
+        if ($own === null) {
+            return $result;
+        }
+        // The member's own VICIdial user screen: their switches, and overrides that win over the campaign.
+        $mine = $own['settings'] ?? [];
+        $catalog = [];
+        foreach (json_decode((string) file_get_contents(resource_path('user-vicidial.json')), true)['sections'] as $section) {
+            foreach ($section['fields'] as $field) {
+                $catalog[$field['key']] = (string) $field['default'];
+            }
+        }
+        $value = fn (string $key): string => (string) ($mine[$key] ?? $catalog[$key] ?? '');
+        $settings = $result['settings'] ?? self::NEUTRAL;
+        if (preg_match('/^\d+$/D', $value('wrapup_seconds_override')) === 1) {
+            $settings['wrapup_seconds'] = $value('wrapup_seconds_override');
+        }
+        if (preg_match('/^\d+$/D', $value('ready_max_logout')) === 1) {
+            $settings['ready_max_logout'] = $value('ready_max_logout');
+        }
+        foreach (['manual_dial_filter', 'hide_call_log_info'] as $key) {
+            if ($value($key) !== '' && $value($key) !== 'DISABLED') {
+                $settings[$key] = $value($key);
+            }
+        }
+        if ($value('scheduled_callbacks') === '0') {
+            $settings['scheduled_callbacks'] = 'N';
+        }
+        $settings['hotkeys_active'] = $value('hotkeys_active') === '1' ? 'Y' : 'N';
+        $settings['manual_dial_allowed'] = $value('agentcall_manual') === '0' ? 'N' : 'Y';
+        $settings['transfers_allowed'] = $value('vicidial_transfers') === '0' ? 'N' : 'Y';
+        $settings['recording_allowed'] = $value('vicidial_recording') === '0' ? 'N' : 'Y';
+
+        return ['campaign' => $result['campaign'], 'settings' => $settings];
+    }
+
+    /** Whether the member's VICIdial user screen allows manual dialing, transfers or recording control. */
+    public function allows(User $user, int $organization, string $what): bool
+    {
+        $settings = $this->effective($user, $organization)['settings'];
+
+        return ($settings[$what.'_allowed'] ?? 'Y') !== 'N';
+    }
+
+    /** @return array{campaign: array{id: int, name: string}|null, settings: array<string, string>|null} */
+    private function campaignOnly(User $user, int $organization): array
     {
         $ids = $this->access->ids($user, $organization);
         if ($ids === null || $ids === []) {
@@ -54,6 +110,7 @@ final class CampaignSettings
         foreach (self::AGENT_KEYS as $key) {
             $settings[$key] = (string) ($saved[$key] ?? $defaults[$key] ?? '');
         }
+        $settings += ['hotkeys_active' => 'Y', 'manual_dial_allowed' => 'Y', 'transfers_allowed' => 'Y', 'recording_allowed' => 'Y'];
 
         return ['campaign' => $campaign, 'settings' => $settings];
     }
@@ -84,7 +141,7 @@ final class CampaignSettings
         if ($effective['settings'] === null || ! str_contains($effective['settings']['manual_dial_filter'], 'CAMPLISTS')) {
             return null;
         }
-        $lists = $this->campaignLists($organization, $effective['campaign']['id']);
+        $lists = $effective['campaign'] === null ? [] : $this->campaignLists($organization, $effective['campaign']['id']);
         $digits = preg_replace('/\D/', '', $destination) ?? '';
         $national = strlen($digits) === 11 && $digits[0] === '1' ? substr($digits, 1) : $digits;
         $found = $lists !== [] && DB::table('lead_records')->where('organization_id', $organization)->whereNull('deleted_at')->whereIn('list_id', $lists)
@@ -139,7 +196,7 @@ final class CampaignSettings
                 ->count();
         }
         if ($settings['agent_display_dialable_leads'] === 'Y') {
-            $lists = $this->campaignLists($organization, $effective['campaign']['id']);
+            $lists = $effective['campaign'] === null ? [] : $this->campaignLists($organization, $effective['campaign']['id']);
             $stats['dialable_leads'] = $lists === [] ? 0 : DB::table('lead_records')->where('organization_id', $organization)
                 ->whereNull('deleted_at')->whereIn('list_id', $lists)->count();
         }

@@ -1,5 +1,5 @@
 {
- "source": "VICIdial 2.14 user modify screen (field names, labels and choices only)",
+ "source": "VICIdial 2.14 user modify screen, agent and administrator levels (field names, labels and choices only)",
  "sections": [
   {
    "name": "User",
@@ -87,6 +87,14 @@
      "type": "text",
      "max": 50,
      "default": ""
+    },
+    {
+     "key": "user_group_two",
+     "label": "VERM Secondary User Group",
+     "type": "text",
+     "max": 255,
+     "default": "",
+     "note": "Set from this workspace"
     }
    ]
   },
@@ -494,6 +502,666 @@
      "type": "text",
      "max": 100,
      "default": ""
+    }
+   ]
+  },
+  {
+   "name": "Admin interface options",
+   "min_level": 8,
+   "fields": [
+    {
+     "key": "realtime_block_user_info",
+     "label": "Realtime Block User Info",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "admin_hide_lead_data",
+     "label": "Admin Hide Lead Data",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "admin_hide_phone_data",
+     "label": "Admin Hide Phone Data",
+     "type": "choice",
+     "options": [
+      "0",
+      "1",
+      "2_DIGITS",
+      "3_DIGITS",
+      "4_DIGITS"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "ignore_group_on_search",
+     "label": "Search Lead Ignore Group Restrictions",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "view_reports",
+     "label": "View Reports",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "alter_agent_interface_options",
+     "label": "Alter Agent Interface Options",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "modify_users",
+     "label": "Modify Users",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "change_agent_campaign",
+     "label": "Change Agent Campaign",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "delete_users",
+     "label": "Delete Users",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "modify_usergroups",
+     "label": "Modify User Groups",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "delete_user_groups",
+     "label": "Delete User Groups",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "modify_lists",
+     "label": "Modify Lists",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "delete_lists",
+     "label": "Delete Lists",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "load_leads",
+     "label": "Load Leads",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "modify_leads",
+     "label": "Modify Leads",
+     "type": "choice",
+     "options": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "export_gdpr_leads",
+     "label": "GDPR-Compliant Export Delete Leads",
+     "type": "text",
+     "max": 255,
+     "default": ""
+    },
+    {
+     "key": "download_lists",
+     "label": "Download Lists",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "export_reports",
+     "label": "Export Reports",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "delete_from_dnc",
+     "label": "Delete From DNC Lists",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "modify_campaigns",
+     "label": "Modify Campaigns",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "campaign_detail",
+     "label": "Campaign Detail",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "modify_dial_prefix",
+     "label": "Modify Campaign Dial Prefix",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "delete_campaigns",
+     "label": "Delete Campaigns",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "modify_ingroups",
+     "label": "Modify In-Groups",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "delete_ingroups",
+     "label": "Delete In-Groups",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "modify_inbound_dids",
+     "label": "Modify DIDs",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "delete_inbound_dids",
+     "label": "Delete DIDs",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "modify_custom_dialplans",
+     "label": "Modify Custom Dialplans",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "modify_remoteagents",
+     "label": "Modify Remote Agents",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "delete_remote_agents",
+     "label": "Delete Remote Agents",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "modify_scripts",
+     "label": "Modify Scripts",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "delete_scripts",
+     "label": "Delete Scripts",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "modify_filters",
+     "label": "Modify Filters",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "delete_filters",
+     "label": "Delete Filters",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "ast_admin_access",
+     "label": "AGC Admin Access",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "ast_delete_phones",
+     "label": "AGC Delete Phones",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "modify_call_times",
+     "label": "Modify Call Times",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "delete_call_times",
+     "label": "Delete Call Times",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "modify_servers",
+     "label": "Modify Servers",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "modify_shifts",
+     "label": "Modify Shifts",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "modify_phones",
+     "label": "Modify Phones",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "modify_carriers",
+     "label": "Modify Carriers",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "modify_labels",
+     "label": "Modify Labels",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "modify_colors",
+     "label": "Modify Colors",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "modify_statuses",
+     "label": "Modify Statuses",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "modify_voicemail",
+     "label": "Modify Voicemail",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "modify_audiostore",
+     "label": "Modify Audio Store",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "modify_moh",
+     "label": "Modify Music On Hold",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "modify_tts",
+     "label": "Modify TTS",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "modify_contacts",
+     "label": "Modify Contacts",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "callcard_admin",
+     "label": "CallCard Access",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "add_timeclock_log",
+     "label": "Add Timeclock Log Record",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "modify_timeclock_log",
+     "label": "Modify Timeclock Log Record",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "delete_timeclock_log",
+     "label": "Delete Timeclock Log Record",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "manager_shift_enforcement_override",
+     "label": "Manager Shift Enforcement Override",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "pause_code_approval",
+     "label": "Manager Pause Code Approval",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "modify_ip_lists",
+     "label": "Modify IP Lists",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "ignore_ip_list",
+     "label": "Ignore IP List",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "two_factor_override",
+     "label": "Two Factor Auth Override",
+     "type": "choice",
+     "options": [
+      "NOT_ACTIVE",
+      "DISABLED"
+     ],
+     "default": "NOT_ACTIVE"
+    },
+    {
+     "key": "vdc_agent_api_access",
+     "label": "Agent API Access",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "api_list_restrict",
+     "label": "API List Restrict",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "api_only_user",
+     "label": "API Only User",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "modify_same_user_level",
+     "label": "Modify Same User Level",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "download_invalid_files",
+     "label": "Download Invalid Files",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "alter_admin_interface_options",
+     "label": "Alter Admin Interface Options",
+     "type": "choice",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
     }
    ]
   }

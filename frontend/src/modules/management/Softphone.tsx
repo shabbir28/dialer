@@ -224,7 +224,10 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const changingPresence = presencePending || (controls.isPending && controls.variables && 'paused' in controls.variables)
   const ready = assignment.isSuccess && paused === false && !changingPresence
   const changingControls = controls.isPending || selection !== null
-  const canDial = allows('manual_dial') && ready
+  // The member's VICIdial user screen can turn manual dialing, transfers, recording control and hot keys off.
+  const canDial = allows('manual_dial') && ready && rules?.manual_dial_allowed !== 'N'
+  const canTransfer = allows('transfer') && rules?.transfers_allowed !== 'N'
+  const hotkeysOn = rules?.hotkeys_active !== 'N'
   const inboundAllowed = allows('inbound_calls') && assignment.data?.data.can_receive === true
   const canReceive = inboundAllowed && ready
   const [phase, setPhase] = useState<Phase>('idle')
@@ -264,7 +267,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       if (event.ctrlKey || event.metaKey || event.altKey || !/^[1-9]$/.test(event.key)) return
       const target = event.target as HTMLElement | null
       if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA'].includes(target.tagName))) return
-      const choice = wrapupChoices.data?.find((c) => c.shortcut === event.key)
+      const choice = hotkeysOn ? wrapupChoices.data?.find((c) => c.shortcut === event.key) : undefined
       if (choice) { event.preventDefault(); setDisposition(String(choice.id)); setError('') }
     }
     window.addEventListener('keydown', onKey)
@@ -836,7 +839,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                 </div>
                 {keypad}
                 <button type="submit" className="phone-call" disabled={!number || requestingAction || changingControls || wrapLeft > 0}><Phone size={18} />Call</button>
-              </> : <p className="text-muted">{paused ? 'Resume availability to start new calls.' : !ready ? 'Waiting for softphone availability.' : 'Manual dial is disabled for your group.'}</p>}
+              </> : <p className="text-muted">{paused ? 'Resume availability to start new calls.' : !ready ? 'Waiting for softphone availability.' : rules?.manual_dial_allowed === 'N' ? 'Manual dialing is turned off for your account.' : 'Manual dial is disabled for your group.'}</p>}
               {error && <p role="alert">{error}</p>}
               <div className="phone-options">
                 <Button aria-pressed={sound} onClick={() => setSound(!sound)}>{sound ? <Volume2 /> : <VolumeX />}Tones</Button>
@@ -863,9 +866,9 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                     <button type="button" aria-pressed={muted} onClick={() => { const next = !muted; setMuted(next); if (liveMode) browser.mute(next) }}>{muted ? <MicOff /> : <Mic />}{muted ? 'Unmute' : 'Mute'}</button>
                     {liveMode && <button type="button" aria-pressed={noise} onClick={toggleNoise}><AudioLines />Noise {noise ? 'on' : 'off'}</button>}
                     {warm === 'none' && <button type="button" aria-pressed={held} disabled={requestingAction} onClick={() => void toggleHold()}>{held ? <Play /> : <Pause />}{held ? 'Resume' : 'Hold'}</button>}
-                    {liveMode && recordingOn && <button type="button" aria-pressed={recording === 'paused'} disabled={requestingAction} onClick={() => void toggleRecording()}><CircleDot />{recording === 'paused' ? 'Resume recording' : 'Pause recording'}</button>}
+                    {liveMode && recordingOn && rules?.recording_allowed !== 'N' && <button type="button" aria-pressed={recording === 'paused'} disabled={requestingAction} onClick={() => void toggleRecording()}><CircleDot />{recording === 'paused' ? 'Resume recording' : 'Pause recording'}</button>}
                     {!liveMode && <button type="button" aria-pressed={panel === 'keypad'} onClick={() => setPanel(panel === 'keypad' ? 'none' : 'keypad')}><Grid3x3 />Keypad</button>}
-                    {allows('transfer') && warm === 'none' && <button type="button" aria-pressed={panel === 'transfer'} onClick={() => setPanel(panel === 'transfer' ? 'none' : 'transfer')}><PhoneForwarded />Transfer</button>}
+                    {canTransfer && warm === 'none' && <button type="button" aria-pressed={panel === 'transfer'} onClick={() => setPanel(panel === 'transfer' ? 'none' : 'transfer')}><PhoneForwarded />Transfer</button>}
                   </div>
                   {panel === 'keypad' && <><output aria-label="Digits sent">{sent || 'Press a key to send a tone'}</output>{keypad}</>}
                   {liveMode && recordingOn && <p role="status" className="phone-live"><CircleDot size={14} /> {recording === 'paused' ? 'Recording paused: nothing is being recorded.' : 'This call is being recorded.'}</p>}
@@ -879,7 +882,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                     </div>
                   )}
                   {warm === 'conference' && <p role="status" className="phone-live"><Users size={14} /> Three-way call with {warmWith}. When you leave, they and the customer stay connected.</p>}
-                  {panel === 'transfer' && allows('transfer') && warm === 'none' && (
+                  {panel === 'transfer' && canTransfer && warm === 'none' && (
                     <form className="phone-transfer" onSubmit={(e) => { e.preventDefault(); if (transferMode === 'queue') void submitQueue(); else void submitTransfer() }}>
                       {liveMode && (
                         <div className="phone-pair" role="group" aria-label="Transfer type">
@@ -926,7 +929,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                     : wrapupChoices.isError ? 'Dispositions unavailable' : wrapupChoices.data.length
                       ? 'Select disposition (optional)' : 'No dispositions available'}</option>
                   {wrapupChoices.data?.map(choice => <option key={choice.id} value={choice.id}>
-                    {(choice.shortcut ? '[' + choice.shortcut + '] ' : '') + (session?.role === 'super_admin' ? choice.label + ' · ' + (choice.campaign_name ?? 'All campaigns') : choice.label)}
+                    {(choice.shortcut && hotkeysOn ? '[' + choice.shortcut + '] ' : '') + (session?.role === 'super_admin' ? choice.label + ' · ' + (choice.campaign_name ?? 'All campaigns') : choice.label)}
                   </option>)}
                 </select>
               </Field>}

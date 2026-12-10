@@ -34,6 +34,8 @@ final class SoftphoneDialController
         CallEventBroadcaster $stream,
     ): JsonResponse {
         DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
+        // The member's VICIdial user screen: Agent Call Manual 0 turns manual dialing off.
+        abort_unless(app(\App\Modules\Campaigns\CampaignSettings::class)->allows($request->user(), $organization, 'manual_dial'), 403, 'Manual dialing is turned off for your account.');
         abort_if($dialer->state($organization, $request->user())['paused'], 409, 'Resume availability before starting a call.');
         $destination = $request->validated('destination');
         $line = $extensions->resolve($organization, $request->user());
