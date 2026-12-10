@@ -24,3 +24,8 @@ createRoot(root).render(
     </MantineRoot>
   </StrictMode>,
 );
+
+// Fetch the heavy admin code while the browser is idle, in parallel with the sign-in check, instead of after it.
+const warmUp = () => { void import("./workspace-pages"); void import("./Overview"); };
+if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(warmUp, { timeout: 1500 });
+else globalThis.setTimeout(warmUp, 800);
