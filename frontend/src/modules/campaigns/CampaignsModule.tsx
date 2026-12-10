@@ -8,6 +8,7 @@ import { ApiError, apiRequest } from '../../workspace-api'
 import { readDirectory } from '../organizations/directory'
 import type { CampaignRow } from '../configuration-review/CampaignWorkspace'
 import { defaultSettings, fieldByKey, readSettings, sections, writeSettings, type CoreOptions, type ViciField } from './vicidial'
+import { TableEditor, TableListing, tables } from './CampaignTables'
 import './campaigns.css'
 
 /** The fields VICIdial asks for on "Add A New Campaign", in its order. */
@@ -33,6 +34,8 @@ function Campaigns({ orgId }: { orgId: number }) {
   const registry = useQuery({ queryKey: ['registry', base], queryFn: ({ signal }) => readDirectory<CampaignRow>(base, signal) })
   const rows = (registry.data ?? []).filter((r) => !r.archived_at)
   const selected = rows.find((r) => String(r.id) === params.get('campaign'))
+  const table = tables.find((t) => t.key === params.get('t'))
+  const ordered = rows.filter((r) => !r.parent_id).flatMap((parent) => [parent, ...rows.filter((r) => r.parent_id === parent.id)])
 
   return (
     <section className="vc-page" aria-label="Campaigns">
@@ -43,11 +46,16 @@ function Campaigns({ orgId }: { orgId: number }) {
           {canEdit && <button type="button" className={view === 'add' ? 'on' : ''} onClick={() => go({ view: 'add' })}>Add A New Campaign</button>}
           {canEdit && <button type="button" className={view === 'copy' ? 'on' : ''} onClick={() => go({ view: 'copy' })}>Copy Campaign</button>}
         </nav>
+        <nav className="vc-nav vc-subnav" aria-label="Campaign sub-screens">
+          {tables.map((t) => <button key={t.key} type="button" className={view === 'table' && table?.key === t.key ? 'on' : ''} onClick={() => go({ view: 'table', t: t.key })}>{t.label}</button>)}
+        </nav>
       </header>
       {registry.isPending ? <Skeleton label="Loading campaigns" />
         : registry.isError ? <ErrorState message="Campaigns could not be loaded." retry={() => void registry.refetch()} />
         : view === 'add' && canEdit ? <AddCampaign base={base} rows={rows} parentId={params.get('parent')} onDone={(id) => go({ view: 'modify', campaign: String(id) })} />
         : view === 'copy' && canEdit ? <CopyCampaign base={base} rows={rows} onDone={(id) => go({ view: 'modify', campaign: String(id) })} />
+        : view === 'table' && table && selected ? <TableEditor key={table.key + ':' + selected.id + ':' + selected.configuration.revision} base={base} table={table} row={selected} canEdit={canEdit} />
+        : view === 'table' && table ? <TableListing table={table} rows={ordered} onModify={(id) => go({ view: 'table', t: table.key, campaign: String(id) })} />
         : view === 'modify' && selected ? <ModifyCampaign key={selected.id + ':' + selected.configuration.revision} base={base} row={selected} rows={rows} canEdit={canEdit} go={go} />
         : <CampaignList rows={rows} onModify={(id) => go({ view: 'modify', campaign: String(id) })} />}
     </section>

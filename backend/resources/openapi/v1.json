@@ -42315,6 +42315,460 @@
               }
             },
             "additionalProperties": false
+          },
+          "vicidial_tables": {
+            "type": "object",
+            "description": "VICIdial campaign sub-screens (catalog: backend/resources/campaign-vicidial-tables.json).",
+            "properties": {
+              "statuses": {
+                "type": "array",
+                "maxItems": 200,
+                "description": "Custom statuses within this campaign",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "maxLength": 6,
+                      "pattern": "^[A-Za-z0-9]{1,6}$"
+                    },
+                    "status_name": {
+                      "type": "string",
+                      "maxLength": 30
+                    },
+                    "category": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 20
+                    },
+                    "selectable": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "Y",
+                        "N",
+                        null
+                      ]
+                    },
+                    "human_answered": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "Y",
+                        "N",
+                        null
+                      ]
+                    },
+                    "sale": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "Y",
+                        "N",
+                        null
+                      ]
+                    },
+                    "dnc": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "Y",
+                        "N",
+                        null
+                      ]
+                    },
+                    "customer_contact": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "Y",
+                        "N",
+                        null
+                      ]
+                    },
+                    "not_interested": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "Y",
+                        "N",
+                        null
+                      ]
+                    },
+                    "unworkable": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "Y",
+                        "N",
+                        null
+                      ]
+                    },
+                    "scheduled_callback": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "Y",
+                        "N",
+                        null
+                      ]
+                    },
+                    "completed": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "Y",
+                        "N",
+                        null
+                      ]
+                    },
+                    "answering_machine": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "Y",
+                        "N",
+                        null
+                      ]
+                    },
+                    "min_sec": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "max_sec": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "status_name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "hotkeys": {
+                "type": "array",
+                "maxItems": 9,
+                "description": "Hot keys within this campaign",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "hotkey": {
+                      "type": "string",
+                      "enum": [
+                        "1",
+                        "2",
+                        "3",
+                        "4",
+                        "5",
+                        "6",
+                        "7",
+                        "8",
+                        "9"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "maxLength": 6,
+                      "pattern": "^[A-Za-z0-9]{1,6}$"
+                    }
+                  },
+                  "required": [
+                    "hotkey",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "recycle": {
+                "type": "array",
+                "maxItems": 100,
+                "description": "Lead recycling within this campaign",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "maxLength": 6,
+                      "pattern": "^[A-Za-z0-9]{1,6}$"
+                    },
+                    "attempt_delay": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "attempt_maximum": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "1",
+                        "2",
+                        "3",
+                        "4",
+                        "5",
+                        "6",
+                        "7",
+                        "8",
+                        "9",
+                        "10",
+                        null
+                      ]
+                    },
+                    "active": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "Y",
+                        "N",
+                        null
+                      ]
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "auto_alt": {
+                "type": "array",
+                "maxItems": 100,
+                "description": "Alt number dialing statuses for this campaign",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "maxLength": 6,
+                      "pattern": "^[A-Za-z0-9]{1,6}$"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "list_mix": {
+                "type": "array",
+                "maxItems": 40,
+                "description": "List mixes for this campaign",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "vcl_id": {
+                      "type": "string",
+                      "maxLength": 20,
+                      "pattern": "^[A-Za-z0-9_-]{2,20}$"
+                    },
+                    "vcl_name": {
+                      "type": "string",
+                      "maxLength": 50
+                    },
+                    "mix_method": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "EVEN_MIX",
+                        "IN_ORDER",
+                        "RANDOM",
+                        null
+                      ]
+                    },
+                    "status": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "ACTIVE",
+                        "INACTIVE",
+                        null
+                      ]
+                    },
+                    "list_mix_container": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 4000
+                    }
+                  },
+                  "required": [
+                    "vcl_id",
+                    "vcl_name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "pause_codes": {
+                "type": "array",
+                "maxItems": 100,
+                "description": "Pause codes for this campaign",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "pause_code": {
+                      "type": "string",
+                      "maxLength": 6,
+                      "pattern": "^[A-Za-z0-9]{1,6}$"
+                    },
+                    "pause_code_name": {
+                      "type": "string",
+                      "maxLength": 30
+                    },
+                    "billable": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "YES",
+                        "NO",
+                        "HALF",
+                        null
+                      ]
+                    },
+                    "require_mgr_approval": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "YES",
+                        "NO",
+                        null
+                      ]
+                    }
+                  },
+                  "required": [
+                    "pause_code",
+                    "pause_code_name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "presets": {
+                "type": "array",
+                "maxItems": 100,
+                "description": "Transfer presets for this campaign",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "preset_name": {
+                      "type": "string",
+                      "maxLength": 40
+                    },
+                    "preset_number": {
+                      "type": "string",
+                      "maxLength": 50,
+                      "pattern": "^[0-9*#]{1,50}$"
+                    },
+                    "preset_dtmf": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 50
+                    },
+                    "preset_hide_number": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "Y",
+                        "N",
+                        null
+                      ]
+                    }
+                  },
+                  "required": [
+                    "preset_name",
+                    "preset_number"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "ac_cid": {
+                "type": "array",
+                "maxItems": 1000,
+                "description": "Areacode caller IDs for this campaign",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "areacode": {
+                      "type": "string",
+                      "maxLength": 5,
+                      "pattern": "^[0-9]{2,5}$"
+                    },
+                    "outbound_cid": {
+                      "type": "string",
+                      "maxLength": 20,
+                      "pattern": "^[0-9]{4,20}$"
+                    },
+                    "cid_description": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 50
+                    },
+                    "active": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "Y",
+                        "N",
+                        null
+                      ]
+                    }
+                  },
+                  "required": [
+                    "areacode",
+                    "outbound_cid"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "additionalProperties": false
           }
         },
         "additionalProperties": false

@@ -5,6 +5,7 @@
 .vc-nav { display: inline-flex; gap: 4px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .vc-nav button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 600; padding: 6px 11px; border-radius: 7px; cursor: pointer; }
 .vc-nav button:hover { color: var(--ink); }
+.vc-subnav { flex-basis: 100%; flex-wrap: wrap; }
 .vc-nav button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
 
 .vc-card { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); min-width: 0; }
@@ -57,3 +58,12 @@
   .vc-row { grid-template-columns: minmax(0, 1fr); }
   .vc-row small { grid-column: 1; }
 }
+
+/* Sub-screen tables */
+.vc-edit td { padding: 4px 8px; }
+.vc-edit select, .vc-edit input, .vc-edit textarea { height: 26px; min-width: 64px; max-width: 220px; padding: 0 6px; font-size: 12px; }
+.vc-edit textarea { height: auto; min-width: 220px; padding: 4px 6px; font-family: ui-monospace, Consolas, monospace; }
+.vc-row textarea { width: 100%; min-height: 54px; padding: 6px 8px; font-size: 12px; font-family: ui-monospace, Consolas, monospace; }
+.vc-icon { display: inline-grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 7px; background: none; color: var(--muted); cursor: pointer; }
+.vc-icon:hover { color: var(--error, #d1343b); border-color: currentColor; }
+.vc-pad { padding: 0 12px 12px; display: flex; justify-content: flex-end; }
