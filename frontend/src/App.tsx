@@ -279,17 +279,22 @@ function Shielded({ page }: { page: WorkspacePage }) {
   )
 }
 function WorkspaceBoot() {
-  const bar = (key: number, extra = '') => <i key={key} className={'wb-bar ' + extra} />
-  const row = (key: number) => <div key={key} className="wb-row">{[0, 1, 2, 3].map(index => bar(index))}</div>
+  const widths = ['w80', 'w60', 'w70', 'w50', 'w80', 'w60', 'w70', 'w50']
   return (
     <div className="workspace-boot" role="status" aria-busy="true">
       <span className="sr-only">Loading workspace…</span>
-      <aside className="wb-side">{bar(0, 'tall')}{[1, 2, 3, 4, 5, 6].map(index => bar(index))}</aside>
-      <main className="wb-main">
-        {bar(0, 'tall')}
-        <div className="wb-cards">{[0, 1, 2, 3].map(index => <div key={index} className="wb-card">{bar(0, 'w60')}{bar(1, 'w40')}</div>)}</div>
-        <div className="wb-table">{[0, 1, 2, 3].map(row)}</div>
-      </main>
+      <aside className="wb-side">
+        <i className="wb-logo" />
+        {widths.map((width, index) => <div key={index} className="wb-item"><i className="wb-dot" /><i className={'wb-bar ' + width} /></div>)}
+      </aside>
+      <div className="wb-main">
+        <div className="wb-top"><i className="wb-search" /><i className="wb-spacer" /><i className="wb-round" /><i className="wb-round" /><i className="wb-round" /></div>
+        <main className="wb-body">
+          <div className="wb-head"><i className="wb-bar tall" /><i className="wb-bar w40" /></div>
+          <div className="wb-cards">{[0, 1, 2, 3, 4, 5].map(index => <div key={index} className="wb-card"><i className="wb-dot" /><i className="wb-bar w60" /><i className="wb-bar w40" /></div>)}</div>
+          <div className="wb-table">{[0, 1, 2, 3, 4, 5].map(index => <div key={index} className="wb-row"><i className="wb-bar w80" /><i className="wb-bar w60" /><i className="wb-bar w70" /><i className="wb-bar w50" /></div>)}</div>
+        </main>
+      </div>
     </div>
   )
 }
