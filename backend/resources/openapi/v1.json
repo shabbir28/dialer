@@ -19364,6 +19364,25 @@
                             "items": {
                               "type": "string"
                             }
+                          },
+                          "weights": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "additionalProperties": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 100
+                            },
+                            "description": "Criterion weights adding up to 100; null means equal weights."
+                          },
+                          "critical": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Criteria where a score of 0 is a compliance failure."
                           }
                         },
                         "required": [
@@ -19437,6 +19456,25 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "weights": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "additionalProperties": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100
+                    },
+                    "description": "Criterion weights adding up to 100; null means equal weights."
+                  },
+                  "critical": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Criteria where a score of 0 is a compliance failure."
                   }
                 },
                 "required": [
@@ -19480,6 +19518,25 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "weights": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "additionalProperties": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                          },
+                          "description": "Criterion weights adding up to 100; null means equal weights."
+                        },
+                        "critical": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Criteria where a score of 0 is a compliance failure."
                         }
                       },
                       "required": [
@@ -19639,6 +19696,20 @@
                           "created_at": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "weighted_score": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 100
+                          },
+                          "critical_failed": {
+                            "type": "boolean"
+                          },
+                          "critical_failures": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
                           }
                         },
                         "required": [
@@ -19648,7 +19719,10 @@
                           "recording_id",
                           "reviewer_id",
                           "scores",
-                          "created_at"
+                          "created_at",
+                          "weighted_score",
+                          "critical_failed",
+                          "critical_failures"
                         ],
                         "additionalProperties": false
                       }
@@ -19786,6 +19860,20 @@
                         "created_at": {
                           "type": "string",
                           "format": "date-time"
+                        },
+                        "weighted_score": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "critical_failed": {
+                          "type": "boolean"
+                        },
+                        "critical_failures": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
                         }
                       },
                       "required": [
@@ -19795,7 +19883,10 @@
                         "recording_id",
                         "reviewer_id",
                         "scores",
-                        "created_at"
+                        "created_at",
+                        "weighted_score",
+                        "critical_failed",
+                        "critical_failures"
                       ],
                       "additionalProperties": false
                     },

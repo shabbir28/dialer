@@ -20,6 +20,8 @@ interface Rubric {
   id: number
   name: string
   criteria: string[]
+  weights?: Record<string, number> | null
+  critical?: string[]
 }
 interface Evaluation {
   id: number
@@ -27,6 +29,9 @@ interface Evaluation {
   template_id: number
   reviewer_id: number
   scores: Record<string, number>
+  weighted_score?: number
+  critical_failed?: boolean
+  critical_failures?: string[]
 }
 function Recordings() {
   const { orgId, session, organizations, notify } = useWorkspace()
@@ -165,6 +170,13 @@ function Recordings() {
                 value: (r) => choices.data?.find((t) => t.id === r.template_id)?.name ?? r.template_id,
               },
               { id: 'reviewer', label: 'Reviewer ID', value: (r) => r.reviewer_id },
+              { id: 'total', label: 'Score (0-100)', value: (r) => r.weighted_score ?? '—' },
+              {
+                id: 'compliance',
+                label: 'Compliance',
+                value: (r) => (r.critical_failed ? 'Critical failure' : 'No critical failure'),
+                render: (r) => (r.critical_failed ? <strong role="status">Critical failure: {r.critical_failures?.join(', ')}</strong> : 'No critical failure'),
+              },
               {
                 id: 'score',
                 label: 'Scores',
@@ -184,6 +196,8 @@ function Recordings() {
           columns={[
             { id: 'name', label: 'Template', value: (r) => r.name },
             { id: 'criteria', label: 'Criteria', value: (r) => r.criteria.join(', ') },
+            { id: 'weights', label: 'Weights', value: (r) => (r.weights ? Object.entries(r.weights).map(([k, n]) => k + ' ' + n + '%').join(' · ') : 'Equal') },
+            { id: 'critical', label: 'Critical', value: (r) => (r.critical?.length ? r.critical.join(', ') : '—') },
           ]}
         />
       ) : (
@@ -264,8 +278,10 @@ function Recordings() {
               label: 'Criteria',
               help: 'Comma-separated lowercase criterion names. Each is scored from 0 to 5.',
             },
+            { name: 'weights', label: 'Weights (optional)', help: 'name:percent pairs adding up to 100, for example clarity:60, accuracy:40. Leave empty for equal weights.' },
+            { name: 'critical', label: 'Critical criteria (optional)', help: 'Comma-separated. A score of 0 on one of these is flagged as a compliance failure, whatever the total.' },
           ]}
-          schema={z.object({ name: z.string().min(1), criteria: z.string().min(1) })}
+          schema={z.object({ name: z.string().min(1), criteria: z.string().min(1), weights: z.string().optional(), critical: z.string().optional() })}
           onClose={clear}
           onSave={async (v) => {
             await apiRequest(base + 'qa-templates', {
@@ -273,6 +289,8 @@ function Recordings() {
               body: JSON.stringify({
                 name: v.name,
                 criteria: (v.criteria ?? '').split(',').map((x) => x.trim()),
+                ...(v.weights?.trim() ? { weights: Object.fromEntries(v.weights.split(',').map((pair) => { const [key, value] = pair.split(':'); return [(key ?? '').trim(), Number(value)] })) } : {}),
+                ...(v.critical?.trim() ? { critical: v.critical.split(',').map((x) => x.trim()) } : {}),
               }),
             })
             await refresh('Template saved')
