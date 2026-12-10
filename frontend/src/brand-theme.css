@@ -1,10 +1,10 @@
 /*
- * Brand colours: teal #349daf is the main colour, orange #f88a1e the second one. Imported after every other
+ * Brand colours: teal #349daf is the main colour, orange #1f7490 the second one. Imported after every other
  * stylesheet, so it only restyles. Both modes use the same two hues; text-sized teal on white is darkened for contrast.
  */
 :root {
   --brand-teal: #349daf;
-  --brand-orange: #f88a1e;
+  --brand-orange: #1f7490;
   --accent: #23808f;
   --accent-ink: #ffffff;
   --accent-tint: #e4f3f6;
@@ -12,10 +12,10 @@
   --action-line: #349daf;
   --action-ink: #ffffff;
   --selected: #e4f3f6;
-  --signal: #f88a1e;
-  --focus: #f88a1e;
+  --signal: #1f7490;
+  --focus: #1f7490;
   --chart-a: #349daf;
-  --chart-b: #f88a1e;
+  --chart-b: #1f7490;
   --brand-dark: #0d3a42;
   --brand-line: #2a8394;
   --brand-mute: #cfe9ee;
@@ -28,10 +28,10 @@
   --action-line: #349daf;
   --action-ink: #ffffff;
   --selected: #11292e;
-  --signal: #f88a1e;
-  --focus: #f88a1e;
+  --signal: #1f7490;
+  --focus: #1f7490;
   --chart-a: #349daf;
-  --chart-b: #f88a1e;
+  --chart-b: #1f7490;
   --brand-dark: #061a1e;
 }
 :root :is(.btn-primary, .phone-call):hover:not(:disabled) { background: #2b8696; }
@@ -41,16 +41,16 @@
 :root .alert-dot { background: var(--brand-orange); }
 :root input[type='checkbox'], :root input[type='radio'] { accent-color: var(--brand-teal); }
 
-/* ---- Gradient theme: teal #349daf -> orange #f88a1e ---- */
+/* ---- Gradient theme: teal #349daf -> orange #1f7490 ---- */
 :root {
-  --grad: linear-gradient(135deg, #349daf 0%, #f9a853 100%);
-  --grad-soft: linear-gradient(135deg, rgba(52, 157, 175, .14) 0%, rgba(249, 168, 83, .13) 100%);
-  --grad-hover: linear-gradient(135deg, #2b8696 0%, #f09a3e 100%);
-  --grad-line: linear-gradient(90deg, #349daf, #f9a853);
+  --grad: linear-gradient(135deg, #3fb0c2 0%, #1f7490 100%);
+  --grad-soft: linear-gradient(135deg, rgba(52, 157, 175, .14) 0%, rgba(31, 116, 144, .13) 100%);
+  --grad-hover: linear-gradient(135deg, #2b8696 0%, #1a6a84 100%);
+  --grad-line: linear-gradient(90deg, #349daf, #1f7490);
   --grad-shadow: 0 6px 18px rgba(52, 157, 175, .28);
 }
 :root[data-theme='dark'] {
-  --grad-soft: linear-gradient(135deg, rgba(52, 157, 175, .22) 0%, rgba(249, 168, 83, .17) 100%);
+  --grad-soft: linear-gradient(135deg, rgba(52, 157, 175, .22) 0%, rgba(31, 116, 144, .17) 100%);
   --grad-shadow: 0 6px 18px rgba(0, 0, 0, .45);
 }
 /* Primary actions */
@@ -65,7 +65,7 @@
 :root :is(.sidebar .brand-mark, .stat-icon, .metric-symbol, .avatar, .user-avatar) { background: var(--grad); color: #fff; border: 0; }
 /* Sidebar: selected item, accent bar and a gradient edge */
 :root .sidebar .nav-link.selected { background: var(--grad-soft); color: var(--ink, inherit); font-weight: 600; }
-:root .sidebar .nav-link.selected::before { background: linear-gradient(180deg, #349daf, #f9a853); width: 3px; border-radius: 3px; }
+:root .sidebar .nav-link.selected::before { background: linear-gradient(180deg, #349daf, #1f7490); width: 3px; border-radius: 3px; }
 :root .sidebar .nav-link:hover:not(.selected) { background: var(--grad-soft); }
 :root .sidebar .nav-link.selected svg { color: var(--brand-teal); }
 /* Top bar: gradient hairline under the header */
@@ -85,9 +85,9 @@
 :root .mantine-Progress-section { background: var(--grad); }
 :root * { scrollbar-color: #349daf transparent; }
 /* Selection and links */
-:root ::selection { background: rgba(248, 138, 30, .3); }
+:root ::selection { background: rgba(31, 116, 144, .3); }
 /* Sign-in page */
-:root .signin-glow { background: radial-gradient(ellipse at 20% 0%, rgba(52,157,175,.35), transparent 60%), radial-gradient(ellipse at 85% 10%, rgba(249,168,83,.24), transparent 60%); }
+:root .signin-glow { background: radial-gradient(ellipse at 20% 0%, rgba(52,157,175,.35), transparent 60%), radial-gradient(ellipse at 85% 10%, rgba(31, 116, 144, .24), transparent 60%); }
 :root .signin-panel { border-top: 3px solid transparent; border-image: var(--grad-line) 1; }
 
 /* ---- Polish: depth, softness and motion ---- */
@@ -106,23 +106,23 @@
 /* Table header and rows */
 :root thead th { background: var(--grad-soft); letter-spacing: .02em; }
 :root tbody tr { transition: background .15s; }
-:root tbody tr:hover { background: linear-gradient(90deg, rgba(52, 157, 175, .07), rgba(249, 168, 83, .06)); }
+:root tbody tr:hover { background: linear-gradient(90deg, rgba(52, 157, 175, .07), rgba(31, 116, 144, .06)); }
 /* Buttons: rounder, softer shadow */
 :root :is(.btn, .btn-primary, .phone-call, .mantine-Button-root) { border-radius: 10px; }
 :root :is(.btn-primary, .phone-call) { box-shadow: 0 4px 14px rgba(52, 157, 175, .28); }
 /* Sidebar: frosted look with gradient wash */
-:root .sidebar { background: linear-gradient(180deg, rgba(52, 157, 175, .08), rgba(249, 168, 83, .05)) , var(--surface, transparent); backdrop-filter: blur(8px); }
+:root .sidebar { background: linear-gradient(180deg, rgba(52, 157, 175, .08), rgba(31, 116, 144, .05)) , var(--surface, transparent); backdrop-filter: blur(8px); }
 :root .sidebar .nav-link { border-radius: 10px; transition: background .15s, transform .15s; }
 :root .sidebar .nav-link:hover { transform: translateX(2px); }
 /* Page background: faint aurora */
-:root body { background-image: radial-gradient(900px 420px at 0% -10%, rgba(52, 157, 175, .10), transparent 65%), radial-gradient(800px 380px at 100% -10%, rgba(249, 168, 83, .09), transparent 65%); background-attachment: fixed; }
+:root body { background-image: radial-gradient(900px 420px at 0% -10%, rgba(52, 157, 175, .10), transparent 65%), radial-gradient(800px 380px at 100% -10%, rgba(31, 116, 144, .09), transparent 65%); background-attachment: fixed; }
 /* Header icon buttons */
 :root .topbar .icon-btn { border-radius: 10px; transition: background .15s, transform .15s; }
 :root .topbar .icon-btn:hover { background: var(--grad-soft); transform: translateY(-1px); }
 /* Orange accents are lighter everywhere */
-:root { --signal: #f9a853; --focus: #f9a853; --chart-b: #f9a853; }
-:root .alert-dot { background: #f9a853; }
-:root .tabs button[aria-pressed='true'] { border-bottom-color: #f9a853; }
+:root { --signal: #1f7490; --focus: #349daf; --chart-b: #4f7cf0; }
+:root .alert-dot { background: #e5584f; }
+:root .tabs button[aria-pressed='true'] { border-bottom-color: #1f7490; }
 @media (prefers-reduced-motion: reduce) { :root * { transition: none !important; } }
 
 /* ---- Dashboard and card refinement ---- */
@@ -274,7 +274,7 @@
 :root .sidebar a.nav-link[href$='/dashboard'] .nav-tile { color: #349daf; background: color-mix(in srgb, #349daf 14%, transparent); }
 :root .sidebar  a.nav-link[href$='/NONE'] .nav-tile { color: #349daf; background: color-mix(in srgb, #349daf 14%, transparent); }
 :root .sidebar a.nav-link[href$='/reports'] .nav-tile { color: #4f7cf0; background: color-mix(in srgb, #4f7cf0 14%, transparent); }
-:root .sidebar a.nav-link[href$='/call-history'] .nav-tile { color: #f59a3c; background: color-mix(in srgb, #f59a3c 14%, transparent); }
+:root .sidebar a.nav-link[href$='/call-history'] .nav-tile { color: #4f9cf0; background: color-mix(in srgb, #4f9cf0 14%, transparent); }
 :root .sidebar a.nav-link[href$='/campaigns'] .nav-tile { color: #e5588f; background: color-mix(in srgb, #e5588f 14%, transparent); }
 :root .sidebar a.nav-link[href$='/search-lead'] .nav-tile { color: #8b6cf0; background: color-mix(in srgb, #8b6cf0 14%, transparent); }
 :root .sidebar a.nav-link[href$='/lead-vendors'] .nav-tile { color: #2fb67c; background: color-mix(in srgb, #2fb67c 14%, transparent); }
@@ -286,20 +286,20 @@
 :root .sidebar a.nav-link[href$='/dial-patterns'] .nav-tile { color: #1fb5d4; background: color-mix(in srgb, #1fb5d4 14%, transparent); }
 :root .sidebar a.nav-link[href$='/audio-library'] .nav-tile { color: #8b6cf0; background: color-mix(in srgb, #8b6cf0 14%, transparent); }
 :root .sidebar a.nav-link[href$='/soundboards'] .nav-tile { color: #e5588f; background: color-mix(in srgb, #e5588f 14%, transparent); }
-:root .sidebar a.nav-link[href$='/time-conditions'] .nav-tile { color: #e0a21b; background: color-mix(in srgb, #e0a21b 14%, transparent); }
+:root .sidebar a.nav-link[href$='/time-conditions'] .nav-tile { color: #8a9be8; background: color-mix(in srgb, #8a9be8 14%, transparent); }
 :root .sidebar a.nav-link[href$='/agent-scripts'] .nav-tile { color: #4f7cf0; background: color-mix(in srgb, #4f7cf0 14%, transparent); }
 :root .sidebar a.nav-link[href$='/disposition-codes'] .nav-tile { color: #2fb67c; background: color-mix(in srgb, #2fb67c 14%, transparent); }
-:root .sidebar a.nav-link[href$='/pause-codes'] .nav-tile { color: #f59a3c; background: color-mix(in srgb, #f59a3c 14%, transparent); }
+:root .sidebar a.nav-link[href$='/pause-codes'] .nav-tile { color: #4f9cf0; background: color-mix(in srgb, #4f9cf0 14%, transparent); }
 :root .sidebar a.nav-link[href$='/custom-fields'] .nav-tile { color: #349daf; background: color-mix(in srgb, #349daf 14%, transparent); }
 :root .sidebar a.nav-link[href$='/lead-filters'] .nav-tile { color: #4f7cf0; background: color-mix(in srgb, #4f7cf0 14%, transparent); }
 :root .sidebar a.nav-link[href$='/softphone'] .nav-tile { color: #2fb67c; background: color-mix(in srgb, #2fb67c 14%, transparent); }
 :root .sidebar a.nav-link[href$='/global-settings'] .nav-tile { color: #6366f1; background: color-mix(in srgb, #6366f1 14%, transparent); }
-:root .sidebar a.nav-link[href$='/carriers'] .nav-tile { color: #f59a3c; background: color-mix(in srgb, #f59a3c 14%, transparent); }
+:root .sidebar a.nav-link[href$='/carriers'] .nav-tile { color: #4f9cf0; background: color-mix(in srgb, #4f9cf0 14%, transparent); }
 :root .sidebar a.nav-link[href$='/numbers'] .nav-tile { color: #4f7cf0; background: color-mix(in srgb, #4f7cf0 14%, transparent); }
 :root .sidebar a.nav-link[href$='/caller-id-sources'] .nav-tile { color: #8b6cf0; background: color-mix(in srgb, #8b6cf0 14%, transparent); }
 :root .sidebar a.nav-link[href$='/ivr'] .nav-tile { color: #e5588f; background: color-mix(in srgb, #e5588f 14%, transparent); }
 :root .sidebar a.nav-link[href$='/queues'] .nav-tile { color: #1fb5d4; background: color-mix(in srgb, #1fb5d4 14%, transparent); }
-:root .sidebar a.nav-link[href$='/voicemail'] .nav-tile { color: #e0a21b; background: color-mix(in srgb, #e0a21b 14%, transparent); }
+:root .sidebar a.nav-link[href$='/voicemail'] .nav-tile { color: #8a9be8; background: color-mix(in srgb, #8a9be8 14%, transparent); }
 :root .sidebar a.nav-link[href$='/conferences'] .nav-tile { color: #2fb67c; background: color-mix(in srgb, #2fb67c 14%, transparent); }
 :root .sidebar a.nav-link[href$='/transfer-destinations'] .nav-tile { color: #349daf; background: color-mix(in srgb, #349daf 14%, transparent); }
 :root .sidebar a.nav-link[href$='/remote-agents'] .nav-tile { color: #6366f1; background: color-mix(in srgb, #6366f1 14%, transparent); }
@@ -307,22 +307,57 @@
 :root .sidebar a.nav-link[href$='/users'] .nav-tile { color: #4f7cf0; background: color-mix(in srgb, #4f7cf0 14%, transparent); }
 :root .sidebar a.nav-link[href$='/user-groups'] .nav-tile { color: #8b6cf0; background: color-mix(in srgb, #8b6cf0 14%, transparent); }
 :root .sidebar a.nav-link[href$='/roles'] .nav-tile { color: #e5588f; background: color-mix(in srgb, #e5588f 14%, transparent); }
-:root .sidebar a.nav-link[href$='/api-keys'] .nav-tile { color: #e0a21b; background: color-mix(in srgb, #e0a21b 14%, transparent); }
+:root .sidebar a.nav-link[href$='/api-keys'] .nav-tile { color: #8a9be8; background: color-mix(in srgb, #8a9be8 14%, transparent); }
 :root .sidebar a.nav-link[href$='/security'] .nav-tile { color: #e5584f; background: color-mix(in srgb, #e5584f 14%, transparent); }
 :root .sidebar a.nav-link[href$='/audit'] .nav-tile { color: #1fb5d4; background: color-mix(in srgb, #1fb5d4 14%, transparent); }
 :root .sidebar a.nav-link[href$='/access'] .nav-tile { color: #6366f1; background: color-mix(in srgb, #6366f1 14%, transparent); }
 :root .sidebar nav .nav-group:nth-of-type(1) > .group-switch .nav-tile { color: #349daf; background: color-mix(in srgb, #349daf 14%, transparent); }
-:root .sidebar nav .nav-group:nth-of-type(2) > .group-switch .nav-tile { color: #f59a3c; background: color-mix(in srgb, #f59a3c 14%, transparent); }
+:root .sidebar nav .nav-group:nth-of-type(2) > .group-switch .nav-tile { color: #4f9cf0; background: color-mix(in srgb, #4f9cf0 14%, transparent); }
 :root .sidebar nav .nav-group:nth-of-type(3) > .group-switch .nav-tile { color: #4f7cf0; background: color-mix(in srgb, #4f7cf0 14%, transparent); }
 :root .sidebar nav .nav-group:nth-of-type(4) > .group-switch .nav-tile { color: #8b6cf0; background: color-mix(in srgb, #8b6cf0 14%, transparent); }
 :root .sidebar nav .nav-group:nth-of-type(5) > .group-switch .nav-tile { color: #2fb67c; background: color-mix(in srgb, #2fb67c 14%, transparent); }
 :root .sidebar nav .nav-group:nth-of-type(6) > .group-switch .nav-tile { color: #e5588f; background: color-mix(in srgb, #e5588f 14%, transparent); }
-:root .sidebar nav .nav-group:nth-of-type(7) > .group-switch .nav-tile { color: #e0a21b; background: color-mix(in srgb, #e0a21b 14%, transparent); }
+:root .sidebar nav .nav-group:nth-of-type(7) > .group-switch .nav-tile { color: #8a9be8; background: color-mix(in srgb, #8a9be8 14%, transparent); }
 :root .sidebar nav .nav-group:nth-of-type(8) > .group-switch .nav-tile { color: #1fb5d4; background: color-mix(in srgb, #1fb5d4 14%, transparent); }
 :root .sidebar nav .nav-group:nth-of-type(9) > .group-switch .nav-tile { color: #6366f1; background: color-mix(in srgb, #6366f1 14%, transparent); }
 :root .sidebar nav .nav-group:nth-of-type(10) > .group-switch .nav-tile { color: #349daf; background: color-mix(in srgb, #349daf 14%, transparent); }
-:root .sidebar nav .nav-group:nth-of-type(11) > .group-switch .nav-tile { color: #f59a3c; background: color-mix(in srgb, #f59a3c 14%, transparent); }
+:root .sidebar nav .nav-group:nth-of-type(11) > .group-switch .nav-tile { color: #4f9cf0; background: color-mix(in srgb, #4f9cf0 14%, transparent); }
 :root .sidebar .nav-link.selected .nav-tile { box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent); }
 :root .sidebar .nav-link.selected svg { color: inherit; }
 :root .sidebar .nav-tile svg { width: 17px; height: 17px; }
 :root .sidebar .nav-tile { width: 26px; height: 26px; }
+
+/* ---- Teal-only palette with tinted backgrounds ---- */
+:root {
+  --brand-orange: #1f7490;
+  --chart-b: #4f7cf0; --chart-c: #2fb67c; --focus: #349daf; --signal: #1f7490;
+  --grad: linear-gradient(135deg, #3fb0c2 0%, #1f7490 100%);
+  --grad-line: linear-gradient(90deg, #3fb0c2, #1f7490);
+  --canvas: #e9f3f6;
+}
+:root[data-theme='dark'] { --canvas: #0b1418; }
+:root body { background: var(--canvas); }
+:root[data-theme='light'] body, :root:not([data-theme]) body { background: linear-gradient(180deg, #e3f1f5 0%, #eef5f8 45%, #f4f8fa 100%) fixed; }
+:root:not([data-theme='dark']) .sidebar { background: linear-gradient(180deg, #f3fafb 0%, #e8f3f6 100%); }
+:root:not([data-theme='dark']) .topbar { background: rgba(255, 255, 255, .72); backdrop-filter: blur(10px); }
+/* KPI cards: each with its own soft background colour */
+:root:not([data-theme='dark']) .stat-grid .stat-card:nth-child(1) { background: linear-gradient(160deg, #ffffff 35%, #dff2f6); }
+:root:not([data-theme='dark']) .stat-grid .stat-card:nth-child(2) { background: linear-gradient(160deg, #ffffff 35%, #e3ebfd); }
+:root:not([data-theme='dark']) .stat-grid .stat-card:nth-child(3) { background: linear-gradient(160deg, #ffffff 35%, #def5ea); }
+:root:not([data-theme='dark']) .stat-grid .stat-card:nth-child(4) { background: linear-gradient(160deg, #ffffff 35%, #ece6fb); }
+:root:not([data-theme='dark']) .stat-grid .stat-card:nth-child(5) { background: linear-gradient(160deg, #ffffff 35%, #fbe5ee); }
+:root:not([data-theme='dark']) .stat-grid .stat-card:nth-child(6) { background: linear-gradient(160deg, #ffffff 35%, #dcf1f8); }
+:root .stat-grid .stat-card:nth-child(2) .stat-icon { background: linear-gradient(135deg, #6f97f5, #3f64d6); box-shadow: 0 6px 14px rgba(79, 124, 240, .3); }
+:root .stat-grid .stat-card:nth-child(3) .stat-icon { background: linear-gradient(135deg, #4fd0a0, #1f9a6a); box-shadow: 0 6px 14px rgba(47, 182, 124, .3); }
+:root .stat-grid .stat-card:nth-child(4) .stat-icon { background: linear-gradient(135deg, #a58cf5, #6f50d6); box-shadow: 0 6px 14px rgba(139, 108, 240, .3); }
+:root .stat-grid .stat-card:nth-child(5) .stat-icon { background: linear-gradient(135deg, #f087ae, #cf4478); box-shadow: 0 6px 14px rgba(229, 88, 143, .3); }
+:root .stat-grid .stat-card:nth-child(6) .stat-icon { background: linear-gradient(135deg, #5ccbea, #1f93b8); box-shadow: 0 6px 14px rgba(31, 181, 212, .3); }
+:root .stat-card::after { display: none; }
+/* Panels: white with a tinted header band */
+:root:not([data-theme='dark']) .rd-panel { background: #ffffff; }
+:root .rd-panel::before { height: 4px; }
+:root:not([data-theme='dark']) .state-box { background: #eaf5f8; border-color: #cfe5ea; }
+:root:not([data-theme='dark']) thead th { background: #e1f0f4; }
+:root:not([data-theme='dark']) .table-scroll, :root:not([data-theme='dark']) .data-table { background: #fff; }
+/* Chart colours without orange */
+:root .rd-activity svg [stroke='#f9a853'], :root .rd-activity svg [stroke='#f88a1e'] { stroke: #4f7cf0; }
