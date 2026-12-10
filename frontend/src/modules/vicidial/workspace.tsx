@@ -112,7 +112,7 @@ const tileNames: Record<string, string> = { 'Screen Labels': 'Agent Screen Label
 const columnSizes = [6, 7, 4, 4]
 const cardIcons: Record<string, LucideIcon> = { 'Inbound Groups': PhoneIncoming, 'Inbound DIDs': List, 'Call Menus': Grid3x3, 'Filter Phone Groups': Filter }
 
-type Open = { label: string; path?: string; view?: MenuLink['view']; section: string } | null
+type Open = { label: string; path?: string; view?: MenuLink['view']; section: string; bar?: MenuLink[] } | null
 
 function Tiles({ links, open }: { links: MenuLink[]; open: (link: MenuLink) => void }) {
   let start = 0
@@ -146,10 +146,11 @@ function VicidialAdmin() {
   const current: MenuSection = vicidialMenu.find(item => item.id === section) ?? vicidialMenu[0]!
   const Icon = icons[current.id] ?? List
   const go = (id: string) => { setSection(id); setOpen(null) }
-  const openLink = (link: { label: string; path?: string; view?: MenuLink['view'] }, target = section) => setOpen({ label: link.label, path: link.path, view: link.view, section: target })
+  const openLink = (link: { label: string; path?: string; view?: MenuLink['view']; bar?: MenuLink[] }, target = section, keep?: MenuLink[]) => setOpen({ label: link.label, path: link.path, view: link.view, section: target, bar: link.bar ?? keep })
   /** A section with a list opens it straight away, like VICIdial; Reports, Inbound and Admin open their home page. */
   const shown: Open = open ?? (current.home === 'first' ? { ...current.links[0]!, section: current.id } : null)
   const goTarget: Go = target => openLink(target)
+  const topBar = shown?.bar ?? current.top
 
   let body
   if (shown?.view) body = <NativeListing key={shown.label} view={shown.view} go={goTarget} />
@@ -188,7 +189,7 @@ function VicidialAdmin() {
     </aside>
     <div className="vd-right">
       <div className="vd-top"><span><button type="button" onClick={() => go('reports')}>HOME</button> | {session?.name ?? 'Guest'}</span><Clock /></div>
-      {current.top && <p className="vd-topnav">{current.top.map((link, index) => <span key={link.label}>{index > 0 && <i>|</i>}<button type="button" onClick={() => openLink(link)}>{link.label}</button></span>)}</p>}
+      {topBar && <p className="vd-topnav">{topBar.map((link, index) => <span key={link.label}>{index > 0 && <i>|</i>}<button type="button" onClick={() => openLink(link, section, topBar)}>{link.label}</button></span>)}</p>}
       <main className="vd-main">{body}</main>
     </div>
   </div>

@@ -1,7 +1,11 @@
 /** The VICIdial admin menu: every sub-item of the real admin rail. A link either shows a native listing (`view`), opens the matching page of this app (`path`), or has no page yet. */
 export type NativeView = 'users' | 'campaigns' | 'lists' | 'scripts' | 'filters' | 'groups' | 'remote'
-export interface MenuLink { label: string; path?: string; view?: NativeView; group?: number }
+export interface MenuLink { label: string; path?: string; view?: NativeView; group?: number; bar?: MenuLink[] }
 export interface MenuSection { id: string; label: string; title: string; home: 'reports' | 'cards' | 'first'; links: MenuLink[]; top?: MenuLink[] }
+
+/** The sub-navigation bar VICIdial shows under an admin item: every entry opens `path` (the app page behind it) or shows a notice. */
+/** Only the first `real` entries have a page in this app; the rest (aliases, state call times, QC codes, ...) show a notice. */
+const bar = (path: string | undefined, labels: string[], real = labels.length): MenuLink[] => labels.map((label, index) => ({ label, path: index < real ? path : undefined }))
 
 export const vicidialMenu: MenuSection[] = [
   { id: 'reports', label: 'Reports', title: 'Server Stats and Reports', home: 'reports', links: [] },
@@ -32,6 +36,8 @@ export const vicidialMenu: MenuSection[] = [
     { label: 'Add A New List', path: '/leads' },
     { label: 'Search For A Lead', path: '/search-lead' },
     { label: 'Add A New Lead', path: '/leads' },
+    { label: 'List Custom Fields', path: '/custom-fields' },
+    { label: 'Copy Custom Fields', path: '/custom-fields' },
     { label: 'Add-Delete DNC Number', path: '/dnc' },
     { label: 'Load New Leads', path: '/leads' },
   ] },
@@ -62,11 +68,19 @@ export const vicidialMenu: MenuSection[] = [
     { label: 'Add Extension Group' },
   ] },
   { id: 'admin', label: 'Admin', title: 'Administration', home: 'cards', links: [
-    { label: 'Call Times', path: '/time-conditions' }, { label: 'Shifts' }, { label: 'Phones', path: '/phones' }, { label: 'Templates' },
-    { label: 'Carriers', path: '/carriers' }, { label: 'Servers', path: '/servers' }, { label: 'Conferences', path: '/conferences' },
+    { label: 'Call Times', path: '/time-conditions', bar: bar('/time-conditions', ['Show Call Times', 'Add A New Call Time', 'Show State Call Times', 'Add A New State Call Time'], 2) },
+    { label: 'Shifts', bar: bar(undefined, ['Show Shifts', 'Add A New Shift']) },
+    { label: 'Phones', path: '/phones', bar: bar('/phones', ['Show Phones', 'Add A New Phone', 'Phone Alias List', 'Add A New Phone Alias', 'Group Alias List', 'Add A New Group Alias'], 2) },
+    { label: 'Templates', bar: bar(undefined, ['Show Templates', 'Add A New Template']) },
+    { label: 'Carriers', path: '/carriers', bar: bar('/carriers', ['Show Carriers', 'Add A New Carrier', 'Copy A Carrier']) },
+    { label: 'Servers', path: '/servers', bar: bar('/servers', ['Show Servers', 'Add A New Server']) },
+    { label: 'Conferences', path: '/conferences', bar: bar('/conferences', ['Show Conferences', 'Add A New Conference', 'Show VICIDIAL Conferences', 'Add A New VICIDIAL Conference'], 2) },
     { label: 'System Settings', path: '/global-settings' }, { label: 'Screen Labels' }, { label: 'Screen Colors' },
-    { label: 'System Statuses', path: '/disposition-codes' }, { label: 'Status Groups' }, { label: 'CID Groups' },
-    { label: 'Voicemail', path: '/voicemail' }, { label: 'Audio Store', path: '/audio-library' }, { label: 'Music On Hold' },
+    { label: 'System Statuses', path: '/disposition-codes', bar: bar('/disposition-codes', ['System Statuses', 'Status Categories', 'QC Status Codes'], 2) },
+    { label: 'Status Groups' }, { label: 'CID Groups' },
+    { label: 'Voicemail', path: '/voicemail', bar: bar('/voicemail', ['Show Voicemail Entries', 'Add A New Voicemail Entry']) },
+    { label: 'Audio Store', path: '/audio-library' },
+    { label: 'Music On Hold', bar: bar(undefined, ['Show MOH Entries', 'Add A New MOH Entry']) },
     { label: 'VM Message Groups' }, { label: 'Settings Containers' }, { label: 'IP Lists' }, { label: 'Queue Groups' },
     { label: 'VICIdial Server Link', path: '/vicidial-link' },
   ] },

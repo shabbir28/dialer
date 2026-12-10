@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 // menu.ts is plain data, so its literal text is checked without a TypeScript loader.
 const source = readFileSync(fileURLToPath(new URL('../src/modules/vicidial/menu.ts', import.meta.url)), 'utf8')
-const labels = [...source.matchAll(/\{ label: '([^']+)'/g)].map(match => match[1])
+const labels = [...source.matchAll(/'([^']+)'/g)].map(match => match[1])
 
 test('every VICIdial rail section from the admin exists', () => {
   for (const id of ['reports', 'users', 'campaigns', 'lists', 'scripts', 'filters', 'inbound', 'groups', 'remote', 'admin']) {
@@ -15,7 +15,8 @@ test('every VICIdial rail section from the admin exists', () => {
 
 test('the sub-menus carry the VICIdial item names', () => {
   for (const label of ['Show Users', 'Copy User', 'Time Sheet', 'Campaigns Main', 'HotKeys', 'AC-CID', 'Show Lists', 'Add-Delete DNC Number',
-    'Show Scripts', 'Show Filters', 'Show In-Groups', 'Add-Delete FPG Number', 'Bulk Group Change', 'Show Extension Groups', 'Queue Groups', 'IP Lists']) {
+    'Show Scripts', 'Show Filters', 'Show In-Groups', 'Add-Delete FPG Number', 'Bulk Group Change', 'Show Extension Groups', 'Queue Groups', 'IP Lists',
+    'Phone Alias List', 'Add A New Group Alias', 'Copy A Carrier', 'Show State Call Times', 'Status Categories', 'QC Status Codes', 'List Custom Fields']) {
     assert.ok(labels.includes(label), label + ' is missing')
   }
 })
