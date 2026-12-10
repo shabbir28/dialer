@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { CampaignWorkspace } from './CampaignWorkspace'
+import { CampaignsModule } from '../campaigns/CampaignsModule'
 import { OutboundInventory } from './OutboundInventory'
 import { ExtensionImport } from './ExtensionImport'
 import { downloadInventory } from '../inventory-csv'
@@ -616,7 +617,8 @@ export default [
     path: '/campaigns',
     title: 'Campaigns',
     icon: Flag,
-    Component: () => <CampaignWorkspace />,
+    // The VICIdial campaign screens: list, add, copy and the full modify screen.
+    Component: () => <CampaignsModule />,
   },
   {
     ...campaign,

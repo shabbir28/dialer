@@ -32,7 +32,30 @@ final class CampaignOptions
                 if (isset($field['pattern'])) $rules['options.'.$key][] = 'regex:~'.$field['pattern'].'~D';
             }
         }
-        return ['options' => ['sometimes', 'array:'.implode(',', $keys)], ...$rules];
+        return ['options' => ['sometimes', 'array:'.implode(',', [...$keys, 'vicidial'])], ...$rules, ...self::vicidialRules()];
+    }
+
+    /**
+     * The VICIdial campaign screen settings, kept under options.vicidial. Every key comes from the catalog; a choice must
+     * be one of its listed values and text stays within its length.
+     *
+     * @return array<string, list<mixed>>
+     */
+    public static function vicidialRules(): array
+    {
+        $catalog = json_decode(file_get_contents(resource_path('campaign-vicidial.json')), true, flags: JSON_THROW_ON_ERROR);
+        $rules = [];
+        $keys = [];
+        foreach ($catalog['sections'] as $section) {
+            foreach ($section['fields'] as $field) {
+                $keys[] = $field['key'];
+                $rules['options.vicidial.'.$field['key']] = $field['type'] === 'choice'
+                    ? ['sometimes', 'string', Rule::in($field['options'])]
+                    : ['sometimes', 'nullable', 'string', 'max:'.$field['max']];
+            }
+        }
+
+        return ['options.vicidial' => ['sometimes', 'array:'.implode(',', $keys)], ...$rules];
     }
 
     private static function reference(string $source, int $org): object

@@ -1,0 +1,275 @@
+import { useMemo, useState, type FormEvent } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSearchParams } from 'react-router-dom'
+import { ChevronDown, ChevronRight, Search } from 'lucide-react'
+import { Button, EmptyState, ErrorState, Modal, Skeleton } from '../../ui'
+import { useWorkspace } from '../../workspace-context'
+import { ApiError, apiRequest } from '../../workspace-api'
+import { readDirectory } from '../organizations/directory'
+import type { CampaignRow } from '../configuration-review/CampaignWorkspace'
+import { defaultSettings, fieldByKey, readSettings, sections, writeSettings, type CoreOptions, type ViciField } from './vicidial'
+import './campaigns.css'
+
+/** The fields VICIdial asks for on "Add A New Campaign", in its order. */
+const ADD_FIELDS = ['campaign_description', 'user_group', 'active', 'park_file_name', 'web_form_address', 'allow_closers', 'hopper_level',
+  'auto_dial_level', 'next_agent_call', 'local_call_time', 'voicemail_ext', 'script_id', 'get_call_launch']
+
+const optionsOf = (row: CampaignRow) => row.configuration.options as CoreOptions
+const errorText = (error: unknown) => error instanceof ApiError ? (Object.values(error.fields)[0] ?? error.message) : 'The change could not be saved.'
+
+export function CampaignsModule() {
+  const { orgId } = useWorkspace()
+  return orgId ? <Campaigns key={orgId} orgId={orgId} /> : <EmptyState title="Select an organization" />
+}
+
+function Campaigns({ orgId }: { orgId: number }) {
+  const context = useWorkspace()
+  const membership = context.organizations.find((o) => o.id === orgId)
+  const canEdit = !!membership && ['manager', 'owner'].includes(membership.role) && !!context.session?.permissions.includes('campaigns.manage')
+  const base = '/api/v1/organizations/' + orgId + '/campaigns'
+  const [params, setParams] = useSearchParams()
+  const view = params.get('view') ?? ''
+  const go = (next: Record<string, string>) => setParams(next, { replace: false })
+  const registry = useQuery({ queryKey: ['registry', base], queryFn: ({ signal }) => readDirectory<CampaignRow>(base, signal) })
+  const rows = (registry.data ?? []).filter((r) => !r.archived_at)
+  const selected = rows.find((r) => String(r.id) === params.get('campaign'))
+
+  return (
+    <section className="vc-page" aria-label="Campaigns">
+      <header className="vc-head">
+        <h1>Campaigns</h1>
+        <nav className="vc-nav" aria-label="Campaign screens">
+          <button type="button" className={view === '' ? 'on' : ''} onClick={() => go({})}>Show Campaigns</button>
+          {canEdit && <button type="button" className={view === 'add' ? 'on' : ''} onClick={() => go({ view: 'add' })}>Add A New Campaign</button>}
+          {canEdit && <button type="button" className={view === 'copy' ? 'on' : ''} onClick={() => go({ view: 'copy' })}>Copy Campaign</button>}
+        </nav>
+      </header>
+      {registry.isPending ? <Skeleton label="Loading campaigns" />
+        : registry.isError ? <ErrorState message="Campaigns could not be loaded." retry={() => void registry.refetch()} />
+        : view === 'add' && canEdit ? <AddCampaign base={base} rows={rows} parentId={params.get('parent')} onDone={(id) => go({ view: 'modify', campaign: String(id) })} />
+        : view === 'copy' && canEdit ? <CopyCampaign base={base} rows={rows} onDone={(id) => go({ view: 'modify', campaign: String(id) })} />
+        : view === 'modify' && selected ? <ModifyCampaign key={selected.id + ':' + selected.configuration.revision} base={base} row={selected} rows={rows} canEdit={canEdit} go={go} />
+        : <CampaignList rows={rows} onModify={(id) => go({ view: 'modify', campaign: String(id) })} />}
+    </section>
+  )
+}
+
+function CampaignList({ rows, onModify }: { rows: CampaignRow[]; onModify: (id: number) => void }) {
+  const [activeOnly, setActiveOnly] = useState(false)
+  const ordered = rows.filter((r) => !r.parent_id).flatMap((parent) => [parent, ...rows.filter((r) => r.parent_id === parent.id)])
+  const shown = ordered.filter((r) => !activeOnly || readSettings(optionsOf(r)).active === 'Y')
+  return (
+    <div className="vc-card">
+      <div className="vc-card-head">
+        <h2>Campaign listings</h2>
+        <label className="vc-check"><input type="checkbox" checked={activeOnly} onChange={(e) => setActiveOnly(e.target.checked)} />show only active campaigns</label>
+      </div>
+      {shown.length === 0 ? <EmptyState title="No campaigns yet" /> : (
+        <div className="vc-scroll">
+          <table className="vc-table">
+            <thead><tr><th>Campaign ID</th><th>Name</th><th>Active</th><th>Group</th><th>Dial method</th><th>Level</th><th>Lead order</th><th>Dial statuses</th><th aria-label="Actions" /></tr></thead>
+            <tbody>
+              {shown.map((r) => {
+                const s = readSettings(optionsOf(r))
+                return (
+                  <tr key={r.id}>
+                    <td className="vc-code">{r.parent_id ? '↳ ' : ''}{r.code}</td>
+                    <td>{r.name}</td>
+                    <td><span className={'vc-yn ' + (s.active === 'Y' ? 'y' : 'n')}>{s.active}</span></td>
+                    <td>{s.user_group || '---ALL---'}</td>
+                    <td>{s.dial_method}</td>
+                    <td>{s.auto_dial_level}</td>
+                    <td>{s.lead_order}</td>
+                    <td className="vc-statuses">{s.dial_statuses}</td>
+                    <td><button type="button" className="vc-link" onClick={() => onModify(r.id)}>Modify</button></td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Control({ field, value, onChange, disabled }: { field: ViciField; value: string; onChange: (value: string) => void; disabled?: boolean }) {
+  if (field.type === 'choice') {
+    const options = field.options ?? []
+    return (
+      <select aria-label={field.label} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
+        {!options.includes(value) && <option value={value}>{value}</option>}
+        {options.map((o) => <option key={o} value={o}>{o}</option>)}
+      </select>
+    )
+  }
+  return <input aria-label={field.label} value={value} maxLength={field.max} disabled={disabled} onChange={(e) => onChange(e.target.value)} />
+}
+
+function Row({ field, value, onChange, disabled }: { field: ViciField; value: string; onChange: (value: string) => void; disabled?: boolean }) {
+  return (
+    <label className="vc-row">
+      <span className="vc-label">{field.label}{field.bind && <i title="Used by this dialer now">●</i>}</span>
+      <Control field={field} value={value} onChange={onChange} disabled={disabled} />
+      {field.note && <small>{field.note}</small>}
+    </label>
+  )
+}
+
+function useCreate(base: string, onDone: (id: number) => void) {
+  const cache = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: Record<string, unknown>) => (await apiRequest<{ id: number }>(base, { method: 'POST', body: JSON.stringify(payload) })).data,
+    onSuccess: async (created) => { await cache.invalidateQueries({ queryKey: ['registry', base] }); onDone(created.id) },
+  })
+}
+
+function AddCampaign({ base, rows, parentId, onDone }: { base: string; rows: CampaignRow[]; parentId: string | null; onDone: (id: number) => void }) {
+  const [code, setCode] = useState('')
+  const [name, setName] = useState('')
+  const [kind, setKind] = useState('outreach')
+  const [parent, setParent] = useState(parentId ?? '')
+  const [values, setValues] = useState(defaultSettings)
+  const create = useCreate(base, onDone)
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    create.mutate({ code: code.trim().toUpperCase(), name: name.trim(), kind, options: writeSettings({}, values), ...(parent ? { parent_id: Number(parent) } : {}) })
+  }
+  return (
+    <form className="vc-card vc-form" onSubmit={submit}>
+      <div className="vc-card-head"><h2>Add a new campaign</h2></div>
+      <div className="vc-grid">
+        <label className="vc-row"><span className="vc-label">Campaign ID</span>
+          <input aria-label="Campaign ID" required maxLength={48} value={code} placeholder="e.g. MEDICARE" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,47}" onChange={(e) => setCode(e.target.value)} />
+          <small>Letters, digits, - and _. Saved in capitals.</small></label>
+        <label className="vc-row"><span className="vc-label">Campaign Name</span><input aria-label="Campaign Name" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label className="vc-row"><span className="vc-label">Campaign Type</span>
+          <select aria-label="Campaign Type" value={kind} onChange={(e) => setKind(e.target.value)}><option value="outreach">Outbound</option><option value="service">Inbound / service</option></select></label>
+        <label className="vc-row"><span className="vc-label">Group of campaign</span>
+          <select aria-label="Group of campaign" value={parent} onChange={(e) => setParent(e.target.value)}>
+            <option value="">None (top-level campaign)</option>
+            {rows.filter((r) => !r.parent_id).map((r) => <option key={r.id} value={r.id}>{r.code} - {r.name}</option>)}
+          </select></label>
+        {ADD_FIELDS.map((key) => fieldByKey.get(key)).filter((f): f is ViciField => !!f).map((field) => (
+          <Row key={field.key} field={field} value={values[field.key] ?? ''} onChange={(v) => setValues((s) => ({ ...s, [field.key]: v }))} />
+        ))}
+      </div>
+      {create.isError && <p className="vc-error" role="alert">{errorText(create.error)}</p>}
+      <div className="vc-actions"><Button type="submit" variant="primary" disabled={create.isPending}>{create.isPending ? 'Saving…' : 'Submit'}</Button></div>
+    </form>
+  )
+}
+
+function CopyCampaign({ base, rows, onDone }: { base: string; rows: CampaignRow[]; onDone: (id: number) => void }) {
+  const [code, setCode] = useState('')
+  const [name, setName] = useState('')
+  const [source, setSource] = useState(rows[0] ? String(rows[0].id) : '')
+  const create = useCreate(base, onDone)
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    const from = rows.find((r) => String(r.id) === source)
+    if (!from) return
+    create.mutate({ code: code.trim().toUpperCase(), name: name.trim(), kind: from.kind, options: writeSettings(optionsOf(from), readSettings(optionsOf(from))),
+      ...(from.parent_id ? { parent_id: from.parent_id } : {}) })
+  }
+  return (
+    <form className="vc-card vc-form" onSubmit={submit}>
+      <div className="vc-card-head"><h2>Copy a campaign</h2></div>
+      <div className="vc-grid">
+        <label className="vc-row"><span className="vc-label">Campaign ID</span><input aria-label="Campaign ID" required maxLength={48} pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,47}" value={code} onChange={(e) => setCode(e.target.value)} /></label>
+        <label className="vc-row"><span className="vc-label">Campaign Name</span><input aria-label="Campaign Name" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label className="vc-row"><span className="vc-label">Source Campaign</span>
+          <select aria-label="Source Campaign" value={source} onChange={(e) => setSource(e.target.value)}>
+            {rows.map((r) => <option key={r.id} value={r.id}>{r.code} - {r.name}</option>)}
+          </select></label>
+      </div>
+      {create.isError && <p className="vc-error" role="alert">{errorText(create.error)}</p>}
+      <div className="vc-actions"><Button type="submit" variant="primary" disabled={create.isPending || !source}>{create.isPending ? 'Copying…' : 'Submit'}</Button></div>
+    </form>
+  )
+}
+
+function ModifyCampaign({ base, row, rows, canEdit, go }: { base: string; row: CampaignRow; rows: CampaignRow[]; canEdit: boolean; go: (next: Record<string, string>) => void }) {
+  const cache = useQueryClient()
+  const { notify } = useWorkspace()
+  const initial = useMemo(() => readSettings(optionsOf(row)), [row])
+  const [values, setValues] = useState(initial)
+  const [name, setName] = useState(row.name)
+  const [filter, setFilter] = useState('')
+  const [closed, setClosed] = useState<Set<string>>(() => new Set(sections.slice(1).map((s) => s.name)))
+  const [deleting, setDeleting] = useState(false)
+  const dirty = name !== row.name || Object.keys(values).some((k) => values[k] !== initial[k])
+  const save = useMutation({
+    mutationFn: () => apiRequest(base + '/' + row.id, { method: 'PATCH', body: JSON.stringify({
+      ...(name.trim() !== row.name ? { name: name.trim() } : {}), expected_revision: row.configuration.revision, options: writeSettings(optionsOf(row), values) }) }),
+    onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['registry', base] }); notify('Campaign saved') },
+  })
+  const remove = useMutation({
+    mutationFn: () => apiRequest(base + '/' + row.id, { method: 'DELETE' }),
+    onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['registry', base] }); notify('Campaign deleted'); go({}) },
+  })
+  const needle = filter.trim().toLowerCase()
+  const groups = rows.filter((r) => r.parent_id === row.id)
+  const parent = rows.find((r) => r.id === row.parent_id)
+  const toggle = (section: string) => setClosed((s) => { const n = new Set(s); n.has(section) ? n.delete(section) : n.add(section); return n })
+
+  return (
+    <form className="vc-modify" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
+      <div className="vc-card">
+        <div className="vc-card-head">
+          <h2>Modify a campaign: <b>{row.code}</b>{parent && <span className="vc-sub"> · group of {parent.code}</span>}</h2>
+          <div className="vc-tools">
+            <label className="vc-search"><Search size={14} /><input aria-label="Find a setting" placeholder="Find a setting…" value={filter} onChange={(e) => setFilter(e.target.value)} /></label>
+            <button type="button" className="vc-link" onClick={() => setClosed(new Set())}>Expand all</button>
+            <button type="button" className="vc-link" onClick={() => setClosed(new Set(sections.map((s) => s.name)))}>Collapse all</button>
+          </div>
+        </div>
+        <div className="vc-grid">
+          <label className="vc-row"><span className="vc-label">Campaign ID</span><input aria-label="Campaign ID" value={row.code} disabled /></label>
+          <label className="vc-row"><span className="vc-label">Campaign Name</span><input aria-label="Campaign Name" required maxLength={100} value={name} disabled={!canEdit} onChange={(e) => setName(e.target.value)} /></label>
+        </div>
+      </div>
+      {sections.map((section) => {
+        const list = section.fields.filter((f) => !needle || f.label.toLowerCase().includes(needle) || f.key.includes(needle))
+        if (list.length === 0) return null
+        const open = needle !== '' || !closed.has(section.name)
+        return (
+          <div key={section.name} className="vc-card vc-section">
+            <button type="button" className="vc-section-head" aria-expanded={open} onClick={() => toggle(section.name)}>
+              {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}<span>{section.name}</span><em>{list.length}</em>
+            </button>
+            {open && <div className="vc-grid">{list.map((field) => (
+              <Row key={field.key} field={field} value={values[field.key] ?? ''} disabled={!canEdit} onChange={(v) => setValues((s) => ({ ...s, [field.key]: v }))} />
+            ))}</div>}
+          </div>
+        )
+      })}
+      {!row.parent_id && (
+        <div className="vc-card">
+          <div className="vc-card-head"><h2>Groups of this campaign</h2>
+            {canEdit && <button type="button" className="vc-link" onClick={() => go({ view: 'add', parent: String(row.id) })}>Add a group</button>}</div>
+          {groups.length === 0 ? <p className="vc-muted">No groups.</p> : (
+            <ul className="vc-groups">{groups.map((g) => <li key={g.id}><button type="button" className="vc-link" onClick={() => go({ view: 'modify', campaign: String(g.id) })}>{g.code} - {g.name}</button></li>)}</ul>
+          )}
+        </div>
+      )}
+      {canEdit && (
+        <div className="vc-savebar">
+          {save.isError && <span className="vc-error" role="alert">{save.error instanceof ApiError && save.error.status === 409 ? 'Someone else changed this campaign. Reload and try again.' : errorText(save.error)}</span>}
+          <Button type="button" variant="danger" onClick={() => setDeleting(true)}>Delete this campaign</Button>
+          <Button type="submit" variant="primary" disabled={!dirty || save.isPending}>{save.isPending ? 'Saving…' : 'Submit'}</Button>
+        </div>
+      )}
+      {deleting && (
+        <Modal title="Delete campaign?" onClose={() => { if (!remove.isPending) setDeleting(false) }}>
+          <p>{row.code} - {row.name} will be archived{groups.length ? ' with its groups hidden from the list' : ''}. Call history keeps its name.</p>
+          {remove.isError && <p className="vc-error" role="alert">{errorText(remove.error)}</p>}
+          <div className="actions">
+            <Button variant="danger" disabled={remove.isPending} onClick={() => remove.mutate()}>Delete</Button>
+            <Button onClick={() => setDeleting(false)} disabled={remove.isPending}>Cancel</Button>
+          </div>
+        </Modal>
+      )}
+    </form>
+  )
+}
