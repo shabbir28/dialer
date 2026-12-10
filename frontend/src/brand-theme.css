@@ -40,3 +40,52 @@
 :root .tabs button[aria-pressed='true'] { border-bottom-color: var(--brand-orange); }
 :root .alert-dot { background: var(--brand-orange); }
 :root input[type='checkbox'], :root input[type='radio'] { accent-color: var(--brand-teal); }
+
+/* ---- Gradient theme: teal #349daf -> orange #f88a1e ---- */
+:root {
+  --grad: linear-gradient(135deg, #349daf 0%, #f88a1e 100%);
+  --grad-soft: linear-gradient(135deg, rgba(52, 157, 175, .14) 0%, rgba(248, 138, 30, .14) 100%);
+  --grad-hover: linear-gradient(135deg, #2b8696 0%, #e07a12 100%);
+  --grad-line: linear-gradient(90deg, #349daf, #f88a1e);
+  --grad-shadow: 0 6px 18px rgba(52, 157, 175, .28);
+}
+:root[data-theme='dark'] {
+  --grad-soft: linear-gradient(135deg, rgba(52, 157, 175, .22) 0%, rgba(248, 138, 30, .2) 100%);
+  --grad-shadow: 0 6px 18px rgba(0, 0, 0, .45);
+}
+/* Primary actions */
+:root :is(.btn-primary, .phone-call, .mantine-Button-root[data-variant='filled']):not(:disabled):not([data-disabled]) {
+  background: var(--grad); border-color: transparent; color: #fff; box-shadow: var(--grad-shadow);
+  transition: filter .15s, transform .15s, box-shadow .15s;
+}
+:root :is(.btn-primary, .phone-call, .mantine-Button-root[data-variant='filled']):hover:not(:disabled):not([data-disabled]) {
+  background: var(--grad-hover); filter: saturate(1.08); transform: translateY(-1px);
+}
+/* Brand mark, avatar and stat icons */
+:root :is(.sidebar .brand-mark, .stat-icon, .metric-symbol, .avatar, .user-avatar) { background: var(--grad); color: #fff; border: 0; }
+/* Sidebar: selected item, accent bar and a gradient edge */
+:root .sidebar .nav-link.selected { background: var(--grad-soft); color: var(--ink, inherit); font-weight: 600; }
+:root .sidebar .nav-link.selected::before { background: linear-gradient(180deg, #349daf, #f88a1e); width: 3px; border-radius: 3px; }
+:root .sidebar .nav-link:hover:not(.selected) { background: var(--grad-soft); }
+:root .sidebar .nav-link.selected svg { color: var(--brand-teal); }
+/* Top bar: gradient hairline under the header */
+:root .topbar { position: relative; }
+:root .topbar::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--grad-line); opacity: .9; pointer-events: none; }
+/* Tabs, pager, chips */
+:root .tabs button[aria-pressed='true'], :root .tabs [aria-selected='true'] { border-image: var(--grad-line) 1; border-bottom-color: transparent; }
+:root .pager-pages .pager-button:hover:not(:disabled) { background: var(--grad); color: #fff; border-color: transparent; }
+:root .pager-position { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 700; }
+:root :is(.pill, .status-good) { background-image: var(--grad-soft); }
+/* Headings get a gradient underline accent */
+:root :is(.page-intro h1, .page-title)::after { content: ''; display: block; width: 44px; height: 3px; margin-top: 6px; border-radius: 3px; background: var(--grad-line); }
+/* Cards: subtle gradient top edge */
+:root :is(.station, .state-box):not(.state-box *) { border-top: 2px solid transparent; border-image: var(--grad-line) 1; border-image-slice: 1; }
+/* Progress / sliders / scrollbars */
+:root :is(progress, .mantine-Progress-section)::-webkit-progress-value { background: var(--grad); }
+:root .mantine-Progress-section { background: var(--grad); }
+:root * { scrollbar-color: #349daf transparent; }
+/* Selection and links */
+:root ::selection { background: rgba(248, 138, 30, .3); }
+/* Sign-in page */
+:root .signin-glow { background: radial-gradient(ellipse at 20% 0%, rgba(52,157,175,.35), transparent 60%), radial-gradient(ellipse at 85% 10%, rgba(248,138,30,.28), transparent 60%); }
+:root .signin-panel { border-top: 3px solid transparent; border-image: var(--grad-line) 1; }
