@@ -201,7 +201,7 @@ final class SoftphoneControlTest extends TestCase
         self::assertStringContainsString('member => PJSIP/1001', $queue);
         self::assertStringContainsString('member => PJSIP/1002', $queue);
         $inbound = (string) file_get_contents($routes);
-        self::assertStringContainsString('MixMonitor(/var/spool/asterisk/monitor/rec-${CHANNEL(linkedid)}.wav,b)', $inbound);
+        self::assertStringContainsString('MixMonitor(/var/spool/asterisk/monitor/rec-${CHANNEL(linkedid)}.wav)', $inbound);
         self::assertStringContainsString('Dial(PJSIP/1001,40)', $inbound);
         array_map('unlink', [$queues, $routes, $endpoints]);
     }

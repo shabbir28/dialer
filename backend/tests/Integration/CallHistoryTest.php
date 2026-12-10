@@ -60,4 +60,39 @@ final class CallHistoryTest extends WorkspaceTestCase
         $this->asMember($first);
         $this->getJson("/api/v1/organizations/{$other->id}/call-history")->assertNotFound();
     }
+
+    public function test_each_call_is_paired_with_its_recording_and_only_admin_and_the_agent_can_play_it(): void
+    {
+        [$admin, $org] = $this->member();
+        $first = $this->agent($org, '1001');
+        $second = $this->agent($org, '1002');
+        $dir = sys_get_temp_dir().'/dialer-rec-'.Str::random(8);
+        mkdir($dir);
+        file_put_contents($dir.'/rec-1700000000.5.wav', 'RIFFdata');
+        config(['dialer.recordings.directory' => $dir]);
+        $this->record($org->id, $first, '+13527764021', '1002');
+        $this->record($org->id, $first, '13527764099');
+        $call = DB::table('call_records')->insertGetId(['organization_id' => $org->id, 'correlation_id' => 'rec-pair', 'last_event_at' => now(), 'started_at' => now(), 'customer_number' => '13527764021']);
+        DB::table('recording_metadata')->insert(['organization_id' => $org->id, 'call_id' => $call, 'label' => 'Call recording', 'subject_ref' => 'call-'.$call,
+            'storage_ref' => 'file:rec-1700000000.5.wav', 'retain_until' => now()->addDay()]);
+        $url = "/api/v1/organizations/{$org->id}/call-history";
+        $withRecording = SoftphoneCall::where('number', '+13527764021')->value('id');
+        $without = SoftphoneCall::where('number', '13527764099')->value('id');
+
+        $this->asMember($admin);
+        $rows = collect($this->getJson($url)->assertOk()->json('data'))->keyBy('id');
+        self::assertTrue($rows[$withRecording]['recording']['playable']);
+        self::assertNull($rows[$without]['recording']);
+        $this->get("{$url}/{$withRecording}/recording")->assertOk()->assertHeader('Content-Type', 'audio/wav');
+        $this->get("{$url}/{$without}/recording")->assertNotFound();
+        $this->getJson("{$url}/{$withRecording}")->assertOk()->assertJsonPath('data.recording.label', 'Call recording');
+
+        $this->asMember($first);
+        $this->get("{$url}/{$withRecording}/recording")->assertOk();
+        $this->asMember($second);
+        $this->getJson("{$url}/{$withRecording}")->assertOk()->assertJsonPath('data.recording.playable', false);
+        $this->get("{$url}/{$withRecording}/recording")->assertForbidden();
+        unlink($dir.'/rec-1700000000.5.wav');
+        rmdir($dir);
+    }
 }

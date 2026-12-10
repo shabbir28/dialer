@@ -98,6 +98,25 @@ final class LiveCallTracker
             DB::table('call_records')->where('id', $leg->call_id)->update(['state' => 'completed', 'ended_at' => now()]);
         }
         $this->touchById((int) $leg->call_id);
+        $this->listFinishedRecording((int) $leg->call_id);
+    }
+
+    /** A call that never connected (ringing, no answer) still has the file the dialplan started at the beginning; list it too. */
+    private function listFinishedRecording(int $call): void
+    {
+        $directory = (string) config('dialer.recordings.directory');
+        $record = DB::table('call_records')->where('id', $call)->first(['organization_id', 'correlation_id']);
+        if ($directory === '' || $record === null || preg_match('/^[0-9]+\.[0-9]+$/D', (string) $record->correlation_id) !== 1) {
+            return;
+        }
+        $file = rtrim($directory, '/').'/rec-'.$record->correlation_id.'.wav';
+        if (! is_file($file) || filesize($file) <= 44 || DB::table('recording_metadata')->where('organization_id', $record->organization_id)->where('call_id', $call)->exists()) {
+            return;
+        }
+        DB::table('recording_metadata')->insert([
+            'organization_id' => $record->organization_id, 'call_id' => $call, 'label' => 'Call recording', 'subject_ref' => 'call-'.$call,
+            'storage_ref' => 'file:rec-'.$record->correlation_id.'.wav', 'retain_until' => now()->addDays((int) config('dialer.recordings.retention_days')),
+        ]);
     }
 
     /** The dialplan records the carrier side of a connected call; this lists that file against the call. */

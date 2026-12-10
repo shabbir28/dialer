@@ -6,18 +6,61 @@ namespace App\Modules\Agents;
 
 use App\Modules\Foundation\Http\ApiResponse;
 use App\Modules\Foundation\Http\DateWindow;
+use App\Modules\Identity\AuditTrail;
 use App\Modules\Organizations\DirectoryAccess;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * The call history page. An administrator sees every agent's calls in the workspace; an agent sees their own calls
- * and the calls other agents transferred to their extension, each marked as such.
+ * and the calls other agents transferred to their extension, each marked as such. Recordings are listened to only by
+ * administrators and by the agent who took the call.
  */
 final class CallHistoryController
 {
-    public function __construct(private readonly AgentDialerPolicy $dialer, private readonly SoftphoneExtension $extensions) {}
+    public function __construct(
+        private readonly AgentDialerPolicy $dialer,
+        private readonly SoftphoneExtension $extensions,
+        private readonly CallRecordingLookup $recordings,
+    ) {}
 
-    public function __invoke(SoftphoneCallRequest $request, int $organization): JsonResponse
+    public function index(SoftphoneCallRequest $request, int $organization): JsonResponse
+    {
+        [$calls, $actor, $everyone] = $this->visible($request, $organization);
+        $page = DateWindow::apply($calls, $request, 'softphone_calls.started_at')->orderByDesc('softphone_calls.id')
+            ->paginate($request->integer('per_page', 25));
+        $found = $this->recordings->forCalls($organization, $page->getCollection());
+
+        return ApiResponse::page($request, $page, fn (SoftphoneCall $call): array => $this->entry($call, $actor->getKey(), $everyone, $found[(int) $call->id] ?? null));
+    }
+
+    public function show(SoftphoneCallRequest $request, int $organization, int $call): JsonResponse
+    {
+        [$calls, $actor, $everyone] = $this->visible($request, $organization);
+        $row = $calls->where('softphone_calls.id', $call)->firstOrFail();
+        $found = $this->recordings->forCalls($organization, collect([$row]));
+
+        return ApiResponse::success($request, $this->entry($row, $actor->getKey(), $everyone, $found[(int) $row->id] ?? null));
+    }
+
+    public function recording(SoftphoneCallRequest $request, int $organization, int $call): Response
+    {
+        [$calls, $actor, $everyone] = $this->visible($request, $organization);
+        $row = $calls->where('softphone_calls.id', $call)->firstOrFail();
+        abort_unless($everyone || $row->user_id === $actor->getKey(), 403, 'Only an administrator or the agent who took the call can listen to it.');
+        $recording = $this->recordings->forCalls($organization, collect([$row]))[(int) $row->id] ?? null;
+        $directory = (string) config('dialer.recordings.directory');
+        abort_unless($recording !== null && $directory !== '' && preg_match('/^file:(rec-[0-9]+\.[0-9]+\.wav)$/D', $recording->storage_ref, $match) === 1, 404, 'There is no recording for this call.');
+        $path = rtrim($directory, '/').'/'.$match[1];
+        abort_unless(is_file($path) && is_readable($path), 404, 'The recording file is not available.');
+        AuditTrail::record($request, 'call_history.recording.played', 'softphone_call', $row->id);
+
+        return response()->file($path, ['Content-Type' => 'audio/wav', 'Content-Disposition' => 'inline; filename="call-'.$row->id.'.wav"', 'Cache-Control' => 'no-store']);
+    }
+
+    /** @return array{0: Builder, 1: \App\Modules\Identity\User, 2: bool} */
+    private function visible(SoftphoneCallRequest $request, int $organization): array
     {
         $actor = $request->user();
         DirectoryAccess::scope($actor, $organization, 'useSoftphone');
@@ -36,13 +79,19 @@ final class CallHistoryController
                 }
             });
         }
-        $page = DateWindow::apply($calls, $request, 'softphone_calls.started_at')->orderByDesc('softphone_calls.id')
-            ->paginate($request->integer('per_page', 25));
 
-        return ApiResponse::page($request, $page, static fn (SoftphoneCall $call): array => [
+        return [$calls, $actor, $everyone];
+    }
+
+    private function entry(SoftphoneCall $call, int|string $actorId, bool $everyone, ?object $recording): array
+    {
+        $own = $call->user_id === $actorId;
+
+        return [
             ...$call->summary(),
             'agent' => (string) $call->getAttribute('agent_name'),
-            'relation' => $call->user_id === $actor->getKey() ? 'own' : ($everyone ? 'agent' : 'transferred_in'),
-        ]);
+            'relation' => $own ? 'own' : ($everyone ? 'agent' : 'transferred_in'),
+            'recording' => $recording === null ? null : ['label' => $recording->label, 'playable' => $everyone || $own],
+        ];
     }
 }

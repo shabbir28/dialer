@@ -57,8 +57,12 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         Route::get('organizations/{organization}/softphone/transfer-targets', 'targets')->whereNumber('organization')->name('softphone.transfer-targets');
         Route::post('organizations/{organization}/softphone/transfer', 'transfer')->whereNumber('organization')->name('softphone.transfer');
     });
-    Route::get('organizations/{organization}/call-history', \App\Modules\Agents\CallHistoryController::class)
-        ->whereNumber('organization')->name('call-history.index');
+    Route::prefix('organizations/{organization}/call-history')->whereNumber(['organization', 'call'])
+        ->controller(\App\Modules\Agents\CallHistoryController::class)->group(function (): void {
+            Route::get('', 'index')->name('call-history.index');
+            Route::get('{call}', 'show')->name('call-history.show');
+            Route::get('{call}/recording', 'recording')->name('call-history.recording');
+        });
     Route::controller(\App\Modules\Agents\SoftphoneCallController::class)->group(function (): void {
         Route::get('organizations/{organization}/softphone/dispositions', 'dispositions')->whereNumber('organization')->name('softphone.dispositions');
         Route::get('organizations/{organization}/softphone/calls', 'index')->whereNumber('organization')->name('softphone.calls.index');

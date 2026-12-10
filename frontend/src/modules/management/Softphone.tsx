@@ -10,6 +10,7 @@ import { useBrowserPhone, type BrowserPhoneDetails } from './browserPhone'
 import { extensionProfilesUrl, useExtensionInventory } from './UserExtension'
 import { agentPortalPath, type AgentAction, type AgentState, type DialerPermission } from '../agents/agent-permissions'
 import { AutoDialMode, useAutoLead, type DialMode } from './AutoDialMode'
+import { SoftphoneNotes } from './SoftphoneNotes'
 import './softphone.css'
 
 type Outcome = 'completed' | 'missed' | 'declined' | 'cancelled' | 'busy' | 'no_answer'
@@ -316,7 +317,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   function reset() {
     setAutoCall(false)
     setPhase('idle'); setCall(null); setMuted(false); setHeld(false); setPanel('none'); setSent(''); setWarm('none'); setWarmWith(''); setTransferMode('blind'); setRecording('recording'); setRecordingOn(false)
-    setTransfer(''); setSeconds(0); setDisposition(''); setNotes(''); setError('')
+    setTransfer(''); setSeconds(0); setDisposition(''); setError('')
   }
   function start(direction: Direction, target: string, live = false) {
     reset()
@@ -535,7 +536,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
           notes: notes.trim() || null, transferred_to: call.transferredTo,
         }),
       })
-      reset(); setNumber(''); setLiveNote('')
+      reset(); setNotes(''); setNumber(''); setLiveNote('')
       await cache.invalidateQueries({ queryKey: ['softphone-calls', org] })
       await cache.invalidateQueries({ queryKey: ['call-history', org] })
       notify('Call saved')
@@ -806,16 +807,17 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
               </Field>
               {disposition && <Button type="button" variant="quiet" disabled={saving} onClick={() => setDisposition('')}>Clear disposition</Button>}
               {wrapupChoices.isError && <ErrorState message="Could not load dispositions." retry={() => void wrapupChoices.refetch()}/>}
-              <Field label="Notes"><textarea rows={3} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Do not enter real personal data" /></Field>
+              <p className="phone-note-hint">{notes.trim() ? 'Your notes (side panel) will be saved with this call.' : 'Add notes in the side panel before saving.'}</p>
               {error && <p role="alert">{error}</p>}
               <div className="phone-pair">
                 <Button type="submit" variant="primary" disabled={saving}>{saving ? 'Saving…' : 'Save call'}</Button>
-                <Button disabled={saving} onClick={reset}>Discard</Button>
+                <Button disabled={saving} onClick={() => { reset(); setNotes('') }}>Discard</Button>
               </div>
             </form>
           )}
         </section>
 
+        <SoftphoneNotes storageKey={'softphone-notes:' + org + ':' + (session?.id ?? '')} value={notes} onChange={setNotes} disabled={saving} />
       </div>
     </div>
   )
