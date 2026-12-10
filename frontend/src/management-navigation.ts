@@ -20,6 +20,7 @@ export const managementMenu = [
       ['/bot-settings', 'Bot Settings'],
     ],
   },
+  { name: 'VICIdial', links: [['/vicidial', 'VICIdial']] },
   { name: 'Search Lead', links: [['/search-lead', 'Search Lead']] },
   { name: 'Lead Vendors', links: [['/lead-vendors', 'Lead Vendors']] },
   {

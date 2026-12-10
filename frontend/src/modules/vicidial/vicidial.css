@@ -1,0 +1,9 @@
+.vici-page { display: grid; gap: 16px; }
+.vici-card { display: grid; gap: 14px; padding: 20px 22px; max-width: 760px; }
+.vici-card h2 { margin: 0; font-size: 16px; }
+.vici-card input { width: 100%; }
+.vici-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.vici-note { margin: 0; color: var(--quiet); font-size: 12.5px; line-height: 1.55; }
+.vici-warn { margin: 0; padding: 12px 14px; border-radius: 12px; background: rgba(229, 88, 79, .10); color: var(--ink); max-width: 760px; }
+.vici-frame { display: grid; gap: 8px; }
+.vici-frame iframe { width: 100%; height: min(78vh, 900px); border: 1px solid var(--line); border-radius: 14px; background: #fff; }

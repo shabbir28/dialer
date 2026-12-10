@@ -101,6 +101,40 @@ final class LeadBulkController
         return ApiResponse::success($request, ['source' => $data['source']]);
     }
 
+    /** Where this workspace's VICIdial admin lives. Only the address is kept; no VICIdial credentials are ever stored here. */
+    public function vicidial(LeadsRequest $request, int $organization): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization);
+
+        return ApiResponse::success($request, ['url' => $this->currentVicidial($organization)]);
+    }
+
+    public function setVicidial(LeadsRequest $request, int $organization): JsonResponse
+    {
+        $url = $request->validated('url');
+        $this->access->change($request, $organization, 'manage', 'leads.vicidial.changed', function () use ($organization, $url): array {
+            $record = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'vicidial-link')->where('name', 'default')->first()
+                ?? new ConfigurationRecord();
+            $record->organization_id = $organization;
+            $record->kind = 'vicidial-link';
+            $record->name = 'default';
+            $record->fields = ['url' => $url];
+            $record->version = ($record->version ?? 0) + 1;
+            $record->save();
+
+            return ['id' => $organization];
+        });
+
+        return ApiResponse::success($request, ['url' => $url]);
+    }
+
+    private function currentVicidial(int $organization): ?string
+    {
+        $url = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'vicidial-link')->where('name', 'default')->first()?->fields['url'] ?? null;
+
+        return is_string($url) && $url !== '' ? $url : null;
+    }
+
     private function currentSource(int $organization): string
     {
         $source = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'dial-source')->where('name', 'default')->first()?->fields['source'] ?? null;

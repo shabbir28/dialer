@@ -68,6 +68,7 @@ final class LeadsRequest extends ApiRequest
                 'rows.*.*' => ['nullable', 'string', 'max:120'],
             ],
             'campaign' => ['campaign_id' => ['present', 'nullable', 'integer:strict', 'min:1']],
+            'setVicidial' => ['url' => ['present', 'nullable', 'string', 'max:300', 'regex:~^https?://[^@/\s]+(/[^\s]*)?$~i']],
             'setSource' => ['source' => ['required', Rule::in(['bots', 'lead_files', 'both'])]],
             'activate' => ['active' => ['required', 'boolean:strict']],
             default => [],

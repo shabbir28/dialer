@@ -427,3 +427,4 @@
 :root .skeleton { opacity: 0; transition: opacity .25s ease; }
 :root .skeleton.sk-show { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { :root .skeleton { transition: none; } }
+:root .sidebar a.nav-link[href$='/vicidial'] .nav-tile { color: #e5584f; background: color-mix(in srgb, #e5584f 14%, transparent); }

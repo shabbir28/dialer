@@ -102,4 +102,24 @@ final class LeadBulkTest extends WorkspaceTestCase
         $this->postJson($base.'/'.$list.'/bulk-imports', ['mode' => 'apply', 'provenance' => 'lab', 'rows' => [['phone_number' => '13527764021']]])->assertNotFound();
         $this->putJson($base.'/'.$list.'/active', ['active' => true])->assertNotFound();
     }
+
+    public function test_the_vicidial_address_is_validated_kept_per_workspace_and_never_carries_credentials(): void
+    {
+        [$actor, $org] = $this->member();
+        [$outsider, $other] = $this->member();
+        $this->asMember($actor);
+        $url = "/api/v1/organizations/{$org->id}/vicidial-link";
+        $this->getJson($url)->assertOk()->assertJsonPath('data.url', null);
+        foreach (['ftp://dial.example.test', 'https://user:pass@dial.example.test', 'dial.example.test', 'javascript:alert(1)', 'https://'] as $bad) {
+            $this->putJson($url, ['url' => $bad])->assertUnprocessable();
+        }
+        $this->putJson($url, ['url' => 'https://dial.example.test/vicidial/admin.php'])->assertOk()->assertJsonPath('data.url', 'https://dial.example.test/vicidial/admin.php');
+        $this->getJson($url)->assertJsonPath('data.url', 'https://dial.example.test/vicidial/admin.php');
+        $this->putJson($url, ['url' => null])->assertOk();
+        $this->getJson($url)->assertJsonPath('data.url', null);
+        $this->asMember($outsider);
+        $this->getJson("/api/v1/organizations/{$other->id}/vicidial-link")->assertJsonPath('data.url', null);
+        $this->getJson($url)->assertNotFound();
+        $this->putJson($url, ['url' => 'https://dial.example.test'])->assertNotFound();
+    }
 }
