@@ -163,15 +163,15 @@ final class ReferenceWorkflowTest extends WorkspaceTestCase
         $options = ['description' => 'Local test', 'classify_answer' => true, 'transfer_ring' => 40, 'record' => 'Never'];
         $id = $this->postJson($url, $campaign + ['options' => $options])->assertCreated()->json('data.id');
         $versions = $url.'/'.$id.'/versions';
-        $this->getJson($versions)->assertOk()->assertJsonPath('data.0.options.classify_answer', true)->assertJsonPath('data.0.review_state', 'draft');
+        $this->getJson($versions)->assertOk()->assertJsonPath('data.0.options.classify_answer', true)->assertJsonPath('data.0.review_state', 'published');
         $this->postJson($versions, ['desired_state' => 'paused', 'rollback_plan' => 'Keep old profile', 'options' => ['manual_ring' => 500]])->assertUnprocessable();
         $this->postJson($versions, ['desired_state' => 'paused', 'rollback_plan' => 'Keep old profile', 'options' => ['manual_ring' => 30]])->assertCreated()->assertJsonPath('data.version', 2)->assertJsonPath('data.options.manual_ring', 30);
         self::assertEquals($options, $this->getJson($versions)->assertOk()->json('data.1.options'));
         $edit = ['name'=>'Review desk','expected_revision'=>2,'options'=>['dial_mode'=>'Blended','requested_status'=>'Active','dial_level'=>1.5]];
         $this->patchJson($url.'/'.$id, $edit)->assertOk();
         $this->getJson($url)->assertOk()->assertJsonPath('data.0.configuration.revision',3)
-            ->assertJsonPath('data.0.configuration.options.dial_level',1.5)->assertJsonPath('data.0.configuration.published_state',null);
-        $this->getJson($versions)->assertOk()->assertJsonPath('data.0.desired_state','active')->assertJsonPath('data.0.review_state','draft');
+            ->assertJsonPath('data.0.configuration.options.dial_level',1.5)->assertJsonPath('data.0.configuration.published_state','active')->assertJsonPath('data.0.configuration.review_state','published');
+        $this->getJson($versions)->assertOk()->assertJsonPath('data.0.desired_state','active')->assertJsonPath('data.0.review_state','published');
         $this->patchJson($url.'/'.$id, ['name'=>'Stale'] + $edit)->assertConflict();
         $this->patchJson($url.'/'.$id, ['name'=>'Missing revision','options'=>[]])->assertUnprocessable();
         $this->getJson($url)->assertOk()->assertJsonPath('data.0.name','Review desk')->assertJsonPath('data.0.configuration.revision',3);

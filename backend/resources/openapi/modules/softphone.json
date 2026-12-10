@@ -43,6 +43,8 @@
                         "mode",
                         "extension",
                         "paused",
+                        "can_receive",
+                        "rehearsal",
                         "can_pause",
                         "dids",
                         "caller_id"
@@ -81,6 +83,14 @@
                         },
                         "paused": {
                           "type": "boolean"
+                        },
+                        "can_receive": {
+                          "type": "boolean",
+                          "description": "The member's group allows inbound calls. Availability and the selected extension are checked separately."
+                        },
+                        "rehearsal": {
+                          "type": "boolean",
+                          "description": "The configured call provider is the local mock."
                         },
                         "can_pause": {
                           "type": "boolean"
@@ -211,14 +221,14 @@
           "404": {
             "$ref": "#/components/responses/WorkspaceError404"
           },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
           "419": {
             "$ref": "#/components/responses/WorkspaceError419"
           },
           "422": {
             "$ref": "#/components/responses/WorkspaceError422"
-          },
-          "409": {
-            "$ref": "#/components/responses/WorkspaceError409"
           }
         },
         "requestBody": {
@@ -1270,14 +1280,14 @@
           "404": {
             "$ref": "#/components/responses/WorkspaceError404"
           },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
           "419": {
             "$ref": "#/components/responses/WorkspaceError419"
           },
           "422": {
             "$ref": "#/components/responses/WorkspaceError422"
-          },
-          "409": {
-            "$ref": "#/components/responses/WorkspaceError409"
           }
         }
       }
@@ -1451,14 +1461,14 @@
           "404": {
             "$ref": "#/components/responses/WorkspaceError404"
           },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
           "419": {
             "$ref": "#/components/responses/WorkspaceError419"
           },
           "422": {
             "$ref": "#/components/responses/WorkspaceError422"
-          },
-          "409": {
-            "$ref": "#/components/responses/WorkspaceError409"
           }
         },
         "requestBody": {
@@ -1563,14 +1573,14 @@
           "404": {
             "$ref": "#/components/responses/WorkspaceError404"
           },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
           "419": {
             "$ref": "#/components/responses/WorkspaceError419"
           },
           "422": {
             "$ref": "#/components/responses/WorkspaceError422"
-          },
-          "409": {
-            "$ref": "#/components/responses/WorkspaceError409"
           }
         }
       }
@@ -1662,14 +1672,14 @@
           "404": {
             "$ref": "#/components/responses/WorkspaceError404"
           },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
           "419": {
             "$ref": "#/components/responses/WorkspaceError419"
           },
           "422": {
             "$ref": "#/components/responses/WorkspaceError422"
-          },
-          "409": {
-            "$ref": "#/components/responses/WorkspaceError409"
           }
         }
       }
@@ -1757,14 +1767,14 @@
           "404": {
             "$ref": "#/components/responses/WorkspaceError404"
           },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
           "419": {
             "$ref": "#/components/responses/WorkspaceError419"
           },
           "422": {
             "$ref": "#/components/responses/WorkspaceError422"
-          },
-          "409": {
-            "$ref": "#/components/responses/WorkspaceError409"
           }
         },
         "requestBody": {
@@ -1870,14 +1880,14 @@
           "404": {
             "$ref": "#/components/responses/WorkspaceError404"
           },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
           "419": {
             "$ref": "#/components/responses/WorkspaceError419"
           },
           "422": {
             "$ref": "#/components/responses/WorkspaceError422"
-          },
-          "409": {
-            "$ref": "#/components/responses/WorkspaceError409"
           }
         },
         "requestBody": {
@@ -1990,6 +2000,342 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/auto-next": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Select the next consented training lead for a Softphone rehearsal",
+        "operationId": "getSoftphoneAutoLead",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "extension_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "after_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "mode",
+                        "lead"
+                      ],
+                      "properties": {
+                        "mode": {
+                          "const": "simulation"
+                        },
+                        "lead": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "id",
+                                "number"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                "number": {
+                                  "type": "string",
+                                  "pattern": "^[0-9]{7,15}$"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "description": "Requires lead-read and Softphone access, the current extension and an available dialer. Shared lists are eligible. Campaign lists require current campaign access. Conflicting number ownership is checked across the organization. Returns one eligible training number or null. This read never originates a call."
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/call-state": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "put": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Report the softphone call phase so the realtime report shows the agent in a call",
+        "operationId": "setSoftphoneCallState",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "phase"
+                      ],
+                      "properties": {
+                        "phase": {
+                          "type": "string",
+                          "enum": [
+                            "idle",
+                            "dialing",
+                            "ringing",
+                            "connected",
+                            "wrapup"
+                          ]
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "phase"
+                ],
+                "properties": {
+                  "phase": {
+                    "type": "string",
+                    "enum": [
+                      "idle",
+                      "dialing",
+                      "ringing",
+                      "connected",
+                      "wrapup"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/call-history": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "List call history: every agent for an administrator, own and transferred-in calls for an agent",
+        "operationId": "listCallHistory",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "Start of the optional time window (UTC, inclusive). Send together with to.",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "description": "End of the optional time window (UTC, exclusive). Must be after from.",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CallHistoryEntry"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
           }
         }
       }
@@ -2353,6 +2699,122 @@
             ]
           }
         }
+      },
+      "CallHistoryEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "mode": {
+            "const": "simulation"
+          },
+          "extension": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "direction": {
+            "enum": [
+              "inbound",
+              "outbound"
+            ]
+          },
+          "number": {
+            "type": "string",
+            "pattern": "^(\\+?[0-9*#]{1,24}|ext_[A-Za-z0-9_]{1,32})$"
+          },
+          "outcome": {
+            "enum": [
+              "completed",
+              "missed",
+              "declined",
+              "cancelled",
+              "busy",
+              "no_answer"
+            ]
+          },
+          "duration_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 86400
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,6})?(?:Z|[+-](?:[01]\\d|2[0-3]):[0-5]\\d)$",
+            "description": "RFC 3339 timestamp with an explicit zone. History stores UTC timestamps at whole-second precision and discards fractional seconds."
+          },
+          "disposition": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Code recorded at wrap-up."
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "maxLength": 500
+              }
+            ]
+          },
+          "transferred_to": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "pattern": "^(\\+?[0-9*#]{1,24}|ext_[A-Za-z0-9_]{1,32})$"
+              }
+            ]
+          },
+          "disposition_label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Display label recorded at wrap-up, including historical legacy labels."
+          },
+          "agent": {
+            "type": "string"
+          },
+          "relation": {
+            "enum": [
+              "own",
+              "agent",
+              "transferred_in"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "mode",
+          "extension",
+          "direction",
+          "number",
+          "outcome",
+          "duration_seconds",
+          "started_at",
+          "disposition",
+          "notes",
+          "transferred_to",
+          "disposition_label",
+          "agent",
+          "relation"
+        ]
       }
     }
   }

@@ -23,7 +23,19 @@ final class MonitoringController
     {
         $this->authorize($request, $organization);
         return ApiResponse::success($request, $report->read($organization, $request->validated('source', 'auto'),
-            $request->user()->hasPermission('campaigns.read', $organization)));
+            $request->user()->hasPermission('campaigns.read', $organization),
+            app(\App\Modules\Campaigns\CampaignAccess::class)->ids($request->user(), $organization)));
+    }
+
+    public function realtime(MonitoringRealtimeRequest $request, int $organization, MonitoringRealtime $realtime): JsonResponse
+    {
+        $this->authorize($request, $organization);
+        $input = $request->validated();
+        $allowed = $request->user()->hasPermission('campaigns.read', $organization)
+            ? app(\App\Modules\Campaigns\CampaignAccess::class)->ids($request->user(), $organization) : [];
+
+        return ApiResponse::success($request, $realtime->read($organization, $allowed, $input['campaign_id'] ?? null,
+            $input['team_id'] ?? null, (bool) ($input['hide_paused'] ?? false)));
     }
 
     public function subscribe(Request $request, int $organization, MonitoringStream $stream): JsonResponse

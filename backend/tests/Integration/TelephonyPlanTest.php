@@ -186,12 +186,11 @@ final class TelephonyPlanTest extends WorkspaceTestCase
             'kind'=>'outreach', 'options'=>$options])->assertCreated()->json('data.id');
         $url = $this->base.'/telephony/preview';
         $body = ['context'=>'office', 'extension'=>'820', 'sequence'=>0, 'campaign_id'=>$campaign, 'call_kind'=>'manual'];
-        $this->postJson($url, $body)->assertOk()->assertJsonPath('data.reason','campaign_not_active');
+        $draftOnly = $this->postJson($this->base.'/campaigns', ['name'=>'Synthetic draft', 'code'=>'DRAFT', 'kind'=>'outreach',
+            'options'=>array_replace($options, ['requested_status'=>'Draft'])])->assertCreated()->json('data.id');
+        $this->postJson($url, array_replace($body, ['campaign_id'=>$draftOnly]))->assertOk()->assertJsonPath('data.reason','campaign_not_active');
         $this->postJson($url, array_diff_key($body, ['call_kind'=>true]))->assertUnprocessable();
-        $versions = $this->base.'/campaigns/'.$campaign.'/versions/1';
-        $this->asMember($reviewer);
-        $this->postJson($versions.'/approve')->assertOk();
-        $this->postJson($versions.'/publish')->assertOk();
+        // Saving as Active applies immediately; no separate approval step.
         $this->postJson($url, $body)->assertOk()->assertJsonPath('data.trunk','T2')
             ->assertJsonPath('data.selection','preferred')->assertJsonPath('data.campaign_revision',1)
             ->assertJsonPath('data.trace.3.reason','preferred');
@@ -200,7 +199,7 @@ final class TelephonyPlanTest extends WorkspaceTestCase
             ->assertJsonPath('data.selection','fallback')->assertJsonPath('data.preferred_trunk','T2');
         $this->patchJson($this->base.'/campaigns/'.$campaign, ['expected_revision'=>1, 'options'=>array_replace($options,
             ['manual_trunk'=>$inventory['T1']['id']])])->assertOk();
-        $this->postJson($url, $body)->assertOk()->assertJsonPath('data.trunk','T2')->assertJsonPath('data.campaign_revision',1);
+        $this->postJson($url, $body)->assertOk()->assertJsonPath('data.trunk','T1')->assertJsonPath('data.campaign_revision',2);
         $this->postJson($url, array_replace($body, ['campaign_id'=>PHP_INT_MAX]))->assertNotFound();
     }
 }

@@ -26,6 +26,8 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
             Route::put('presence', 'presence')->name('agent-portal.presence');
             Route::post('actions', 'action')->name('agent-portal.action');
         });
+    Route::get('organizations/{organization}/softphone/auto-next', \App\Modules\Agents\SoftphoneAutoController::class)
+        ->whereNumber('organization')->name('softphone.auto-next');
     Route::get('organizations/{organization}/softphone/extension', \App\Modules\Agents\SoftphoneController::class)
         ->whereNumber('organization')->name('softphone.extension');
     Route::get('organizations/{organization}/softphone/extensions', [\App\Modules\Agents\SoftphoneController::class, 'choices'])
@@ -36,6 +38,8 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         ->whereNumber('organization')->name('softphone.caller-id');
     Route::put('organizations/{organization}/softphone/presence', [\App\Modules\Agents\SoftphoneController::class, 'presence'])
         ->whereNumber('organization')->name('softphone.presence');
+    Route::put('organizations/{organization}/softphone/call-state', [\App\Modules\Agents\SoftphoneController::class, 'callState'])
+        ->whereNumber('organization')->name('softphone.call-state');
     Route::get('organizations/{organization}/softphone/webrtc', \App\Modules\Agents\SoftphoneWebRtcController::class)
         ->whereNumber('organization')->name('softphone.webrtc');
     Route::post('organizations/{organization}/softphone/dial', \App\Modules\Agents\SoftphoneDialController::class)
@@ -53,6 +57,8 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         Route::get('organizations/{organization}/softphone/transfer-targets', 'targets')->whereNumber('organization')->name('softphone.transfer-targets');
         Route::post('organizations/{organization}/softphone/transfer', 'transfer')->whereNumber('organization')->name('softphone.transfer');
     });
+    Route::get('organizations/{organization}/call-history', \App\Modules\Agents\CallHistoryController::class)
+        ->whereNumber('organization')->name('call-history.index');
     Route::controller(\App\Modules\Agents\SoftphoneCallController::class)->group(function (): void {
         Route::get('organizations/{organization}/softphone/dispositions', 'dispositions')->whereNumber('organization')->name('softphone.dispositions');
         Route::get('organizations/{organization}/softphone/calls', 'index')->whereNumber('organization')->name('softphone.calls.index');

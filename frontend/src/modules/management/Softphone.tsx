@@ -1,16 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AudioLines, Delete, Grid3x3, Mic, MicOff, Pause, Phone, PhoneForwarded, PhoneIncoming, PhoneOff, CircleDot, Users, PhoneOutgoing, Play, RefreshCw, Volume2, VolumeX } from 'lucide-react'
+import { AudioLines, Delete, Grid3x3, Mic, MicOff, Pause, Phone, PhoneForwarded, PhoneIncoming, PhoneOff, CircleDot, Users, Play, RefreshCw, Volume2, VolumeX } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button, DirtyFormGuard, ErrorState, Field, PageHeader, Skeleton, Status } from '../../ui'
-import { DataTable } from '../../DataTable'
-import { todayChoice, windowUrl, type DateChoice } from '../../date-range'
 import { ApiError, apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 import { readDirectory } from '../organizations/directory'
 import { useBrowserPhone, type BrowserPhoneDetails } from './browserPhone'
 import { extensionProfilesUrl, useExtensionInventory } from './UserExtension'
 import { agentPortalPath, type AgentAction, type AgentState, type DialerPermission } from '../agents/agent-permissions'
+import { AutoDialMode, useAutoLead, type DialMode } from './AutoDialMode'
 import './softphone.css'
 
 type Outcome = 'completed' | 'missed' | 'declined' | 'cancelled' | 'busy' | 'no_answer'
@@ -22,11 +21,6 @@ type ActiveCall = {
   ref: string; direction: Direction; number: string; startedAt: string; answeredAt: number | null
   outcome: Outcome | null; duration: number; transferredTo: string | null
 }
-type SavedCall = {
-  id: number; direction: Direction; number: string; extension: string | null; outcome: Outcome; duration_seconds: number
-  disposition_label: string | null; notes: string | null; transferred_to: string | null; started_at: string
-}
-
 const NUMBER = /^(\+?[0-9*#]{1,24}|ext_[A-Za-z0-9_]{1,32})$/
 const keys: [string, string][] = [['1', ''], ['2', 'ABC'], ['3', 'DEF'], ['4', 'GHI'], ['5', 'JKL'], ['6', 'MNO'], ['7', 'PQRS'], ['8', 'TUV'], ['9', 'WXYZ'], ['*', ''], ['0', '+'], ['#', '']]
 const tones: Record<string, [number, number]> = {
@@ -118,22 +112,24 @@ function MicrophoneCheck({ muted, live = false }: { muted: boolean; live?: boole
   )
 }
 
-export function Softphone({ agent }: { agent?: AgentState } = {}) {
-  const { orgId } = useWorkspace()
-  return orgId ? <Phoneset key={orgId} org={orgId} agent={agent} /> : <Skeleton />
+export function Softphone({ agent, presencePending = false }: { agent?: AgentState; presencePending?: boolean } = {}) {
+  const { orgId, session } = useWorkspace()
+  return orgId ? <Phoneset key={orgId + ':' + session?.id} org={orgId} agent={agent} presencePending={presencePending} /> : <Skeleton />
 }
 
-function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
+function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentState; presencePending: boolean }) {
   const { session, notify } = useWorkspace()
   const cache = useQueryClient()
   const base = '/api/v1/organizations/' + org + '/softphone'
   const allows = (permission: DialerPermission) => !agent || agent.permissions.includes(permission)
   const canReadHistory = allows('call_history')
-  const canDispatch = !agent && session?.permissions.includes('agents.read') === true
-  const canUseBrowserPhone = !agent && session?.role !== 'agent'
+  const canDispatch = !agent && (session?.permissions.includes('agents.read') === true || session?.role.startsWith('custom:') === true)
+  const [wanted, setMode] = useState<'active' | 'manual'>('active')
+  const [autoCall, setAutoCall] = useState(false)
+  const [autoNotice, setAutoNotice] = useState('')
   const assignment = useQuery({
     queryKey: ['softphone', org, session?.id],
-    queryFn: ({ signal }) => apiRequest<{ extension: PhoneLine | null; paused: boolean; can_pause: boolean; dids: PhoneNumber[]; caller_id: string }>(base + '/extension', { signal }),
+    queryFn: ({ signal }) => apiRequest<{ extension: PhoneLine | null; paused: boolean; can_pause: boolean; can_receive: boolean; rehearsal: boolean; dids: PhoneNumber[]; caller_id: string }>(base + '/extension', { signal }),
   })
   const extension = assignment.data?.data.extension
   const workspaceWide = !agent && session?.role === 'super_admin'
@@ -153,6 +149,12 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
   const [selection, setSelection] = useState<{ extension_id: number; previous_id: number | null } | null>(null)
   const selected = lines.find(line => line.id === selection?.extension_id)
   const paused = agent?.paused ?? assignment.data?.data.paused
+  const autoUnavailable = !extension ? 'Link an extension to use Active.' :
+    !(agent || session?.role === 'agent' || session?.role.startsWith('custom:') || session?.permissions.includes('leads.read')) ? 'Active requires access to lead lists.' :
+    !allows('manual_dial') ? 'Dialing is disabled for your group.' : ''
+  // Active is the default; it falls back to Manual while Active is unavailable or the member is paused.
+  const mode: 'active' | 'manual' = autoUnavailable || paused ? 'manual' : wanted
+  const canUseBrowserPhone = mode === 'manual' && !autoCall && !agent && session?.role !== 'agent'
   const controls = useMutation({
     mutationFn: async (change: { paused: boolean } | { extension_id: number; previous_id: number | null }) => {
       await apiRequest(base + ('paused' in change ? '/presence' : '/extension'), { method: 'PUT', body: JSON.stringify(change) })
@@ -177,17 +179,13 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
     onSuccess: () => notify('Outbound number updated'),
     onSettled: () => cache.invalidateQueries({ queryKey: ['softphone', org] }),
   })
-  const ready = assignment.isSuccess && paused === false
+  const pauseRequested = useRef(false)
+  const changingPresence = presencePending || (controls.isPending && controls.variables && 'paused' in controls.variables)
+  const ready = assignment.isSuccess && paused === false && !changingPresence
   const changingControls = controls.isPending || selection !== null
   const canDial = allows('manual_dial') && ready
-  const canReceive = allows('inbound_calls') && ready
-  const [historyDate, setHistoryDate] = useState<DateChoice>(todayChoice)
-  const historyUrl = windowUrl(base + '/calls', historyDate)
-  const history = useQuery({
-    queryKey: ['softphone-calls', org, session?.id, historyUrl],
-    queryFn: ({ signal }) => readDirectory<SavedCall>(historyUrl, signal),
-    enabled: canReadHistory,
-  })
+  const inboundAllowed = allows('inbound_calls') && assignment.data?.data.can_receive === true
+  const canReceive = inboundAllowed && ready
   const [phase, setPhase] = useState<Phase>('idle')
   const [number, setNumber] = useState('')
   const [call, setCall] = useState<ActiveCall | null>(null)
@@ -232,8 +230,20 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
     enabled: canUseBrowserPhone && !!extension && paused === false,
     gcTime: 0,
   })
+  const rehearsalSequence = useRef(0)
+  const [waiting, setWaiting] = useState<{ line: number; caller: string }[]>([])
+  const lineId = extension?.id
+  useEffect(() => { setWaiting(items => items.filter(item => item.line === lineId)) }, [lineId])
+  const nextInbound = waiting[0]
+  const offerReady = !!lineId && canReceive && !changingControls && phase === 'idle' && !saving && !requestingAction
   const phoneDetails = webrtc.data?.data
   const browser = useBrowserPhone(canUseBrowserPhone && !paused && phoneDetails?.extension === extension?.number ? phoneDetails : undefined, {
+    acceptsInvites: () => ready && !pauseRequested.current && !changingControls,
+    canOffer: () => offerReady && !pauseRequested.current,
+    confirmOffer: async () => {
+      const { data } = await apiRequest<{ paused: boolean; can_receive: boolean; extension: PhoneLine | null }>(base + '/extension')
+      return !data.paused && data.can_receive && data.extension?.id === lineId
+    },
     onAnswered: () => {
       if (!liveRef.current) return
       if (directionRef.current === 'inbound') {
@@ -292,10 +302,10 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
   // A call that rings this extension (a customer on our number, or a transfer) is offered for answer or decline.
   const incomingFrom = browser.incoming?.from
   useEffect(() => {
-    if (!incomingFrom || phase !== 'idle') return
+    if (!incomingFrom || !offerReady || pauseRequested.current) return
     liveRef.current = true; setLiveMode(true)
     start('inbound', incomingFrom, true)
-  }, [incomingFrom, phase]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [incomingFrom, offerReady]) // eslint-disable-line react-hooks/exhaustive-deps
   const targets = useQuery({
     queryKey: ['softphone-targets', org],
     queryFn: ({ signal }) => apiRequest<{ extensions: { number: string; name: string }[]; queues: { id: string; name: string }[] }>(base + '/transfer-targets', { signal }),
@@ -304,6 +314,7 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
   const play = useTones(sound)
 
   function reset() {
+    setAutoCall(false)
     setPhase('idle'); setCall(null); setMuted(false); setHeld(false); setPanel('none'); setSent(''); setWarm('none'); setWarmWith(''); setTransferMode('blind'); setRecording('recording'); setRecordingOn(false)
     setTransfer(''); setSeconds(0); setDisposition(''); setNotes(''); setError('')
   }
@@ -346,7 +357,7 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
   }
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (!canDial || changingControls) return
+    if (mode !== 'manual' || !canDial || changingControls) return
     const target = number.trim()
     if (!NUMBER.test(target)) return setError('Enter digits (up to 24, with optional +, * or #) or an ext_ reference.')
     void authorized('manual_dial', () => {
@@ -354,7 +365,7 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
       const goLive = canDispatch && browser.state === 'ready' && /^\+?[0-9]{7,20}$/.test(target)
       liveRef.current = goLive
       setLiveMode(goLive)
-      if (goLive) browser.expectCall()
+      if (goLive) browser.expectCall(target)
       if (canDispatch && extension) void placeLiveCall(target)
     })
   }
@@ -526,6 +537,7 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
       })
       reset(); setNumber(''); setLiveNote('')
       await cache.invalidateQueries({ queryKey: ['softphone-calls', org] })
+      await cache.invalidateQueries({ queryKey: ['call-history', org] })
       notify('Call saved')
     } catch (e) {
       if (e instanceof ApiError && e.fields.disposition_id) {
@@ -538,12 +550,73 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
     }
   }
 
+  useEffect(() => {
+    if (!offerReady || !nextInbound || nextInbound.line !== lineId || pauseRequested.current) return
+    const request = new AbortController()
+    const offer = async () => {
+      try {
+        const { data } = await apiRequest<{ paused: boolean; can_receive: boolean; extension: PhoneLine | null }>(base + '/extension', { signal: request.signal })
+        if (request.signal.aborted || pauseRequested.current) return
+        if (data.paused || !data.can_receive || data.extension?.id !== lineId) {
+          void cache.invalidateQueries({ queryKey: ['softphone', org] })
+          void cache.invalidateQueries({ queryKey: ['agent-portal', org] })
+          return
+        }
+        if (agent) await apiRequest(agentPortalPath(org) + '/actions', {
+          method: 'POST', body: JSON.stringify({ action: 'inbound_calls' }), signal: request.signal,
+        })
+        if (request.signal.aborted || pauseRequested.current) return
+        setWaiting(items => items.filter(item => item !== nextInbound))
+        start('inbound', nextInbound.caller)
+      } catch {
+        if (!request.signal.aborted) setError('The waiting call could not be offered. Refresh availability to retry.')
+      }
+    }
+    void offer()
+    return () => request.abort()
+  }, [base, org, cache, lineId, offerReady, nextInbound, assignment.dataUpdatedAt, Boolean(agent)]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  function changeMode(next: DialMode) {
+    setAutoNotice('')
+    if (next === 'pause') {
+      pauseRequested.current = true
+      setMode('manual')
+      controls.mutate({ paused: true }, { onSettled: () => { pauseRequested.current = false } })
+    } else if (paused) {
+      controls.mutate({ paused: false }, { onSuccess: () => setMode(next) })
+    } else {
+      setMode(next)
+    }
+  }
+
+  useAutoLead(base, extension?.id, mode === 'active' && !nextInbound && ready && !autoUnavailable && !changingControls &&
+    !saving && phase === 'idle', target => {
+      liveRef.current = false
+      setLiveMode(false)
+      start('outbound', target)
+      setAutoCall(true)
+      setLiveNote('')
+    }, message => {
+      // Running out of leads leaves Active selected; any other failure falls back to Manual.
+      if (!message.startsWith('No eligible')) setMode('manual')
+      setAutoNotice(message)
+    })
+
   const live = phase === 'dialing' || phase === 'ringing' || phase === 'connected'
+  // Tell the server which phase the call is in (with a heartbeat) so Live Monitoring shows this agent in a call.
+  const reportedPhase = phase === 'incoming' ? 'ringing' : phase
+  useEffect(() => {
+    const send = (value: string, keepalive = false) => { void apiRequest(base + '/call-state', { method: 'PUT', body: JSON.stringify({ phase: value }), keepalive }).catch(() => undefined) }
+    send(reportedPhase)
+    if (reportedPhase === 'idle') return
+    const beat = window.setInterval(() => send(reportedPhase), 15000)
+    return () => window.clearInterval(beat)
+  }, [base, reportedPhase])
+  useEffect(() => () => { void apiRequest(base + '/call-state', { method: 'PUT', body: JSON.stringify({ phase: 'idle' }), keepalive: true }).catch(() => undefined) }, [base])
   const state = {
-    idle: paused ? (agent ? 'Unavailable' : 'Paused') : !assignment.isSuccess ? 'Unavailable' : 'Ready', dialing: 'Dialing…', ringing: 'Ringing…', incoming: 'Incoming call',
+    idle: paused ? (agent ? 'Unavailable' : 'Paused') : !assignment.isSuccess || !extension ? 'Unavailable' : 'Ready', dialing: 'Dialing…', ringing: 'Ringing…', incoming: 'Incoming call',
     connected: held ? 'On hold' : 'Connected', wrapup: 'Wrap-up',
   }[phase]
-  const rows = history.data ?? []
   const keypad = (
     <div className="phone-keys" role="group" aria-label="Dial pad">
       {keys.map(([key, letters]) => (
@@ -558,16 +631,15 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
     <div className="page-stack">
       <DirtyFormGuard dirty={phase !== 'idle'} />
       {!agent && <PageHeader title="Softphone" description={browser.state === 'off' || browser.state === 'failed'
-        ? 'Practice the full call flow and keep a history. Calls are simulated unless live calling is switched on for your extension.'
+        ? 'Practice the full call flow. Saved calls appear under Call history. Calls are simulated unless live calling is switched on for your extension.'
         : 'Your browser is the phone. Calls to numbers on the lab list are real; any other number is a rehearsal.'}>
         <Button onClick={() => {
           void assignment.refetch()
           if (workspaceWide) void choices.refetch()
           else if (inventory.readable) inventory.retry()
-          if (canReadHistory) void history.refetch()
-        }} disabled={assignment.isFetching || history.isFetching || choices.isFetching}>
-          <RefreshCw className={assignment.isFetching || history.isFetching ? 'refresh-spin' : ''}/>
-          {assignment.isFetching || history.isFetching ? 'Refreshing…' : 'Refresh'}
+        }} disabled={assignment.isFetching || choices.isFetching}>
+          <RefreshCw className={assignment.isFetching ? 'refresh-spin' : ''}/>
+          {assignment.isFetching ? 'Refreshing…' : 'Refresh'}
         </Button>
       </PageHeader>}
       {assignment.isError && <ErrorState message={assignment.error.message} retry={() => void assignment.refetch()} />}
@@ -578,49 +650,27 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
               <label htmlFor="softphone-extension">Extension</label>
               <select id="softphone-extension" aria-label="Softphone extension"
                 value={selection?.extension_id ?? (lines.some(line => line.id === currentId) ? currentId : '') ?? ''}
-                disabled={!!agent || !choicesReady || !assignment.isSuccess || phase !== 'idle' || controls.isPending}
+                disabled={mode === 'active' || !!agent || !choicesReady || !assignment.isSuccess || phase !== 'idle' || controls.isPending}
                 onChange={event => {
                   controls.reset()
                   const id = Number(event.target.value)
                   setSelection(id === currentId ? null : { extension_id: id, previous_id: currentId ?? null })
                 }}>
-                <option value="" disabled>{extension ? extension.name + ' · ' + extension.number : assignment.isPending ? 'Loading…' : workspaceWide && lines.length ? 'Select extension' : 'No extension linked'}</option>
+                <option value="" disabled>{extension ? extension.name + ' · ' + extension.number : assignment.isPending ? 'Loading…' : workspaceWide && lines.length ? 'Select extension' : 'Unassigned'}</option>
                 {lines.map(line => <option key={line.id} value={line.id} disabled={!!line.reason}>{line.name} · {line.number}{line.reason && ' — ' + line.reason}</option>)}
                 {inventory.unconfigured.map(line => <option key={line.code} value={'asset-'+line.code} disabled>{line.name} · {line.code} — Unconfigured</option>)}
               </select>
-              {!extension && !assignment.isPending && session?.permissions.includes('carriers.read') && <Link to="/admin/phones">Assign one in Extensions</Link>}
-              {!extension && !assignment.isPending && agent && <small>Ask an administrator to assign your extension.</small>}
             </div>
+            <AutoDialMode mode={paused ? 'pause' : mode} onChange={changeMode}
+              disabled={!assignment.isSuccess || changingControls || (phase !== 'idle' && !autoCall)}
+              activeDisabled={!!autoUnavailable} pauseDisabled={!assignment.data?.data.can_pause && !paused} />
             <span className="phone-availability">
               <Status tone={state === 'Ready' ? 'good' : 'warn'}>{state}</Status>
-              {!agent && (assignment.data?.data.can_pause || paused) && <Button
-                aria-label={paused ? 'Resume calls' : 'Pause calls'} disabled={phase !== 'idle' || controls.isPending || selection !== null}
-                onClick={() => controls.mutate({ paused: !paused })}>{paused ? <Play /> : <Pause />}{paused ? 'Resume' : 'Pause'}</Button>}
             </span>
+            {!extension && assignment.isSuccess && (session?.permissions.includes('carriers.read')
+              ? <Link className="phone-line-help" to="/admin/phones">Assign one in Extensions</Link>
+              : agent && <small className="phone-line-help">Ask an administrator to assign your extension.</small>)}
           </header>
-          {assignment.isSuccess && extension && <div className="phone-did" aria-label="Phone numbers">
-            <div className="phone-did-group" aria-label="Inbound numbers">
-              <span className="phone-did-label">Inbound number{inboundNumbers.length === 1 ? '' : 's'} <small>(customers call these)</small></span>
-              {inboundNumbers.length
-                ? inboundNumbers.map(item => <div key={item.number} className="phone-did-row">
-                  <strong>{item.display}</strong>
-                  <small>{item.label && item.label + ' · '}rings {item.routes_to === 'Not assigned' ? 'nobody yet' : item.routes_to.toLowerCase()}</small>
-                </div>)
-                : <small>{workspaceWide ? 'No inbound numbers yet. Add one under Inbound → Numbers.' : 'No inbound number is assigned to your extension yet.'}</small>}
-            </div>
-            <div className="phone-did-group" aria-label="Outbound number">
-              <label htmlFor="softphone-number" className="phone-did-label">Outbound number <small>(customers see this when you call)</small></label>
-              {numbers.length > 1 && workspaceWide
-                ? <select id="softphone-number" aria-label="Outbound number" value={outbound} disabled={phase !== 'idle' || pickNumber.isPending}
-                  onChange={event => pickNumber.mutate(event.target.value)}>
-                  {numbers.map(item => <option key={item.number} value={item.number}>{item.display} — {item.kind === 'inbound' ? 'inbound number' : 'extension caller ID'}</option>)}
-                </select>
-                : <div className="phone-did-row" id="softphone-number">
-                  {outbound ? <strong>{numbers.find(item => item.number === outbound)?.display ?? outbound}</strong> : <small>No outbound number is set for this extension.</small>}
-                </div>}
-            </div>
-            {pickNumber.isError && <ErrorState message={pickNumber.error.message}/>}
-          </div>}
           {inventory.readable && inventory.failed && <ErrorState message="Could not load extension choices." retry={inventory.retry}/>}
           {workspaceWide && choices.isError && <ErrorState message="Could not load extension choices." retry={() => void choices.refetch()}/>}
           {selection !== null && <section className="phone-switch" aria-label="Confirm extension change">
@@ -638,10 +688,21 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
                 : 'Browser phone: connected' + (browser.problem ? '. ' + browser.problem : '')}
             </p>
           )}
+          {lineId && inboundAllowed && assignment.data?.data.rehearsal && (
+            <div className="phone-inbound-rehearsal">
+              <Button disabled={changingControls} onClick={() => {
+                const caller = phase === 'idle' && ready && NUMBER.test(number) ? number : 'ext_caller_' + ++rehearsalSequence.current
+                setWaiting(items => [...items, { line: lineId, caller }])
+              }}>
+                <PhoneIncoming />Simulate incoming call
+              </Button>
+              {waiting.length > 0 && <span role="status">{waiting.length} waiting</span>}
+            </div>
+          )}
           {liveNote && <p role="status" className="phone-live">{liveNote}</p>}
           {phase === 'idle' && (
             <form onSubmit={submit} className="phone-body">
-              {canDial ? <>
+              {mode === 'active' ? <p role="status">{autoNotice ? autoNotice + ' Choose Manual to dial a number yourself.' : 'Finding the next eligible lead…'}</p> : canDial ? <>
                 <div className="phone-display">
                   <input aria-label="Number to call" placeholder="Enter number" value={number} maxLength={36} autoComplete="off"
                     onChange={(e) => { setNumber(e.target.value.replace(/\s/g, '')); setError('') }} />
@@ -755,29 +816,6 @@ function Phoneset({ org, agent }: { org: number; agent?: AgentState }) {
           )}
         </section>
 
-        <section className="phone-history">
-          {!canReadHistory ? <div className="panel p-4"><h2>My recent calls</h2><p className="text-muted">Call history is disabled for your group.</p></div> :
-            history.isPending ? <Skeleton /> : history.isError ? <ErrorState message={history.error.message} retry={() => void history.refetch()} /> : (
-            <DataTable
-              title="My recent calls" serverDate={{value: historyDate, change: setHistoryDate}}
-              register={agent ? { recordName: 'call', selectRows: false, emptyDescription: 'Saved rehearsal calls will appear here.' } : undefined}
-              rows={rows}
-              rowId={(r) => r.id}
-              empty="No saved calls yet"
-              searchPlaceholder="Search number or notes"
-              searchValue={(r) => [r.number, r.notes, outcomes[r.outcome]].join(' ')}
-              actionLabel={(r) => r.number}
-              columns={[
-                { id: 'number', label: 'Number', value: (r) => r.number, render: (r) => <span className="phone-row">{r.direction === 'inbound' ? <PhoneIncoming /> : <PhoneOutgoing />}{r.number}</span> },
-                { id: 'outcome', label: 'Outcome', value: (r) => outcomes[r.outcome] },
-                { id: 'duration', label: 'Duration', value: (r) => r.duration_seconds, render: (r) => clock(r.duration_seconds) },
-                { id: 'disposition', label: 'Disposition', value: (r) => r.disposition_label ?? '—' },
-                { id: 'started', label: 'When', value: (r) => r.started_at, render: (r) => new Date(r.started_at).toLocaleString() },
-              ]}
-              actions={canDial ? (r) => <Button disabled={phase !== 'idle'} onClick={() => { setNumber(r.number); window.scrollTo({ top: 0 }) }}>Redial</Button> : undefined}
-            />
-          )}
-        </section>
       </div>
     </div>
   )

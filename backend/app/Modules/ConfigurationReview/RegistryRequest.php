@@ -36,6 +36,10 @@ final class RegistryRequest extends ApiRequest
             'store' => ['code' => ['required', 'string', 'regex:/^[A-Z0-9][A-Z0-9_-]{0,47}$/D'],
                 'name' => ['required', 'string', 'max:100'], 'kind' => ['required', Rule::in($this->routeIs('carriers.store.key') ? ['endpoint'] : $type->kinds())],
                 'provider_key' => $key, ...($type === RegistryType::Campaign ? CampaignOptions::rules((int) $this->route('organization')) : []),
+                // A group's campaign must be a live top-level campaign in the same organization.
+                ...($type === RegistryType::Campaign ? ['parent_id' => ['sometimes', 'nullable', 'integer:strict',
+                    Rule::exists('campaigns', 'id')->where('organization_id', (int) $this->route('organization'))
+                        ->whereNull('parent_id')->whereNull('archived_at')]] : []),
                 ...($inventoryProfile ? ['profile'=>'sometimes|required|array'] : [])],
             'update' => ['name' => ['sometimes', 'required', 'string', 'max:100'], 'provider_key' => $key,
                 ...($type === RegistryType::Campaign && !$this->routeIs('*.key') ? [

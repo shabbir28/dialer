@@ -2,6 +2,7 @@
 export const managementMenu = [
   { name: 'Dashboard', links: [['/', 'Dashboard']] },
   { name: 'Reports', links: [['/reports', 'Reports']] },
+  { name: 'Call History', links: [['/call-history', 'Call History']] },
   { name: 'Campaigns', links: [['/campaigns', 'Campaigns']] },
   {
     name: 'Lists & DNC',
@@ -9,6 +10,13 @@ export const managementMenu = [
       ['/leads', 'Lead Lists'],
       ['/dnc', 'Do Not Call'],
       ['/blacklist', 'Blacklist'],
+    ],
+  },
+  {
+    name: 'Bots',
+    links: [
+      ['/bots', 'Bots'],
+      ['/bot-settings', 'Bot Settings'],
     ],
   },
   { name: 'Search Lead', links: [['/search-lead', 'Search Lead']] },

@@ -1,0 +1,22 @@
+/* Campaign access: a checkbox list in the user editor and a chip list in the users table. */
+.campaign-access { display: grid; gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.campaign-access > header { display: flex; align-items: center; gap: 8px; }
+.campaign-access > header svg { color: var(--accent); }
+.campaign-access > header h3 { font-size: 15px; font-weight: 600; color: var(--ink); margin-right: auto; }
+.campaign-access-note { margin: 0; font-size: 13px; color: var(--quiet); line-height: 1.45; }
+.campaign-access-list, .campaign-access-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.campaign-access-list { max-height: 260px; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; padding: 6px; }
+.campaign-access-list ul { margin-left: 18px; }
+.campaign-access-list label { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: 6px; font-size: 14px; color: var(--ink); cursor: pointer; }
+.campaign-access-list label:hover { background: var(--subtle); }
+.campaign-access-list label svg { color: var(--quiet); flex: none; }
+.campaign-access-list label small { margin-left: auto; font-size: 12px; color: var(--quiet); }
+.campaign-access-list label.inherited { color: var(--muted); }
+.campaign-access-list input[type='checkbox'] { width: 16px; height: 16px; accent-color: var(--accent); flex: none; }
+.campaign-access-actions { display: flex; gap: 8px; }
+
+.campaign-cell { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.campaign-chip { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 550; background: var(--accent-tint); color: var(--accent); white-space: nowrap; }
+.campaign-chip.more { background: var(--subtle); color: var(--muted); }
+.campaign-cell-all { font-size: 13px; font-weight: 550; color: var(--good); }
+.campaign-cell-none { font-size: 13px; color: var(--quiet); }

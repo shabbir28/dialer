@@ -25,6 +25,8 @@ final class SoftphoneController
             'dids' => $this->dids->available($organization, $request->user(), $line),
             'caller_id' => $this->dids->selected($organization, $request->user(), $line),
             'paused' => $state['paused'],
+            'can_receive' => in_array('inbound_calls', $state['permissions'], true),
+            'rehearsal' => config('dialer.call_provider') === 'mock',
             'can_pause' => in_array('pause', $state['permissions'], true),
         ]);
     }
@@ -69,5 +71,12 @@ final class SoftphoneController
     {
         $state = $this->dialer->setPaused($organization, $request->user(), $request->validated('paused'));
         return ApiResponse::success($request, ['paused' => $state['paused']]);
+    }
+
+    public function callState(SoftphoneRequest $request, int $organization): JsonResponse
+    {
+        $phase = $request->validated('phase');
+        $this->dialer->setCallState($organization, $request->user(), $phase);
+        return ApiResponse::success($request, ['phase' => $phase]);
     }
 }

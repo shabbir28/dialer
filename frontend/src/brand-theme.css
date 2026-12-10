@@ -1,0 +1,42 @@
+/*
+ * Brand colours: teal #349daf is the main colour, orange #f88a1e the second one. Imported after every other
+ * stylesheet, so it only restyles. Both modes use the same two hues; text-sized teal on white is darkened for contrast.
+ */
+:root {
+  --brand-teal: #349daf;
+  --brand-orange: #f88a1e;
+  --accent: #23808f;
+  --accent-ink: #ffffff;
+  --accent-tint: #e4f3f6;
+  --action: #349daf;
+  --action-line: #349daf;
+  --action-ink: #ffffff;
+  --selected: #e4f3f6;
+  --signal: #f88a1e;
+  --focus: #f88a1e;
+  --chart-a: #349daf;
+  --chart-b: #f88a1e;
+  --brand-dark: #0d3a42;
+  --brand-line: #2a8394;
+  --brand-mute: #cfe9ee;
+}
+:root[data-theme='dark'] {
+  --accent: #4db6c8;
+  --accent-ink: #04161a;
+  --accent-tint: #0f2a2f;
+  --action: #349daf;
+  --action-line: #349daf;
+  --action-ink: #ffffff;
+  --selected: #11292e;
+  --signal: #f88a1e;
+  --focus: #f88a1e;
+  --chart-a: #349daf;
+  --chart-b: #f88a1e;
+  --brand-dark: #061a1e;
+}
+:root :is(.btn-primary, .phone-call):hover:not(:disabled) { background: #2b8696; }
+:root .btn-primary:focus-visible, :root :is(button, a, input, select, textarea):focus-visible { outline-color: var(--brand-orange); }
+:root .pager-pages .pager-button:hover:not(:disabled) { border-color: var(--brand-orange); color: var(--brand-orange); }
+:root .tabs button[aria-pressed='true'] { border-bottom-color: var(--brand-orange); }
+:root .alert-dot { background: var(--brand-orange); }
+:root input[type='checkbox'], :root input[type='radio'] { accent-color: var(--brand-teal); }

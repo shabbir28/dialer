@@ -24,6 +24,35 @@ final class ConfigurationRegistryTest extends TestCase
         ];
     }
 
+    public function test_sub_campaigns_belong_to_one_live_top_level_campaign_in_the_same_organization(): void
+    {
+        $org = Organization::create(['name'=>(string) Str::uuid()]);
+        $other = Organization::create(['name'=>(string) Str::uuid()]);
+        $writer = $this->actor();
+        $org->members()->attach($writer, ['role'=>'owner']);
+        $other->members()->attach($writer, ['role'=>'owner']);
+        $this->signIn($writer);
+        $base = '/api/v1/organizations/'.$org->id.'/campaigns';
+        $parent = $this->postJson($base, ['code'=>'PARENT', 'name'=>'Parent campaign', 'kind'=>'outreach'])
+            ->assertCreated()->assertJsonPath('data.parent_id', null)->json('data.id');
+        $child = $this->postJson($base, ['code'=>'PARENT-A', 'name'=>'Sub-campaign', 'kind'=>'outreach', 'parent_id'=>$parent])
+            ->assertCreated()->assertJsonPath('data.parent_id', $parent)->json('data.id');
+        $this->getJson($base)->assertOk()->assertJsonPath('data.1.id', $child)->assertJsonPath('data.1.parent_id', $parent);
+        // One level only, same organization only, live parents only, and an integer reference.
+        $this->postJson($base, ['code'=>'NESTED', 'name'=>'Nested', 'kind'=>'outreach', 'parent_id'=>$child])
+            ->assertUnprocessable()->assertJsonValidationErrors('parent_id', 'error.details');
+        $foreign = $this->postJson('/api/v1/organizations/'.$other->id.'/campaigns', ['code'=>'FOREIGN', 'name'=>'Foreign', 'kind'=>'service'])->json('data.id');
+        $this->postJson($base, ['code'=>'CROSS', 'name'=>'Cross', 'kind'=>'outreach', 'parent_id'=>$foreign])->assertUnprocessable();
+        $this->postJson($base, ['code'=>'TEXT', 'name'=>'Text', 'kind'=>'outreach', 'parent_id'=>(string) $parent])->assertUnprocessable();
+        $this->deleteJson($base.'/'.$parent)->assertOk();
+        $this->postJson($base, ['code'=>'LATE', 'name'=>'Late', 'kind'=>'outreach', 'parent_id'=>$parent])->assertUnprocessable();
+        $this->assertDatabaseHas('campaigns', ['id'=>$child, 'parent_id'=>$parent]);
+        $this->assertDatabaseMissing('campaigns', ['organization_id'=>$org->id, 'code'=>'NESTED']);
+        // Other registries are unaffected by the campaign-only field.
+        $this->postJson('/api/v1/organizations/'.$org->id.'/carrier-assets', ['code'=>'TRUNK', 'name'=>'Trunk', 'kind'=>'carrier'])
+            ->assertCreated()->assertJsonMissingPath('data.parent_id');
+    }
+
     #[DataProvider('registries')]
     public function test_registry_and_local_review(string $path, string $table, string $kind, string $key, string $desired, string $observation): void
     {
@@ -65,6 +94,10 @@ final class ConfigurationRegistryTest extends TestCase
         $this->signIn($viewer);
         $this->deleteJson($url)->assertForbidden();
         $this->postJson($url.'/versions/1/approve')->assertForbidden();
+        if ($table === 'campaigns') {
+            // Admins see only assigned campaigns; the creator was assigned automatically, the reviewer is assigned here.
+            DB::table('campaign_assignments')->insert(['organization_id'=>$org->id, 'user_id'=>$reviewer->id, 'campaign_id'=>$id, 'created_at'=>now()]);
+        }
         $this->signIn($reviewer);
         $this->postJson($url.'/versions/1/approve')->assertOk()->assertJsonPath('data.reviewer_id',$reviewer->id);
         $this->postJson($url.'/versions/1/publish')->assertOk()->assertJsonPath('data.review_state','published');

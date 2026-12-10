@@ -19,7 +19,7 @@ const php = process.env.DIALER_TEST_PHP ?? (existsSync(localPhp) ? localPhp : 'p
 const env = { ...process.env, APP_ENV: 'testing', CACHE_STORE: 'file', QUEUE_CONNECTION: 'sync', TELEPHONY_PROVIDER: 'mock', DIALER_CALL_PROVIDER: 'mock' }
 const run = randomBytes(16).toString('hex')
 const password = randomBytes(24).toString('base64url')
-const email = (prefix) => prefix + '-' + run + '@workspace.test'
+const email = (prefix) => prefix + '-' + run + '@goconnectivo.com'
 const ua = 'DialerBrowserTest/' + run
 const conferenceOnly = process.argv.includes('--conference')
 const reports = process.argv.includes('--reports')
@@ -64,6 +64,39 @@ if (monitoring)
     REVERB_APP_SECRET: randomBytes(32).toString('hex'),
     REVERB_PORT: String(await availablePort()),
   })
+async function verifyPortalHeader(page, view) {
+  const header = page.locator('.station-head')
+  const original = page.viewportSize()
+  const capture = process.env.DIALER_UI_CAPTURE
+  await header.waitFor()
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of [1440, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    if (capture === 'portal-header-before' || capture === 'portal-header-after') {
+      const folder = new URL('../../.local/run/' + capture + '/', import.meta.url)
+      await mkdir(folder, { recursive: true })
+      await header.screenshot({ path: fileURLToPath(new URL(view + '-' + width + '.png', folder)) })
+    }
+    const problem = await header.evaluate(bar => {
+      const bounds = bar.getBoundingClientRect()
+      const glyph = bar.querySelector('.brand-glyph').getBoundingClientRect()
+      const name = bar.querySelector('.brand-name').getBoundingClientRect()
+      if (name.left < glyph.right || Math.abs((glyph.top + glyph.bottom) - (name.top + name.bottom)) > 3)
+        return 'wordmark is not aligned beside the logo'
+      const items = [...bar.querySelectorAll('.brand-glyph, .brand-name, strong, a, button')].map(el => el.getBoundingClientRect())
+      for (const [i, a] of items.entries()) {
+        if (a.width <= 0 || a.left < 0 || a.right > innerWidth + 1 || a.top < bounds.top - 1 || a.bottom > bounds.bottom + 1)
+          return 'header item outside the header'
+        if (items.slice(i + 1).some(b => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top))
+          return 'header items overlap'
+      }
+      return null
+    })
+    assert.equal(problem, null, view + ' at ' + width + 'px: ' + problem)
+  }
+  await page.setViewportSize(original)
+}
+
 function startReverb() {
   const proc = spawn(
     php,
@@ -347,7 +380,7 @@ try {
   await dialog.getByLabel('Name', { exact: true }).fill('Browser member')
   await dialog.getByLabel('Email', { exact: true }).fill(email('member'))
   const memberPassword = randomBytes(24).toString('base64url')
-  await dialog.getByLabel('Temporary password').fill(memberPassword)
+  await dialog.getByLabel('Password', { exact: true }).fill(memberPassword)
   await sections.getByRole('button', { name: 'Extension' }).click()
   if (organizationId) {
     await dialog.getByLabel('Workspace').selectOption(String(organizationId))
@@ -384,6 +417,16 @@ try {
     } finally { await memberContext.close() }
   }
   if (platformAccess) {
+    await page.goto(origin + '/tools/softphone?from=tools')
+    await page.waitForURL(origin + '/admin/softphone?from=tools')
+    await page.getByRole('heading', { name: 'Softphone', exact: true }).waitFor()
+    await page.getByRole('navigation', { name: 'Workspace navigation', exact: true }).waitFor()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: 'Open navigation' }).click()
+    await page.getByRole('navigation', { name: 'Mobile workspace navigation' }).waitFor()
+    await page.keyboard.press('Escape')
+    await page.setViewportSize({ width: 1280, height: 900 })
+    if (process.argv.includes('--incoming')) await (await import('./incoming-browser.mjs')).verifyUnassignedLayout(page)
     const roleName = 'Softphone ' + run
     await page.goto(origin + '/admin/phones')
     await page.getByRole('button', { name: 'New extension', exact: true }).click()
@@ -407,23 +450,33 @@ try {
     await page.goto(origin + '/admin/softphone')
     const line = page.getByLabel('Softphone extension')
     for (const number of ['1001','1002']) {
+      // Active is the default and locks the extension picker, so switch to Manual before changing lines.
+      const picker = page.getByLabel('Dial mode', {exact:true})
+      await picker.waitFor()
+      if (await picker.inputValue() === 'active') await picker.selectOption('manual')
       await line.selectOption({label:'Desk ' + number + ' · ' + number})
       await page.getByRole('button',{name:'Use extension'}).click()
       await page.getByRole('region',{name:'Confirm extension change'}).waitFor({state:'hidden'})
       await page.reload()
       await line.locator('option:checked').filter({hasText:'Desk ' + number}).waitFor({state:'attached'})
     }
-    await page.getByRole('button',{name:'Pause calls'}).click()
+    await page.getByLabel('Dial mode', {exact:true}).selectOption('pause')
     await page.getByText('Paused',{exact:true}).waitFor()
     await page.reload()
-    await page.getByRole('button',{name:'Resume calls'}).waitFor()
+    await page.getByLabel('Dial mode', {exact:true}).locator('option:checked').filter({hasText:'Pause'}).waitFor({state:'attached'})
     assert.equal(await page.getByLabel('Number to call').count(),0)
-    await page.getByRole('button',{name:'Resume calls'}).click()
+    await page.getByLabel('Dial mode', {exact:true}).selectOption('manual')
     await page.getByLabel('Number to call').waitFor()
-    await page.getByRole('button',{name:'Simulate incoming call'}).click()
+    if (process.argv.includes('--incoming')) await (await import('./incoming-browser.mjs')).verifyIncomingQueue(page)
+    if (process.argv.includes('--auto-dial')) {
+      const { verifyDialModes } = await import('./auto-dial-browser.mjs')
+      await verifyDialModes(page, origin, organizationId)
+    }
+    await page.getByLabel('Number to call').fill('109')
+    await page.getByRole('button',{name:'Call',exact:true}).click()
     assert.equal(await line.isDisabled(),true)
-    assert.equal(await page.getByRole('button',{name:'Pause calls'}).isDisabled(),true)
-    await page.getByRole('button',{name:'Decline',exact:true}).click()
+    assert.equal(await page.getByLabel('Dial mode', {exact:true}).isDisabled(),true)
+    await page.getByRole('button',{name:'Hang up',exact:true}).click()
     await page.getByRole('button',{name:'Discard',exact:true}).click()
     if (process.env.DIALER_UI_CAPTURE === 'softphone-controls') {
       const folder = new URL('../../.local/run/softphone-controls/', import.meta.url)
@@ -478,7 +531,7 @@ try {
       const phonePassword = randomBytes(24).toString('base64url')
       await editor.getByLabel('Name', { exact: true }).fill('Softphone lab user')
       await editor.getByLabel('Email', { exact: true }).fill(email('phone'))
-      await editor.getByLabel('Temporary password').fill(phonePassword)
+      await editor.getByLabel('Password', { exact: true }).fill(phonePassword)
       await editor.getByRole('button', { name: 'Access', exact: true }).click()
       const choices = editor.getByLabel('Platform role')
       await choices.getByRole('option', { name: roleName }).waitFor({ state: 'attached' })
@@ -506,12 +559,18 @@ try {
       await member.getByRole('heading', { name: 'Dispositions', level: 1, exact: true }).waitFor()
       await member.goto(origin + '/admin/global-settings')
       await member.getByText('You do not have permission to open this page.').waitFor()
-      await member.goto(origin + '/admin/softphone')
+      await member.goto(origin + '/tools/softphone')
+      await member.waitForURL(origin + '/admin/softphone')
+      await member.getByRole('navigation', { name: 'Workspace navigation', exact: true }).waitFor()
       await member.getByText('You do not have permission to open this page.').waitFor()
 
       const phone = await signInAs(phoneContext, 'phone', phonePassword, '/admin/identity/users')
       await phone.waitForURL(origin + '/tools/softphone')
       await phone.getByRole('heading', { name: 'Softphone', exact: true }).waitFor()
+      await verifyPortalHeader(phone, 'user')
+      await phone.getByRole('button', { name: /Switch to (light|dark) theme/ }).click()
+      await verifyPortalHeader(phone, 'user-alternate-theme')
+      assert.equal(await phone.getByRole('navigation', { name: 'Workspace navigation', exact: true }).count(), 0)
       const ownLine = phone.getByLabel('Softphone extension')
       await ownLine.locator('option:checked').filter({hasText:'Training desk · 109'}).waitFor({state:'attached'})
       assert.equal(await ownLine.locator('option').count(), 1)
@@ -527,6 +586,12 @@ try {
     console.log('Verified role creation, rename, deletion, assignment protection, Admin view-only actions, extension assignment and Softphone navigation.')
   }
   if (agentPortal) {
+    const csrf = (await context.cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')
+    const disposition = await context.request.post(origin + '/api/v1/organizations/' + organizationId + '/configuration/disposition-codes', {
+      headers: { Accept: 'application/json', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) },
+      data: { name: 'Training contact', fields: { code: 'TRAIN_CONTACT', position: 1, category: 'Contact' } },
+    })
+    assert.equal(disposition.status(), 201)
     // Legacy custom names can match the Agent role on installations that predate it.
     const legacyRole = 'custom:777000'
     const rolesEndpoint = '**/api/v1/identity/roles?*'
@@ -599,7 +664,7 @@ try {
     const agentPassword = randomBytes(24).toString('base64url')
     await dialog.getByLabel('Name', { exact: true }).fill('Browser Agent')
     await dialog.getByLabel('Email', { exact: true }).fill(email('agent'))
-    await dialog.getByLabel('Temporary password').fill(agentPassword)
+    await dialog.getByLabel('Password', { exact: true }).fill(agentPassword)
     await dialog.getByRole('button', { name: 'Access', exact: true }).click()
     await dialog.getByLabel('Platform role').getByRole('option', {name: legacyLabel, exact: true}).waitFor({state:'attached'})
     await page.unroute(rolesEndpoint)
@@ -622,6 +687,8 @@ try {
       await agent.waitForURL(origin + '/agent')
       await agent.getByRole('heading', { name: 'Agent', exact: true }).waitFor()
       await agent.getByText('Inbound desk', { exact: true }).waitFor()
+      await verifyPortalHeader(agent, 'agent')
+      assert.equal(await agent.getByRole('navigation', { name: 'Workspace navigation', exact: true }).count(), 0)
       await agent.getByLabel('Softphone extension').locator('option:checked').filter({hasText:'Training headset · 116'}).waitFor({state:'attached'})
       await agent.getByText('Manual dial is disabled for your group.').waitFor()
       assert.equal(await agent.getByRole('link', { name: 'Administration' }).count(), 0)
@@ -629,7 +696,7 @@ try {
       await agent.getByRole('button', { name: 'Pause availability', exact: true }).click()
       await agent.getByText('Paused', { exact: true }).waitFor()
       await agent.getByRole('button', { name: 'Resume availability', exact: true }).click()
-      assert.equal(await agent.getByRole('button', { name: 'Simulate incoming call' }).count(), 0)
+      await agent.getByRole('button', { name: 'Simulate incoming call' }).waitFor()
 
       const screenshots = new URL('../../.local/agent-portal/', import.meta.url)
       await mkdir(screenshots, { recursive: true })
@@ -651,7 +718,7 @@ try {
       await agent.getByLabel('Number to call').fill('2025550116')
       await agent.getByRole('button', { name: 'Call', exact: true }).click()
       await agent.getByRole('button', { name: 'Hang up', exact: true }).click()
-      await agent.getByLabel('Disposition').selectOption('information_provided')
+      await agent.getByLabel('Disposition').selectOption({ label: 'Training contact' })
       await agent.getByRole('button', { name: 'Save call', exact: true }).click()
       await agent.getByRole('row').filter({ hasText: '2025550116' }).waitFor()
       assert.equal(livePhoneRequests, 0)
@@ -683,6 +750,13 @@ try {
   await dialog.getByRole('button', { name: 'Confirm' }).click()
   await dialog.waitFor({ state: 'hidden' })
   await memberActions.click()
+  assert.equal(await row.getByRole('button', { name: 'Deactivate' }).count(), 0)
+  await row.getByRole('button', { name: 'Edit', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Access', exact: true }).click()
+  await dialog.getByLabel('Platform role').selectOption('admin')
+  await dialog.getByRole('button', { name: 'Save user' }).click()
+  await row.getByText('Admin', { exact: true }).waitFor()
+  await memberActions.click()
   await row.getByRole('button', { name: 'Deactivate' }).click()
   await dialog.getByRole('button', { name: 'Confirm' }).click()
   await row.getByText('Inactive', { exact: true }).waitFor()
@@ -701,7 +775,7 @@ try {
     await page.goto(directory)
     const cards=page.locator('.report-card')
     await cards.first().waitFor()
-    assert.equal(await cards.count(),32)
+    assert.equal(await cards.count(),28)
     const folder=new URL('../../.local/workspace-ui/',import.meta.url)
     await mkdir(folder,{recursive:true})
     const original=page.viewportSize()
@@ -722,33 +796,17 @@ try {
     await page.getByRole('searchbox',{name:'Search reports'}).fill('No such report')
     await page.getByText('No matching reports',{exact:true}).waitFor()
     await page.getByRole('button',{name:'Clear filters',exact:true}).click()
-    assert.equal(await cards.count(),32)
+    assert.equal(await cards.count(),28)
     const realtimeCard=page.getByRole('button',{name:/^Realtime Report/})
     await realtimeCard.focus()
     await page.keyboard.press('Enter')
-    await page.getByRole('heading',{name:'Realtime Report',exact:true}).waitFor()
-    await page.getByText('Sample data',{exact:true}).waitFor()
-    await page.getByRole('heading',{name:'Campaigns',exact:true}).waitFor()
-    await page.getByRole('combobox',{name:'Campaign',exact:true}).selectOption('Service')
-    await page.getByRole('combobox',{name:'Campaign',exact:true}).selectOption('')
-    await page.getByRole('combobox',{name:'Refresh every'}).selectOption('0')
+    await page.getByRole('heading',{name:/^Real-Time Main Report/}).waitFor()
+    await page.getByText('Agents Time On Calls',{exact:false}).waitFor()
+    await page.getByRole('combobox',{name:'Auto refresh'}).selectOption('0')
+    await page.getByRole('combobox',{name:'Campaign',exact:true}).selectOption({index:0})
+    await page.getByRole('button',{name:'HIDE PAUSED AGENTS',exact:true}).click()
+    await page.getByRole('button',{name:'SHOW PAUSED AGENTS',exact:true}).waitFor()
     await captureReport('realtime-report')
-    await page.getByRole('button',{name:'Live Calls',exact:true}).click()
-    await page.getByRole('cell',{name:'LAB-01',exact:true}).waitFor()
-    await page.locator('main').getByRole('button',{name:'Outbound',exact:true}).click()
-    await page.getByRole('cell',{name:'LAB-04',exact:true}).waitFor()
-    await page.getByRole('cell',{name:'LAB-01',exact:true}).waitFor({state:'hidden'})
-    await page.getByRole('button',{name:'Activity Feed',exact:true}).click()
-    await page.getByRole('heading',{name:'Recent observations',exact:true}).waitFor()
-    await page.getByRole('button',{name:'System Status',exact:true}).click()
-    await page.getByRole('heading',{name:'Infrastructure observations',exact:true}).waitFor()
-    await page.getByRole('button',{name:'Concurrency History',exact:true}).click()
-    await page.getByRole('heading',{name:'Concurrency samples',exact:true}).waitFor()
-    const exported=page.waitForEvent('download')
-    await page.getByRole('button',{name:'Export CSV',exact:true}).click()
-    assert.equal((await exported).suggestedFilename(),'concurrency-history.csv')
-    await page.getByRole('combobox',{name:'Data source'}).selectOption('workspace')
-    await page.getByText('No samples in this interval.',{exact:true}).waitFor()
     await page.goto(directory)
     for(const title of ['Campaign Performance','Remote Agent Performance','Transfers','Fronting & Closing','Transfer Performance',
       'AMD Report','Schedule Adherence','Skipped Leads','Caller ID Sources','IVR Analytics','Call-Control Audit','API Audit','Lead Journey','SIP Report']){
@@ -816,7 +874,7 @@ try {
       await page.getByRole('button',{name:'Date range',exact:true}).waitFor()
       await page.getByRole('button',{name:'All reports',exact:true}).click()
     }
-    console.log('Verified 32 report destinations, nine workspace reports, 14 samples, filtered CSV and call timeline drill-down.')
+    console.log('Verified 28 report destinations, nine workspace reports, 14 samples, filtered CSV and call timeline drill-down.')
   }
   if (monitoring) {
     let frameSeen
@@ -829,10 +887,10 @@ try {
       }),
     )
     await page.goto(origin + '/monitoring')
-    await page.getByText('Subscribed', { exact: true }).waitFor({ timeout: 25000 })
-    await page.getByText('stale', { exact: true }).first().waitFor()
+    await page.locator('.rt-count i.on').waitFor({ state: 'attached', timeout: 25000 })
+    await page.getByRole('combobox', { name: 'Auto refresh' }).selectOption('0')
     const changed = page.waitForResponse(
-      (r) => r.url().endsWith('/monitoring/snapshot') && r.status() === 200,
+      (r) => r.url().includes('/monitoring/realtime') && r.status() === 200,
     )
     const invalidation = new Promise((resolve) => {
       frameSeen = resolve
@@ -862,17 +920,17 @@ try {
       deadline.abort()
     }
     await changed
-    await page.getByRole('row').filter({ hasText: 'answered' }).first().waitFor()
     const exited = once(reverb, 'exit')
     intentionalSocketOutage = true
     reverb.kill()
     await exited
-    await page.getByText('Disconnected', { exact: true }).first().waitFor()
+    await page.locator('.rt-count i.warn').waitFor({ state: 'attached' })
     const recovery = page.waitForResponse(
-      (r) => r.url().endsWith('/monitoring/snapshot') && r.status() === 200,
+      (r) => r.url().includes('/monitoring/realtime') && r.status() === 200,
+      { timeout: 40000 },
     )
     reverb = startReverb()
-    await page.getByText('Subscribed', { exact: true }).waitFor({ timeout: 25000 })
+    await page.locator('.rt-count i.on').waitFor({ state: 'attached', timeout: 25000 })
     await recovery
     intentionalSocketOutage = false
     // The dashboard uses the same private stream instead of polling.

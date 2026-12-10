@@ -4,119 +4,60 @@ declare(strict_types=1);
 
 namespace Tests\Integration;
 
-use App\Modules\Provider\ProviderRead;
+use App\Modules\Agents\SoftphoneCall;
+use App\Modules\Identity\User;
+use App\Modules\Workspace\ConfigurationRecord;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 final class CallHistoryTest extends WorkspaceTestCase
 {
-    public function test_multi_leg_history_and_repeatable_late_gap_recovery(): void
+    private function agent($org, string $number): User
     {
-        [$actor, $org] = $this->member();
-        $this->asMember($actor);
-        $base = "/api/v1/organizations/{$org->id}/calls";
-        $this->postJson("$base/fixture-replays", ["scenario" => "complete"])
-            ->assertOk()
-            ->assertJsonPath("data.inserted", 5)
-            ->assertJsonPath("data.duplicates", 1);
-        $this->postJson("$base/fixture-replays", ["scenario" => "complete"])
-            ->assertOk()
-            ->assertJsonPath("data.inserted", 0)
-            ->assertJsonPath("data.duplicates", 6);
-        $id = $this->getJson($base)
-            ->assertOk()
-            ->assertJsonPath("data.0.state", "completed")
-            ->assertJsonPath("data.0.leg_count", 2)
-            ->json("data.0.id");
-        $this->getJson("$base/$id")
-            ->assertOk()
-            ->assertJsonCount(2, "data.legs")
-            ->assertJsonCount(5, "data.timeline")
-            ->assertJsonPath("data.timeline.0.kind", "started")
-            ->assertJsonPath("data.timeline.4.kind", "ended")
-            ->assertJsonMissingPath("data.phone");
-        $this->postJson("$base/fixture-replays", ["scenario" => "partial"])->assertOk();
-        $this->getJson($base . "?per_page=1")
-            ->assertJsonPath("data.0.has_gaps", true)
-            ->assertJsonPath("data.0.state", "incomplete")
-            ->assertJsonPath("meta.total", 2);
-        $this->postJson("$base/fixture-replays", ["scenario" => "recovered"])
-            ->assertOk()
-            ->assertJsonPath("data.inserted", 1);
-        $this->getJson($base)
-            ->assertJsonPath("data.0.has_gaps", false)
-            ->assertJsonPath("data.0.state", "completed");
-        $this->getJson($base . "?per_page=1&page=2")->assertJsonPath("data.0.id", $id);
-        [$outsider] = $this->member();
-        $this->asMember($outsider);
-        $this->getJson("$base/$id")->assertNotFound();
-        $this->postJson("$base/fixture-replays", ["scenario" => "partial"])->assertNotFound();
+        $user = User::create(['name' => 'Agent '.$number, 'email' => Str::uuid().'@example.test', 'password' => Str::random(40), 'platform_role' => 'agent'])->refresh();
+        DB::table('organization_memberships')->insert(['organization_id' => $org->id, 'user_id' => $user->id, 'role' => 'viewer']);
+        DB::table('carrier_assets')->insert(['organization_id' => $org->id, 'code' => 'EP'.$number, 'kind' => 'endpoint', 'name' => 'Line '.$number]);
+        ConfigurationRecord::forceCreate(['organization_id' => $org->id, 'kind' => 'extension-profiles', 'name' => 'Line '.$number, 'version' => 1,
+            'fields' => ['assigned_user_id' => $user->id, 'softphone' => 'Yes', 'status' => 'Active', 'number' => $number, 'asset_code' => 'EP'.$number]]);
+
+        return $user;
     }
 
-    public function test_unexpected_provider_data_never_leaves_the_approved_projection(): void
+    private function record(int $org, User $user, string $number, ?string $transferredTo = null): void
     {
-        [$actor, $org] = $this->member();
-        $this->asMember($actor);
-        $base = "/api/v1/organizations/{$org->id}/calls";
-        $event = [
-            "organization_id" => $org->id,
-            "event_id" => "same",
-            "correlation_id" => "synthetic",
-            "leg_ref" => "a",
-            "kind" => "started",
-            "observed_at" => "2026-12-01T09:00:00Z",
-            "contact" => "sensitive-fixture-field",
-        ];
-        $mock = $this->mock(ProviderRead::class);
-        $mock
-            ->shouldReceive("callEvents")
-            ->twice()
-            ->andReturn([$event], [$event, [...$event, "kind" => "ended"]]);
-        $this->postJson("$base/fixture-replays", ["scenario" => "complete"])->assertOk();
-        $id = $this->getJson($base)->json("data.0.id");
-        $this->getJson("$base/$id")
-            ->assertOk()
-            ->assertDontSee("sensitive-fixture-field")
-            ->assertJsonMissingPath("data.timeline.0.contact");
-        $this->postJson("$base/fixture-replays", ["scenario" => "complete"])
-            ->assertServiceUnavailable()
-            ->assertDontSee("sensitive-fixture-field");
-        $this->getJson("$base/$id")->assertJsonCount(1, "data.timeline");
+        SoftphoneCall::create(['organization_id' => $org, 'user_id' => $user->id, 'client_ref' => (string) Str::uuid(), 'direction' => 'outbound',
+            'number' => $number, 'extension' => null, 'outcome' => 'completed', 'duration_seconds' => 12, 'disposition' => null, 'notes' => null,
+            'transferred_to' => $transferredTo, 'started_at' => now()]);
     }
 
-    public function test_customer_number_and_hangup_party_are_stored_but_never_exposed_in_call_history(): void
+    public function test_an_admin_sees_every_agent_and_an_agent_sees_own_calls_and_calls_transferred_to_them(): void
     {
-        [$actor, $org] = $this->member();
-        $this->asMember($actor);
-        $base = "/api/v1/organizations/{$org->id}/calls";
-        $this->postJson("$base/fixture-replays", ["scenario" => "complete"])->assertOk();
-        $this->assertDatabaseHas("call_records", [
-            "organization_id" => $org->id,
-            "correlation_id" => "case-01",
-            "customer_number" => "+15550100117",
-            "hangup_party" => "agent",
-        ]);
-        $id = $this->getJson($base)->json("data.0.id");
-        $this->getJson("$base/$id")->assertOk()->assertDontSee("+15550100117")->assertJsonMissingPath("data.customer_number");
-    }
+        [$admin, $org] = $this->member();
+        $first = $this->agent($org, '1001');
+        $second = $this->agent($org, '1002');
+        $third = $this->agent($org, '1003');
+        $this->record($org->id, $first, '13527764021', '1002');
+        $this->record($org->id, $second, '13527764022');
+        $this->record($org->id, $third, '13527764023');
+        [, $other] = $this->member();
+        $this->record($other->id, $first, '19999999999');
+        $url = "/api/v1/organizations/{$org->id}/call-history";
 
-    public function test_malformed_or_contradictory_party_data_is_rejected(): void
-    {
-        [$actor, $org] = $this->member();
-        $this->asMember($actor);
-        $base = "/api/v1/organizations/{$org->id}/calls";
-        $event = fn (array $extra) => [
-            "organization_id" => $org->id, "event_id" => "e-" . md5(json_encode($extra)), "correlation_id" => "party-case",
-            "leg_ref" => "a", "kind" => "started", "observed_at" => "2026-12-01T09:00:00Z", ...$extra,
-        ];
-        $mock = $this->mock(ProviderRead::class);
-        $mock->shouldReceive("callEvents")->andReturn(
-            [$event(["customer_number" => "0300-1234567"])],
-            [$event(["hangup_party" => "agent"])],
-            [$event(["kind" => "ended", "hangup_party" => "caller"])],
-            [$event(["customer_number" => "+15550100190"]), $event(["kind" => "ended", "customer_number" => "+15550100191", "observed_at" => "2026-12-01T09:01:00Z"])],
-        );
-        foreach (range(1, 4) as $attempt) {
-            $this->postJson("$base/fixture-replays", ["scenario" => "complete"])->assertServiceUnavailable();
-        }
-        $this->assertDatabaseMissing("call_records", ["organization_id" => $org->id, "customer_number" => "+15550100191"]);
+        $this->asMember($admin);
+        $all = $this->getJson($url)->assertOk()->assertJsonCount(3, 'data')->json('data');
+        self::assertEqualsCanonicalizing(['Agent 1001', 'Agent 1002', 'Agent 1003'], array_column($all, 'agent'));
+
+        $this->asMember($second);
+        $rows = $this->getJson($url)->assertOk()->assertJsonCount(2, 'data')->json('data');
+        $byNumber = array_column($rows, null, 'number');
+        self::assertSame('own', $byNumber['13527764022']['relation']);
+        self::assertSame('transferred_in', $byNumber['13527764021']['relation']);
+        self::assertSame('Agent 1001', $byNumber['13527764021']['agent']);
+        self::assertArrayNotHasKey('13527764023', $byNumber);
+
+        $this->asMember($third);
+        $this->getJson($url)->assertOk()->assertJsonCount(1, 'data');
+        $this->asMember($first);
+        $this->getJson("/api/v1/organizations/{$other->id}/call-history")->assertNotFound();
     }
 }

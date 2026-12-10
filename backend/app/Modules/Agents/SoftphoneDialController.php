@@ -33,7 +33,7 @@ final class SoftphoneDialController
         WebRtcEndpoints $endpoints,
         CallEventBroadcaster $stream,
     ): JsonResponse {
-        DirectoryAccess::scope($request->user(), $organization);
+        DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
         abort_if($dialer->state($organization, $request->user())['paused'], 409, 'Resume availability before starting a call.');
         $destination = $request->validated('destination');
         $line = $extensions->resolve($organization, $request->user());

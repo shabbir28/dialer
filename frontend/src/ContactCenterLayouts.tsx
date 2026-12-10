@@ -55,21 +55,25 @@ export function ConsoleFrame({
   return (
     <div className="station">
       <header className="station-head">
-        <Brand />
-        <strong>{name}</strong>
-        <ThemeButton/>
-        {session?.permissions.includes('identity.users.read') && <Link to="/admin/dashboard">Administration</Link>}
-        {session && !isCustomRole(session.role) && session.role !== 'super_admin' && session.role !== 'agent' && <Link to="/tools">Permitted modules</Link>}
-        {session?.permissions.includes('agents.read') && name !== 'Agent Screen' && (
-          <Link to="/agent">Agent Screen</Link>
-        )}
-        {session?.permissions.includes('monitoring.read') && name !== 'Supervisor console' && (
-          <Link to="/supervisor">Supervision</Link>
-        )}
-        <button onClick={() => void signOut().catch(() => setFailure(true))}>
-          <LogOut size={16} />
-          Sign out
-        </button>
+        <div className="station-identity">
+          <Brand />
+          <strong>{name}</strong>
+        </div>
+        <nav className="station-actions" aria-label="Portal navigation">
+          <ThemeButton/>
+          {session?.permissions.includes('identity.users.read') && <Link to="/admin/dashboard">Administration</Link>}
+          {session && !isCustomRole(session.role) && session.role !== 'super_admin' && session.role !== 'agent' && <Link to="/tools">Permitted modules</Link>}
+          {session?.permissions.includes('agents.read') && name !== 'Agent Screen' && (
+            <Link to="/agent">Agent Screen</Link>
+          )}
+          {session?.permissions.includes('monitoring.read') && name !== 'Supervisor console' && (
+            <Link to="/supervisor">Supervision</Link>
+          )}
+          <button onClick={() => void signOut().catch(() => setFailure(true))}>
+            <LogOut size={16} />
+            Sign out
+          </button>
+        </nav>
       </header>
       <main>
         {organizations.length > 1 && <div className="station-context">

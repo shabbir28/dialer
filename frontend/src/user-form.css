@@ -1,0 +1,32 @@
+/* Add / Edit user: compact two-column form. */
+.modal.editor { width: min(100%, 560px); }
+.user-form { gap: 14px; }
+.user-form .tabs { margin-bottom: 2px; }
+.user-form .user-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; align-content: start; margin: 0; }
+.user-form .user-grid > * { margin: 0; min-width: 0; }
+.user-form .user-grid .field { gap: 5px; }
+.user-form .user-grid .field:has(input[type='password']), .user-form .user-grid .field:has(input[readonly]),
+.user-form .user-grid > :is(.campaign-field, p, [role='alert'], [role='status']) { grid-column: 1 / -1; }
+.user-form .field > span, .user-form .field > label, .campaign-field-label { font-size: 12.5px; font-weight: 550; color: var(--muted); }
+.user-form .field :is(input, select) { min-height: 38px; padding-inline: 11px; font-size: 14px; border-radius: 7px; }
+.user-form .actions { display: flex; gap: 8px; margin-top: 4px; padding-top: 14px; border-top: 1px solid var(--line); }
+.user-form .actions .btn { min-height: 36px; padding-inline: 16px; }
+
+/* Campaign dropdown: matches the other inputs */
+.campaign-field { display: grid; gap: 5px; }
+.campaign-field .campaign-select { width: 100%; }
+.campaign-select .mantine-MultiSelect-input {
+  min-height: 38px; border-radius: 7px; border: 1px solid var(--control-line); background: var(--surface); color: var(--ink); font-size: 14px;
+}
+.campaign-select .mantine-MultiSelect-input:focus, .campaign-select .mantine-MultiSelect-input:focus-within { border-color: var(--accent); }
+.campaign-select .mantine-MultiSelect-pill { background: var(--accent-tint); color: var(--accent); font-weight: 550; border-radius: 999px; }
+.campaign-select .mantine-MultiSelect-inputField { color: var(--ink); background: transparent !important; border: 0 !important; min-height: 0 !important; padding: 0 !important; box-shadow: none !important; outline: none !important; }
+.campaign-select .mantine-MultiSelect-inputField::placeholder { color: var(--quiet); }
+.campaign-select .mantine-Combobox-dropdown, .campaign-select .mantine-MultiSelect-dropdown {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 28px #00000033; z-index: 5;
+}
+.campaign-select .mantine-Combobox-option { color: var(--ink); font-size: 14px; border-radius: 6px; }
+.campaign-select .mantine-Combobox-option:hover, .campaign-select .mantine-Combobox-option[data-combobox-selected] { background: var(--subtle); }
+.campaign-select .mantine-Combobox-option[data-combobox-selected] { color: var(--accent); }
+.campaign-access-note { margin: 0; font-size: 13px; color: var(--quiet); }
+.campaign-access-actions { display: flex; gap: 8px; margin-top: 2px; }

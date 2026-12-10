@@ -47,12 +47,17 @@ final class IdentityHttpTest extends TestCase
         self::assertTrue($ready, 'Test PHP listener failed to start.');
     }
 
+    private function fixtureEmail(string $name): string
+    {
+        return $name.'-'.Str::before($this->suffix, '.test').'@goconnectivo.com';
+    }
+
     protected function tearDown(): void
     {
         $this->server?->stop();
         if (isset($this->suffix)) {
             // This test uses separate HTTP processes and therefore owns only these unique fixtures.
-            $ids = User::query()->whereIn('email', array_map(fn ($n) => $n.'@'.$this->suffix, ['admin','auditor','operator','new','new-super']))->pluck('id');
+            $ids = User::query()->whereIn('email', array_merge(array_map(fn ($n) => $n.'@'.$this->suffix, ['admin','auditor','operator']), [$this->fixtureEmail('new'), $this->fixtureEmail('new-super')]))->pluck('id');
             DB::table('identity_audit_events')->whereIn('actor_id', $ids)->delete();
             DB::table('sessions')->whereIn('user_id', $ids)->delete();
             DB::table('sessions')->where('user_agent', 'dialer-identity-test/'.$this->suffix)->delete();
@@ -91,7 +96,7 @@ final class IdentityHttpTest extends TestCase
         $this->request($ordinary, 'PATCH', 'identity/users/'.$operator->id, 403, ['role'=>'super_admin']);
         $this->request($ordinary, 'POST', 'identity/users/'.$admin->id.'/revoke-sessions', 403);
 
-        $values = ['email'=>'new@'.$this->suffix, 'password'=>$this->secret, 'name'=>'Synthetic Admin', 'role'=>'admin'];
+        $values = ['email'=>$this->fixtureEmail('new'), 'password'=>$this->secret, 'name'=>'Synthetic Admin', 'role'=>'admin'];
         $this->request($ordinary, 'POST', 'identity/users', 403, [...$values, 'role'=>'super_admin']);
         $this->request($client, 'POST', 'identity/users', 422, [...$values, 'role'=>'operator']);
         $this->request($client, 'POST', 'identity/users', 422, [...$values, 'role'=>'auditor']);
@@ -100,7 +105,7 @@ final class IdentityHttpTest extends TestCase
         $id = $created['data']['id'];
         self::assertTrue($created['data']['active']);
         self::assertSame('admin', $created['data']['role']);
-        $super = $this->request($client, 'POST', 'identity/users', 201, [...$values, 'email'=>'new-super@'.$this->suffix, 'role'=>'super_admin']);
+        $super = $this->request($client, 'POST', 'identity/users', 201, [...$values, 'email'=>$this->fixtureEmail('new-super'), 'role'=>'super_admin']);
         self::assertSame('super_admin', $super['data']['role']);
         $superSession = $this->login(User::findOrFail($super['data']['id']));
         $this->request($superSession, 'GET', 'identity/users', 200);
@@ -110,6 +115,10 @@ final class IdentityHttpTest extends TestCase
         $this->request($client, 'PATCH', 'identity/users/'.$id, 422, ['role'=>'auditor']);
         $this->request($client, 'POST', 'identity/users/'.$operator->id.'/revoke-sessions', 200);
         $this->request($ordinary, 'GET', 'auth/me', 401);
+        // A super admin account can never be removed, whoever asks; an admin or agent can.
+        $this->request($client, 'DELETE', 'identity/users/'.$id, 403);
+        $this->request($client, 'DELETE', 'identity/users/'.$super['data']['id'], 403);
+        $this->request($client, 'PATCH', 'identity/users/'.$id, 200, ['role'=>'admin']);
         $this->request($client, 'DELETE', 'identity/users/'.$id, 200);
         $this->request($guest, 'POST', 'auth/login', 401, ['email'=>$values['email'],'password'=>$this->secret]);
 
@@ -138,7 +147,7 @@ final class IdentityHttpTest extends TestCase
         }
         $this->request($replay, 'GET', 'auth/me', 401);
         $fresh = $this->login($operator);
-        DB::table('sessions')->where('user_id', $operator->id)->update(['last_activity'=>now()->subMinutes(32)->timestamp]);
+        DB::table('sessions')->where('user_id', $operator->id)->update(['last_activity'=>now()->subMinutes(122)->timestamp]);
         $this->request($fresh, 'GET', 'auth/me', 401);
     }
 

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Campaigns\CampaignAssignmentController;
 use App\Modules\ConfigurationReview\RegistryController;
 use Illuminate\Support\Facades\Route;
 
@@ -18,3 +19,9 @@ Route::prefix('organizations/{organization}/campaigns')->whereNumber('organizati
         Route::post('versions/{version}/publish', 'review')->whereNumber('version')->name('publish');
     });
 });
+
+Route::prefix('organizations/{organization}/campaign-assignments')->whereNumber('organization')->name('campaign-assignments.')
+    ->controller(CampaignAssignmentController::class)->group(function (): void {
+        Route::get('', 'index')->name('index');
+        Route::put('{user}', 'update')->whereNumber('user')->name('update');
+    });

@@ -1,5 +1,27 @@
 # Custom Dialer implementation and verification
 
+## Campaign groups and per-user campaign access · 9 December 2026
+
+A campaign can have **groups**. Add one from a campaign's Actions menu; it starts from the campaign's settings and sits under it in the register. Groups are one level deep and always belong to a live campaign in the same workspace.
+
+Each member now sees only the campaigns assigned to them. Assigning a campaign also gives access to all of its groups. A member with no assignment sees no campaign data. Super Admin is not restricted, and a campaign a member creates is assigned to them. The scope applies to the campaign register and its versions, workspace overview counts, live-monitoring campaign statistics, lead lists, leads, search and filter preview, the hopper, dialing simulation and call-control campaign references. Other campaigns answer as not found. Assignment is set in **Add user** or **Edit user → Access → Campaign access**. Admins assign only agents and custom-role users, and only campaigns they can see themselves. Changes are audited.
+
+**Release note.** The `campaign_assignments` migration backfills every member who is not a Super Admin with the live top-level campaigns of their current workspaces, so nobody loses access when this release is activated. It is idempotent. Review the three-way effect before running `custom-dialer-deploy --migrate`: two additive migrations (`campaigns.parent_id`, `campaign_assignments`) and no destructive change. To undo, remove the assignments and drop the table and column; nothing else depends on them.
+
+Evidence on an isolated PostgreSQL test database: 4 new integration tests (access, validation, assignment scope, the release backfill) pass, and the campaign, monitoring, lead and reference workflow suites pass with OpenAPI response validation. The same 18 Softphone, Voice and platform-role integration tests fail on the unmodified remote tip and are unchanged by this work. The browser suite was not part of this verification.
+## Softphone dial modes and incoming availability
+
+**Locally verified.** The Softphone retains its original keypad and offers Manual, Active and Pause. Active rehearses one eligible training record at a time. Each read checks the selected extension, availability, permission, consent, DNC, blacklist and campaign scope. Members may use shared lists. When campaign assignments are installed, access to a parent also permits its groups. Without the assignment module, regular members can use shared lists only. Ambiguous phone-number ownership is excluded across the organization.
+
+Local Chrome exercised pause across refresh, two waiting callers in arrival order, wrap-up, DNC during Active and zero automatic provider dispatches. The isolated PostgreSQL run passed 16 tests and 279 assertions with 78 HTTP responses checked against OpenAPI. TypeScript, the production build, 34 frontend tests and four contract fixture checks passed. Real inbound queuing depends on existing operator PBX configuration. No schema migration is required.
+
+
+## Portal header and Softphone navigation · 9 December 2026
+
+The tools and Agent headers now keep the Dialvora wordmark and screen title aligned. Administration accounts opening the tools link for Softphone enter the admin workspace with its sidebar and existing page permissions. Agent and Softphone-only accounts retain their own portal navigation.
+
+Local Chrome reproduced the original overlap at 1440px. The portal browser checks cover 320, 390, 768 and 1440px, both Softphone themes, desktop admin navigation and the mobile menu. The frontend passed 33 unit tests and the TypeScript and Vite build. To repeat the browser checks against the isolated PostgreSQL fixtures, run `node frontend/tests/identity-browser.mjs --platform-access --agent-portal` after building the frontend.
+
 ## Dialvora redesign | 9 December 2026
 
 The signed-in dashboard uses the active workspace and its private monitoring channel. Six KPI panels, masked call rows, recent hang-ups, call activity and agent presence share one report. A committed observation triggers a refresh. While the socket is offline, the dashboard checks for changes every 30 seconds. Stale and unobserved agents are excluded from the online count. Unreported call metadata remains unknown. The administrative shell and sign-in page share Geist typography and the light and dark themes.
@@ -484,6 +506,12 @@ Route/permission inventory covers the full registered operation set. The browser
 
 The design uses local fonts, Tailwind tokens, shared forms and tables, light/dark modes, visible data sources and permission-aware navigation. Screenshots are local browser artifacts. [Desktop overview](../.local/phase02/after/authenticated-admin-1440.png) · [Mobile campaign management](../.local/phase02/after/authenticated-admin-campaigns-390.png) · [Dark guest overview](../.local/workspace-ui/overview-dark.png). [Design system](UI_DESIGN_SYSTEM.md) · [Frontend architecture](FRONTEND_ARCHITECTURE.md)
 
+## Bulk lead loading · 10 December 2026
+
+Lead lists gained a **Dialing** switch, bulk phone-number paste and CSV/XLSX import with a column matcher. New API: `POST lead-lists/{list}/bulk-imports` (preview/apply, 2,000 rows per request, numbers normalised to digits, repeats and suppressed numbers refused, "go with duplicate leads" option) and `PUT lead-lists/{list}/active` (stores `active` in the list preferences, which the Active softphone mode already reads; a list with no setting counts as on). No migration. Imported leads use provenance `authorized-import`, so the Active rehearsal, which takes `lab` leads with consent evidence only, does not pick them up; live calling stays limited to the lab list.
+
+Evidence: unit/feature suite, `tests/Integration`, frontend tests, `tsc`, Vite build, OpenAPI and route checks were re-run after merging the collaborator's Active-mode work; results are recorded in the commit. Not executed: a browser run of the new screens and the XLSX reader against a real workbook.
+
 ## Run locally and remaining gates
 
 Use separate PowerShell terminals in `backend` and `frontend`. Start Laravel with `php artisan serve --host=127.0.0.1 --port=8000`, Vite with `npm.cmd run dev` and the configured private stream with `php artisan reverb:start --host=127.0.0.1 --port=18085 --no-interaction`. Use `php artisan identity:create-lab-user` interactively for a synthetic account when needed. The [root guide](../README.md) covers the existing Herd toolchain, dependency installs, private configuration, migrations and tests.
@@ -491,3 +519,10 @@ Use separate PowerShell terminals in `backend` and `frontend`. Start Laravel wit
 [Workspace](http://127.0.0.1:5173/) · [Sign in](http://127.0.0.1:5173/sign-in) · [Foundation console](http://127.0.0.1:5173/foundation) · [Liveness](http://127.0.0.1:8000/api/v1/health) · [Readiness](http://127.0.0.1:8000/api/v1/ready) · [OpenAPI](http://127.0.0.1:8000/api/v1/openapi.json)
 
 Remaining external work includes real Redis, approved native inventory/licenses, jurisdiction and privacy decisions, protected media storage, externally authorized integration delivery, production monitoring/recovery targets and hosted review. Telephony and external delivery remain synthetic. The workspace has no prior Git commit baseline. Hosted CI, linked PRs, deployment and formal release approval are deferred. [Known issues](KNOWN_ISSUES.md) · [Implementation plan](IMPLEMENTATION_PLAN.md) · [Development log](DEVELOPMENT_LOG.md)
+
+## Call History, brand theme and softphone layout (2026-12-10)
+
+- Added `GET /api/v1/organizations/{organization}/call-history` (admins see all agents; agents see own calls and calls transferred to their extension), a Call History sidebar page and an agent-portal panel.
+- Brand colours #349daf / #f88a1e, header light/dark toggle, compact `‹ 1 / N ›` pagination, centred softphone without number panels or history table.
+- Executed: frontend tsc, 39 scenario tests, vite build; backend 125 unit/feature and 142 integration tests pass; OpenAPI validated (224 paths); route parity 327 operations.
+- Not run: route security script, live browser check, hosted CI.

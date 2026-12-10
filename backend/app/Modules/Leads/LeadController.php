@@ -11,6 +11,7 @@ use App\Modules\Provider\LeadSnapshotReader;
 use App\Modules\Workspace\ResourcePreferences;
 use App\Modules\Workspace\ConfigurationRecord;
 use Illuminate\Support\Facades\DB;
+use App\Modules\Campaigns\CampaignAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\ValidationException;
 
@@ -26,13 +27,35 @@ final class LeadController
 
     private function listIn(int $organization, int $id): LeadList
     {
-        return LeadList::where('organization_id', $organization)->findOrFail($id);
+        $list = LeadList::where('organization_id', $organization)->findOrFail($id);
+        $campaign = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'list-preferences')
+            ->where('name', (string) $list->id)->value('fields->campaign_id');
+        // A list linked to a campaign the member cannot see is treated as missing.
+        abort_unless(app(CampaignAccess::class)->allows(request()->user(), $organization, $campaign), 404);
+        return $list;
+    }
+
+    /** Hide lists linked to campaigns outside the member's campaign access. */
+    private function visibleLists($query, int $organization)
+    {
+        $ids = app(CampaignAccess::class)->ids(request()->user(), $organization);
+        if ($ids === null) {
+            return $query;
+        }
+        return $query->whereNotExists(function ($sub) use ($organization, $ids): void {
+            $sub->selectRaw('1')->from('configuration_records as cr')->where('cr.organization_id', $organization)
+                ->where('cr.kind', 'list-preferences')->whereNull('cr.deleted_at')->whereRaw('cr.name = lead_lists.id::text')
+                ->whereRaw("(cr.fields->>'campaign_id') is not null");
+            if ($ids !== []) {
+                $sub->whereRaw("(cr.fields->>'campaign_id')::bigint not in (".implode(',', array_map('intval', $ids)).')');
+            }
+        });
     }
 
     public function lists(LeadsRequest $request, int $organization): JsonResponse
     {
         DirectoryAccess::scope($request->user(), $organization);
-        $page=LeadList::where('organization_id',$organization)->when($request->boolean('include_archived'),fn ($query)=>$query->withTrashed())
+        $page=$this->visibleLists(LeadList::where('organization_id',$organization)->when($request->boolean('include_archived'),fn ($query)=>$query->withTrashed()),$organization)
             ->orderBy('id')->paginate($request->integer('per_page',25));
         if ($request->routeIs('key.*')) return ApiResponse::page($request,$page);
         $ids=$page->getCollection()->pluck('id');
@@ -107,7 +130,7 @@ final class LeadController
     public function records(LeadsRequest $request, int $organization, int $list): JsonResponse
     {
         DirectoryAccess::scope($request->user(), $organization);
-        LeadList::where('organization_id', $organization)->when($request->boolean('include_archived'),fn ($query)=>$query->withTrashed())->findOrFail($list);
+        $this->visibleLists(LeadList::where('organization_id', $organization)->when($request->boolean('include_archived'),fn ($query)=>$query->withTrashed()),$organization)->findOrFail($list);
         return ApiResponse::page(
             $request,
             LeadRecord::where('list_id', $list)->orderBy('id')->paginate($request->integer('per_page', 25)),
@@ -119,6 +142,7 @@ final class LeadController
         DirectoryAccess::scope($request->user(), $organization);
         $rows = LeadRecord::query()->join('lead_lists', 'lead_lists.id', '=', 'lead_records.list_id')
             ->where('lead_lists.organization_id', $organization)->whereNull('lead_lists.deleted_at');
+        $rows = $this->visibleLists($rows, $organization);
         if ($request->has('q')) {
             $query = $request->validated('q');
             $rows->where(function ($rows) use ($query): void {

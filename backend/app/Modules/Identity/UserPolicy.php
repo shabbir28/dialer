@@ -42,6 +42,13 @@ final class UserPolicy
         return $actor->hasPermission('identity.roles.manage');
     }
 
+    /** Super Admin assigns anyone; an Admin assigns the agent and custom-role users they are allowed to create. */
+    public function assignCampaigns(User $actor, User $target): bool
+    {
+        return $target->active && ($this->manage($actor)
+            || ($actor->hasPermission('identity.users.create_custom') && ($target->platform_role === 'agent' || $target->platform_role_id !== null)));
+    }
+
     public function update(User $actor, User $target): bool
     {
         return $this->manage($actor) && $target->active;
@@ -49,7 +56,7 @@ final class UserPolicy
 
     public function deactivate(User $actor, User $target): bool
     {
-        return $this->update($actor, $target) && ! $actor->is($target);
+        return $this->update($actor, $target) && ! $actor->is($target) && ! $target->isSuperAdmin();
     }
 
     public function revokeSessions(User $actor, User $target): bool

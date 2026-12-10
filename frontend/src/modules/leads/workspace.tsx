@@ -11,11 +11,12 @@ import { useWorkspace } from '../../workspace-context'
 import { Button, EmptyState, ErrorState, Field, Modal, PageHeader, RegisterSummary, Skeleton, Status, Tabs } from '../../ui'
 import { DataTable } from '../../DataTable'
 import { downloadInventory } from '../inventory-csv'
+import { BulkLoad } from './BulkLoad'
 import '../list-register.css'
 import type { WorkspacePage } from '../../workspace-types'
 
 interface List {
-  summary?:{leads:number;active:boolean|null;timezone:string|null;campaign:string|null;archived:boolean;description:string|null;timezone_from:string|null}
+  summary?:{campaign_id?:number|null;leads:number;active:boolean|null;timezone:string|null;campaign:string|null;archived:boolean;description:string|null;timezone_from:string|null}
   id: number
   name: string
   fields: string[]
@@ -69,6 +70,7 @@ function Leads() {
   const preferences = useQuery({queryKey:['resource-preferences',listUrl+'/settings'],enabled:!!list&&tab==='Overview',
     queryFn:({signal})=>apiRequest<{version:number;settings:Record<string,string|number|boolean>}>(listUrl+'/settings',{signal}).then(response=>response.data)})
   const [exporting,setExporting]=useState(false)
+  const [toggling,setToggling]=useState<number|null>(null)
   async function exportLeads(row:List) {
     if(exporting)return
     setExporting(true)
@@ -77,6 +79,44 @@ function Leads() {
       downloadInventory('lead-list-'+row.id+'.csv', [['subject_ref',...row.fields],...records.map(lead=>[lead.subject_ref,...row.fields.map(key=>lead.attributes[key]??'')])])
     } catch (cause) { notify(cause instanceof Error ? cause.message : 'Could not export leads') }
     finally {setExporting(false)}
+  }
+  type Source='bots'|'lead_files'|'both'
+  const sourceUrl='/api/v1/organizations/'+orgId+'/lead-source'
+  const source=useQuery({queryKey:['lead-source',orgId],queryFn:({signal})=>apiRequest<{source:Source}>(sourceUrl,{signal}).then(r=>r.data.source)})
+  const [savingSource,setSavingSource]=useState(false)
+  async function chooseSource(value:Source) {
+    if(savingSource||value===source.data)return
+    setSavingSource(true)
+    try {
+      await apiRequest(sourceUrl,{method:'PUT',body:JSON.stringify({source:value})})
+      await source.refetch()
+      notify(value==='bots'?'Dialer set to bot calls':value==='both'?'Dialer set to bot calls and lead files':'Dialer set to lead files')
+    } catch (cause) { notify(cause instanceof Error ? cause.message : 'Could not change the setting') }
+    finally { setSavingSource(false) }
+  }
+  const [assigning,setAssigning]=useState<number|null>(null)
+  const canPickCampaign=!!canManage&&session?.permissions.includes('campaigns.read')===true
+  const campaigns=useQuery({queryKey:['register','/api/v1/organizations/'+orgId+'/campaigns','lead-list-picker'],enabled:canPickCampaign,
+    queryFn:({signal})=>readDirectory<{id:number;name:string;parent_id?:number|null;archived_at?:string|null}>('/api/v1/organizations/'+orgId+'/campaigns',signal)})
+  const liveCampaigns=(campaigns.data??[]).filter(item=>!item.archived_at)
+  const byName=(a:{name:string},b:{name:string})=>a.name.localeCompare(b.name)
+  const campaignParents=liveCampaigns.filter(item=>!item.parent_id).sort(byName)
+  const campaignGroups=liveCampaigns.filter(item=>item.parent_id).sort(byName)
+  async function setCampaign(row:List,value:string) {
+    setAssigning(row.id)
+    try {
+      await apiRequest(base+'/'+row.id+'/campaign',{method:'PUT',body:JSON.stringify({campaign_id:value===''?null:Number(value)})})
+      await changed(value===''?row.name+' removed from its campaign':row.name+' assigned to a campaign')
+    } catch (cause) { notify(cause instanceof Error ? cause.message : 'Could not change the campaign') }
+    finally { setAssigning(null) }
+  }
+  async function setDialing(row:List,active:boolean) {
+    setToggling(row.id)
+    try {
+      await apiRequest(base+'/'+row.id+'/active',{method:'PUT',body:JSON.stringify({active})})
+      await changed(active?row.name+' is on: agents now dial from it':row.name+' is paused')
+    } catch (cause) { notify(cause instanceof Error ? cause.message : 'Could not change the list') }
+    finally { setToggling(null) }
   }
   const changed = async (message: string) => {
     await cache.invalidateQueries({ queryKey: ['register'] })
@@ -127,13 +167,26 @@ function Leads() {
       {!list&&<Button disabled={lists.isFetching} onClick={()=>void lists.refetch()}>Refresh</Button>}
       {!list&&<Link to={prefix+'/search-lead'} className="btn btn-secondary">Search leads</Link>}
       {list&&editable&&<Button onClick={()=>setForm('settings')}>Edit</Button>}
+      {editable&&<Button onClick={()=>setForm('paste')}>Paste numbers</Button>}
+      {editable&&<Button onClick={()=>setForm('file')}>Import file</Button>}
       {editable&&<Button onClick={()=>setForm(list?'import':'choose-import-list')}>Import leads</Button>}
       {list&&<Button disabled={exporting} onClick={()=>void exportLeads(list)}>Export</Button>}
       {!list&&canManage&&<Button variant="primary" onClick={()=>setForm('list')}>New list</Button>}
     </PageHeader>
     {!list ? <>
+      <section className="panel list-source" aria-label="Dialer source">
+        <div><strong>Agents are working on</strong>
+          <p className="list-note">{source.data==='bots'?'Bot calls only: agents take the calls the bots transfer to them. Lead files are not dialed.'
+            :source.data==='both'?'Bot calls and lead files: bots call, connected people go to agents, and lead lists switched on are dialed as well.'
+            :'Lead files only: agents dial the lists that are switched on. Bots are not connected yet, so bot calls start only when they are.'}</p></div>
+        <div className="list-source-options" role="group" aria-label="Dialer source">
+          {([['bots','Bot calls'],['lead_files','Lead files'],['both','Both']] as const).map(([value,label])=>
+            <Button key={value} aria-pressed={source.data===value} variant={source.data===value?'primary':'secondary'}
+              disabled={!canManage||savingSource||source.isPending} onClick={()=>void chooseSource(value)}>{label}</Button>)}
+        </div>
+      </section>
       <RegisterSummary metrics={[{label:'Lists',value:activeRows.length},{label:'Enabled',value:activeRows.filter(row=>listStatus(row)==='Enabled').length},
-        {label:'Leads',value:activeTotal},{label:'Loadable now',value:'—'}]}/>
+        {label:'Leads',value:activeTotal},{label:'Lists dialing',value:activeRows.filter(row=>row.summary?.active!==false).length}]}/>
       <DataTable title="Lists" rows={rows} rowId={row=>row.id} pageSize={25} empty="No lead lists"
         searchPlaceholder="Search list, description or campaign" searchValue={row=>[row.name,row.summary?.description,row.summary?.campaign].join(' ')}
         filter={{label:'Status',segmented:true,options:['Enabled','Disabled','Archived'].map(value=>({value,label:value})),match:(row,value)=>listStatus(row)===value}}
@@ -142,11 +195,23 @@ function Leads() {
           {id:'name',label:'List',value:row=>row.name,render:row=><div className="list-row-name">
             <Button className="text-link" variant="quiet" onClick={()=>setList(row)}>{row.name}</Button>
             {row.summary?.description&&<small>{row.summary.description}</small>}</div>},
-          {id:'campaign',label:'Campaign',value:row=>row.summary?.campaign??'Not on a campaign'},
+          {id:'campaign',label:'Campaign',value:row=>row.summary?.campaign??'Not on a campaign',render:row=>canPickCampaign&&listStatus(row)!=='Archived'?
+            <select aria-label={'Campaign for '+row.name} value={row.summary?.campaign_id??''} disabled={assigning===row.id||campaigns.isPending}
+              onChange={event=>void setCampaign(row,event.target.value)}>
+              <option value="">Not on a campaign</option>
+              {campaignParents.map(parent=><optgroup key={parent.id} label={parent.name}>
+                <option value={parent.id}>{parent.name} (whole campaign)</option>
+                {campaignGroups.filter(group=>group.parent_id===parent.id).map(group=><option key={group.id} value={group.id}>{parent.name} › {group.name}</option>)}
+              </optgroup>)}
+            </select>:(row.summary?.campaign??'Not on a campaign')},
           {id:'leads',label:'Leads',value:row=>row.summary?.leads??0},
           {id:'sales',label:'Sales',value:()=> '—'},
           {id:'loadable',label:'Loadable',value:()=> '—'},
           {id:'zone',label:'Timezone from',value:row=>row.summary?.timezone_from??row.summary?.timezone??'—'},
+          {id:'dialing',label:'Dialing',value:row=>row.summary?.active!==false?'On':'Paused',render:row=><label className="checkbox-row">
+            <input type="checkbox" aria-label={'Dial from '+row.name} checked={row.summary?.active!==false}
+              disabled={!canManage||listStatus(row)==='Archived'||toggling===row.id} onChange={event=>void setDialing(row,event.target.checked)}/>
+            {' '}{row.summary?.active!==false?'On':'Paused'}</label>},
           {id:'status',label:'Status',value:listStatus,render:row=><Status tone={listStatus(row)==='Enabled'?'good':'neutral'}>{listStatus(row)}</Status>},
         ]} actions={row=><>
           <Button onClick={()=>setList(row)}>Open</Button>
@@ -157,7 +222,7 @@ function Leads() {
           </>}
           <Button disabled={exporting} onClick={()=>void exportLeads(row)}>Export leads</Button>
         </>}/>
-      <p className="list-note">Sales and loadable counters require a campaign-level dialer feed.</p>
+      <p className="list-note">Tick Dialing to switch a list on: active agents are handed its numbers one at a time. Sales counters require a campaign-level dialer feed.</p>
     </> : <>
       {list.summary?.description&&<p className="list-note">{list.summary.description}</p>}
       <Tabs label="Lead list details" value={tab} onChange={setTab}
@@ -252,6 +317,8 @@ function Leads() {
           }}><option value="">Choose a list</option>{activeRows.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
           : <><p>Create a destination list before importing leads.</p><Button onClick={()=>setForm('list')}>New list</Button></>}
       </Modal>}
+      {(form==='paste'||form==='file')&&<BulkLoad kind={form} base={base} lists={activeRows.map(row=>({id:row.id,name:row.name}))} initialList={list?.id}
+        onClose={close} onDone={()=>void changed('Numbers loaded')}/>}
       {form==='import'&&list&&<LeadImport url={listUrl+'/imports'} close={close} saved={()=>changed('Leads imported')}/>}
       {(form === 'archive' || form === 'archiveList') && (
         <ActionForm

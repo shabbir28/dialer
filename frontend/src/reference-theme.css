@@ -89,7 +89,7 @@
 .shell { --sidebar: 262px; }
 .shell.is-collapsed { --sidebar: 56px; }
 .sidebar { background: var(--rail); padding-inline: 14px; }
-.sidebar .brand-mark, .mobile-nav .brand-mark, .product-brand > span {
+.sidebar .brand-mark, .mobile-nav .brand-mark {
   background: #018ef5; border-color: #018ef5; color: #fff;
 }
 .sidebar .wordmark, .mobile-nav .wordmark { font-weight: 700; letter-spacing: -.02em; }

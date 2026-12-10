@@ -23,7 +23,8 @@ final class MonitoringReport
         private readonly ProviderRead $provider,
     ) {}
 
-    public function read(int $organization, string $source, bool $canReadCampaigns): array
+    /** @param list<int>|null $campaignIds Campaigns the viewer may see; null means all. */
+    public function read(int $organization, string $source, bool $canReadCampaigns, ?array $campaignIds = null): array
     {
         if (in_array($source, ['service-desk', 'after-hours'], true)) {
             return $this->sample($source);
@@ -108,12 +109,13 @@ final class MonitoringReport
         return ['source' => 'workspace', 'as_of' => $now->toISOString(), 'limited' => $limited,
             'attempts' => $calls->count(), 'answered' => $answered, 'abandoned' => null, 'calls' => $active,
             'recent_calls' => $recent, 'agents' => $roster,
-            'campaigns' => $canReadCampaigns ? $this->campaigns($organization) : [], 'carriers' => [], 'samples' => $series];
+            'campaigns' => $canReadCampaigns ? $this->campaigns($organization, $campaignIds) : [], 'carriers' => [], 'samples' => $series];
     }
 
-    private function campaigns(int $organization): array
+    private function campaigns(int $organization, ?array $campaignIds): array
     {
         $records = DB::table('campaigns')->where('organization_id', $organization)->whereNull('archived_at')
+            ->when($campaignIds !== null, fn ($query) => $query->whereIn('id', $campaignIds === [] ? [0] : $campaignIds))
             ->whereNotNull('provider_key')->orderBy('name')->limit(100)->get(['name', 'provider_key']);
         $result = [];
         foreach ($records as $record) {

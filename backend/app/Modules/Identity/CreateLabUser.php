@@ -25,13 +25,13 @@ final class CreateLabUser extends Command
         }
         $data = [
             'name' => $this->ask('Display name'),
-            'email' => strtolower(trim((string) $this->ask('Synthetic email ending in .test'))),
+            'email' => strtolower(trim((string) $this->ask('Email ending in @goconnectivo.com'))),
             'role' => $this->choice('Platform role', array_keys(User::ROLES), 0),
             'password' => $this->secret('Password (12 or more characters, up to 72 bytes)'),
         ];
         $validation = Validator::make($data, [
-            'name' => ['required','string','max:100'], 'email' => ['required','email:rfc','ends_with:.test','max:254'],
-            'role' => ['required', Rule::in(array_keys(User::ROLES))], 'password' => ['required','string','min:12'],
+            'name' => ['required','string','max:100'], 'email' => ['required','email:rfc','ends_with:@goconnectivo.com','max:254'],
+            'role' => ['required', Rule::in(array_keys(User::ROLES))], 'password' => ['required','string','min:8'],
         ]);
         if ($validation->fails() || strlen((string) $data['password']) > 72 || str_contains((string) $data['password'], "\0")) {
             $this->error('Invalid profile or password. No account created.');

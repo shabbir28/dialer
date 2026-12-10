@@ -10,7 +10,11 @@ import '@mantine/charts/styles.layer.css'
  */
 const theme = createTheme({
   fontFamily: "'Geist Variable', 'Inter Variable', Inter, 'Segoe UI', system-ui, sans-serif",
-  primaryColor: 'indigo',
+  primaryColor: 'brand',
+  colors: {
+    brand: ['#e8f6f8', '#cfeaee', '#a7d6de', '#7cc1cd', '#58afbf', '#349daf', '#2b8696', '#236f7d', '#1b5863', '#13414a'],
+  },
+  primaryShade: 5,
   defaultRadius: 'md',
   headings: { fontFamily: "'Geist Variable', 'Inter Variable', Inter, 'Segoe UI', system-ui, sans-serif" },
 })

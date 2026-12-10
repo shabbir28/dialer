@@ -10,6 +10,7 @@ import {
   Routes,
   useLocation,
 } from 'react-router-dom'
+import { ReloadOnStaleBuild } from './ReloadOnStaleBuild'
 import {
   Activity,
   Bell,
@@ -37,7 +38,7 @@ import {
 } from './ContactCenterLayouts'
 import { Headset, RadioTower, ScrollText, UserRound } from 'lucide-react'
 
-import { EmptyState, ErrorState, IconButton, Modal, Skeleton, ThemeSegment } from './ui'
+import { EmptyState, ErrorState, IconButton, Modal, Skeleton, ThemeButton, ThemeSegment } from './ui'
 import { WorkspaceProvider } from './WorkspaceProvider'
 import { useWorkspace } from './workspace-context'
 import { isCustomRole, platformRoleLabel, type SessionUser, type WorkspacePage } from './workspace-types'
@@ -56,6 +57,7 @@ import './topbar.css'
 import './sidebar.css'
 import './ref-theme.css'
 import './sign-in.css'
+import './brand-theme.css'
 
 const PermittedModules = lazy(async () => {
   const { modulePages } = await import('./workspace-pages')
@@ -342,6 +344,8 @@ function ProductLayout(props: Parameters<typeof AdminLayout>[0]) {
     const memberHome = session.permissions.includes('agents.read') ? '/agent' : '/tools'
     const home = management ? '/admin/dashboard' : session.restricted_access ? '/supervisor' : memberHome
     if (isCustomRole(session.role) && path !== '/tools/softphone') return <Navigate replace to="/tools/softphone" />
+    if (management && !isCustomRole(session.role) && path === '/tools/softphone')
+      return <Navigate replace to={'/admin/softphone' + search} />
     if (path === '/') return <Navigate replace to={home} />
     if (path === '/agent')
       return session.permissions.includes('agents.read') ? (
@@ -599,6 +603,7 @@ function AdminLayout({
               <span>Search workspace</span>
               <kbd>Ctrl K</kbd>
             </button>
+            <ThemeButton />
             <IconButton label="Notifications" onClick={() => setOverlay('alerts')}>
               <Bell />
               {alerts.length > 0 && <span className="alert-dot" />}
@@ -791,7 +796,7 @@ const apiReference = <Suspense fallback={<Skeleton label="Loading API reference"
 const router = createBrowserRouter([
   { path: '/api-reference', element: apiReference },
   { path: '/admin/api-reference', element: apiReference },
-  { path: '*', element: <WorkspaceApp /> },
+  { path: '*', element: <WorkspaceApp />, errorElement: <ReloadOnStaleBuild /> },
 ])
 export default function App() {
   return (

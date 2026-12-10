@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
-import { pageNumbers, pageRows } from './table-data'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { pageRows } from './table-data'
 import './pagination.css'
 
 const standardSizes = [10, 25, 50, 100]
@@ -54,22 +54,9 @@ export function Pagination({
         </label>
       )}
       <div className="pager-pages">
-        {arrow(`First ${step}`, 1, page <= 1, ChevronsLeft)}
         {arrow(`Previous ${step}`, page - 1, page <= 1, ChevronLeft)}
-        {pageNumbers(page, last).map((number, index) =>
-          number === null ? (
-            <span key={'gap' + index} className="pager-gap" aria-hidden="true">…</span>
-          ) : (
-            <button key={number} type="button" className="pager-button pager-number" aria-label={`Go to ${number} of ${last}`}
-              aria-current={number === page ? 'page' : undefined} disabled={busy && number !== page}
-              onClick={() => onPage(number)}>
-              {number}
-            </button>
-          ),
-        )}
-        <span className="pager-position">{page} / {last}</span>
+        <span className="pager-position" aria-live="polite">{page} / {last}</span>
         {arrow(`Next ${step}`, page + 1, page >= last, ChevronRight)}
-        {arrow(`Last ${step}`, last, page >= last, ChevronsRight)}
       </div>
     </div>
   )

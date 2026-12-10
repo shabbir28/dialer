@@ -12,7 +12,9 @@ final class SoftphoneDialRequest extends ApiRequest
     {
         $actor = $this->user();
 
-        return !$actor->isAgent() && $actor->hasPermission('agents.read');
+        // Dispatchers, and softphone-only custom-role members dialing from their own extension. The contact check still applies.
+        return !$actor->isAgent() && ($actor->hasPermission('agents.read')
+            || ($actor->isCustomRole() && $actor->hasPermission('softphone.read') && $actor->tokenCan('softphone.read')));
     }
 
     public function rules(): array

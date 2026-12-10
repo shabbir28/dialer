@@ -1,0 +1,132 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration;
+
+use App\Modules\Identity\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+final class MonitoringRealtimeTest extends WorkspaceTestCase
+{
+    public function test_main_report_counts_calls_agents_and_respects_filters_and_campaign_access(): void
+    {
+        [$super, $org] = $this->member();
+        [, $other] = $this->member();
+        $this->asMember($super);
+        $path = '/api/v1/organizations/'.$org->id.'/monitoring/realtime';
+        $campaigns = '/api/v1/organizations/'.$org->id.'/campaigns';
+        $fe = $this->postJson($campaigns, ['code' => 'FE', 'name' => 'FE', 'kind' => 'outreach',
+            'options' => ['dial_mode' => 'Ratio', 'requested_status' => 'Active', 'dial_level' => 20, 'manual_ring' => 37, 'abandon_wait' => 30]])->assertCreated()->json('data.id');
+        $med = $this->postJson($campaigns, ['code' => 'MED', 'name' => 'Medicare', 'kind' => 'outreach',
+            'options' => ['dial_mode' => 'Manual', 'requested_status' => 'Draft', 'dial_level' => 1.5]])->assertCreated()->json('data.id');
+        $branch = DB::table('organization_branches')->insertGetId(['organization_id' => $org->id, 'name' => 'Main']);
+        $closers = DB::table('organization_teams')->insertGetId(['organization_id' => $org->id, 'branch_id' => $branch, 'name' => 'Closers']);
+
+        $agent = function (string $name, ?int $team, bool $paused, int $campaign, int $idle = 5) use ($org): int {
+            $user = User::create(['email' => Str::uuid().'@example.test', 'name' => $name, 'password' => Str::random(36), 'platform_role' => 'agent'])->refresh();
+            DB::table('organization_memberships')->insert(['organization_id' => $org->id, 'user_id' => $user->id, 'role' => 'viewer',
+                'team_id' => $team, 'agent_paused' => $paused, 'agent_status_at' => now()->subSeconds(75)]);
+            DB::table('campaign_assignments')->insert(['organization_id' => $org->id, 'user_id' => $user->id, 'campaign_id' => $campaign, 'created_at' => now()]);
+            DB::table('sessions')->insert(['id' => Str::random(40), 'user_id' => $user->id, 'payload' => '', 'last_activity' => now()->subSeconds($idle)->timestamp]);
+            return $user->id;
+        };
+        $ready = $agent('Ready agent', $closers, false, $fe);
+        $agent('Paused agent', null, true, $fe);
+        $agent('Medicare agent', null, false, $med);
+        $agent('Gone agent', null, false, $fe, 3600); // no recent session: not logged in
+        DB::table('softphone_calls')->insert(['organization_id' => $org->id, 'user_id' => $ready, 'client_ref' => (string) Str::uuid(), 'direction' => 'outbound',
+            'number' => '1001', 'outcome' => 'completed', 'duration_seconds' => 30, 'started_at' => now(), 'created_at' => now()]);
+
+        foreach ([['ring', 'outbound', null, 0], ['wait', 'inbound', 'support', 0], ['talk', 'outbound', null, 60]] as [$name, $direction, $queue, $talking]) {
+            $id = DB::table('call_records')->insertGetId(['organization_id' => $org->id, 'correlation_id' => $name, 'state' => 'active', 'direction' => $direction,
+                'queue_code' => $queue, 'started_at' => now()->subSeconds(70), 'last_event_at' => now()->subSeconds(5), 'leg_count' => 1, 'has_gaps' => false]);
+            DB::table('call_legs')->insert(['call_id' => $id, 'leg_ref' => 'a', 'state' => 'active', 'started_at' => now()->subSeconds(70),
+                'answered_at' => $talking ? now()->subSeconds($talking) : null]);
+        }
+        $lost = DB::table('call_records')->insertGetId(['organization_id' => $org->id, 'correlation_id' => 'lost', 'state' => 'completed', 'direction' => 'outbound',
+            'started_at' => now()->subMinutes(3), 'ended_at' => now()->subMinutes(2), 'last_event_at' => now()->subMinutes(2), 'leg_count' => 1, 'has_gaps' => false]);
+        DB::table('call_legs')->insert(['call_id' => $lost, 'leg_ref' => 'a', 'state' => 'completed', 'started_at' => now()->subMinutes(3), 'ended_at' => now()->subMinutes(2)]);
+        DB::table('call_records')->insert(['organization_id' => $other->id, 'correlation_id' => 'foreign', 'state' => 'active', 'direction' => 'outbound',
+            'started_at' => now(), 'last_event_at' => now(), 'leg_count' => 0, 'has_gaps' => false]);
+
+        $report = $this->getJson($path)->assertOk()
+            ->assertJsonPath('data.scope.label', 'ALL-ACTIVE CAMPAIGNS')->assertJsonPath('data.settings.dialer', 'OFF')
+            ->assertJsonPath('data.today.calls', 4)->assertJsonPath('data.today.answered', 1)->assertJsonPath('data.today.dropped', 1)
+            ->assertJsonPath('data.today.drop_percent', 25)
+            ->assertJsonPath('data.live.active_calls', 3)->assertJsonPath('data.live.ringing', 1)->assertJsonPath('data.live.waiting', 1)
+            ->assertJsonPath('data.live.agents_logged_in', 3)->assertJsonPath('data.live.agents_waiting', 2)->assertJsonPath('data.live.agents_paused', 1)
+            ->assertJsonCount(2, 'data.teams.0') // id and name
+            ->json('data');
+        $this->assertNull($report['settings']['dial_level']); // 20 and 1.5: no single value
+        $this->assertSame('MIXED', $report['settings']['dial_method']);
+        $row = collect($report['agents'])->firstWhere('user', 'Ready agent');
+        $this->assertSame(['READY', 'Closers', 'FE', 1], [$row['status'], $row['team'], $row['campaign'], $row['calls']]);
+        $this->assertGreaterThanOrEqual(75, $row['seconds']);
+
+        $one = $this->getJson($path.'?campaign_id='.$fe)->assertOk()->assertJsonPath('data.scope.label', 'FE')
+            ->assertJsonPath('data.settings.dial_level', 20)->assertJsonPath('data.settings.dial_method', 'RATIO')->assertJsonPath('data.settings.auto_dial', true)
+            ->assertJsonPath('data.settings.ring_seconds', 37)->assertJsonPath('data.settings.max_wait_seconds', 30)
+            ->assertJsonPath('data.live.agents_logged_in', 2)->json('data');
+        $this->assertNotContains('Medicare agent', array_column($one['agents'], 'user'));
+        $this->getJson($path.'?hide_paused=1')->assertOk()->assertJsonPath('data.live.agents_logged_in', 2)->assertJsonPath('data.live.agents_paused', 0);
+        $this->getJson($path.'?team_id='.$closers)->assertOk()->assertJsonPath('data.live.agents_logged_in', 1)->assertJsonPath('data.scope.team', 'Closers');
+        $this->getJson($path.'?campaign_id=999999999')->assertNotFound();
+        $this->getJson($path.'?campaign_id=abc')->assertUnprocessable();
+        $this->getJson('/api/v1/organizations/'.$other->id.'/monitoring/realtime')->assertNotFound();
+
+        // An Admin only sees the campaigns assigned to them.
+        $admin = User::create(['email' => Str::uuid().'@example.test', 'name' => 'FE admin', 'password' => Str::random(36), 'platform_role' => 'operator'])->refresh();
+        DB::table('organization_memberships')->insert(['organization_id' => $org->id, 'user_id' => $admin->id, 'role' => 'manager']);
+        DB::table('campaign_assignments')->insert(['organization_id' => $org->id, 'user_id' => $admin->id, 'campaign_id' => $fe, 'created_at' => now()]);
+        $this->asMember($admin);
+        $seen = $this->getJson($path)->assertOk()->assertJsonPath('data.settings.dial_level', 20)->json('data');
+        $this->assertSame(['FE'], array_column($seen['campaigns'], 'name'));
+        $this->assertNotContains('Medicare agent', array_column($seen['agents'], 'user'));
+        $this->getJson($path.'?campaign_id='.$med)->assertNotFound();
+    }
+
+    public function test_softphone_call_phase_shows_the_agent_in_a_call_until_the_heartbeat_stops(): void
+    {
+        [$super, $org] = $this->member();
+        $this->asMember($super);
+        $path = '/api/v1/organizations/'.$org->id.'/monitoring/realtime';
+        $fe = $this->postJson('/api/v1/organizations/'.$org->id.'/campaigns', ['code' => 'FE', 'name' => 'FE', 'kind' => 'outreach',
+            'options' => ['dial_mode' => 'Manual', 'requested_status' => 'Active']])->assertCreated()->json('data.id');
+        $agent = User::create(['email' => Str::uuid().'@example.test', 'name' => 'Caller', 'password' => Str::random(36), 'platform_role' => 'agent'])->refresh();
+        DB::table('organization_memberships')->insert(['organization_id' => $org->id, 'user_id' => $agent->id, 'role' => 'viewer', 'agent_paused' => false]);
+        DB::table('campaign_assignments')->insert(['organization_id' => $org->id, 'user_id' => $agent->id, 'campaign_id' => $fe, 'created_at' => now()]);
+        DB::table('sessions')->insert(['id' => Str::random(40), 'user_id' => $agent->id, 'payload' => '', 'last_activity' => now()->timestamp]);
+        $state = '/api/v1/organizations/'.$org->id.'/softphone/call-state';
+
+        $this->asMember($agent);
+        $this->putJson($state, ['phase' => 'bogus'])->assertUnprocessable();
+        $this->putJson($state, ['phase' => 'connected'])->assertOk()->assertJsonPath('data.phase', 'connected');
+        $this->asMember($super);
+        $report = $this->getJson($path)->assertOk()->assertJsonPath('data.live.agents_in_calls', 1)->assertJsonPath('data.live.agents_waiting', 0)
+            ->assertJsonPath('data.live.active_calls', 1)->assertJsonPath('data.live.ringing', 0)->json('data');
+        $this->assertSame('INCALL', $report['agents'][0]['status']);
+        $this->assertArrayNotHasKey('phase', $report['agents'][0]);
+
+        $this->asMember($agent);
+        $this->putJson($state, ['phase' => 'dialing'])->assertOk();
+        $this->asMember($super);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.live.ringing', 1)->assertJsonPath('data.live.active_calls', 1);
+
+        $this->asMember($agent);
+        $this->putJson($state, ['phase' => 'wrapup'])->assertOk();
+        $this->asMember($super);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.agents.0.status', 'DISPO')->assertJsonPath('data.live.active_calls', 0);
+
+        // A browser that stopped sending heartbeats no longer counts as in a call.
+        DB::table('organization_memberships')->where('user_id', $agent->id)->update(['agent_call_state' => 'connected', 'agent_call_seen_at' => now()->subSeconds(120)]);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.agents.0.status', 'READY')->assertJsonPath('data.live.active_calls', 0);
+
+        $this->asMember($agent);
+        $this->putJson($state, ['phase' => 'connected'])->assertOk();
+        $this->putJson($state, ['phase' => 'idle'])->assertOk();
+        $this->asMember($super);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.agents.0.status', 'READY');
+    }
+}

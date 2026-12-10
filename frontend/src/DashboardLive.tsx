@@ -11,7 +11,7 @@ import { loadLocalProbes } from './local-api'
 import { useWorkspace } from './workspace-context'
 import { EmptyState, ErrorState, PageHeader, Skeleton } from './ui'
 import { useMonitoringStream, type StreamState } from './modules/monitoring/useMonitoringStream'
-import type { LiveReport } from './modules/monitoring/ReportPanels'
+import type { LiveReport } from './modules/monitoring/types'
 import './dashboard-live.css'
 
 export interface OrganizationOverview {

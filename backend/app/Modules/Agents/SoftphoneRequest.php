@@ -23,12 +23,17 @@ final class SoftphoneRequest extends ApiRequest
     {
         return match ($this->route()->getName()) {
             'softphone.choices', 'softphone.dispositions' => self::paginationRules(),
+            'softphone.auto-next' => [
+                'extension_id' => ['required', 'integer', 'min:1'],
+                'after_id' => ['sometimes', 'integer', 'min:0'],
+            ],
             'softphone.select' => [
                 'extension_id' => ['required', 'integer:strict', 'min:1'],
                 'previous_id' => ['present', 'nullable', 'integer:strict', 'min:1'],
             ],
             'softphone.caller-id' => ['number' => ['required', 'string', 'regex:/^\+?[0-9 ]{7,16}$/D']],
             'softphone.presence' => ['paused' => ['required', 'boolean:strict']],
+            'softphone.call-state' => ['phase' => ['required', 'string', 'in:idle,dialing,ringing,connected,wrapup']],
             default => [],
         };
     }
