@@ -265,3 +265,64 @@
 @keyframes sk-shimmer { to { transform: translateX(100%); } }
 @media (max-width: 900px) { :root .sk-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { :root .skeleton .sk-bar::after { animation: none; } }
+
+/* ---- Coloured sidebar icons, full-height rail ---- */
+:root .shell .sidebar { top: 0; height: 100dvh; padding: 12px 10px 0; border-radius: 0; }
+:root .sidebar > nav { padding-bottom: 12px; }
+:root .sidebar .nav-tile { transition: transform .15s, background .15s; border-radius: 8px; }
+:root .sidebar .nav-link:hover .nav-tile, :root .sidebar .group-switch:hover .nav-tile { transform: scale(1.12); }
+:root .sidebar a.nav-link[href$='/dashboard'] .nav-tile { color: #349daf; background: color-mix(in srgb, #349daf 14%, transparent); }
+:root .sidebar  a.nav-link[href$='/NONE'] .nav-tile { color: #349daf; background: color-mix(in srgb, #349daf 14%, transparent); }
+:root .sidebar a.nav-link[href$='/reports'] .nav-tile { color: #4f7cf0; background: color-mix(in srgb, #4f7cf0 14%, transparent); }
+:root .sidebar a.nav-link[href$='/call-history'] .nav-tile { color: #f59a3c; background: color-mix(in srgb, #f59a3c 14%, transparent); }
+:root .sidebar a.nav-link[href$='/campaigns'] .nav-tile { color: #e5588f; background: color-mix(in srgb, #e5588f 14%, transparent); }
+:root .sidebar a.nav-link[href$='/search-lead'] .nav-tile { color: #8b6cf0; background: color-mix(in srgb, #8b6cf0 14%, transparent); }
+:root .sidebar a.nav-link[href$='/lead-vendors'] .nav-tile { color: #2fb67c; background: color-mix(in srgb, #2fb67c 14%, transparent); }
+:root .sidebar a.nav-link[href$='/leads'] .nav-tile { color: #2fb67c; background: color-mix(in srgb, #2fb67c 14%, transparent); }
+:root .sidebar a.nav-link[href$='/dnc'] .nav-tile { color: #e5584f; background: color-mix(in srgb, #e5584f 14%, transparent); }
+:root .sidebar a.nav-link[href$='/blacklist'] .nav-tile { color: #e5584f; background: color-mix(in srgb, #e5584f 14%, transparent); }
+:root .sidebar a.nav-link[href$='/bots'] .nav-tile { color: #6366f1; background: color-mix(in srgb, #6366f1 14%, transparent); }
+:root .sidebar a.nav-link[href$='/bot-settings'] .nav-tile { color: #6366f1; background: color-mix(in srgb, #6366f1 14%, transparent); }
+:root .sidebar a.nav-link[href$='/dial-patterns'] .nav-tile { color: #1fb5d4; background: color-mix(in srgb, #1fb5d4 14%, transparent); }
+:root .sidebar a.nav-link[href$='/audio-library'] .nav-tile { color: #8b6cf0; background: color-mix(in srgb, #8b6cf0 14%, transparent); }
+:root .sidebar a.nav-link[href$='/soundboards'] .nav-tile { color: #e5588f; background: color-mix(in srgb, #e5588f 14%, transparent); }
+:root .sidebar a.nav-link[href$='/time-conditions'] .nav-tile { color: #e0a21b; background: color-mix(in srgb, #e0a21b 14%, transparent); }
+:root .sidebar a.nav-link[href$='/agent-scripts'] .nav-tile { color: #4f7cf0; background: color-mix(in srgb, #4f7cf0 14%, transparent); }
+:root .sidebar a.nav-link[href$='/disposition-codes'] .nav-tile { color: #2fb67c; background: color-mix(in srgb, #2fb67c 14%, transparent); }
+:root .sidebar a.nav-link[href$='/pause-codes'] .nav-tile { color: #f59a3c; background: color-mix(in srgb, #f59a3c 14%, transparent); }
+:root .sidebar a.nav-link[href$='/custom-fields'] .nav-tile { color: #349daf; background: color-mix(in srgb, #349daf 14%, transparent); }
+:root .sidebar a.nav-link[href$='/lead-filters'] .nav-tile { color: #4f7cf0; background: color-mix(in srgb, #4f7cf0 14%, transparent); }
+:root .sidebar a.nav-link[href$='/softphone'] .nav-tile { color: #2fb67c; background: color-mix(in srgb, #2fb67c 14%, transparent); }
+:root .sidebar a.nav-link[href$='/global-settings'] .nav-tile { color: #6366f1; background: color-mix(in srgb, #6366f1 14%, transparent); }
+:root .sidebar a.nav-link[href$='/carriers'] .nav-tile { color: #f59a3c; background: color-mix(in srgb, #f59a3c 14%, transparent); }
+:root .sidebar a.nav-link[href$='/numbers'] .nav-tile { color: #4f7cf0; background: color-mix(in srgb, #4f7cf0 14%, transparent); }
+:root .sidebar a.nav-link[href$='/caller-id-sources'] .nav-tile { color: #8b6cf0; background: color-mix(in srgb, #8b6cf0 14%, transparent); }
+:root .sidebar a.nav-link[href$='/ivr'] .nav-tile { color: #e5588f; background: color-mix(in srgb, #e5588f 14%, transparent); }
+:root .sidebar a.nav-link[href$='/queues'] .nav-tile { color: #1fb5d4; background: color-mix(in srgb, #1fb5d4 14%, transparent); }
+:root .sidebar a.nav-link[href$='/voicemail'] .nav-tile { color: #e0a21b; background: color-mix(in srgb, #e0a21b 14%, transparent); }
+:root .sidebar a.nav-link[href$='/conferences'] .nav-tile { color: #2fb67c; background: color-mix(in srgb, #2fb67c 14%, transparent); }
+:root .sidebar a.nav-link[href$='/transfer-destinations'] .nav-tile { color: #349daf; background: color-mix(in srgb, #349daf 14%, transparent); }
+:root .sidebar a.nav-link[href$='/remote-agents'] .nav-tile { color: #6366f1; background: color-mix(in srgb, #6366f1 14%, transparent); }
+:root .sidebar a.nav-link[href$='/phones'] .nav-tile { color: #4f7cf0; background: color-mix(in srgb, #4f7cf0 14%, transparent); }
+:root .sidebar a.nav-link[href$='/users'] .nav-tile { color: #4f7cf0; background: color-mix(in srgb, #4f7cf0 14%, transparent); }
+:root .sidebar a.nav-link[href$='/user-groups'] .nav-tile { color: #8b6cf0; background: color-mix(in srgb, #8b6cf0 14%, transparent); }
+:root .sidebar a.nav-link[href$='/roles'] .nav-tile { color: #e5588f; background: color-mix(in srgb, #e5588f 14%, transparent); }
+:root .sidebar a.nav-link[href$='/api-keys'] .nav-tile { color: #e0a21b; background: color-mix(in srgb, #e0a21b 14%, transparent); }
+:root .sidebar a.nav-link[href$='/security'] .nav-tile { color: #e5584f; background: color-mix(in srgb, #e5584f 14%, transparent); }
+:root .sidebar a.nav-link[href$='/audit'] .nav-tile { color: #1fb5d4; background: color-mix(in srgb, #1fb5d4 14%, transparent); }
+:root .sidebar a.nav-link[href$='/access'] .nav-tile { color: #6366f1; background: color-mix(in srgb, #6366f1 14%, transparent); }
+:root .sidebar nav .nav-group:nth-of-type(1) > .group-switch .nav-tile { color: #349daf; background: color-mix(in srgb, #349daf 14%, transparent); }
+:root .sidebar nav .nav-group:nth-of-type(2) > .group-switch .nav-tile { color: #f59a3c; background: color-mix(in srgb, #f59a3c 14%, transparent); }
+:root .sidebar nav .nav-group:nth-of-type(3) > .group-switch .nav-tile { color: #4f7cf0; background: color-mix(in srgb, #4f7cf0 14%, transparent); }
+:root .sidebar nav .nav-group:nth-of-type(4) > .group-switch .nav-tile { color: #8b6cf0; background: color-mix(in srgb, #8b6cf0 14%, transparent); }
+:root .sidebar nav .nav-group:nth-of-type(5) > .group-switch .nav-tile { color: #2fb67c; background: color-mix(in srgb, #2fb67c 14%, transparent); }
+:root .sidebar nav .nav-group:nth-of-type(6) > .group-switch .nav-tile { color: #e5588f; background: color-mix(in srgb, #e5588f 14%, transparent); }
+:root .sidebar nav .nav-group:nth-of-type(7) > .group-switch .nav-tile { color: #e0a21b; background: color-mix(in srgb, #e0a21b 14%, transparent); }
+:root .sidebar nav .nav-group:nth-of-type(8) > .group-switch .nav-tile { color: #1fb5d4; background: color-mix(in srgb, #1fb5d4 14%, transparent); }
+:root .sidebar nav .nav-group:nth-of-type(9) > .group-switch .nav-tile { color: #6366f1; background: color-mix(in srgb, #6366f1 14%, transparent); }
+:root .sidebar nav .nav-group:nth-of-type(10) > .group-switch .nav-tile { color: #349daf; background: color-mix(in srgb, #349daf 14%, transparent); }
+:root .sidebar nav .nav-group:nth-of-type(11) > .group-switch .nav-tile { color: #f59a3c; background: color-mix(in srgb, #f59a3c 14%, transparent); }
+:root .sidebar .nav-link.selected .nav-tile { box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent); }
+:root .sidebar .nav-link.selected svg { color: inherit; }
+:root .sidebar .nav-tile svg { width: 17px; height: 17px; }
+:root .sidebar .nav-tile { width: 26px; height: 26px; }
