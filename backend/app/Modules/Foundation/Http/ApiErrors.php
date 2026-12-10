@@ -61,7 +61,8 @@ final class ApiErrors
         if ($error instanceof HttpExceptionInterface) {
             foreach ($error->getHeaders() as $key => $value) {
                 if (in_array(strtolower($key), ['allow', 'retry-after', 'www-authenticate'], true)) {
-                    $response->headers->set($key, $value);
+                    // Throttle exceptions carry Retry-After as an integer; Symfony accepts only strings.
+                    $response->headers->set($key, is_array($value) ? array_map('strval', $value) : (string) $value);
                 }
             }
         }
