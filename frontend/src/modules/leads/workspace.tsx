@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ResourceSettingsEditor } from '../ResourceSettingsEditor'
-import { ClipboardList } from 'lucide-react'
+import { ClipboardList, Download } from 'lucide-react'
 import { z } from 'zod'
 import { useQueryClient, useQuery } from '@tanstack/react-query'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
@@ -213,6 +213,8 @@ function Leads() {
               disabled={!canManage||listStatus(row)==='Archived'||toggling===row.id} onChange={event=>void setDialing(row,event.target.checked)}/>
             {' '}{row.summary?.active!==false?'On':'Paused'}</label>},
           {id:'status',label:'Status',value:listStatus,render:row=><Status tone={listStatus(row)==='Enabled'?'good':'neutral'}>{listStatus(row)}</Status>},
+          {id:'download',label:'Download',value:()=>'',render:row=><button type="button" className="icon-btn" aria-label={'Download leads of '+row.name} title="Download leads (CSV)"
+            disabled={exporting} onClick={()=>void exportLeads(row)}><Download aria-hidden="true" size={16}/></button>},
         ]} actions={row=><>
           <Button onClick={()=>setList(row)}>Open</Button>
           {canManage&&listStatus(row)!=='Archived'&&<>
