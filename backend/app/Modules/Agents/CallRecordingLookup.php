@@ -13,7 +13,10 @@ use Illuminate\Support\Facades\DB;
  */
 final class CallRecordingLookup
 {
+    /** A call-server record that carries the customer's number is matched on it within this window. */
     private const WINDOW_SECONDS = 900;
+    /** Outbound records from the live tracker carry no number, so they are matched on direction and a very close start time. */
+    private const CLOSE_SECONDS = 30;
 
     /**
      * @param  Collection<int, SoftphoneCall>  $calls
@@ -32,25 +35,32 @@ final class CallRecordingLookup
                 $join->on('c.id', '=', 'r.call_id')->on('c.organization_id', '=', 'r.organization_id');
             })
             ->where('r.organization_id', $organization)
-            ->whereNotNull('c.customer_number')
             ->whereRaw('coalesce(c.started_at, c.last_event_at) between to_timestamp(?) and to_timestamp(?)', [$from, $to])
-            ->select('r.id', 'r.storage_ref', 'r.label', 'c.customer_number', DB::raw('extract(epoch from coalesce(c.started_at, c.last_event_at)) as at'))
+            ->select('r.id', 'r.storage_ref', 'r.label', 'c.customer_number', 'c.direction', DB::raw('extract(epoch from coalesce(c.started_at, c.last_event_at)) as at'))
             ->get();
-        $found = [];
+        $pairs = [];
         foreach ($calls as $call) {
             $tail = $this->tail($call->number);
-            $best = null;
-            $gap = self::WINDOW_SECONDS + 1;
             foreach ($candidates as $candidate) {
                 $distance = abs((int) $candidate->at - $call->started_at->getTimestamp());
-                if ($this->tail((string) $candidate->customer_number) === $tail && $distance < $gap) {
-                    $best = $candidate;
-                    $gap = $distance;
+                $numbered = $candidate->customer_number !== null && $candidate->customer_number !== '';
+                $fits = $numbered
+                    ? $this->tail((string) $candidate->customer_number) === $tail && $distance <= self::WINDOW_SECONDS
+                    : $candidate->direction === $call->direction && $distance <= self::CLOSE_SECONDS;
+                if ($fits) {
+                    $pairs[] = [$distance, (int) $call->id, $candidate];
                 }
             }
-            if ($best !== null) {
-                $found[(int) $call->id] = (object) ['id' => (int) $best->id, 'storage_ref' => (string) $best->storage_ref, 'label' => (string) $best->label];
+        }
+        usort($pairs, fn (array $a, array $b): int => $a[0] <=> $b[0]);
+        $found = [];
+        $taken = [];
+        foreach ($pairs as [, $callId, $candidate]) {
+            if (isset($found[$callId]) || isset($taken[$candidate->id])) {
+                continue;
             }
+            $found[$callId] = (object) ['id' => (int) $candidate->id, 'storage_ref' => (string) $candidate->storage_ref, 'label' => (string) $candidate->label];
+            $taken[$candidate->id] = true;
         }
 
         return $found;

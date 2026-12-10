@@ -75,14 +75,21 @@ final class CallHistoryTest extends WorkspaceTestCase
         $call = DB::table('call_records')->insertGetId(['organization_id' => $org->id, 'correlation_id' => 'rec-pair', 'last_event_at' => now(), 'started_at' => now(), 'customer_number' => '13527764021']);
         DB::table('recording_metadata')->insert(['organization_id' => $org->id, 'call_id' => $call, 'label' => 'Call recording', 'subject_ref' => 'call-'.$call,
             'storage_ref' => 'file:rec-1700000000.5.wav', 'retain_until' => now()->addDay()]);
+        // A live-tracker record has no customer number: it is paired by direction and a start within seconds.
+        $this->record($org->id, $second, '13527764555');
+        $tracked = DB::table('call_records')->insertGetId(['organization_id' => $org->id, 'correlation_id' => 'rec-tracked', 'direction' => 'outbound', 'last_event_at' => now(), 'started_at' => now()->addSecond()]);
+        DB::table('recording_metadata')->insert(['organization_id' => $org->id, 'call_id' => $tracked, 'label' => 'Call recording', 'subject_ref' => 'call-'.$tracked,
+            'storage_ref' => 'file:rec-1700000000.6.wav', 'retain_until' => now()->addDay()]);
         $url = "/api/v1/organizations/{$org->id}/call-history";
         $withRecording = SoftphoneCall::where('number', '+13527764021')->value('id');
         $without = SoftphoneCall::where('number', '13527764099')->value('id');
+        DB::table('softphone_calls')->where('id', $without)->update(['started_at' => now()->subHour()]);
 
         $this->asMember($admin);
         $rows = collect($this->getJson($url)->assertOk()->json('data'))->keyBy('id');
         self::assertTrue($rows[$withRecording]['recording']['playable']);
         self::assertNull($rows[$without]['recording']);
+        self::assertNotNull($rows[SoftphoneCall::where('number', '13527764555')->value('id')]['recording']);
         $this->get("{$url}/{$withRecording}/recording")->assertOk()->assertHeader('Content-Type', 'audio/wav');
         $this->get("{$url}/{$without}/recording")->assertNotFound();
         $this->getJson("{$url}/{$withRecording}")->assertOk()->assertJsonPath('data.recording.label', 'Call recording');
