@@ -278,6 +278,21 @@ function Shielded({ page }: { page: WorkspacePage }) {
     </Suspense>
   )
 }
+function WorkspaceBoot() {
+  const bar = (key: number, extra = '') => <i key={key} className={'wb-bar ' + extra} />
+  const row = (key: number) => <div key={key} className="wb-row">{[0, 1, 2, 3].map(index => bar(index))}</div>
+  return (
+    <div className="workspace-boot" role="status" aria-busy="true">
+      <span className="sr-only">Loading workspace…</span>
+      <aside className="wb-side">{bar(0, 'tall')}{[1, 2, 3, 4, 5, 6].map(index => bar(index))}</aside>
+      <main className="wb-main">
+        {bar(0, 'tall')}
+        <div className="wb-cards">{[0, 1, 2, 3].map(index => <div key={index} className="wb-card">{bar(0, 'w60')}{bar(1, 'w40')}</div>)}</div>
+        <div className="wb-table">{[0, 1, 2, 3].map(row)}</div>
+      </main>
+    </div>
+  )
+}
 function WorkspaceApp() {
   useEffect(() => {
     document.documentElement.dataset.theme =
@@ -324,7 +339,7 @@ function ProductLayout(props: Parameters<typeof AdminLayout>[0]) {
   if (session && (path === '/lab' || path === '/foundation') && session.role !== 'super_admin')
     return <Navigate replace to={path === '/foundation' ? '/tools/foundation' : '/'} />
   if (path !== '/foundation' && path !== '/lab') {
-    if (sessionLoading) return <div className="workspace-boot" role="status">Loading workspace…</div>
+    if (sessionLoading) return <WorkspaceBoot />
     if (sessionError)
       return (
         <AuthLayout>
