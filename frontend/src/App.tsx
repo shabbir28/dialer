@@ -273,7 +273,7 @@ function Shielded({ page }: { page: WorkspacePage }) {
       )
   }
   return (
-    <Suspense fallback={<Skeleton label="Loading page" />}>
+    <Suspense fallback={<Skeleton label="Loading page" variant="page" />}>
       <page.Component />
     </Suspense>
   )

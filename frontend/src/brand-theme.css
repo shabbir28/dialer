@@ -239,3 +239,29 @@
 :root section[aria-label='Leads'] .table-toolbar label { display: inline-flex; align-items: center; gap: 10px; color: var(--quiet); font-size: 13px; }
 /* Sort arrow and column padding in the Leads table */
 :root section[aria-label='Leads'] :is(th, td) { padding: 12px 16px; }
+
+/* ---- Skeleton loader ---- */
+:root .skeleton { display: grid; gap: 16px; padding: 4px 0; width: 100%; color: transparent; }
+:root .skeleton .sk-bar { display: block; height: 12px; width: 100%; border-radius: 8px; position: relative; overflow: hidden;
+  background: color-mix(in srgb, var(--brand-teal) 12%, var(--line)); }
+:root .skeleton .sk-bar::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55), transparent); animation: sk-shimmer 1.4s ease-in-out infinite; }
+:root[data-theme='dark'] .skeleton .sk-bar { background: #1b333b; }
+:root[data-theme='dark'] .skeleton .sk-bar::after { background: linear-gradient(90deg, transparent, rgba(52, 157, 175, .22), transparent); }
+:root .sk-lines .sk-bar:nth-child(2) { width: 88%; }
+:root .sk-lines .sk-bar:nth-child(3) { width: 64%; }
+:root .sk-title { display: grid; gap: 10px; }
+:root .sk-title .sk-bar:first-child { height: 26px; width: 220px; }
+:root .sk-title .sk-bar:last-child { width: 380px; max-width: 80%; }
+:root .sk-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+:root .sk-card { display: grid; gap: 12px; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+:root .sk-card .sk-bar:first-child { width: 55%; }
+:root .sk-card .sk-bar:last-child { height: 24px; width: 35%; }
+:root .sk-table { display: grid; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; }
+:root .sk-row { display: grid; grid-template-columns: 1.4fr 1fr 1fr .8fr; gap: 24px; padding: 16px 18px; border-top: 1px solid var(--line); }
+:root .sk-row:first-child { border-top: 0; }
+:root .sk-head { background: #eef5f7; }
+:root[data-theme='dark'] .sk-head { background: #16303a; }
+@keyframes sk-shimmer { to { transform: translateX(100%); } }
+@media (max-width: 900px) { :root .sk-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { :root .skeleton .sk-bar::after { animation: none; } }

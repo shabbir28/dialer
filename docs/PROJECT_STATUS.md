@@ -526,3 +526,9 @@ Remaining external work includes real Redis, approved native inventory/licenses,
 - Brand colours #349daf / #f88a1e, header light/dark toggle, compact `‹ 1 / N ›` pagination, centred softphone without number panels or history table.
 - Executed: frontend tsc, 39 scenario tests, vite build; backend 125 unit/feature and 142 integration tests pass; OpenAPI validated (224 paths); route parity 327 operations.
 - Not run: route security script, live browser check, hosted CI.
+
+## Skeleton loaders and bundle split (2026-12-10)
+
+- `Skeleton` now has shimmering `table`, `cards`, `lines` and `page` variants (page-level Suspense uses `page`); reduced-motion respected.
+- Vite splits react, mantine, charts and query vendor chunks; entry script 471 kB -> 68 kB, charts load only on pages that use them.
+- Executed: frontend tsc, 39 tests, vite build. Not run: browser timing check.
