@@ -6,6 +6,7 @@ namespace App\Modules\Agents;
 
 use App\Modules\Foundation\Http\ApiResponse;
 use App\Modules\Foundation\Http\DateWindow;
+use App\Modules\Campaigns\CampaignAccess;
 use App\Modules\Organizations\DirectoryAccess;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -14,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 /** A member's own softphone rehearsal history. Nothing here contacts a telephony provider. */
 final class SoftphoneCallController
 {
-    public function __construct(private readonly AgentDialerPolicy $dialer) {}
+    public function __construct(private readonly AgentDialerPolicy $dialer, private readonly CampaignAccess $access) {}
 
     public function dispositions(SoftphoneRequest $request, int $organization): JsonResponse
     {
@@ -22,8 +23,10 @@ final class SoftphoneCallController
         DirectoryAccess::scope($actor, $organization, 'useSoftphone');
         $allowCallbacks = ! $actor->isAgent() || in_array('callback_disposition', $this->dialer->state($organization, $actor)['permissions'], true);
         $includeCampaigns = $actor->isSuperAdmin();
-        $choices = SoftphoneDispositions::available($organization, $allowCallbacks, $includeCampaigns)
-            ->select('configuration_records.id', 'configuration_records.name');
+        // Besides the shared dispositions, a member gets the statuses of the campaigns they work on.
+        $campaigns = $includeCampaigns ? null : ($this->access->ids($actor, $organization) ?? []);
+        $choices = SoftphoneDispositions::available($organization, $allowCallbacks, $includeCampaigns, $campaigns)
+            ->select('configuration_records.id', 'configuration_records.name')->selectRaw("configuration_records.fields->>'shortcut' as shortcut");
         if ($includeCampaigns) {
             $choices->addSelect('campaigns.name as campaign_name');
         }
@@ -32,6 +35,7 @@ final class SoftphoneCallController
             ->paginate($request->integer('per_page', 25));
         return ApiResponse::page($request, $page, static fn ($row): array => [
             'id' => $row->id, 'label' => $row->name, 'campaign_name' => $row->campaign_name ?? null,
+            'shortcut' => is_string($row->shortcut) && preg_match('/^[1-9]$/D', $row->shortcut) === 1 ? $row->shortcut : null,
         ]);
     }
 
@@ -78,7 +82,8 @@ final class SoftphoneCallController
                     $id = $input['disposition_id'] ?? null;
                     unset($input['disposition_id']);
                     if ($id !== null) {
-                        $input['disposition_snapshot'] = SoftphoneDispositions::snapshot($organization, $allowCallbacks, $id, $actor->isSuperAdmin());
+                        $input['disposition_snapshot'] = SoftphoneDispositions::snapshot($organization, $allowCallbacks, $id, $actor->isSuperAdmin(),
+                            $actor->isSuperAdmin() ? null : ($this->access->ids($actor, $organization) ?? []));
                     }
                     return [...$input, 'extension' => $extensions->resolve($organization, $actor)?->fields['number'] ?? null];
                 },

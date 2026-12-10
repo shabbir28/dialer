@@ -1269,6 +1269,13 @@
                     "session",
                     "provider"
                   ]
+                },
+                "pause_code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The pause code a paused agent chose, if any."
                 }
               },
               "required": [

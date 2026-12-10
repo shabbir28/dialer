@@ -156,8 +156,15 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   // Active is the default; it falls back to Manual while Active is unavailable or the member is paused.
   const mode: 'active' | 'manual' = autoUnavailable || paused ? 'manual' : wanted
   const canUseBrowserPhone = mode === 'manual' && !autoCall && !agent && session?.role !== 'agent'
+  const pauseCodes = useQuery({
+    queryKey: ['softphone-pause-codes', org, session?.id],
+    enabled: !agent && assignment.isSuccess,
+    queryFn: async ({ signal }) => (await apiRequest<{ codes: { code: string; name: string }[]; required: boolean }>(base + '/pause-codes', { signal })).data,
+  })
+  const [pausePicking, setPausePicking] = useState(false)
+  const [pauseCode, setPauseCode] = useState('')
   const controls = useMutation({
-    mutationFn: async (change: { paused: boolean } | { extension_id: number; previous_id: number | null }) => {
+    mutationFn: async (change: { paused: boolean; pause_code?: string | null } | { extension_id: number; previous_id: number | null }) => {
       await apiRequest(base + ('paused' in change ? '/presence' : '/extension'), { method: 'PUT', body: JSON.stringify(change) })
     },
     onSuccess: (_, change) => {
@@ -213,10 +220,23 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const [disposition, setDisposition] = useState('')
   const wrapupChoices = useQuery({
     queryKey: ['softphone-dispositions', org, session?.id, session?.role, allows('callback_disposition')],
-    queryFn: ({ signal }) => readDirectory<{id: number; label: string; campaign_name: string | null}>(base + '/dispositions', signal),
+    queryFn: ({ signal }) => readDirectory<{id: number; label: string; campaign_name: string | null; shortcut?: string | null}>(base + '/dispositions', signal),
     enabled: phase === 'wrapup',
     staleTime: 0,
   })
+  // Campaign hot keys: during wrap-up, 1-9 picks the disposition with that key (not while typing in a field).
+  useEffect(() => {
+    if (phase !== 'wrapup') return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || !/^[1-9]$/.test(event.key)) return
+      const target = event.target as HTMLElement | null
+      if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA'].includes(target.tagName))) return
+      const choice = wrapupChoices.data?.find((c) => c.shortcut === event.key)
+      if (choice) { event.preventDefault(); setDisposition(String(choice.id)); setError('') }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [phase, wrapupChoices.data])
   const [notes, setNotes] = useState('')
   const [saving, setSaving] = useState(false)
   const [requestingAction, setRequestingAction] = useState(false)
@@ -577,12 +597,19 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     return () => request.abort()
   }, [base, org, cache, lineId, offerReady, nextInbound, assignment.dataUpdatedAt, Boolean(agent)]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  function pauseNow(code: string | null) {
+    setPausePicking(false)
+    pauseRequested.current = true
+    setMode('manual')
+    controls.mutate({ paused: true, ...(code ? { pause_code: code } : {}) }, { onSettled: () => { pauseRequested.current = false } })
+  }
+
   function changeMode(next: DialMode) {
     setAutoNotice('')
     if (next === 'pause') {
-      pauseRequested.current = true
-      setMode('manual')
-      controls.mutate({ paused: true }, { onSettled: () => { pauseRequested.current = false } })
+      // With campaign pause codes, the agent picks a reason first.
+      if (pauseCodes.data?.codes.length) { setPauseCode(pauseCodes.data.codes[0]?.code ?? ''); setPausePicking(true); return }
+      pauseNow(null)
     } else if (paused) {
       controls.mutate({ paused: false }, { onSuccess: () => setMode(next) })
     } else {
@@ -665,6 +692,16 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
             <AutoDialMode mode={paused ? 'pause' : mode} onChange={changeMode}
               disabled={!assignment.isSuccess || changingControls || (phase !== 'idle' && !autoCall)}
               activeDisabled={!!autoUnavailable} pauseDisabled={!assignment.data?.data.can_pause && !paused} />
+            {pausePicking && (
+              <div className="phone-pause-pick" role="group" aria-label="Pause code">
+                <select aria-label="Pause code" value={pauseCode} onChange={(e) => setPauseCode(e.target.value)}>
+                  {!pauseCodes.data?.required && <option value="">No pause code</option>}
+                  {pauseCodes.data?.codes.map((c) => <option key={c.code} value={c.code}>{c.code} - {c.name}</option>)}
+                </select>
+                <Button type="button" variant="primary" disabled={pauseCodes.data?.required && !pauseCode} onClick={() => pauseNow(pauseCode || null)}>Pause</Button>
+                <Button type="button" variant="quiet" onClick={() => setPausePicking(false)}>Cancel</Button>
+              </div>
+            )}
             <span className="phone-availability">
               <Status tone={state === 'Ready' ? 'good' : 'warn'}>{state}</Status>
             </span>
@@ -801,7 +838,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                     : wrapupChoices.isError ? 'Dispositions unavailable' : wrapupChoices.data.length
                       ? 'Select disposition (optional)' : 'No dispositions available'}</option>
                   {wrapupChoices.data?.map(choice => <option key={choice.id} value={choice.id}>
-                    {session?.role === 'super_admin' ? choice.label + ' · ' + (choice.campaign_name ?? 'All campaigns') : choice.label}
+                    {(choice.shortcut ? '[' + choice.shortcut + '] ' : '') + (session?.role === 'super_admin' ? choice.label + ' · ' + (choice.campaign_name ?? 'All campaigns') : choice.label)}
                   </option>)}
                 </select>
               </Field>

@@ -190,7 +190,7 @@ final class MonitoringRealtime
             ->when($selected !== null, fn ($q) => $q->whereIn('m.user_id', DB::table('campaign_assignments')->where('organization_id', $organization)
                 ->whereIn('campaign_id', array_unique([...$scopeIds, (int) $selected->id]))->select('user_id')))
             ->orderBy('u.name')->limit(self::AGENT_LIMIT)
-            ->get(['u.id', 'u.name', 't.name as team', 'm.agent_paused', 'm.agent_status_at', 'm.agent_call_state', 'm.agent_call_state_at', 'm.agent_call_seen_at']);
+            ->get(['u.id', 'u.name', 't.name as team', 'm.agent_paused', 'm.agent_pause_code', 'm.agent_status_at', 'm.agent_call_state', 'm.agent_call_state_at', 'm.agent_call_seen_at']);
         $ids = $members->pluck('id')->all() ?: [0];
         $stations = DB::table('configuration_records')->where('organization_id', $organization)->where('kind', 'extension-profiles')
             ->whereIn(DB::raw("(fields->>'assigned_user_id')::bigint"), $ids)->get(['fields'])
@@ -217,6 +217,7 @@ final class MonitoringRealtime
                 'seconds' => max(0, (int) ($since !== null ? Carbon::parse($since)->diffInSeconds($now) : $now->timestamp - (int) ($lastSeen[$member->id] ?? $now->timestamp))),
                 'campaign' => ($assigned->get($member->id)?->pluck('name')->first()), 'calls' => (int) ($today[$member->id] ?? 0),
                 'customer' => null, 'bot' => null, 'in_groups' => null, 'source' => 'session',
+                'pause_code' => $phase === null && $member->agent_paused ? $member->agent_pause_code : null,
             ];
         }
         // Agents reported by the provider (fresh observations only) appear beside signed-in members.

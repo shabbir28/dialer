@@ -703,11 +703,18 @@
                       "type": "object",
                       "additionalProperties": false,
                       "required": [
-                        "paused"
+                        "paused",
+                        "pause_code"
                       ],
                       "properties": {
                         "paused": {
                           "type": "boolean"
+                        },
+                        "pause_code": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       }
                     },
@@ -748,6 +755,14 @@
                 "properties": {
                   "paused": {
                     "type": "boolean"
+                  },
+                  "pause_code": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^[A-Za-z0-9]{1,6}$",
+                    "description": "One of the member's campaign pause codes; required when a campaign sets Agent Pause Codes Active to FORCE."
                   }
                 },
                 "additionalProperties": false
@@ -906,7 +921,8 @@
                         "required": [
                           "id",
                           "label",
-                          "campaign_name"
+                          "campaign_name",
+                          "shortcut"
                         ],
                         "properties": {
                           "id": {
@@ -922,6 +938,14 @@
                               "null"
                             ],
                             "description": "Current campaign name for a campaign-specific choice, or null for All campaigns."
+                          },
+                          "shortcut": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^[1-9]$",
+                            "description": "The campaign hot key (1-9) that picks this disposition during wrap-up, or null."
                           }
                         }
                       }
@@ -2470,6 +2494,102 @@
           },
           "404": {
             "$ref": "#/components/responses/WorkspaceError404"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/pause-codes": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "List the pause codes of the member's campaigns and whether one is required",
+        "operationId": "listSoftphonePauseCodes",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "codes",
+                        "required"
+                      ],
+                      "properties": {
+                        "codes": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "code",
+                              "name"
+                            ],
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "required": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
           }
         }
       }

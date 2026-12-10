@@ -69,8 +69,16 @@ final class SoftphoneController
 
     public function presence(SoftphoneRequest $request, int $organization): JsonResponse
     {
-        $state = $this->dialer->setPaused($organization, $request->user(), $request->validated('paused'));
-        return ApiResponse::success($request, ['paused' => $state['paused']]);
+        $state = $this->dialer->setPaused($organization, $request->user(), $request->validated('paused'), $request->validated('pause_code'));
+        return ApiResponse::success($request, ['paused' => $state['paused'], 'pause_code' => $state['pause_code']]);
+    }
+
+    /** The pause codes of the member's campaigns, and whether one must be chosen to pause. */
+    public function pauseCodes(SoftphoneRequest $request, int $organization): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
+
+        return ApiResponse::success($request, app(\App\Modules\Campaigns\CampaignSettings::class)->pauseCodes($request->user(), $organization));
     }
 
     public function callState(SoftphoneRequest $request, int $organization): JsonResponse

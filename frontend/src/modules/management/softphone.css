@@ -78,3 +78,7 @@
 .phone-notes textarea { min-height: 260px; resize: vertical; width: 100%; padding: 12px; border-radius: 12px; line-height: 1.55; font: inherit; }
 .phone-notes footer { display: flex; justify-content: space-between; gap: 8px; color: var(--quiet); font-size: 12px; }
 .phone-note-hint { margin: 0; color: var(--quiet); font-size: 13px; text-align: center; }
+
+/* Pause code picker beside the dial mode */
+.phone-pause-pick { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex-basis: 100%; order: 5; }
+.phone-pause-pick select { height: 30px; min-width: 160px; }
