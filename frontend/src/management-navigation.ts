@@ -1,6 +1,7 @@
 /** The administration sidebar follows the visible Pulse menu. Paths stay local. */
 export const managementMenu = [
   { name: 'Dashboard', links: [['/', 'Dashboard']] },
+  { name: 'AI Assistant', links: [['/assistant', 'AI Assistant']] },
   { name: 'Reports', links: [['/reports', 'Reports']] },
   { name: 'Call History', links: [['/call-history', 'Call History']] },
   { name: 'Campaigns', links: [['/campaigns', 'Campaigns']] },

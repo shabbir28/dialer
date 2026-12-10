@@ -20,6 +20,7 @@ Route::get('integration-data/organizations/{organization}/summary', \App\Modules
 
 Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSession::class])->group(function (): void {
     require __DIR__.'/monitoring.php';
+    require __DIR__.'/chat.php';
     Route::prefix('organizations/{organization}/agent-portal')->whereNumber('organization')
         ->controller(\App\Modules\Agents\AgentPortalController::class)->group(function (): void {
             Route::get('', 'show')->name('agent-portal.show');
