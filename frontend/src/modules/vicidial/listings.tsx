@@ -71,7 +71,7 @@ function UsersListing({ go }: { go: Go }) {
         { head: 'GROUP', cell: row => (row.team_id ? group.get(row.team_id) ?? '—' : '---ALL---') },
         { head: 'ACTIVE', cell: row => yn(row.active) },
         { head: 'MODIFY', cell: () => <Link go={go} label="Add A New User" path="/identity/users">MODIFY</Link> },
-        { head: 'STATS', cell: () => <Link go={go} label="User Stats" path="/reports">STATS</Link> },
+        { head: 'STATS', cell: () => <Link go={go} label="User Stats" path="report:agent-calls">STATS</Link> },
         { head: 'STATUS', cell: () => <Link go={go} label="User Status" path="/monitoring">STATUS</Link> },
         { head: 'TIME', cell: () => <Link go={go} label="Time Sheet">TIME</Link> },
       ]} />

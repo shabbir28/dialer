@@ -39,6 +39,13 @@ export const operationalReports={
   recordings:{fields:[direction,{key:'search',label:'Search label or call ID'}],library:'/recordings',
     note:'The date range uses observed call time. Playback is available in the recording library according to retention and consent.'},
   'admin-activity':{fields:[{key:'search',label:'Search action or actor ID'}]},
+  'agent-calls':{fields:[direction,{key:'search',label:'Search agent name'}],
+    note:'Softphone calls per agent. A call is connected when its recorded outcome is completed; contact % is connected divided by all calls.'},
+  'calls-by-day':{fields:[direction],note:'Softphone calls per calendar day in the selected time zone.'},
+  'calls-by-hour':{fields:[direction],note:'Softphone calls per hour of day (0-23) in the selected time zone, summed over the date range.'},
+  'agent-dispositions':{fields:[{key:'search',label:'Search disposition'}],note:'Dispositions saved by agents on softphone calls.'},
+  'system-summary':{fields:[],note:'Counts read from this workspace now. Agent states are the last observation per agent.'},
+  'server-health':{fields:[],note:'Only what this application can measure. Host CPU, memory, disk, Redis and channel counts are not collected.'},
   'billing-usage':{fields:[{key:'group',label:'Group by',options:options(['Day','Carrier','Direction']),defaultValue:'day',required:true},
     {key:'currency',label:'Currency'}],note:'The date range uses reconciliation time. Costs are reported in each currency’s minor units.'},
 } as const satisfies Record<string,ReportDefinition>
@@ -48,13 +55,13 @@ export function isOperationalReport(value:string|undefined):value is Operational
   return !!value&&Object.hasOwn(operationalReports,value)
 }
 
-export function OperationalReportView({id,orgId,range,editRange,...heading}:{
-  id:OperationalReportId;orgId:number;range:ReportPeriod;editRange:()=>void
+export function OperationalReportView({id,orgId,range,editRange,initial,...heading}:{
+  id:OperationalReportId;orgId:number;range:ReportPeriod;editRange:()=>void;initial?:Partial<Record<FieldKey,string|number>>
 } & ReportHeading){
   const {session}=useWorkspace()
   const prefix=session?.permissions.includes('identity.users.read')?'/admin':'/tools'
   const view:ReportDefinition=operationalReports[id]
-  const [filter,setFilter]=useState<Partial<Record<FieldKey,string|number>>>({})
+  const [filter,setFilter]=useState<Partial<Record<FieldKey,string|number>>>(initial??{})
   const [searchTerm,setSearchTerm]=useState('')
   const [page,setPage]=useState(1)
   const [size,setSize]=useState(25)

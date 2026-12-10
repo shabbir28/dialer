@@ -10,7 +10,7 @@ export const vicidialMenu: MenuSection[] = [
     { label: 'Add A New User', path: '/identity/users' },
     { label: 'Copy User', path: '/identity/users' },
     { label: 'Search For A User', path: '/identity/users' },
-    { label: 'User Stats', path: '/reports' },
+    { label: 'User Stats', path: 'report:agent-calls' },
     { label: 'User Status', path: '/monitoring' },
     { label: 'Time Sheet' },
   ] },
@@ -52,7 +52,7 @@ export const vicidialMenu: MenuSection[] = [
   { id: 'groups', label: 'User Groups', title: 'User Groups', home: 'first', links: [
     { label: 'Show User Groups', view: 'groups' },
     { label: 'Add A New User Group', path: '/user-groups' },
-    { label: 'Group Hourly Report', path: '/reports' },
+    { label: 'Group Hourly Report' },
     { label: 'Bulk Group Change', path: '/user-groups' },
   ] },
   { id: 'remote', label: 'Remote Agents', title: 'Remote Agents', home: 'first', links: [
@@ -80,19 +80,21 @@ export const inboundCards: { title: string; actions: string[] }[] = [
   { title: 'Filter Phone Groups', actions: ['Filter Phone Groups', 'Add Filter Phone Group', 'Add-Delete FPG Number'] },
 ]
 
-/** The Reports home page: the same groups and report names VICIdial lists. A report without a page here opens a short notice. */
+/** The Reports home page: VICIdial's groups and report names. `path` is a page of this app or a `report:<id>` the workspace can run; a report without one opens a short notice. */
 export interface ReportGroup { heading: string; reports: { label: string; path?: string }[] }
 export const reportColumns: ReportGroup[][] = [
   [
     { heading: 'Real-Time Reports', reports: [
+      { label: 'System Summary', path: 'report:system-summary' },
       { label: 'VERM - Enhanced Reporting Module' }, { label: 'Real-Time Main Report', path: '/monitoring' },
       { label: 'Real-Time Campaign Summary', path: '/monitoring' }, { label: 'Real-Time Whiteboard Report' },
     ] },
     { heading: 'Inbound and Outbound Calling Reports', reports: [
-      { label: 'VERM - Enhanced Reporting Module' }, { label: 'Inbound Report', path: '/reports' }, { label: 'Inbound Report by DID', path: '/reports' },
-      { label: 'Inbound Service Level Report' }, { label: 'Inbound Summary Hourly Report' }, { label: 'Inbound Daily Report', path: '/reports' },
+      { label: 'VERM - Enhanced Reporting Module' }, { label: 'Inbound Report', path: 'report:inbound-calls' }, { label: 'Inbound Report by DID' },
+      { label: 'Inbound Service Level Report', path: 'report:inbound-sla' }, { label: 'Inbound Summary Hourly Report', path: 'report:calls-by-hour:inbound' },
+      { label: 'Inbound Daily Report', path: 'report:calls-by-day:inbound' },
       { label: 'Inbound DID Report' }, { label: 'Inbound IVR Report' }, { label: 'Inbound Forecasting Report' },
-      { label: 'Outbound Calling Report', path: '/reports' }, { label: 'Outbound Summary Interval Report', path: '/reports' },
+      { label: 'Outbound Calling Report', path: 'report:calls-by-day:outbound' }, { label: 'Outbound Summary Interval Report', path: 'report:calls-by-hour:outbound' },
       { label: 'Outbound IVR Report' }, { label: 'Outbound Lead Source Report' }, { label: 'Fronter - Closer Report' },
       { label: 'Lists Pass Report' }, { label: 'Lists Campaign Statuses Report' }, { label: 'Called Counts List IDs Report' },
       { label: 'Campaign Status List Report' }, { label: 'Call History', path: '/call-history' }, { label: 'Recordings', path: '/recordings' },
@@ -100,16 +102,17 @@ export const reportColumns: ReportGroup[][] = [
   ],
   [
     { heading: 'Agent Reports', reports: [
-      { label: 'VERM - Enhanced Reporting Module' }, { label: 'Agent Time Detail', path: '/reports' }, { label: 'Agent Status Detail', path: '/reports' },
-      { label: 'Agent Performance Detail', path: '/reports' }, { label: 'Team Performance Detail' }, { label: 'Performance Comparison Report' },
-      { label: 'Single Agent Daily' }, { label: 'User Group Login Report' }, { label: 'User Group Hourly Report' },
-      { label: 'User Stats', path: '/reports' }, { label: 'User Time Sheet' },
+      { label: 'VERM - Enhanced Reporting Module' }, { label: 'Agent Time Detail', path: 'report:agent-time' }, { label: 'Agent Status Detail', path: 'report:agent-time' },
+      { label: 'Agent Performance Detail', path: 'report:agent-calls' }, { label: 'Team Performance Detail' }, { label: 'Performance Comparison Report' },
+      { label: 'Single Agent Daily', path: 'report:agent-calls' }, { label: 'User Group Login Report' }, { label: 'User Group Hourly Report' },
+      { label: 'User Stats', path: 'report:agent-calls' }, { label: 'User Time Sheet', path: 'report:agent-time' },
+      { label: 'Disposition Summary', path: 'report:agent-dispositions' },
     ] },
     { heading: 'Time Clock Reports', reports: [
       { label: 'User Timeclock Report' }, { label: 'User Group Timeclock Status Report' }, { label: 'User Timeclock Detail Report' },
     ] },
     { heading: 'Other Reports and Links', reports: [
-      { label: 'Server Performance Report' }, { label: 'Maximum System Stats' }, { label: 'Administration Change Log' },
+      { label: 'Server Performance Report', path: 'report:server-health' }, { label: 'Maximum System Stats' }, { label: 'Administration Change Log', path: 'report:admin-activity' },
     ] },
   ],
 ]

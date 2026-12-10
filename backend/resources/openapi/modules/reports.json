@@ -1092,7 +1092,13 @@
                       "call-history",
                       "recordings",
                       "admin-activity",
-                      "billing-usage"
+                      "billing-usage",
+                      "agent-calls",
+                      "calls-by-day",
+                      "calls-by-hour",
+                      "agent-dispositions",
+                      "system-summary",
+                      "server-health"
                     ]
                   },
                   "from": {

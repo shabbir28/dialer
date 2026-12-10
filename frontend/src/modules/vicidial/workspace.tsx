@@ -8,6 +8,7 @@ import { useWorkspace } from '../../workspace-context'
 import type { WorkspacePage } from '../../workspace-types'
 import { inboundCards, reportColumns, vicidialMenu, type MenuLink, type MenuSection } from './menu'
 import { NativeListing, type Go } from './listings'
+import { reportPath, VdReport } from './VdReport'
 import './vicidial.css'
 
 const ADDRESS = /^https?:\/\/[^@/\s]+(\/[^\s]*)?$/i
@@ -80,8 +81,10 @@ const icons: Record<string, LucideIcon> = {
 }
 
 /** Shows the page behind a menu link inside the VICIdial frame; pages that live outside the module list open in the main app. */
-function Body({ path, label, registry }: { path: string; label: string; registry: Registry | null }) {
+function Body({ path, label, registry, back }: { path: string; label: string; registry: Registry | null; back: () => void }) {
   const { session } = useWorkspace()
+  const report = reportPath(path)
+  if (report) return <VdReport spec={report} label={label} back={back} />
   if (path === '/vicidial-link') return <ServerLink />
   if (path === '/identity/users') return session?.permissions.includes('identity.users.read') ? <Suspense fallback={<Skeleton variant="table" />}><UsersPage /></Suspense> : <ErrorState message="You do not have access to this page." />
   if (!registry) return <Skeleton variant="table" />
@@ -152,7 +155,7 @@ function VicidialAdmin() {
   if (shown?.view) body = <NativeListing key={shown.label} view={shown.view} go={goTarget} />
   else if (shown) body = <>
     <h1 className="vd-head"><Icon size={34} aria-hidden="true" /><span>{shown.label}</span></h1>
-    {shown.path ? <div className="vd-content"><Body key={shown.label} path={shown.path} label={shown.label} registry={registry} /></div>
+    {shown.path ? <div className="vd-content"><Body key={shown.label} path={shown.path} label={shown.label} registry={registry} back={() => setOpen(null)} /></div>
       : <p className="vd-note" role="status">“{shown.label}” is not available in this workspace yet. The pages that are available are linked from the menu.</p>}
   </>
   else if (current.id === 'reports') body = <>

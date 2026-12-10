@@ -99,7 +99,7 @@ type TimeRow = {
   pause_seconds: number
   wrap_seconds: number
 }
-function AgentTimes({ orgId, range, editRange, ...heading }: ReportHeading & {
+export function AgentTimes({ orgId, range, editRange, ...heading }: ReportHeading & {
   orgId: number; range: ReportPeriod; editRange: () => void
 }) {
   const { name } = heading

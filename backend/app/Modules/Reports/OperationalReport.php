@@ -15,6 +15,8 @@ final class OperationalReport
         'disposition-summary' => 'callbacks.read', 'disposition-report' => 'callbacks.read', 'callbacks' => 'callbacks.read',
         'inbound-sla' => 'inbound.read', 'inbound-calls' => 'inbound.read', 'call-history' => 'calls.read',
         'recordings' => 'recordings.read', 'admin-activity' => 'identity.audit.read', 'billing-usage' => 'billing.read',
+        'agent-calls' => 'agents.read', 'calls-by-day' => 'agents.read', 'calls-by-hour' => 'agents.read',
+        'agent-dispositions' => 'agents.read', 'system-summary' => 'monitoring.read', 'server-health' => 'monitoring.read',
     ];
 
     public const FILTERS = [
@@ -22,6 +24,8 @@ final class OperationalReport
         'inbound-sla' => ['queue', 'target'], 'inbound-calls' => ['queue', 'state', 'search'],
         'call-history' => ['state', 'direction', 'search'], 'recordings' => ['direction', 'search'],
         'admin-activity' => ['search'], 'billing-usage' => ['group', 'currency'],
+        'agent-calls' => ['direction', 'search'], 'calls-by-day' => ['direction'], 'calls-by-hour' => ['direction'],
+        'agent-dispositions' => ['search'], 'system-summary' => [], 'server-health' => [],
     ];
 
     public function read(int $organization, array $input): array
@@ -42,6 +46,11 @@ final class OperationalReport
             'recordings' => $this->recordings($organization, $window, $filter),
             'admin-activity' => $this->audit($organization, $window, $filter),
             'billing-usage' => $this->billing($organization, $window, $filter, $input['timezone']),
+            'agent-calls' => $this->agentCalls($organization, $window, $filter),
+            'calls-by-day', 'calls-by-hour' => $this->callBuckets($organization, $report, $window, $filter, $input['timezone']),
+            'agent-dispositions' => $this->agentDispositions($organization, $window, $filter),
+            'system-summary' => $this->systemSummary($organization, $input['timezone']),
+            'server-health' => $this->serverHealth($organization),
         };
         $page = $query->paginate($input['per_page'] ?? 25, ['*'], 'page', $input['page'] ?? 1);
 
@@ -206,6 +215,128 @@ final class OperationalReport
                 SUM(b.reported_minor)::bigint AS reported_minor, SUM(b.expected_minor)::bigint AS expected_minor');
         return [$query, ['bucket' => ucfirst($group), 'currency' => 'Currency', 'records' => 'Usage records', 'seconds' => 'Reported seconds',
             'reported_minor' => 'Reported cost (minor units)', 'expected_minor' => 'Calculated cost (minor units)'], $metrics, $options];
+    }
+
+    /** Softphone calls grouped by agent. A call counts as connected only when its recorded outcome is "completed". */
+    private function agentCalls(int $org, array $window, array $filter): array
+    {
+        $calls = $this->softphone($org, $window, $filter)->join('users as u', 'u.id', '=', 's.user_id');
+        $this->search($calls, $filter, ['u.name']);
+        $t = (clone $calls)->selectRaw("COUNT(*) AS calls, COUNT(*) FILTER (WHERE s.outcome = 'completed') AS connected,
+            COALESCE(SUM(s.duration_seconds) FILTER (WHERE s.outcome = 'completed'), 0) AS talk")->first();
+        $metrics = [$this->metric('Calls', $t->calls), $this->metric('Connected', $t->connected),
+            $this->metric('Talk seconds', $t->talk), $this->metric('Contact rate', $this->percentage((int) $t->connected, (int) $t->calls))];
+        $query = $calls->groupBy('u.id', 'u.name')->orderByDesc(DB::raw('COUNT(*)'))->orderBy('u.name')->selectRaw($this->bucketMetrics('u.id AS user_id, u.name AS agent'));
+        return [$query, $this->bucketColumns(['user_id' => 'Agent ID', 'agent' => 'Agent']), $metrics, []];
+    }
+
+    /** Softphone calls grouped by calendar day or by hour of day in the report time zone. */
+    private function callBuckets(int $org, string $report, array $window, array $filter, string $timezone): array
+    {
+        $daily = $report === 'calls-by-day';
+        $calls = $this->softphone($org, $window, $filter);
+        $local = $daily ? '(s.started_at AT TIME ZONE ?)::date' : 'EXTRACT(HOUR FROM s.started_at AT TIME ZONE ?)::integer';
+        $t = (clone $calls)->selectRaw("COUNT(*) AS calls, COUNT(*) FILTER (WHERE s.outcome = 'completed') AS connected")->first();
+        $metrics = [$this->metric('Calls', $t->calls), $this->metric('Connected', $t->connected),
+            $this->metric('Contact rate', $this->percentage((int) $t->connected, (int) $t->calls))];
+        $query = $calls->groupBy('bucket')->orderBy('bucket')
+            ->selectRaw($this->bucketMetrics($local.' AS bucket'), [$timezone]);
+        return [$query, $this->bucketColumns(['bucket' => $daily ? 'Day' : 'Hour (0-23)']), $metrics, []];
+    }
+
+    private function agentDispositions(int $org, array $window, array $filter): array
+    {
+        $calls = DB::table('softphone_calls as s')->where('s.organization_id', $org);
+        $this->period($calls, 's.started_at', $window);
+        $this->search($calls, $filter, ["COALESCE(s.disposition, '')"]);
+        $total = (clone $calls)->count();
+        $query = $calls->groupByRaw("COALESCE(s.disposition, '(none)')")->orderByDesc(DB::raw('COUNT(*)'))->orderByRaw("COALESCE(s.disposition, '(none)')")
+            ->selectRaw("COALESCE(s.disposition, '(none)') AS disposition, COUNT(*)::integer AS calls,
+                ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (), 1)::float8 AS share_percent");
+        return [$query, ['disposition' => 'Disposition', 'calls' => 'Calls', 'share_percent' => 'Share %'],
+            [$this->metric('Calls', $total)], []];
+    }
+
+    private function softphone(int $org, array $window, array $filter): Builder
+    {
+        $calls = DB::table('softphone_calls as s')->where('s.organization_id', $org);
+        $this->period($calls, 's.started_at', $window);
+        return $calls->when(isset($filter['direction']), fn (Builder $q) => $q->where('s.direction', $filter['direction']));
+    }
+
+    private function bucketMetrics(string $lead): string
+    {
+        return $lead.", COUNT(*)::integer AS calls,
+            COUNT(*) FILTER (WHERE s.direction = 'inbound')::integer AS inbound,
+            COUNT(*) FILTER (WHERE s.direction = 'outbound')::integer AS outbound,
+            COUNT(*) FILTER (WHERE s.outcome = 'completed')::integer AS connected,
+            COUNT(*) FILTER (WHERE s.outcome <> 'completed')::integer AS not_connected,
+            COALESCE(SUM(s.duration_seconds) FILTER (WHERE s.outcome = 'completed'), 0)::bigint AS talk_seconds,
+            COALESCE(ROUND(AVG(s.duration_seconds) FILTER (WHERE s.outcome = 'completed')), 0)::integer AS avg_talk_seconds,
+            ROUND(100.0 * COUNT(*) FILTER (WHERE s.outcome = 'completed') / COUNT(*), 1)::float8 AS contact_percent";
+    }
+
+    private function bucketColumns(array $lead): array
+    {
+        return $lead + ['calls' => 'Calls', 'inbound' => 'Inbound', 'outbound' => 'Outbound', 'connected' => 'Connected',
+            'not_connected' => 'Not connected', 'talk_seconds' => 'Talk seconds', 'avg_talk_seconds' => 'Avg talk (s)', 'contact_percent' => 'Contact %'];
+    }
+
+    /** Counts read live from this workspace's own tables. Provider-side counts are only included when observed. */
+    private function systemSummary(int $org, string $timezone): array
+    {
+        $today = CarbonImmutable::now($timezone)->startOfDay();
+        $edges = [$today->utc(), $today->addDay()->utc(), $today->subDay()->utc()];
+        $loggedIn = time() - 600;
+        $items = [
+            ['Users with a session in the last 10 minutes', "(SELECT COUNT(DISTINCT s.user_id) FROM sessions s JOIN organization_memberships m ON m.user_id = s.user_id WHERE m.organization_id = ? AND s.last_activity > ?)", [$org, $loggedIn]],
+            ['Agents observed ready', "(SELECT COUNT(*) FROM agent_registrations WHERE organization_id = ? AND deleted_at IS NULL AND state = 'available')", [$org]],
+            ['Agents observed paused', "(SELECT COUNT(*) FROM agent_registrations WHERE organization_id = ? AND deleted_at IS NULL AND state = 'paused')", [$org]],
+            ['Agents observed on a call', "(SELECT COUNT(*) FROM agent_registrations WHERE organization_id = ? AND deleted_at IS NULL AND state = 'connected')", [$org]],
+            ['Agents observed in wrap-up', "(SELECT COUNT(*) FROM agent_registrations WHERE organization_id = ? AND deleted_at IS NULL AND state = 'wrap_up')", [$org]],
+            ['Active calls (observed)', "(SELECT COUNT(*) FROM call_records WHERE organization_id = ? AND state = 'active')", [$org]],
+            ['Campaigns', "(SELECT COUNT(*) FROM campaigns WHERE organization_id = ? AND archived_at IS NULL)", [$org]],
+            ['Archived campaigns', "(SELECT COUNT(*) FROM campaigns WHERE organization_id = ? AND archived_at IS NOT NULL)", [$org]],
+            ['Active users', "(SELECT COUNT(*) FROM organization_memberships m JOIN users u ON u.id = m.user_id WHERE m.organization_id = ? AND u.active AND u.deleted_at IS NULL)", [$org]],
+            ['Inactive users', "(SELECT COUNT(*) FROM organization_memberships m JOIN users u ON u.id = m.user_id WHERE m.organization_id = ? AND NOT u.active AND u.deleted_at IS NULL)", [$org]],
+            ['Lead lists', "(SELECT COUNT(*) FROM lead_lists WHERE organization_id = ? AND deleted_at IS NULL)", [$org]],
+            ['Inbound destinations (numbers, queues)', "(SELECT COUNT(*) FROM inbound_destinations WHERE organization_id = ?)", [$org]],
+            ['Observed calls today', "(SELECT COUNT(*) FROM call_records WHERE organization_id = ? AND COALESCE(started_at, last_event_at) >= ? AND COALESCE(started_at, last_event_at) < ?)", [$org, $edges[0], $edges[1]]],
+            ['Observed calls yesterday', "(SELECT COUNT(*) FROM call_records WHERE organization_id = ? AND COALESCE(started_at, last_event_at) >= ? AND COALESCE(started_at, last_event_at) < ?)", [$org, $edges[2], $edges[0]]],
+            ['Softphone calls today', "(SELECT COUNT(*) FROM softphone_calls WHERE organization_id = ? AND started_at >= ? AND started_at < ?)", [$org, $edges[0], $edges[1]]],
+            ['Softphone calls yesterday', "(SELECT COUNT(*) FROM softphone_calls WHERE organization_id = ? AND started_at >= ? AND started_at < ?)", [$org, $edges[2], $edges[0]]],
+        ];
+        return [$this->listing($items), ['item' => 'Measure', 'value' => 'Value'],
+            [$this->metric('Measures', count($items))], []];
+    }
+
+    /** Only what this application can measure itself; host CPU, memory and disk are not collected. */
+    private function serverHealth(int $org): array
+    {
+        $items = [
+            ['Database connection', "(SELECT 'Connected')", []],
+            ['Telephony provider mode', "(SELECT ?::text)", [(string) config('dialer.provider')]],
+            ['Pending queue jobs', \Illuminate\Support\Facades\Schema::hasTable('jobs') ? '(SELECT COUNT(*) FROM jobs)' : "(SELECT 'Not collected')", []],
+            ['Failed queue jobs', "(SELECT COUNT(*) FROM failed_jobs)", []],
+            ['Last agent observation', "(SELECT MAX(observed_at)::text FROM agent_registrations WHERE organization_id = ?)", [$org]],
+            ['Last call event', "(SELECT MAX(last_event_at)::text FROM call_records WHERE organization_id = ?)", [$org]],
+            ['Active sessions in the last 10 minutes', "(SELECT COUNT(*) FROM sessions WHERE last_activity > ?)", [time() - 600]],
+            ['CPU, memory, disk and load', "(SELECT 'Not collected')", []],
+            ['Redis connectivity', "(SELECT 'Not collected')", []],
+            ['Telephony server channels', "(SELECT 'Not collected')", []],
+        ];
+        return [$this->listing($items), ['item' => 'Measure', 'value' => 'Value'], [$this->metric('Measures', count($items))], []];
+    }
+
+    /** @param list<array{0:string,1:string,2:array}> $items */
+    private function listing(array $items): Builder
+    {
+        $sql = implode(' UNION ALL ', array_map(fn (array $i): string => 'SELECT ?::text AS item, '.$i[1].'::text AS value, ?::integer AS position', $items));
+        $bindings = [];
+        foreach ($items as $position => $i) {
+            $bindings = [...$bindings, $i[0], ...$i[2], $position];
+        }
+        return DB::query()->fromRaw("($sql) AS measures", $bindings)->orderBy('position')->select('item', 'value');
     }
 
     private function period(Builder $query, string|\Illuminate\Database\Query\Expression $field, array $window): void

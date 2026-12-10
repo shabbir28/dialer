@@ -134,3 +134,12 @@
 :root[data-theme='dark'] .vd :is(.vd-tile b, .vd-card-title, .vd-card-links button) { color: #000; }
 
 :root .vd .vd-side h2, :root[data-theme="dark"] .vd .vd-side h2 { color: #fff; }
+
+/* Reports hosted in the frame */
+.vd-range { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 0 0 10px; padding: 8px; background: #fff; border: 1px solid #7e9cc8; }
+.vd-content .report-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 8px; }
+.vd-content .report-heading h1 { font: 700 15px Arial, Helvetica, sans-serif; margin: 0; }
+.vd-content .report-heading p, .vd-content .report-back { display: none; }
+.vd-content .report-note { font-size: 11px; margin: 4px 0; color: #000; }
+.vd-content .report-heading-title { display: none; }
+.vd-content .report-heading { justify-content: flex-end; }
