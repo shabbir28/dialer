@@ -310,7 +310,8 @@ function WorkspaceApp() {
 }
 function ProductLayout(props: Parameters<typeof AdminLayout>[0]) {
   const { pathname: path, search } = useLocation()
-  const { session, sessionLoading, sessionError, refreshSession } = useWorkspace()
+  const { session, sessionLoading, sessionError, refreshSession, networkDenied } = useWorkspace()
+  if (networkDenied) return <AuthLayout><ErrorState message="This network is restricted. Ask a Super Admin to allow your IP address." retry={() => void refreshSession()} /></AuthLayout>
   if (path === '/sign-in')
     return (
       <AuthLayout>
@@ -608,7 +609,7 @@ function AdminLayout({
             <button className="profile-trigger top-profile" onClick={() => setOverlay('profile')} aria-label="User profile">
               <span className="top-greeting">Hi, {session ? session.name.trim().split(/\s+/)[0] : 'Guest'}</span>
               <Indicator inline disabled={!session} color="teal" size={9} offset={3} position="bottom-end" withBorder>
-                <Avatar className="top-avatar" radius="xl" size={36} color="blue" variant="light">
+                <Avatar className="top-avatar" src="/branding/profile-avatar.svg" alt="Smiling headset avatar" radius="xl" size={40} color="blue" variant="light">
                   <IconUser size={19} stroke={1.8} />
                 </Avatar>
               </Indicator>
@@ -694,7 +695,7 @@ function AdminLayout({
               <>
                 <div className="profile-card">
                   <Indicator inline color="teal" size={12} offset={6} position="bottom-end" withBorder>
-                    <Avatar radius="xl" size={64} color="blue" variant="light"><IconUser size={32} stroke={1.6} /></Avatar>
+                    <Avatar src="/branding/profile-avatar.svg" alt="Smiling headset avatar" radius="xl" size={64} color="blue" variant="light"><IconUser size={32} stroke={1.6} /></Avatar>
                   </Indicator>
                   <div className="profile-who">
                     <strong>{session.name}</strong>
@@ -802,3 +803,4 @@ export default function App() {
     </QueryClientProvider>
   )
 }
+

@@ -113,6 +113,8 @@ php artisan identity:create-lab-user
 
 ## 4. Serve React and Laravel with Nginx
 
+Apply the Security module migration before switching the application release. Follow the [IP access procedure](SECURITY_IP_ACCESS.md) to connect a public gateway, enable the site-wide policy or recover access.
+
 Create `/etc/nginx/sites-available/custom-dialer-staging` with the following block. Substitute the actual FPM socket. Nginx serves React from `frontend/dist` and passes `/api/v1/` requests to Laravel's `public/index.php`. [Nginx FastCGI reference](https://nginx.org/en/docs/http/ngx_http_fastcgi_module.html)
 
 ```nginx
@@ -121,6 +123,7 @@ server {
     server_name 127.0.0.1 localhost;
     root /srv/custom-dialer/frontend/dist;
     index index.html;
+    include /srv/custom-dialer/infrastructure/nginx/custom-dialer-network-access.conf;
     add_header X-Content-Type-Options nosniff always;
 
     # Vite gives these static assets content hashes. HTML must revalidate on refresh.
@@ -137,6 +140,7 @@ server {
     }
 
     location ^~ /api/v1/ {
+        auth_request off; # Laravel enforces the policy here and preserves the two operational probes.
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME /srv/custom-dialer/backend/public/index.php;
         fastcgi_param SCRIPT_NAME /index.php;

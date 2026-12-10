@@ -53,13 +53,13 @@ jobs:
           composer install --no-interaction --prefer-dist --no-progress
           composer validate --strict
           composer check-platform-reqs
-      - name: Lint PHP and run foundation tests
+      - name: Lint PHP and run unit tests
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $phpFiles = @(git ls-files -- 'backend/*.php' 'backend/artisan')
           if ($phpFiles.Count -lt 2) { throw 'Tracked PHP sources are missing.' }
           php -l @phpFiles
-          composer --working-dir=backend test
+          php backend/vendor/bin/phpunit -c backend/phpunit.xml backend/tests/Unit
       - name: Share the tested dependency resolution with integration
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -173,6 +173,9 @@ jobs:
           php backend/artisan migrate --no-interaction
           test "$(sql 'select migration, batch from migrations order by migration')" = "$history"
           php backend/artisan migrate:status --no-ansi
+      - name: Run foundation tests with the migrated network policy
+        working-directory: backend
+        run: php vendor/bin/phpunit --testsuite Foundation
       - name: Exercise healthy and degraded dependencies through the HTTP server
         run: |
           php backend/artisan serve --host=127.0.0.1 --port=8000 --no-reload --tries=1 > "$RUNNER_TEMP/dialer-http.log" 2>&1 &

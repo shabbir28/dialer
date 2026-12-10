@@ -56,6 +56,14 @@ At Softphone wrap-up, Super Admin sees all active dispositions in the selected w
 
 Chrome selected “Brief sent · Service desk” after a simulated call and verified “Brief sent” in history. Local verification passed 80 Foundation tests, 97 PostgreSQL integration tests (4,302 assertions), 31 frontend tests, four shared contract checks, TypeScript and the production frontend build. OpenAPI validation covered 1,437 integration responses. Verified locally. [Browser regression](../frontend/tests/domain-browser.mjs)
 
+## Security IP allowlist · 8 December 2026
+
+Super Admin can stage exact IPv4 and IPv6 addresses, add the address observed by the server with **Allow my IP** and turn site-wide enforcement on or off. Saving the policy checks the editor's IP and current revision. API checks cover sign-in, existing sessions, stateless integrations, OpenAPI and monitoring authorization. PostgreSQL stores the policy. The audit trail records changes and operator recovery without recording address lists.
+
+The additive migration ran against the verified local development and test databases. Both started with enforcement off. Desktop and mobile Chrome exercised enrollment, activation, reload and removal. A second real loopback source received HTTP 403 while the allowed browser remained connected. Native Nginx 1.30.7 and PHP-CGI passed the configuration check and served the production React build in the isolated test. The allowed source received HTML, JavaScript and CSRF responses and a synthetic WebSocket upgrade (101). The excluded source received 403 on all four requests. External access to the internal check returned 404 and the operational health probe remained available. The test restored the policy to off. Public ingress deployment and verification remain pending. [Setup and recovery](SECURITY_IP_ACCESS.md) · [Access tests](../backend/tests/Integration/IpAccessTest.php)
+
+The final run passed 80 Foundation tests, 96 PostgreSQL integration tests (4,270 assertions), 31 frontend tests, four contract fixtures, native PHP lint and the production build. OpenAPI validation covered 1,429 integration responses. All 302 registered operations matched the published contract and middleware checks.
+
 ## Configured Softphone dispositions · 8 December 2026
 
 Settings → Dispositions supplies the standalone Softphone wrap-up list. Active records marked All campaigns appear in menu order. Agent group permissions govern callback choices. A nullable JSONB column on `softphone_calls` holds the selected code and label so history survives renames and archival. Calls can still be saved without a disposition.

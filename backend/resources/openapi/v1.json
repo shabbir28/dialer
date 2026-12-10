@@ -87,6 +87,9 @@
               }
             }
           },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
           "500": {
             "$ref": "#/components/responses/InternalError"
           }
@@ -8966,6 +8969,9 @@
               }
             }
           },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
           "422": {
             "$ref": "#/components/responses/WorkspaceError422"
           },
@@ -9029,6 +9035,9 @@
           },
           "401": {
             "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
           },
           "419": {
             "$ref": "#/components/responses/WorkspaceError419"
@@ -9133,6 +9142,9 @@
           "401": {
             "$ref": "#/components/responses/WorkspaceError401"
           },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
           "422": {
             "$ref": "#/components/responses/WorkspaceError422"
           },
@@ -9208,6 +9220,9 @@
           },
           "401": {
             "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
           },
           "419": {
             "$ref": "#/components/responses/WorkspaceError419"
@@ -11169,6 +11184,9 @@
               }
             }
           },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
           "429": {
             "description": "Too many requests",
             "headers": {
@@ -11211,6 +11229,9 @@
                 "example": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Play>hello-world</Play><Hangup/></Response>"
               }
             }
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
           },
           "429": {
             "description": "Too many requests",
@@ -20518,6 +20539,162 @@
         "security": [
           {
             "WorkspaceSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/security/ip-allowlist": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/RequestId"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Security"
+        ],
+        "operationId": "getIpAllowlist",
+        "summary": "Read the site IP policy and your observed address (Super Admin)",
+        "responses": {
+          "200": {
+            "description": "Current policy",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/IpAccessPolicy"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Security"
+        ],
+        "operationId": "updateIpAllowlist",
+        "summary": "Replace the site IP policy after checking your address and the previous revision (Super Admin)",
+        "responses": {
+          "200": {
+            "description": "Current policy",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/IpAccessPolicy"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "enabled",
+                  "addresses",
+                  "expected_revision"
+                ],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "addresses": {
+                    "type": "array",
+                    "maxItems": 128,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 45,
+                      "description": "One literal IPv4 or IPv6 address."
+                    }
+                  },
+                  "expected_revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
           }
         ]
       }
@@ -41040,6 +41217,41 @@
           "evaluated_at",
           "source"
         ],
+        "additionalProperties": false
+      },
+      "IpAccessPolicy": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "addresses",
+          "revision",
+          "current_ip"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "addresses": {
+            "type": "array",
+            "maxItems": 128,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 45,
+              "description": "One literal IPv4 or IPv6 address."
+            }
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "current_ip": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 45
+          }
+        },
         "additionalProperties": false
       },
       "SoftphoneCall": {

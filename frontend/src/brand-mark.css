@@ -1,0 +1,9 @@
+.brand-logo .dialvora-brand { display:flex; align-items:center; gap:0; position:relative; width:auto; height:48px; flex:none; padding:0; border:0; border-radius:0; background:none; }
+.dialvora-brand .dialvora-symbol { display:block; width:42px; height:32px; flex:none; object-fit:contain; transform:translateY(-2px); }
+.dialvora-brand .dialvora-wordmark { display:inline; white-space:nowrap; font-family:'Geist Variable',sans-serif; font-size:22px; line-height:32px; font-weight:700; letter-spacing:-.65px; color:#ffffff; }
+.dialvora-wordmark > span { color:inherit; }
+:root[data-theme='light'] .dialvora-brand .dialvora-wordmark { color:#000000; }
+.shell .sidebar .brand-logo,.mobile-nav .brand-logo { height:64px; justify-content:flex-start; padding-left:8px; }
+.shell.is-collapsed .sidebar .dialvora-wordmark { display:none; }
+.shell.is-collapsed .sidebar .brand-logo { justify-content:center; padding-left:0; }
+@media(max-width:1000px) { .shell .sidebar .dialvora-wordmark { display:none; }.shell .sidebar .brand-logo { justify-content:center; padding-left:0; } }

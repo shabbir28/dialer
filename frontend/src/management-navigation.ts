@@ -47,6 +47,7 @@ export const managementMenu = [
       ['/roles', 'Roles'],
       ['/api-keys', 'API Keys'],
       ['/user-groups', 'User Groups'],
+      ['/security', 'Security'],
     ],
   },
   {

@@ -30,7 +30,10 @@ node tests/verify-route-security.mjs
 node frontend/tests/identity-browser.mjs --domains --routes --dashboard
 node frontend/tests/identity-browser.mjs --platform-access
 node frontend/tests/identity-browser.mjs --agent-portal
+node frontend/tests/identity-browser.mjs --security
 node frontend/tests/identity-browser.mjs --reports --monitoring
 ```
 
 From `backend`, `php vendor/bin/phpunit` runs the foundation suite. Run `php vendor/bin/phpunit tests/Integration` for the isolated PostgreSQL suite. The [API verification guide](docs/API_IMPLEMENTATION_STATUS.md) shows how to enable OpenAPI response validation during the integration run.
+
+Super Admin manages network access from **Access → Security**. [IP allowlist setup and recovery](docs/SECURITY_IP_ACCESS.md)

@@ -1,6 +1,6 @@
 /* Sidebar: white (charcoal in dark) column, logo on top, icon + label rows, soft blue selected row. */
-.shell { --sidebar: 236px; }
-.shell .sidebar { padding: 0 12px; background: var(--rail); border-right: 1px solid var(--rail-line); display: flex; flex-direction: column; }
+.shell { --sidebar: 208px; }
+.shell .sidebar { padding: 0 10px; background: var(--rail); border-right: 1px solid var(--rail-line); display: flex; flex-direction: column; }
 
 .brand-logo { display: flex; align-items: center; height: 56px; padding: 0 10px; margin: 0 0 4px; text-decoration: none; }
 .brand-mark-wrap { display: inline-flex; align-items: center; gap: 10px; }
@@ -105,3 +105,5 @@
 
 .menu-list .profile-who small, .menu-list .profile-item small { margin: 0; justify-self: start; text-align: left; }
 .menu-list .profile-who strong { margin: 0; }
+
+

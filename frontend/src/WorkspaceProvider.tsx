@@ -22,6 +22,7 @@ export function WorkspaceProvider({
     () => protectedRoute || sessionStorage.getItem('dialer.session') === 'active',
   )
   const [sessionError, setSessionError] = useState(false)
+  const [networkDenied, setNetworkDenied] = useState(false)
   const [directoryState, setDirectoryState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [organizations, setOrganizations] = useState<Organization[]>([])
   const [orgId, setOrgId] = useState<number | null>(null)
@@ -43,6 +44,7 @@ export function WorkspaceProvider({
       currentUser.current = user.id
       sessionStorage.setItem('dialer.session', 'active')
       setSession(user)
+      setNetworkDenied(false)
       setSessionLoading(false)
       setSessionError(false)
     },
@@ -71,7 +73,7 @@ export function WorkspaceProvider({
       if (serial === authSerial.current) signedIn(reply.data)
     } catch (error) {
       if (serial !== authSerial.current) return
-      if (error instanceof ApiError && error.status === 401) clear()
+      if (error instanceof ApiError && error.status === 401) { setNetworkDenied(false); clear() }
       else {
         setSessionError(true)
         setSessionLoading(false)
@@ -87,8 +89,13 @@ export function WorkspaceProvider({
   }, [protectedRoute, pathname, refreshSession])
   useEffect(() => {
     const expire = () => clear()
+    const deny = () => { clear(); setNetworkDenied(true) }
     window.addEventListener('workspace:unauthenticated', expire)
-    return () => window.removeEventListener('workspace:unauthenticated', expire)
+    window.addEventListener('workspace:network-denied', deny)
+    return () => {
+      window.removeEventListener('workspace:unauthenticated', expire)
+      window.removeEventListener('workspace:network-denied', deny)
+    }
   }, [clear])
   // The live dashboard runs on a websocket and makes no HTTP requests, so keep the session fresh while
   // someone is actually looking at the page. Hidden tabs do not ping and still time out when idle.
@@ -165,6 +172,7 @@ export function WorkspaceProvider({
         session:session && permissions ? {...session,permissions} : session,
         sessionLoading,
         sessionError,
+        networkDenied,
         signedIn,
         refreshSession,
         signOut,

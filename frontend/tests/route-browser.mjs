@@ -135,7 +135,7 @@ export async function inspectRoutes({ page, origin, observer }) {
     'Lists & DNC':['Lead Lists','Do Not Call','Blacklist'],
     Outbound:['Caller ID Sources','Transfer Destinations','Remote Agents','SIP Trunks','Extensions'],
     Inbound:['Numbers','IVR','Queues','Conferences','Voicemail'],
-    Access:['Users','Roles','API Keys','User Groups'],
+    Access:['Users','Roles','API Keys','User Groups','Security'],
     Settings:['Dial Patterns','Audio Library','Soundboards','Time Conditions','Scripts','Dispositions','Pause Codes','Custom Fields','Lead Filters','Softphone','Global Settings'],
   })) {
     const section = nav.locator('section').filter({has:page.getByRole('button',{name:group,exact:true})})
@@ -147,7 +147,7 @@ export async function inspectRoutes({ page, origin, observer }) {
   }
   const paths = await nav.locator('a[href]')
     .evaluateAll((items) => [...new Set(items.map((item) => new URL(item.href).pathname))])
-  assert.equal(paths.length,33,'Expected the reference administration destinations')
+  assert.equal(paths.length,34,'Expected the reference administration destinations')
   const symbols = await nav.locator('a[href]').evaluateAll(links =>
     links.map(link => link.querySelector('svg[aria-hidden="true"]')?.innerHTML))
   assert.ok(symbols.every(Boolean), 'Each sidebar destination needs a decorative icon')

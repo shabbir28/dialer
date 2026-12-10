@@ -3,7 +3,7 @@ import type { LucideIcon } from 'lucide-react'
 import {
   IconAddressBook, IconAdjustmentsHorizontal, IconAntenna, IconArrowsExchange, IconBan, IconCalendarTime,
   IconChartBar, IconCode, IconDeviceLaptop, IconFilter, IconFingerprint, IconForms, IconGauge, IconGitFork,
-  IconHash, IconHeartHandshake, IconHeartRateMonitor, IconIdBadge2, IconKey, IconListCheck, IconListDetails,
+  IconHash, IconHeartHandshake, IconHeartRateMonitor, IconIdBadge2, IconKey, IconLock, IconListCheck, IconListDetails,
   IconLogin, IconMicrophone, IconMusic, IconNetwork, IconPhone, IconPhoneCall, IconPhoneIncoming,
   IconPhoneOff, IconPhoneOutgoing, IconPlayerPause, IconPlugConnected, IconRoute, IconScript, IconSettings,
   IconShare, IconShieldCheck, IconSpeakerphone, IconStack2, IconUserCog, IconUserSearch, IconUsers,
@@ -39,6 +39,7 @@ const destinations: Record<string, Entry> = {
   '/identity/users': { icon: IconUserCog },
   '/roles': { icon: IconShieldCheck },
   '/api-keys': { icon: IconKey },
+  '/security': { icon: IconLock },
   '/user-groups': { icon: IconUsersGroup },
   '/dial-patterns': { icon: IconCode },
   '/audio-library': { icon: IconMusic },

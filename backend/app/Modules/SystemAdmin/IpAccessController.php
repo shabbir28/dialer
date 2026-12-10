@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\SystemAdmin;
+
+use App\Modules\Foundation\Http\ApiResponse;
+use App\Modules\Identity\AuditTrail;
+use App\Modules\Identity\IdentityInput;
+use App\Modules\Identity\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+
+final class IpAccessController
+{
+    public function show(Request $request): JsonResponse
+    {
+        Gate::authorize('manageNetworkAccess', User::class);
+        IdentityInput::read($request, []);
+        $peer = IpAccessPolicy::peer($request);
+        abort_if($peer === null, 503);
+
+        return ApiResponse::success($request, IpAccessPolicy::current()->summary($peer));
+    }
+
+    public function update(Request $request): JsonResponse
+    {
+        Gate::authorize('manageNetworkAccess', User::class);
+        $input = IdentityInput::read($request, [
+            'enabled' => ['required', 'boolean:strict'],
+            'addresses' => ['present', 'array', 'list', 'max:128'],
+            'addresses.*' => ['required', 'string', 'ip'],
+            'expected_revision' => ['required', 'integer:strict', 'min:1'],
+        ]);
+        $peer = IpAccessPolicy::peer($request);
+        abort_if($peer === null, 503);
+        $policy = DB::transaction(function () use ($request, $input, $peer): IpAccessPolicy {
+            $policy = IpAccessPolicy::current(true);
+            abort_unless($policy->permits($peer), 403);
+            abort_if($policy->revision !== $input['expected_revision'], 409);
+            $policy->replace($input['enabled'], $input['addresses'], $peer);
+            if ($policy->wasChanged()) {
+                AuditTrail::record($request, 'security.ip_allowlist.updated', 'security', 1);
+            }
+            return $policy;
+        }, 3);
+
+        return ApiResponse::success($request, $policy->summary($peer));
+    }
+}
