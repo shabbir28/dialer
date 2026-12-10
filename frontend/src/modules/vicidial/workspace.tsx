@@ -1,12 +1,12 @@
-import { Suspense, useEffect, useState, type ComponentType } from 'react'
+import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ExternalLink, Monitor } from 'lucide-react'
+import { BarChart3, Cog, ExternalLink, Filter, List, ListChecks, Megaphone, Monitor, PhoneIncoming, ScrollText, UserCog, Users, UsersRound, type LucideIcon } from 'lucide-react'
 import { Button, ErrorState, Field, PageHeader, Skeleton } from '../../ui'
 import { apiRequest, ApiError } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 import type { WorkspacePage } from '../../workspace-types'
-import { vicidialMenu, type MenuLink } from './menu'
+import { reportColumns, vicidialMenu, type MenuLink, type MenuSection } from './menu'
 import './vicidial.css'
 
 const ADDRESS = /^https?:\/\/[^@/\s]+(\/[^\s]*)?$/i
@@ -69,22 +69,40 @@ function ServerLink() {
   </div>
 }
 
+const UsersPage = lazy(() => import('../../identity').then(module => ({ default: module.UsersPage })))
+
 type Registry = Record<string, { Component: ComponentType; permission?: string }>
 
+const icons: Record<string, LucideIcon> = {
+  reports: BarChart3, users: Users, campaigns: Megaphone, lists: List, scripts: ScrollText, filters: Filter,
+  inbound: PhoneIncoming, groups: UsersRound, remote: UserCog, admin: Cog,
+}
+
 /** Shows the page behind a menu link inside the VICIdial frame; pages that live outside the module list open in the main app. */
-function Body({ link, registry }: { link: MenuLink; registry: Registry | null }) {
+function Body({ path, label, registry }: { path: string; label: string; registry: Registry | null }) {
   const { session } = useWorkspace()
-  if (link.path === '/vicidial-link') return <ServerLink />
+  if (path === '/vicidial-link') return <ServerLink />
+  if (path === '/identity/users') return session?.permissions.includes('identity.users.read') ? <Suspense fallback={<Skeleton variant="table" />}><UsersPage /></Suspense> : <ErrorState message="You do not have access to this page." />
   if (!registry) return <Skeleton variant="table" />
-  const page = registry[link.path]
-  if (!page) return <p className="vd-open">This page is part of the main app. <Link to={'/admin' + link.path}>Open {link.label}</Link></p>
+  const page = registry[path]
+  if (!page) return <p className="vd-note">This page is part of the main app. <Link to={'/admin' + path}>Open {label}</Link></p>
   if (page.permission && !session?.permissions.includes(page.permission)) return <ErrorState message="You do not have access to this page." />
   return <Suspense fallback={<Skeleton variant="table" />}><page.Component /></Suspense>
 }
 
+function Clock() {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => { const timer = window.setInterval(() => setNow(new Date()), 1000); return () => window.clearInterval(timer) }, [])
+  const date = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
+  return <time>{date} {now.toLocaleTimeString('en-US', { hour12: true })}</time>
+}
+
+type Open = { label: string; path?: string; section: string } | null
+
 function VicidialAdmin() {
-  const [section, setSection] = useState('home')
-  const [active, setActive] = useState<MenuLink | null>(null)
+  const { session } = useWorkspace()
+  const [section, setSection] = useState('reports')
+  const [open, setOpen] = useState<Open>(null)
   const [registry, setRegistry] = useState<Registry | null>(null)
   useEffect(() => {
     let live = true
@@ -93,37 +111,39 @@ function VicidialAdmin() {
     })
     return () => { live = false }
   }, [])
-  const current = vicidialMenu.find(item => item.id === section)
-  const pick = (id: string) => { setSection(id); setActive(null) }
+  const current: MenuSection = vicidialMenu.find(item => item.id === section) ?? vicidialMenu[0]!
+  const Icon = icons[current.id] ?? List
+  const go = (id: string) => { setSection(id); setOpen(null) }
+  const openLink = (link: MenuLink | { label: string; path?: string }) => setOpen({ label: link.label, path: link.path, section })
+
   return <div className="vd">
-    <header className="vd-bar">
-      <button type="button" className="vd-brand" onClick={() => pick('home')}>VICIdial <small>Administration</small></button>
-      <nav className="vd-menu" aria-label="VICIdial sections">
-        <button type="button" aria-current={section === 'home' ? 'page' : undefined} onClick={() => pick('home')}>Home</button>
-        {vicidialMenu.map(item => <button key={item.id} type="button" aria-current={section === item.id ? 'page' : undefined} onClick={() => pick(item.id)}>{item.label}</button>)}
+    <aside className="vd-side">
+      <button type="button" className="vd-logo" onClick={() => go('reports')} aria-label="VICIdial administration home"><b>VICI</b>dial</button>
+      <h2>ADMINISTRATION</h2>
+      <nav aria-label="VICIdial sections">
+        {vicidialMenu.map(item => { const ItemIcon = icons[item.id] ?? ListChecks
+          return <button key={item.id} type="button" aria-current={section === item.id ? 'page' : undefined} onClick={() => go(item.id)}><ItemIcon size={14} aria-hidden="true" />{item.label}</button> })}
       </nav>
-    </header>
-    <div className="vd-body">
-      <div className="vd-sub" role="navigation" aria-label={current ? current.label + ' links' : 'Sections'}>
-        {(current?.links ?? vicidialMenu.map(item => ({ label: item.label, path: item.id }))).map((link, index) => <span key={link.label + index}>
-          {index > 0 && <i aria-hidden="true">|</i>}
-          <button type="button" aria-current={active?.label === link.label ? 'page' : undefined}
-            onClick={() => current ? setActive(link) : pick(link.path)}>{link.label}</button>
-        </span>)}
-      </div>
+      <footer>VICIdial-style view<br />of this workspace<br />Dialvora</footer>
+    </aside>
+    <div className="vd-right">
+      <div className="vd-top"><span><button type="button" onClick={() => go('reports')}>HOME</button> | {session?.name ?? 'Guest'}</span><Clock /></div>
       <main className="vd-main">
-        {active ? <>
-          <h1 className="vd-title">{active.label}</h1>
-          <div className="vd-content"><Body key={active.label} link={active} registry={registry} /></div>
-        </> : <>
-          <h1 className="vd-title">{current ? current.label : 'Administration'}</h1>
-          <div className="vd-grid">
-            {(current ? [current] : vicidialMenu).map(item => <section key={item.id} className="vd-card">
-              <h2><button type="button" onClick={() => pick(item.id)}>{item.label}</button></h2>
-              <ul>{item.links.map((link, index) => <li key={link.label + index}><button type="button" onClick={() => { setSection(item.id); setActive(link) }}>{link.label}</button></li>)}</ul>
+        <h1 className="vd-head"><Icon size={34} aria-hidden="true" /><span>{open ? open.label : current.title}{!open && current.id === 'reports' && <small> (System Summary)</small>}</span></h1>
+        {open && <p className="vd-subnav">
+          {current.links.map((link, index) => <span key={link.label + index}>{index > 0 && ' | '}
+            <button type="button" aria-current={open.label === link.label ? 'page' : undefined} onClick={() => openLink(link)}>{link.label}</button></span>)}
+        </p>}
+        {open ? (open.path ? <div className="vd-content"><Body key={open.label} path={open.path} label={open.label} registry={registry} /></div>
+          : <p className="vd-note" role="status">“{open.label}” is not available in this workspace yet. The reports that are available are linked on this page.</p>)
+        : current.id === 'reports' ? <div className="vd-cols">
+          {reportColumns.map((column, index) => <div key={index}>
+            {column.map(group => <section key={group.heading}>
+              <h2>{group.heading}</h2>
+              <ul>{group.reports.map((report, position) => <li key={report.label + position}><button type="button" onClick={() => openLink(report)}>{report.label}</button></li>)}</ul>
             </section>)}
-          </div>
-        </>}
+          </div>)}
+        </div> : <section className="vd-cols one"><div><ul>{current.links.map((link, index) => <li key={link.label + index}><button type="button" onClick={() => openLink(link)}>{link.label}</button></li>)}</ul></div></section>}
       </main>
     </div>
   </div>

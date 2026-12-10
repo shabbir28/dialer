@@ -8,46 +8,86 @@
 .vici-frame { display: grid; gap: 8px; }
 .vici-frame iframe { width: 100%; height: min(78vh, 900px); border: 1px solid var(--line); border-radius: 14px; background: #fff; }
 
-/* ---- VICIdial-style administration frame (classic admin.php look) ---- */
-.vd { --vd-navy: #015b91; --vd-title: #9bb9fb; --vd-soft: #d9e6fe; --vd-row: #e6e6e6; font-family: Arial, Helvetica, sans-serif; border: 1px solid #7e9cc8; border-radius: 4px; overflow: hidden; background: #fff; color: #000; }
-.vd-bar { display: flex; flex-wrap: wrap; align-items: stretch; background: var(--vd-navy); color: #fff; }
-.vd-brand { background: transparent; color: #fff; border: 0; padding: 10px 16px; font: 700 20px Arial, Helvetica, sans-serif; letter-spacing: .04em; cursor: pointer; }
-.vd-brand small { font-size: 11px; font-weight: 400; opacity: .85; margin-left: 8px; letter-spacing: .1em; text-transform: uppercase; }
-.vd-menu { display: flex; flex-wrap: wrap; flex: 1; align-items: flex-end; gap: 2px; padding: 8px 8px 0; }
-.vd-menu button { background: var(--vd-soft); color: var(--vd-navy); border: 1px solid #7e9cc8; border-bottom: 0; border-radius: 4px 4px 0 0; padding: 7px 14px; font: 700 12px Arial, Helvetica, sans-serif; cursor: pointer; }
-.vd-menu button:hover { background: var(--vd-title); }
-.vd-menu button[aria-current='page'] { background: #fff; color: #000; }
-.vd-sub { background: var(--vd-soft); border-bottom: 1px solid #7e9cc8; padding: 7px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; }
-.vd-sub i { font-style: normal; color: #7e9cc8; }
-.vd-sub button { background: none; border: 0; padding: 0; font: 700 12px Arial, Helvetica, sans-serif; color: var(--vd-navy); cursor: pointer; text-decoration: underline; }
-.vd-sub button:hover { color: #c00; }
-.vd-sub button[aria-current='page'] { color: #000; text-decoration: none; }
-.vd-body { display: block; min-height: 60vh; }
-.vd-main { min-width: 0; padding: 0 0 18px; }
-.vd-title { margin: 0; padding: 6px 14px; background: var(--vd-title); color: #000; font: 700 14px Arial, Helvetica, sans-serif; border-bottom: 1px solid #7e9cc8; }
-.vd-content { padding: 12px 14px; min-width: 0; font-size: 12px; }
-.vd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; padding: 14px; }
-.vd-card { border: 1px solid #7e9cc8; background: #fff; }
-.vd-card h2 { margin: 0; padding: 5px 10px; background: var(--vd-title); font: 700 13px Arial, Helvetica, sans-serif; }
-.vd-card h2 button { background: none; border: 0; padding: 0; font: inherit; color: #000; cursor: pointer; }
-.vd-card ul { list-style: none; margin: 0; padding: 6px 0 8px; background: var(--vd-soft); }
-.vd-card li button { background: none; border: 0; padding: 3px 12px; font: 12px Arial, Helvetica, sans-serif; color: var(--vd-navy); cursor: pointer; text-align: left; text-decoration: underline; }
-.vd-card li button:hover { color: #c00; }
-.vd-open { margin: 0; padding: 14px; }
-/* Pages shown inside the frame take the same table look; nothing outside .vd changes. */
-.vd-content table { border-collapse: collapse; font-size: 12px; }
-.vd-content thead th { background: var(--vd-title) !important; color: #000 !important; border: 1px solid #7e9cc8; font-weight: 700; padding: 5px 8px; }
-.vd-content tbody td { border: 1px solid #c4d3ea; padding: 4px 8px; }
-.vd-content tbody tr:nth-child(odd) { background: var(--vd-row); }
-.vd-content tbody tr:nth-child(even) { background: var(--vd-soft); }
+/* ---- VICIdial administration frame: the standard admin.php look (blue rail, periwinkle page) ---- */
+.vd { --vd-rail: #03598f; --vd-page: #d9e6fe; --vd-head: #b6d3fc; --vd-a: #9bb9fb; --vd-b: #b9cbfd; display: grid; grid-template-columns: 172px minmax(0, 1fr); min-height: 78vh; border: 1px solid #03598f; font-family: Arial, Helvetica, sans-serif; color: #000; background: var(--vd-page); }
+.vd button { font-family: inherit; }
+.vd-side { background: var(--vd-rail); color: #fff; display: flex; flex-direction: column; padding: 0 0 8px; }
+.vd-logo { background: #fff; border: 0; padding: 8px 10px; margin: 2px 2px 0; font: 700 30px Arial, Helvetica, sans-serif; letter-spacing: -.02em; color: #7a7a7a; text-align: left; cursor: pointer; }
+.vd-logo b { color: #1c3f94; }
+.vd-side h2 { margin: 6px 0 4px; padding: 0 8px; font: 700 18px Arial, Helvetica, sans-serif; letter-spacing: .02em; text-align: center; }
+.vd-side nav { display: grid; padding: 0 5px; }
+.vd-side nav button { display: flex; align-items: center; gap: 8px; width: 100%; background: transparent; border: 0; border-bottom: 1px solid #6aa6cc; border-radius: 0; padding: 6px 4px; color: #fff; font: 700 12px Arial, Helvetica, sans-serif; text-align: left; cursor: pointer; }
+.vd-side nav button:hover { background: rgba(255, 255, 255, .15); }
+.vd-side nav button[aria-current='page'] { background: #a9c8dd; color: #000; border-radius: 3px; }
+.vd-side footer { margin-top: auto; padding: 24px 8px 4px; text-align: center; font-size: 9px; line-height: 1.35; opacity: .95; }
+.vd-right { min-width: 0; display: flex; flex-direction: column; }
+.vd-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: var(--vd-rail); color: #fff; padding: 3px 10px; font: 700 11px Arial, Helvetica, sans-serif; border-bottom: 5px solid #e6e6e6; }
+.vd-top button { background: none; border: 0; padding: 0; color: #fff; font: inherit; cursor: pointer; }
+.vd-top time { font-size: 13px; }
+.vd-main { padding: 6px 4px 28px 8px; min-width: 0; }
+.vd-head { display: flex; align-items: center; gap: 10px; margin: 6px 0 18px; font: 700 19px Arial, Helvetica, sans-serif; color: #000; }
+.vd-head svg { flex: none; color: #222; }
+.vd-head small { font-size: 9px; font-weight: 700; text-decoration: underline; display: block; margin: 2px 0 0 34px; }
+.vd-subnav { margin: -8px 0 12px 44px; font-size: 12px; }
+.vd-subnav button { background: none; border: 0; padding: 0; font: 700 12px Arial, Helvetica, sans-serif; color: #000; text-decoration: underline; cursor: pointer; }
+.vd-subnav button[aria-current='page'] { text-decoration: none; }
+.vd-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; padding: 0 0 0 40px; }
+.vd-cols.one { grid-template-columns: minmax(0, 1fr); }
+.vd-cols section { margin: 0 0 30px; }
+.vd-cols h2 { margin: 0 0 8px; font: 700 17px Arial, Helvetica, sans-serif; }
+.vd-cols ul { margin: 0; padding: 0 0 0 34px; list-style: disc; }
+.vd-cols.one ul { padding-left: 34px; }
+.vd-cols li { margin: 0 0 3px; font-size: 14px; line-height: 1.2; }
+.vd-cols li button { background: none; border: 0; padding: 0; font: 14px Arial, Helvetica, sans-serif; color: #000; text-decoration: underline; cursor: pointer; text-align: left; }
+.vd-cols li button:hover { color: #c00; }
+.vd-content { padding: 0 8px 0 4px; min-width: 0; font-size: 12px; }
+.vd-note { margin: 4px 8px; padding: 10px 12px; background: #fff; border: 1px solid #7e9cc8; font-size: 13px; }
+.vd-note a { color: #1c3f94; }
+/* Pages shown inside the frame take the classic table look; nothing outside .vd changes. */
+.vd-content table { border-collapse: collapse; font-size: 12px; background: var(--vd-page); }
+.vd-content thead th { background: var(--vd-head) !important; color: #000 !important; border: 1px solid #555; font-weight: 700; padding: 3px 6px; text-align: left; }
+.vd-content tbody td { border: 1px solid #555; padding: 2px 6px; }
+.vd-content tbody tr:nth-child(odd) { background: var(--vd-a); }
+.vd-content tbody tr:nth-child(even) { background: var(--vd-b); }
 .vd-content tbody tr:hover { background: #fff3b0; }
-.vd-content :is(h1, h2) { font-family: Arial, Helvetica, sans-serif; }
+.vd-content :is(h1, h2, h3) { font-family: Arial, Helvetica, sans-serif; color: #000; }
+.vd-content :is(.panel, .state-box, .table-scroll, .data-table, section) { color: #000; }
+.vd-content a { color: #1c3f94; }
 .vd-content .btn, .vd-content button { border-radius: 3px; }
-:root[data-theme='dark'] .vd { --vd-navy: #0b3b5e; --vd-title: #24527f; --vd-soft: #16314d; --vd-row: #102338; background: #0b1622; color: #e8f1fa; border-color: #2a5a8a; }
-:root[data-theme='dark'] .vd-menu button { background: #16314d; color: #cfe3f7; border-color: #2a5a8a; }
-:root[data-theme='dark'] .vd-menu button[aria-current='page'] { background: #0b1622; color: #fff; }
-:root[data-theme='dark'] .vd-title, :root[data-theme='dark'] .vd-card h2, :root[data-theme='dark'] .vd-card h2 button, :root[data-theme='dark'] .vd-content thead th { color: #fff !important; }
-:root[data-theme='dark'] .vd-sub button, :root[data-theme='dark'] .vd-card li button { color: #8cc1ff; }
-:root[data-theme='dark'] .vd-sub button[aria-current='page'] { color: #fff; }
-:root[data-theme='dark'] .vd-card, :root[data-theme='dark'] .vd-sub { border-color: #2a5a8a; }
-:root[data-theme='dark'] .vd-content tbody tr:hover { background: #2d4a2d; }
+@media (max-width: 900px) { .vd { grid-template-columns: minmax(0, 1fr); } .vd-side { flex-direction: row; flex-wrap: wrap; align-items: center; } .vd-side nav { display: flex; flex-wrap: wrap; flex: 1; } .vd-side footer, .vd-side h2 { display: none; } .vd-cols { grid-template-columns: minmax(0, 1fr); padding-left: 12px; } }
+
+/* The frame keeps its light VICIdial colours in both app themes: re-map the app's colour variables inside it. */
+.vd, :root[data-theme='dark'] .vd {
+  --surface: #ffffff; --canvas: #d9e6fe; --tile: #eef3fb; --subtle: #e8effb; --line: #7e9cc8;
+  --ink: #000000; --muted: #1a1a1a; --quiet: #3a3a3a; --selected: #c9dcf8; --accent-tint: #dbe8fb;
+  color-scheme: light;
+}
+:root[data-theme='dark'] .vd :is(h1, h2, h3, h4, h5, p, li, td, th, label, dt, dd, strong, small, span, legend),
+:root .vd :is(h1, h2, h3, h4, h5, strong) { color: #000; }
+:root[data-theme='dark'] .vd .vd-side :is(h2, button, footer), :root[data-theme='dark'] .vd .vd-top :is(span, time, button) { color: #fff; }
+:root[data-theme='dark'] .vd .vd-side nav button[aria-current='page'] { color: #000; }
+:root[data-theme='dark'] .vd .vd-logo { color: #7a7a7a; }
+:root[data-theme='dark'] .vd .vd-logo b { color: #1c3f94; }
+:root[data-theme='dark'] .vd :is(.stat-card, .rd-panel, .station, .card, .phone, .panel, .table-scroll, .data-table, .sk-card, .sk-table, .state-box) {
+  background: #fff; background-image: none; border-color: #7e9cc8; box-shadow: none; color: #000;
+}
+:root[data-theme='dark'] .vd :is(input, select, textarea) { background: #fff; color: #000; border-color: #7e9cc8; }
+:root[data-theme='dark'] .vd .vd-content tbody tr:nth-child(odd) { background: var(--vd-a); }
+:root[data-theme='dark'] .vd .vd-content tbody tr:nth-child(even) { background: var(--vd-b); }
+:root[data-theme='dark'] .vd .vd-content :is(.btn-primary, .btn-primary *) { color: #fff; }
+:root[data-theme='dark'] .vd .vd-note { background: #fff; color: #000; }
+:root[data-theme='dark'] .vd .vd-note a, :root[data-theme='dark'] .vd .vd-content a { color: #1c3f94; }
+:root[data-theme='dark'] .vd .vd-content thead th { color: #000 !important; background: var(--vd-head) !important; }
+:root[data-theme='dark'] .vd .vd-cols li button, :root[data-theme='dark'] .vd .vd-subnav button { color: #000; }
+:root[data-theme='dark'] .vd .vd-cols li button:hover { color: #c00; }
+:root[data-theme='dark'] .vd .vd-side .vd-logo, :root .vd .vd-side .vd-logo { color: #7a7a7a; }
+:root[data-theme='dark'] .vd .vd-side .vd-logo b, :root .vd .vd-side .vd-logo b { color: #1c3f94; }
+/* One title per page: the frame already shows it, so the hosted page keeps only its action buttons. */
+.vd-content .page-intro h1, .vd-content .page-intro > div > p, .vd-content .page-intro p { display: none; }
+.vd-content .page-intro h1::after { display: none; }
+.vd-content :is(.btn-primary, .btn-primary:hover:not(:disabled)) { background: #e6e6e6 !important; background-image: none !important; color: #000 !important; border: 1px solid #555 !important; box-shadow: none !important; transform: none; }
+:root[data-theme='dark'] .vd .vd-content :is(.btn-primary, .btn-primary *) { color: #000; }
+.vd-content :is(.btn, button.btn) { border-radius: 3px; }
+:root[data-theme='dark'] .vd .skeleton .sk-bar, :root .vd .skeleton .sk-bar { background: #b6d3fc; }
+:root[data-theme='dark'] .vd .sk-head { background: #9bb9fb; }
+:root[data-theme='dark'] .vd .sk-row { border-color: #7e9cc8; }
