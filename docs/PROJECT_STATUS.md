@@ -526,3 +526,16 @@ Remaining external work includes real Redis, approved native inventory/licenses,
 - Brand colours #349daf / #f88a1e, header light/dark toggle, compact `‹ 1 / N ›` pagination, centred softphone without number panels or history table.
 - Executed: frontend tsc, 39 scenario tests, vite build; backend 125 unit/feature and 142 integration tests pass; OpenAPI validated (224 paths); route parity 327 operations.
 - Not run: route security script, live browser check, hosted CI.
+
+## Skeleton loaders and bundle split (2026-12-10)
+
+- `Skeleton` now has shimmering `table`, `cards`, `lines` and `page` variants (page-level Suspense uses `page`); reduced-motion respected.
+- Vite splits react, mantine, charts and query vendor chunks; entry script 471 kB -> 68 kB, charts load only on pages that use them.
+- Executed: frontend tsc, 39 tests, vite build. Not run: browser timing check.
+
+## Call notes side panel, call recordings in Call History (2026-12-10)
+
+- Softphone: a Notes panel beside the phone autosaves on this device (restored after a reload), is included with the call when it is saved and therefore appears in Call History.
+- Call History: each call is paired with its recording (customer number, last ten digits, closest start within 15 minutes) and shows an inline player; a call view (`?call=<id>`) shows number, agent, outcome, notes and the recording. New `GET /call-history/{call}` and `GET /call-history/{call}/recording` (administrators and the agent who took the call; the others are refused; each play is audited). OpenAPI 226 paths.
+- Authored, **not applied to the call server**: `infrastructure/asterisk/extensions_dialer.conf` records outbound calls from channel creation (`Dial(...b(dialer-rec^s^1(...)))`, `MixMonitor` without the bridged-only flag) and generated inbound routes drop the `b` flag, so ringing and early media are captured; the call tracker lists a finished recording for calls that never connected (files of 44 bytes or less are skipped). Needs `apply-call-controls.sh` and one lab test call.
+- Executed: backend 125 unit/feature and 143 integration tests, route parity 329, route security, OpenAPI validation, frontend tsc, 39 tests, build. Not executed: browser, a real recording, the dialplan change on Asterisk. Open: recordings of real customers need a consent and retention decision under M06.

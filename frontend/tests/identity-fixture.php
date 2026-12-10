@@ -106,6 +106,7 @@ try {
                 if (!empty($input['dashboard'])) {
                     DB::table('agent_registrations')->where('organization_id', $org)->whereIn('provider_id', ['lab-0','lab-1','lab-2','lab-3','lab-4'])->delete();
                 }
+                DB::table('chat_conversations')->where('organization_id', $org)->delete();
                 $calls = DB::table('call_records')->where('organization_id',$org)->pluck('id');
                 DB::table('call_events')->where('organization_id',$org)->delete();
                 DB::table('call_legs')->whereIn('call_id',$calls)->delete();

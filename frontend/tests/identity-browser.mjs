@@ -26,6 +26,7 @@ const reports = process.argv.includes('--reports')
 const platformAccess = process.argv.includes('--platform-access')
 const refreshProbe = process.argv.includes('--refresh')
 const agentPortal = process.argv.includes('--agent-portal')
+const assistant = process.argv.includes('--assistant')
 const monitoring = process.argv.includes('--monitoring'),
   domains = conferenceOnly || process.argv.includes('--domains'),
   routes = process.argv.includes('--routes'),
@@ -35,7 +36,7 @@ function seed(stage) {
   const res = spawnSync(php, [fixture, stage], {
     cwd: backend,
     env,
-    input: JSON.stringify({ run, password, scoped: monitoring || domains || routes || dashboard || reports || platformAccess || agentPortal || refreshProbe, domains: domains || platformAccess || agentPortal, dashboard, agentPortal }),
+    input: JSON.stringify({ run, password, scoped: monitoring || domains || routes || dashboard || reports || platformAccess || agentPortal || refreshProbe, domains: domains || platformAccess || agentPortal || assistant, dashboard, agentPortal }),
     encoding: 'utf8',
     windowsHide: true,
   })
@@ -107,6 +108,12 @@ function startReverb() {
   return proc
 }
 try {
+  let fakeAi
+  if (assistant) {
+    fakeAi = await (await import('./fake-openai.mjs')).startFakeOpenAi()
+    env.OPENAI_API_KEY = 'test-key-' + run
+    env.OPENAI_BASE_URL = fakeAi.url
+  }
   const organizationId = seed('prepare')
   prepared = true
   if (monitoring) reverb = startReverb()
@@ -875,6 +882,41 @@ try {
       await page.getByRole('button',{name:'All reports',exact:true}).click()
     }
     console.log('Verified 28 report destinations, nine workspace reports, 14 samples, filtered CSV and call timeline drill-down.')
+  }
+  if (assistant) {
+    const api = (path) => page.evaluate(async ([p]) => (await (await fetch(p, { credentials: 'same-origin', headers: { Accept: 'application/json' } })).json()), [path])
+    const campaigns = '/api/v1/organizations/' + organizationId + '/campaigns?per_page=50'
+    const before = (await api(campaigns)).data.length
+    await page.goto(origin + '/assistant')
+    await page.getByRole('heading', { name: 'AI Assistant', exact: true }).waitFor()
+    await page.getByLabel('Message').fill('Create a campaign named FE')
+    await page.getByLabel('Message').press('Enter')
+    const card = page.getByRole('group', { name: 'Proposed change' })
+    await card.waitFor({ timeout: 30000 })
+    await card.getByText('Create the FE campaign (Active, Manual dialing)').waitFor()
+    await page.getByText('Kripya Confirm karein.').waitFor()
+    if (process.env.DIALER_UI_SHOT) await page.screenshot({ path: process.env.DIALER_UI_SHOT + '-light.png' })
+    assert.equal((await api(campaigns)).data.length, before, 'nothing changes before Confirm')
+    assert.deepEqual(fakeAi.requests[0].toolNames, ['find_api', 'get_api', 'change_api'])
+    assert.equal(fakeAi.requests[0].authorization, 'Bearer ' + env.OPENAI_API_KEY)
+    await card.getByRole('button', { name: 'Confirm' }).click()
+    await page.getByText('campaign ban gayi aur Active hai.').waitFor({ timeout: 30000 })
+    await page.locator('.ai-action.ai-done').waitFor({ timeout: 5000 }).catch(async (e) => { console.log('ACTION:', await page.locator('.ai-action').allTextContents()); throw e })
+    const after = (await api(campaigns)).data
+    assert.equal(after.length, before + 1)
+    assert.ok(after.some((c) => c.name === 'FE'))
+    // The conversation is still there after a reload, and the list shows it.
+    await page.reload()
+    await page.getByText('campaign ban gayi aur Active hai.').waitFor()
+    await page.getByRole('list', { name: 'Conversations' }).getByText('Create a campaign named FE').waitFor()
+    // Phones fit a narrow screen without sideways scrolling.
+    await page.setViewportSize({ width: 390, height: 800 })
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'assistant overflows at 390px')
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.getByLabel('Delete Create a campaign named FE').click()
+    await page.getByText('No chats yet').waitFor()
+    fakeAi.close()
+    console.log('Verified the assistant: read-only lookups, staged change, Confirm, real campaign created through the normal API, reload and delete.')
   }
   if (monitoring) {
     let frameSeen

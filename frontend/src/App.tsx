@@ -38,7 +38,7 @@ import {
 } from './ContactCenterLayouts'
 import { Headset, RadioTower, ScrollText, UserRound } from 'lucide-react'
 
-import { EmptyState, ErrorState, IconButton, Modal, Skeleton, ThemeButton, ThemeSegment } from './ui'
+import { EmptyState, ErrorState, IconButton, Modal, Skeleton, ThemeButton } from './ui'
 import { WorkspaceProvider } from './WorkspaceProvider'
 import { useWorkspace } from './workspace-context'
 import { isCustomRole, platformRoleLabel, type SessionUser, type WorkspacePage } from './workspace-types'
@@ -273,9 +273,24 @@ function Shielded({ page }: { page: WorkspacePage }) {
       )
   }
   return (
-    <Suspense fallback={<Skeleton label="Loading page" />}>
+    <Suspense fallback={<Skeleton label="Loading page" variant="page" />}>
       <page.Component />
     </Suspense>
+  )
+}
+function WorkspaceBoot() {
+  const bar = (key: number, extra = '') => <i key={key} className={'wb-bar ' + extra} />
+  const row = (key: number) => <div key={key} className="wb-row">{[0, 1, 2, 3].map(index => bar(index))}</div>
+  return (
+    <div className="workspace-boot" role="status" aria-busy="true">
+      <span className="sr-only">Loading workspace…</span>
+      <aside className="wb-side">{bar(0, 'tall')}{[1, 2, 3, 4, 5, 6].map(index => bar(index))}</aside>
+      <main className="wb-main">
+        {bar(0, 'tall')}
+        <div className="wb-cards">{[0, 1, 2, 3].map(index => <div key={index} className="wb-card">{bar(0, 'w60')}{bar(1, 'w40')}</div>)}</div>
+        <div className="wb-table">{[0, 1, 2, 3].map(row)}</div>
+      </main>
+    </div>
   )
 }
 function WorkspaceApp() {
@@ -324,7 +339,7 @@ function ProductLayout(props: Parameters<typeof AdminLayout>[0]) {
   if (session && (path === '/lab' || path === '/foundation') && session.role !== 'super_admin')
     return <Navigate replace to={path === '/foundation' ? '/tools/foundation' : '/'} />
   if (path !== '/foundation' && path !== '/lab') {
-    if (sessionLoading) return <div className="workspace-boot" role="status">Loading workspace…</div>
+    if (sessionLoading) return <WorkspaceBoot />
     if (sessionError)
       return (
         <AuthLayout>
@@ -391,6 +406,15 @@ function AdminLayout({
   const location = useLocation()
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('dialer.nav') === 'collapsed')
   const [overlay, setOverlay] = useState<null | 'search' | 'alerts' | 'profile' | 'org' | 'nav'>(null)
+  const notifRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (overlay !== 'alerts') return
+    const away = (event: MouseEvent) => { if (!notifRef.current?.contains(event.target as Node)) setOverlay(null) }
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setOverlay(null) }
+    document.addEventListener('mousedown', away)
+    document.addEventListener('keydown', escape)
+    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', escape) }
+  }, [overlay])
   const [search, setSearch] = useState('')
   const [groupOverrides, setGroupOverrides] = useState<Record<string, boolean>>({})
   const [busy, setBusy] = useState(false)
@@ -539,7 +563,6 @@ function AdminLayout({
               <LogOut aria-hidden="true" /><span>Log out</span>
             </button>
           )}
-          <ThemeSegment />
         </div>
       </>
     )
@@ -604,10 +627,29 @@ function AdminLayout({
               <kbd>Ctrl K</kbd>
             </button>
             <ThemeButton />
-            <IconButton label="Notifications" onClick={() => setOverlay('alerts')}>
-              <Bell />
-              {alerts.length > 0 && <span className="alert-dot" />}
-            </IconButton>
+            <div className="notif-wrap" ref={notifRef}>
+              <IconButton label="Notifications" onClick={() => setOverlay(overlay === 'alerts' ? null : 'alerts')}>
+                <Bell />
+                {alerts.length > 0 && <span className="alert-dot" />}
+              </IconButton>
+              {overlay === 'alerts' && (
+                <div className="notif-menu" role="dialog" aria-label="Notifications">
+                  <header>
+                    <strong>Notifications</strong>
+                    {alerts.length > 0 && <button type="button" className="notif-clear" onClick={clearAlerts}>Clear all</button>}
+                  </header>
+                  {alerts.length ? (
+                    <ul className="notice-list">
+                      {alerts.map((a) => (
+                        <li key={a.id}><Check />{a.message}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="notif-empty">No notifications. Confirmations of your actions appear here during this session.</p>
+                  )}
+                </div>
+              )}
+            </div>
             <button className="profile-trigger top-profile" onClick={() => setOverlay('profile')} aria-label="User profile">
               <span className="top-greeting">Hi, {session ? session.name.trim().split(/\s+/)[0] : 'Guest'}</span>
               <Indicator inline disabled={!session} color="teal" size={9} offset={3} position="bottom-end" withBorder>
@@ -750,29 +792,6 @@ function AdminLayout({
               </button>
             ))}
           </div>
-        </Modal>
-      )}
-      {overlay === 'alerts' && (
-        <Modal title="Notifications" onClose={close}>
-          {alerts.length ? (
-            <>
-              <ul className="notice-list">
-                {alerts.map((a) => (
-                  <li key={a.id}>
-                    <Check />
-                    {a.message}
-                  </li>
-                ))}
-              </ul>
-              <button className="btn btn-quiet" onClick={clearAlerts}>
-                Clear notifications
-              </button>
-            </>
-          ) : (
-            <EmptyState title="No notifications">
-              Workspace action confirmations appear here during this session.
-            </EmptyState>
-          )}
         </Modal>
       )}
       {overlay === 'nav' && (

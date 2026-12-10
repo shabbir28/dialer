@@ -118,13 +118,20 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
     </div>
   )
 }
-export function Skeleton({ label = 'Loading' }: { label?: string }) {
+type SkeletonVariant = 'table' | 'cards' | 'lines' | 'page'
+/** Shimmering placeholder shaped like the content it stands in for. */
+export function Skeleton({ label = 'Loading', variant = 'table' }: { label?: string; variant?: SkeletonVariant }) {
+  const bars = (count: number) => Array.from({ length: count }, (_, index) => <i key={index} className="sk-bar" />)
   return (
-    <div className="skeleton" role="status">
+    <div className={'skeleton sk-' + variant} role="status" aria-busy="true" aria-live="polite">
       <span className="sr-only">{label}</span>
-      <i />
-      <i />
-      <i />
+      {variant === 'lines' && bars(3)}
+      {(variant === 'page') && <div className="sk-title"><i className="sk-bar" /><i className="sk-bar" /></div>}
+      {(variant === 'cards' || variant === 'page') && <div className="sk-cards">{Array.from({ length: 4 }, (_, index) => <div key={index} className="sk-card"><i className="sk-bar" /><i className="sk-bar" /></div>)}</div>}
+      {(variant === 'table' || variant === 'page') && <div className="sk-table">
+        <div className="sk-row sk-head">{bars(4)}</div>
+        {Array.from({ length: 6 }, (_, row) => <div key={row} className="sk-row">{bars(4)}</div>)}
+      </div>}
     </div>
   )
 }

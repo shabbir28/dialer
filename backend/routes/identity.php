@@ -24,6 +24,7 @@ Route::middleware('web')->name('identity.')->group(function (): void {
         Route::post('identity/users', [UserController::class, 'store'])->name('users.store');
         Route::patch('identity/users/{user}', [UserController::class, 'update'])->whereNumber('user')->name('users.update');
         Route::delete('identity/users/{user}', [UserController::class, 'deactivate'])->whereNumber('user')->name('users.deactivate');
+        Route::delete('identity/users/{user}/account', [UserController::class, 'destroy'])->whereNumber('user')->name('users.delete');
         Route::post('identity/users/{user}/revoke-sessions', [UserController::class, 'revoke'])->whereNumber('user')->name('users.revoke');
         Route::get('identity/audit', [UserController::class, 'audit'])->name('audit');
         Route::prefix('organizations/{organization}/access-roles')->whereNumber('organization')->group(function (): void {

@@ -95,7 +95,7 @@ export function LoginPage() {
   const intended = location.state?.next
   const intendedPath = typeof intended === 'string' ? intended.split('?')[0] ?? '' : ''
   const destination =
-    /^\/(?!\/)[a-z\d/-]*$/i.test(intendedPath) && intendedPath !== '/sign-in'
+    /^\/(?!\/)[a-z\d/-]*$/i.test(intendedPath) && !['/sign-in', '/agent', '/supervisor'].includes(intendedPath)
       ? intended
       : '/'
   const {
@@ -461,19 +461,19 @@ export function UsersPage() {
   },onError:()=>notify('Could not export the user directory.')})
   const rows = query.data?.pages.flatMap((p) => p.data) ?? []
   const [editor, setEditor] = useState<PlatformUser | 'create' | null>(null)
-  const [action, setAction] = useState<{ user: PlatformUser; type: 'revoke' | 'deactivate' } | null>(null)
+  const [action, setAction] = useState<{ user: PlatformUser; type: 'revoke' | 'deactivate' | 'delete' } | null>(null)
   const perform = useMutation({
     mutationFn: async () => {
       if (!action) return
       await initializeCsrf()
       const p = '/api/v1/identity/users/' + action.user.id
-      return apiRequest(action.type === 'revoke' ? p + '/revoke-sessions' : p, {
+      return apiRequest(action.type === 'revoke' ? p + '/revoke-sessions' : action.type === 'delete' ? p + '/account' : p, {
         method: action.type === 'revoke' ? 'POST' : 'DELETE',
         body: action.type === 'revoke' ? '{}' : undefined,
       })
     },
     onSuccess: () => {
-      notify(action?.type === 'revoke' ? 'Sessions revoked' : 'User deactivated')
+      notify(action?.type === 'revoke' ? 'Sessions revoked' : action?.type === 'delete' ? 'User deleted' : 'User deactivated')
       setAction(null)
       void cache.invalidateQueries({ queryKey: ['identity'] })
     },
@@ -563,6 +563,17 @@ export function UsersPage() {
                         Deactivate
                       </Button>
                     )}
+                    {canManage && r.id !== session?.id && r.role !== 'super_admin' && (
+                      <Button
+                        variant="danger"
+                        onClick={() => {
+                          perform.reset()
+                          setAction({ user: r, type: 'delete' })
+                        }}
+                      >
+                        Delete
+                      </Button>
+                    )}
                   </>
                 )
               : undefined
@@ -587,7 +598,7 @@ export function UsersPage() {
       )}
       {action && (
         <Modal
-          title={action.type === 'deactivate' ? 'Deactivate account?' : 'Revoke sessions?'}
+          title={action.type === 'deactivate' ? 'Deactivate account?' : action.type === 'delete' ? 'Delete user?' : 'Revoke sessions?'}
           onClose={() => {
             if (!perform.isPending) setAction(null)
           }}
@@ -596,7 +607,9 @@ export function UsersPage() {
             {action.user.name}{' '}
             {action.type === 'deactivate'
               ? 'will lose access to this workspace.'
-              : 'will need to sign in again.'}
+              : action.type === 'delete'
+                ? 'will be removed from the user list and lose access, workspaces and campaigns. The email address can be used again. Call history keeps the name. This cannot be undone.'
+                : 'will need to sign in again.'}
           </p>
           <SaveError error={perform.error} />
           <div className="actions">

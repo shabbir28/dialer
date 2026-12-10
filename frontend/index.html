@@ -8,19 +8,31 @@
     <title>Operations overview · Dialvora</title>
     <style>
       html[data-theme="dark"] { color-scheme: dark; background: #101112; }
-      .workspace-boot { position: fixed; inset: 0; z-index: 10; display: grid; place-content: center;
-        justify-items: center; gap: .875rem; background: #101112; color: #dfe3e8;
-        font: 500 .875rem/1.4 system-ui, sans-serif; }
-      [data-theme="light"] .workspace-boot { background: #f8fafc; color: #273443; }
-      .workspace-boot::before { content: ""; width: 1.5rem; height: 1.5rem; border-radius: 50%;
-        border: 2px solid #576270; border-top-color: #74aaff; animation: workspace-spin .8s linear infinite; }
-      .refresh-spin { animation: workspace-spin .8s linear infinite; }
-      @keyframes workspace-spin { to { transform: rotate(360deg); } }
-      @media (prefers-reduced-motion: reduce) { .workspace-boot::before, .refresh-spin { animation: none; } }
+      .workspace-boot { position: fixed; inset: 0; z-index: 10; display: grid; grid-template-columns: 208px minmax(0, 1fr);
+        background: #08121a; color: #dfe3e8; font: 500 .875rem/1.4 system-ui, sans-serif;
+        --wb-bar: #1c3a4c; --wb-card: #0f1d27; --wb-line: #1f3a4a; --wb-glow: rgba(70, 191, 209, .22); }
+      [data-theme="light"] .workspace-boot { background: #eaf3f6; color: #273443;
+        --wb-bar: #d3e6eb; --wb-card: #ffffff; --wb-line: #d4e3e8; --wb-glow: rgba(255, 255, 255, .7); }
+      .workspace-boot .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+      .wb-side { display: grid; align-content: start; gap: 14px; padding: 22px 16px; border-right: 1px solid var(--wb-line); }
+      .wb-main { display: grid; align-content: start; gap: 22px; padding: 18px 28px; min-width: 0; }
+      .wb-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+      .wb-card, .wb-table { border: 1px solid var(--wb-line); border-radius: 16px; background: var(--wb-card); padding: 18px; display: grid; gap: 12px; }
+      .wb-row { display: grid; grid-template-columns: 1.4fr 1fr 1fr .8fr; gap: 24px; }
+      .wb-bar { display: block; height: 12px; border-radius: 8px; background: var(--wb-bar); position: relative; overflow: hidden; }
+      .wb-bar::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+        background: linear-gradient(90deg, transparent, var(--wb-glow), transparent); animation: workspace-shimmer 1.4s ease-in-out infinite; }
+      .wb-bar.tall { height: 28px; width: 240px; max-width: 60%; }
+      .wb-bar.w60 { width: 60%; } .wb-bar.w40 { width: 40%; }
+      .refresh-spin { animation: workspace-pulse 1s ease-in-out infinite; }
+      @keyframes workspace-shimmer { to { transform: translateX(100%); } }
+      @keyframes workspace-pulse { 50% { opacity: .35; } }
+      @media (max-width: 800px) { .workspace-boot { grid-template-columns: minmax(0, 1fr); } .wb-side { display: none; } .wb-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      @media (prefers-reduced-motion: reduce) { .wb-bar::after, .refresh-spin { animation: none; } }
     </style>
   </head>
   <body>
-    <div id="root"><div class="workspace-boot" role="status">Loading workspace…</div></div>
+    <div id="root"><div class="workspace-boot" role="status" aria-busy="true"><span class="sr-only">Loading workspace…</span><aside class="wb-side"><i class="wb-bar tall"></i><i class="wb-bar"></i><i class="wb-bar"></i><i class="wb-bar"></i><i class="wb-bar"></i><i class="wb-bar"></i><i class="wb-bar"></i></aside><main class="wb-main"><i class="wb-bar tall"></i><div class="wb-cards"><div class="wb-card"><i class="wb-bar w60"></i><i class="wb-bar w40"></i></div><div class="wb-card"><i class="wb-bar w60"></i><i class="wb-bar w40"></i></div><div class="wb-card"><i class="wb-bar w60"></i><i class="wb-bar w40"></i></div><div class="wb-card"><i class="wb-bar w60"></i><i class="wb-bar w40"></i></div></div><div class="wb-table"><div class="wb-row"><i class="wb-bar"></i><i class="wb-bar"></i><i class="wb-bar"></i><i class="wb-bar"></i></div><div class="wb-row"><i class="wb-bar"></i><i class="wb-bar"></i><i class="wb-bar"></i><i class="wb-bar"></i></div><div class="wb-row"><i class="wb-bar"></i><i class="wb-bar"></i><i class="wb-bar"></i><i class="wb-bar"></i></div><div class="wb-row"><i class="wb-bar"></i><i class="wb-bar"></i><i class="wb-bar"></i><i class="wb-bar"></i></div></div></main></div></div>
     <noscript><style>.workspace-boot { display: none; }</style>Enable JavaScript to open Dialvora.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
