@@ -124,3 +124,32 @@
 :root .alert-dot { background: #f9a853; }
 :root .tabs button[aria-pressed='true'] { border-bottom-color: #f9a853; }
 @media (prefers-reduced-motion: reduce) { :root * { transition: none !important; } }
+
+/* ---- Dashboard and card refinement ---- */
+/* The gradient edge on empty-state boxes looked like a stray line; keep it for stations only */
+:root .state-box { border-image: none; border-top: 1px solid var(--line); box-shadow: none; background: var(--grad-soft); border-radius: 12px; }
+:root .rd-panel { border-radius: 16px; padding-top: 4px; position: relative; overflow: hidden; background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid color-mix(in srgb, var(--brand-teal) 14%, var(--line)); box-shadow: var(--lift); }
+:root .rd-panel::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--grad-line); opacity: .85; }
+:root .rd-panel h2 { font-weight: 700; letter-spacing: -.01em; }
+/* KPI cards */
+:root .stat-card { position: relative; overflow: hidden; border-radius: 16px; padding: 16px 16px 14px; gap: 8px; border-color: color-mix(in srgb, var(--brand-teal) 14%, var(--line)); background: linear-gradient(160deg, var(--surface) 55%, color-mix(in srgb, var(--brand-teal) 7%, var(--surface))); transition: transform .2s, box-shadow .2s; }
+:root .stat-card::after { content: ''; position: absolute; right: -28px; top: -28px; width: 90px; height: 90px; border-radius: 50%; background: var(--grad); opacity: .10; pointer-events: none; }
+:root .stat-card:hover { transform: translateY(-3px); box-shadow: var(--lift-hover); }
+:root .stat-value { font-size: 26px; font-weight: 800; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+:root .stat-card[data-alert] .stat-value { background: none; color: var(--error); }
+:root .stat-icon { width: 34px; height: 34px; border-radius: 11px; background: var(--grad); box-shadow: 0 6px 14px rgba(52, 157, 175, .3); }
+:root .stat-icon svg { width: 17px; height: 17px; }
+:root .stat-label { font-weight: 500; }
+/* Header buttons and chips */
+:root :is(.panel-chip, .dash-btn) { border-radius: 10px; transition: background .15s, transform .15s; }
+:root :is(.panel-chip, .dash-btn):hover { background: var(--grad-soft); transform: translateY(-1px); }
+:root .panel-icon { background: var(--grad-soft); border-radius: 10px; color: var(--brand-teal); }
+:root .live-status { font-weight: 600; }
+/* Dashboard title */
+:root .page-intro h1 { font-size: 28px; font-weight: 800; background: linear-gradient(90deg, var(--ink), #23808f); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* Chart line glow */
+:root .rd-activity svg path { filter: drop-shadow(0 2px 4px rgba(52, 157, 175, .25)); }
+/* Active sidebar item as a pill with glow */
+:root .sidebar .nav-link.selected { box-shadow: 0 4px 14px rgba(52, 157, 175, .16); }
+:root .sidebar .nav-link .nav-icon, :root .sidebar .nav-link > svg:first-child { transition: color .15s; }
+:root .sidebar .nav-link:hover > svg:first-child { color: var(--brand-teal); }
