@@ -17,7 +17,7 @@ import '../list-register.css'
 import type { WorkspacePage } from '../../workspace-types'
 
 interface List {
-  summary?:{campaign_id?:number|null;leads:number;active:boolean|null;timezone:string|null;campaign:string|null;archived:boolean;description:string|null;timezone_from:string|null}
+  summary?:{campaign_id?:number|null;leads:number;active:boolean|null;timezone:string|null;campaign:string|null;archived:boolean;description:string|null;timezone_from:string|null;call_time?:string;last_call_at?:string|null}
   id: number
   name: string
   fields: string[]

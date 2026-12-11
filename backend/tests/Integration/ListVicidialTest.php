@@ -95,6 +95,29 @@ final class ListVicidialTest extends WorkspaceTestCase
         $this->assertSame('https://crm.test/f', $this->getJson($this->url($list))->json('data.settings.web_form_address'));
     }
 
+    public function test_scheduled_reset_times_and_the_daily_limit_decide_when_calls_stop_counting(): void
+    {
+        $now = \Carbon\CarbonImmutable::parse('2026-12-11 15:00:00');
+        $cut = fn (array $f): ?string => \App\Modules\Leads\ListVicidial::resetCutoff($f, $now)?->toDateTimeString();
+        $this->assertNull($cut([]));
+        $this->assertSame('2026-12-11 09:00:00', $cut(['reset_time' => '0900-2100']));
+        $this->assertSame('2026-12-11 14:30:00', $cut(['reset_time' => '0900-1430-1800']));
+        $this->assertSame('2026-12-11 09:00:00', $cut(['reset_time' => '1430-0900', 'daily_reset_limit' => '1']), 'only the first time of the day counts');
+        $this->assertSame('2026-12-11 14:00:00', $cut(['reset_time' => '0900', 'reset_at' => '2026-12-11 14:00:00']), 'a later manual reset wins');
+        $this->assertSame('2026-12-11 09:00:00', $cut(['reset_time' => 'bad-0900-2561']));
+    }
+
+    public function test_the_list_table_shows_the_call_time_and_the_last_call(): void
+    {
+        $list = $this->boot();
+        $this->lead($list, '+15550103001');
+        $this->dialed('+15550103001', 'NI', now()->subHour());
+        $this->putJson($this->url($list), ['expected_version' => 0, 'settings' => ['local_call_time' => '9am-9pm']])->assertOk();
+        $row = collect($this->getJson('/api/v1/organizations/'.$this->org.'/lead-lists')->assertOk()->json('data'))->firstWhere('id', $list);
+        $this->assertSame('9am-9pm', $row['summary']['call_time']);
+        $this->assertNotNull($row['summary']['last_call_at']);
+    }
+
     public function test_a_list_of_another_workspace_is_missing_and_a_viewer_cannot_change_it(): void
     {
         $list = $this->boot();

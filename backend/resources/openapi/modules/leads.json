@@ -2600,6 +2600,15 @@
                   "string",
                   "null"
                 ]
+              },
+              "call_time": {
+                "type": "string"
+              },
+              "last_call_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             }
           }

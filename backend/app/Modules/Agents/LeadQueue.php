@@ -6,6 +6,7 @@ namespace App\Modules\Agents;
 
 use App\Modules\Campaigns\CampaignSettings;
 use App\Modules\Identity\User;
+use App\Modules\Leads\ListVicidial;
 use Carbon\CarbonImmutable;
 use App\Modules\Workspace\ConfigurationRecord;
 use Illuminate\Support\Facades\DB;
@@ -164,11 +165,18 @@ final class LeadQueue
         return $events;
     }
 
-    /** @return array<int, string> list id => when its called statuses were last reset */
+    /** @return array<int, string> list id => when its called statuses were last reset (manually or by its Reset Times) */
     private function resets(int $organization): array
     {
-        return ConfigurationRecord::where('organization_id', $organization)->where('kind', 'list-vicidial')->get(['name', 'fields'])
-            ->filter(fn ($r): bool => isset($r->fields['reset_at']))->mapWithKeys(fn ($r): array => [(int) $r->name => CarbonImmutable::parse($r->fields['reset_at'])->toDateTimeString()])->all();
+        $out = [];
+        foreach (ConfigurationRecord::where('organization_id', $organization)->where('kind', 'list-vicidial')->get(['name', 'fields']) as $record) {
+            $cutoff = ListVicidial::resetCutoff($record->fields ?? []);
+            if ($cutoff !== null) {
+                $out[(int) $record->name] = $cutoff->toDateTimeString();
+            }
+        }
+
+        return $out;
     }
 
     /** @return list<string> the statuses of "Dial Statuses" (a trailing "-" ends the list); NEW when none are set */

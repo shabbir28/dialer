@@ -27,7 +27,7 @@ final class ListStats
     public function read(int $organization, int $list, ?int $campaign): array
     {
         $record = ListVicidial::record($organization, $list);
-        $cutoff = isset($record?->fields['reset_at']) ? CarbonImmutable::parse($record->fields['reset_at'])->toDateTimeString() : null;
+        $cutoff = ($record === null ? null : ListVicidial::resetCutoff($record->fields ?? []))?->toDateTimeString();
         $leads = DB::table('lead_records')->where('organization_id', $organization)->where('list_id', $list)->whereNull('deleted_at')
             ->get(['id', 'attributes']);
         $calls = $this->calls($organization);
@@ -79,7 +79,7 @@ final class ListStats
         usort($matrix, fn (array $a, array $b): int => strcmp($a['status'], $b['status']));
 
         return [
-            'list_id' => $list, 'total' => $leads->count(), 'reset_at' => $record?->fields['reset_at'] ?? null,
+            'list_id' => $list, 'total' => $leads->count(), 'reset_at' => ($record === null ? null : ListVicidial::resetCutoff($record->fields ?? []))?->toIso8601String(),
             'statuses' => $statuses,
             'owners' => $split($owners, 'owner'), 'ranks' => $split($ranks, 'rank'),
             'called_counts' => ['max' => $maxCalls, 'rows' => $matrix],
