@@ -34,6 +34,7 @@ final class SoftphoneDialController
         WebRtcEndpoints $endpoints,
         CallEventBroadcaster $stream,
         CampaignPolicy $campaigns,
+        \App\Modules\DialPolicy\AreaCodeCallerId $areaCodes,
     ): JsonResponse {
         DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
         $state = $dialer->state($organization, $request->user());
@@ -50,7 +51,8 @@ final class SoftphoneDialController
         $eligibility = $guard->check($organization, $destination);
         abort_if($campaigns->forMember($request->user(), $organization)['approved_manual_only'] && ! $eligibility['eligible'],
             403, 'Your campaign allows manual dialing of approved numbers only.');
-        $input = ['extension' => $number, 'destination' => $destination, 'caller_id' => $dids->selected($organization, $request->user(), $line) ?: $extensions->callerId($organization, $number)];
+        $input = ['extension' => $number, 'destination' => $destination, 'caller_id' => $dids->picked($organization, $request->user(), $line)
+            ?: ($areaCodes->for($organization, $destination) ?? ($dids->selected($organization, $request->user(), $line) ?: $extensions->callerId($organization, $number)))];
         $endpoint = SoftphoneExtension::browserEndpoint($line, $request->user());
         if ($endpoint !== $number) {
             $input['browser_endpoint'] = $endpoint;

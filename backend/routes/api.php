@@ -55,6 +55,8 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         Route::post('clock-in', 'clockIn')->name('time-clock.in');
         Route::post('clock-out', 'clockOut')->name('time-clock.out');
     });
+    Route::get('organizations/{organization}/softphone/presets', [\App\Modules\DialPolicy\DialPresetController::class, 'mine'])
+        ->whereNumber('organization')->name('dial-presets.mine');
     Route::post('organizations/{organization}/softphone/dial', \App\Modules\Agents\SoftphoneDialController::class)
         ->whereNumber('organization')->name('softphone.dial');
     Route::controller(\App\Modules\Agents\SoftphoneControlController::class)->prefix('organizations/{organization}/softphone')->whereNumber('organization')->group(function (): void {
@@ -121,6 +123,7 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         'timeclock' => 'agents',
         'quality-control' => 'recordings',
         'state-call-times' => 'campaigns',
+        'dial-policy' => 'campaigns',
     ];
     foreach ($modules as $file => $domain) {
         Route::middleware(\App\Modules\Workspace\RequireDomainPermission::class.':'.$domain)->group(__DIR__.'/'.$file.'.php');

@@ -45,6 +45,7 @@ const destinations: Record<string, Entry> = {
   '/vicidial': { icon: IconDeviceDesktop },
   '/campaigns': { icon: IconSpeakerphone },
   '/state-call-times': { icon: IconClock },
+  '/dialing-aids': { icon: IconPhoneCall },
   '/search-lead': { icon: IconUserSearch },
   '/lead-vendors': { icon: IconHeartHandshake },
   '/leads': { icon: IconAddressBook },

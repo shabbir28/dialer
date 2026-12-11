@@ -24,6 +24,7 @@ export const managementMenu = [
       ['/campaigns', 'Campaigns'],
       ['/dialing', 'Dialing'],
       ['/state-call-times', 'State Call Times'],
+      ['/dialing-aids', 'Dialing aids'],
     ],
   },
   {

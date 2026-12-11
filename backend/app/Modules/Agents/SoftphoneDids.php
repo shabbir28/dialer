@@ -69,6 +69,14 @@ final class SoftphoneDids
         return in_array($own, $available, true) ? $own : ($available[0] ?? '');
     }
 
+    /** The number this member picked themselves, if it is still one they may use; empty otherwise. */
+    public function picked(int $organization, User $actor, ?ConfigurationRecord $line): string
+    {
+        $picked = (string) Cache::get($this->key($organization, $actor), '');
+
+        return $picked !== '' && in_array($picked, array_column($this->available($organization, $actor, $line), 'number'), true) ? $picked : '';
+    }
+
     /** @return bool false when the number is not one this member may use */
     public function select(int $organization, User $actor, ?ConfigurationRecord $line, string $number): bool
     {

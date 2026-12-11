@@ -189,6 +189,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const canReceive = inboundAllowed && ready
   const [phase, setPhase] = useState<Phase>('idle')
   const [number, setNumber] = useState('')
+  const presets = useQuery({ queryKey: ['softphone-presets', org], enabled: !!org, retry: false, queryFn: ({ signal }) => apiRequest<{ id: number; name: string; number: string }[]>(base + '/presets', { signal }) })
   const [call, setCall] = useState<ActiveCall | null>(null)
   const [muted, setMuted] = useState(false)
   const [held, setHeld] = useState(false)
@@ -709,6 +710,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                     onChange={(e) => { setNumber(e.target.value.replace(/\s/g, '')); setError('') }} />
                   <button type="button" aria-label="Erase last digit" disabled={!number} onClick={() => setNumber(number.slice(0, -1))}><Delete size={18} /></button>
                 </div>
+                {presets.data?.data.length ? <div className="phone-pair" role="group" aria-label="Quick dial">{presets.data.data.map(preset => <Button key={preset.id} onClick={() => { setNumber(preset.number.replace(/\s/g, '')); setError('') }}>{preset.name}</Button>)}</div> : null}
                 {keypad}
                 <button type="submit" className="phone-call" disabled={!number || requestingAction || changingControls}><Phone size={18} />Call</button>
               </> : <p className="text-muted">{paused ? 'Resume availability to start new calls.' : !ready ? 'Waiting for softphone availability.' : 'Manual dial is disabled for your group.'}</p>}
