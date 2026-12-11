@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Pause, Play, RefreshCw } from 'lucide-react'
+import { LogOut, Pause, Play, RefreshCw } from 'lucide-react'
 import { ConsoleFrame } from '../../ContactCenterLayouts'
 import { Button, ErrorState, PageHeader, Skeleton, Status } from '../../ui'
 import { apiRequest } from '../../workspace-api'
@@ -32,7 +32,9 @@ export default function AgentPortal() {
 }
 
 function AgentDesk({ orgId }: { orgId: number }) {
-  const { session, organizations } = useWorkspace()
+  const { session, organizations, signOut } = useWorkspace()
+  // Level 1 (Outbound Agent) works from the web phone only; everything else on this page is hidden.
+  const phoneOnly = session?.level === 1
   const cache = useQueryClient()
   const key = ['agent-portal', orgId, session?.id]
   const path = agentPortalPath(orgId)
@@ -46,6 +48,16 @@ function AgentDesk({ orgId }: { orgId: number }) {
     onError: () => void portal.refetch(),
   })
   const agent = portal.data?.data
+  if (phoneOnly) return (
+    <div className="page-stack">
+      <PageHeader title="Web phone" description="Your phone for this workspace.">
+        <Button onClick={() => void signOut()}><LogOut />Sign out</Button>
+      </PageHeader>
+      {portal.isPending && <Skeleton label="Loading web phone" />}
+      {portal.isError && <ErrorState message="Could not load your web phone." retry={() => void portal.refetch()} />}
+      {agent && !portal.isError && <Softphone agent={agent} presencePending={presence.isPending} />}
+    </div>
+  )
   return (
     <div className="page-stack">
       <PageHeader title="Agent" description="Your extension and calls in this workspace.">
