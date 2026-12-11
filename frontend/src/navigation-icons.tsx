@@ -36,6 +36,7 @@ const destinations: Record<string, Entry> = {
   '/numbers': { icon: IconHash },
   '/ivr': { icon: IconRoute },
   '/queues': { icon: IconStack2 },
+  '/in-groups': { icon: IconStack2 },
   '/conferences': { icon: IconUsers },
   '/voicemail': { icon: IconMicrophone },
   '/identity/users': { icon: IconUserCog },

@@ -1,0 +1,161 @@
+import { useState, type FormEvent } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSearchParams } from 'react-router-dom'
+import { Button, EmptyState, ErrorState, Modal, PageHeader, Skeleton } from '../../ui'
+import { useWorkspace } from '../../workspace-context'
+import { ApiError, apiRequest } from '../../workspace-api'
+import { readDirectory } from '../organizations/directory'
+import '../scripts/scripts.css'
+import './inbound-groups.css'
+
+interface Field { key: string; label: string; type: 'text' | 'select'; options?: string[]; default: string; max?: number; ref?: 'script' | 'ingroup' }
+interface Section { name: string; fields: Field[] }
+interface Agent { user_id: number; name: string; rank: number; grade: number }
+interface InGroup {
+  code: string; name: string; active: 'Y' | 'N'; user_group_id: number | null; user_group: string | null
+  priority: string; call_time: string; color: string; agent_count: number; revision: number
+  settings?: Record<string, string>; agents?: Agent[]
+}
+const errorText = (error: unknown) => error instanceof ApiError ? (Object.values(error.fields)[0] ?? error.message) : 'The change could not be saved.'
+
+export function InboundGroups() {
+  const { orgId, session, organizations } = useWorkspace()
+  const [params, setParams] = useSearchParams()
+  const base = '/api/v1/organizations/' + orgId + '/inbound-groups'
+  const canEdit = !!session?.permissions.includes('inbound.manage') && ['manager', 'owner'].includes(organizations.find((o) => o.id === orgId)?.role ?? '')
+  const view = params.get('view') ?? 'list'
+  const code = params.get('group')
+  const go = (next: Record<string, string>) => setParams(next)
+  const list = useQuery({ queryKey: ['in-groups', orgId], queryFn: ({ signal }) => readDirectory<InGroup>(base, signal) })
+  if (!orgId) return <EmptyState title="Select an organization" />
+  return (
+    <div className="sc">
+      <PageHeader title="In-Groups" description="The queues inbound calls wait in: their settings and the agents who take their calls." />
+      <nav className="sc-tabs" aria-label="In-group screens">
+        <button type="button" className={view === 'list' ? 'on' : ''} onClick={() => go({})}>Show In-Groups</button>
+        {canEdit && <button type="button" className={view === 'add' ? 'on' : ''} onClick={() => go({ view: 'add' })}>Add A New In-Group</button>}
+      </nav>
+      {list.isPending ? <Skeleton /> : list.isError ? <ErrorState message={list.error.message} retry={() => void list.refetch()} />
+        : view === 'add' && canEdit ? <GroupForm key="new" base={base} orgId={orgId} others={list.data} onDone={(c) => go({ view: 'modify', group: c })} />
+        : view === 'modify' && code ? <Modify key={code} base={base} orgId={orgId} code={code} canEdit={canEdit} others={list.data} onDone={() => go({})} />
+        : (
+          <div className="sc-scroll">
+            <table className="sc-table">
+              <thead><tr><th>In-Group</th><th>Name</th><th>Priority</th><th>Active</th><th>Admin group</th><th>Time</th><th>Agents</th><th>Modify</th></tr></thead>
+              <tbody>
+                {list.data.length === 0 && <tr><td colSpan={8} className="sc-empty">No in-groups yet</td></tr>}
+                {list.data.map((g) => (
+                  <tr key={g.code}>
+                    <td><button type="button" className="sc-link" onClick={() => go({ view: 'modify', group: g.code })}>{g.code}</button></td>
+                    <td>{g.name}</td><td>{g.priority}</td><td>{g.active}</td><td>{g.user_group ?? '---ALL---'}</td><td>{g.call_time}</td><td>{g.agent_count}</td>
+                    <td><button type="button" className="sc-link" onClick={() => go({ view: 'modify', group: g.code })}>MODIFY</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+    </div>
+  )
+}
+
+function Modify({ base, orgId, code, canEdit, others, onDone }: { base: string; orgId: number; code: string; canEdit: boolean; others: InGroup[]; onDone: () => void }) {
+  const group = useQuery({ queryKey: ['in-group', orgId, code], queryFn: async ({ signal }) => (await apiRequest<InGroup>(base + '/' + code, { signal })).data })
+  if (group.isPending) return <Skeleton />
+  if (group.isError) return <ErrorState message={group.error.message} retry={() => void group.refetch()} />
+  return <GroupForm key={group.data.revision} base={base} orgId={orgId} group={group.data} others={others} canEdit={canEdit} onDone={onDone} />
+}
+
+function GroupForm({ base, orgId, group, others, canEdit = true, onDone }: { base: string; orgId: number; group?: InGroup; others: InGroup[]; canEdit?: boolean; onDone: (code: string) => void }) {
+  const cache = useQueryClient()
+  const [code, setCode] = useState(group?.code ?? '')
+  const [name, setName] = useState(group?.name ?? '')
+  const [active, setActive] = useState<'Y' | 'N'>(group?.active ?? 'Y')
+  const [team, setTeam] = useState(group?.user_group_id ? String(group.user_group_id) : '')
+  const [values, setValues] = useState<Record<string, string>>(group?.settings ?? {})
+  const [agents, setAgents] = useState<Record<number, { rank: number; grade: number }>>(
+    Object.fromEntries((group?.agents ?? []).map((a) => [a.user_id, { rank: a.rank, grade: a.grade }])))
+  const [deleting, setDeleting] = useState(false)
+  const root = base.replace(/\/inbound-groups$/, '')
+  const catalog = useQuery({ queryKey: ['in-group-catalog', orgId], queryFn: async ({ signal }) => (await apiRequest<{ sections: Section[] }>(base + '/catalog', { signal })).data.sections })
+  const teams = useQuery({ queryKey: ['ig-teams', orgId], queryFn: ({ signal }) => readDirectory<{ id: number; name: string }>(root + '/teams', signal) })
+  const scripts = useQuery({ queryKey: ['ig-scripts', orgId], retry: false, queryFn: ({ signal }) => readDirectory<{ code: string; name: string }>(root + '/scripts', signal) })
+  const members = useQuery({ queryKey: ['ig-members', orgId], queryFn: ({ signal }) => readDirectory<{ id: number; name: string; active?: boolean }>(root + '/memberships', signal) })
+  const get = (f: Field) => values[f.key] ?? group?.settings?.[f.key] ?? f.default
+  const settings = Object.fromEntries((catalog.data ?? []).flatMap((s) => s.fields).map((f) => [f.key, get(f)]))
+  const body = {
+    name, active, user_group_id: team ? Number(team) : null, settings,
+    agents: Object.entries(agents).map(([id, a]) => ({ user_id: Number(id), rank: a.rank, grade: a.grade })),
+  }
+  const save = useMutation({
+    mutationFn: async () => (await apiRequest<InGroup>(group ? base + '/' + group.code : base, { method: group ? 'PUT' : 'POST',
+      body: JSON.stringify(group ? { expected_revision: group.revision, ...body } : { code, ...body }) })).data,
+    onSuccess: async (saved) => { await cache.invalidateQueries({ queryKey: ['in-groups'] }); await cache.invalidateQueries({ queryKey: ['in-group'] }); onDone(saved.code) },
+  })
+  const remove = useMutation({
+    mutationFn: () => apiRequest(base + '/' + group!.code, { method: 'DELETE' }),
+    onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['in-groups'] }); onDone('') },
+  })
+  const submit = (e: FormEvent) => { e.preventDefault(); save.mutate() }
+  const input = (f: Field) => {
+    const id = 'ig-' + f.key
+    if (f.options) return <select id={id} value={get(f)} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} disabled={!canEdit}>{f.options.map((o) => <option key={o}>{o}</option>)}</select>
+    if (f.ref === 'script') return <select id={id} value={get(f)} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} disabled={!canEdit}><option value="">NONE</option>{scripts.data?.map((s) => <option key={s.code} value={s.code}>{s.code} - {s.name}</option>)}</select>
+    if (f.ref === 'ingroup') return <select id={id} value={get(f)} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} disabled={!canEdit}><option value="">---NONE---</option>{others.filter((o) => o.code !== group?.code).map((o) => <option key={o.code} value={o.code}>{o.code} - {o.name}</option>)}</select>
+    return <input id={id} value={get(f)} maxLength={f.max ?? 255} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} disabled={!canEdit} />
+  }
+  const setAgent = (id: number, patch: Partial<{ rank: number; grade: number }> | null) =>
+    setAgents((now) => { const next = { ...now }; if (patch === null) delete next[id]; else next[id] = { rank: 0, grade: 1, ...now[id], ...patch }; return next })
+  return (
+    <form className="sc-form ig-form" onSubmit={submit}>
+      <h2>{group ? 'Modify in-group: ' + group.code : 'Add a new in-group'}</h2>
+      <label><span>Group ID</span><input value={code} onChange={(e) => setCode(e.target.value)} maxLength={20} disabled={!!group} required pattern="[A-Za-z0-9_]{1,20}" /></label>
+      <label><span>Group Name</span><input value={name} onChange={(e) => setName(e.target.value)} maxLength={30} disabled={!canEdit} required /></label>
+      <label><span>Active</span><select value={active} onChange={(e) => setActive(e.target.value as 'Y' | 'N')} disabled={!canEdit}><option>Y</option><option>N</option></select></label>
+      <label><span>Admin User Group</span>
+        <select value={team} onChange={(e) => setTeam(e.target.value)} disabled={!canEdit}>
+          <option value="">All Admin User Groups</option>
+          {teams.data?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+        </select></label>
+      {catalog.isPending ? <Skeleton /> : catalog.data?.map((s, i) => (
+        <details key={s.name} className="ig-section" open={i === 0}>
+          <summary>{s.name}</summary>
+          <div className="ig-grid">{s.fields.map((f) => <label key={f.key} htmlFor={'ig-' + f.key}><span>{f.label}</span>{input(f)}</label>)}</div>
+        </details>
+      ))}
+      <details className="ig-section" open>
+        <summary>Agents who take this group's calls ({Object.keys(agents).length})</summary>
+        <div className="sc-scroll">
+          <table className="sc-table">
+            <thead><tr><th>Take calls</th><th>Agent</th><th>Rank</th><th>Grade</th></tr></thead>
+            <tbody>
+              {members.data?.map((m) => {
+                const a = agents[m.id]
+                return (
+                  <tr key={m.id}>
+                    <td><input type="checkbox" aria-label={'Take calls: ' + m.name} checked={!!a} disabled={!canEdit} onChange={(e) => setAgent(m.id, e.target.checked ? {} : null)} /></td>
+                    <td>{m.name}</td>
+                    <td><select aria-label={'Rank ' + m.name} value={a?.rank ?? 0} disabled={!canEdit || !a} onChange={(e) => setAgent(m.id, { rank: Number(e.target.value) })}>{Array.from({ length: 19 }, (_, n) => 9 - n).map((n) => <option key={n}>{n}</option>)}</select></td>
+                    <td><input aria-label={'Grade ' + m.name} type="number" min={1} max={100} value={a?.grade ?? 1} disabled={!canEdit || !a} onChange={(e) => setAgent(m.id, { grade: Math.min(100, Math.max(1, Number(e.target.value) || 1)) })} /></td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      </details>
+      <div className="sc-actions">
+        {canEdit && <Button type="submit" variant="primary" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'SUBMIT'}</Button>}
+        {canEdit && group && <Button variant="danger" onClick={() => setDeleting(true)}>Delete in-group</Button>}
+      </div>
+      {save.isError && <p className="sc-error" role="alert">{save.error instanceof ApiError && save.error.status === 409 ? 'Someone else changed this in-group. Reload and try again.' : errorText(save.error)}</p>}
+      {deleting && group && (
+        <Modal title="Delete in-group?" onClose={() => { if (!remove.isPending) setDeleting(false) }}>
+          <p>{group.code} - {group.name} and its agent list will be removed.</p>
+          {remove.isError && <p className="sc-error" role="alert">{errorText(remove.error)}</p>}
+          <div className="actions"><Button variant="danger" disabled={remove.isPending} onClick={() => remove.mutate()}>Delete</Button><Button onClick={() => setDeleting(false)}>Cancel</Button></div>
+        </Modal>
+      )}
+    </form>
+  )
+}

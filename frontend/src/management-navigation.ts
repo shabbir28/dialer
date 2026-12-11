@@ -38,6 +38,7 @@ export const managementMenu = [
       ['/numbers', 'Numbers'],
       ['/ivr', 'IVR'],
       ['/queues', 'Queues'],
+      ['/in-groups', 'In-Groups'],
       ['/conferences', 'Conferences'],
       ['/voicemail', 'Voicemail'],
     ],
