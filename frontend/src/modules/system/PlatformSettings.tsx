@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, apiRequest, initializeCsrf } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
@@ -48,13 +48,15 @@ export default function PlatformSettings() {
   const cache = useQueryClient()
   const [draft, setDraft] = useState<Draft>({})
   const [search, setSearch] = useState('')
+  const [group, setGroup] = useState('')
   const view = useQuery({ queryKey: ['platform-settings'], queryFn: async ({ signal }) => (await apiRequest<View>(url, { signal })).data })
   const save = useMutation({
     mutationFn: async () => { await initializeCsrf(); return apiRequest<View>(url, { method: 'PATCH', body: JSON.stringify({ expected_revision: view.data?.revision, values: draft }) }) },
     onSuccess: async result => { cache.setQueryData(['platform-settings'], result.data); setDraft({}); notify('System settings saved.'); await cache.invalidateQueries({ queryKey: ['display-settings'] }) },
   })
   const needle = search.trim().toLowerCase()
-  const sections = useMemo(() => (view.data?.sections ?? []).map(section => ({ ...section, fields: section.fields.filter(field => !needle || field.label.toLowerCase().includes(needle) || field.key.includes(needle)) })).filter(section => section.fields.length), [view.data, needle])
+  const sections = useMemo(() => (view.data?.sections ?? []).filter(section => !group || section.id === group).map(section => ({ ...section, fields: section.fields.filter(field => !needle || field.label.toLowerCase().includes(needle) || field.key.includes(needle)) })).filter(section => section.fields.length), [view.data, needle, group])
+  const total = sections.reduce((sum, section) => sum + section.fields.length, 0)
   const changed = Object.keys(draft).length
   const conflict = save.error instanceof ApiError && save.error.status === 409
   return <div className="page-stack">
@@ -62,23 +64,34 @@ export default function PlatformSettings() {
       <Button variant="primary" disabled={!changed || save.isPending} onClick={() => save.mutate()}>{save.isPending ? 'Saving…' : changed ? `Save ${changed} change${changed === 1 ? '' : 's'}` : 'Save'}</Button>
       {changed > 0 && <Button disabled={save.isPending} onClick={() => setDraft({})}>Discard changes</Button>}
     </PageHeader>
-    <input type="search" aria-label="Find a setting" placeholder="Find a setting" value={search} onChange={e => setSearch(e.target.value)} />
+    <div className="flex flex-wrap items-center gap-3">
+      <input type="search" aria-label="Find a setting" placeholder="Find a setting" value={search} onChange={e => setSearch(e.target.value)} className="min-w-[14rem] flex-1" />
+      <select aria-label="Group" value={group} onChange={e => setGroup(e.target.value)}>
+        <option value="">All groups</option>
+        {view.data?.sections.map(section => <option key={section.id} value={section.id}>{section.title}</option>)}
+      </select>
+      {view.data && <span className="text-muted">{total} setting{total === 1 ? '' : 's'}</span>}
+    </div>
     {save.isError && <ErrorState message={conflict ? 'Someone else changed the settings. Reload and make your changes again.' : save.error.message} retry={conflict ? () => { setDraft({}); void view.refetch() } : undefined} />}
-    {view.isError ? <ErrorState message={view.error.message} retry={() => void view.refetch()} /> : !view.data ? <Skeleton label="Loading system settings" /> : sections.map(section => <section key={section.id} className="panel" aria-label={section.title}>
-      <div className="panel-heading"><h2>{section.title}</h2></div>
-      {section.note && <p className="text-muted px-4">{section.note}</p>}
-      <dl className="divide-y divide-[var(--line)] px-4">
-        {section.fields.map(field => {
-          const [label, tone] = effectText[field.effect]
-          const value = field.key in draft ? draft[field.key]! : field.value
-          return <div key={field.key} className="grid gap-1 py-2 sm:grid-cols-[minmax(12rem,1fr)_2fr_auto] sm:items-center">
-            <dt><label htmlFor={'ps-' + field.key}>{field.label}</label></dt>
-            <dd>{field.kind === 'ro' ? <Control field={field} value={null} onChange={() => undefined} /> : <Control field={field} value={value} onChange={next => setDraft(current => ({ ...current, [field.key]: next }))} />}
-              {field.help && <small className="block text-muted">{field.help}</small>}</dd>
-            <dd><Status tone={tone}>{label}</Status></dd>
-          </div>
-        })}
-      </dl>
-    </section>)}
+    {view.isError ? <ErrorState message={view.error.message} retry={() => void view.refetch()} /> : !view.data ? <Skeleton label="Loading system settings" /> : !sections.length ? <p className="text-muted">No setting matches.</p> : <div className="table-scroll">
+      <table aria-label="System settings">
+        <thead><tr><th scope="col">Setting</th><th scope="col">Value</th><th scope="col">Status</th></tr></thead>
+        <tbody>
+          {sections.map(section => <Fragment key={section.id}>
+            <tr><th colSpan={3} scope="colgroup" className="text-left">{section.title}{section.note && <small className="block font-normal text-muted">{section.note}</small>}</th></tr>
+            {section.fields.map(field => {
+              const [label, tone] = effectText[field.effect]
+              const value = field.key in draft ? draft[field.key]! : field.value
+              return <tr key={field.key}>
+                <td><label htmlFor={'ps-' + field.key}>{field.label}</label></td>
+                <td>{field.kind === 'ro' ? <Control field={field} value={null} onChange={() => undefined} /> : <Control field={field} value={value} onChange={next => setDraft(current => ({ ...current, [field.key]: next }))} />}
+                  {field.help && <small className="block text-muted">{field.help}</small>}</td>
+                <td><Status tone={tone}>{label}</Status></td>
+              </tr>
+            })}
+          </Fragment>)}
+        </tbody>
+      </table>
+    </div>}
   </div>
 }
