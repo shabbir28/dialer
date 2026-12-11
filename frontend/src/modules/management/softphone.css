@@ -116,3 +116,7 @@
 .phone-force-card { display: grid; gap: 8px; justify-items: center; text-align: center; padding: 22px 26px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); max-width: 360px; }
 .phone-force-card h2 { margin: 0; font-size: 18px; }
 .phone-force-card p { margin: 0; }
+.phone-lead { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 14px; margin: 8px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 12px; }
+.phone-lead div { display: flex; flex-direction: column; min-width: 0; }
+.phone-lead dt { color: var(--muted); font-size: 11px; }
+.phone-lead dd { margin: 0; overflow-wrap: anywhere; }

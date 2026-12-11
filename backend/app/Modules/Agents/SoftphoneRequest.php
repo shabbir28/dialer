@@ -23,6 +23,7 @@ final class SoftphoneRequest extends ApiRequest
     {
         return match ($this->route()->getName()) {
             'softphone.choices', 'softphone.dispositions' => self::paginationRules(),
+            'softphone.lead' => ['number' => ['required', 'string', 'regex:/^\+?[0-9 ()-]{7,20}$/D']],
             'softphone.pause-codes', 'softphone.campaign-settings', 'softphone.agent-stats', 'softphone.callbacks.index' => [],
             'softphone.callbacks.store' => [
                 'number' => ['required', 'string', 'regex:/^\+?[0-9 ()-]{7,20}$/D'],

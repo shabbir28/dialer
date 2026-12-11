@@ -72,4 +72,37 @@ final class CampaignManualControlsTest extends WorkspaceTestCase
         $this->getJson($openBase.'/softphone/campaign-settings')->assertOk()->assertJsonPath('data.settings.recording_allowed', 'Y')
             ->assertJsonPath('data.settings.xferconf_a_number', '8300')->assertJsonPath('data.settings.enable_xfer_presets', 'ENABLED');
     }
+
+    public function test_the_agent_screen_shows_the_lead_with_the_campaigns_screen_labels(): void
+    {
+        [$super, $agent, $org, $base] = $this->agent(['screen_labels' => 'SPANISH', 'disable_alter_custphone' => 'N']);
+        $this->asMember($super);
+        $this->postJson($base.'/admin/screen-labels', ['code' => 'SPANISH', 'settings' => ['label_name' => 'Spanish', 'label_first_name' => 'Nombre', 'label_city' => 'Ciudad']])->assertCreated();
+        $campaign = DB::table('campaigns')->where('organization_id', $org)->value('id');
+        $mine = DB::table('lead_lists')->insertGetId(['organization_id' => $org, 'name' => 'Mine', 'fields' => '[]']);
+        $other = DB::table('lead_lists')->insertGetId(['organization_id' => $org, 'name' => 'Other', 'fields' => '[]']);
+        DB::table('configuration_records')->insert(['organization_id' => $org, 'kind' => 'list-preferences', 'name' => (string) $mine, 'fields' => json_encode(['campaign_id' => $campaign]), 'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        foreach ([[$mine, '3055550101', 'Ana', 'Miami'], [$other, '3055550202', 'Bob', 'Tampa']] as [$list, $phone, $first, $city]) {
+            DB::table('lead_records')->insert(['organization_id' => $org, 'list_id' => $list, 'subject_ref' => 'sub_'.Str::lower(Str::random(8)),
+                'attributes' => json_encode(['phone_number' => $phone, 'first_name' => $first, 'city' => $city, 'comments' => 'Call after 5']), 'provenance' => 'lab']);
+        }
+        $this->asMember($agent);
+        $lead = $this->getJson($base.'/softphone/lead?number=%2B1%20(305)%20555-0101')->assertOk()->json('data.lead');
+        $this->assertSame('Mine', $lead['list_name']);
+        $fields = collect($lead['fields'])->pluck('label', 'key');
+        $this->assertSame('Nombre', $fields['first_name']);
+        $this->assertSame('Ciudad', $fields['city']);
+        $this->assertSame('Comments', $fields['comments'], 'a label the screen did not change keeps its default');
+        $this->assertContains('phone_number', $fields->keys()->all());
+        $this->getJson($base.'/softphone/lead?number=3055550202')->assertOk()->assertJsonPath('data.lead', null);   // a list outside the campaign
+        $this->getJson($base.'/softphone/lead?number=bad')->assertStatus(422);
+
+        $this->asMember($super);
+        $row = collect($this->getJson($base.'/campaigns?per_page=100')->json('data'))->firstWhere('id', $campaign);
+        $options = $row['configuration']['options'];
+        $options['vicidial']['disable_alter_custphone'] = 'HIDE';
+        $this->patchJson($base.'/campaigns/'.$campaign, ['expected_revision' => $row['configuration']['revision'], 'options' => $options])->assertOk();
+        $this->asMember($agent);
+        $this->assertNotContains('phone_number', collect($this->getJson($base.'/softphone/lead?number=3055550101')->json('data.lead.fields'))->pluck('key')->all(), 'Phone Hide');
+    }
 }

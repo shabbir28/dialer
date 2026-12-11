@@ -244,6 +244,13 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     queryFn: async ({ signal }) => (await apiRequest<{ script: { code: string; name: string; color: string; html: string } | null }>(base + '/script?number=' + encodeURIComponent(call!.number), { signal })).data.script,
     staleTime: 60_000,
   })
+  // The customer information of the call: the lead behind the number, named with the campaign's Screen Labels.
+  const lead = useQuery({
+    queryKey: ['softphone-lead', org, call?.number],
+    enabled: assignment.isSuccess && (phase === 'connected' || phase === 'dialing' || phase === 'wrapup') && !!call?.number,
+    queryFn: async ({ signal }) => (await apiRequest<{ lead: { id: number; list_name: string; fields: { key: string; label: string; value: string }[] } | null }>(base + '/lead?number=' + encodeURIComponent(call!.number), { signal })).data.lead,
+    staleTime: 60_000,
+  })
   const [number, setNumber] = useState('')
   const [muted, setMuted] = useState(false)
   const [held, setHeld] = useState(false)
@@ -918,6 +925,11 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                   <button type="button" className="phone-call" onClick={answer}><Phone size={18} />Answer</button>
                   {allows('hangup') && <button type="button" className="phone-hangup" disabled={requestingAction} onClick={() => void authorized('hangup', () => { if (liveRef.current) { liveRef.current = false; setLiveMode(false); browser.declineIncoming() } finish('declined') })}><PhoneOff size={18} />Decline</button>}
                 </div>
+              )}
+              {(phase === 'connected' || phase === 'dialing') && lead.data && (
+                <dl className="phone-lead" aria-label="Customer information">
+                  {lead.data.fields.map((f) => <div key={f.key}><dt>{f.label}</dt><dd>{f.value}</dd></div>)}
+                </dl>
               )}
               {phase === 'connected' && script.data && (
                 <details className="phone-script" open>

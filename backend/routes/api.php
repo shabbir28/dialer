@@ -57,6 +57,8 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         ->whereNumber('organization')->name('softphone.call-state');
     Route::get('organizations/{organization}/softphone/webrtc', \App\Modules\Agents\SoftphoneWebRtcController::class)
         ->whereNumber('organization')->name('softphone.webrtc');
+    Route::get('organizations/{organization}/softphone/lead', \App\Modules\Agents\SoftphoneLeadController::class)
+        ->whereNumber('organization')->name('softphone.lead');
     Route::post('organizations/{organization}/softphone/dial', \App\Modules\Agents\SoftphoneDialController::class)
         ->whereNumber('organization')->name('softphone.dial');
     Route::controller(\App\Modules\Agents\SoftphoneControlController::class)->prefix('organizations/{organization}/softphone')->whereNumber('organization')->group(function (): void {
