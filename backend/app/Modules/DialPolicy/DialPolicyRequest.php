@@ -18,7 +18,19 @@ final class DialPolicyRequest extends ApiRequest
         $p = fn (string $presence): string => $presence;
 
         return match ($this->route()->getName()) {
-            'areacode-caller-ids.index', 'dial-presets.index' => self::paginationRules(),
+            'areacode-caller-ids.index', 'dial-presets.index', 'lead-recycle.index' => self::paginationRules(),
+            'lead-recycle.store' => [
+                'status' => ['required', \Illuminate\Validation\Rule::in(LeadRecycle::STATUSES)],
+                'delay_minutes' => ['required', 'integer:strict', 'between:0,525600'],
+                'max_attempts' => ['required', 'integer:strict', 'between:1,100'],
+                'active' => ['sometimes', 'boolean:strict'],
+            ],
+            'lead-recycle.update' => [
+                'status' => ['sometimes', \Illuminate\Validation\Rule::in(LeadRecycle::STATUSES)],
+                'delay_minutes' => ['sometimes', 'integer:strict', 'between:0,525600'],
+                'max_attempts' => ['sometimes', 'integer:strict', 'between:1,100'],
+                'active' => ['sometimes', 'boolean:strict'],
+            ],
             'areacode-caller-ids.store' => [
                 'areacode' => ['required', 'string', 'regex:/\A[2-9][0-9]{2}\z/'],
                 'caller_id' => ['required', 'string', 'max:20'],

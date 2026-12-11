@@ -15,6 +15,21 @@ final class SoftphoneAutoLead
     /** @param list<int>|null $campaignIds Null grants organization-wide campaign access. */
     public function next(int $organization, int $after, ?array $campaignIds): ?object
     {
+        $recycle = app(\App\Modules\DialPolicy\LeadRecycle::class);
+        // Skip leads that a recycle rule says must wait or have used their attempts.
+        for ($tries = 0; $tries < 200; $tries++) {
+            $lead = $this->candidate($organization, $after, $campaignIds);
+            if ($lead === null || $recycle->allows($organization, (string) $lead->number)) {
+                return $lead;
+            }
+            $after = (int) $lead->id;
+        }
+
+        return null;
+    }
+
+    private function candidate(int $organization, int $after, ?array $campaignIds): ?object
+    {
         $preferences = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'list-preferences')
             ->select('name', 'fields');
         $records = DB::table('lead_records as r')

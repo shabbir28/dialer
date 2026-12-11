@@ -13,6 +13,12 @@ Route::prefix('organizations/{organization}')->whereNumber('organization')->grou
         Route::patch('{rule}', 'update')->whereNumber('rule')->name('areacode-caller-ids.update');
         Route::delete('{rule}', 'destroy')->whereNumber('rule')->name('areacode-caller-ids.destroy');
     });
+    Route::controller(\App\Modules\DialPolicy\LeadRecycleRuleController::class)->prefix('lead-recycle-rules')->group(function (): void {
+        Route::get('', 'index')->name('lead-recycle.index');
+        Route::post('', 'store')->name('lead-recycle.store');
+        Route::patch('{rule}', 'update')->whereNumber('rule')->name('lead-recycle.update');
+        Route::delete('{rule}', 'destroy')->whereNumber('rule')->name('lead-recycle.destroy');
+    });
     Route::controller(DialPresetController::class)->prefix('dial-presets')->group(function (): void {
         Route::get('', 'index')->name('dial-presets.index');
         Route::post('', 'store')->name('dial-presets.store');
