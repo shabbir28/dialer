@@ -28,8 +28,8 @@ final class SoftphoneCallTest extends WorkspaceTestCase
         $specificId = $this->postJson($settings, ['name' => 'Interested', 'fields' => $fields + ['code' => 'RENEW', 'campaign_id' => $campaignId]])
             ->assertCreated()->json('data.id');
         $this->getJson($options)->assertOk()->assertJsonCount(2, 'data')
-            ->assertJsonPath('data.0', ['id' => $globalId, 'label' => 'Interested', 'campaign_name' => null, 'shortcut' => null])
-            ->assertJsonPath('data.1', ['id' => $specificId, 'label' => 'Interested', 'campaign_name' => 'Renewals', 'shortcut' => null]);
+            ->assertJsonPath('data.0', ['id' => $globalId, 'label' => 'Interested', 'campaign_name' => null, 'shortcut' => null, 'callback' => false])
+            ->assertJsonPath('data.1', ['id' => $specificId, 'label' => 'Interested', 'campaign_name' => 'Renewals', 'shortcut' => null, 'callback' => false]);
         $call = ['client_ref' => (string) Str::uuid(), 'direction' => 'inbound', 'number' => '101', 'outcome' => 'completed',
             'duration_seconds' => 6, 'started_at' => '2026-12-08T09:00:00Z', 'disposition' => null,
             'disposition_id' => $specificId, 'notes' => null, 'transferred_to' => null];

@@ -30,7 +30,8 @@ final class SoftphoneCallController
         // Besides the shared dispositions, a member gets the statuses of the campaigns they work on.
         $campaigns = $includeCampaigns ? null : ($this->access->ids($actor, $organization) ?? []);
         $choices = SoftphoneDispositions::available($organization, $allowCallbacks, $includeCampaigns, $campaigns)
-            ->select('configuration_records.id', 'configuration_records.name')->selectRaw("configuration_records.fields->>'shortcut' as shortcut");
+            ->select('configuration_records.id', 'configuration_records.name')->selectRaw("configuration_records.fields->>'shortcut' as shortcut")
+            ->selectRaw("(configuration_records.fields->>'category' = 'Callback' or coalesce(configuration_records.fields->>'callback', 'No') = 'Yes') as is_callback");
         if ($includeCampaigns) {
             $choices->addSelect('campaigns.name as campaign_name');
         }
@@ -40,6 +41,7 @@ final class SoftphoneCallController
         return ApiResponse::page($request, $page, static fn ($row): array => [
             'id' => $row->id, 'label' => $row->name, 'campaign_name' => $row->campaign_name ?? null,
             'shortcut' => is_string($row->shortcut) && preg_match('/^[1-9]$/D', $row->shortcut) === 1 ? $row->shortcut : null,
+            'callback' => (bool) $row->is_callback,
         ]);
     }
 
@@ -103,6 +105,11 @@ final class SoftphoneCallController
                 },
             );
         }, 3);
+
+        if ($call->wasRecentlyCreated && $call->direction === 'outbound') {
+            // Handling the lead ends the callback this agent had started on it.
+            app(AgentCallbacks::class)->finishFor($actor, $organization, (string) $call->number);
+        }
 
         return ApiResponse::success($request, $call->summary(), $call->wasRecentlyCreated ? 201 : 200);
     }

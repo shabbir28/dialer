@@ -14,14 +14,19 @@ final class CampaignSettings
     public const AGENT_KEYS = ['per_call_notes', 'wrapup_seconds', 'wrapup_message', 'wrapup_bypass', 'disable_dispo_screen', 'disable_dispo_status',
         'dispo_max', 'dispo_max_dispo', 'pause_after_each_call', 'scheduled_callbacks', 'agent_pause_codes_active',
         'pause_max', 'ready_max_logout', 'manual_dial_filter', 'agent_screen_time_display', 'display_queue_count',
-        'agent_display_dialable_leads', 'hide_call_log_info'];
+        'agent_display_dialable_leads', 'hide_call_log_info', 'scheduled_callbacks_alert', 'scheduled_callbacks_count', 'callback_days_limit',
+        'callback_active_limit', 'callback_display_days', 'my_callback_option', 'show_previous_callback', 'callback_dnc', 'callback_useronly_move_minutes',
+        'next_dial_my_callbacks'];
 
     /** What the softphone does when no campaign is set up on the VICIdial screens (today's behaviour). */
     private const NEUTRAL = ['per_call_notes' => 'ENABLED', 'wrapup_seconds' => '0', 'wrapup_message' => '', 'wrapup_bypass' => 'ENABLED',
         'disable_dispo_screen' => 'DISPO_ENABLED', 'disable_dispo_status' => '', 'dispo_max' => '0', 'dispo_max_dispo' => '', 'pause_after_each_call' => 'N',
         'scheduled_callbacks' => 'Y', 'agent_pause_codes_active' => 'N', 'pause_max' => '0', 'ready_max_logout' => '0', 'manual_dial_filter' => 'NONE',
         'agent_screen_time_display' => 'DISABLED', 'display_queue_count' => 'N', 'agent_display_dialable_leads' => 'N', 'hide_call_log_info' => 'N',
-        'hotkeys_active' => 'Y', 'manual_dial_allowed' => 'Y', 'transfers_allowed' => 'Y', 'recording_allowed' => 'Y'];
+        'hotkeys_active' => 'Y', 'manual_dial_allowed' => 'Y', 'transfers_allowed' => 'Y', 'recording_allowed' => 'Y',
+        'scheduled_callbacks_alert' => 'NONE', 'scheduled_callbacks_count' => 'ALL_ACTIVE', 'callback_days_limit' => '0', 'callback_active_limit' => '0',
+        'callback_display_days' => '0', 'my_callback_option' => 'UNCHECKED', 'show_previous_callback' => 'ENABLED', 'callback_dnc' => 'DISABLED',
+        'callback_useronly_move_minutes' => '0', 'next_dial_my_callbacks' => 'DISABLED', 'agent_only_callbacks_allowed' => 'Y'];
 
     public function __construct(private readonly CampaignAccess $access) {}
 
@@ -68,12 +73,23 @@ final class CampaignSettings
         if ($value('scheduled_callbacks') === '0') {
             $settings['scheduled_callbacks'] = 'N';
         }
+        // Agent-Only Callbacks 0 means this agent's callbacks are always for anyone; Next-Dial My Callbacks can be set per user.
+        $settings['agent_only_callbacks_allowed'] = $value('agentonly_callbacks') === '1' ? 'Y' : 'N';
+        if (in_array($value('next_dial_my_callbacks'), ['ENABLED', 'DISABLED'], true)) {
+            $settings['next_dial_my_callbacks'] = $value('next_dial_my_callbacks');
+        }
         $settings['hotkeys_active'] = $value('hotkeys_active') === '1' ? 'Y' : 'N';
         $settings['manual_dial_allowed'] = $value('agentcall_manual') === '0' ? 'N' : 'Y';
         $settings['transfers_allowed'] = $value('vicidial_transfers') === '0' ? 'N' : 'Y';
         $settings['recording_allowed'] = $value('vicidial_recording') === '0' ? 'N' : 'Y';
 
         return ['campaign' => $result['campaign'], 'settings' => $settings];
+    }
+
+    /** The effective settings, or today's defaults when nothing is set up for the member. @return array<string, string> */
+    public function orDefaults(User $user, int $organization): array
+    {
+        return $this->effective($user, $organization)['settings'] ?? self::NEUTRAL;
     }
 
     /** Whether the member's VICIdial user screen allows manual dialing, transfers or recording control. */
@@ -114,7 +130,7 @@ final class CampaignSettings
         foreach (self::AGENT_KEYS as $key) {
             $settings[$key] = (string) ($saved[$key] ?? $defaults[$key] ?? '');
         }
-        $settings += ['hotkeys_active' => 'Y', 'manual_dial_allowed' => 'Y', 'transfers_allowed' => 'Y', 'recording_allowed' => 'Y'];
+        $settings += ['hotkeys_active' => 'Y', 'manual_dial_allowed' => 'Y', 'transfers_allowed' => 'Y', 'recording_allowed' => 'Y', 'agent_only_callbacks_allowed' => 'Y'];
 
         return ['campaign' => $campaign, 'settings' => $settings];
     }

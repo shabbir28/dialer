@@ -81,6 +81,30 @@ final class SoftphoneController
         return ApiResponse::success($request, app(\App\Modules\Campaigns\CampaignSettings::class)->effective($request->user(), $organization));
     }
 
+    /** The agent's scheduled callbacks and the rules the campaign sets for them. */
+    public function callbacks(SoftphoneRequest $request, int $organization, \App\Modules\Agents\AgentCallbacks $callbacks): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
+
+        return ApiResponse::success($request, $callbacks->list($request->user(), $organization));
+    }
+
+    public function scheduleCallback(SoftphoneRequest $request, int $organization, \App\Modules\Agents\AgentCallbacks $callbacks): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
+
+        return ApiResponse::success($request, $callbacks->schedule($request->user(), $organization, $request->validated('number'),
+            \Carbon\CarbonImmutable::parse($request->validated('scheduled_at')), $request->validated('comments'), $request->validated('user_only')), 201);
+    }
+
+    public function moveCallback(SoftphoneRequest $request, int $organization, int $callback, \App\Modules\Agents\AgentCallbacks $callbacks): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
+        $callbacks->move($request->user(), $organization, $callback, $request->validated('status'));
+
+        return ApiResponse::success($request, ['id' => $callback, 'status' => $request->validated('status')]);
+    }
+
     /** The agent screen counters the member's campaign shows (today's calls and talk, queue, leads). */
     public function agentStats(SoftphoneRequest $request, int $organization): JsonResponse
     {

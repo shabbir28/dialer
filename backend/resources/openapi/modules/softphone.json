@@ -922,7 +922,8 @@
                           "id",
                           "label",
                           "campaign_name",
-                          "shortcut"
+                          "shortcut",
+                          "callback"
                         ],
                         "properties": {
                           "id": {
@@ -946,6 +947,10 @@
                             ],
                             "pattern": "^[1-9]$",
                             "description": "The campaign hot key (1-9) that picks this disposition during wrap-up, or null."
+                          },
+                          "callback": {
+                            "type": "boolean",
+                            "description": "True for a callback outcome: the softphone offers to schedule the callback."
                           }
                         }
                       }
@@ -2689,7 +2694,18 @@
                             "hotkeys_active",
                             "manual_dial_allowed",
                             "transfers_allowed",
-                            "recording_allowed"
+                            "recording_allowed",
+                            "scheduled_callbacks_alert",
+                            "scheduled_callbacks_count",
+                            "callback_days_limit",
+                            "callback_active_limit",
+                            "callback_display_days",
+                            "my_callback_option",
+                            "show_previous_callback",
+                            "callback_dnc",
+                            "callback_useronly_move_minutes",
+                            "next_dial_my_callbacks",
+                            "agent_only_callbacks_allowed"
                           ],
                           "properties": {
                             "per_call_notes": {
@@ -2773,6 +2789,39 @@
                                 "Y",
                                 "N"
                               ]
+                            },
+                            "scheduled_callbacks_alert": {
+                              "type": "string"
+                            },
+                            "scheduled_callbacks_count": {
+                              "type": "string"
+                            },
+                            "callback_days_limit": {
+                              "type": "string"
+                            },
+                            "callback_active_limit": {
+                              "type": "string"
+                            },
+                            "callback_display_days": {
+                              "type": "string"
+                            },
+                            "my_callback_option": {
+                              "type": "string"
+                            },
+                            "show_previous_callback": {
+                              "type": "string"
+                            },
+                            "callback_dnc": {
+                              "type": "string"
+                            },
+                            "callback_useronly_move_minutes": {
+                              "type": "string"
+                            },
+                            "next_dial_my_callbacks": {
+                              "type": "string"
+                            },
+                            "agent_only_callbacks_allowed": {
+                              "type": "string"
                             }
                           },
                           "description": "Null unless the member's campaign was saved on the VICIdial campaign screens or the member has VICIdial user settings."
@@ -2911,6 +2960,430 @@
           },
           "419": {
             "$ref": "#/components/responses/WorkspaceError419"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/callbacks": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "List the agent's scheduled callbacks and the rules of the campaign",
+        "operationId": "listSoftphoneCallbacks",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "items",
+                        "due",
+                        "count",
+                        "alert",
+                        "settings"
+                      ],
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "id",
+                              "number",
+                              "name",
+                              "scheduled_at",
+                              "comments",
+                              "user_only",
+                              "mine",
+                              "status",
+                              "due"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "number": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "scheduled_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "comments": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "user_only": {
+                                "type": "boolean"
+                              },
+                              "mine": {
+                                "type": "boolean"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "ACTIVE",
+                                  "LIVE"
+                                ]
+                              },
+                              "due": {
+                                "type": "boolean"
+                              }
+                            }
+                          }
+                        },
+                        "due": {
+                          "type": "integer"
+                        },
+                        "count": {
+                          "type": "integer"
+                        },
+                        "alert": {
+                          "type": "string"
+                        },
+                        "settings": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "allowed",
+                            "agent_only_allowed",
+                            "my_callback_default",
+                            "days_limit"
+                          ],
+                          "properties": {
+                            "allowed": {
+                              "type": "boolean"
+                            },
+                            "agent_only_allowed": {
+                              "type": "boolean"
+                            },
+                            "my_callback_default": {
+                              "type": "boolean"
+                            },
+                            "days_limit": {
+                              "type": "integer"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Schedule a callback for a number that has a lead record",
+        "operationId": "scheduleSoftphoneCallback",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "201": {
+            "description": "Created",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "number",
+                        "name",
+                        "scheduled_at",
+                        "comments",
+                        "user_only",
+                        "mine",
+                        "status",
+                        "due"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "number": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "scheduled_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "comments": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "user_only": {
+                          "type": "boolean"
+                        },
+                        "mine": {
+                          "type": "boolean"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "ACTIVE",
+                            "LIVE"
+                          ]
+                        },
+                        "due": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "number",
+                  "scheduled_at",
+                  "comments",
+                  "user_only"
+                ],
+                "properties": {
+                  "number": {
+                    "type": "string",
+                    "pattern": "^\\+?[0-9 ()-]{7,20}$"
+                  },
+                  "scheduled_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "comments": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 255
+                  },
+                  "user_only": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/callbacks/{callback}": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "name": "callback",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "put": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Start, finish or cancel a callback",
+        "operationId": "moveSoftphoneCallback",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "status"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "status": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "LIVE",
+                      "DONE",
+                      "CANCELLED"
+                    ]
+                  }
+                }
+              }
+            }
           }
         }
       }

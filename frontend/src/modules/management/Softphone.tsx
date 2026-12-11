@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { CallbackScheduler, CallbacksPanel, callbackError, toUtc, useCallbacks, type CallbackDraft } from './Callbacks'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AudioLines, Delete, Grid3x3, Mic, MicOff, Pause, Phone, PhoneForwarded, PhoneIncoming, PhoneOff, CircleDot, Users, Play, RefreshCw, Volume2, VolumeX } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -256,7 +257,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const [disposition, setDisposition] = useState('')
   const wrapupChoices = useQuery({
     queryKey: ['softphone-dispositions', org, session?.id, session?.role, allows('callback_disposition')],
-    queryFn: ({ signal }) => readDirectory<{id: number; label: string; campaign_name: string | null; shortcut?: string | null}>(base + '/dispositions', signal),
+    queryFn: ({ signal }) => readDirectory<{id: number; label: string; campaign_name: string | null; shortcut?: string | null; callback?: boolean}>(base + '/dispositions', signal),
     enabled: phase === 'wrapup',
     staleTime: 0,
   })
@@ -274,6 +275,10 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     return () => window.removeEventListener('keydown', onKey)
   }, [phase, wrapupChoices.data])
   const [notes, setNotes] = useState('')
+  // VICIdial scheduled callbacks: the agent's list, and the scheduler offered at wrap-up for a callback outcome.
+  const callbacks = useCallbacks(base, assignment.isSuccess && !agent)
+  const [draft, setDraft] = useState<CallbackDraft>({ at: '', comments: '', userOnly: false })
+  const [callbackProblem, setCallbackProblem] = useState('')
   const [saving, setSaving] = useState(false)
   const [requestingAction, setRequestingAction] = useState(false)
   const [error, setError] = useState('')
@@ -584,7 +589,20 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     setSaving(true); setError('')
     // Without a chosen disposition, the campaign may set the status (Disable Dispo Status / Dispo Call Max Status).
     const fallback = autoStatus || (dispoMode !== 'DISPO_ENABLED' ? rules?.disable_dispo_status : '') || ''
+    const chosen = wrapupChoices.data?.find((c) => String(c.id) === disposition)
+    const wantsCallback = !!chosen?.callback && callbacks.data?.settings.allowed === true && dispoMode === 'DISPO_ENABLED'
     try {
+      // A callback outcome schedules the callback first, so a refused one (no lead, limit reached) keeps the wrap-up open.
+      if (wantsCallback) {
+        setCallbackProblem('')
+        try {
+          await apiRequest(base + '/callbacks', { method: 'POST', body: JSON.stringify({ number: call.number, scheduled_at: toUtc(draft.at), comments: draft.comments.trim() || null, user_only: draft.userOnly }) })
+        } catch (e) {
+          setCallbackProblem(callbackError(e))
+          return
+        }
+        void callbacks.refetch()
+      }
       await apiRequest(base + '/calls', {
         method: 'POST',
         body: JSON.stringify({
@@ -594,7 +612,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
           notes: notesOn ? notes.trim() || null : null, transferred_to: call.transferredTo,
         }),
       })
-      reset(); setNotes(''); setNumber(''); setLiveNote('')
+      reset(); setNotes(''); setNumber(''); setLiveNote(''); setDraft({ at: '', comments: '', userOnly: callbacks.data?.settings.my_callback_default ?? false })
+      void callbacks.refetch()
       await cache.invalidateQueries({ queryKey: ['softphone-calls', org] })
       await cache.invalidateQueries({ queryKey: ['call-history', org] })
       notify('Call saved')
@@ -765,6 +784,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
             <AutoDialMode mode={paused ? 'pause' : mode} onChange={changeMode}
               disabled={!assignment.isSuccess || changingControls || (phase !== 'idle' && !autoCall)}
               activeDisabled={!!autoUnavailable} pauseDisabled={!assignment.data?.data.can_pause && !paused} />
+            {callbacks.data && <CallbacksPanel base={base} data={callbacks.data} busy={phase !== 'idle' || paused === true}
+              onDial={(item) => { setMode('manual'); setNumber(item.number.replace(/\s/g, '')) }} />}
             {showsStats && agentStats.data && (
               <dl className="phone-stats" aria-label="Your numbers today">
                 {agentStats.data.calls_today !== null && <div><dt>Calls today</dt><dd>{agentStats.data.calls_today}</dd></div>}
@@ -933,6 +954,9 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                   </option>)}
                 </select>
               </Field>}
+              {callbacks.data && wrapupChoices.data?.find((c) => String(c.id) === disposition)?.callback && callbacks.data.settings.allowed && dispoMode === 'DISPO_ENABLED' && (
+                <CallbackScheduler settings={callbacks.data.settings} value={draft} onChange={setDraft} error={callbackProblem} />
+              )}
               {dispoMax > 0 && <p className="phone-note-hint" role="status">Saves automatically in {Math.max(0, dispoMax - inWrap)}s.</p>}
               {disposition && dispoMode === 'DISPO_ENABLED' && <Button type="button" variant="quiet" disabled={saving} onClick={() => setDisposition('')}>Clear disposition</Button>}
               {wrapupChoices.isError && <ErrorState message="Could not load dispositions." retry={() => void wrapupChoices.refetch()}/>}

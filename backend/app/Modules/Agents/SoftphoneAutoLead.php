@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 final class SoftphoneAutoLead
 {
     /** @param list<int>|null $campaignIds Null grants organization-wide campaign access. */
-    public function next(int $organization, int $after, ?array $campaignIds): ?object
+    public function next(int $organization, int $after, ?array $campaignIds, ?array $onlySubjects = null): ?object
     {
         $preferences = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'list-preferences')
             ->select('name', 'fields');
@@ -55,6 +55,7 @@ final class SoftphoneAutoLead
             ->whereColumn('fields->subject_ref', 'candidate.subject_ref');
 
         return DB::query()->fromSub($numbers, 'candidate')->where('id', '>', $after)
+            ->when($onlySubjects !== null, fn ($q) => $q->whereIn('subject_ref', $onlySubjects ?: ['']))
             ->whereNotIn('subject_ref', $blocked)->whereNotExists($blacklist->toBase())
             ->where($consent->toBase(), '=', true)->orderBy('id')->first(['id', 'number']);
     }

@@ -8,6 +8,7 @@ use App\Modules\Campaigns\CampaignAccess;
 use App\Modules\Foundation\Http\ApiResponse;
 use App\Modules\Organizations\DirectoryAccess;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 
 final class SoftphoneAutoController
 {
@@ -17,6 +18,7 @@ final class SoftphoneAutoController
         SoftphoneExtension $extensions,
         AgentDialerPolicy $dialer,
         SoftphoneAutoLead $leads,
+        AgentCallbacks $callbacks,
     ): JsonResponse {
         $actor = $request->user();
         DirectoryAccess::scope($actor, $organization, 'useSoftphone');
@@ -34,9 +36,17 @@ final class SoftphoneAutoController
         if (!$actor->isSuperAdmin() && ($ownLeadsOnly || $actor->hasPermission('campaigns.read', $organization)) && class_exists(CampaignAccess::class)) {
             $campaignIds = app(CampaignAccess::class)->ids($actor, $organization);
         }
+        // Next-Dial My Callbacks: a callback that is due to this agent is dialed before the next ordinary lead.
+        $due = $callbacks->dueSubjects($actor, $organization);
+        $lead = $due === [] ? null : $leads->next($organization, 0, $campaignIds, $due);
+        if ($lead !== null) {
+            $callbacks->startFor($actor, $organization, (string) DB::table('lead_records')->where('id', $lead->id)->value('subject_ref'));
+        }
+        $lead ??= $leads->next($organization, $request->integer('after_id'), $campaignIds);
+
         return ApiResponse::success($request, [
             'mode' => 'simulation',
-            'lead' => $leads->next($organization, $request->integer('after_id'), $campaignIds),
+            'lead' => $lead,
         ])->header('Cache-Control', 'private, no-store');
     }
 }
