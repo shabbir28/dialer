@@ -80,6 +80,12 @@ final class DidVicidial
                 $errors['settings.filter_url'] = ['Enter an http or https address.'];
             }
         }
+        $menus = DB::table('call_menus')->where('organization_id', $organization)->pluck('code')->all();
+        foreach (['menu_id' => $settings['did_route'], 'filter_menu_id' => $filter !== 'DISABLED' ? $settings['filter_action'] : ''] as $key => $route) {
+            if ($route === 'CALLMENU' && trim($settings[$key]) !== '' && ! in_array($settings[$key], $menus, true)) {
+                $errors['settings.'.$key] = ['Choose a call menu that exists.'];
+            }
+        }
         $groups = null;
         foreach (self::catalog() as $key => $field) {
             if (($field['ref'] ?? '') === 'ingroup' && ! in_array($settings[$key], self::FIXED_GROUPS, true)) {

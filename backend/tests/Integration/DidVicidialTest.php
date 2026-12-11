@@ -58,10 +58,13 @@ final class DidVicidialTest extends WorkspaceTestCase
         $put(['did_route' => 'AGENT'])->assertStatus(422);
         $put(['did_route' => 'EXTEN', 'extension' => '8300', 'filter_inbound_number' => 'GROUP', 'filter_action' => 'PHONE'])->assertStatus(422);
         $put(['did_route' => 'EXTEN', 'extension' => '8300', 'filter_inbound_number' => 'URL', 'filter_action' => 'EXTEN', 'filter_extension' => '1', 'filter_url' => 'javascript:x'])->assertStatus(422);
+        $put(['did_route' => 'CALLMENU', 'menu_id' => 'NOMENU'])->assertStatus(422);
+        DB::table('call_menus')->insert(['organization_id' => $this->org, 'code' => 'MAIN', 'name' => 'Main', 'settings' => '{}', 'options' => '[]', 'created_at' => now(), 'updated_at' => now()]);
         $put(['did_route' => 'EXTEN', 'bogus' => 'x'])->assertStatus(422);
         $put(['did_route' => 'sideways'])->assertStatus(422);
         DB::table('inbound_groups')->insert(['organization_id' => $this->org, 'code' => 'SALES', 'name' => 'Sales', 'settings' => '{}', 'created_at' => now(), 'updated_at' => now()]);
-        $put(['did_route' => 'IN_GROUP', 'group_id' => 'SALES'])->assertOk()->assertJsonPath('data.settings.group_id', 'SALES');
+        $put(['did_route' => 'CALLMENU', 'menu_id' => 'MAIN'])->assertOk();
+        $put(['did_route' => 'IN_GROUP', 'group_id' => 'SALES'], 1)->assertOk()->assertJsonPath('data.settings.group_id', 'SALES');
     }
 
     public function test_a_number_of_another_admin_group_is_hidden_from_an_admin_of_this_group(): void
