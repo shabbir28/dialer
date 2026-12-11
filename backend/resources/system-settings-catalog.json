@@ -110,8 +110,8 @@
      "default": "DISABLED",
      "options": [
       "DISABLED",
-      "MULTI_LANGUAGE",
-      "USER_SPECIFIED"
+      "MYSQL",
+      "CUSTOM"
      ],
      "effect": "stored"
     },
@@ -602,7 +602,8 @@
      "label": "Callback Time 24 Hours",
      "kind": "tog",
      "default": "0",
-     "effect": "stored"
+     "effect": "live",
+     "help": "Requested callback times are shown in 24-hour format on the Callbacks screen."
     },
     {
      "key": "anyone_callback_inactive_lists",

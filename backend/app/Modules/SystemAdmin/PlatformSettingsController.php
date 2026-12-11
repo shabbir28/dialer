@@ -44,6 +44,7 @@ final class PlatformSettingsController
         return ApiResponse::success($request, [
             'admin_records_per_page' => $this->settings->int('admin_records_per_page'),
             'hide_label_in_call_logs' => $this->settings->get('hide_label_in_call_logs') === 'Y',
+            'callback_time_24hour' => $this->settings->get('callback_time_24hour') === '1',
             'labels' => (object) $labels,
         ]);
     }

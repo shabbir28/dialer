@@ -2,8 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 
-export interface DisplaySettings { admin_records_per_page: number; hide_label_in_call_logs: boolean; labels: Record<string, string> }
-const none: DisplaySettings = { admin_records_per_page: 0, hide_label_in_call_logs: true, labels: {} }
+export interface DisplaySettings { admin_records_per_page: number; hide_label_in_call_logs: boolean; callback_time_24hour: boolean; labels: Record<string, string> }
+const none: DisplaySettings = { admin_records_per_page: 0, hide_label_in_call_logs: true, callback_time_24hour: false, labels: {} }
 
 /** The few system settings every signed-in screen may use (page size, renamed fields). Falls back to the defaults while loading. */
 export function useDisplaySettings(): DisplaySettings {

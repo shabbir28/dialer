@@ -30904,6 +30904,9 @@
                         "hide_label_in_call_logs": {
                           "type": "boolean"
                         },
+                        "callback_time_24hour": {
+                          "type": "boolean"
+                        },
                         "labels": {
                           "type": "object",
                           "additionalProperties": {
@@ -30914,6 +30917,7 @@
                       "required": [
                         "admin_records_per_page",
                         "hide_label_in_call_logs",
+                        "callback_time_24hour",
                         "labels"
                       ],
                       "additionalProperties": false

@@ -25,7 +25,7 @@ final class PlatformSettingsTest extends WorkspaceTestCase
         self::assertSame($fields->count(), $fields->pluck('key')->unique()->count());
         // Only these settings are read by the application; everything else must not claim to be live.
         $live = $fields->where('effect', 'live')->pluck('key')->sort()->values()->all();
-        $expected = collect(['user_password_min_length', 'admin_records_per_page'])
+        $expected = collect(['user_password_min_length', 'admin_records_per_page', 'callback_time_24hour'])
             ->merge($fields->filter(fn ($field) => str_starts_with($field['key'], 'label_'))->pluck('key'))->sort()->values()->all();
         self::assertSame($expected, $live);
         self::assertCount(34, array_filter($live, fn ($key) => str_starts_with($key, 'label_')));
@@ -110,7 +110,7 @@ final class PlatformSettingsTest extends WorkspaceTestCase
         $revision = $this->getJson(self::URL)->json('data.revision');
         $this->patchJson(self::URL, ['expected_revision' => $revision, 'values' => ['label_first_name' => 'Given name', 'label_phone_number' => 'Mobile', 'admin_records_per_page' => 50, 'qm_db_password' => 'S3cret-Value!']])->assertOk();
         $this->asMember($agent);
-        $display = $this->getJson('/api/v1/auth/display-settings')->assertOk()->assertJsonPath('data.admin_records_per_page', 50)->assertJsonPath('data.hide_label_in_call_logs', true)->json('data');
+        $display = $this->getJson('/api/v1/auth/display-settings')->assertOk()->assertJsonPath('data.admin_records_per_page', 50)->assertJsonPath('data.hide_label_in_call_logs', true)->assertJsonPath('data.callback_time_24hour', false)->json('data');
         self::assertSame(['first_name' => 'Given name', 'phone_number' => 'Mobile'], $display['labels']);
         self::assertStringNotContainsString('S3cret', json_encode($display));
         $this->getJson(self::URL)->assertForbidden();

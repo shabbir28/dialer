@@ -93,5 +93,10 @@ export default function PlatformSettings() {
         </tbody>
       </table>
     </div>}
+    {view.data && sections.length > 0 && <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-3 border-t border-[var(--line)] bg-[var(--panel,#fff)] px-4 py-3" role="group" aria-label="Save settings">
+      <span className="mr-auto text-muted">{changed ? `${changed} unsaved change${changed === 1 ? '' : 's'}` : 'No unsaved changes'}</span>
+      <Button disabled={!changed || save.isPending} onClick={() => setDraft({})}>Cancel</Button>
+      <Button variant="primary" disabled={!changed || save.isPending} onClick={() => save.mutate()}>{save.isPending ? 'Saving…' : 'Save settings'}</Button>
+    </div>}
   </div>
 }

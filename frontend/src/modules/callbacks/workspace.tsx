@@ -6,6 +6,7 @@ import { ActionForm, Register, type InputField } from '../RegisterTools'
 import { readDirectory } from '../organizations/directory'
 import { apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
+import { useDisplaySettings } from '../system/display-settings'
 import { Button, ErrorState, PageHeader, Tabs } from '../../ui'
 import type { WorkspacePage } from '../../workspace-types'
 
@@ -31,6 +32,7 @@ interface Outcome {
   recorded_at: string
 }
 function Records({ kind }: { kind: 'callbacks' | 'dispositions' }) {
+  const display = useDisplaySettings()
   const { orgId, session, organizations, notify } = useWorkspace(),
     cache = useQueryClient()
   const base = '/api/v1/organizations/' + orgId + '/'
@@ -110,7 +112,7 @@ function Records({ kind }: { kind: 'callbacks' | 'dispositions' }) {
               id: 'time',
               label: 'Requested time',
               value: (r) =>
-                new Date(r.requested_at).toLocaleString(undefined, { timeZone: r.timezone }) +
+                new Date(r.requested_at).toLocaleString(undefined, { timeZone: r.timezone, hour12: display.callback_time_24hour ? false : undefined }) +
                 ' ' +
                 r.timezone,
             },
