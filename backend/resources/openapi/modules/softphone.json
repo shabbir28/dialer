@@ -2713,7 +2713,20 @@
                             "callback_list_calltime",
                             "callback_active_limit_override",
                             "scheduled_callbacks_timezones_container",
-                            "local_call_time"
+                            "local_call_time",
+                            "manual_dial_call_time_check",
+                            "daily_limit_manual",
+                            "daily_call_count_limit",
+                            "campaign_recording",
+                            "enable_xfer_presets",
+                            "hide_xfer_number_to_dial",
+                            "xferconf_a_number",
+                            "xferconf_b_number",
+                            "xferconf_c_number",
+                            "xferconf_d_number",
+                            "xferconf_e_number",
+                            "quick_transfer_button",
+                            "campaign_description"
                           ],
                           "properties": {
                             "per_call_notes": {
@@ -2850,6 +2863,45 @@
                               "type": "string"
                             },
                             "local_call_time": {
+                              "type": "string"
+                            },
+                            "manual_dial_call_time_check": {
+                              "type": "string"
+                            },
+                            "daily_limit_manual": {
+                              "type": "string"
+                            },
+                            "daily_call_count_limit": {
+                              "type": "string"
+                            },
+                            "campaign_recording": {
+                              "type": "string"
+                            },
+                            "enable_xfer_presets": {
+                              "type": "string"
+                            },
+                            "hide_xfer_number_to_dial": {
+                              "type": "string"
+                            },
+                            "xferconf_a_number": {
+                              "type": "string"
+                            },
+                            "xferconf_b_number": {
+                              "type": "string"
+                            },
+                            "xferconf_c_number": {
+                              "type": "string"
+                            },
+                            "xferconf_d_number": {
+                              "type": "string"
+                            },
+                            "xferconf_e_number": {
+                              "type": "string"
+                            },
+                            "quick_transfer_button": {
+                              "type": "string"
+                            },
+                            "campaign_description": {
                               "type": "string"
                             }
                           },

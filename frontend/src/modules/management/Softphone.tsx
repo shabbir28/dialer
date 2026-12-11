@@ -956,6 +956,13 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                           <Button aria-pressed={transferMode === 'queue'} onClick={() => setTransferMode('queue')}>To queue</Button>
                         </div>
                       )}
+                      {transferMode !== 'queue' && rules?.enable_xfer_presets === 'ENABLED' && (
+                        <div className="phone-pair" role="group" aria-label="Transfer presets">
+                          {(['a', 'b', 'c', 'd', 'e'] as const).map((letter) => rules[`xferconf_${letter}_number`]).filter((n): n is string => !!n).map((n) => (
+                            <Button key={n} aria-pressed={transfer === n} onClick={() => setTransfer(n)}>{rules.hide_xfer_number_to_dial === 'ENABLED' ? 'Preset' : n}</Button>
+                          ))}
+                        </div>
+                      )}
                       {transferMode === 'queue' && liveMode
                         ? <p>{targets.data?.data.queues[0] ? 'The customer waits in the ' + targets.data.data.queues[0].name + ' with music until an agent who is not on another call is free.' : 'No queue is available.'}</p>
                         : targets.data?.data.extensions.length

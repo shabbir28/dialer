@@ -258,17 +258,20 @@ final class LeadQueue
             };
         };
         $desc = fn (string $by): bool => str_starts_with($by, 'UP') || str_ends_with($by, 'DESCEND');
-        usort($leads, function (array $a, array $b) use ($key, $primary, $secondary, $desc): int {
+        $random = ($s['lead_order_randomize'] ?? 'N') === 'Y';
+        usort($leads, function (array $a, array $b) use ($key, $primary, $secondary, $desc, $random, $salt): int {
             $cmp = $key($a, $primary) <=> $key($b, $primary);
             if ($cmp !== 0) {
                 return $desc($primary) ? -$cmp : $cmp;
             }
-            $cmp = $key($a, $secondary) <=> $key($b, $secondary);
+            // List Order Randomize replaces the by-lead-id tie-break; a call time or vendor tie-break still applies.
+            $cmp = $random && str_starts_with($secondary, 'LEAD_') ? 0 : $key($a, $secondary) <=> $key($b, $secondary);
             if ($cmp !== 0) {
                 return $desc($secondary) ? -$cmp : $cmp;
             }
 
-            return $a['id'] <=> $b['id'];
+            // List Order Randomize: leads that tie on the order are taken in a random (per agent, per day) order instead of by id.
+            return $random ? md5($a['id'].$salt) <=> md5($b['id'].$salt) : $a['id'] <=> $b['id'];
         });
 
         return $leads;

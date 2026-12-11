@@ -148,6 +148,21 @@ final class LeadQueueTest extends WorkspaceTestCase
         $this->assertEqualsCanonicalizing([$a, $b], $this->ids());
     }
 
+    public function test_list_order_randomize_shuffles_leads_that_tie_on_the_order(): void
+    {
+        $this->boot(['dial_statuses' => 'NEW -', 'lead_order' => 'DOWN COUNT']);
+        $list = $this->list('Shuffle');
+        $ids = [];
+        foreach (range(1, 12) as $n) {
+            $ids[] = $this->lead($list, '21455500'.str_pad((string) $n, 2, '0', STR_PAD_LEFT), 'Same'.$n);
+        }
+        $plain = $this->ids();
+        $this->assertSame($ids, $plain, 'by id when nothing is randomized');
+        $this->change(['lead_order_randomize' => 'Y']);
+        $this->assertEqualsCanonicalizing($ids, $this->ids());
+        $this->assertNotSame($ids, $this->ids(), 'a random order for leads that tie');
+    }
+
     public function test_the_campaign_call_time_keeps_leads_out_of_the_queue_outside_their_local_hours(): void
     {
         \Illuminate\Support\Carbon::setTestNow('2026-12-14 15:00:00 UTC');   // 09:00 Central, 07:00 Pacific (consent is created relative to this clock too)

@@ -17,7 +17,9 @@ final class CampaignSettings
         'agent_display_dialable_leads', 'hide_call_log_info', 'scheduled_callbacks_alert', 'scheduled_callbacks_count', 'callback_days_limit',
         'callback_active_limit', 'callback_display_days', 'my_callback_option', 'show_previous_callback', 'callback_dnc', 'callback_useronly_move_minutes',
         'next_dial_my_callbacks', 'scheduled_callbacks_force_dial', 'scheduled_callbacks_auto_reschedule', 'callback_hours_block', 'callback_list_calltime',
-        'callback_active_limit_override', 'scheduled_callbacks_timezones_container', 'local_call_time'];
+        'callback_active_limit_override', 'scheduled_callbacks_timezones_container', 'local_call_time',
+        'manual_dial_call_time_check', 'daily_limit_manual', 'daily_call_count_limit', 'campaign_recording', 'enable_xfer_presets', 'hide_xfer_number_to_dial',
+        'xferconf_a_number', 'xferconf_b_number', 'xferconf_c_number', 'xferconf_d_number', 'xferconf_e_number', 'quick_transfer_button', 'campaign_description'];
 
     /** What the softphone does when no campaign is set up on the VICIdial screens (today's behaviour). */
     private const NEUTRAL = ['per_call_notes' => 'ENABLED', 'wrapup_seconds' => '0', 'wrapup_message' => '', 'wrapup_bypass' => 'ENABLED',
@@ -29,7 +31,10 @@ final class CampaignSettings
         'callback_display_days' => '0', 'my_callback_option' => 'UNCHECKED', 'show_previous_callback' => 'ENABLED', 'callback_dnc' => 'DISABLED',
         'callback_useronly_move_minutes' => '0', 'next_dial_my_callbacks' => 'DISABLED', 'agent_only_callbacks_allowed' => 'N',
         'scheduled_callbacks_force_dial' => 'N', 'scheduled_callbacks_auto_reschedule' => 'DISABLED', 'callback_hours_block' => '0', 'callback_list_calltime' => 'DISABLED',
-        'callback_active_limit_override' => 'N', 'scheduled_callbacks_timezones_container' => '', 'local_call_time' => '24hours'];
+        'callback_active_limit_override' => 'N', 'scheduled_callbacks_timezones_container' => '', 'local_call_time' => '24hours',
+        'manual_dial_call_time_check' => 'DISABLED', 'daily_limit_manual' => 'DISABLED', 'daily_call_count_limit' => '0', 'campaign_recording' => 'ONDEMAND',
+        'enable_xfer_presets' => 'DISABLED', 'hide_xfer_number_to_dial' => 'DISABLED', 'xferconf_a_number' => '', 'xferconf_b_number' => '', 'xferconf_c_number' => '', 'xferconf_d_number' => '',
+        'xferconf_e_number' => '', 'quick_transfer_button' => 'N', 'campaign_description' => ''];
 
     public function __construct(private readonly CampaignAccess $access) {}
 
@@ -84,7 +89,7 @@ final class CampaignSettings
         $settings['hotkeys_active'] = $value('hotkeys_active') === '1' ? 'Y' : 'N';
         $settings['manual_dial_allowed'] = $value('agentcall_manual') === '0' ? 'N' : 'Y';
         $settings['transfers_allowed'] = $value('vicidial_transfers') === '0' ? 'N' : 'Y';
-        $settings['recording_allowed'] = $value('vicidial_recording') === '0' ? 'N' : 'Y';
+        $settings['recording_allowed'] = $value('vicidial_recording') === '0' ? 'N' : ($settings['recording_allowed'] ?? 'Y');
 
         return ['campaign' => $result['campaign'], 'settings' => $settings];
     }
@@ -218,7 +223,8 @@ final class CampaignSettings
         foreach (self::AGENT_KEYS as $key) {
             $settings[$key] = (string) ($saved[$key] ?? $defaults[$key] ?? '');
         }
-        $settings += ['hotkeys_active' => 'Y', 'manual_dial_allowed' => 'Y', 'transfers_allowed' => 'Y', 'recording_allowed' => 'Y', 'agent_only_callbacks_allowed' => 'N'];
+        // Campaign Recording NEVER: nobody on this campaign controls (or starts) recordings.
+        $settings += ['hotkeys_active' => 'Y', 'manual_dial_allowed' => 'Y', 'transfers_allowed' => 'Y', 'recording_allowed' => $settings['campaign_recording'] === 'NEVER' ? 'N' : 'Y', 'agent_only_callbacks_allowed' => 'N'];
 
         return ['campaign' => $campaign, 'settings' => $settings];
     }
@@ -246,16 +252,40 @@ final class CampaignSettings
     public function manualDialRefusal(User $user, int $organization, string $destination): ?string
     {
         $effective = $this->effective($user, $organization);
-        if ($effective['settings'] === null || ! str_contains($effective['settings']['manual_dial_filter'], 'CAMPLISTS')) {
+        $s = $effective['settings'];
+        if ($s === null) {
             return null;
         }
-        $lists = $effective['campaign'] === null ? [] : $this->campaignLists($organization, $effective['campaign']['id']);
         $digits = preg_replace('/\D/', '', $destination) ?? '';
         $national = strlen($digits) === 11 && $digits[0] === '1' ? substr($digits, 1) : $digits;
-        $found = $lists !== [] && DB::table('lead_records')->where('organization_id', $organization)->whereNull('deleted_at')->whereIn('list_id', $lists)
-            ->whereIn(DB::raw("attributes->>'phone_number'"), array_values(array_unique([$destination, $digits, '+'.$digits, $national, '1'.$national])))->exists();
+        $spellings = array_values(array_unique([$destination, $digits, '+'.$digits, $national, '1'.$national]));
+        if (str_contains($s['manual_dial_filter'], 'CAMPLISTS')) {
+            $lists = $effective['campaign'] === null ? [] : $this->campaignLists($organization, $effective['campaign']['id']);
+            $found = $lists !== [] && DB::table('lead_records')->where('organization_id', $organization)->whereNull('deleted_at')->whereIn('list_id', $lists)
+                ->whereIn(DB::raw("attributes->>'phone_number'"), $spellings)->exists();
+            if (! $found) {
+                return 'This number is not in the lead lists of your campaign.';
+            }
+        }
+        // Manual Call Time Check: the number's local time (its lead's state, else the workspace's zone) must be inside the campaign's call time.
+        if ($s['manual_dial_call_time_check'] === 'ENABLED') {
+            $state = DB::table('lead_records')->where('organization_id', $organization)->whereNull('deleted_at')
+                ->whereIn(DB::raw("attributes->>'phone_number'"), $spellings)->value(DB::raw("attributes->>'state'"));
+            if (! app(\App\Modules\CallTimes\CallTimeSchedule::class)->open($organization, $s['local_call_time'], is_string($state) ? $state : null, \Carbon\CarbonImmutable::now()->utc(), \App\Modules\CallTimes\CallTimeSchedule::organizationZone($organization))) {
+                return 'This number is outside the campaign\'s call time right now.';
+            }
+        }
+        // Daily Call Limit Manual: with a restricting mode, a number already dialed the daily limit today is refused.
+        $limit = (int) $s['daily_call_count_limit'];
+        if ($limit > 0 && in_array($s['daily_limit_manual'], ['RESTRICT_ONLY', 'COUNT_AND_RESTRICT'], true)) {
+            $today = DB::table('call_control_actions')->where('organization_id', $organization)->where('operation', 'click-to-call')
+                ->where('created_at', '>=', \Carbon\CarbonImmutable::now()->startOfDay())->whereIn(DB::raw("parameters->>'destination'"), $spellings)->count();
+            if ($today >= $limit) {
+                return 'This number has already been dialed '.$limit.' times today.';
+            }
+        }
 
-        return $found ? null : 'This number is not in the lead lists of your campaign.';
+        return null;
     }
 
     /** @return list<int> the live lead lists linked to a campaign or one of its groups (either way a list can be linked) */
