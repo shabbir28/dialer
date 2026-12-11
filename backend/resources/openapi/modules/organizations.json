@@ -1814,7 +1814,9 @@
           "id",
           "name",
           "role",
-          "team_id"
+          "team_id",
+          "suspended",
+          "level"
         ],
         "properties": {
           "id": {
@@ -1849,6 +1851,14 @@
           },
           "is_agent": {
             "type": "boolean"
+          },
+          "suspended": {
+            "type": "boolean"
+          },
+          "level": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9
           }
         },
         "additionalProperties": false

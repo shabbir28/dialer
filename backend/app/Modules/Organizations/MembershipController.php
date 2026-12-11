@@ -113,7 +113,9 @@ final class MembershipController
             ->join("users as u", "u.id", "=", "m.user_id")
             ->where("m.organization_id", $organization)
             ->select('u.id', 'u.name', 'm.role', 'm.team_id', 'u.active')
-            ->selectRaw("u.platform_role = 'agent' AS is_agent");
+            ->selectRaw("u.platform_role = 'agent' AS is_agent")
+            ->selectRaw('CASE WHEN u.suspended_at IS NOT NULL THEN 1 ELSE 0 END = 1 AS suspended')
+            ->selectRaw("CASE WHEN u.platform_role = 'admin' THEN 9 ELSE COALESCE(u.user_level, ".\App\Modules\Identity\UserLevels::defaultSql('u').') END AS level');
     }
 
     private function authorizeTarget(User $actor, User $target): void

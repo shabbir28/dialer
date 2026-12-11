@@ -7,6 +7,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { UserRound, Eye, EyeOff, KeyRound, Plus, ShieldCheck } from 'lucide-react'
 import { ApiError, apiRequest, initializeCsrf } from './workspace-api'
+import { useAppMode } from './app-mode'
 import { useWorkspace } from './workspace-context'
 import { customRoleLabel, isCustomRole, platformRoleLabel, platformRoles, platformRoleLabels, type SessionUser } from './workspace-types'
 import { DataTable } from './DataTable'
@@ -51,12 +52,15 @@ const newUser = z.object({
   organization_id: z.number().int().positive().optional(),
   extension_id: z.number().int().positive().optional(),
   team_id: z.number().int().positive().optional(),
+  level: z.number().int().min(1).max(9).optional(),
 })
 
 function needsWorkspace(role: string) {
   return role === 'agent' || isCustomRole(role)
 }
 type PlatformUser = Omit<SessionUser, 'permissions'> & { active: boolean }
+const levelNames = ['Outbound Agent', 'Inbound Agent', 'Closer / Verifier', 'Team Leader', 'Supervisor', 'Campaign Manager', 'Operations Manager', 'Administrator', 'Super Admin']
+const statusOf = (user: PlatformUser) => user.status ?? (user.active ? 'active' : 'inactive')
 type Audit = {
   id: number
   actor_id: number | null
@@ -185,6 +189,25 @@ export function LoginPage() {
     </>
   )
 }
+type LoginEvent = { id: number; outcome: string; ip: string | null; user_agent: string | null; created_at: string }
+const outcomeLabels: Record<string, string> = { success: 'Signed in', failed: 'Wrong password or blocked', code_requested: 'Asked for a code', code_failed: 'Wrong code' }
+function LoginHistoryRows({ path }: { path: string }) {
+  const events = useQuery({ queryKey: ['identity', 'login-history', path], queryFn: ({ signal }) => readDirectory<LoginEvent>(path + '?per_page=25', signal) })
+  if (events.isError) return <ErrorState message={errorText(events.error)} retry={() => void events.refetch()} />
+  if (!events.data) return <p role="status">Loading sign-in history…</p>
+  return events.data.length ? (
+    <table>
+      <thead><tr><th>When</th><th>Result</th><th>Address</th></tr></thead>
+      <tbody>{events.data.map(event => <tr key={event.id}><td>{new Date(event.created_at).toLocaleString()}</td><td>{outcomeLabels[event.outcome] ?? event.outcome}</td><td>{event.ip ?? '—'}</td></tr>)}</tbody>
+    </table>
+  ) : <p>No sign-ins recorded yet.</p>
+}
+function LoginHistoryModal({ user, onClose }: { user: PlatformUser; onClose: () => void }) {
+  return <Modal title={'Sign-in history: ' + user.name} onClose={onClose}>
+    <LoginHistoryRows path={'/api/v1/identity/users/' + user.id + '/login-history'} />
+    <div className="actions"><Button onClick={onClose}>Close</Button></div>
+  </Modal>
+}
 export function AccessPage() {
   const { session } = useWorkspace()
   if (!session) return null
@@ -238,6 +261,10 @@ export function AccessPage() {
           )}
         </section>
         <TwoFactorPanel />
+        <section className="panel">
+          <div className="panel-heading"><h2>My sign-in history</h2></div>
+          <LoginHistoryRows path="/api/v1/auth/login-history" />
+        </section>
       </div>
     </>
   )
@@ -291,6 +318,7 @@ function UserEditor({
   }, [user, workspaceId, workspaces, setValue])
   const extensionId = useWatch({ control, name: 'extension_id' })
   const teamId = useWatch({ control, name: 'team_id' })
+  const levelValue = useWatch({ control, name: 'level' })
   const assigningWorkspace = !user && needsWorkspace(selectedRole)
   const choosingGroup = !user && selectedRole === 'agent' && tab === 'Access' && !!workspaceId
   const teamsUrl = `/api/v1/organizations/${workspaceId}/teams`
@@ -318,7 +346,7 @@ function UserEditor({
       return apiRequest(user ? '/api/v1/identity/users/' + user.id : '/api/v1/identity/users', {
         method: user ? 'PATCH' : 'POST',
         body: JSON.stringify(user
-          ? { name: values.name, ...(values.role ? { role: values.role } : {}) }
+          ? { name: values.name, ...(values.role ? { role: values.role } : {}), ...(values.level && values.level !== user.level ? { level: values.level } : {}) }
           : {
               ...values,
               ...(needsWorkspace(values.role) || values.extension_id ? { organization_id } : {}),
@@ -419,6 +447,15 @@ function UserEditor({
                 {roles.data?.map(role => <option key={role.role} value={role.role}>{customRoleLabel(role.name)}</option>)}
               </select>
             </Field>
+            {canAssignBuiltIns && (
+              <Field label="User level (1 to 9)">
+                <select value={levelValue ?? user?.level ?? ''} onChange={event => setValue('level', event.target.value ? Number(event.target.value) : undefined, { shouldDirty: true })}>
+                  <option value="">{user ? 'Keep current' : 'Default for the role'}</option>
+                  {levelNames.map((name, index) => <option key={name} value={index + 1}>{index + 1} · {name}</option>)}
+                </select>
+                <small>The level is a label and an authority ceiling. What the user can do still comes from the role and permissions.</small>
+              </Field>
+            )}
             {roles.isPending && <p role="status">Loading custom roles…</p>}
             {roles.isError && <ErrorState message="Could not load custom roles." retry={() => void roles.refetch()} />}
             {choosingGroup && (teams.isError ? <ErrorState message="Could not load user groups." retry={() => void teams.refetch()} /> : (
@@ -476,19 +513,22 @@ export function UsersPage() {
   },onError:()=>notify('Could not export the user directory.')})
   const rows = query.data?.pages.flatMap((p) => p.data) ?? []
   const [editor, setEditor] = useState<PlatformUser | 'create' | null>(null)
-  const [action, setAction] = useState<{ user: PlatformUser; type: 'revoke' | 'deactivate' | 'delete' } | null>(null)
+  const [action, setAction] = useState<{ user: PlatformUser; type: 'revoke' | 'deactivate' | 'delete' | 'suspend' | 'resume' } | null>(null)
+  const [history, setHistory] = useState<PlatformUser | null>(null)
+  const mode = useAppMode()
   const perform = useMutation({
     mutationFn: async () => {
       if (!action) return
       await initializeCsrf()
       const p = '/api/v1/identity/users/' + action.user.id
-      return apiRequest(action.type === 'revoke' ? p + '/revoke-sessions' : action.type === 'delete' ? p + '/account' : p, {
-        method: action.type === 'revoke' ? 'POST' : 'DELETE',
-        body: action.type === 'revoke' ? '{}' : undefined,
+      const post = action.type === 'revoke' || action.type === 'suspend' || action.type === 'resume'
+      return apiRequest(action.type === 'revoke' ? p + '/revoke-sessions' : action.type === 'suspend' ? p + '/suspend' : action.type === 'resume' ? p + '/resume' : action.type === 'delete' ? p + '/account' : p, {
+        method: post ? 'POST' : 'DELETE',
+        body: post ? '{}' : undefined,
       })
     },
     onSuccess: () => {
-      notify(action?.type === 'revoke' ? 'Sessions revoked' : action?.type === 'delete' ? 'User deleted' : 'User deactivated')
+      notify({ revoke: 'Sessions revoked', delete: 'User deleted', suspend: 'User suspended', resume: 'User resumed', deactivate: 'User deactivated' }[action?.type ?? 'deactivate'])
       setAction(null)
       void cache.invalidateQueries({ queryKey: ['identity'] })
     },
@@ -540,18 +580,23 @@ export function UsersPage() {
               value: (r) => r.role === 'super_admin' ? 'All campaigns' : (campaignAssignments.data ?? []).filter((a) => a.user_id === r.id).map((a) => a.campaign_name).join(', '),
               render: (r) => <CampaignsCell user={r} assignments={campaignAssignments.data} /> },
             {
+              id: 'level', label: 'Level',
+              value: (r) => String(r.level ?? ''),
+              render: (r) => (r.level ? (mode === 'vicidial' ? String(r.level) : r.level + ' · ' + (r.level_name ?? levelNames[r.level - 1])) : '—'),
+            },
+            {
               id: 'active',
               label: 'Status',
-              value: (r) => (r.active ? 'Active' : 'Inactive'),
+              value: (r) => statusOf(r),
               render: (r) => (
-                <Status tone={r.active ? 'good' : 'neutral'}>{r.active ? 'Active' : 'Inactive'}</Status>
+                <Status tone={statusOf(r) === 'active' ? 'good' : 'neutral'}>{{ active: 'Active', inactive: 'Inactive', suspended: 'Suspended' }[statusOf(r)]}</Status>
               ),
             },
           ]}
           filter={{
             label: 'Status', segmented:true,
-            options: [{value:'active',label:'Active'},{value:'inactive',label:'Not active'}],
-            match: (r, v) => r.active===(v==='active'),
+            options: [{value:'active',label:'Active'},{value:'suspended',label:'Suspended'},{value:'inactive',label:'Not active'}],
+            match: (r, v) => v === 'inactive' ? !r.active : statusOf(r) === v,
           }}
           actions={
             canManage || canRevoke
@@ -578,6 +623,12 @@ export function UsersPage() {
                         Deactivate
                       </Button>
                     )}
+                    {canManage && r.active && r.id !== session?.id && r.role !== 'super_admin' && (
+                      <Button onClick={() => { perform.reset(); setAction({ user: r, type: r.status === 'suspended' ? 'resume' : 'suspend' }) }}>
+                        {r.status === 'suspended' ? 'Resume' : 'Suspend'}
+                      </Button>
+                    )}
+                    <Button onClick={() => setHistory(r)}>Login history</Button>
                     {canManage && r.id !== session?.id && r.role !== 'super_admin' && (
                       <Button
                         variant="danger"
@@ -611,16 +662,21 @@ export function UsersPage() {
           }}
         />
       )}
+      {history && <LoginHistoryModal user={history} onClose={() => setHistory(null)} />}
       {action && (
         <Modal
-          title={action.type === 'deactivate' ? 'Deactivate account?' : action.type === 'delete' ? 'Delete user?' : 'Revoke sessions?'}
+          title={{ deactivate: 'Deactivate account?', delete: 'Delete user?', revoke: 'Revoke sessions?', suspend: 'Suspend account?', resume: 'Resume account?' }[action.type]}
           onClose={() => {
             if (!perform.isPending) setAction(null)
           }}
         >
           <p>
             {action.user.name}{' '}
-            {action.type === 'deactivate'
+            {action.type === 'suspend'
+              ? 'cannot sign in and is signed out now. You can resume the account later.'
+              : action.type === 'resume'
+                ? 'can sign in again.'
+                : action.type === 'deactivate'
               ? 'will lose access to this workspace.'
               : action.type === 'delete'
                 ? 'will be removed from the user list and lose access, workspaces and campaigns. The email address can be used again. Call history keeps the name. This cannot be undone.'

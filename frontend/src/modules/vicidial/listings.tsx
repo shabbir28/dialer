@@ -22,7 +22,7 @@ const base = (org: number | string) => '/api/v1/organizations/' + org
 const yn = (value: unknown) => (value === false || value === 'No' || value === 'no' ? 'N' : 'Y')
 const dash = (value: unknown) => (value === undefined || value === null || value === '' ? '—' : String(value))
 /** VICIdial user levels run 1-9; the app's roles map onto them. */
-const level = (member: Member) => (member.role === 'owner' ? 9 : member.role === 'manager' ? 7 : member.is_agent ? 1 : 4)
+const level = (member: Member & { level?: number }) => member.level ?? (member.role === 'owner' ? 9 : member.role === 'manager' ? 7 : member.is_agent ? 1 : 4)
 
 function useRows<T>(key: string, path: string) {
   const { orgId } = useWorkspace()

@@ -44,8 +44,13 @@ final class UserAdmin
                 } elseif (isset($values['organization_id'])) {
                     throw ValidationException::withMessages(['organization_id' => ['Choose Agent, a custom Softphone role or an extension to set a workspace.']]);
                 }
+                if (isset($values['level']) && ! $actor->isSuperAdmin() && $values['level'] >= UserLevels::for($actor)) {
+                    throw ValidationException::withMessages(['level' => ['Choose a level below your own.']]);
+                }
                 $user = User::create(['name' => $values['name'], 'email' => $values['email'],
-                    'password' => $values['password'], ...$assignment])->refresh();
+                    'password' => $values['password'], ...$assignment])->forceFill(['user_level' => $values['level'] ?? null]);
+                $user->save();
+                $user->refresh();
                 AuditTrail::record($request, 'identity.user.created', 'platform', $user->id);
                 if ($organization !== null) {
                     $organization->members()->attach($user->id, ['role' => 'viewer', 'team_id' => $team]);
@@ -87,6 +92,17 @@ final class UserAdmin
                     }
                 }
                 $user->name = $changes['name'] ?? $user->name;
+                if (isset($changes['level']) && $changes['level'] !== UserLevels::for($user)) {
+                    if (! UserLevels::mayAssign($actor, $user, $changes['level'])) {
+                        throw ValidationException::withMessages(['level' => ['You can only set levels below your own, for people below your level.']]);
+                    }
+                    abort_if($user->isSuperAdmin(), 422, 'The Super Admin level is fixed.');
+                    $user->user_level = $changes['level'];
+                    AuditTrail::record($request, 'identity.user.level.changed', 'platform', $id);
+                }
+            } elseif ($ability === 'suspend' || $ability === 'resume') {
+                $user->suspended_at = $ability === 'suspend' ? now() : null;
+                $invalidate = $ability === 'suspend';
             } elseif ($ability === 'deactivate') {
                 $user->active = false;
             } elseif ($ability === 'delete') {
@@ -106,6 +122,8 @@ final class UserAdmin
             $user->save();
             $action = match ($ability) {
                 'deactivate' => 'identity.user.deactivated',
+                'suspend' => 'identity.user.suspended',
+                'resume' => 'identity.user.resumed',
                 'delete' => 'identity.user.deleted',
                 'revokeSessions' => 'identity.sessions.revoked',
                 default => 'identity.user.updated',

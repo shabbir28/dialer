@@ -32,6 +32,10 @@ Route::middleware('web')->name('identity.')->group(function (): void {
         Route::patch('identity/users/{user}', [UserController::class, 'update'])->whereNumber('user')->name('users.update');
         Route::delete('identity/users/{user}', [UserController::class, 'deactivate'])->whereNumber('user')->name('users.deactivate');
         Route::delete('identity/users/{user}/account', [UserController::class, 'destroy'])->whereNumber('user')->name('users.delete');
+        Route::post('identity/users/{user}/suspend', [UserController::class, 'suspend'])->whereNumber('user')->name('users.suspend');
+        Route::post('identity/users/{user}/resume', [UserController::class, 'resume'])->whereNumber('user')->name('users.resume');
+        Route::get('identity/users/{user}/login-history', [UserController::class, 'loginHistory'])->whereNumber('user')->name('users.login-history');
+        Route::get('auth/login-history', [UserController::class, 'myLoginHistory'])->name('login-history');
         Route::post('identity/users/{user}/revoke-sessions', [UserController::class, 'revoke'])->whereNumber('user')->name('users.revoke');
         Route::get('identity/audit', [UserController::class, 'audit'])->name('audit');
         Route::prefix('organizations/{organization}/access-roles')->whereNumber('organization')->group(function (): void {

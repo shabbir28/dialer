@@ -38,6 +38,9 @@ export interface SessionUser {
   role: PlatformRole
   role_name?: string
   restricted_access: boolean
+  status?: 'active' | 'inactive' | 'suspended'
+  level?: number
+  level_name?: string
   permissions: string[]
 }
 

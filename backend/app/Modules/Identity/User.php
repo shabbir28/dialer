@@ -28,7 +28,7 @@ final class User extends Authenticatable
 
     protected function casts(): array
     {
-        return ['password' => 'hashed', 'active' => 'boolean', 'session_version' => 'integer', 'platform_role_id' => 'integer', 'deleted_at' => 'datetime', 'two_factor_confirmed_at' => 'datetime'];
+        return ['password' => 'hashed', 'active' => 'boolean', 'session_version' => 'integer', 'platform_role_id' => 'integer', 'deleted_at' => 'datetime', 'two_factor_confirmed_at' => 'datetime', 'suspended_at' => 'datetime', 'user_level' => 'integer'];
     }
 
     public function customPlatformRole(): BelongsTo
@@ -132,6 +132,9 @@ final class User extends Authenticatable
                 : (array_search($this->platform_role, self::ROLES, true) ?: 'admin'),
             ...($this->isCustomRole() ? ['role_name' => $this->customPlatformRole->name] : []),
             'active' => $this->active,
+            'status' => UserLevels::status($this),
+            'level' => UserLevels::for($this),
+            'level_name' => UserLevels::name(UserLevels::for($this)),
             'restricted_access' => $this->platform_role === 'auditor',
         ];
     }

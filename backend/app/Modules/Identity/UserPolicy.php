@@ -65,6 +65,17 @@ final class UserPolicy
         return $this->manage($actor) && ! $actor->is($target) && ! $target->isSuperAdmin() && $target->deleted_at === null;
     }
 
+    public function suspend(User $actor, User $target): bool
+    {
+        return $this->update($actor, $target) && ! $actor->is($target) && ! $target->isSuperAdmin()
+            && $target->suspended_at === null && UserLevels::for($actor) > UserLevels::for($target);
+    }
+
+    public function resume(User $actor, User $target): bool
+    {
+        return $this->manage($actor) && $target->suspended_at !== null && ! $actor->is($target) && UserLevels::for($actor) > UserLevels::for($target);
+    }
+
     public function revokeSessions(User $actor, User $target): bool
     {
         return $actor->hasPermission('identity.sessions.revoke') && $target->active;

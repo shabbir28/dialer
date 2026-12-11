@@ -30,19 +30,23 @@ final class SessionController
         $code = $credentials['code'] ?? null;
         unset($credentials['code']);
         $guard = Auth::guard('web');
-        if (! $guard->validate([...$credentials, 'active' => true])) {
+        if (! $guard->validate([...$credentials, 'active' => true, 'suspended_at' => null])) {
+            LoginHistory::record($request, User::query()->where('email', $credentials['email'])->value('id'), 'failed');
             throw new AuthenticationException();
         }
         $user = $guard->getLastAttempted();
         if (TwoFactor::enabled($user)) {
             if ($code === null || $code === '') {
+                LoginHistory::record($request, $user->id, 'code_requested');
                 throw ValidationException::withMessages(['code' => ['two_factor_required']]);
             }
             if (! TwoFactor::check($user, $code)) {
+                LoginHistory::record($request, $user->id, 'code_failed');
                 throw ValidationException::withMessages(['code' => ['That code is not valid.']]);
             }
         }
         $guard->login($user);
+        LoginHistory::record($request, $user->id, 'success');
         $request->session()->regenerate();
         $user = $guard->user();
         \Illuminate\Support\Facades\DB::table('organization_memberships')->where('user_id', $user->id)->update(['agent_status_at' => now()]);

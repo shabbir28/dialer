@@ -37,6 +37,7 @@ final class UserController
                 }
             }],
             'role' => ['required', 'string', PlatformRole::CODE_PATTERN],
+            'level' => ['sometimes', 'integer:strict', 'between:1,9'],
             'organization_id' => ['sometimes', 'integer:strict', 'min:1'],
             'extension_id' => ['sometimes', 'integer:strict', 'min:1'],
             'team_id' => ['sometimes', 'integer:strict', 'min:1'],
@@ -49,11 +50,44 @@ final class UserController
     {
         Gate::authorize('manage', User::class);
         $changes = IdentityInput::read($request, [
-            'name' => ['required_without:role', 'string', 'max:100'],
-            'role' => ['required_without:name', 'string', PlatformRole::CODE_PATTERN],
+            'name' => ['required_without_all:role,level', 'string', 'max:100'],
+            'role' => ['required_without_all:name,level', 'string', PlatformRole::CODE_PATTERN],
+            'level' => ['required_without_all:name,role', 'integer:strict', 'between:1,9'],
         ]);
 
         return ApiResponse::success($request, $this->admin->change($request, $user, 'update', $changes)->summary());
+    }
+
+    public function suspend(Request $request, int $user): JsonResponse
+    {
+        IdentityInput::read($request, []);
+
+        return ApiResponse::success($request, $this->admin->change($request, $user, 'suspend')->summary());
+    }
+
+    public function resume(Request $request, int $user): JsonResponse
+    {
+        IdentityInput::read($request, []);
+
+        return ApiResponse::success($request, $this->admin->change($request, $user, 'resume')->summary());
+    }
+
+    /** Sign-in history of one visible user. */
+    public function loginHistory(Request $request, int $user): JsonResponse
+    {
+        Gate::authorize('viewAny', User::class);
+        $target = User::query()->visibleInIdentityDirectory($request->user())->findOrFail($user);
+        [$page, $limit] = IdentityInput::pagination($request);
+
+        return ApiResponse::page($request, LoginHistory::rows($target->id, $page, $limit), fn ($row) => [...(array) $row, 'created_at' => Carbon::parse($row->created_at)->toISOString()]);
+    }
+
+    /** The signed-in user's own sign-in history. */
+    public function myLoginHistory(Request $request): JsonResponse
+    {
+        [$page, $limit] = IdentityInput::pagination($request);
+
+        return ApiResponse::page($request, LoginHistory::rows($request->user()->id, $page, $limit), fn ($row) => [...(array) $row, 'created_at' => Carbon::parse($row->created_at)->toISOString()]);
     }
 
     public function deactivate(Request $request, int $user): JsonResponse
