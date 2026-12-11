@@ -1,11 +1,12 @@
 import './brand-mark.css'
 
-/** Compact DV monogram with a theme-aware Dial Vora wordmark. */
+/** Dialvora logo: full logo per theme, and the symbol alone when the sidebar is collapsed. */
 export function BrandMark() {
   return (
-    <span className="dialvora-brand" role="img" aria-label="Dial Vora">
-      <img className="dialvora-symbol" src="/branding/dv-original.png" alt="" aria-hidden="true" />
-      <span className="dialvora-wordmark" aria-hidden="true">Dial <span>Vora</span></span>
+    <span className="dialvora-brand" role="img" aria-label="Dialvora">
+      <img className="dialvora-full dialvora-full-light" src="/branding/dialvora-logo-light.png" alt="" aria-hidden="true" />
+      <img className="dialvora-full dialvora-full-dark" src="/branding/dialvora-logo-dark.png" alt="" aria-hidden="true" />
+      <img className="dialvora-symbol" src="/branding/dialvora-mark.png" alt="" aria-hidden="true" />
     </span>
   )
 }
