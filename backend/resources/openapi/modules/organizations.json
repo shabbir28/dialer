@@ -1707,6 +1707,118 @@
           }
         }
       }
+    },
+    "/api/v1/organizations/{organization}/team-numbers": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Organizations"
+        ],
+        "operationId": "listTeamNumbers",
+        "summary": "List approved numbers and the group each one belongs to",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "group": {
+                            "anyOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "integer"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "number",
+                          "group"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1774,8 +1886,7 @@
         "required": [
           "id",
           "name",
-          "organization_id",
-          "branch_id"
+          "organization_id"
         ],
         "properties": {
           "id": {
@@ -1792,7 +1903,10 @@
             "minimum": 1
           },
           "branch_id": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "minimum": 1
           },
           "description": {
@@ -1804,6 +1918,56 @@
           },
           "dialer_restrictions": {
             "$ref": "#/components/schemas/DialerRestrictions"
+          },
+          "campaign_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "call_routing": {
+            "enum": [
+              "longest_idle",
+              "best_performance",
+              "fewest_calls",
+              "round_robin",
+              "random"
+            ]
+          },
+          "did_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxItems": 100
+          },
+          "dids": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "number"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "additionalProperties": false
@@ -1925,8 +2089,7 @@
       "OrganizationTeamInput": {
         "type": "object",
         "required": [
-          "name",
-          "branch_id"
+          "name"
         ],
         "properties": {
           "name": {
@@ -1935,7 +2098,10 @@
             "maxLength": 100
           },
           "branch_id": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "minimum": 1
           },
           "description": {
@@ -1947,6 +2113,33 @@
           },
           "dialer_restrictions": {
             "$ref": "#/components/schemas/DialerRestrictions"
+          },
+          "campaign_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "call_routing": {
+            "enum": [
+              "longest_idle",
+              "best_performance",
+              "fewest_calls",
+              "round_robin",
+              "random"
+            ]
+          },
+          "did_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxItems": 100
           }
         },
         "additionalProperties": false
@@ -1961,7 +2154,10 @@
             "maxLength": 100
           },
           "branch_id": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "minimum": 1
           },
           "description": {
@@ -1973,6 +2169,33 @@
           },
           "dialer_restrictions": {
             "$ref": "#/components/schemas/DialerRestrictions"
+          },
+          "campaign_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "call_routing": {
+            "enum": [
+              "longest_idle",
+              "best_performance",
+              "fewest_calls",
+              "round_robin",
+              "random"
+            ]
+          },
+          "did_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxItems": 100
           }
         },
         "additionalProperties": false,
