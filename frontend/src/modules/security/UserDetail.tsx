@@ -81,7 +81,10 @@ export function UserDetail({ id, onBack }: { id: number; onBack: () => void }) {
   ]
   const data = user.data
   const status = data?.status ?? (data?.active ? 'active' : 'inactive')
-  const manageable = !!data && can('identity.users.manage') && data.id !== session?.id && data.role !== 'super_admin'
+  const others = !!data && data.id !== session?.id && data.role !== 'super_admin'
+  const manageable = others && can('identity.users.manage')
+  const mayModerate = others && (can('identity.users.manage') || can('identity.users.suspend'))
+  const mayResetFactor = others && (can('identity.users.manage') || can('identity.users.reset_two_factor'))
   return <section className="space-y-4" aria-label="User detail">
     <div className="flex flex-wrap items-center gap-3">
       <Button onClick={onBack}>← All users</Button>
@@ -112,9 +115,9 @@ export function UserDetail({ id, onBack }: { id: number; onBack: () => void }) {
         {tab === 'security' && <>
           <p>Two-factor authentication is <strong>{data.two_factor ? 'on' : 'off'}</strong>. Last sign-in: {stamp(data.last_login_at)}.</p>
           <div className="flex flex-wrap gap-2">
-            {manageable && status === 'active' && <Button variant="danger" disabled={act.isPending} onClick={() => act.mutate('/suspend')}>Suspend</Button>}
-            {manageable && status === 'suspended' && <Button disabled={act.isPending} onClick={() => act.mutate('/resume')}>Resume</Button>}
-            {manageable && data.two_factor && <Button disabled={act.isPending} onClick={() => act.mutate('/two-factor/reset')}>Reset two-factor</Button>}
+            {mayModerate && status === 'active' && <Button variant="danger" disabled={act.isPending} onClick={() => act.mutate('/suspend')}>Suspend</Button>}
+            {mayModerate && status === 'suspended' && <Button disabled={act.isPending} onClick={() => act.mutate('/resume')}>Resume</Button>}
+            {mayResetFactor && data.two_factor && <Button disabled={act.isPending} onClick={() => act.mutate('/two-factor/reset')}>Reset two-factor</Button>}
             {can('identity.sessions.revoke') && data.active && <Button disabled={act.isPending} onClick={() => act.mutate('/revoke-sessions')}>Sign out everywhere</Button>}
           </div>
           <p className="text-sm">Suspending also ends this account's sessions and API keys. Passwords are set when the account is created; there is no email reset yet.</p>

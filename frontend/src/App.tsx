@@ -366,8 +366,10 @@ function ProductLayout(props: Parameters<typeof AdminLayout>[0]) {
     const management = session.permissions.includes('identity.users.read')
     const memberHome = session.permissions.includes('agents.read') ? '/agent' : '/tools'
     const home = management ? '/admin/dashboard' : session.restricted_access ? '/supervisor' : memberHome
-    if (isCustomRole(session.role) && path !== '/tools/softphone') return <Navigate replace to="/tools/softphone" />
-    if (management && !isCustomRole(session.role) && path === '/tools/softphone')
+    // A custom role with extra permissions navigates like everyone else; one with only the Softphone stays on it.
+    const softphoneOnly = session.permissions.every(item => item === 'softphone.read')
+    if (isCustomRole(session.role) && softphoneOnly && path !== '/tools/softphone') return <Navigate replace to="/tools/softphone" />
+    if (management && (!isCustomRole(session.role) || !softphoneOnly) && path === '/tools/softphone')
       return <Navigate replace to={'/admin/softphone' + search} />
     if (path === '/') return <Navigate replace to={home} />
     if (path === '/agent')

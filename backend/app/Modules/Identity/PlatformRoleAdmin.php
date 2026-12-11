@@ -13,7 +13,8 @@ use Illuminate\Validation\ValidationException;
 
 final class PlatformRoleAdmin
 {
-    public function save(Request $request, string $name, ?int $id = null, ?string $expected = null): PlatformRole
+    /** @param list<string>|null $permissions null keeps the current permissions (an empty list for a new role) */
+    public function save(Request $request, string $name, ?int $id = null, ?string $expected = null, ?array $permissions = null): PlatformRole
     {
         $name = Str::squish($name);
         $key = Str::lower($name);
@@ -22,13 +23,29 @@ final class PlatformRoleAdmin
         }
 
         try {
-            return DB::transaction(function () use ($request, $name, $key, $id, $expected): PlatformRole {
-                $this->authorizeManager($request);
+            return DB::transaction(function () use ($request, $name, $key, $id, $expected, $permissions): PlatformRole {
+                $actor = $this->authorizeManager($request);
                 $role = $id === null ? new PlatformRole() : $this->lockedRole($id, $expected);
                 $role->fill(['name' => $name, 'name_key' => $key]);
+                $before = $id === null ? [] : $role->extraPermissions();
+                if ($permissions !== null) {
+                    // Nobody can hand out a permission they do not hold themselves.
+                    $missing = array_diff($permissions, $actor->permissions());
+                    if ($missing !== []) {
+                        throw ValidationException::withMessages(['permissions' => ['You cannot grant a permission you do not have: '.implode(', ', $missing).'.']]);
+                    }
+                    $role->permissions = array_values(array_unique($permissions));
+                } elseif ($id === null) {
+                    $role->permissions = [];
+                }
                 if ($role->isDirty()) {
                     $role->save();
                     AuditTrail::record($request, $id === null ? 'identity.role.created' : 'identity.role.updated', 'platform', $role->id);
+                    $after = $role->extraPermissions();
+                    if ($before !== $after) {
+                        AuditTrail::record($request, 'identity.role.permissions.changed', 'platform', $role->id,
+                            ['from' => implode(',', array_diff($before, $after)) ?: '—', 'to' => implode(',', array_diff($after, $before)) ?: '—']);
+                    }
                 }
 
                 return $role->loadCount(['accounts as active_users' => fn ($query) => $query->where('active', true)])
@@ -50,10 +67,12 @@ final class PlatformRoleAdmin
         }, 3);
     }
 
-    private function authorizeManager(Request $request): void
+    private function authorizeManager(Request $request): User
     {
         $actor = User::query()->lockForUpdate()->findOrFail($request->user()->id);
         Gate::forUser($actor)->authorize('manageRoles', User::class);
+
+        return $actor;
     }
 
     private function lockedRole(int $id, ?string $expected): PlatformRole

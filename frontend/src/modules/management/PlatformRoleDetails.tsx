@@ -10,6 +10,7 @@ export interface RoleRecord {
   name: string
   active_users: number | null
   can_delete: boolean
+  permissions?: string[]
 }
 
 export function displayRole(record: RoleRecord) {
@@ -25,7 +26,7 @@ const sections = ['Overview', 'Pages & menu', 'Data', 'Reports', 'Campaigns'] as
 type Section = (typeof sections)[number]
 type Policy = Record<Exclude<Section, 'Overview'>, [string, string][]>
 
-function policyFor(role: PlatformRole): Policy {
+function policyFor(role: PlatformRole, extras: string[] = []): Policy {
   if (role === 'agent') return {
     'Pages & menu': [['Agent portal', 'Allowed'], ['Administration and settings', 'Restricted']],
     Data: [['Extension', 'Own assigned extension'], ['Call history', 'Personal simulated calls, subject to user group permissions'],
@@ -35,9 +36,9 @@ function policyFor(role: PlatformRole): Policy {
   }
   if (isCustomRole(role)) return {
     'Pages & menu': [['Softphone', 'Allowed'], ['Agent portal and administration', 'Restricted']],
-    Data: [['Extension and call history', 'Own records in assigned workspaces']],
-    Reports: [['Operations reports and exports', 'Restricted']],
-    Campaigns: [['Campaign records and configuration', 'Restricted']],
+    Data: [['Extension and call history', 'Own records in assigned workspaces'], ['Extra permissions', extras.length ? extras.join(', ') : 'None']],
+    Reports: [['Operations reports and exports', extras.includes('reports.read') ? 'View only' : 'Restricted']],
+    Campaigns: [['Campaign records and configuration', extras.some(item => item.startsWith('campaigns.')) ? 'Per the extra permissions' : 'Restricted']],
   }
   const superAdmin = role === 'super_admin'
   return {
@@ -55,12 +56,12 @@ export function PlatformRoleDetails({ record, canReadGroups, actions }: { record
   const custom = isCustomRole(record.role)
   const portal = portalName(record.role)
   const description = record.role === 'agent' ? 'Agents use their own extension. Their user group controls the available call actions.'
-    : custom ? 'Assigned users sign in to the Softphone in their workspace.'
+    : custom ? 'Assigned users sign in to the Softphone in their workspace, plus any extra permissions below.'
     : 'Platform access and workspace permissions for ' + record.name + ' accounts.'
   const rows: [string, string][] = section === 'Overview'
     ? [['Portal', portal], ['Role type', custom ? 'Custom Softphone role' : 'Built-in role'],
       ['Active users', record.active_users?.toLocaleString() ?? 'Unavailable'], ['Role key', record.role]]
-    : policyFor(record.role)[section]
+    : policyFor(record.role, record.permissions)[section]
   return <div className="page-stack">
     <Link className="text-link inline-flex items-center gap-1 self-start" to={{ search: '' }}><ArrowLeft size={14} />All roles</Link>
     <PageHeader title={displayRole(record)} description={description}>

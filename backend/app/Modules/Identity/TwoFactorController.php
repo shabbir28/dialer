@@ -74,10 +74,13 @@ final class TwoFactorController
     {
         IdentityInput::read($request, []);
         $actor = $request->user();
-        abort_unless($actor->hasPermission('identity.users.manage'), 403);
+        abort_unless($actor->hasPermission('identity.users.manage') || $actor->hasPermission('identity.users.reset_two_factor'), 403);
         $target = User::query()->whereNull('deleted_at')->find($user);
         abort_unless($target, 404);
-        Gate::forUser($actor)->authorize('update', $target);
+        if (! $actor->hasPermission('identity.users.manage')) {
+            abort_unless(User::query()->visibleInIdentityDirectory($actor)->whereKey($target->id)->exists(), 404);
+        }
+        Gate::forUser($actor)->authorize('resetTwoFactor', $target);
         TwoFactor::clear($target);
         $target->forceFill(['session_version' => $target->session_version + 1])->save();
         AuditTrail::record($request, 'identity.two-factor.reset', 'platform', $target->id);

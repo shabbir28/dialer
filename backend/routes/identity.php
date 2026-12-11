@@ -23,6 +23,7 @@ Route::middleware('web')->name('identity.')->group(function (): void {
         });
         Route::post('identity/users/{user}/two-factor/reset', [\App\Modules\Identity\TwoFactorController::class, 'reset'])->whereNumber('user')->name('users.two-factor-reset');
         Route::post('auth/logout', [SessionController::class, 'logout'])->name('logout');
+        Route::get('identity/permissions', [PlatformRoleController::class, 'catalog'])->name('roles.catalog');
         Route::get('identity/roles', [PlatformRoleController::class, 'index'])->name('roles.index');
         Route::post('identity/roles', [PlatformRoleController::class, 'store'])->name('roles.store');
         Route::patch('identity/roles/{role}', [PlatformRoleController::class, 'update'])->where('role', '[1-9][0-9]{0,17}')->name('roles.update');

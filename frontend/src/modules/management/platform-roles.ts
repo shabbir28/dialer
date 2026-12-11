@@ -10,6 +10,7 @@ export interface CustomPlatformRole {
   name: string
   active_users: number
   can_delete: boolean
+  permissions: string[]
 }
 
 export function usePlatformRoles(enabled = true) {

@@ -75,10 +75,19 @@ final class UserAdmin
             $actorId = $request->user()->id;
             $users = User::query()->whereIn('id', [$actorId, $id])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $actor = $users->get($actorId);
-            $permission = $ability === 'revokeSessions' ? 'identity.sessions.revoke' : 'identity.users.manage';
-            abort_unless($actor && $actor->hasPermission($permission), 403);
+            // Suspending and ending sessions have their own permissions, separate from full user management.
+            $allowed = match ($ability) {
+                'revokeSessions' => ['identity.sessions.revoke'],
+                'suspend', 'resume' => ['identity.users.manage', 'identity.users.suspend'],
+                default => ['identity.users.manage'],
+            };
+            abort_unless($actor && collect($allowed)->contains(fn (string $permission) => $actor->hasPermission($permission)), 403);
             $user = $users->get($id);
             abort_unless($user, 404);
+            // Without full user management an actor only reaches the accounts the directory shows them.
+            if (! $actor->hasPermission('identity.users.manage')) {
+                abort_unless(User::query()->visibleInIdentityDirectory($actor)->whereKey($id)->exists(), 404);
+            }
             Gate::forUser($actor)->authorize($ability, $user);
 
             $invalidate = $ability !== 'update';

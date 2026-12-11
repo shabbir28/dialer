@@ -10,6 +10,7 @@ import { readDirectory } from '../organizations/directory'
 import { catalogPages, CallDefaults } from './catalog'
 import { SearchLead } from '../leads/SearchLead'
 import { OrganizationSettings } from '../organizations/settings'
+import { PermissionPicker } from './PermissionPicker'
 import { OrganizationRoles } from './OrganizationRoles'
 import { isCustomRole, platformRoles, platformRoleLabels, type WorkspacePage } from '../../workspace-types'
 import { platformRolesPath, usePlatformRoles } from './platform-roles'
@@ -94,7 +95,7 @@ function Roles() {
           columns={[
             { id: 'role', label: 'Role', value: displayRole, render: r => <Link className="text-link" to={roleUrl(r)}>{displayRole(r)}</Link> },
             { id: 'portal', label: 'Portal', value: r => portalName(r.role) },
-            { id: 'permissions', label: 'Access', value: r => r.role === 'agent' ? 'Own workspace activity' : isCustomRole(r.role) ? 'Softphone only' : 'Administration' },
+            { id: 'permissions', label: 'Access', value: r => r.role === 'agent' ? 'Own workspace activity' : isCustomRole(r.role) ? (r.permissions?.length ? 'Softphone + ' + r.permissions.length + ' permissions' : 'Softphone only') : 'Administration' },
             { id: 'assigned', label: 'Active users', value: (r) => r.active_users ?? '—' },
           ]}
         />
@@ -109,14 +110,16 @@ function RoleActionDialog({ action, onClose, onSaved }: { action: RoleAction; on
   const deleting = action.type === 'delete'
   const title = { create: 'Add role', edit: 'Edit role', delete: 'Delete role' }[action.type]
   const [name, setName] = useState(record?.name ?? '')
+  const [permissions, setPermissions] = useState<string[]>(record?.permissions ?? [])
   const cache = useQueryClient()
+  const permissionsChanged = [...permissions].sort().join() !== [...(record?.permissions ?? [])].sort().join()
   const save = useMutation({
     mutationFn: async () => {
       await initializeCsrf()
       const url = record ? platformRolesPath + '/' + record.role.slice('custom:'.length) : platformRolesPath
       return apiRequest(url, {
         method: { create: 'POST', edit: 'PATCH', delete: 'DELETE' }[action.type],
-        body: JSON.stringify({ ...(!deleting && { name: name.trim() }), ...(record && { expected_name: record.name }) }),
+        body: JSON.stringify({ ...(!deleting && { name: name.trim(), permissions }), ...(record && { expected_name: record.name }) }),
       })
     },
     onSuccess: onSaved,
@@ -130,13 +133,12 @@ function RoleActionDialog({ action, onClose, onSaved }: { action: RoleAction; on
         {deleting ? <p>Delete <strong>{name}</strong>? It will be removed from the role list and from user assignment options.</p> : <Field label="Role name" error={fieldError}>
           <input value={name} onChange={event => { setName(event.target.value); save.reset() }} required maxLength={80} aria-invalid={!!fieldError} />
         </Field>}
-        {action.type === 'create' && <p className="text-muted">Users with this role can use the Softphone in their assigned workspace.</p>}
-        {action.type === 'edit' && <p className="text-muted">Renaming this role keeps its user assignments and Softphone access.</p>}
+        {!deleting && <PermissionPicker value={permissions} onChange={next => { setPermissions(next); save.reset() }} />}
         {save.isError && !fieldError && <ErrorState message={save.error instanceof ApiError && save.error.status === 409
           ? (deleting ? 'The role was renamed or assigned to a user. Close and review the updated list.' : 'The role was renamed. Close and reopen it to edit the latest name.')
           : save.error.message} />}
         <div className="actions">
-          <Button type="submit" variant={deleting ? 'danger' : 'primary'} disabled={!name.trim() || save.isPending || (action.type === 'edit' && name.trim() === record?.name)}>
+          <Button type="submit" variant={deleting ? 'danger' : 'primary'} disabled={!name.trim() || save.isPending || (action.type === 'edit' && name.trim() === record?.name && !permissionsChanged)}>
             {save.isPending ? 'Saving…' : action.type === 'edit' ? 'Save changes' : title}
           </Button>
           <Button disabled={save.isPending} onClick={close}>Cancel</Button>

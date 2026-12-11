@@ -74,11 +74,11 @@ final class User extends Authenticatable
             return [];
         }
         if ($this->isCustomRole()) {
-            return ['softphone.read'];
+            return array_values(array_unique(['softphone.read', ...($this->customPlatformRole?->extraPermissions() ?? [])]));
         }
 
         $permissions = match ($this->platform_role) {
-            'admin' => ['identity.users.read', 'identity.users.manage', 'identity.sessions.revoke', 'identity.audit.read',
+            'admin' => ['identity.users.read', 'identity.users.manage', 'identity.users.suspend', 'identity.users.reset_two_factor', 'identity.sessions.revoke', 'identity.audit.read',
                 'identity.roles.read', 'identity.roles.manage', 'organizations.create', 'settings.read', 'settings.manage', 'softphone.read'],
             'operator' => ['identity.users.read', 'identity.users.create_custom', 'identity.roles.read'],
             'auditor' => ['identity.audit.read', 'softphone.read'],

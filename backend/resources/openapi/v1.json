@@ -13228,6 +13228,15 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 80
+                  },
+                  "permissions": {
+                    "type": "array",
+                    "maxItems": 80,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Extra permissions from GET /identity/permissions, on top of the Softphone."
                   }
                 },
                 "required": [
@@ -13347,6 +13356,15 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 80
+                  },
+                  "permissions": {
+                    "type": "array",
+                    "maxItems": 80,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Extra permissions from GET /identity/permissions, on top of the Softphone."
                   }
                 },
                 "required": [
@@ -14923,6 +14941,67 @@
           },
           "422": {
             "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/identity/permissions": {
+      "get": {
+        "operationId": "listGrantablePermissions",
+        "summary": "Permissions a custom role may be given",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/IdentityPermission"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -46938,13 +47017,23 @@
           "can_delete": {
             "type": "boolean",
             "description": "True for a role manager when no active or inactive account holds the role."
+          },
+          "permissions": {
+            "type": "array",
+            "maxItems": 80,
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            },
+            "description": "Extra permissions from GET /identity/permissions, on top of the Softphone."
           }
         },
         "required": [
           "role",
           "name",
           "active_users",
-          "can_delete"
+          "can_delete",
+          "permissions"
         ],
         "additionalProperties": false
       },
@@ -47062,6 +47151,30 @@
           "last_login_at",
           "memberships",
           "permissions"
+        ],
+        "additionalProperties": false
+      },
+      "IdentityPermission": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "sensitive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "group",
+          "sensitive"
         ],
         "additionalProperties": false
       },

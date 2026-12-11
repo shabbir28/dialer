@@ -69,15 +69,32 @@ final class UserPolicy
         return $this->manage($actor) && ! $actor->is($target) && ! $target->isSuperAdmin() && $target->deleted_at === null;
     }
 
+    /** Full user management, or the narrower right to suspend and resume accounts. */
+    private function moderate(User $actor): bool
+    {
+        return $this->manage($actor) || $actor->hasPermission('identity.users.suspend');
+    }
+
     public function suspend(User $actor, User $target): bool
     {
-        return $this->update($actor, $target) && ! $actor->is($target) && ! $target->isSuperAdmin()
+        return $this->moderate($actor) && $target->active && ! $actor->is($target) && ! $target->isSuperAdmin()
             && $target->suspended_at === null && UserLevels::for($actor) > UserLevels::for($target);
     }
 
     public function resume(User $actor, User $target): bool
     {
-        return $this->manage($actor) && $target->suspended_at !== null && ! $actor->is($target) && UserLevels::for($actor) > UserLevels::for($target);
+        return $this->moderate($actor) && $target->suspended_at !== null && ! $actor->is($target) && UserLevels::for($actor) > UserLevels::for($target);
+    }
+
+    /** A manager clears anyone's factor; a role holding only the reset permission clears people below their own level. */
+    public function resetTwoFactor(User $actor, User $target): bool
+    {
+        if ($this->manage($actor)) {
+            return $target->active;
+        }
+
+        return $actor->hasPermission('identity.users.reset_two_factor') && $target->active && ! $actor->is($target)
+            && ! $target->isSuperAdmin() && UserLevels::for($actor) > UserLevels::for($target);
     }
 
     public function revokeSessions(User $actor, User $target): bool
