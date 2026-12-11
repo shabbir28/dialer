@@ -23,7 +23,9 @@ Checked on 12 December 2026 against the top-level menu and sub-menus of a VICIdi
 
 ## Not built yet (build order)
 
-1. Extension Groups (Remote Agents menu), Audio Store parity with the Audio Library
+Nothing else from the menu can be built inside the development scope.
+
+Checked: VICIdial's Extension Groups is not a separate screen. It is a column and field of the Remote Agents list, which Remote Agents here already has. The Audio Store uploads files onto the Asterisk server, which is a provider write; the Audio Library here keeps the clips in the application.
 
 ## Cannot be built here (no data or outside the development scope)
 
