@@ -225,9 +225,9 @@ function CompliancePage() {
   )
 }
 export default [
-  { path: '/dnc', title: 'Do Not Call', group: 'Lists & DNC', icon: ShieldCheck, authenticated: true,
+  { path: '/dnc', title: 'Do Not Call', group: 'Lists', icon: ShieldCheck, authenticated: true,
     requiresOrg: true, permission: 'compliance.read', Component: SuppressionRegister },
-  { path: '/blacklist', title: 'Blacklist', group: 'Lists & DNC', icon: Ban, authenticated: true,
+  { path: '/blacklist', title: 'Blacklist', group: 'Lists', icon: Ban, authenticated: true,
     requiresOrg: true, permission: 'compliance.read', Component: () => <SuppressionRegister blacklist/> },
   {
     path: '/compliance',

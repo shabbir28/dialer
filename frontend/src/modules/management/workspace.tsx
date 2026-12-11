@@ -168,7 +168,7 @@ export default [
   {
     path: '/search-lead',
     title: 'Search Lead',
-    group: 'Search Lead',
+    group: 'Lists',
     icon: Search,
     permission: 'leads.read',
     requiresOrg: true,

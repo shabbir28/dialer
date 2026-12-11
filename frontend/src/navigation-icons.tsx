@@ -66,7 +66,7 @@ const destinations: Record<string, Entry> = {
 }
 
 const groups: Record<string, Entry> = {
-  'Lists & DNC': { icon: IconListDetails },
+  Lists: { icon: IconListDetails },
   Outbound: { icon: IconPhoneOutgoing },
   Inbound: { icon: IconPhoneIncoming },
   Access: { icon: IconFingerprint },

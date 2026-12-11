@@ -6,11 +6,14 @@ export const managementMenu = [
   { name: 'Call History', links: [['/call-history', 'Call History']] },
   { name: 'Campaigns', links: [['/campaigns', 'Campaigns']] },
   {
-    name: 'Lists & DNC',
+    name: 'Lists',
     links: [
-      ['/leads', 'Lead Lists'],
-      ['/dnc', 'Do Not Call'],
-      ['/blacklist', 'Blacklist'],
+      ['/leads', 'Show Lists'],
+      ['/lists/add', 'Add A New List'],
+      ['/search-lead', 'Search For A Lead'],
+      ['/lists/add-lead', 'Add A New Lead'],
+      ['/dnc', 'Add DNC Number'],
+      ['/lists/load-leads', 'Load New Leads'],
     ],
   },
   {
@@ -20,7 +23,6 @@ export const managementMenu = [
       ['/bot-settings', 'Bot Settings'],
     ],
   },
-  { name: 'Search Lead', links: [['/search-lead', 'Search Lead']] },
   { name: 'Lead Vendors', links: [['/lead-vendors', 'Lead Vendors']] },
   {
     name: 'Outbound',

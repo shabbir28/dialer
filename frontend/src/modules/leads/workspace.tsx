@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ResourceSettingsEditor } from '../ResourceSettingsEditor'
-import { ClipboardList, Download } from 'lucide-react'
+import { ClipboardList, Download, FilePlus2, ListPlus, Upload } from 'lucide-react'
 import { z } from 'zod'
 import { useQueryClient, useQuery } from '@tanstack/react-query'
-import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { readDirectory } from '../organizations/directory'
 import { ActionForm, Register, type InputField } from '../RegisterTools'
 import { apiRequest, ApiError } from '../../workspace-api'
@@ -59,6 +59,17 @@ function Leads() {
     setParams(row ? {list:String(row.id)} : {})
   }
   const [form, setForm] = useState('')
+  const action = params.get('action')
+  useEffect(() => {
+    if (!action || !lists.isSuccess) return
+    const next = new URLSearchParams(params)
+    next.delete('action')
+    setParams(next, { replace: true })
+    if (action === 'new-list') setForm('list')
+    if (action === 'load') setForm(list ? 'import' : 'choose-import-list')
+    if (action === 'new-lead') setForm(list ? 'lead' : 'choose-lead-list')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [action, lists.isSuccess])
   const prefix = useLocation().pathname.startsWith('/tools/') ? '/tools' : '/admin'
   const [editing, setEditing] = useState<Lead | null>(null)
   const [result, setResult] = useState<{ title: string; summary: string; rows: string[] } | null>(null)
@@ -314,6 +325,13 @@ function Leads() {
           }}
         />
       ))}
+      {form === 'choose-lead-list' && <Modal title="Add a new lead" onClose={close}>
+        {activeRows.length ? <label className="field">Add the lead to list<select defaultValue="" onChange={event=>{
+            const target=activeRows.find(item=>item.id===Number(event.target.value))
+            if(target){setList(target);setForm('lead')}
+          }}><option value="">Choose a list</option>{activeRows.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+          : <><p>Create a list before adding a lead.</p><Button onClick={()=>setForm('list')}>New list</Button></>}
+      </Modal>}
       {form === 'choose-import-list' && <Modal title="Import leads" onClose={close}>
         {activeRows.length ? <label className="field">Destination list<select defaultValue="" onChange={event=>{
             const target=activeRows.find(item=>item.id===Number(event.target.value))
@@ -392,12 +410,16 @@ function LeadImport({url,close,saved}:{url:string;close:()=>void;saved:()=>Promi
 export default [
   {
     path: '/leads',
-    title: 'Lead Lists',
-    group: 'Lists & DNC',
+    title: 'Show Lists',
+    group: 'Lists',
     icon: ClipboardList,
     requiresOrg: true,
     authenticated: true,
     permission: 'leads.read',
     Component: Leads,
   },
+  ...([['/lists/add', 'Add A New List', 'new-list', ListPlus], ['/lists/add-lead', 'Add A New Lead', 'new-lead', FilePlus2], ['/lists/load-leads', 'Load New Leads', 'load', Upload]] as const).map(([path, title, action, icon]) => ({
+    path, title, group: 'Lists', icon, requiresOrg: true, authenticated: true, permission: 'leads.manage' as const,
+    Component: () => <Navigate to={(useLocation().pathname.startsWith('/tools/') ? '/tools' : '/admin') + '/leads?action=' + action} replace />,
+  })),
 ] satisfies WorkspacePage[]

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { Button, EmptyState, ErrorState, Modal, PageHeader, Skeleton } from '../../ui'
@@ -58,6 +58,9 @@ export function CallTimes() {
     mutationFn: () => apiRequest<{ added: number }>('/api/v1/organizations/' + orgId + '/call-times/defaults', { method: 'POST' }),
     onSuccess: () => cache.invalidateQueries({ queryKey: ['call-times'] }),
   })
+  const empty = kind === 'call-times' && canEdit && list.isSuccess && list.data.length === 0
+  const load = defaults.mutate
+  useEffect(() => { if (empty && !defaults.isPending && !defaults.isError && !defaults.isSuccess) load() }, [empty, defaults.isPending, defaults.isError, defaults.isSuccess, load])
   if (!orgId) return <EmptyState title="Select an organization" />
   const tab = TABS.find((t) => t[0] === kind) ?? TABS[0]!
   return (
