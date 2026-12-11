@@ -10,3 +10,7 @@
 .shell.is-collapsed .sidebar .dialvora-symbol { display:block; }
 @media(max-width:1000px) { .shell .sidebar .dialvora-full { display:none !important; }.shell .sidebar .dialvora-symbol { display:block; } }
 .product-brand .dialvora-brand .dialvora-full { width:88px; }
+/* Logo stays pinned at the top; only the menu scrolls, with Log out kept at the bottom. */
+:root .shell .sidebar { height:100dvh; max-height:100dvh; overflow:hidden; }
+:root .shell .sidebar .brand-logo { flex:none; }
+:root .shell .sidebar > nav { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
