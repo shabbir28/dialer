@@ -108,6 +108,10 @@ final class UserAdmin
                     }
                 }
                 $user->name = $changes['name'] ?? $user->name;
+                if (isset($changes['receives_queue_calls']) && $changes['receives_queue_calls'] !== (bool) $user->receives_queue_calls) {
+                    AuditTrail::record($request, 'identity.user.queue_calls.changed', 'platform', $id, ['from' => (int) $user->receives_queue_calls, 'to' => (int) $changes['receives_queue_calls']]);
+                    $user->receives_queue_calls = $changes['receives_queue_calls'];
+                }
                 if (isset($changes['level']) && $changes['level'] !== UserLevels::for($user)) {
                     if (! UserLevels::mayAssign($actor, $user, $changes['level'])) {
                         throw ValidationException::withMessages(['level' => ['You can only set levels below your own, for people below your level.']]);

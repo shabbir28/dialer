@@ -86,8 +86,12 @@ final class UserDirectory
             ->whereIn('m.user_id', $ids)->whereIn('m.organization_id', Organization::visibleTo($actor)->select('o.id'))
             ->orderBy('o.name')->get(['m.user_id', 'o.id as organization_id', 'o.name as organization', 't.id as team_id', 't.name as team'])->groupBy('user_id');
 
+        $numbers = self::numbers($ids, Organization::visibleTo($actor)->pluck('o.id')->all());
+
         return $users->map(fn (User $user) => [
             ...$user->summary(),
+            'receives_queue_calls' => (bool) $user->receives_queue_calls,
+            'dids' => $numbers[$user->id] ?? [],
             'two_factor' => $user->two_factor_confirmed_at !== null,
             'last_login_at' => isset($last[$user->id]) ? \Illuminate\Support\Carbon::parse($last[$user->id])->toISOString() : null,
             'memberships' => ($memberships[$user->id] ?? collect())->map(fn ($row) => [
@@ -95,5 +99,51 @@ final class UserDirectory
                 'team_id' => $row->team_id === null ? null : (int) $row->team_id, 'team' => $row->team,
             ])->values()->all(),
         ])->all();
+    }
+
+    /**
+     * The inbound numbers each user answers: the numbers of their group, and numbers routed to the extension assigned to them.
+     * Name first, then the number. Only workspaces the actor can see are read.
+     *
+     * @param  list<int>  $userIds
+     * @param  list<int>  $organizations
+     * @return array<int, list<array{id: int, name: string, number: string, via: string}>>
+     */
+    private static function numbers(array $userIds, array $organizations): array
+    {
+        if ($userIds === [] || $organizations === []) {
+            return [];
+        }
+        $destinations = DB::table('inbound_destinations')->whereIn('organization_id', $organizations)->where('kind', 'did')->where('status', 'approved')
+            ->get(['id', 'name', 'code'])->keyBy('id');
+        $entry = fn (object $row, string $via): array => ['id' => (int) $row->id, 'name' => (string) $row->name, 'number' => substr((string) $row->code, 4), 'via' => $via];
+        $found = [];
+        $groups = DB::table('organization_memberships as m')->join('organization_teams as t', fn ($j) => $j->on('t.organization_id', '=', 'm.organization_id')->on('t.id', '=', 'm.team_id'))
+            ->whereIn('m.user_id', $userIds)->whereIn('m.organization_id', $organizations)->where('t.active', true)->get(['m.user_id', 't.did_ids']);
+        foreach ($groups as $row) {
+            foreach (json_decode((string) $row->did_ids, true) ?: [] as $id) {
+                if (isset($destinations[$id])) {
+                    $found[(int) $row->user_id][(int) $id] = $entry($destinations[$id], 'group');
+                }
+            }
+        }
+        $owner = [];
+        foreach (DB::table('configuration_records')->whereIn('organization_id', $organizations)->where('kind', 'extension-profiles')->whereNull('deleted_at')->get(['id', 'fields']) as $line) {
+            $assigned = (json_decode((string) $line->fields, true) ?: [])['assigned_user_id'] ?? null;
+            if (is_int($assigned) && in_array($assigned, $userIds, true)) {
+                $owner[(int) $line->id] = $assigned;
+            }
+        }
+        if ($owner !== []) {
+            foreach (DB::table('configuration_records')->whereIn('organization_id', $organizations)->where('kind', 'did-preferences')->whereNull('deleted_at')->get(['name', 'fields']) as $preference) {
+                $fields = json_decode((string) $preference->fields, true) ?: [];
+                $user = ($fields['route_type'] ?? null) === 'extension' ? ($owner[(int) ($fields['route_id'] ?? 0)] ?? null) : null;
+                if ($user !== null && ($fields['active'] ?? true) !== false && isset($destinations[(int) $preference->name])) {
+                    $found[$user][(int) $preference->name] ??= $entry($destinations[(int) $preference->name], 'extension');
+                }
+            }
+        }
+
+        return array_map(static fn (array $list): array => array_values($list), $found);
     }
 }

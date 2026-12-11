@@ -11,6 +11,7 @@ import { extensionProfilesUrl, useExtensionInventory } from './UserExtension'
 import { agentPortalPath, type AgentAction, type AgentState, type DialerPermission } from '../agents/agent-permissions'
 import { AutoDialMode, useAutoLead, type DialMode } from './AutoDialMode'
 import { SoftphoneNotes } from './SoftphoneNotes'
+import { SoftphoneQueue } from './SoftphoneQueue'
 import './softphone.css'
 
 type Outcome = 'completed' | 'missed' | 'declined' | 'cancelled' | 'busy' | 'no_answer'
@@ -647,6 +648,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       </PageHeader>}
       {assignment.isError && <ErrorState message={assignment.error.message} retry={() => void assignment.refetch()} />}
       <div className="phone-layout">
+        <SoftphoneQueue org={org} />
         <section className="panel phone" aria-label="Phone">
           <header>
             <div className="phone-line">

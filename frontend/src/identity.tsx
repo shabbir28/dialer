@@ -63,7 +63,7 @@ const newUser = z.object({
 function needsWorkspace(role: string) {
   return role === 'agent' || isCustomRole(role)
 }
-type PlatformUser = Omit<SessionUser, 'permissions'> & { active: boolean; two_factor?: boolean; last_login_at?: string | null; memberships?: { organization_id: number; organization: string; team_id: number | null; team: string | null }[] }
+type PlatformUser = Omit<SessionUser, 'permissions'> & { active: boolean; two_factor?: boolean; receives_queue_calls?: boolean; dids?: { id: number; name: string; number: string; via: 'group' | 'extension' }[]; last_login_at?: string | null; memberships?: { organization_id: number; organization: string; team_id: number | null; team: string | null }[] }
 const levelNames = ['Outbound Agent', 'Inbound Agent', 'Closer / Verifier', 'Team Leader', 'Supervisor', 'Campaign Manager', 'Operations Manager', 'Administrator', 'Super Admin']
 const statusOf = (user: PlatformUser) => user.status ?? (user.active ? 'active' : 'inactive')
 type Audit = {
@@ -546,6 +546,14 @@ export function UsersPage() {
     onSuccess: () => { notify('Level changed'); void cache.invalidateQueries({ queryKey: ['identity'] }) },
     onError: error => { notify(errorText(error)); void cache.invalidateQueries({ queryKey: ['identity'] }) },
   })
+  const setQueue = useMutation({
+    mutationFn: async ({ id, receives }: { id: number; receives: boolean }) => {
+      await initializeCsrf()
+      return apiRequest('/api/v1/identity/users/' + id, { method: 'PATCH', body: JSON.stringify({ receives_queue_calls: receives }) })
+    },
+    onSuccess: () => { notify('Queue setting changed'); void cache.invalidateQueries({ queryKey: ['identity'] }) },
+    onError: error => { notify(errorText(error)); void cache.invalidateQueries({ queryKey: ['identity'] }) },
+  })
   // Only levels below the actor's own can be handed out, and only to people below the actor's level; the server enforces the same.
   const ceiling = session?.role === 'super_admin' ? 8 : (session?.level ?? 1) - 1
   const levelEditable = (r: PlatformUser) => canManage && r.active && r.id !== session?.id && r.role !== 'super_admin' && !!r.level && r.level <= ceiling
@@ -605,6 +613,16 @@ export function UsersPage() {
                 </select>
               ) : (r.level ? (mode === 'vicidial' ? String(r.level) : r.level + ' · ' + (r.level_name ?? levelNames[r.level - 1])) : '—'),
             },
+            { id: 'dids', label: 'DID', value: (r) => (r.dids ?? []).map(item => item.name + ' ' + item.number).join(', '),
+              render: (r) => r.dids?.length ? <span>{r.dids.map(item => <span key={item.id} className="block" title={item.via === 'group' ? 'From the user group' : 'Routed to the extension'}><strong>{item.name}</strong> <span className="text-muted">{item.number}</span></span>)}</span> : <span className="text-muted">No DID</span> },
+            { id: 'queue', label: 'Queue calls', value: (r) => (r.receives_queue_calls === false ? '0' : '1'),
+              render: (r) => canManage && r.active && r.role !== 'super_admin' ? (
+                <select aria-label={'Queue calls for ' + r.name} title="1 = receives queue calls, 0 = does not" value={r.receives_queue_calls === false ? '0' : '1'}
+                  disabled={setQueue.isPending && setQueue.variables?.id === r.id}
+                  onChange={event => setQueue.mutate({ id: r.id, receives: event.target.value === '1' })}>
+                  <option value="1">1</option><option value="0">0</option>
+                </select>
+              ) : (r.receives_queue_calls === false ? '0' : '1') },
             { id: 'twofactor', label: 'Two-factor', value: (r) => (r.two_factor ? 'On' : 'Off') },
             { id: 'lastlogin', label: 'Last sign-in', value: (r) => r.last_login_at ?? '', render: (r) => (r.last_login_at ? new Date(r.last_login_at).toLocaleString() : 'Never') },
             { id: 'workspaces', label: 'Workspace · group', value: (r) => (r.memberships ?? []).map((m) => m.organization + (m.team ? ' · ' + m.team : '')).join(', ') },

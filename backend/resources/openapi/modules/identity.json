@@ -686,6 +686,9 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 9
+                  },
+                  "receives_queue_calls": {
+                    "type": "boolean"
                   }
                 },
                 "required": [],
@@ -3020,6 +3023,40 @@
               "additionalProperties": false
             },
             "description": "Only workspaces the caller can also see."
+          },
+          "receives_queue_calls": {
+            "type": "boolean"
+          },
+          "dids": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "name": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "string"
+                },
+                "via": {
+                  "enum": [
+                    "group",
+                    "extension"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "number",
+                "via"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [
@@ -3297,6 +3334,40 @@
               "type": "string"
             },
             "description": "Effective platform permissions."
+          },
+          "receives_queue_calls": {
+            "type": "boolean"
+          },
+          "dids": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "name": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "string"
+                },
+                "via": {
+                  "enum": [
+                    "group",
+                    "extension"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "number",
+                "via"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [

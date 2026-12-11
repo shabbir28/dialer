@@ -61,9 +61,10 @@ final class UserController
     {
         Gate::authorize('manage', User::class);
         $changes = IdentityInput::read($request, [
-            'name' => ['required_without_all:role,level', 'string', 'max:100'],
-            'role' => ['required_without_all:name,level', 'string', PlatformRole::CODE_PATTERN],
-            'level' => ['required_without_all:name,role', 'integer:strict', 'between:1,9'],
+            'name' => ['required_without_all:role,level,receives_queue_calls', 'string', 'max:100'],
+            'role' => ['required_without_all:name,level,receives_queue_calls', 'string', PlatformRole::CODE_PATTERN],
+            'level' => ['required_without_all:name,role,receives_queue_calls', 'integer:strict', 'between:1,9'],
+            'receives_queue_calls' => ['required_without_all:name,role,level', 'boolean:strict'],
         ]);
 
         return ApiResponse::success($request, $this->admin->change($request, $user, 'update', $changes)->summary());

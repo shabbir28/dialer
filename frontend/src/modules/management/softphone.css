@@ -1,4 +1,4 @@
-.phone-layout { display: grid; grid-template-columns: minmax(0, 440px) minmax(260px, 340px); justify-content: center; align-items: start; gap: 20px; }
+.phone-layout { display: grid; grid-template-columns: minmax(220px, 280px) minmax(0, 440px) minmax(240px, 340px); justify-content: center; align-items: stretch; gap: 20px; min-height: 560px; }
 .phone { overflow: hidden; container-type: inline-size; width: 100%; max-width: 440px; margin-inline: auto; }
 .phone > header { display: grid; grid-template-columns: minmax(0, 1fr) 88px auto; align-items: end; gap: 4px 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
 .phone-line { display: grid; min-width: 0; gap: 3px; }
@@ -51,7 +51,9 @@
 .phone-transfer { display: grid; gap: 10px; text-align: left; }
 .phone-pair { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 .phone-row { display: inline-flex; align-items: center; gap: 8px; }
-@media (max-width: 1000px) { .phone-layout { grid-template-columns: minmax(0, 440px); } .phone { width: 100%; max-width: 420px; justify-self: center; } }
+/* Wide: queue | phone | notes, all the same height. Medium: queue across the top. Narrow: one column. */
+@media (max-width: 1100px) { .phone-layout { grid-template-columns: minmax(0, 440px) minmax(240px, 1fr); min-height: 0; } .phone-queue { grid-column: 1 / -1; max-height: 260px; } }
+@media (max-width: 760px) { .phone-layout { grid-template-columns: minmax(0, 1fr); } .phone { max-width: none; } .phone-notes textarea { min-height: 180px; } }
 .phone-live { margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font-size: 13px; }
 
 .phone-picker { display: grid; gap: 0.4rem; }
@@ -70,11 +72,23 @@
 .phone-did select { width: 100%; min-width: 0; min-height: 32px; font-size: 13px; text-overflow: ellipsis; }
 .phone-did small { color: var(--quiet); }
 
-.phone-notes { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--lift, none); position: sticky; top: 16px; }
+.phone-notes { display: flex; flex-direction: column; gap: 10px; min-height: 0; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--lift, none); position: sticky; top: 16px; }
 .phone-notes header { display: flex; align-items: center; gap: 8px; }
 .phone-notes header svg { color: var(--brand-teal, #349daf); }
 .phone-notes h2 { margin: 0; font-size: 15px; font-weight: 700; }
 .phone-notes small { margin-left: auto; color: var(--quiet); font-size: 12px; }
-.phone-notes textarea { min-height: 260px; resize: vertical; width: 100%; padding: 12px; border-radius: 12px; line-height: 1.55; font: inherit; }
+.phone-notes textarea { flex: 1 1 auto; min-height: 260px; resize: none; width: 100%; padding: 12px; border-radius: 12px; line-height: 1.55; font: inherit; }
 .phone-notes footer { display: flex; justify-content: space-between; gap: 8px; color: var(--quiet); font-size: 12px; }
 .phone-note-hint { margin: 0; color: var(--quiet); font-size: 13px; text-align: center; }
+
+.phone-queue { display: flex; flex-direction: column; gap: 10px; min-height: 0; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--lift, none); }
+.phone-queue header { display: flex; align-items: center; gap: 8px; }
+.phone-queue header svg { color: var(--brand-teal, #349daf); }
+.phone-queue h2 { margin: 0; font-size: 15px; font-weight: 700; }
+.phone-queue-count { margin-left: auto; min-width: 26px; padding: 1px 8px; border-radius: 999px; background: var(--selected); color: var(--accent); font-weight: 700; font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }
+.phone-queue-note { margin: 0; color: var(--quiet); font-size: 13px; }
+.phone-queue-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0; padding: 0; list-style: none; display: grid; align-content: start; gap: 6px; }
+.phone-queue-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--subtle); }
+.phone-queue-list li span { display: grid; min-width: 0; }
+.phone-queue-list li small { color: var(--quiet); font-size: 12px; overflow-wrap: anywhere; }
+.phone-queue-list time { font-variant-numeric: tabular-nums; font-weight: 700; }

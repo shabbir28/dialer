@@ -1,0 +1,67 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration;
+
+use App\Modules\Identity\User;
+use App\Modules\Workspace\ConfigurationRecord;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+final class QueueCallsAndNumbersTest extends WorkspaceTestCase
+{
+    public function test_the_user_list_shows_assigned_numbers_and_the_queue_setting_and_the_web_phone_lists_waiting_calls(): void
+    {
+        [$super, $org] = $this->member('owner', 'admin');
+        [$outsider, $other] = $this->member();
+        $tag = 'qn'.Str::lower(Str::random(6));
+        $agent = User::create(['name' => 'Agent '.$tag, 'email' => $tag.'@example.test', 'password' => Str::random(40), 'platform_role' => 'agent'])->refresh();
+        $branch = DB::table('organization_branches')->insertGetId(['organization_id' => $org->id, 'name' => 'Main']);
+        $team = DB::table('organization_teams')->insertGetId(['organization_id' => $org->id, 'branch_id' => $branch, 'name' => 'Sales']);
+        DB::table('organization_memberships')->insert(['organization_id' => $org->id, 'user_id' => $agent->id, 'role' => 'viewer', 'team_id' => $team]);
+        $did = fn (string $name, string $number) => DB::table('inbound_destinations')->insertGetId(['organization_id' => $org->id, 'code' => 'did:+'.$number, 'name' => $name, 'kind' => 'did', 'status' => 'approved']);
+        $sales = $did('Sales line', '15550100');
+        $direct = $did('Direct line', '15550101');
+        DB::table('inbound_destinations')->insert(['organization_id' => $org->id, 'code' => 'did:+15550102', 'name' => 'Unassigned line', 'kind' => 'did', 'status' => 'approved']);
+        DB::table('organization_teams')->where('id', $team)->update(['did_ids' => json_encode([$sales])]);
+        $line = ConfigurationRecord::forceCreate(['organization_id' => $org->id, 'kind' => 'extension-profiles', 'name' => 'Line 1001', 'version' => 1,
+            'fields' => ['assigned_user_id' => $agent->id, 'softphone' => 'Yes', 'status' => 'Active', 'number' => '1001']]);
+        ConfigurationRecord::forceCreate(['organization_id' => $org->id, 'kind' => 'did-preferences', 'name' => (string) $direct, 'version' => 1,
+            'fields' => ['route_type' => 'extension', 'route_id' => $line->id, 'active' => true]]);
+
+        $this->asMember($super);
+        $row = collect($this->getJson('/api/v1/identity/users?search='.$tag)->assertOk()->json('data'))->firstWhere('id', $agent->id);
+        self::assertTrue($row['receives_queue_calls']);
+        self::assertSame(['Sales line', 'Direct line'], array_column($row['dids'], 'name'));
+        self::assertSame(['group', 'extension'], array_column($row['dids'], 'via'));
+        self::assertSame('+15550100', $row['dids'][0]['number']);
+
+        // A person's queue setting is changed by a manager, audited, and validated.
+        $this->patchJson('/api/v1/identity/users/'.$agent->id, ['receives_queue_calls' => 'no'])->assertUnprocessable();
+        $this->patchJson('/api/v1/identity/users/'.$agent->id, [])->assertUnprocessable();
+
+        // Waiting calls: inbound, active, unanswered, with a queue, of this organization only.
+        $call = fn (int $tenant, string $queue) => DB::table('call_records')->insertGetId(['organization_id' => $tenant, 'correlation_id' => (string) Str::uuid(), 'direction' => 'inbound',
+            'queue_code' => $queue, 'state' => 'active', 'has_gaps' => false, 'leg_count' => 1, 'customer_number' => '+12092592594', 'started_at' => now()->subSeconds(90), 'last_event_at' => now()]);
+        $waiting = $call($org->id, 'sales');
+        $answered = $call($org->id, 'sales');
+        DB::table('call_legs')->insert(['call_id' => $answered, 'leg_ref' => 'a', 'state' => 'active', 'started_at' => now()->subSeconds(80), 'answered_at' => now()->subSeconds(70)]);
+        $call($other->id, 'foreign');
+        $this->asMember($agent);
+        $queue = $this->getJson('/api/v1/organizations/'.$org->id.'/softphone/queue')->assertOk()->assertJsonPath('data.receives', true)->assertJsonPath('data.total', 1)
+            ->assertJsonCount(1, 'data.calls')->assertJsonPath('data.calls.0.id', $waiting)->assertJsonPath('data.calls.0.queue', 'sales');
+        self::assertGreaterThanOrEqual(89, $queue->json('data.calls.0.waiting_seconds'));
+        self::assertStringNotContainsString('2092592594', $queue->getContent());
+
+        $this->asMember($super);
+        $this->patchJson('/api/v1/identity/users/'.$agent->id, ['receives_queue_calls' => false])->assertOk();
+        $this->assertDatabaseHas('identity_audit_events', ['action' => 'identity.user.queue_calls.changed', 'resource_id' => (string) $agent->id]);
+        $row = collect($this->getJson('/api/v1/identity/users?search='.$tag)->json('data'))->firstWhere('id', $agent->id);
+        self::assertFalse($row['receives_queue_calls']);
+        $this->asMember($agent->refresh());
+        $this->getJson('/api/v1/organizations/'.$org->id.'/softphone/queue')->assertOk()->assertJsonPath('data.receives', false)->assertJsonCount(0, 'data.calls');
+        $this->asMember($outsider);
+        $this->getJson('/api/v1/organizations/'.$org->id.'/softphone/queue')->assertNotFound();
+    }
+}
