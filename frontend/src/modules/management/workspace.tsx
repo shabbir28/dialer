@@ -11,6 +11,7 @@ import { catalogPages, CallDefaults } from './catalog'
 import { SearchLead } from '../leads/SearchLead'
 import { OrganizationSettings } from '../organizations/settings'
 import { PermissionPicker } from './PermissionPicker'
+import PlatformSettings from '../system/PlatformSettings'
 import { OrganizationRoles } from './OrganizationRoles'
 import { isCustomRole, platformRoles, platformRoleLabels, type WorkspacePage } from '../../workspace-types'
 import { platformRolesPath, usePlatformRoles } from './platform-roles'
@@ -192,6 +193,14 @@ export default [
     permission: 'softphone.read',
     requiresOrg: true,
     Component: Softphone,
+  },
+  {
+    path: '/platform-settings',
+    title: 'System Settings',
+    group: 'Settings',
+    icon: Settings,
+    permission: 'settings.read',
+    Component: PlatformSettings,
   },
   {
     path: '/global-settings',

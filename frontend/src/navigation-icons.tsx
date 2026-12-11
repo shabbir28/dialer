@@ -79,6 +79,7 @@ const destinations: Record<string, Entry> = {
   '/custom-fields': { icon: IconForms },
   '/lead-filters': { icon: IconFilter },
   '/softphone': { icon: IconPhone },
+  '/platform-settings': { icon: IconAdjustmentsHorizontal },
   '/global-settings': { icon: IconAdjustmentsHorizontal },
   '/foundation': { icon: IconHeartRateMonitor },
   '/sign-in': { icon: IconLogin },

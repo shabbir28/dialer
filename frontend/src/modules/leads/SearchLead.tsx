@@ -8,6 +8,7 @@ import { useWorkspace } from '../../workspace-context'
 import { apiRequest } from '../../workspace-api'
 import { downloadInventory } from '../inventory-csv'
 import { LeadHopper } from './LeadHopper'
+import { relabel, useDisplaySettings } from '../system/display-settings'
 import './search-lead.css'
 
 const leadFields = {
@@ -38,6 +39,8 @@ type LeadDetails = Result & {
   edits: { actor_id: number | null; recorded_at: string }[] | null
 }
 const contactKeys = Object.keys(leadFields).filter((key): key is keyof Contact => key !== 'lead_id')
+/** Where the system settings' screen labels apply: our field name -> the setting's label name. */
+const labelSetting: Record<keyof typeof leadFields, string> = { phone_number: 'phone_number', alt_phone: 'alt_phone', last_name: 'last_name', email: 'email', lead_id: 'lead_id', first_name: 'first_name', city: 'city', state: 'state', zip: 'postal_code', address: 'address1' }
 const titleOf = (row: Result) => [row.workspace.contact.first_name, row.workspace.contact.last_name].filter(Boolean).join(' ') || row.subject_ref
 const locationOf = (contact: Contact) => [contact.city, contact.state, contact.zip].filter(Boolean).join(', ')
 const dateLabel = (value: string | null) => value ? new Date(value).toLocaleString() : '—'
@@ -46,6 +49,7 @@ type Criteria = Record<string, string | number>
 
 export function SearchLead() {
   const { orgId, session } = useWorkspace()
+  const display = useDisplaySettings()
   const base = '/api/v1/organizations/' + orgId
   const [params, setParams] = useSearchParams()
   const [inputs, setInputs] = useState<Record<string, string>>({})
@@ -147,7 +151,7 @@ export function SearchLead() {
     <form role="search" aria-labelledby="lead-criteria" className="panel lead-search-form" onSubmit={submit}>
       <header><h2 id="lead-criteria">Search criteria</h2></header>
       <div className="lead-search-fields">
-        {Object.entries(leadFields).map(([key, label]) => <Field key={key} label={label}>
+        {Object.entries(leadFields).map(([key, label]) => <Field key={key} label={relabel(display, labelSetting[key as keyof typeof leadFields], label)}>
           <input value={inputs[key] ?? ''} type={key.endsWith('phone') || key === 'phone_number' ? 'tel' : 'text'}
             inputMode={key === 'lead_id' ? 'numeric' : undefined} autoComplete="off" maxLength={100}
             onChange={event => { setInputs(previous => ({ ...previous, [key]: event.target.value })); setInputError('') }}/>
@@ -197,6 +201,7 @@ type DetailTab = 'Overview' | 'Contact details' | 'Custom data' | 'Calls' | 'Not
 const detailTabs: DetailTab[] = ['Overview', 'Contact details', 'Custom data', 'Calls', 'Notes', 'Consent', 'Edit history']
 
 function LeadDetail({ url, back }: { url: string; back: () => void }) {
+  const display = useDisplaySettings()
   const [tab, setTab] = useState<DetailTab>('Overview')
   const listRoot = useLocation().pathname.startsWith('/tools/') ? '/tools/leads' : '/admin/leads'
   const lead = useQuery({ queryKey: ['lead-details', url], queryFn: ({ signal }) => apiRequest<LeadDetails>(url, { signal }) })
@@ -207,7 +212,7 @@ function LeadDetail({ url, back }: { url: string; back: () => void }) {
         ['Lead ID', record.id], ['Subject reference', record.subject_ref], ['List', record.list_name], ['Source', record.provenance],
         ['Status', record.workspace.status ?? '—'], ['Linked calls', record.workspace.calls ?? '—'], ['Last saved', dateLabel(record.workspace.updated_at)],
       ]}/>
-      case 'Contact details': return <Facts items={contactKeys.map(key => [leadFields[key], record.workspace.contact[key] ?? '—'])}/>
+      case 'Contact details': return <Facts items={contactKeys.map(key => [relabel(display, labelSetting[key], leadFields[key]), record.workspace.contact[key] ?? '—'])}/>
       case 'Custom data': return Object.keys(record.custom_data).length ? <Facts items={Object.entries(record.custom_data)}/> : <EmptyState title="No custom data"/>
       case 'Notes': return record.custom_data.notes ? <p className="lead-detail-note">{record.custom_data.notes}</p> : <EmptyState title="No notes on file"/>
       case 'Calls': return record.call_history === null ? <EmptyState title="Call history access required"/> :

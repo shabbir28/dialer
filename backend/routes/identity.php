@@ -39,6 +39,7 @@ Route::middleware('web')->name('identity.')->group(function (): void {
         Route::get('identity/users/{user}/login-history', [UserController::class, 'loginHistory'])->whereNumber('user')->name('users.login-history');
         Route::get('auth/login-history', [UserController::class, 'myLoginHistory'])->name('login-history');
         Route::post('identity/users/{user}/revoke-sessions', [UserController::class, 'revoke'])->whereNumber('user')->name('users.revoke');
+        Route::get('auth/display-settings', [\App\Modules\SystemAdmin\PlatformSettingsController::class, 'display'])->name('display-settings');
         Route::get('auth/sessions', [\App\Modules\Identity\SessionsController::class, 'mine'])->name('sessions.mine');
         Route::post('auth/sessions/revoke-others', [\App\Modules\Identity\SessionsController::class, 'endOthers'])->name('sessions.others');
         Route::delete('auth/sessions/{handle}', [\App\Modules\Identity\SessionsController::class, 'endMine'])->where('handle', '[0-9a-f]{24}')->name('sessions.end');

@@ -18,6 +18,7 @@ import { TwoFactorPanel } from './modules/security/TwoFactorPanel'
 import { SessionsPanel } from './modules/security/SessionsPanel'
 import { LoginHistoryRows } from './modules/security/LoginHistory'
 import { UserDetail } from './modules/security/UserDetail'
+import { useDisplaySettings } from './modules/system/display-settings'
 import { filterQuery, noFilters, UserFilterBar, type UserFilters } from './modules/security/UserFilters'
 import { usePlatformRoles } from './modules/management/platform-roles'
 import './modules/management/outbound.css'
@@ -499,7 +500,9 @@ export function UsersPage() {
     canRevoke = !!session?.permissions.includes('identity.sessions.revoke')
   const [filters, setFilters] = useState<UserFilters>(noFilters)
   const [page, setPage] = useState(1)
-  const [size, setSize] = useState(25)
+  const pageSetting = useDisplaySettings().admin_records_per_page
+  const [chosenSize, setSize] = useState<number | null>(null)
+  const size = chosenSize ?? (pageSetting > 0 ? pageSetting : 25)
   const [detail, setDetail] = useState<number | null>(null)
   const filterString = filterQuery(filters).toString()
   const query = useQuery({

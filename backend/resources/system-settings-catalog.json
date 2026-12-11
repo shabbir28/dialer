@@ -1,0 +1,1903 @@
+{
+ "sections": [
+  {
+   "id": "info",
+   "title": "System information",
+   "note": "Read-only facts about this installation. VICIdial-only details do not apply here.",
+   "fields": [
+    {
+     "key": "version",
+     "label": "Version",
+     "kind": "ro",
+     "default": "",
+     "effect": "info"
+    },
+    {
+     "key": "svn_version",
+     "label": "SVN Version",
+     "kind": "ro",
+     "default": "",
+     "effect": "info"
+    },
+    {
+     "key": "db_schema_version",
+     "label": "DB Schema Version",
+     "kind": "ro",
+     "default": "",
+     "effect": "info"
+    },
+    {
+     "key": "db_schema_update_date",
+     "label": "DB Schema Update Date",
+     "kind": "ro",
+     "default": "",
+     "effect": "info"
+    },
+    {
+     "key": "password_encryption",
+     "label": "Password Encryption",
+     "kind": "ro",
+     "default": "",
+     "effect": "info"
+    },
+    {
+     "key": "auto_user_add_value",
+     "label": "Auto User-add Value",
+     "kind": "ro",
+     "default": "",
+     "effect": "info"
+    },
+    {
+     "key": "recording_prompt_count",
+     "label": "Recording Prompt Count",
+     "kind": "ro",
+     "default": "",
+     "effect": "info"
+    },
+    {
+     "key": "highest_lead_id",
+     "label": "Highest Lead ID",
+     "kind": "ro",
+     "default": "",
+     "effect": "info"
+    },
+    {
+     "key": "install_date",
+     "label": "Install Date",
+     "kind": "ro",
+     "default": "",
+     "effect": "info"
+    },
+    {
+     "key": "phone_codes",
+     "label": "Phone Codes",
+     "kind": "ro",
+     "default": "",
+     "effect": "info"
+    },
+    {
+     "key": "today_system_stats",
+     "label": "Today System Stats",
+     "kind": "ro",
+     "default": "",
+     "effect": "info"
+    }
+   ]
+  },
+  {
+   "id": "general",
+   "title": "General",
+   "note": "",
+   "fields": [
+    {
+     "key": "use_non_latin",
+     "label": "Use Non-Latin(UTF-8)",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "enable_languages",
+     "label": "Enable Languages",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "language_method",
+     "label": "Language Method",
+     "kind": "str",
+     "default": "DISABLED",
+     "effect": "stored"
+    },
+    {
+     "key": "webroot_writable",
+     "label": "Webroot Writable",
+     "kind": "tog",
+     "default": "1",
+     "effect": "stored"
+    },
+    {
+     "key": "agent_disable_display",
+     "label": "Agent Disable Display",
+     "kind": "str",
+     "default": "ALL",
+     "effect": "stored"
+    },
+    {
+     "key": "clear_frozen_calls",
+     "label": "Clear Frozen Calls",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "allowed_sip_stacks",
+     "label": "Allowed SIP Stacks",
+     "kind": "sel",
+     "default": "SIP_and_PJSIP",
+     "options": [
+      "SIP_only",
+      "PJSIP_only",
+      "SIP_and_PJSIP"
+     ],
+     "effect": "stored"
+    },
+    {
+     "key": "allow_sipsak_messages",
+     "label": "Allow SIPSAK Messages",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "admin_modify_refresh",
+     "label": "Admin Modify Auto-Refresh",
+     "kind": "int",
+     "default": "0",
+     "min": 0,
+     "max": 3600,
+     "effect": "stored"
+    },
+    {
+     "key": "admin_nocache",
+     "label": "Admin No-Cache",
+     "kind": "tog",
+     "default": "1",
+     "effect": "stored"
+    },
+    {
+     "key": "admin_row_click",
+     "label": "Admin Row Click",
+     "kind": "tog",
+     "default": "1",
+     "effect": "stored"
+    },
+    {
+     "key": "admin_records_per_page",
+     "label": "Admin Records Per Page",
+     "kind": "int",
+     "default": "0",
+     "min": 0,
+     "max": 100,
+     "effect": "live",
+     "help": "Page size the Users table opens with. 0 keeps 25."
+    },
+    {
+     "key": "admin_user_redirect",
+     "label": "Admin User Redirect",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "enable_agent_transfer_logfile",
+     "label": "Enable Agent Transfer Logfile",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "enable_agent_disposition_logfile",
+     "label": "Enable Agent Disposition Logfile",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "timeclock_end_of_day",
+     "label": "Timeclock End Of Day",
+     "kind": "time",
+     "default": "0000",
+     "effect": "stored"
+    },
+    {
+     "key": "default_local_gmt",
+     "label": "Default Local GMT",
+     "kind": "gmt",
+     "default": "-5.00",
+     "effect": "stored"
+    },
+    {
+     "key": "default_voicemail_zone",
+     "label": "Default Voicemail Zone",
+     "kind": "str",
+     "default": "eastern",
+     "effect": "stored"
+    },
+    {
+     "key": "agents_calls_reset",
+     "label": "Agents Calls Reset",
+     "kind": "tog",
+     "default": "1",
+     "effect": "stored"
+    },
+    {
+     "key": "timeclock_last_auto_logout",
+     "label": "Timeclock Last Auto Logout",
+     "kind": "ro",
+     "default": "",
+     "effect": "info"
+    },
+    {
+     "key": "oldest_logs_date",
+     "label": "Oldest Logs Date",
+     "kind": "ro",
+     "default": "",
+     "effect": "info"
+    }
+   ]
+  },
+  {
+   "id": "agent_screen",
+   "title": "Agent screen",
+   "note": "",
+   "fields": [
+    {
+     "key": "agent_screen_header_date_format",
+     "label": "Agent Screen Header Date Format",
+     "kind": "str",
+     "default": "MS_DASH_24HR",
+     "effect": "stored"
+    },
+    {
+     "key": "agent_screen_customer_date_format",
+     "label": "Agent Screen Customer Date Format",
+     "kind": "str",
+     "default": "AL_TEXT_AMPM",
+     "effect": "stored"
+    },
+    {
+     "key": "agent_screen_customer_phone_format",
+     "label": "Agent Screen Customer Phone Format",
+     "kind": "str",
+     "default": "US_PARN",
+     "effect": "stored"
+    },
+    {
+     "key": "agent_api_active",
+     "label": "Agent API Active",
+     "kind": "tog",
+     "default": "1",
+     "effect": "stored"
+    },
+    {
+     "key": "allow_agent_api_notifications",
+     "label": "Allow Agent API Notifications",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "allow_hide_customer_hangup",
+     "label": "Allow Hide Customer Hangup Button",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "agent_screen_park_xfer_button",
+     "label": "Agent Screen Park Xfer Button",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "agent_screen_logout_link_credentials",
+     "label": "Agent Screen Logout Link Credentials",
+     "kind": "tog",
+     "default": "1",
+     "effect": "stored"
+    },
+    {
+     "key": "agent_soundboards",
+     "label": "Agent Soundboards",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "agent_browser_call_alerts",
+     "label": "Agent Browser Call Alerts",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "agent_login_kick_all",
+     "label": "Agent Login Kick-all",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "agent_hidden_browser_sound",
+     "label": "Agent Hidden Browser Sound",
+     "kind": "str",
+     "default": "click_quiet",
+     "effect": "stored"
+    },
+    {
+     "key": "agent_hidden_browser_volume",
+     "label": "Agent Hidden Browser Sound Volume",
+     "kind": "int",
+     "default": "25",
+     "min": 0,
+     "max": 100,
+     "effect": "stored"
+    },
+    {
+     "key": "agent_hidden_browser_sound_seconds",
+     "label": "Agent Hidden Browser Sound Seconds",
+     "kind": "int",
+     "default": "0",
+     "min": 0,
+     "max": 3600,
+     "effect": "stored"
+    },
+    {
+     "key": "enable_pause_code_time_limits",
+     "label": "Enable Pause Code Time Limits",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    }
+   ]
+  },
+  {
+   "id": "callbacks_sound",
+   "title": "Callbacks, sounds and web paths",
+   "note": "",
+   "fields": [
+    {
+     "key": "agent_only_callback_campaign_lock",
+     "label": "Agent Only Callback Campaign Lock",
+     "kind": "tog",
+     "default": "1",
+     "effect": "stored"
+    },
+    {
+     "key": "callback_time_24hour",
+     "label": "Callback Time 24 Hours",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "anyone_callback_inactive_lists",
+     "label": "Anyone Callback Inactive Lists",
+     "kind": "str",
+     "default": "default",
+     "effect": "stored"
+    },
+    {
+     "key": "central_sound_control_active",
+     "label": "Central Sound Control Active",
+     "kind": "tog",
+     "default": "1",
+     "effect": "stored"
+    },
+    {
+     "key": "sounds_web_server",
+     "label": "Sounds Web Server",
+     "kind": "str",
+     "default": "",
+     "effect": "stored"
+    },
+    {
+     "key": "sounds_web_directory",
+     "label": "Sounds Web Directory",
+     "kind": "ro",
+     "default": "",
+     "effect": "info"
+    },
+    {
+     "key": "custom_agent_login_sound",
+     "label": "Custom Agent Login Sound",
+     "kind": "str",
+     "default": "",
+     "effect": "stored"
+    },
+    {
+     "key": "custom_agent_leave_3way_sound",
+     "label": "Custom Agent Leave 3way Sound",
+     "kind": "str",
+     "default": "",
+     "effect": "stored"
+    },
+    {
+     "key": "admin_home_url",
+     "label": "Admin Home URL",
+     "kind": "str",
+     "default": "../vicidial/welcome.php",
+     "effect": "stored"
+    },
+    {
+     "key": "admin_web_directory",
+     "label": "Admin Web Directory",
+     "kind": "str",
+     "default": "vicidial",
+     "effect": "stored"
+    },
+    {
+     "key": "agent_screen_script",
+     "label": "Agent Screen Script",
+     "kind": "str",
+     "default": "vicidial.php",
+     "effect": "stored"
+    },
+    {
+     "key": "active_voicemail_server",
+     "label": "Active Voicemail Server",
+     "kind": "str",
+     "default": "",
+     "effect": "stored"
+    },
+    {
+     "key": "allow_voicemail_greeting_chooser",
+     "label": "Allow Voicemail Greeting Chooser",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    }
+   ]
+  },
+  {
+   "id": "dialing",
+   "title": "Dialing and campaigns",
+   "note": "",
+   "fields": [
+    {
+     "key": "auto_dial_limit",
+     "label": "Auto Dial Limit",
+     "kind": "int",
+     "default": "22",
+     "min": 0,
+     "max": 100,
+     "effect": "stored"
+    },
+    {
+     "key": "allow_campaign_agent_limits",
+     "label": "Allow Campaign Agent Limits",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "outbound_autodial_active",
+     "label": "Outbound Auto-Dial Active",
+     "kind": "tog",
+     "default": "1",
+     "effect": "stored"
+    },
+    {
+     "key": "allow_lead_hopper_hold_inserts",
+     "label": "Lead Hopper Hold Inserts Allowed",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "shared_agent_campaign_dialing",
+     "label": "Shared Agent Campaign Dialing",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "agent_search_method_override",
+     "label": "Agent Search Method Override",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "uk_ofcom_drop_calc",
+     "label": "UK OFCOM Drop Calculation",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "disable_auto_dial",
+     "label": "Disable Auto-Dial",
+     "kind": "ro",
+     "default": "",
+     "effect": "info"
+    },
+    {
+     "key": "max_fill_calls_per_second",
+     "label": "Max FILL Calls per Second",
+     "kind": "int",
+     "default": "80",
+     "min": 0,
+     "max": 1000,
+     "effect": "stored"
+    },
+    {
+     "key": "web_loader_phone_length",
+     "label": "Web Lead Loader Phone Length",
+     "kind": "int",
+     "default": "10",
+     "min": 0,
+     "max": 20,
+     "effect": "stored"
+    },
+    {
+     "key": "web_loader_phone_strip",
+     "label": "Web Lead Loader Phone Prefix Strip",
+     "kind": "str",
+     "default": "DISABLED",
+     "effect": "stored"
+    },
+    {
+     "key": "manual_dial_phone_strip",
+     "label": "Manual Dial Phone Prefix Strip",
+     "kind": "str",
+     "default": "DISABLED",
+     "effect": "stored"
+    },
+    {
+     "key": "allow_custom_dialplan",
+     "label": "Allow Custom Dialplan Entries",
+     "kind": "tog",
+     "default": "1",
+     "effect": "stored"
+    },
+    {
+     "key": "pllb_grouping_limit",
+     "label": "PLLB Grouping Limit",
+     "kind": "int",
+     "default": "100",
+     "min": 0,
+     "max": 10000,
+     "effect": "stored"
+    },
+    {
+     "key": "generate_cross_server_exten",
+     "label": "Generate Cross-Server Phone Extensions",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "usacan_phone_dialcode_fix",
+     "label": "USA-Canada Phone Number Dialcode Fix",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "default_phone_code",
+     "label": "Default Phone Code",
+     "kind": "str",
+     "default": "1",
+     "effect": "stored"
+    },
+    {
+     "key": "user_territories_active",
+     "label": "User Territories Active",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "user_locations",
+     "label": "User Locations",
+     "kind": "ro",
+     "default": "",
+     "effect": "info"
+    },
+    {
+     "key": "user_codes_admin_pulldown",
+     "label": "User Codes Admin Pulldown",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "list_status_mod_confirm",
+     "label": "List Status Modification Confirmation",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "enable_first_webform",
+     "label": "Enable First Webform",
+     "kind": "tog",
+     "default": "1",
+     "effect": "stored"
+    },
+    {
+     "key": "enable_second_webform",
+     "label": "Enable Second Webform",
+     "kind": "tog",
+     "default": "1",
+     "effect": "stored"
+    },
+    {
+     "key": "enable_third_webform",
+     "label": "Enable Third Webform",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "enable_second_script",
+     "label": "Enable Second Script Tab",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "enable_tts_integration",
+     "label": "Enable TTS Integration",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "enable_callcard",
+     "label": "Enable CallCard",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "enable_campaign_test_calls",
+     "label": "Enable Campaign Test Calls",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "enable_international_dncs",
+     "label": "Enable International DNCs",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "did_system_filter",
+     "label": "DID System Filter",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "inbound_answer_config",
+     "label": "Inbound Answer Configuration",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "enable_inbound_credits",
+     "label": "Inbound Calls Credits",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "enable_abandon_check_queue",
+     "label": "Enable Abandon Check Queue",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    }
+   ]
+  },
+  {
+   "id": "lists",
+   "title": "Lists and leads",
+   "note": "",
+   "fields": [
+    {
+     "key": "new_leads_per_list_limit",
+     "label": "New Leads Per List Limit",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "enable_daily_called_count_limits",
+     "label": "Enable Daily Called Count Limits",
+     "kind": "tog",
+     "default": "1",
+     "effect": "stored"
+    },
+    {
+     "key": "enable_24hour_called_count_limits",
+     "label": "Enable 24-Hour Called Count Limits",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "call_quota_lead_ranking",
+     "label": "Call Quota Lead Ranking",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "demographic_quotas",
+     "label": "Demographic Quotas",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "enable_custom_list_fields",
+     "label": "Enable Custom List Fields",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "enable_expanded_list_stats",
+     "label": "Enable Expanded List Stats",
+     "kind": "tog",
+     "default": "1",
+     "effect": "stored"
+    },
+    {
+     "key": "hide_inactive_lists",
+     "label": "Hide Inactive Lists",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "country_code_list_stats",
+     "label": "Country Code List Stats",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "enable_did_entry_list_id",
+     "label": "Enable DID Entry List ID",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "enable_list_weekday_resets",
+     "label": "Enable List Weekday Resets",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "lead_manager_active_lists",
+     "label": "Lead Manager Active Lists",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "enable_gdpr_download_deletion",
+     "label": "Enable GDPR-compliant Data Download Deletion",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "expired_lists_auto_inactive",
+     "label": "Expired Lists Auto Inactive",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "enable_drop_lists",
+     "label": "Enable Drop Lists",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "admin_lead_source_id_display",
+     "label": "Admin Lead Source ID Display",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    }
+   ]
+  },
+  {
+   "id": "logging",
+   "title": "Logging and debugging",
+   "note": "",
+   "fields": [
+    {
+     "key": "allow_web_db_debug",
+     "label": "Allow Web DB Debug",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "agent_screen_debug_logging",
+     "label": "Agent Screen Debug Logging",
+     "kind": "str",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "agent_latency_gaps_logging",
+     "label": "Agent Latency Gaps Logging",
+     "kind": "tog",
+     "default": "1",
+     "effect": "stored"
+    },
+    {
+     "key": "agent_screen_timer",
+     "label": "Agent Screen Timer",
+     "kind": "str",
+     "default": "setTimeout",
+     "effect": "stored"
+    },
+    {
+     "key": "enhanced_disconnect_logging",
+     "label": "Enhanced Disconnect Logging",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "sip_event_logging",
+     "label": "SIP Event Logging",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "cached_realtime_carrier_stats",
+     "label": "Cached Realtime Carrier Stats",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "noanswer_log",
+     "label": "No-Answer Log",
+     "kind": "yn",
+     "default": "N",
+     "effect": "stored"
+    },
+    {
+     "key": "did_agent_log",
+     "label": "DID Agent Log",
+     "kind": "yn",
+     "default": "N",
+     "effect": "stored"
+    },
+    {
+     "key": "hide_label_in_call_logs",
+     "label": "Hide Label in Call Logs",
+     "kind": "yn",
+     "default": "Y",
+     "effect": "stored"
+    }
+   ]
+  },
+  {
+   "id": "features",
+   "title": "Features",
+   "note": "",
+   "fields": [
+    {
+     "key": "enable_cid_groups_areacode_cid",
+     "label": "Enable CID Groups and Campaign Areacode CID",
+     "kind": "tog",
+     "default": "1",
+     "effect": "stored"
+    },
+    {
+     "key": "outbound_call_any_cid",
+     "label": "Outbound Call Any CID",
+     "kind": "str",
+     "default": "DISABLED",
+     "effect": "stored"
+    },
+    {
+     "key": "opensips_cid_name_support",
+     "label": "OpenSIPs CID Name Support",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "enable_remote_agent_ext_overrides",
+     "label": "Enable Remote Agent Extension Overrides",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "enable_enhanced_agent_monitoring",
+     "label": "Enable Enhanced Agent Monitoring",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "enable_agent_whisper_monitoring",
+     "label": "Enable Agent Whisper Monitoring",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "enable_user_hide_realtime",
+     "label": "Enable User Hide RealTime",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "enable_manual_dial_auto_next",
+     "label": "Enable Manual Dial Auto Next",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "enable_manual_dial_validation",
+     "label": "Enable Manual Dial Validation",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "enable_contacts",
+     "label": "Enable Contacts",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "call_menu_qualify_enabled",
+     "label": "Call Menu Qualify Enabled",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "call_menu_alt_dtmf_logging",
+     "label": "Call Menu Alt DTMF Logging",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "allow_ip_lists",
+     "label": "Allow IP Lists",
+     "kind": "tog",
+     "default": "1",
+     "effect": "stored"
+    },
+    {
+     "key": "system_ip_blacklist",
+     "label": "System IP Blacklist",
+     "kind": "str",
+     "default": "DISABLED",
+     "effect": "stored"
+    },
+    {
+     "key": "level_8_disable_add",
+     "label": "Level 8 Disable Add",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "script_remove_js",
+     "label": "Script Text Remove JS",
+     "kind": "tog",
+     "default": "1",
+     "effect": "stored"
+    },
+    {
+     "key": "admin_list_counts_link",
+     "label": "Admin List Counts Link",
+     "kind": "tog",
+     "default": "1",
+     "effect": "stored"
+    },
+    {
+     "key": "allow_emails",
+     "label": "Allow Emails",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "allow_chats",
+     "label": "Allow Chats",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "chat_timeout_seconds",
+     "label": "Chat Timeout in seconds",
+     "kind": "int",
+     "default": "0",
+     "min": 0,
+     "max": 86400,
+     "effect": "stored"
+    },
+    {
+     "key": "chat_url",
+     "label": "Chat URL",
+     "kind": "str",
+     "default": "",
+     "effect": "stored"
+    },
+    {
+     "key": "agent_push_events",
+     "label": "Agent Push Events",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "agent_push_url",
+     "label": "Agent Push URL",
+     "kind": "str",
+     "default": "",
+     "effect": "stored"
+    }
+   ]
+  },
+  {
+   "id": "security",
+   "title": "Recordings, security and passwords",
+   "note": "",
+   "fields": [
+    {
+     "key": "log_recording_access",
+     "label": "Log Recording Access",
+     "kind": "tog",
+     "default": "0",
+     "effect": "builtin",
+     "help": "Always on in this application: every recording access grant and playback is already written to the admin change log."
+    },
+    {
+     "key": "recording_buttons_type",
+     "label": "Recording Buttons Type",
+     "kind": "str",
+     "default": "START_STOP",
+     "effect": "stored"
+    },
+    {
+     "key": "allow_mute_recordings",
+     "label": "Allow Mute Recordings",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "first_login_trigger",
+     "label": "First Login Trigger",
+     "kind": "ro",
+     "default": "",
+     "effect": "info"
+    },
+    {
+     "key": "user_password_min_length",
+     "label": "User Password Minimum Length",
+     "kind": "int",
+     "default": "0",
+     "min": 0,
+     "max": 72,
+     "effect": "live",
+     "help": "New and changed passwords must be at least this long (never below the built-in minimum of 8). 0 keeps the minimum."
+    },
+    {
+     "key": "two_factor_admin_auth_hours",
+     "label": "Two-Factor Admin Auth Hours",
+     "kind": "int",
+     "default": "0",
+     "min": 0,
+     "max": 8760,
+     "effect": "stored"
+    },
+    {
+     "key": "two_factor_agent_auth_hours",
+     "label": "Two-Factor Agent Auth Hours",
+     "kind": "int",
+     "default": "0",
+     "min": 0,
+     "max": 8760,
+     "effect": "stored"
+    },
+    {
+     "key": "two_factor_auth_container",
+     "label": "Two-Factor Auth Config Container",
+     "kind": "str",
+     "default": "DISABLED",
+     "effect": "stored"
+    },
+    {
+     "key": "user_login_link_emails_allowed",
+     "label": "User Login Link Emails Allowed",
+     "kind": "str",
+     "default": "DISABLED",
+     "effect": "stored"
+    },
+    {
+     "key": "default_phone_settings_container",
+     "label": "Default Phone Settings Container",
+     "kind": "str",
+     "default": "DISABLED",
+     "effect": "stored"
+    },
+    {
+     "key": "default_phone_registration_password",
+     "label": "Default Phone Registration Password",
+     "kind": "secret",
+     "default": "",
+     "effect": "stored"
+    },
+    {
+     "key": "default_phone_login_password",
+     "label": "Default Phone Login Password",
+     "kind": "secret",
+     "default": "",
+     "effect": "stored"
+    },
+    {
+     "key": "default_server_password",
+     "label": "Default Server Password",
+     "kind": "secret",
+     "default": "",
+     "effect": "stored"
+    }
+   ]
+  },
+  {
+   "id": "reports",
+   "title": "Reports and secondary database",
+   "note": "",
+   "fields": [
+    {
+     "key": "enable_automated_reports",
+     "label": "Enable Automated Reports",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "report_default_format",
+     "label": "Report Default Format",
+     "kind": "sel",
+     "default": "TEXT",
+     "options": [
+      "TEXT",
+      "HTML"
+     ],
+     "effect": "stored"
+    },
+    {
+     "key": "secondary_database_server",
+     "label": "Secondary Database Server",
+     "kind": "str",
+     "default": "",
+     "effect": "stored"
+    },
+    {
+     "key": "reports_secondary_db",
+     "label": "Reports to use Secondary DB",
+     "kind": "multi",
+     "default": "[]",
+     "options": [
+      "Real-Time Main Report",
+      "Real-Time Campaign Summary",
+      "Real-Time Whiteboard Report",
+      "VERM Reports"
+     ],
+     "effect": "stored"
+    },
+    {
+     "key": "custom_reports_secondary_db",
+     "label": "Custom Reports to use Secondary DB",
+     "kind": "multi",
+     "default": "[]",
+     "options": [],
+     "effect": "stored"
+    },
+    {
+     "key": "custom_dialplan_entry",
+     "label": "Custom Dialplan Entry",
+     "kind": "text",
+     "default": "; recording of 3way call through defaultlog context call menu\nexten => _871NXXNXXXXXX,1,Dial(${TRUNKloop}/86${EXTEN:2},,To)\nexten => _871NXXNXXXXXX,n,Hangup\nexten => _861NXXNXXXXXX,1,Answer\nexten => _861NXXNXXXXXX,n,Goto(defaultlog,94162${EXTEN:2},1)\nexten => _861NXXNXXXXXX,n,Hangup",
+     "effect": "stored"
+    },
+    {
+     "key": "reload_dialplan_on_servers",
+     "label": "Reload Dialplan On Servers",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    }
+   ]
+  },
+  {
+   "id": "labels",
+   "title": "Screen labels",
+   "note": "Leave a label empty to keep the default name.",
+   "fields": [
+    {
+     "key": "label_title",
+     "label": "Label Title",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_first_name",
+     "label": "Label First Name",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_middle_initial",
+     "label": "Label Middle Initial",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_last_name",
+     "label": "Label Last Name",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_address1",
+     "label": "Label Address1",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_address2",
+     "label": "Label Address2",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_address3",
+     "label": "Label Address3",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_city",
+     "label": "Label City",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_state",
+     "label": "Label State",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_province",
+     "label": "Label Province",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_postal_code",
+     "label": "Label Postal Code",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_vendor_lead_code",
+     "label": "Label Vendor Lead Code",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_gender",
+     "label": "Label Gender",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_phone_number",
+     "label": "Label Phone Number",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_phone_code",
+     "label": "Label Phone Code",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_alt_phone",
+     "label": "Label Alt Phone",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_security_phrase",
+     "label": "Label Security Phrase",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_email",
+     "label": "Label Email",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_comments",
+     "label": "Label Comments",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_lead_id",
+     "label": "Label Lead ID",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_list_id",
+     "label": "Label List ID",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_entry_date",
+     "label": "Label Entry Date",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_timezone",
+     "label": "Label Timezone",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_source_id",
+     "label": "Label Source ID",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_reset_code",
+     "label": "Label Reset Code",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_status",
+     "label": "Label Status",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_user",
+     "label": "Label User",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_date_of_birth",
+     "label": "Label Date of Birth",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_country_code",
+     "label": "Label Country Code",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_last_call",
+     "label": "Label Last Call",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_called_count",
+     "label": "Label Called Count",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_rank",
+     "label": "Label Rank",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_owner",
+     "label": "Label Owner",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    },
+    {
+     "key": "label_entry_list_id",
+     "label": "Label Entry List ID",
+     "kind": "str",
+     "default": "",
+     "effect": "live",
+     "help": "Replaces this field name on the Search Lead screen."
+    }
+   ]
+  },
+  {
+   "id": "colors_qc",
+   "title": "Colors and quality control",
+   "note": "",
+   "fields": [
+    {
+     "key": "admin_screen_colors",
+     "label": "Admin Screen Colors",
+     "kind": "str",
+     "default": "default",
+     "effect": "stored"
+    },
+    {
+     "key": "agent_screen_colors",
+     "label": "Agent Screen Colors",
+     "kind": "str",
+     "default": "default",
+     "effect": "stored"
+    },
+    {
+     "key": "agent_chat_screen_colors",
+     "label": "Agent Chat Screen Colors",
+     "kind": "str",
+     "default": "default",
+     "effect": "stored"
+    },
+    {
+     "key": "qc_features_active",
+     "label": "QC Features Active",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "qc_claim_limit",
+     "label": "QC Claim Limit",
+     "kind": "int",
+     "default": "3",
+     "min": 0,
+     "max": 1000,
+     "effect": "stored"
+    },
+    {
+     "key": "qc_expire_days",
+     "label": "QC Expire Days",
+     "kind": "int",
+     "default": "3",
+     "min": 0,
+     "max": 3650,
+     "effect": "stored"
+    },
+    {
+     "key": "qc_last_pull_time",
+     "label": "QC Last Pull Time",
+     "kind": "ro",
+     "default": "",
+     "effect": "info"
+    }
+   ]
+  },
+  {
+   "id": "webphone",
+   "title": "Webphone",
+   "note": "",
+   "fields": [
+    {
+     "key": "default_codecs",
+     "label": "Default Codecs",
+     "kind": "str",
+     "default": "",
+     "effect": "external"
+    },
+    {
+     "key": "default_webphone",
+     "label": "Default Webphone",
+     "kind": "tog",
+     "default": "0",
+     "effect": "external"
+    },
+    {
+     "key": "default_external_server_ip",
+     "label": "Default External Server IP",
+     "kind": "tog",
+     "default": "0",
+     "effect": "external"
+    },
+    {
+     "key": "webphone_url",
+     "label": "Webphone URL",
+     "kind": "str",
+     "default": "https://phone.viciphone.com/v3.0/viciphone.php",
+     "effect": "external"
+    },
+    {
+     "key": "webphone_system_key",
+     "label": "Webphone System Key",
+     "kind": "secret",
+     "default": "",
+     "effect": "external"
+    }
+   ]
+  },
+  {
+   "id": "altlog",
+   "title": "Alt-Log database",
+   "note": "Another database the original system copies call logs to. This application does not connect to it.",
+   "fields": [
+    {
+     "key": "altlog_db_server",
+     "label": "Alt-Log DB Server",
+     "kind": "str",
+     "default": "",
+     "effect": "external"
+    },
+    {
+     "key": "altlog_db_name",
+     "label": "Alt-Log DB Name",
+     "kind": "str",
+     "default": "",
+     "effect": "external"
+    },
+    {
+     "key": "altlog_db_login",
+     "label": "Alt-Log DB Login",
+     "kind": "str",
+     "default": "",
+     "effect": "external"
+    },
+    {
+     "key": "altlog_db_password",
+     "label": "Alt-Log DB Password",
+     "kind": "secret",
+     "default": "",
+     "effect": "external"
+    },
+    {
+     "key": "altlog_tables",
+     "label": "Alt-Log Tables",
+     "kind": "multi",
+     "default": "[]",
+     "options": [
+      "log_noanswer",
+      "did_agent_log",
+      "contact_information"
+     ],
+     "effect": "external"
+    }
+   ]
+  },
+  {
+   "id": "cold",
+   "title": "Cold-Storage database",
+   "note": "Archive database of the original system. This application does not connect to it.",
+   "fields": [
+    {
+     "key": "cold_db_server",
+     "label": "Cold-Storage DB Server",
+     "kind": "str",
+     "default": "",
+     "effect": "external"
+    },
+    {
+     "key": "cold_db_name",
+     "label": "Cold-Storage DB Name",
+     "kind": "str",
+     "default": "",
+     "effect": "external"
+    },
+    {
+     "key": "cold_db_login",
+     "label": "Cold-Storage DB Login",
+     "kind": "str",
+     "default": "",
+     "effect": "external"
+    },
+    {
+     "key": "cold_db_password",
+     "label": "Cold-Storage DB Password",
+     "kind": "secret",
+     "default": "",
+     "effect": "external"
+    },
+    {
+     "key": "cold_db_port",
+     "label": "Cold-Storage DB Port",
+     "kind": "str",
+     "default": "",
+     "effect": "external"
+    }
+   ]
+  },
+  {
+   "id": "queuemetrics",
+   "title": "QueueMetrics",
+   "note": "Reporting product that the original system can feed. No data is sent from this application.",
+   "fields": [
+    {
+     "key": "qm_enabled",
+     "label": "Enable QueueMetrics Logging",
+     "kind": "tog",
+     "default": "0",
+     "effect": "external"
+    },
+    {
+     "key": "qm_server_ip",
+     "label": "QueueMetrics Server IP",
+     "kind": "str",
+     "default": "",
+     "effect": "external"
+    },
+    {
+     "key": "qm_db_name",
+     "label": "QueueMetrics DB Name",
+     "kind": "str",
+     "default": "",
+     "effect": "external"
+    },
+    {
+     "key": "qm_db_login",
+     "label": "QueueMetrics DB Login",
+     "kind": "str",
+     "default": "",
+     "effect": "external"
+    },
+    {
+     "key": "qm_db_password",
+     "label": "QueueMetrics DB Password",
+     "kind": "secret",
+     "default": "",
+     "effect": "external"
+    },
+    {
+     "key": "qm_url",
+     "label": "QueueMetrics URL",
+     "kind": "str",
+     "default": "",
+     "effect": "external"
+    },
+    {
+     "key": "qm_log_id",
+     "label": "QueueMetrics Log ID",
+     "kind": "str",
+     "default": "VIC",
+     "effect": "external"
+    },
+    {
+     "key": "qm_enterqueue_prepend",
+     "label": "QueueMetrics EnterQueue Prepend",
+     "kind": "str",
+     "default": "NONE",
+     "effect": "external"
+    },
+    {
+     "key": "qm_login_logout",
+     "label": "QueueMetrics Login-Out",
+     "kind": "str",
+     "default": "STANDARD",
+     "effect": "external"
+    },
+    {
+     "key": "qm_callstatus",
+     "label": "QueueMetrics CallStatus",
+     "kind": "tog",
+     "default": "1",
+     "effect": "external"
+    },
+    {
+     "key": "qm_addmember",
+     "label": "QueueMetrics Addmember Enabled",
+     "kind": "tog",
+     "default": "0",
+     "effect": "external"
+    },
+    {
+     "key": "qm_dispo_pause_code",
+     "label": "QueueMetrics Dispo Pause Code",
+     "kind": "str",
+     "default": "",
+     "effect": "external"
+    },
+    {
+     "key": "qm_pause_type_logging",
+     "label": "QueueMetrics Pause Type Logging",
+     "kind": "tog",
+     "default": "0",
+     "effect": "external"
+    },
+    {
+     "key": "qm_pausereason_logging",
+     "label": "QueueMetrics PAUSEREASON Logging",
+     "kind": "str",
+     "default": "STANDARD",
+     "effect": "external"
+    },
+    {
+     "key": "qm_phone_environment_append",
+     "label": "QueueMetrics Phone Environment Phone Append",
+     "kind": "tog",
+     "default": "0",
+     "effect": "external"
+    },
+    {
+     "key": "qm_hold_call_log",
+     "label": "QueueMetrics Hold Call Log",
+     "kind": "tog",
+     "default": "0",
+     "effect": "external"
+    },
+    {
+     "key": "qm_socket_send",
+     "label": "QueueMetrics Socket Send",
+     "kind": "str",
+     "default": "NONE",
+     "effect": "external"
+    },
+    {
+     "key": "qm_socket_send_url",
+     "label": "QueueMetrics Socket Send URL",
+     "kind": "str",
+     "default": "",
+     "effect": "external"
+    }
+   ]
+  },
+  {
+   "id": "vtiger",
+   "title": "Vtiger",
+   "note": "CRM that the original system can synchronize users with. This application does not connect to it.",
+   "fields": [
+    {
+     "key": "vtiger_enabled",
+     "label": "Enable Vtiger Integration",
+     "kind": "tog",
+     "default": "0",
+     "effect": "external"
+    },
+    {
+     "key": "vtiger_server_ip",
+     "label": "Vtiger DB Server IP",
+     "kind": "str",
+     "default": "",
+     "effect": "external"
+    },
+    {
+     "key": "vtiger_db_name",
+     "label": "Vtiger DB Name",
+     "kind": "str",
+     "default": "",
+     "effect": "external"
+    },
+    {
+     "key": "vtiger_db_login",
+     "label": "Vtiger DB Login",
+     "kind": "str",
+     "default": "",
+     "effect": "external"
+    },
+    {
+     "key": "vtiger_db_password",
+     "label": "Vtiger DB Password",
+     "kind": "secret",
+     "default": "",
+     "effect": "external"
+    },
+    {
+     "key": "vtiger_url",
+     "label": "Vtiger URL",
+     "kind": "str",
+     "default": "",
+     "effect": "external"
+    }
+   ]
+  }
+ ]
+}

@@ -102,6 +102,7 @@ export const managementMenu = [
       ['/custom-fields', 'Custom Fields'],
       ['/lead-filters', 'Lead Filters'],
       ['/softphone', 'Softphone'],
+      ['/platform-settings', 'System Settings'],
       ['/global-settings', 'Global Settings'],
     ],
   },
