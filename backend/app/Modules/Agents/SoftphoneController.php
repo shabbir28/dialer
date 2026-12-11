@@ -94,7 +94,7 @@ final class SoftphoneController
         DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
 
         return ApiResponse::success($request, $callbacks->schedule($request->user(), $organization, $request->validated('number'),
-            \Carbon\CarbonImmutable::parse($request->validated('scheduled_at')), $request->validated('comments'), $request->validated('user_only')), 201);
+            \Carbon\CarbonImmutable::parse($request->validated('scheduled_at')), $request->validated('comments'), $request->validated('user_only'), $request->validated('timezone')), 201);
     }
 
     public function moveCallback(SoftphoneRequest $request, int $organization, int $callback, \App\Modules\Agents\AgentCallbacks $callbacks): JsonResponse

@@ -2705,7 +2705,14 @@
                             "callback_dnc",
                             "callback_useronly_move_minutes",
                             "next_dial_my_callbacks",
-                            "agent_only_callbacks_allowed"
+                            "agent_only_callbacks_allowed",
+                            "scheduled_callbacks_force_dial",
+                            "scheduled_callbacks_auto_reschedule",
+                            "callback_hours_block",
+                            "callback_list_calltime",
+                            "callback_active_limit_override",
+                            "scheduled_callbacks_timezones_container",
+                            "local_call_time"
                           ],
                           "properties": {
                             "per_call_notes": {
@@ -2821,6 +2828,27 @@
                               "type": "string"
                             },
                             "agent_only_callbacks_allowed": {
+                              "type": "string"
+                            },
+                            "scheduled_callbacks_force_dial": {
+                              "type": "string"
+                            },
+                            "scheduled_callbacks_auto_reschedule": {
+                              "type": "string"
+                            },
+                            "callback_hours_block": {
+                              "type": "string"
+                            },
+                            "callback_list_calltime": {
+                              "type": "string"
+                            },
+                            "callback_active_limit_override": {
+                              "type": "string"
+                            },
+                            "scheduled_callbacks_timezones_container": {
+                              "type": "string"
+                            },
+                            "local_call_time": {
                               "type": "string"
                             }
                           },
@@ -3029,7 +3057,9 @@
                               "user_only",
                               "mine",
                               "status",
-                              "due"
+                              "due",
+                              "timezone",
+                              "can_dial"
                             ],
                             "properties": {
                               "id": {
@@ -3069,6 +3099,12 @@
                               },
                               "due": {
                                 "type": "boolean"
+                              },
+                              "timezone": {
+                                "type": "string"
+                              },
+                              "can_dial": {
+                                "type": "boolean"
                               }
                             }
                           }
@@ -3089,7 +3125,11 @@
                             "allowed",
                             "agent_only_allowed",
                             "my_callback_default",
-                            "days_limit"
+                            "days_limit",
+                            "force_dial",
+                            "show_previous",
+                            "timezones",
+                            "user_only_open"
                           ],
                           "properties": {
                             "allowed": {
@@ -3103,6 +3143,21 @@
                             },
                             "days_limit": {
                               "type": "integer"
+                            },
+                            "force_dial": {
+                              "type": "boolean"
+                            },
+                            "show_previous": {
+                              "type": "boolean"
+                            },
+                            "timezones": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "user_only_open": {
+                              "type": "boolean"
                             }
                           }
                         }
@@ -3183,7 +3238,9 @@
                         "user_only",
                         "mine",
                         "status",
-                        "due"
+                        "due",
+                        "timezone",
+                        "can_dial"
                       ],
                       "properties": {
                         "id": {
@@ -3222,6 +3279,12 @@
                           ]
                         },
                         "due": {
+                          "type": "boolean"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        },
+                        "can_dial": {
                           "type": "boolean"
                         }
                       }
@@ -3267,6 +3330,13 @@
                   },
                   "user_only": {
                     "type": "boolean"
+                  },
+                  "timezone": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "One of the customer time zones offered when Local Timezones is on."
                   }
                 }
               }

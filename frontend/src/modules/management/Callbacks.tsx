@@ -4,10 +4,10 @@ import { BellRing, Phone, X } from 'lucide-react'
 import { Button } from '../../ui'
 import { ApiError, apiRequest } from '../../workspace-api'
 
-export type CallbackItem = { id: number; number: string; name: string | null; scheduled_at: string; comments: string | null; user_only: boolean; mine: boolean; status: 'ACTIVE' | 'LIVE'; due: boolean }
-export type CallbackList = { items: CallbackItem[]; due: number; count: number; alert: string; settings: { allowed: boolean; agent_only_allowed: boolean; my_callback_default: boolean; days_limit: number } }
+export type CallbackItem = { id: number; number: string; name: string | null; scheduled_at: string; timezone: string; comments: string | null; user_only: boolean; mine: boolean; status: 'ACTIVE' | 'LIVE'; due: boolean; can_dial: boolean }
+export type CallbackList = { items: CallbackItem[]; due: number; count: number; alert: string; settings: { allowed: boolean; agent_only_allowed: boolean; my_callback_default: boolean; days_limit: number; force_dial: boolean; show_previous: boolean; timezones: string[]; user_only_open: boolean } }
 
-const stamp = (iso: string) => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+const stamp = (iso: string, zone?: string) => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', ...(zone && zone !== 'UTC' ? { timeZone: zone, timeZoneName: 'short' } : {}) })
 const localInput = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 
 export function useCallbacks(base: string, enabled: boolean) {
@@ -36,10 +36,10 @@ export function CallbacksPanel({ base, data, onDial, busy }: { base: string; dat
         <ul className="phone-cb-list">
           {data.items.map((item) => (
             <li key={item.id} className={item.due ? 'is-due' : ''}>
-              <div><b>{item.name ?? item.number}</b><span>{stamp(item.scheduled_at)}{item.due ? ' · due' : ''}{item.user_only ? ' · only me' : ''}</span>
+              <div><b>{item.name ?? item.number}</b><span>{stamp(item.scheduled_at, item.timezone)}{item.due ? ' · due' : ''}{item.user_only ? ' · only me' : ''}{!item.can_dial ? ' · outside call time' : ''}</span>
                 {item.comments && <small>{item.comments}</small>}</div>
               <div className="phone-cb-actions">
-                <button type="button" aria-label={'Call back ' + (item.name ?? item.number)} disabled={busy || move.isPending} onClick={() => { move.mutate({ id: item.id, status: 'LIVE' }); onDial(item) }}><Phone size={14} /></button>
+                <button type="button" aria-label={'Call back ' + (item.name ?? item.number)} disabled={busy || move.isPending || !item.can_dial} onClick={() => { move.mutate({ id: item.id, status: 'LIVE' }, { onSuccess: () => onDial(item) }) }}><Phone size={14} /></button>
                 {item.mine && <button type="button" aria-label="Cancel callback" disabled={move.isPending} onClick={() => move.mutate({ id: item.id, status: 'CANCELLED' })}><X size={14} /></button>}
               </div>
             </li>
@@ -50,26 +50,37 @@ export function CallbacksPanel({ base, data, onDial, busy }: { base: string; dat
   )
 }
 
-export type CallbackDraft = { at: string; comments: string; userOnly: boolean }
+export type CallbackDraft = { at: string; comments: string; userOnly: boolean; zone: string }
 
 /** The wrap-up scheduler: when and why, and whether the callback is for this agent only. */
 export function CallbackScheduler({ settings, value, onChange, error }: { settings: CallbackList['settings']; value: CallbackDraft; onChange: (draft: CallbackDraft) => void; error?: string }) {
   const [now] = useState(() => new Date())
   // The first time it opens: an hour from now, and the campaign's default for "my callback only" (when the agent may use it).
   useEffect(() => {
-    if (!value.at) onChange({ ...value, at: localInput(new Date(now.getTime() + 60 * 60000)), userOnly: settings.agent_only_allowed && settings.my_callback_default })
+    if (!value.at) onChange({ ...value, at: localInput(new Date(now.getTime() + 60 * 60000)), zone: settings.timezones[0] ?? '', userOnly: settings.agent_only_allowed && settings.my_callback_default && settings.user_only_open })
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const max = settings.days_limit > 0 ? localInput(new Date(now.getTime() + settings.days_limit * 86400000)) : undefined
   return (
     <fieldset className="phone-cb-sched">
       <legend>Schedule a callback</legend>
-      <label>Call back on<input type="datetime-local" aria-label="Callback date and time" value={value.at} min={localInput(now)} max={max} onChange={(e) => onChange({ ...value, at: e.target.value })} /></label>
+      {settings.timezones.length > 0 && (
+        <label>Customer time zone<select aria-label="Customer time zone" value={value.zone} onChange={(e) => onChange({ ...value, zone: e.target.value })}>
+          {settings.timezones.map((z) => <option key={z} value={z}>{z.replace('_', ' ')}</option>)}</select></label>
+      )}
+      <label>{settings.timezones.length > 0 ? 'Call back on (customer time)' : 'Call back on'}<input type="datetime-local" aria-label="Callback date and time" value={value.at} min={settings.timezones.length > 0 ? undefined : localInput(now)} max={settings.timezones.length > 0 ? undefined : max} onChange={(e) => onChange({ ...value, at: e.target.value })} /></label>
       <label>Comments<input aria-label="Callback comments" maxLength={255} value={value.comments} onChange={(e) => onChange({ ...value, comments: e.target.value })} /></label>
-      {settings.agent_only_allowed && <label className="phone-cb-check"><input type="checkbox" checked={value.userOnly} onChange={(e) => onChange({ ...value, userOnly: e.target.checked })} />My callback only</label>}
+      {settings.agent_only_allowed && <label className="phone-cb-check" title={settings.user_only_open ? undefined : 'You already have the most callbacks for yourself only'}><input type="checkbox" checked={value.userOnly} disabled={!settings.user_only_open} onChange={(e) => onChange({ ...value, userOnly: e.target.checked })} />My callback only</label>}
       {error && <p role="alert">{error}</p>}
     </fieldset>
   )
 }
 
 export const callbackError = (error: unknown) => error instanceof ApiError ? (Object.values(error.fields)[0] ?? error.message) : 'The callback could not be scheduled.'
-export const toUtc = (local: string) => new Date(local).toISOString().replace(/\.\d{3}Z$/, 'Z')
+/** A date and time typed in the customer's time zone (or in the agent's own when none), as UTC. */
+export function toUtc(local: string, zone?: string) {
+  if (!zone) return new Date(local).toISOString().replace(/\.\d{3}Z$/, 'Z')
+  const asUtc = new Date(local + ':00Z')
+  const wall = (when: Date) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(when).map((x) => [x.type, x.value])); return Date.UTC(+p.year!, +p.month! - 1, +p.day!, +p.hour!, +p.minute!, +p.second!) }
+  const offset = wall(asUtc) - asUtc.getTime()
+  return new Date(asUtc.getTime() - offset).toISOString().replace(/\.\d{3}Z$/, 'Z')
+}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { CallbackScheduler, CallbacksPanel, callbackError, toUtc, useCallbacks, type CallbackDraft } from './Callbacks'
+import { CallbackScheduler, CallbacksPanel, callbackError, toUtc, useCallbacks, type CallbackDraft, type CallbackItem } from './Callbacks'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AudioLines, Delete, Grid3x3, Mic, MicOff, Pause, Phone, PhoneForwarded, PhoneIncoming, PhoneOff, CircleDot, Users, Play, RefreshCw, Volume2, VolumeX } from 'lucide-react'
+import { AudioLines, BellRing, Delete, Grid3x3, Mic, MicOff, Pause, Phone, PhoneForwarded, PhoneIncoming, PhoneOff, CircleDot, Users, Play, RefreshCw, Volume2, VolumeX } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button, DirtyFormGuard, ErrorState, Field, PageHeader, Skeleton, Status } from '../../ui'
 import { ApiError, apiRequest } from '../../workspace-api'
@@ -277,7 +277,18 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const [notes, setNotes] = useState('')
   // VICIdial scheduled callbacks: the agent's list, and the scheduler offered at wrap-up for a callback outcome.
   const callbacks = useCallbacks(base, assignment.isSuccess && !agent)
-  const [draft, setDraft] = useState<CallbackDraft>({ at: '', comments: '', userOnly: false })
+  const [draft, setDraft] = useState<CallbackDraft>({ at: '', comments: '', userOnly: false, zone: '' })
+  // The callback the agent is dialing: its notes show beside the call (Show Previous Callback).
+  const [activeCallback, setActiveCallback] = useState<CallbackItem | null>(null)
+  // Scheduled Callbacks Force Dial: a due callback of the agent's own blocks the screen until they dial it.
+  const forcedCallback = callbacks.data?.settings.force_dial && phase === 'idle' && !activeCallback
+    ? callbacks.data.items.find((item) => item.due && item.mine && item.user_only && item.can_dial) ?? null : null
+  const startCallback = async (item: CallbackItem) => {
+    await apiRequest(base + '/callbacks/' + item.id, { method: 'PUT', body: JSON.stringify({ status: 'LIVE' }) }).catch(() => undefined)
+    if (paused) controls.mutate({ paused: false })
+    setMode('manual'); setNumber(item.number.replace(/\s/g, '')); setActiveCallback(item)
+    void callbacks.refetch()
+  }
   const [callbackProblem, setCallbackProblem] = useState('')
   const [saving, setSaving] = useState(false)
   const [requestingAction, setRequestingAction] = useState(false)
@@ -596,7 +607,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       if (wantsCallback) {
         setCallbackProblem('')
         try {
-          await apiRequest(base + '/callbacks', { method: 'POST', body: JSON.stringify({ number: call.number, scheduled_at: toUtc(draft.at), comments: draft.comments.trim() || null, user_only: draft.userOnly }) })
+          await apiRequest(base + '/callbacks', { method: 'POST', body: JSON.stringify({ number: call.number, scheduled_at: toUtc(draft.at, draft.zone || undefined), comments: draft.comments.trim() || null, user_only: draft.userOnly, ...(draft.zone ? { timezone: draft.zone } : {}) }) })
         } catch (e) {
           setCallbackProblem(callbackError(e))
           return
@@ -612,7 +623,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
           notes: notesOn ? notes.trim() || null : null, transferred_to: call.transferredTo,
         }),
       })
-      reset(); setNotes(''); setNumber(''); setLiveNote(''); setDraft({ at: '', comments: '', userOnly: callbacks.data?.settings.my_callback_default ?? false })
+      reset(); setNotes(''); setNumber(''); setLiveNote(''); setDraft({ at: '', comments: '', userOnly: false, zone: '' }); setActiveCallback(null)
       void callbacks.refetch()
       await cache.invalidateQueries({ queryKey: ['softphone-calls', org] })
       await cache.invalidateQueries({ queryKey: ['call-history', org] })
@@ -750,6 +761,17 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   return (
     <div className="page-stack">
       <DirtyFormGuard dirty={phase !== 'idle'} />
+      {forcedCallback && (
+        <div className="phone-force" role="alertdialog" aria-modal="true" aria-label="Callback due">
+          <div className="phone-force-card">
+            <BellRing size={22} /><h2>Callback due</h2>
+            <p><b>{forcedCallback.name ?? forcedCallback.number}</b><br />{forcedCallback.number}</p>
+            {forcedCallback.comments && <p className="phone-note-hint">{forcedCallback.comments}</p>}
+            <p className="phone-note-hint">Your campaign makes you take this callback before anything else.</p>
+            <Button variant="primary" onClick={() => void startCallback(forcedCallback)}><Phone size={16} />Dial now</Button>
+          </div>
+        </div>
+      )}
       {!agent && <PageHeader title="Softphone" description={browser.state === 'off' || browser.state === 'failed'
         ? 'Practice the full call flow. Saved calls appear under Call history. Calls are simulated unless live calling is switched on for your extension.'
         : 'Your browser is the phone. Calls to numbers on the lab list are real; any other number is a rehearsal.'}>
@@ -785,7 +807,12 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
               disabled={!assignment.isSuccess || changingControls || (phase !== 'idle' && !autoCall)}
               activeDisabled={!!autoUnavailable} pauseDisabled={!assignment.data?.data.can_pause && !paused} />
             {callbacks.data && <CallbacksPanel base={base} data={callbacks.data} busy={phase !== 'idle' || paused === true}
-              onDial={(item) => { setMode('manual'); setNumber(item.number.replace(/\s/g, '')) }} />}
+              onDial={(item) => { setMode('manual'); setNumber(item.number.replace(/\s/g, '')); setActiveCallback(item) }} />}
+            {callbacks.data?.settings.show_previous && activeCallback && (activeCallback.comments || activeCallback.name) && (
+              <div className="phone-prev-callback" role="note"><b>Callback · {activeCallback.name ?? activeCallback.number}</b>
+                <span>Set for {new Date(activeCallback.scheduled_at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+                {activeCallback.comments && <p>{activeCallback.comments}</p>}</div>
+            )}
             {showsStats && agentStats.data && (
               <dl className="phone-stats" aria-label="Your numbers today">
                 {agentStats.data.calls_today !== null && <div><dt>Calls today</dt><dd>{agentStats.data.calls_today}</dd></div>}

@@ -108,7 +108,12 @@ final class SoftphoneCallController
 
         if ($call->wasRecentlyCreated && $call->direction === 'outbound') {
             // Handling the lead ends the callback this agent had started on it.
-            app(AgentCallbacks::class)->finishFor($actor, $organization, (string) $call->number);
+            // An answered call by a human ends it; otherwise an ANYONE callback may be set again (Auto Reschedule).
+            $snapshot = $call->disposition_snapshot ?? [];
+            $human = $call->outcome === 'completed' && (isset($snapshot['id'])
+                ? DB::table('configuration_records')->where('id', $snapshot['id'])->value(DB::raw("fields->>'answered'")) === 'Yes'
+                : in_array($call->disposition, ['information_provided', 'callback_requested', 'not_interested', 'wrong_number'], true));
+            app(AgentCallbacks::class)->finishFor($actor, $organization, (string) $call->number, $human);
         }
 
         return ApiResponse::success($request, $call->summary(), $call->wasRecentlyCreated ? 201 : 200);

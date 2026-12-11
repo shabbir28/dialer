@@ -16,7 +16,8 @@ final class CampaignSettings
         'pause_max', 'ready_max_logout', 'manual_dial_filter', 'agent_screen_time_display', 'display_queue_count',
         'agent_display_dialable_leads', 'hide_call_log_info', 'scheduled_callbacks_alert', 'scheduled_callbacks_count', 'callback_days_limit',
         'callback_active_limit', 'callback_display_days', 'my_callback_option', 'show_previous_callback', 'callback_dnc', 'callback_useronly_move_minutes',
-        'next_dial_my_callbacks'];
+        'next_dial_my_callbacks', 'scheduled_callbacks_force_dial', 'scheduled_callbacks_auto_reschedule', 'callback_hours_block', 'callback_list_calltime',
+        'callback_active_limit_override', 'scheduled_callbacks_timezones_container', 'local_call_time'];
 
     /** What the softphone does when no campaign is set up on the VICIdial screens (today's behaviour). */
     private const NEUTRAL = ['per_call_notes' => 'ENABLED', 'wrapup_seconds' => '0', 'wrapup_message' => '', 'wrapup_bypass' => 'ENABLED',
@@ -26,7 +27,9 @@ final class CampaignSettings
         'hotkeys_active' => 'Y', 'manual_dial_allowed' => 'Y', 'transfers_allowed' => 'Y', 'recording_allowed' => 'Y',
         'scheduled_callbacks_alert' => 'NONE', 'scheduled_callbacks_count' => 'ALL_ACTIVE', 'callback_days_limit' => '0', 'callback_active_limit' => '0',
         'callback_display_days' => '0', 'my_callback_option' => 'UNCHECKED', 'show_previous_callback' => 'ENABLED', 'callback_dnc' => 'DISABLED',
-        'callback_useronly_move_minutes' => '0', 'next_dial_my_callbacks' => 'DISABLED', 'agent_only_callbacks_allowed' => 'Y'];
+        'callback_useronly_move_minutes' => '0', 'next_dial_my_callbacks' => 'DISABLED', 'agent_only_callbacks_allowed' => 'N',
+        'scheduled_callbacks_force_dial' => 'N', 'scheduled_callbacks_auto_reschedule' => 'DISABLED', 'callback_hours_block' => '0', 'callback_list_calltime' => 'DISABLED',
+        'callback_active_limit_override' => 'N', 'scheduled_callbacks_timezones_container' => '', 'local_call_time' => '24hours'];
 
     public function __construct(private readonly CampaignAccess $access) {}
 
@@ -130,7 +133,7 @@ final class CampaignSettings
         foreach (self::AGENT_KEYS as $key) {
             $settings[$key] = (string) ($saved[$key] ?? $defaults[$key] ?? '');
         }
-        $settings += ['hotkeys_active' => 'Y', 'manual_dial_allowed' => 'Y', 'transfers_allowed' => 'Y', 'recording_allowed' => 'Y', 'agent_only_callbacks_allowed' => 'Y'];
+        $settings += ['hotkeys_active' => 'Y', 'manual_dial_allowed' => 'Y', 'transfers_allowed' => 'Y', 'recording_allowed' => 'Y', 'agent_only_callbacks_allowed' => 'N'];
 
         return ['campaign' => $campaign, 'settings' => $settings];
     }

@@ -29,6 +29,7 @@ final class SoftphoneRequest extends ApiRequest
                 'scheduled_at' => ['required', 'date_format:Y-m-d\TH:i:s\Z', 'after:now'],
                 'comments' => ['present', 'nullable', 'string', 'max:255'],
                 'user_only' => ['required', 'boolean:strict'],
+                'timezone' => ['sometimes', 'nullable', 'timezone'],
             ],
             'softphone.callbacks.update' => ['status' => ['required', 'string', 'in:LIVE,DONE,CANCELLED']],
             'softphone.auto-next' => [
