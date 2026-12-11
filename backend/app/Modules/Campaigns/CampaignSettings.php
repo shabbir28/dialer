@@ -140,6 +140,48 @@ final class CampaignSettings
             ->orderByRaw('c.parent_id is not null')->orderBy('c.id')->first(['c.id', 'c.name', 'o.options']);
     }
 
+    /** The VICIdial settings and sub-screen tables of one campaign (null when it was never saved on the VICIdial screens). */
+    private function saved(int $organization, int $campaign): ?array
+    {
+        $row = DB::table('campaigns as c')
+            ->leftJoin('campaign_configuration_versions as v', fn ($join) => $join->on('v.registry_id', '=', 'c.id')->on('v.version', '=', 'c.current_version'))
+            ->leftJoin('campaign_version_options as o', 'o.version_id', '=', 'v.id')
+            ->where('c.organization_id', $organization)->where('c.id', $campaign)->first(['o.options']);
+        $options = $row === null ? [] : (json_decode((string) $row->options, true) ?: []);
+
+        return is_array($options['vicidial'] ?? null) ? ['settings' => $options['vicidial'], 'tables' => $options['vicidial_tables'] ?? []] : null;
+    }
+
+    /** @return array<string, string> status code => name: the system statuses and the campaign's own */
+    public function statusNames(int $organization, ?int $campaign): array
+    {
+        $names = [];
+        foreach (json_decode((string) file_get_contents(resource_path('campaign-vicidial-tables.json')), true)['system_statuses'] as $row) {
+            $names[$row['status']] = $row['status_name'];
+        }
+        foreach ($campaign === null ? [] : ($this->saved($organization, $campaign)['tables']['statuses'] ?? []) as $row) {
+            $names[strtoupper((string) $row['status'])] = (string) ($row['status_name'] ?? '');
+        }
+
+        return $names;
+    }
+
+    /** @return list<string> the campaign's Dial Statuses (NEW when none are set) */
+    public function dialStatuses(int $organization, int $campaign): array
+    {
+        $statuses = [];
+        foreach (preg_split('/\s+/', trim((string) ($this->saved($organization, $campaign)['settings']['dial_statuses'] ?? 'NEW -'))) ?: [] as $token) {
+            if ($token === '-') {
+                break;
+            }
+            if ($token !== '') {
+                $statuses[] = strtoupper($token);
+            }
+        }
+
+        return $statuses === [] ? ['NEW'] : $statuses;
+    }
+
     /** @return array{campaign: array{id: int, name: string}|null, settings: array<string, string>|null} */
     private function campaignOnly(User $user, int $organization): array
     {

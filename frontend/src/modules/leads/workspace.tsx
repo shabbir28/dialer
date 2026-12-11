@@ -11,6 +11,7 @@ import { useWorkspace } from '../../workspace-context'
 import { Button, EmptyState, ErrorState, Field, Modal, PageHeader, RegisterSummary, Skeleton, Status, Tabs } from '../../ui'
 import { DataTable } from '../../DataTable'
 import { downloadInventory } from '../inventory-csv'
+import { ListReset, ListSettings, ListStatistics } from './ListVicidialPanels'
 import { BulkLoad } from './BulkLoad'
 import '../list-register.css'
 import type { WorkspacePage } from '../../workspace-types'
@@ -229,7 +230,7 @@ function Leads() {
       {list.summary?.description&&<p className="list-note">{list.summary.description}</p>}
       <Tabs label="Lead list details" value={tab} onChange={setTab}
         tabs={[{id:'Overview',label:'Overview'},{id:'Leads',label:'Leads · '+(list.summary?.leads??0)},
-          {id:'Dial history',label:'Dial history'},{id:'Reset',label:'Reset'}]}/>
+          {id:'Statistics',label:'Statuses & counts'},{id:'Settings',label:'Modify list'},{id:'Reset',label:'Reset'}]}/>
       {tab==='Overview'&&<>
         <RegisterSummary metrics={[{label:'Total leads',value:list.summary?.leads??0},{label:'Dialled',value:'—'},
           {label:'Remaining',value:'—'},{label:'Sales',value:'—'}]}/>
@@ -247,8 +248,9 @@ function Leads() {
         </div>}
         {listStatus(list)!=='Archived'&&<Button className="justify-self-start" onClick={()=>void compare()}>Compare fixture</Button>}
       </>}
-      {tab==='Dial history'&&<EmptyState title="Dial history unavailable">Per-list call activity requires provider observations linked to this list.</EmptyState>}
-      {tab==='Reset'&&<EmptyState title="Dial attempt reset unavailable">A provider connection is required to reset dialing attempts for a list.</EmptyState>}
+      {tab==='Statistics'&&<ListStatistics base={listUrl+'/vicidial'}/>}
+      {tab==='Settings'&&<ListSettings base={listUrl+'/vicidial'} writable={!!editable}/>}
+      {tab==='Reset'&&<ListReset base={listUrl+'/vicidial'} writable={!!editable}/>}
       {tab==='Leads'&&<>
           {editable&&<Button className="justify-self-start" onClick={()=>setForm('lead')}>Add record</Button>}
           <Register<Lead>

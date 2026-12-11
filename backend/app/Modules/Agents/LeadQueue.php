@@ -7,6 +7,7 @@ namespace App\Modules\Agents;
 use App\Modules\Campaigns\CampaignSettings;
 use App\Modules\Identity\User;
 use Carbon\CarbonImmutable;
+use App\Modules\Workspace\ConfigurationRecord;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -64,7 +65,9 @@ final class LeadQueue
             return [];
         }
         $records = DB::table('lead_records')->whereIn('id', $pool->pluck('id')->all())->get(['id', 'list_id', 'attributes'])->keyBy('id');
-        [$byNumber, $byStatus, $today] = $this->history($organization, $now);
+        $events = $this->history($organization);
+        $resets = $this->resets($organization);
+        $dayStart = $now->startOfDay();
 
         $dial = $this->dialStatuses($s['dial_statuses']);
         $recycle = [];
@@ -86,19 +89,34 @@ final class LeadQueue
             $attributes = json_decode((string) $record->attributes, true) ?: [];
             $main = $this->digits((string) $row->number);
             $numbers = array_values(array_unique(array_filter([$main, ...$this->alternates($s['auto_alt_dial'], $attributes)])));
-            // The lead's state: calls to any of its numbers, the latest one decides its status.
+            // The lead's state: calls to any of its numbers since its list's last "reset called status"; the latest one decides its status.
+            $cutoff = $resets[(int) $record->list_id] ?? null;
             $calls = 0;
             $last = null;
             $lastStatus = null;
+            $todayCalls = 0;
+            $byStatus = [];
+            $tried = [];
             foreach ($numbers as $number) {
-                $calls += $byNumber[$number]['calls'] ?? 0;
-                if (isset($byNumber[$number]) && ($last === null || $byNumber[$number]['last_at'] > $last)) {
-                    $last = $byNumber[$number]['last_at'];
-                    $lastStatus = $byNumber[$number]['last_status'];
+                foreach ($events[$number] ?? [] as [$at, $eventStatus]) {
+                    if ($cutoff !== null && $at < $cutoff) {
+                        continue;
+                    }
+                    $calls++;
+                    $tried[$number] = true;
+                    if ($number === $main) {
+                        $byStatus[$eventStatus] = ($byStatus[$eventStatus] ?? 0) + 1;
+                    }
+                    if ($at >= $dayStart->toDateTimeString()) {
+                        $todayCalls++;
+                    }
+                    if ($last === null || $at >= $last) {
+                        $last = $at;
+                        $lastStatus = $eventStatus;
+                    }
                 }
             }
             $status = $lastStatus ?? 'NEW';
-            $todayCalls = array_sum(array_map(fn (string $n): int => $today[$n] ?? 0, $numbers));
             if (($callLimit > 0 && $calls >= $callLimit) || ($dailyLimit > 0 && $todayCalls >= $dailyLimit)) {
                 continue;
             }
@@ -106,7 +124,7 @@ final class LeadQueue
             $viaAlt = false;
             if ($lastStatus !== null && in_array($status, $altStatuses, true)) {
                 foreach (array_slice($numbers, 1) as $alternate) {
-                    if (! isset($byNumber[$alternate])) {
+                    if (! isset($tried[$alternate])) {
                         $number = $alternate;   // an alternate number not tried yet is dialed before the lead is tried again
                         $viaAlt = true;
                         break;
@@ -115,7 +133,7 @@ final class LeadQueue
             }
             if (! $viaAlt) {
                 $recycled = isset($recycle[$status]) && ! in_array($status, $dial, true) && $last !== null
-                    && $now->diffInSeconds($last, false) * -1 >= $recycle[$status]['delay'] && ($byStatus[$main][$status] ?? 0) <= $recycle[$status]['max'];
+                    && $now->diffInSeconds($last, false) * -1 >= $recycle[$status]['delay'] && ($byStatus[$status] ?? 0) <= $recycle[$status]['max'];
                 if (! in_array($status, $dial, true) && ! $recycled) {
                     continue;
                 }
@@ -127,32 +145,30 @@ final class LeadQueue
         return $this->mix($this->order($leads, $s, $user, $now), $s, $engine['tables']['list_mix'] ?? []);
     }
 
-    /** @return array{0: array<string, array{calls: int, last_at: string, last_status: string}>, 1: array<string, array<string, int>>, 2: array<string, int>} */
-    private function history(int $organization, CarbonImmutable $now): array
+    /**
+     * Every outbound rehearsal call of the workspace by the number it dialed, oldest first.
+     *
+     * @return array<string, list<array{0: string, 1: string}>> digits => [[started at, status], ...]
+     */
+    private function history(int $organization): array
     {
         $rows = DB::table('softphone_calls')->where('organization_id', $organization)->where('direction', 'outbound')->orderBy('started_at')->limit(self::CALL_LIMIT)
             ->get(['number', 'outcome', 'disposition', 'disposition_snapshot', 'started_at']);
-        $byNumber = [];
-        $byStatus = [];
-        $today = [];
-        $dayStart = $now->startOfDay();
+        $events = [];
         foreach ($rows as $call) {
-            $digits = $this->digits((string) $call->number);
             $snapshot = json_decode((string) $call->disposition_snapshot, true) ?: [];
             $status = strtoupper((string) ($snapshot['code'] ?? $call->disposition ?? match ((string) $call->outcome) { 'completed' => 'A', 'cancelled' => 'NA', 'declined' => 'B', default => $call->outcome }));
-            $at = CarbonImmutable::parse($call->started_at);
-            $byNumber[$digits] = ['calls' => ($byNumber[$digits]['calls'] ?? 0) + 1, 'last_at' => $call->started_at, 'last_status' => $status];
-            $byStatus[$digits][$status] = ($byStatus[$digits][$status] ?? 0) + 1;
-            if ($at->greaterThanOrEqualTo($dayStart)) {
-                $today[$digits] = ($today[$digits] ?? 0) + 1;
-            }
-        }
-        // A date column is a string: reduce it to an instant once.
-        foreach ($byNumber as $key => $value) {
-            $byNumber[$key]['last_at'] = CarbonImmutable::parse($value['last_at'])->toDateTimeString();
+            $events[$this->digits((string) $call->number)][] = [CarbonImmutable::parse($call->started_at)->toDateTimeString(), $status];
         }
 
-        return [$byNumber, $byStatus, $today];
+        return $events;
+    }
+
+    /** @return array<int, string> list id => when its called statuses were last reset */
+    private function resets(int $organization): array
+    {
+        return ConfigurationRecord::where('organization_id', $organization)->where('kind', 'list-vicidial')->get(['name', 'fields'])
+            ->filter(fn ($r): bool => isset($r->fields['reset_at']))->mapWithKeys(fn ($r): array => [(int) $r->name => CarbonImmutable::parse($r->fields['reset_at'])->toDateTimeString()])->all();
     }
 
     /** @return list<string> the statuses of "Dial Statuses" (a trailing "-" ends the list); NEW when none are set */

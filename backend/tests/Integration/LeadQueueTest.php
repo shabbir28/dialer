@@ -120,6 +120,19 @@ final class LeadQueueTest extends WorkspaceTestCase
         $this->assertSame([$b, $c], $this->ids(), 'two NA calls exceed the attempt maximum of 1');
     }
 
+    public function test_resetting_the_called_status_of_a_list_puts_its_leads_back_in_the_queue(): void
+    {
+        $this->boot(['dial_statuses' => 'NEW -']);
+        $list = $this->list('Reset');
+        $a = $this->lead($list, '3055550001', 'Zed');
+        $this->savedCall('3055550001', 'NI', '-30 minutes');
+        $this->assertSame([], $this->ids(), 'called with a status that is not a Dial Status');
+        $this->postJson('/api/v1/organizations/'.$this->org.'/lead-lists/'.$list.'/vicidial/reset')->assertOk();
+        $this->assertSame([$a], $this->ids(), 'after the reset the lead counts as new');
+        $this->savedCall('3055550001', 'NI', '+1 minute');
+        $this->assertSame([], $this->ids(), 'a call made after the reset counts again');
+    }
+
     public function test_auto_alt_dial_offers_the_alternate_number_and_list_mix_interleaves_lists(): void
     {
         $this->boot(['dial_statuses' => 'NEW -', 'lead_order' => 'DOWN', 'auto_alt_dial' => 'ALT_ONLY'], ['auto_alt' => [['status' => 'NA']]]);
