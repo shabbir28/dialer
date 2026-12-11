@@ -26068,7 +26068,10 @@
                       "timeclock",
                       "timeclock-detail",
                       "timeclock-status",
-                      "group-hourly"
+                      "group-hourly",
+                      "transfers",
+                      "call-control-audit",
+                      "schedule-adherence"
                     ]
                   },
                   "from": {

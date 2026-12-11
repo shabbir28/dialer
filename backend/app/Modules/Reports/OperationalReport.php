@@ -18,6 +18,7 @@ final class OperationalReport
         'agent-calls' => 'agents.read', 'calls-by-day' => 'agents.read', 'calls-by-hour' => 'agents.read',
         'agent-dispositions' => 'agents.read', 'system-summary' => 'monitoring.read', 'server-health' => 'monitoring.read',
         'timeclock' => 'agents.read', 'timeclock-detail' => 'agents.read', 'timeclock-status' => 'agents.read', 'group-hourly' => 'agents.read',
+        'transfers' => 'agents.read', 'call-control-audit' => 'calls.read', 'schedule-adherence' => 'agents.read',
     ];
 
     public const FILTERS = [
@@ -28,6 +29,7 @@ final class OperationalReport
         'agent-calls' => ['direction', 'search'], 'calls-by-day' => ['direction'], 'calls-by-hour' => ['direction'],
         'agent-dispositions' => ['search'], 'system-summary' => [], 'server-health' => [],
         'timeclock' => ['search'], 'timeclock-detail' => ['search'], 'timeclock-status' => ['search'], 'group-hourly' => ['direction'],
+        'transfers' => ['direction', 'search'], 'call-control-audit' => ['search'], 'schedule-adherence' => ['search'],
     ];
 
     public function read(int $organization, array $input): array
@@ -56,6 +58,9 @@ final class OperationalReport
             'timeclock', 'timeclock-detail' => $this->timeClock($organization, $report, $window, $filter, $input['timezone']),
             'timeclock-status' => $this->timeClockStatus($organization, $filter),
             'group-hourly' => $this->groupHourly($organization, $window, $filter, $input['timezone']),
+            'transfers' => $this->transfers($organization, $window, $filter),
+            'call-control-audit' => $this->controlAudit($organization, $window, $filter),
+            'schedule-adherence' => $this->scheduleAdherence($organization, $input['from'], $input['to'], $filter, $input['timezone']),
         };
         $page = $query->paginate($input['per_page'] ?? 25, ['*'], 'page', $input['page'] ?? 1);
 
@@ -401,6 +406,73 @@ final class OperationalReport
             $bindings = [...$bindings, $i[0], ...$i[2], $position];
         }
         return DB::query()->fromRaw("($sql) AS measures", $bindings)->orderBy('position')->select('item', 'value');
+    }
+
+    /** Softphone calls that were transferred, per agent. */
+    private function transfers(int $org, array $window, array $filter): array
+    {
+        $calls = $this->softphone($org, $window, $filter)->join('users as u', 'u.id', '=', 's.user_id')->whereNotNull('s.transferred_to');
+        $this->search($calls, $filter, ['u.name']);
+        $t = (clone $calls)->selectRaw("COUNT(*) AS transfers, COUNT(*) FILTER (WHERE s.outcome = 'completed') AS connected")->first();
+        $metrics = [$this->metric('Transfers', $t->transfers), $this->metric('Connected', $t->connected),
+            $this->metric('Connect rate', $this->percentage((int) $t->connected, (int) $t->transfers))];
+        $query = $calls->groupBy('u.id', 'u.name')->orderByDesc(DB::raw('COUNT(*)'))->orderBy('u.name')->selectRaw(
+            "u.id AS user_id, u.name AS agent, COUNT(*)::integer AS transfers,
+             COUNT(*) FILTER (WHERE s.outcome = 'completed')::integer AS connected,
+             ROUND(100.0 * COUNT(*) FILTER (WHERE s.outcome = 'completed') / COUNT(*), 1)::float8 AS connected_percent,
+             COALESCE(SUM(s.duration_seconds) FILTER (WHERE s.outcome = 'completed'), 0)::bigint AS talk_seconds");
+
+        return [$query, ['user_id' => 'Agent ID', 'agent' => 'Agent', 'transfers' => 'Transfers', 'connected' => 'Connected',
+            'connected_percent' => 'Connected %', 'talk_seconds' => 'Talk seconds'], $metrics, []];
+    }
+
+    /** Every call-control request with the client that made it. Request parameters are never shown. */
+    private function controlAudit(int $org, array $window, array $filter): array
+    {
+        $actions = DB::table('call_control_actions as a')->leftJoin('personal_access_tokens as p', fn ($j) =>
+            $j->on('p.id', '=', 'a.key_id')->on('p.organization_id', '=', 'a.organization_id'))->where('a.organization_id', $org);
+        $this->period($actions, 'a.created_at', $window);
+        $this->search($actions, $filter, ['a.operation', 'a.call_id', 'p.name']);
+        $count = (clone $actions)->count();
+        $simulated = (clone $actions)->where('a.mode', 'simulation')->count();
+        $query = $actions->orderByDesc('a.created_at')->orderByDesc('a.id')->selectRaw(
+            "a.id, a.created_at, a.operation, a.mode, a.call_id, COALESCE(p.name, '(signed-in user)') AS client");
+
+        return [$query, ['id' => 'Request ID', 'created_at' => 'Requested at', 'operation' => 'Operation', 'mode' => 'Mode',
+            'call_id' => 'Call ID', 'client' => 'Originating client'],
+            [$this->metric('Requests', $count), $this->metric('Simulated', $simulated)], []];
+    }
+
+    /** Scheduled shift minutes against clocked minutes per agent and day, for days that have already started. */
+    private function scheduleAdherence(int $org, string $from, string $to, array $filter, string $timezone): array
+    {
+        $plan = <<<'SQL'
+            (SELECT u.id AS user_id, u.name AS agent, d::date AS day, s.name AS shift,
+                ROUND(EXTRACT(EPOCH FROM (CASE WHEN s.ends::time > s.starts::time THEN s.ends::time - s.starts::time
+                    ELSE s.ends::time - s.starts::time + interval '24 hours' END)) / 60)::integer AS scheduled_minutes,
+                COALESCE((SELECT ROUND(SUM(EXTRACT(EPOCH FROM (COALESCE(t.clocked_out_at, now()) - t.clocked_in_at))) / 60)
+                    FROM time_clock_entries t WHERE t.organization_id = s.organization_id AND t.user_id = u.id
+                    AND (t.clocked_in_at AT TIME ZONE ?)::date = d::date), 0)::integer AS clocked_minutes
+            FROM shifts s
+            JOIN organization_memberships m ON m.organization_id = s.organization_id AND m.team_id IS NOT NULL
+                AND s.team_ids @> to_jsonb(m.team_id)
+            JOIN users u ON u.id = m.user_id AND u.deleted_at IS NULL
+            CROSS JOIN generate_series(CAST(? AS date), CAST(? AS date), interval '1 day') AS d
+            WHERE s.organization_id = ? AND s.archived_at IS NULL
+                AND s.days @> to_jsonb(EXTRACT(ISODOW FROM d)::integer)
+                AND d::date <= (now() AT TIME ZONE ?)::date) AS plan
+            SQL;
+        $rows = DB::query()->fromRaw($plan, [$timezone, $from, $to, $org, $timezone]);
+        $this->search($rows, $filter, ['plan.agent', 'plan.shift']);
+        $t = (clone $rows)->selectRaw('COALESCE(SUM(scheduled_minutes), 0) AS scheduled, COALESCE(SUM(LEAST(clocked_minutes, scheduled_minutes)), 0) AS covered, COUNT(*) AS shifts')->first();
+        $metrics = [$this->metric('Scheduled shifts', $t->shifts), $this->metric('Scheduled minutes', $t->scheduled),
+            $this->metric('Adherence', $this->percentage((int) $t->covered, (int) $t->scheduled))];
+        $query = $rows->orderByDesc('plan.day')->orderBy('plan.agent')->selectRaw(
+            'plan.user_id, plan.agent, plan.day, plan.shift, plan.scheduled_minutes, plan.clocked_minutes,
+             ROUND(100.0 * LEAST(plan.clocked_minutes, plan.scheduled_minutes) / NULLIF(plan.scheduled_minutes, 0), 1)::float8 AS adherence_percent');
+
+        return [$query, ['user_id' => 'Agent ID', 'agent' => 'Agent', 'day' => 'Day', 'shift' => 'Shift',
+            'scheduled_minutes' => 'Scheduled minutes', 'clocked_minutes' => 'Clocked minutes', 'adherence_percent' => 'Adherence %'], $metrics, []];
     }
 
     private function period(Builder $query, string|\Illuminate\Database\Query\Expression $field, array $window): void
