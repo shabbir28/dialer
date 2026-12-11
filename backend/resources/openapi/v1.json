@@ -21043,7 +21043,11 @@
                       "calls-by-hour",
                       "agent-dispositions",
                       "system-summary",
-                      "server-health"
+                      "server-health",
+                      "timeclock",
+                      "timeclock-detail",
+                      "timeclock-status",
+                      "group-hourly"
                     ]
                   },
                   "from": {
@@ -25802,6 +25806,757 @@
             "WorkspaceSession": []
           }
         ]
+      }
+    },
+    "/api/v1/organizations/{organization}/time-clock": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Time clock"
+        ],
+        "operationId": "getTimeClock",
+        "summary": "Read the signed-in member's clock state",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Clock state",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TimeClockState"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/time-clock/entries": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Time clock"
+        ],
+        "operationId": "listTimeClockEntries",
+        "summary": "Read the signed-in member's own clock entries",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Own clock entries",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TimeClockEntry"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/time-clock/clock-in": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Time clock"
+        ],
+        "operationId": "clockIn",
+        "summary": "Clock the signed-in member in",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Clocked in",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TimeClockChange"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/time-clock/clock-out": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Time clock"
+        ],
+        "operationId": "clockOut",
+        "summary": "Clock the signed-in member out",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Clocked out",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TimeClockChange"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/shifts": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Shifts"
+        ],
+        "operationId": "listShifts",
+        "summary": "Read work shifts",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Work shifts",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Shift"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Shifts"
+        ],
+        "operationId": "createShift",
+        "summary": "Create a work shift",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created shift",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Shift"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "days",
+                  "starts",
+                  "ends",
+                  "zone"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "days": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 7,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 7
+                    }
+                  },
+                  "starts": {
+                    "type": "string",
+                    "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+                  },
+                  "ends": {
+                    "type": "string",
+                    "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+                  },
+                  "zone": {
+                    "type": "string"
+                  },
+                  "team_ids": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/shifts/{shift}": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        },
+        {
+          "name": "shift",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "patch": {
+        "tags": [
+          "Shifts"
+        ],
+        "operationId": "updateShift",
+        "summary": "Change a work shift",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated shift",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Shift"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "minProperties": 1,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "days": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 7,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 7
+                    }
+                  },
+                  "starts": {
+                    "type": "string",
+                    "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+                  },
+                  "ends": {
+                    "type": "string",
+                    "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+                  },
+                  "zone": {
+                    "type": "string"
+                  },
+                  "team_ids": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Shifts"
+        ],
+        "operationId": "archiveShift",
+        "summary": "Archive a work shift",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Archived shift",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ShiftArchived"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
       }
     },
     "/api/v1/call-control/lists": {
@@ -43846,6 +44601,155 @@
           "failed_jobs_threshold",
           "heartbeat_window_seconds"
         ],
+        "additionalProperties": false
+      },
+      "TimeClockEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "clocked_in_at",
+          "clocked_out_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "clocked_in_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "clocked_out_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TimeClockState": {
+        "type": "object",
+        "required": [
+          "open",
+          "today_seconds"
+        ],
+        "properties": {
+          "open": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TimeClockEntry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "today_seconds": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "TimeClockChange": {
+        "type": "object",
+        "required": [
+          "id",
+          "open",
+          "today_seconds"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "open": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TimeClockEntry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "today_seconds": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "Shift": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "days",
+          "starts",
+          "ends",
+          "zone",
+          "team_ids",
+          "teams"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "days": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 7,
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 7
+            }
+          },
+          "starts": {
+            "type": "string",
+            "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "ends": {
+            "type": "string",
+            "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "zone": {
+            "type": "string"
+          },
+          "team_ids": {
+            "type": "array",
+            "maxItems": 50,
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "teams": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ShiftArchived": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          }
+        },
         "additionalProperties": false
       },
       "ControlAction": {

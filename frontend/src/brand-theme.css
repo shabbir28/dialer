@@ -293,6 +293,7 @@
 :root .sidebar a.nav-link[href$='/provider'] .nav-tile { color: #4f9cf0; background: color-mix(in srgb, #4f9cf0 14%, transparent); }
 :root .sidebar a.nav-link[href$='/organizations'] .nav-tile { color: #8a9be8; background: color-mix(in srgb, #8a9be8 14%, transparent); }
 :root .sidebar a.nav-link[href$='/organization-structure'] .nav-tile { color: #2fb67c; background: color-mix(in srgb, #2fb67c 14%, transparent); }
+:root .sidebar a.nav-link[href$='/time-clock'] .nav-tile { color: #e0a030; background: color-mix(in srgb, #e0a030 14%, transparent); }
 :root .sidebar a.nav-link[href$='/reports'] .nav-tile { color: #4f7cf0; background: color-mix(in srgb, #4f7cf0 14%, transparent); }
 :root .sidebar a.nav-link[href$='/call-history'] .nav-tile { color: #4f9cf0; background: color-mix(in srgb, #4f9cf0 14%, transparent); }
 :root .sidebar a.nav-link[href$='/campaigns'] .nav-tile { color: #e5588f; background: color-mix(in srgb, #e5588f 14%, transparent); }

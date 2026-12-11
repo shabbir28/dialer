@@ -77,6 +77,7 @@ export const managementMenu = [
       ['/user-groups', 'User Groups'],
       ['/organizations', 'Organizations'],
       ['/organization-structure', 'Org Structure'],
+      ['/time-clock', 'Time Clock'],
       ['/security', 'Security'],
     ],
   },

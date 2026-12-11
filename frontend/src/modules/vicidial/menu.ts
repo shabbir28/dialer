@@ -16,7 +16,7 @@ export const vicidialMenu: MenuSection[] = [
     { label: 'Search For A User', path: '/identity/users' },
     { label: 'User Stats', path: 'report:agent-calls' },
     { label: 'User Status', path: '/monitoring' },
-    { label: 'Time Sheet' },
+    { label: 'Time Sheet', path: 'report:timeclock' },
   ] },
   { id: 'campaigns', label: 'Campaigns', title: 'Campaigns', home: 'first',
     top: [{ label: 'Show Campaigns', view: 'campaigns' }, { label: 'Add A New Campaign', path: '/campaigns' }, { label: 'Copy Campaign', path: '/campaigns' }, { label: 'Real-Time Campaigns Summary', path: '/monitoring' }],
@@ -58,7 +58,7 @@ export const vicidialMenu: MenuSection[] = [
   { id: 'groups', label: 'User Groups', title: 'User Groups', home: 'first', links: [
     { label: 'Show User Groups', view: 'groups' },
     { label: 'Add A New User Group', path: '/user-groups' },
-    { label: 'Group Hourly Report' },
+    { label: 'Group Hourly Report', path: 'report:group-hourly' },
     { label: 'Bulk Group Change', path: '/user-groups' },
   ] },
   { id: 'remote', label: 'Remote Agents', title: 'Remote Agents', home: 'first', links: [
@@ -69,7 +69,7 @@ export const vicidialMenu: MenuSection[] = [
   ] },
   { id: 'admin', label: 'Admin', title: 'Administration', home: 'cards', links: [
     { label: 'Call Times', path: '/time-conditions', bar: bar('/time-conditions', ['Show Call Times', 'Add A New Call Time', 'Show State Call Times', 'Add A New State Call Time'], 2) },
-    { label: 'Shifts', bar: bar(undefined, ['Show Shifts', 'Add A New Shift']) },
+    { label: 'Shifts', path: '/time-clock', bar: bar('/time-clock', ['Show Shifts', 'Add A New Shift']) },
     { label: 'Phones', path: '/phones', bar: bar('/phones', ['Show Phones', 'Add A New Phone', 'Phone Alias List', 'Add A New Phone Alias', 'Group Alias List', 'Add A New Group Alias'], 2) },
     { label: 'Templates', bar: bar(undefined, ['Show Templates', 'Add A New Template']) },
     { label: 'Carriers', path: '/carriers', bar: bar('/carriers', ['Show Carriers', 'Add A New Carrier', 'Copy A Carrier']) },
@@ -118,12 +118,12 @@ export const reportColumns: ReportGroup[][] = [
     { heading: 'Agent Reports', reports: [
       { label: 'VERM - Enhanced Reporting Module' }, { label: 'Agent Time Detail', path: 'report:agent-time' }, { label: 'Agent Status Detail', path: 'report:agent-time' },
       { label: 'Agent Performance Detail', path: 'report:agent-calls' }, { label: 'Team Performance Detail' }, { label: 'Performance Comparison Report' },
-      { label: 'Single Agent Daily', path: 'report:agent-calls' }, { label: 'User Group Login Report' }, { label: 'User Group Hourly Report' },
-      { label: 'User Stats', path: 'report:agent-calls' }, { label: 'User Time Sheet', path: 'report:agent-time' },
+      { label: 'Single Agent Daily', path: 'report:agent-calls' }, { label: 'User Group Login Report' }, { label: 'User Group Hourly Report', path: 'report:group-hourly' },
+      { label: 'User Stats', path: 'report:agent-calls' }, { label: 'User Time Sheet', path: 'report:timeclock' },
       { label: 'Disposition Summary', path: 'report:agent-dispositions' },
     ] },
     { heading: 'Time Clock Reports', reports: [
-      { label: 'User Timeclock Report' }, { label: 'User Group Timeclock Status Report' }, { label: 'User Timeclock Detail Report' },
+      { label: 'User Timeclock Report', path: 'report:timeclock' }, { label: 'User Group Timeclock Status Report', path: 'report:timeclock-status' }, { label: 'User Timeclock Detail Report', path: 'report:timeclock-detail' },
     ] },
     { heading: 'Other Reports and Links', reports: [
       { label: 'Server Performance Report', path: 'report:server-health' }, { label: 'Maximum System Stats' }, { label: 'Administration Change Log', path: 'report:admin-activity' },

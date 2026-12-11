@@ -59,6 +59,14 @@ Still **configuration only**: `permit_threeway`, `permit_pause_code`, `permit_se
 
 Executed: new `CampaignPolicyTest` (6 tests), a new softphone dial test (assigned member: unchanged when unassigned, refused with approved-numbers-only, refused with manual dial denied, allowed again when the options relax), PHPUnit 130, integration suite (see PROJECT_STATUS.md). Not executed: a real call; the provider is the mock.
 
+## 2b. Time clock and shifts (2026-12-11, slice 2)
+
+New: tables `shifts` and `time_clock_entries` (migration `2026_12_11_000300`; one open clock-in per member enforced by a partial unique index; clock-out cannot precede clock-in), module `app/Modules/TimeClock`, routes `organizations/{org}/time-clock` (show, entries, clock-in, clock-out; self only) and `organizations/{org}/shifts` (list, create, change, archive; `agents.read`/`agents.manage`), four reports (`timeclock`, `timeclock-detail`, `timeclock-status`, `group-hourly`) on the existing report engine, and a Time Clock page in Software mode that VICIdial mode reuses (Admin > Shifts, Users > Time Sheet, the Time Clock Reports, User Group Hourly Report). One backend serves both modes.
+
+What a shift does: it records expected hours for user groups. It is **configuration only** and does not block sign-in or compare against clock-ins yet (shift enforcement is not built, on purpose, so nobody is locked out by a data error). Clock-in is manual; there is no automatic clock on login and no break tracking.
+
+Executed: `TimeClockTest` (4 tests: personal and exclusive clocking, audit events, database one-open rule, shift validation, isolation and archive, report values in the report time zone), OpenAPI (239 paths), route parity (347 operations) and security, tsc, 43 frontend tests, build, and a browser run (clock in, clock out, create a shift, open the four reports in the VICIdial frame) with no console errors or failed API calls. Not executed: a real agent day across time zones on populated data.
+
 ## 3. Module register
 
 Status words: COMPLETE, PARTIAL, UI ONLY, CONFIGURATION ONLY, MOCK, MISSING, BROKEN, UNVERIFIED. "Both modes" is satisfied everywhere that the VICIdial frame calls the same `/api/v1` endpoints as Software Mode (checked in `frontend/src/modules/vicidial/listings.tsx`); no second engine exists.
@@ -69,6 +77,7 @@ Status words: COMPLETE, PARTIAL, UI ONLY, CONFIGURATION ONLY, MOCK, MISSING, BRO
 | Campaigns: settings behavior | CONFIGURATION ONLY (108 of 121) | section 2 |
 | Campaigns: clone, per-campaign schedule, state call times, recycle, list mix, auto-alt, presets, AC-CID, hotkeys | MISSING | no route, table or option key |
 | Campaigns: hopper | MISSING | `hopper_*` keys have no table or worker |
+| Users: time sheet | PARTIAL | manual clock in/out only (section 2b) |
 | Users | PARTIAL | CRUD and roles tested; VICIdial "level" is display only, not an authorization level (kept that way on purpose) |
 | User groups (teams) | PARTIAL | `Team.php`, `teams` routes; group hourly report, shift enforcement, allowed-report restriction missing |
 | Lists and leads | COMPLETE for import, review, search, filters, vendors | `LeadTest`, `LeadBulkTest`; list statistics and lead history partly through reports |
@@ -79,7 +88,8 @@ Status words: COMPLETE, PARTIAL, UI ONLY, CONFIGURATION ONLY, MOCK, MISSING, BRO
 | Remote agents | PARTIAL | `remote-agents` kind; extension groups and session history missing |
 | Quality control | PARTIAL | weighted score and critical flag done; queue, states, QC codes, review, dispute, coaching missing |
 | Admin: audio library, dial patterns, time conditions, carriers, SIP profiles, conferences | CONFIGURATION ONLY | catalog kinds exist |
-| Admin: state call times, shifts, templates, screen labels and colors, status groups, CID groups, music on hold, VM message groups, settings containers, queue groups, user aliases | MISSING | see SOFTWARE_MODE_AUDIT.md section 2 for which are worth building |
+| Admin: shifts | CONFIGURATION ONLY | see section 2b |
+| Admin: state call times, templates, screen labels and colors, status groups, CID groups, music on hold, VM message groups, settings containers, queue groups, user aliases | MISSING | see SOFTWARE_MODE_AUDIT.md section 2 for which are worth building |
 | Agent workspace | MOCK | softphone and agent portal run against the mock provider; state machine tested (`SoftphoneAutoTest`, `AgentPortalTest`) but not against real call events |
 | Reports | PARTIAL | 20 of 43 links on real data; 23 without a source |
 | Shared engines | see below | |

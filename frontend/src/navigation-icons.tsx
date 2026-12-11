@@ -8,7 +8,7 @@ import {
   IconPhoneOff, IconPhoneOutgoing, IconPlayerPause, IconPlugConnected, IconRoute, IconScript, IconSettings,
   IconShare, IconShieldCheck, IconSpeakerphone, IconStack2, IconUserCog, IconUserSearch, IconUsers,
   IconUsersGroup, IconWaveform, IconHeadphones, IconActivity, IconClock, IconServer, IconHeadset, IconCalendarEvent, IconLayoutDashboard, IconHistory, IconSparkles, IconDeviceDesktop,
-  IconBuildingSkyscraper, IconSitemap, IconCurrencyDollar, IconBroadcast, IconSettingsCog,
+  IconBuildingSkyscraper, IconClockHour4, IconSitemap, IconCurrencyDollar, IconBroadcast, IconSettingsCog,
 } from '@tabler/icons-react'
 
 type TablerIcon = ComponentType<{ size?: number | string; stroke?: number; 'aria-hidden'?: boolean | 'true' }>
@@ -31,6 +31,7 @@ const destinations: Record<string, Entry> = {
   '/callbacks': { icon: IconCalendarEvent },
   '/servers': { icon: IconServer },
   '/agents': { icon: IconHeadset },
+  '/time-clock': { icon: IconClockHour4 },
   '/compliance': { icon: IconShieldCheck },
   '/routing': { icon: IconRoute },
   '/dialing': { icon: IconPhoneCall },

@@ -37,7 +37,7 @@ Header mein **Software mode** aur **VICIdial mode** ka switch hai (sirf unko dik
 - VICIdial Users list ka **level** (owner 9, manager 7, agent 1, baaki 4) sirf dikhane ke liye nikala jata hai, database mein stored nahi.
 - Organization scope hamesha verified membership se aata hai, user ke bheje hue value se nahi.
 
-## 4. Software mode sidebar (59 links, sab browser mein khol kar check hue)
+## 4. Software mode sidebar (60 links, sab browser mein khol kar check hue)
 
 Groups `frontend/src/management-navigation.ts` se hain (asli naam):
 
@@ -52,7 +52,7 @@ Groups `frontend/src/management-navigation.ts` se hain (asli naam):
 | VICIdial, Search Lead, Lead Vendors | VICIdial, Search Lead, Lead Vendors |
 | Outbound | Caller ID Sources, Transfer Destinations, Remote Agents, SIP Trunks, Extensions, Servers, Provider |
 | Inbound | Numbers, IVR, Queues, Conferences, Voicemail, Routing |
-| Access | Users, Agents, Roles, API Keys, User Groups, Organizations, Org Structure, Security |
+| Access | Users, Agents, Roles, API Keys, User Groups, Organizations, Org Structure, Time Clock, Security |
 | Settings | Dial Patterns, Audio Library, Soundboards, Time Conditions, Scripts, Dispositions, Pause Codes, Custom Fields, Lead Filters, Softphone, Global Settings |
 | Administration | Billing, Integrations, System |
 
@@ -68,19 +68,17 @@ Har link teen tarah ka hota hai:
 2. **App page**: isi app ka maujooda page frame ke andar khulta hai (MODIFY/Add links yahi karte hain).
 3. **Notice**: is cheez ka app mein data/page nahi hai, to saaf notice aata hai. Koi data bana kar nahi dikhaya jata.
 
-Browser run (70 items): sab khule, koi console error ya HTTP 5xx nahi. 23 items par notice hai:
+Browser run (70 items): sab khule, koi console error ya HTTP 5xx nahi. 20 items par notice hai (Time Sheet, Group Hourly Report aur Shifts ab asli page kholte hain):
 
-- Users: Time Sheet
 - Campaigns: Lead Recycle, Auto-Alt Dial, List Mix, Presets, AC-CID
 - Inbound: Filter Phone Groups, Add Filter Phone Group, Add-Delete FPG Number
-- User Groups: Group Hourly Report
 - Remote Agents: Show Extension Groups, Add Extension Group
-- Admin: Shifts, Templates, Screen Labels, Screen Colors, Status Groups, CID Groups, Music On Hold, VM Message Groups, Settings Containers, IP Lists, Queue Groups
+- Admin: Templates, Screen Labels, Screen Colors, Status Groups, CID Groups, Music On Hold, VM Message Groups, Settings Containers, IP Lists, Queue Groups
 
 ## 6. Reports
 
 - Engine: `POST /api/v1/organizations/{org}/reports/operations` (key `report`, `from`/`to`/`timezone`, max 31 din, `filter`, paging).
-- VICIdial Reports home par **43 links** hain: **20 asli workspace data par chalte hain**, **23 ka data source nahi hai** (Time Clock, Fronter-Closer, DID/IVR, Forecasting, VERM, Whiteboard waghera) aur unpar notice aata hai.
+- VICIdial Reports home par **43 links** hain: **24 asli workspace data par chalte hain**, **19 ka data source nahi hai** (Fronter-Closer, DID/IVR, Forecasting, VERM, Whiteboard waghera) aur unpar notice aata hai.
 - Koi report "COMPLETE" mark nahi, kyunke live telephony se reconcile nahi ho sakta. Tafseel: [REPORTS_AUDIT.md](REPORTS_AUDIT.md), definitions: [REPORT_METRICS.md](REPORT_METRICS.md).
 - Server Performance sirf database, queue aur freshness dikhata hai. CPU, memory, disk, Redis, channels **"Not collected"** hain.
 - Sample/mock data (`mock-report-replay`, `local-synthetic`) ka label saaf lagta hai, asli data ke saath mix nahi hota.
@@ -128,7 +126,7 @@ QA scoring:
 | Check | Command | Nateeja (executed) |
 | --- | --- | --- |
 | Backend unit | `php vendor/bin/phpunit` (backend/) | OK: 128 tests, 333 assertions |
-| Backend integration (isolated `dialer_test`) | `php vendor/bin/phpunit tests/Integration` | OK: 158 tests, 3724 assertions |
+| Backend integration (isolated `dialer_test`) | `php vendor/bin/phpunit tests/Integration` | OK: 169 tests, 3870 assertions |
 | OpenAPI | `node tests/validate-openapi.mjs`, `node tests/compose-openapi.mjs --write` | Valid 3.1.0, 233 paths |
 | Route parity | `node tests/verify-route-contract.mjs routes.tmp.json` | 339 operations, 233 paths |
 | Route security | `node tests/verify-route-security.mjs` | 339 operations: 7 public, 223 cookie, 109 key, 132 CSRF writes |
@@ -136,7 +134,7 @@ QA scoring:
 | Frontend types | `npx tsc --noEmit -p .` | OK |
 | Frontend tests | `npm run test` | 43 pass |
 | Build | `npx vite build` | OK |
-| Browser smoke (Playwright, Chrome) | login + sab sidebar links + har VICIdial rail item | Software 59/59 (latest run), VICIdial 70/70 (23 notices), koi console error / 5xx nahi |
+| Browser smoke (Playwright, Chrome) | login + sab sidebar links + har VICIdial rail item | Software 60/60 (latest run), VICIdial 70/70 (20 notices), koi console error / 5xx nahi |
 
 Na-chalaye gaye checks: live server par migration, asli telephony data par koi report, mobile layout, populated rows (lab mein data kam), Redis, hosted CI.
 

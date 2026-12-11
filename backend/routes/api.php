@@ -43,6 +43,12 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         ->whereNumber('organization')->name('softphone.call-state');
     Route::get('organizations/{organization}/softphone/webrtc', \App\Modules\Agents\SoftphoneWebRtcController::class)
         ->whereNumber('organization')->name('softphone.webrtc');
+    Route::controller(\App\Modules\TimeClock\TimeClockController::class)->prefix('organizations/{organization}/time-clock')->whereNumber('organization')->group(function (): void {
+        Route::get('', 'show')->name('time-clock.show');
+        Route::get('entries', 'entries')->name('time-clock.entries');
+        Route::post('clock-in', 'clockIn')->name('time-clock.in');
+        Route::post('clock-out', 'clockOut')->name('time-clock.out');
+    });
     Route::post('organizations/{organization}/softphone/dial', \App\Modules\Agents\SoftphoneDialController::class)
         ->whereNumber('organization')->name('softphone.dial');
     Route::controller(\App\Modules\Agents\SoftphoneControlController::class)->prefix('organizations/{organization}/softphone')->whereNumber('organization')->group(function (): void {
@@ -106,6 +112,7 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         'carrier-inventory' => 'carriers',
         'billing' => 'billing',
         'integrations' => 'integrations',
+        'timeclock' => 'agents',
     ];
     foreach ($modules as $file => $domain) {
         Route::middleware(\App\Modules\Workspace\RequireDomainPermission::class.':'.$domain)->group(__DIR__.'/'.$file.'.php');

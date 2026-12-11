@@ -17,6 +17,7 @@ final class OperationalReport
         'recordings' => 'recordings.read', 'admin-activity' => 'identity.audit.read', 'billing-usage' => 'billing.read',
         'agent-calls' => 'agents.read', 'calls-by-day' => 'agents.read', 'calls-by-hour' => 'agents.read',
         'agent-dispositions' => 'agents.read', 'system-summary' => 'monitoring.read', 'server-health' => 'monitoring.read',
+        'timeclock' => 'agents.read', 'timeclock-detail' => 'agents.read', 'timeclock-status' => 'agents.read', 'group-hourly' => 'agents.read',
     ];
 
     public const FILTERS = [
@@ -26,6 +27,7 @@ final class OperationalReport
         'admin-activity' => ['search'], 'billing-usage' => ['group', 'currency'],
         'agent-calls' => ['direction', 'search'], 'calls-by-day' => ['direction'], 'calls-by-hour' => ['direction'],
         'agent-dispositions' => ['search'], 'system-summary' => [], 'server-health' => [],
+        'timeclock' => ['search'], 'timeclock-detail' => ['search'], 'timeclock-status' => ['search'], 'group-hourly' => ['direction'],
     ];
 
     public function read(int $organization, array $input): array
@@ -51,6 +53,9 @@ final class OperationalReport
             'agent-dispositions' => $this->agentDispositions($organization, $window, $filter),
             'system-summary' => $this->systemSummary($organization, $input['timezone']),
             'server-health' => $this->serverHealth($organization),
+            'timeclock', 'timeclock-detail' => $this->timeClock($organization, $report, $window, $filter, $input['timezone']),
+            'timeclock-status' => $this->timeClockStatus($organization, $filter),
+            'group-hourly' => $this->groupHourly($organization, $window, $filter, $input['timezone']),
         };
         $page = $query->paginate($input['per_page'] ?? 25, ['*'], 'page', $input['page'] ?? 1);
 
@@ -242,6 +247,65 @@ final class OperationalReport
         $query = $calls->groupBy('bucket')->orderBy('bucket')
             ->selectRaw($this->bucketMetrics($local.' AS bucket'), [$timezone]);
         return [$query, $this->bucketColumns(['bucket' => $daily ? 'Day' : 'Hour (0-23)']), $metrics, []];
+    }
+
+    /** Clocked time per member per local day (`timeclock`) or every clock-in and clock-out (`timeclock-detail`). */
+    private function timeClock(int $org, string $report, array $window, array $filter, string $timezone): array
+    {
+        $entries = DB::table('time_clock_entries as t')->join('users as u', 'u.id', '=', 't.user_id')->where('t.organization_id', $org);
+        $this->period($entries, 't.clocked_in_at', $window);
+        $this->search($entries, $filter, ['u.name']);
+        $seconds = 'EXTRACT(EPOCH FROM (COALESCE(t.clocked_out_at, now()) - t.clocked_in_at))';
+        $total = (clone $entries)->selectRaw("COUNT(*) AS sessions, COALESCE(SUM($seconds), 0)::bigint AS seconds, COUNT(*) FILTER (WHERE t.clocked_out_at IS NULL) AS open")->first();
+        $metrics = [$this->metric('Sessions', $total->sessions), $this->metric('Clocked seconds', $total->seconds), $this->metric('Still clocked in', $total->open)];
+        if ($report === 'timeclock-detail') {
+            $query = $entries->orderByDesc('t.clocked_in_at')->orderByDesc('t.id')->selectRaw(
+                "t.id AS entry_id, u.name AS agent, to_char(t.clocked_in_at AT TIME ZONE ?, 'YYYY-MM-DD HH24:MI') AS clock_in,
+                 COALESCE(to_char(t.clocked_out_at AT TIME ZONE ?, 'YYYY-MM-DD HH24:MI'), '(still in)') AS clock_out,
+                 $seconds::bigint AS clocked_seconds", [$timezone, $timezone]);
+
+            return [$query, ['entry_id' => 'Entry', 'agent' => 'Agent', 'clock_in' => 'Clock in', 'clock_out' => 'Clock out', 'clocked_seconds' => 'Seconds'], $metrics, []];
+        }
+        $query = $entries->groupBy('u.id', 'u.name', 'bucket')->orderBy('bucket', 'desc')->orderBy('u.name')->selectRaw(
+            "u.id AS user_id, u.name AS agent, (t.clocked_in_at AT TIME ZONE ?)::date AS bucket, COUNT(*)::integer AS sessions,
+             to_char(MIN(t.clocked_in_at AT TIME ZONE ?), 'HH24:MI') AS first_in,
+             CASE WHEN COUNT(*) FILTER (WHERE t.clocked_out_at IS NULL) > 0 THEN '(still in)'
+                  ELSE to_char(MAX(t.clocked_out_at AT TIME ZONE ?), 'HH24:MI') END AS last_out,
+             COALESCE(SUM($seconds), 0)::bigint AS clocked_seconds", [$timezone, $timezone, $timezone]);
+
+        return [$query, ['user_id' => 'Agent ID', 'agent' => 'Agent', 'bucket' => 'Day', 'sessions' => 'Sessions', 'first_in' => 'First in', 'last_out' => 'Last out', 'clocked_seconds' => 'Clocked seconds'], $metrics, []];
+    }
+
+    /** Who is clocked in right now, with their user group. The date range does not apply. */
+    private function timeClockStatus(int $org, array $filter): array
+    {
+        $open = DB::table('time_clock_entries as t')->join('users as u', 'u.id', '=', 't.user_id')
+            ->leftJoin('organization_memberships as m', fn ($j) => $j->on('m.user_id', '=', 't.user_id')->on('m.organization_id', '=', 't.organization_id'))
+            ->leftJoin('organization_teams as g', fn ($j) => $j->on('g.id', '=', 'm.team_id')->on('g.organization_id', '=', 'm.organization_id'))
+            ->where('t.organization_id', $org)->whereNull('t.clocked_out_at');
+        $this->search($open, $filter, ['u.name', 'g.name']);
+        $count = (clone $open)->count();
+        $query = $open->orderBy('t.clocked_in_at')->orderBy('t.id')->selectRaw(
+            "u.id AS user_id, u.name AS agent, COALESCE(g.name, '(no group)') AS user_group, t.clocked_in_at AS since,
+             FLOOR(EXTRACT(EPOCH FROM (now() - t.clocked_in_at)) / 60)::bigint AS minutes_in");
+
+        return [$query, ['user_id' => 'Agent ID', 'agent' => 'Agent', 'user_group' => 'User group', 'since' => 'Clocked in at', 'minutes_in' => 'Minutes in'],
+            [$this->metric('Clocked in now', $count)], []];
+    }
+
+    /** Softphone calls per user group and hour of day in the report time zone. */
+    private function groupHourly(int $org, array $window, array $filter, string $timezone): array
+    {
+        $calls = $this->softphone($org, $window, $filter)
+            ->leftJoin('organization_memberships as m', fn ($j) => $j->on('m.user_id', '=', 's.user_id')->on('m.organization_id', '=', 's.organization_id'))
+            ->leftJoin('organization_teams as g', fn ($j) => $j->on('g.id', '=', 'm.team_id')->on('g.organization_id', '=', 'm.organization_id'));
+        $t = (clone $calls)->selectRaw("COUNT(*) AS calls, COUNT(*) FILTER (WHERE s.outcome = 'completed') AS connected")->first();
+        $metrics = [$this->metric('Calls', $t->calls), $this->metric('Connected', $t->connected),
+            $this->metric('Contact rate', $this->percentage((int) $t->connected, (int) $t->calls))];
+        $query = $calls->groupByRaw("COALESCE(g.name, '(no group)')")->groupBy('bucket')->orderByRaw("COALESCE(g.name, '(no group)')")->orderBy('bucket')
+            ->selectRaw($this->bucketMetrics("COALESCE(g.name, '(no group)') AS user_group, EXTRACT(HOUR FROM s.started_at AT TIME ZONE ?)::integer AS bucket"), [$timezone]);
+
+        return [$query, $this->bucketColumns(['user_group' => 'User group', 'bucket' => 'Hour (0-23)']), $metrics, []];
     }
 
     private function agentDispositions(int $org, array $window, array $filter): array

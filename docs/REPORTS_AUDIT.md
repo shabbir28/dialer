@@ -30,12 +30,16 @@ Nothing is marked COMPLETE: the lab has no live telephony, so no report has been
 | Server Performance | `server-health` | database, failed_jobs, jobs | PARTIAL | CPU, memory, disk, load, Redis and channels are reported as "Not collected" |
 | Administration Change Log | `admin-activity` | identity_audit_events | PARTIAL | Actor ID rather than name; no previous or new values |
 
+## Update 2026-12-11: time clock and group hourly
+
+Four more links now run on real rows: User Timeclock Report, User Group Timeclock Status Report, User Timeclock Detail Report (table `time_clock_entries`) and User Group Hourly Report (softphone calls joined to the member's user group). User Time Sheet now opens the timeclock report. **24 of 43 links** have a data source; 19 do not. Time clock data exists only for members who clock in through the new Time Clock page; nothing is imported or invented.
+
 ## Links with no report behind them
 
-VERM (3 links), Real-Time Whiteboard, Inbound Report by DID, Inbound DID, Inbound IVR, Inbound Forecasting, Outbound IVR, Outbound Lead Source, Fronter-Closer, Lists Pass, Lists Campaign Statuses, Called Counts List IDs, Campaign Status List, Team Performance Detail, Performance Comparison, User Group Login, User Group Hourly, User Timeclock (3 links), Maximum System Stats.
+VERM (3 links), Real-Time Whiteboard, Inbound Report by DID, Inbound DID, Inbound IVR, Inbound Forecasting, Outbound IVR, Outbound Lead Source, Fronter-Closer, Lists Pass, Lists Campaign Statuses, Called Counts List IDs, Campaign Status List, Team Performance Detail, Performance Comparison, User Group Login, Maximum System Stats. (The four time-clock and group-hourly links listed in the update above were removed from this list.)
 
 Why: the data they need does not exist in this application yet.
-- Time clock: no clock-in/out or break tables.
+- Time clock: clock-in/out now exists; break tracking and an automatic clock on login do not.
 - Fronter-Closer and transfers: no transfer table beyond the softphone `transferred_to` text.
 - DID and IVR reports: call records carry a queue code only, no DID or IVR selection events.
 - Forecasting: needs history that only live traffic produces.
@@ -56,7 +60,7 @@ Why: the data they need does not exist in this application yet.
 ## Next (ordered)
 
 1. Per-day split and occupancy for one agent.
-2. Login/logout sessions and a time-clock table, then the three Time Clock reports.
+2. (Done 2026-12-11: time-clock table and three Time Clock reports.) Next: break tracking and a login/logout session source.
 3. Transfer events table, then Fronter-Closer and Transfer reports.
 4. DID and IVR events on call records, then the DID and IVR reports.
 5. CSV export of the full result (currently the visible page), and Excel.
