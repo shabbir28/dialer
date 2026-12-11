@@ -77,4 +77,38 @@ final class AdminRecordsTest extends WorkspaceTestCase
         $this->postJson('/api/v1/organizations/'.$other->id.'/admin/phones', ['code' => '9', 'settings' => []])->assertForbidden();
         $this->getJson($this->url('phones'))->assertStatus(404);
     }
+
+    public function test_the_other_admin_screens_store_and_validate_their_settings(): void
+    {
+        $this->boot();
+        $cases = [
+            'shifts' => ['24HR', ['shift_name' => '24 hours', 'shift_length' => '24:00', 'report_option' => 'Y']],
+            'conf-templates' => ['SIPX', ['template_name' => 'Generic', 'template_contents' => "type=friend\nhost=dynamic"]],
+            'conferences' => ['8600001', ['server_ip' => '10.0.0.1']],
+            'screen-labels' => ['LBL1', ['label_name' => 'Labels', 'label_title' => 'Mr']],
+            'screen-colors' => ['green', ['colors_name' => 'Green', 'menu_background' => 'AABBCC']],
+            'system-statuses' => ['XX', ['status_name' => 'Test status', 'sale' => 'Y']],
+            'status-groups' => ['SG1', ['status_group_notes' => 'notes', 'statuses' => "A,Answered,Y"]],
+            'cid-groups' => ['CG1', ['cid_group_notes' => 'notes', 'cid_group_type' => 'STATE']],
+            'voicemail' => ['1234', ['fullname' => 'Box', 'pass' => 'pin123', 'active' => 'Y']],
+            'music-on-hold' => ['default', ['moh_name' => 'Default', 'files' => 'a.wav']],
+            'vm-message-groups' => ['VG1', ['leave_vm_message_group_notes' => 'x', 'active' => 'Y']],
+            'settings-containers' => ['CONT1', ['container_notes' => 'x', 'container_type' => 'OTHER', 'container_entry' => 'a=b']],
+            'ip-lists' => ['LIST1', ['ip_list_name' => 'Allowed', 'ip_address' => '10.0.0.5']],
+            'queue-groups' => ['QG1', ['queue_group_name' => 'Queue', 'active' => 'Y']],
+        ];
+        foreach ($cases as $path => [$code, $settings]) {
+            $this->getJson($this->url($path.'/schema'))->assertOk()->assertJsonStructure(['data' => ['sections' => [['fields']]]]);
+            $this->postJson($this->url($path), ['code' => $code, 'settings' => $settings])->assertCreated();
+            $this->postJson($this->url($path), ['code' => $code, 'settings' => []])->assertStatus(422);
+            $this->postJson($this->url($path), ['code' => 'bad code!', 'settings' => []])->assertStatus(422);
+            $this->postJson($this->url($path), ['code' => 'ZZ', 'settings' => ['nope' => 'x']])->assertStatus(422);
+            $this->getJson($this->url($path))->assertOk()->assertJsonCount(1, 'data');
+            $this->getJson($this->url($path.'/'.$code))->assertOk()->assertJsonPath('data.code', $code);
+            $this->putJson($this->url($path.'/'.$code), ['expected_revision' => 1, 'settings' => []])->assertOk()->assertJsonPath('data.revision', 2);
+            $this->deleteJson($this->url($path.'/'.$code))->assertOk();
+        }
+        $this->postJson($this->url('voicemail'), ['code' => '5555', 'settings' => ['pass' => 'secretpin']])->assertCreated()->assertJsonPath('data.settings.pass', '')->assertJsonPath('data.secrets_set.0', 'pass');
+        $this->postJson($this->url('shifts'), ['code' => 'S2', 'settings' => ['report_option' => 'maybe']])->assertStatus(422);
+    }
 }

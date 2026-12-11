@@ -13,13 +13,30 @@ type Schema = { kind: string; title: string; sections: { title: string; fields: 
 type AdminRecord = { code: string; name: string | null; user_group_id: number | null; user_group: string | null; revision: number; summary?: Record<string, string>; settings?: Record<string, string>; secrets_set?: string[] }
 const errorText = (error: unknown) => error instanceof ApiError ? (Object.values(error.fields)[0] ?? error.message) : 'The change could not be saved.'
 
+const id = (label: string, pattern: string, max: number) => ({ code: label, pattern, max })
 const KINDS = {
-  phones: { title: 'Phones', one: 'phone', code: 'Phone extension', pattern: '[A-Za-z0-9_.@\\-]{1,100}', max: 100,
+  phones: { title: 'Phones', one: 'phone', ...id('Phone extension', '[A-Za-z0-9_.@\\-]{1,100}', 100),
     columns: [['code', 'Extension'], ['protocol', 'Protocol'], ['server_ip', 'Server'], ['dialplan_number', 'Dial plan'], ['status', 'Status'], ['fullname', 'Name'], ['voicemail_id', 'Voicemail']] },
-  carriers: { title: 'Carriers', one: 'carrier', code: 'Carrier ID', pattern: '[A-Za-z0-9_\\-]{1,15}', max: 15,
+  carriers: { title: 'Carriers', one: 'carrier', ...id('Carrier ID', '[A-Za-z0-9_\\-]{1,15}', 15),
     columns: [['code', 'Carrier ID'], ['carrier_name', 'Carrier name'], ['server_ip', 'Server IP'], ['protocol', 'Protocol'], ['active', 'Active']] },
-  servers: { title: 'Servers', one: 'server', code: 'Server ID', pattern: '[A-Za-z0-9_\\-]{1,10}', max: 10,
+  servers: { title: 'Servers', one: 'server', ...id('Server ID', '[A-Za-z0-9_\\-]{1,10}', 10),
     columns: [['code', 'Server ID'], ['server_description', 'Name'], ['server_ip', 'Server IP'], ['active', 'Active'], ['asterisk_version', 'Asterisk'], ['max_vicidial_trunks', 'Trunks'], ['local_gmt', 'GMT']] },
+  shifts: { title: 'Shifts', one: 'shift', ...id('Shift ID', '[A-Za-z0-9_\\-]{1,20}', 20),
+    columns: [['code', 'Shift ID'], ['shift_name', 'Name'], ['shift_start_time', 'Start'], ['shift_length', 'Length'], ['report_option', 'Report option']] },
+  'conf-templates': { title: 'Conf Templates', one: 'template', ...id('Template ID', '[A-Za-z0-9_\\-]{1,15}', 15), columns: [['code', 'Template ID'], ['template_name', 'Name']] },
+  conferences: { title: 'Conferences', one: 'conference', ...id('Conference number', '[0-9]{1,7}', 7), columns: [['code', 'Conference'], ['server_ip', 'Server IP'], ['extension', 'Extension']] },
+  'screen-labels': { title: 'Screen Labels', one: 'screen label', ...id('Screen label ID', '[A-Za-z0-9_\\-]{1,20}', 20), columns: [['code', 'Label ID'], ['label_name', 'Name']] },
+  'screen-colors': { title: 'Screen Colors', one: 'screen colors entry', ...id('Colors ID', '[A-Za-z0-9_\\-]{1,20}', 20), columns: [['code', 'Colors ID'], ['colors_name', 'Name'], ['active', 'Active']] },
+  'system-statuses': { title: 'System Statuses', one: 'status', ...id('Status', '[A-Za-z0-9_\\-]{1,6}', 6),
+    columns: [['code', 'Status'], ['status_name', 'Description'], ['selectable', 'Selectable'], ['human_answered', 'Human answered'], ['category', 'Category'], ['sale', 'Sale'], ['dnc', 'DNC'], ['customer_contact', 'Contact'], ['not_interested', 'Not interested'], ['unworkable', 'Unworkable'], ['scheduled_callback', 'Callback'], ['completed', 'Completed'], ['answering_machine', 'AM']] },
+  'status-groups': { title: 'Status Groups', one: 'status group', ...id('Status group ID', '[A-Za-z0-9_\\-]{1,20}', 20), columns: [['code', 'Status group'], ['status_group_notes', 'Notes']] },
+  'cid-groups': { title: 'CID Groups', one: 'CID group', ...id('CID group ID', '[A-Za-z0-9_\\-]{1,20}', 20), columns: [['code', 'CID group'], ['cid_group_notes', 'Notes'], ['cid_group_type', 'Type']] },
+  voicemail: { title: 'Voicemail', one: 'voicemail box', ...id('Voicemail ID', '[0-9]{1,10}', 10), columns: [['code', 'Voicemail ID'], ['fullname', 'Name'], ['active', 'Active'], ['email', 'Email']] },
+  'music-on-hold': { title: 'Music On Hold', one: 'music on hold entry', ...id('Music on hold ID', '[A-Za-z0-9_\\-]{1,100}', 100), columns: [['code', 'MOH ID'], ['moh_name', 'Name'], ['active', 'Active'], ['random', 'Random']] },
+  'vm-message-groups': { title: 'VM Message Groups', one: 'VM message group', ...id('VM message group ID', '[A-Za-z0-9_\\-]{1,100}', 100), columns: [['code', 'Group ID'], ['leave_vm_message_group_notes', 'Notes'], ['active', 'Active']] },
+  'settings-containers': { title: 'Settings Containers', one: 'settings container', ...id('Container ID', '[A-Za-z0-9_\\-]{1,40}', 40), columns: [['code', 'Container ID'], ['container_notes', 'Notes'], ['container_type', 'Type']] },
+  'ip-lists': { title: 'IP Lists', one: 'IP list', ...id('IP list ID', '[A-Za-z0-9_\\-]{1,30}', 30), columns: [['code', 'IP list ID'], ['ip_list_name', 'Name'], ['active', 'Active']] },
+  'queue-groups': { title: 'Queue Groups', one: 'queue group', ...id('Queue group ID', '[A-Za-z0-9_\\-]{1,20}', 20), columns: [['code', 'Queue group'], ['queue_group_name', 'Name'], ['active', 'Active']] },
 } as const
 export type AdminKind = keyof typeof KINDS
 

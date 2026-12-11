@@ -1,0 +1,24 @@
+{
+ "title": "Conferences",
+ "sections": [
+  {
+   "title": "Conference",
+   "fields": [
+    {
+     "key": "server_ip",
+     "label": "Server IP",
+     "type": "text",
+     "default": "",
+     "max": 100
+    },
+    {
+     "key": "extension",
+     "label": "Current Extension",
+     "type": "text",
+     "default": "",
+     "max": 100
+    }
+   ]
+  }
+ ]
+}

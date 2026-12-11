@@ -1,0 +1,61 @@
+{
+ "title": "Shifts",
+ "sections": [
+  {
+   "title": "Shift",
+   "fields": [
+    {
+     "key": "shift_name",
+     "label": "Shift Name",
+     "type": "text",
+     "default": "",
+     "max": 50
+    },
+    {
+     "key": "shift_start_time",
+     "label": "Shift Start Time (HHMM)",
+     "type": "text",
+     "default": "0000",
+     "max": 4
+    },
+    {
+     "key": "shift_length",
+     "label": "Shift Length (HH:MM)",
+     "type": "text",
+     "default": "24:00",
+     "max": 5
+    },
+    {
+     "key": "shift_weekdays",
+     "label": "Shift Weekdays (0=Sunday ... 6=Saturday, separated by spaces)",
+     "type": "text",
+     "default": "0 1 2 3 4 5 6",
+     "max": 20
+    },
+    {
+     "key": "report_option",
+     "label": "Report Option",
+     "type": "select",
+     "options": [
+      "N",
+      "Y"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "report_rank",
+     "label": "Report Rank",
+     "type": "select",
+     "options": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5"
+     ],
+     "default": "1"
+    }
+   ]
+  }
+ ]
+}
