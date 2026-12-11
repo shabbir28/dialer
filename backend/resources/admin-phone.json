@@ -1,0 +1,790 @@
+{
+ "title": "Phones",
+ "sections": [
+  {
+   "title": "Phone",
+   "fields": [
+    {
+     "key": "dialplan_number",
+     "label": "Dial Plan Number",
+     "type": "text",
+     "max": 20,
+     "default": ""
+    },
+    {
+     "key": "voicemail_id",
+     "label": "Voicemail Box",
+     "type": "text",
+     "max": 10,
+     "default": ""
+    },
+    {
+     "key": "outbound_cid",
+     "label": "Outbound CallerID",
+     "type": "text",
+     "max": 20,
+     "default": ""
+    },
+    {
+     "key": "outbound_alt_cid",
+     "label": "Outbound Alt CallerID",
+     "type": "text",
+     "max": 20,
+     "default": ""
+    },
+    {
+     "key": "phone_ip",
+     "label": "Phone IP address",
+     "type": "text",
+     "max": 15,
+     "default": ""
+    },
+    {
+     "key": "computer_ip",
+     "label": "Computer IP address",
+     "type": "text",
+     "max": 15,
+     "default": ""
+    },
+    {
+     "key": "server_ip",
+     "label": "Server IP",
+     "type": "text",
+     "default": "",
+     "max": 100
+    },
+    {
+     "key": "login",
+     "label": "Agent Screen Login",
+     "type": "text",
+     "max": 15,
+     "default": ""
+    },
+    {
+     "key": "pass",
+     "label": "Login Password",
+     "type": "text",
+     "max": 100,
+     "default": "",
+     "secret": true
+    },
+    {
+     "key": "conf_secret",
+     "label": "Registration Password",
+     "type": "text",
+     "max": 100,
+     "default": "",
+     "secret": true
+    },
+    {
+     "key": "status",
+     "label": "Status",
+     "type": "select",
+     "options": [
+      "ACTIVE",
+      "SUSPENDED",
+      "CLOSED",
+      "PENDING",
+      "ADMIN",
+      "ACTIVE"
+     ],
+     "default": "ACTIVE"
+    },
+    {
+     "key": "active",
+     "label": "Active Account",
+     "type": "select",
+     "options": [
+      "Y",
+      "N",
+      "Y"
+     ],
+     "default": "Y"
+    },
+    {
+     "key": "phone_type",
+     "label": "Phone Type",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "fullname",
+     "label": "Full Name",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "email",
+     "label": "Email",
+     "type": "text",
+     "max": 100,
+     "default": ""
+    },
+    {
+     "key": "company",
+     "label": "Company",
+     "type": "text",
+     "max": 10,
+     "default": ""
+    },
+    {
+     "key": "picture",
+     "label": "Picture",
+     "type": "text",
+     "max": 19,
+     "default": ""
+    },
+    {
+     "key": "protocol",
+     "label": "Client Protocol",
+     "type": "select",
+     "options": [
+      "SIP",
+      "PJSIP",
+      "Zap",
+      "IAX2",
+      "EXTERNAL",
+      "DAHDI",
+      "SIP"
+     ],
+     "default": "SIP"
+    },
+    {
+     "key": "local_gmt",
+     "label": "Local GMT",
+     "type": "text",
+     "default": "",
+     "max": 100
+    },
+    {
+     "key": "phone_ring_timeout",
+     "label": "Phone Ring Timeout",
+     "type": "text",
+     "max": 5,
+     "default": ""
+    },
+    {
+     "key": "on_hook_agent",
+     "label": "On-Hook Agent",
+     "type": "select",
+     "options": [
+      "Y",
+      "N",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "template_id",
+     "label": "Template ID",
+     "type": "text",
+     "default": "",
+     "max": 100
+    }
+   ]
+  },
+  {
+   "title": "Webphone",
+   "fields": [
+    {
+     "key": "is_webphone",
+     "label": "Set As Webphone",
+     "type": "select",
+     "options": [
+      "Y",
+      "N",
+      "Y_API_LAUNCH",
+      "Y"
+     ],
+     "default": "Y"
+    },
+    {
+     "key": "webphone_dialpad",
+     "label": "Webphone Dialpad",
+     "type": "select",
+     "options": [
+      "Y",
+      "N",
+      "TOGGLE",
+      "TOGGLE_OFF",
+      "Y"
+     ],
+     "default": "Y"
+    },
+    {
+     "key": "webphone_auto_answer",
+     "label": "Webphone Auto-Answer",
+     "type": "select",
+     "options": [
+      "Y",
+      "N",
+      "Y"
+     ],
+     "default": "Y"
+    },
+    {
+     "key": "webphone_dialbox",
+     "label": "Webphone Dialbox",
+     "type": "select",
+     "options": [
+      "Y",
+      "N",
+      "Y"
+     ],
+     "default": "Y"
+    },
+    {
+     "key": "webphone_mute",
+     "label": "Webphone Mute",
+     "type": "select",
+     "options": [
+      "Y",
+      "N",
+      "Y"
+     ],
+     "default": "Y"
+    },
+    {
+     "key": "webphone_volume",
+     "label": "Webphone Volume",
+     "type": "select",
+     "options": [
+      "Y",
+      "N",
+      "Y"
+     ],
+     "default": "Y"
+    },
+    {
+     "key": "webphone_debug",
+     "label": "Webphone Debug",
+     "type": "select",
+     "options": [
+      "Y",
+      "N",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "webphone_layout",
+     "label": "Webphone Layout",
+     "type": "text",
+     "max": 255,
+     "default": ""
+    },
+    {
+     "key": "webphone_settings",
+     "label": "Webphone Extra Settings",
+     "type": "select",
+     "options": [
+      "",
+      "VICIPHONE_SETTINGS"
+     ],
+     "default": "VICIPHONE_SETTINGS"
+    },
+    {
+     "key": "use_external_server_ip",
+     "label": "Use External Server IP",
+     "type": "select",
+     "options": [
+      "Y",
+      "N",
+      "Y"
+     ],
+     "default": "Y"
+    }
+   ]
+  },
+  {
+   "title": "Voicemail",
+   "fields": [
+    {
+     "key": "delete_vm_after_email",
+     "label": "Delete Voicemail After Email",
+     "type": "select",
+     "options": [
+      "Y",
+      "N",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "voicemail_timezone",
+     "label": "Voicemail Zone",
+     "type": "text",
+     "default": "",
+     "max": 100
+    },
+    {
+     "key": "voicemail_options",
+     "label": "Voicemail Options",
+     "type": "text",
+     "max": 100,
+     "default": ""
+    },
+    {
+     "key": "voicemail_instructions",
+     "label": "Voicemail Instructions",
+     "type": "select",
+     "options": [
+      "Y",
+      "N",
+      "Y"
+     ],
+     "default": "Y"
+    },
+    {
+     "key": "show_vm_on_summary",
+     "label": "Show VM on Summary Screen",
+     "type": "select",
+     "options": [
+      "Y",
+      "N",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "unavail_dialplan_fwd_exten",
+     "label": "Unavailable Dialplan Forward",
+     "type": "text",
+     "max": 40,
+     "default": ""
+    },
+    {
+     "key": "mohsuggest",
+     "label": "Music on Hold Suggest",
+     "type": "text",
+     "max": 100,
+     "default": ""
+    },
+    {
+     "key": "voicemail_exten",
+     "label": "VMailMain Exten",
+     "type": "text",
+     "max": 10,
+     "default": ""
+    },
+    {
+     "key": "voicemail_dump_exten",
+     "label": "VMailDump Exten",
+     "type": "text",
+     "max": 20,
+     "default": ""
+    },
+    {
+     "key": "voicemail_dump_exten_no_inst",
+     "label": "VMailDump Exten NI",
+     "type": "text",
+     "max": 20,
+     "default": ""
+    }
+   ]
+  },
+  {
+   "title": "Agent login and URLs",
+   "fields": [
+    {
+     "key": "login_user",
+     "label": "Agent Default User",
+     "type": "text",
+     "max": 20,
+     "default": ""
+    },
+    {
+     "key": "login_pass",
+     "label": "Agent Default Pass",
+     "type": "text",
+     "max": 20,
+     "default": "",
+     "secret": true
+    },
+    {
+     "key": "login_campaign",
+     "label": "Agent Default Campaign",
+     "type": "text",
+     "max": 10,
+     "default": ""
+    },
+    {
+     "key": "dtmf_send_extension",
+     "label": "DTMFSend Channel",
+     "type": "text",
+     "max": 100,
+     "default": ""
+    },
+    {
+     "key": "call_out_number_group",
+     "label": "Outbound Call Group",
+     "type": "text",
+     "max": 100,
+     "default": ""
+    },
+    {
+     "key": "local_web_callerID_URL",
+     "label": "CallerID URL",
+     "type": "text",
+     "max": 255,
+     "default": ""
+    },
+    {
+     "key": "agent_web_URL",
+     "label": "Agent Default URL",
+     "type": "text",
+     "max": 255,
+     "default": ""
+    },
+    {
+     "key": "nva_call_url",
+     "label": "NVA Call URL",
+     "type": "text",
+     "max": 2000,
+     "default": ""
+    },
+    {
+     "key": "nva_search_method",
+     "label": "NVA Search Method",
+     "type": "text",
+     "max": 40,
+     "default": ""
+    },
+    {
+     "key": "nva_error_filename",
+     "label": "NVA Error Filename",
+     "type": "text",
+     "max": 255,
+     "default": ""
+    },
+    {
+     "key": "nva_new_list_id",
+     "label": "NVA New List ID",
+     "type": "text",
+     "max": 14,
+     "default": ""
+    },
+    {
+     "key": "nva_new_phone_code",
+     "label": "NVA New Phone Code",
+     "type": "text",
+     "max": 10,
+     "default": ""
+    },
+    {
+     "key": "nva_new_status",
+     "label": "NVA New Status",
+     "type": "text",
+     "max": 6,
+     "default": ""
+    }
+   ]
+  },
+  {
+   "title": "Asterisk",
+   "fields": [
+    {
+     "key": "ASTmgrUSERNAME",
+     "label": "Manager Login",
+     "type": "text",
+     "max": 20,
+     "default": ""
+    },
+    {
+     "key": "ASTmgrSECRET",
+     "label": "Manager Secret",
+     "type": "text",
+     "max": 20,
+     "default": "",
+     "secret": true
+    },
+    {
+     "key": "park_on_extension",
+     "label": "Park Exten",
+     "type": "text",
+     "max": 10,
+     "default": ""
+    },
+    {
+     "key": "conf_on_extension",
+     "label": "Conf Exten",
+     "type": "text",
+     "max": 10,
+     "default": ""
+    },
+    {
+     "key": "VICIDIAL_park_on_extension",
+     "label": "Agent Park Exten",
+     "type": "text",
+     "max": 10,
+     "default": ""
+    },
+    {
+     "key": "VICIDIAL_park_on_filename",
+     "label": "Agent Park File",
+     "type": "text",
+     "max": 10,
+     "default": ""
+    },
+    {
+     "key": "monitor_prefix",
+     "label": "Monitor Prefix",
+     "type": "text",
+     "max": 10,
+     "default": ""
+    },
+    {
+     "key": "recording_exten",
+     "label": "Recording Exten",
+     "type": "text",
+     "max": 10,
+     "default": ""
+    },
+    {
+     "key": "ext_context",
+     "label": "Exten Context",
+     "type": "text",
+     "max": 20,
+     "default": ""
+    },
+    {
+     "key": "phone_context",
+     "label": "Phone Context",
+     "type": "text",
+     "max": 20,
+     "default": ""
+    },
+    {
+     "key": "codecs_list",
+     "label": "Allowed Codecs",
+     "type": "text",
+     "max": 100,
+     "default": ""
+    },
+    {
+     "key": "codecs_with_template",
+     "label": "Allowed Codecs With Template",
+     "type": "select",
+     "options": [
+      "1",
+      "0",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "conf_qualify",
+     "label": "Conf Qualify",
+     "type": "select",
+     "options": [
+      "Y",
+      "N",
+      "Y"
+     ],
+     "default": "Y"
+    }
+   ]
+  },
+  {
+   "title": "Other settings",
+   "fields": [
+    {
+     "key": "AGI_call_logging_enabled",
+     "label": "Call Logging",
+     "type": "select",
+     "options": [
+      "1",
+      "0",
+      "1"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "user_switching_enabled",
+     "label": "User Switching",
+     "type": "select",
+     "options": [
+      "1",
+      "0",
+      "1"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "conferencing_enabled",
+     "label": "Conferencing",
+     "type": "select",
+     "options": [
+      "1",
+      "0",
+      "1"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "admin_hangup_enabled",
+     "label": "Admin Hang Up",
+     "type": "select",
+     "options": [
+      "1",
+      "0",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "admin_hijack_enabled",
+     "label": "Admin Hijack",
+     "type": "select",
+     "options": [
+      "1",
+      "0",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "admin_monitor_enabled",
+     "label": "Admin Monitor",
+     "type": "select",
+     "options": [
+      "1",
+      "0",
+      "1"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "call_parking_enabled",
+     "label": "Call Park",
+     "type": "select",
+     "options": [
+      "1",
+      "0",
+      "1"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "updater_check_enabled",
+     "label": "Updater Check",
+     "type": "select",
+     "options": [
+      "1",
+      "0",
+      "1"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "AFLogging_enabled",
+     "label": "AF Logging",
+     "type": "select",
+     "options": [
+      "1",
+      "0",
+      "1"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "QUEUE_ACTION_enabled",
+     "label": "Queue Enabled",
+     "type": "select",
+     "options": [
+      "1",
+      "0",
+      "1"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "CallerID_popup_enabled",
+     "label": "CallerID Popup",
+     "type": "select",
+     "options": [
+      "1",
+      "0",
+      "1"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "voicemail_button_enabled",
+     "label": "VMail Button",
+     "type": "select",
+     "options": [
+      "1",
+      "0",
+      "1"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "enable_fast_refresh",
+     "label": "Fast Refresh",
+     "type": "select",
+     "options": [
+      "1",
+      "0",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "fast_refresh_rate",
+     "label": "Fast Refresh Rate",
+     "type": "text",
+     "max": 255,
+     "default": ""
+    },
+    {
+     "key": "enable_persistant_mysql",
+     "label": "Persistant MySQL",
+     "type": "select",
+     "options": [
+      "1",
+      "0",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "auto_dial_next_number",
+     "label": "Auto Dial Next Number",
+     "type": "select",
+     "options": [
+      "1",
+      "0",
+      "1"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "VDstop_rec_after_each_call",
+     "label": "Stop Rec after each call",
+     "type": "select",
+     "options": [
+      "1",
+      "0",
+      "1"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "enable_sipsak_messages",
+     "label": "Enable SIPSAK Messages",
+     "type": "select",
+     "options": [
+      "1",
+      "0",
+      "0"
+     ],
+     "default": "0"
+    }
+   ]
+  }
+ ]
+}

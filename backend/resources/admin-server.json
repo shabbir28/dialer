@@ -1,0 +1,429 @@
+{
+ "title": "Servers",
+ "sections": [
+  {
+   "title": "Server",
+   "fields": [
+    {
+     "key": "server_description",
+     "label": "Server Description",
+     "type": "text",
+     "max": 255,
+     "default": ""
+    },
+    {
+     "key": "server_ip",
+     "label": "Server IP Address",
+     "type": "text",
+     "max": 15,
+     "default": ""
+    },
+    {
+     "key": "active",
+     "label": "Active",
+     "type": "select",
+     "options": [
+      "Y",
+      "N",
+      "Y"
+     ],
+     "default": "Y"
+    },
+    {
+     "key": "asterisk_version",
+     "label": "Asterisk Version",
+     "type": "text",
+     "max": 20,
+     "default": ""
+    },
+    {
+     "key": "local_gmt",
+     "label": "Local GMT",
+     "type": "text",
+     "default": "",
+     "max": 100
+    },
+    {
+     "key": "active_twin_server_ip",
+     "label": "Active Twin Server IP",
+     "type": "text",
+     "max": 15,
+     "default": ""
+    },
+    {
+     "key": "active_asterisk_server",
+     "label": "Active Asterisk Server",
+     "type": "select",
+     "options": [
+      "Y",
+      "N",
+      "Y"
+     ],
+     "default": "Y"
+    },
+    {
+     "key": "active_agent_login_server",
+     "label": "Active Agent Server",
+     "type": "select",
+     "options": [
+      "Y",
+      "N",
+      "Y"
+     ],
+     "default": "Y"
+    }
+   ]
+  },
+  {
+   "title": "Trunks and balancing",
+   "fields": [
+    {
+     "key": "max_vicidial_trunks",
+     "label": "Max Trunks",
+     "type": "text",
+     "max": 4,
+     "default": ""
+    },
+    {
+     "key": "outbound_calls_per_second",
+     "label": "Max Calls per Second",
+     "type": "text",
+     "max": 4,
+     "default": ""
+    },
+    {
+     "key": "vicidial_balance_active",
+     "label": "Balance Dialing",
+     "type": "select",
+     "options": [
+      "Y",
+      "N",
+      "Y"
+     ],
+     "default": "Y"
+    },
+    {
+     "key": "vicidial_balance_rank",
+     "label": "Balance Rank",
+     "type": "text",
+     "max": 2,
+     "default": ""
+    },
+    {
+     "key": "balance_trunks_offlimits",
+     "label": "Balance Offlimits",
+     "type": "text",
+     "max": 4,
+     "default": ""
+    },
+    {
+     "key": "answer_transfer_agent",
+     "label": "auto dial extension",
+     "type": "text",
+     "max": 20,
+     "default": ""
+    }
+   ]
+  },
+  {
+   "title": "Asterisk connection",
+   "fields": [
+    {
+     "key": "telnet_host",
+     "label": "Telnet Host",
+     "type": "text",
+     "max": 20,
+     "default": ""
+    },
+    {
+     "key": "telnet_port",
+     "label": "Telnet Port",
+     "type": "text",
+     "max": 5,
+     "default": ""
+    },
+    {
+     "key": "ASTmgrUSERNAME",
+     "label": "Manager User",
+     "type": "text",
+     "max": 20,
+     "default": ""
+    },
+    {
+     "key": "ASTmgrSECRET",
+     "label": "Manager Secret",
+     "type": "text",
+     "max": 20,
+     "default": "",
+     "secret": true
+    },
+    {
+     "key": "ASTmgrUSERNAMEupdate",
+     "label": "Manager Update User",
+     "type": "text",
+     "max": 20,
+     "default": ""
+    },
+    {
+     "key": "ASTmgrUSERNAMElisten",
+     "label": "Manager Listen User",
+     "type": "text",
+     "max": 20,
+     "default": ""
+    },
+    {
+     "key": "ASTmgrUSERNAMEsend",
+     "label": "Manager Send User",
+     "type": "text",
+     "max": 20,
+     "default": ""
+    },
+    {
+     "key": "conf_secret",
+     "label": "Conf File Secret",
+     "type": "text",
+     "max": 100,
+     "default": "",
+     "secret": true
+    },
+    {
+     "key": "voicemail_dump_exten",
+     "label": "VMail Dump Exten",
+     "type": "text",
+     "max": 20,
+     "default": ""
+    },
+    {
+     "key": "voicemail_dump_exten_no_inst",
+     "label": "VMail Dump Exten NI",
+     "type": "text",
+     "max": 20,
+     "default": ""
+    },
+    {
+     "key": "ext_context",
+     "label": "Default Context",
+     "type": "text",
+     "max": 20,
+     "default": ""
+    },
+    {
+     "key": "conf_qualify",
+     "label": "Conf Qualify",
+     "type": "select",
+     "options": [
+      "Y",
+      "N",
+      "Y"
+     ],
+     "default": "Y"
+    },
+    {
+     "key": "conf_engine",
+     "label": "Conferencing Engine",
+     "type": "select",
+     "options": [
+      "MEETME",
+      "CONFBRIDGE",
+      "MEETME"
+     ],
+     "default": "MEETME"
+    },
+    {
+     "key": "conf_update_interval",
+     "label": "Conf Update Interval",
+     "type": "text",
+     "max": 6,
+     "default": ""
+    }
+   ]
+  },
+  {
+   "title": "Addresses",
+   "fields": [
+    {
+     "key": "recording_web_link",
+     "label": "Recording Web Link",
+     "type": "select",
+     "options": [
+      "SERVER_IP",
+      "ALT_IP",
+      "EXTERNAL_IP",
+      "SERVER_IP"
+     ],
+     "default": "SERVER_IP"
+    },
+    {
+     "key": "alt_server_ip",
+     "label": "Alternate Recording Server IP",
+     "type": "text",
+     "max": 100,
+     "default": ""
+    },
+    {
+     "key": "external_server_ip",
+     "label": "External Server IP",
+     "type": "text",
+     "max": 100,
+     "default": ""
+    },
+    {
+     "key": "web_socket_url",
+     "label": "Web Socket URL",
+     "type": "text",
+     "max": 255,
+     "default": ""
+    },
+    {
+     "key": "external_web_socket_url",
+     "label": "External Web Socket URL",
+     "type": "text",
+     "max": 255,
+     "default": ""
+    },
+    {
+     "key": "ara_url",
+     "label": "Asterisk Restart URL",
+     "type": "text",
+     "max": 1000,
+     "default": ""
+    }
+   ]
+  },
+  {
+   "title": "Other settings",
+   "fields": [
+    {
+     "key": "sys_perf_log",
+     "label": "System Performance",
+     "type": "select",
+     "options": [
+      "Y",
+      "N",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "vd_server_logs",
+     "label": "Server Logs",
+     "type": "select",
+     "options": [
+      "Y",
+      "N",
+      "Y"
+     ],
+     "default": "Y"
+    },
+    {
+     "key": "agi_output",
+     "label": "AGI Output",
+     "type": "select",
+     "options": [
+      "NONE",
+      "STDERR",
+      "FILE",
+      "BOTH",
+      "FILE"
+     ],
+     "default": "FILE"
+    },
+    {
+     "key": "carrier_logging_active",
+     "label": "Carrier Logging Active",
+     "type": "select",
+     "options": [
+      "Y",
+      "N",
+      "Y"
+     ],
+     "default": "Y"
+    },
+    {
+     "key": "gather_asterisk_output",
+     "label": "Gather Asterisk Output",
+     "type": "select",
+     "options": [
+      "Y",
+      "N",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "auto_restart_asterisk",
+     "label": "Auto-Restart Asterisk",
+     "type": "select",
+     "options": [
+      "Y",
+      "N",
+      "Y"
+     ],
+     "default": "Y"
+    },
+    {
+     "key": "asterisk_temp_no_restart",
+     "label": "Temp No-Restart Asterisk",
+     "type": "select",
+     "options": [
+      "Y",
+      "N",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "generate_vicidial_conf",
+     "label": "Generate conf files",
+     "type": "select",
+     "options": [
+      "Y",
+      "N",
+      "Y"
+     ],
+     "default": "Y"
+    },
+    {
+     "key": "rebuild_conf_files",
+     "label": "Rebuild conf files",
+     "type": "select",
+     "options": [
+      "Y",
+      "N",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "rebuild_music_on_hold",
+     "label": "Rebuild Music On Hold",
+     "type": "select",
+     "options": [
+      "Y",
+      "N",
+      "Y"
+     ],
+     "default": "Y"
+    },
+    {
+     "key": "sounds_update",
+     "label": "Sounds Update",
+     "type": "select",
+     "options": [
+      "Y",
+      "N",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "vicidial_recording_limit",
+     "label": "Recording Limit",
+     "type": "text",
+     "max": 6,
+     "default": ""
+    }
+   ]
+  }
+ ]
+}

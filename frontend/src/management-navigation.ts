@@ -60,6 +60,16 @@ export const managementMenu = [
     ],
   },
   {
+    name: 'Admin',
+    links: [
+      ['/call-times', 'Call Times'],
+      ['/admin-phones', 'Phones'],
+      ['/admin-carriers', 'Carriers'],
+      ['/admin-servers', 'Servers'],
+      ['/admin-system-settings', 'System Settings'],
+    ],
+  },
+  {
     name: 'Settings',
     links: [
       ['/dial-patterns', 'Dial Patterns'],
@@ -71,7 +81,6 @@ export const managementMenu = [
       ['/pause-codes', 'Pause Codes'],
       ['/custom-fields', 'Custom Fields'],
       ['/filters', 'Filters'],
-      ['/call-times', 'Call Times'],
       ['/softphone', 'Softphone'],
       ['/global-settings', 'Global Settings'],
     ],
