@@ -44,6 +44,7 @@ const destinations: Record<string, Entry> = {
   '/organization-structure': { icon: IconSitemap },
   '/vicidial': { icon: IconDeviceDesktop },
   '/campaigns': { icon: IconSpeakerphone },
+  '/state-call-times': { icon: IconClock },
   '/search-lead': { icon: IconUserSearch },
   '/lead-vendors': { icon: IconHeartHandshake },
   '/leads': { icon: IconAddressBook },

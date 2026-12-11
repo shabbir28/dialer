@@ -78,6 +78,36 @@ final class RegistryController
         return ApiResponse::success($request, $result, 201);
     }
 
+    /** A copy of a campaign with its published settings, created paused. Assignments, leads and history are not copied. */
+    public function clone(RegistryRequest $request, int $organization, int $record): JsonResponse
+    {
+        $result = $this->directory->change($request, $organization, 'manage', 'campaigns.cloned', function () use ($request, $organization, $record) {
+            $source = $this->record(RegistryType::Campaign, $organization, $record);
+            abort_if($source->archived_at, 409);
+            abort_if(DB::table('campaigns')->where('organization_id', $organization)->where('code', $request->validated('code'))->exists(), 409, 'That code is already in use.');
+            $version = DB::table('campaign_configuration_versions as v')->leftJoin('campaign_version_options as o', 'o.version_id', '=', 'v.id')
+                ->where('v.registry_id', $source->id)->where('v.version', $source->current_version)->first(['o.options']);
+            $options = json_decode($version->options ?? '{}', true, flags: JSON_THROW_ON_ERROR);
+            $options['requested_status'] = 'Paused';
+            $row = RegistryType::Campaign->model()::create([
+                'organization_id' => $organization, 'code' => $request->validated('code'), 'name' => $request->validated('name'),
+                'kind' => $source->kind, 'provider_key' => null, 'parent_id' => $source->parent_id,
+            ])->refresh();
+            $this->campaigns->grant($request->user(), $organization, $row->id);
+            $id = DB::table('campaign_configuration_versions')->insertGetId([
+                'registry_id' => $row->id, 'version' => 1, 'base_version' => 0, 'desired_state' => 'paused',
+                'rollback_plan' => 'Cloned from campaign '.$source->code.'; keep it unpublished.', 'author_id' => $request->user()->id,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $this->storeOptions($id, $options);
+            $this->applyNow($row, $id, 1, $request->user()->id);
+
+            return $row->toArray();
+        });
+
+        return ApiResponse::success($request, $result, 201);
+    }
+
     public function update(RegistryRequest $request, int $organization, int $record): JsonResponse
     {
         $type = RegistryType::for($request);

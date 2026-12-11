@@ -68,7 +68,7 @@ export const vicidialMenu: MenuSection[] = [
     { label: 'Add Extension Group' },
   ] },
   { id: 'admin', label: 'Admin', title: 'Administration', home: 'cards', links: [
-    { label: 'Call Times', path: '/time-conditions', bar: bar('/time-conditions', ['Show Call Times', 'Add A New Call Time', 'Show State Call Times', 'Add A New State Call Time'], 2) },
+    { label: 'Call Times', path: '/time-conditions', bar: [...bar('/time-conditions', ['Show Call Times', 'Add A New Call Time'], 2), { label: 'Show State Call Times', path: '/state-call-times' }, { label: 'Add A New State Call Time', path: '/state-call-times' }] },
     { label: 'Shifts', path: '/time-clock', bar: bar('/time-clock', ['Show Shifts', 'Add A New Shift']) },
     { label: 'Phones', path: '/phones', bar: bar('/phones', ['Show Phones', 'Add A New Phone', 'Phone Alias List', 'Add A New Phone Alias', 'Group Alias List', 'Add A New Group Alias'], 2) },
     { label: 'Templates', bar: bar(undefined, ['Show Templates', 'Add A New Template']) },

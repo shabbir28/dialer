@@ -120,6 +120,7 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         'integrations' => 'integrations',
         'timeclock' => 'agents',
         'quality-control' => 'recordings',
+        'state-call-times' => 'campaigns',
     ];
     foreach ($modules as $file => $domain) {
         Route::middleware(\App\Modules\Workspace\RequireDomainPermission::class.':'.$domain)->group(__DIR__.'/'.$file.'.php');
