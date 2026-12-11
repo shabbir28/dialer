@@ -13,6 +13,7 @@ export const managementMenu = [
       ['/report-calls-by-hour', 'Calls by Hour'],
       ['/report-dispositions', 'Dispositions'],
       ['/recordings', 'Recordings'],
+      ['/qa-reviews', 'QA Reviews'],
       ['/report-server-health', 'Server Health'],
     ],
   },

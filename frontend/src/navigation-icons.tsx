@@ -7,7 +7,7 @@ import {
   IconLogin, IconMicrophone, IconMusic, IconNetwork, IconPhone, IconPhoneCall, IconPhoneIncoming,
   IconPhoneOff, IconPhoneOutgoing, IconPlayerPause, IconPlugConnected, IconRoute, IconScript, IconSettings,
   IconShare, IconShieldCheck, IconSpeakerphone, IconStack2, IconUserCog, IconUserSearch, IconUsers,
-  IconUsersGroup, IconWaveform, IconHeadphones, IconActivity, IconClock, IconServer, IconHeadset, IconCalendarEvent, IconLayoutDashboard, IconHistory, IconSparkles, IconDeviceDesktop,
+  IconUsersGroup, IconWaveform, IconHeadphones, IconClipboardCheck, IconActivity, IconClock, IconServer, IconHeadset, IconCalendarEvent, IconLayoutDashboard, IconHistory, IconSparkles, IconDeviceDesktop,
   IconBuildingSkyscraper, IconClockHour4, IconSitemap, IconCurrencyDollar, IconBroadcast, IconSettingsCog,
 } from '@tabler/icons-react'
 
@@ -28,6 +28,7 @@ const destinations: Record<string, Entry> = {
   '/report-dispositions': { icon: IconListCheck },
   '/report-server-health': { icon: IconServer },
   '/recordings': { icon: IconHeadphones },
+  '/qa-reviews': { icon: IconClipboardCheck },
   '/callbacks': { icon: IconCalendarEvent },
   '/servers': { icon: IconServer },
   '/agents': { icon: IconHeadset },

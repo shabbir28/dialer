@@ -43,6 +43,12 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         ->whereNumber('organization')->name('softphone.call-state');
     Route::get('organizations/{organization}/softphone/webrtc', \App\Modules\Agents\SoftphoneWebRtcController::class)
         ->whereNumber('organization')->name('softphone.webrtc');
+    // The agent sees only reviews about their own calls, after approval, so these sit outside the recordings domain.
+    Route::controller(\App\Modules\QualityControl\QaReviewController::class)->prefix('organizations/{organization}/qa-reviews')->whereNumber('organization')->group(function (): void {
+        Route::get('mine', 'mine')->name('qa-reviews.mine');
+        Route::post('{review}/acknowledge', 'acknowledge')->whereNumber('review')->name('qa-reviews.acknowledge');
+        Route::post('{review}/dispute', 'dispute')->whereNumber('review')->name('qa-reviews.dispute');
+    });
     Route::controller(\App\Modules\TimeClock\TimeClockController::class)->prefix('organizations/{organization}/time-clock')->whereNumber('organization')->group(function (): void {
         Route::get('', 'show')->name('time-clock.show');
         Route::get('entries', 'entries')->name('time-clock.entries');
@@ -113,6 +119,7 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         'billing' => 'billing',
         'integrations' => 'integrations',
         'timeclock' => 'agents',
+        'quality-control' => 'recordings',
     ];
     foreach ($modules as $file => $domain) {
         Route::middleware(\App\Modules\Workspace\RequireDomainPermission::class.':'.$domain)->group(__DIR__.'/'.$file.'.php');

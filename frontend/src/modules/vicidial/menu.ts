@@ -76,7 +76,7 @@ export const vicidialMenu: MenuSection[] = [
     { label: 'Servers', path: '/servers', bar: bar('/servers', ['Show Servers', 'Add A New Server']) },
     { label: 'Conferences', path: '/conferences', bar: bar('/conferences', ['Show Conferences', 'Add A New Conference', 'Show VICIDIAL Conferences', 'Add A New VICIDIAL Conference'], 2) },
     { label: 'System Settings', path: '/global-settings' }, { label: 'Screen Labels' }, { label: 'Screen Colors' },
-    { label: 'System Statuses', path: '/disposition-codes', bar: bar('/disposition-codes', ['System Statuses', 'Status Categories', 'QC Status Codes'], 2) },
+    { label: 'System Statuses', path: '/disposition-codes', bar: [...bar('/disposition-codes', ['System Statuses', 'Status Categories'], 2), { label: 'QC Status Codes', path: '/qa-reviews' }] },
     { label: 'Status Groups' }, { label: 'CID Groups' },
     { label: 'Voicemail', path: '/voicemail', bar: bar('/voicemail', ['Show Voicemail Entries', 'Add A New Voicemail Entry']) },
     { label: 'Audio Store', path: '/audio-library' },

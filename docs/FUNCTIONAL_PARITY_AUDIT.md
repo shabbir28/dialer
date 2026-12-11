@@ -86,7 +86,7 @@ Status words: COMPLETE, PARTIAL, UI ONLY, CONFIGURATION ONLY, MOCK, MISSING, BRO
 | Inbound: numbers, IVR, queues, conferences, voicemail, routing | CONFIGURATION ONLY | `InboundFlowTest`; routing is a mock provider concern, not verified against a PBX |
 | Inbound: filter phone groups, queue groups, line controls | MISSING | no model |
 | Remote agents | PARTIAL | `remote-agents` kind; extension groups and session history missing |
-| Quality control | PARTIAL | weighted score and critical flag done; queue, states, QC codes, review, dispute, coaching missing |
+| Quality control | DONE (slice 3) | weighted score and critical flag, review queue and states, QC codes, supervisor approval, agent acknowledge and dispute, coaching notes; automated tests pass, no real-call verification |
 | Admin: audio library, dial patterns, time conditions, carriers, SIP profiles, conferences | CONFIGURATION ONLY | catalog kinds exist |
 | Admin: shifts | CONFIGURATION ONLY | see section 2b |
 | Admin: state call times, templates, screen labels and colors, status groups, CID groups, music on hold, VM message groups, settings containers, queue groups, user aliases | MISSING | see SOFTWARE_MODE_AUDIT.md section 2 for which are worth building |

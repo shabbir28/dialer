@@ -275,6 +275,7 @@
 :root .sidebar  a.nav-link[href$='/NONE'] .nav-tile { color: #349daf; background: color-mix(in srgb, #349daf 14%, transparent); }
 :root .sidebar a.nav-link[href$='/monitoring'] .nav-tile { color: #e5584f; background: color-mix(in srgb, #e5584f 14%, transparent); }
 :root .sidebar a.nav-link[href$='/recordings'] .nav-tile { color: #8b6cf0; background: color-mix(in srgb, #8b6cf0 14%, transparent); }
+:root .sidebar a.nav-link[href$='/qa-reviews'] .nav-tile { color: #6c8cf0; background: color-mix(in srgb, #6c8cf0 14%, transparent); }
 :root .sidebar a.nav-link[href$='/callbacks'] .nav-tile { color: #1fb5d4; background: color-mix(in srgb, #1fb5d4 14%, transparent); }
 :root .sidebar a.nav-link[href$='/servers'] .nav-tile { color: #4f9cf0; background: color-mix(in srgb, #4f9cf0 14%, transparent); }
 :root .sidebar a.nav-link[href$='/agents'] .nav-tile { color: #2fb67c; background: color-mix(in srgb, #2fb67c 14%, transparent); }
