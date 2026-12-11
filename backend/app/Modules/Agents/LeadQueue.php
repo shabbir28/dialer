@@ -89,7 +89,7 @@ final class LeadQueue
         $filter = LeadFilterController::rulesFor($organization, $s['lead_filter_id']);
         // The campaign's Local Call Time: a lead is dialed only while its own local time is inside the call time (its state call time, a holiday).
         $zone = CallTimeSchedule::organizationZone($organization);
-        $dnc = \App\Modules\Compliance\DncNumbers::all($organization);
+        $dnc = \App\Modules\Compliance\DncNumbers::all($organization) + \App\Modules\Compliance\DncNumbers::forCampaign($organization, $engine['campaign_id'], $s);   // internal list plus the campaign DNC lists
         $callTime = $s['local_call_time'];
 
         $leads = [];

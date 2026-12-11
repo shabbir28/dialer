@@ -19,7 +19,7 @@ final class CampaignSettings
         'next_dial_my_callbacks', 'scheduled_callbacks_force_dial', 'scheduled_callbacks_auto_reschedule', 'callback_hours_block', 'callback_list_calltime',
         'callback_active_limit_override', 'scheduled_callbacks_timezones_container', 'local_call_time',
         'manual_dial_call_time_check', 'daily_limit_manual', 'daily_call_count_limit', 'campaign_recording', 'enable_xfer_presets', 'hide_xfer_number_to_dial',
-        'xferconf_a_number', 'xferconf_b_number', 'xferconf_c_number', 'xferconf_d_number', 'xferconf_e_number', 'quick_transfer_button', 'campaign_description'];
+        'xferconf_a_number', 'xferconf_b_number', 'xferconf_c_number', 'xferconf_d_number', 'xferconf_e_number', 'quick_transfer_button', 'campaign_description', 'use_campaign_dnc', 'use_other_campaign_dnc'];
 
     /** What the softphone does when no campaign is set up on the VICIdial screens (today's behaviour). */
     private const NEUTRAL = ['per_call_notes' => 'ENABLED', 'wrapup_seconds' => '0', 'wrapup_message' => '', 'wrapup_bypass' => 'ENABLED',
@@ -34,7 +34,7 @@ final class CampaignSettings
         'callback_active_limit_override' => 'N', 'scheduled_callbacks_timezones_container' => '', 'local_call_time' => '24hours',
         'manual_dial_call_time_check' => 'DISABLED', 'daily_limit_manual' => 'DISABLED', 'daily_call_count_limit' => '0', 'campaign_recording' => 'ONDEMAND',
         'enable_xfer_presets' => 'DISABLED', 'hide_xfer_number_to_dial' => 'DISABLED', 'xferconf_a_number' => '', 'xferconf_b_number' => '', 'xferconf_c_number' => '', 'xferconf_d_number' => '',
-        'xferconf_e_number' => '', 'quick_transfer_button' => 'N', 'campaign_description' => ''];
+        'xferconf_e_number' => '', 'quick_transfer_button' => 'N', 'campaign_description' => '', 'use_campaign_dnc' => 'N', 'use_other_campaign_dnc' => ''];
 
     public function __construct(private readonly CampaignAccess $access) {}
 
@@ -259,6 +259,10 @@ final class CampaignSettings
         $digits = preg_replace('/\D/', '', $destination) ?? '';
         $national = strlen($digits) === 11 && $digits[0] === '1' ? substr($digits, 1) : $digits;
         $spellings = array_values(array_unique([$destination, $digits, '+'.$digits, $national, '1'.$national]));
+        // Campaign DNC: the campaign's own list and the list of the "other campaign" are never dialed by hand either.
+        if ($effective['campaign'] !== null && isset(\App\Modules\Compliance\DncNumbers::forCampaign($organization, $effective['campaign']['id'], $s)[\App\Modules\Compliance\DncNumbers::normalize($destination) ?? ''])) {
+            return 'This number is on the campaign\'s Do Not Call list.';
+        }
         if (str_contains($s['manual_dial_filter'], 'CAMPLISTS')) {
             $lists = $effective['campaign'] === null ? [] : $this->campaignLists($organization, $effective['campaign']['id']);
             $found = $lists !== [] && DB::table('lead_records')->where('organization_id', $organization)->whereNull('deleted_at')->whereIn('list_id', $lists)

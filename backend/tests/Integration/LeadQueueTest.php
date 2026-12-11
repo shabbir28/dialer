@@ -148,6 +148,21 @@ final class LeadQueueTest extends WorkspaceTestCase
         $this->assertEqualsCanonicalizing([$a, $b], $this->ids());
     }
 
+    public function test_the_campaign_dnc_list_keeps_its_numbers_out_of_the_queue_and_manual_dials(): void
+    {
+        $this->boot(['dial_statuses' => 'NEW -', 'use_campaign_dnc' => 'Y']);
+        $list = $this->list('CampDnc');
+        $a = $this->lead($list, '2145550001', 'Aa');
+        $b = $this->lead($list, '2125550002', 'Bb');
+        $this->assertEqualsCanonicalizing([$a, $b], $this->ids());
+        $this->postJson('/api/v1/organizations/'.$this->org.'/dnc-numbers', ['mode' => 'add', 'campaign_id' => $this->campaign, 'numbers' => ['214-555-0001']])->assertOk();
+        $this->assertSame([$b], $this->ids());
+        $this->assertNotNull(app(\App\Modules\Campaigns\CampaignSettings::class)->manualDialRefusal($this->agent, $this->org, '2145550001'));
+        $this->assertNull(app(\App\Modules\Campaigns\CampaignSettings::class)->manualDialRefusal($this->agent, $this->org, '2125550002'));
+        $this->change(['use_campaign_dnc' => 'N']);
+        $this->assertEqualsCanonicalizing([$a, $b], $this->ids(), 'Use Campaign DNC List N');
+    }
+
     public function test_an_expired_list_is_no_longer_dialed(): void
     {
         $this->boot(['dial_statuses' => 'NEW -']);

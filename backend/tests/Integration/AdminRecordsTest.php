@@ -111,4 +111,17 @@ final class AdminRecordsTest extends WorkspaceTestCase
         $this->postJson($this->url('voicemail'), ['code' => '5555', 'settings' => ['pass' => 'secretpin']])->assertCreated()->assertJsonPath('data.settings.pass', '')->assertJsonPath('data.secrets_set.0', 'pass');
         $this->postJson($this->url('shifts'), ['code' => 'S2', 'settings' => ['report_option' => 'maybe']])->assertStatus(422);
     }
+
+    public function test_lead_loader_templates_are_saved_by_whoever_manages_leads(): void
+    {
+        $this->boot();
+        $this->postJson('/api/v1/organizations/'.$this->org.'/loader-templates', ['code' => 'PACIFIC', 'settings' => ['template_name' => 'Pacific file', 'layout' => 'custom', 'dupcheck' => 'list',
+            'mapping' => "Mobile = phone_number\nSurname = last_name"]])->assertCreated()->assertJsonPath('data.name', 'Pacific file');
+        $this->getJson('/api/v1/organizations/'.$this->org.'/loader-templates')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/organizations/'.$this->org.'/loader-templates/PACIFIC')->assertOk()->assertJsonPath('data.settings.dupcheck', 'list');
+        $this->postJson('/api/v1/organizations/'.$this->org.'/loader-templates', ['code' => 'BAD', 'settings' => ['dupcheck' => 'everything']])->assertStatus(422);
+        $this->putJson('/api/v1/organizations/'.$this->org.'/loader-templates/PACIFIC', ['expected_revision' => 1, 'settings' => ['dupcheck' => 'none']])->assertOk()->assertJsonPath('data.revision', 2);
+        $this->getJson($this->url('phones'))->assertOk()->assertJsonCount(0, 'data');   // not mixed up with the other Admin records
+        $this->deleteJson('/api/v1/organizations/'.$this->org.'/loader-templates/PACIFIC')->assertOk();
+    }
 }

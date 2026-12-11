@@ -21,7 +21,28 @@ final class DncNumbers
     /** @return array<string, true> every DNC number of the organization, keyed by digits */
     public static function all(int $organization): array
     {
-        return array_fill_keys(DB::table('dnc_numbers')->where('organization_id', $organization)->pluck('phone')->all(), true);
+        return array_fill_keys(DB::table('dnc_numbers')->where('organization_id', $organization)->whereNull('campaign_id')->pluck('phone')->all(), true);
+    }
+
+    /**
+     * The campaign DNC lists a campaign uses: its own when Use Campaign DNC List is Y, plus the list of the campaign named in Other Campaign DNC
+     * (by its code).
+     *
+     * @param array<string, string> $settings the campaign's VICIdial settings
+     * @return array<string, true>
+     */
+    public static function forCampaign(int $organization, int $campaign, array $settings): array
+    {
+        $ids = [];
+        if (in_array(($settings['use_campaign_dnc'] ?? 'N'), ['Y', 'AREACODE'], true)) {
+            $ids[] = $campaign;
+        }
+        $other = trim((string) ($settings['use_other_campaign_dnc'] ?? ''));
+        if ($other !== '') {
+            $ids = [...$ids, ...DB::table('campaigns')->where('organization_id', $organization)->where('code', $other)->pluck('id')->map(fn ($id): int => (int) $id)->all()];
+        }
+
+        return $ids === [] ? [] : array_fill_keys(DB::table('dnc_numbers')->where('organization_id', $organization)->whereIn('campaign_id', $ids)->pluck('phone')->all(), true);
     }
 
     public static function contains(int $organization, string $number): bool

@@ -38,6 +38,8 @@ final class ListStats
         $perStatus = [];
         $owners = [];
         $ranks = [];
+        $zones = [];
+        $fallback = \App\Modules\CallTimes\CallTimeSchedule::organizationZone($organization);
         $counted = [];
         $maxCalls = 0;
         foreach ($leads as $lead) {
@@ -51,6 +53,8 @@ final class ListStats
             $rank = (string) ($attributes['rank'] ?? '0');
             $owners[$owner][$called ? 'called' : 'not_called'] = ($owners[$owner][$called ? 'called' : 'not_called'] ?? 0) + 1;
             $ranks[$rank][$called ? 'called' : 'not_called'] = ($ranks[$rank][$called ? 'called' : 'not_called'] ?? 0) + 1;
+            $zone = \App\Modules\CallTimes\CallTimeSchedule::zone($attributes['state'] ?? null, $fallback);
+            $zones[$zone][$called ? 'called' : 'not_called'] = ($zones[$zone][$called ? 'called' : 'not_called'] ?? 0) + 1;
             if ($called) {
                 $counted[$status][count($events)] = ($counted[$status][count($events)] ?? 0) + 1;
                 $maxCalls = max($maxCalls, count($events));
@@ -66,6 +70,14 @@ final class ListStats
         }
         $split = fn (array $groups, string $key): array => array_map(fn ($name, $row): array => [$key => (string) $name, 'called' => $row['called'] ?? 0, 'not_called' => $row['not_called'] ?? 0],
             array_keys($groups), array_values($groups));
+        // Time zones within the list: the lead's state decides its zone (the workspace's zone when it has none); shown as the GMT offset now.
+        $now = CarbonImmutable::now();
+        $timeZones = [];
+        foreach ($zones as $zone => $row) {
+            $hours = (new \DateTimeZone($zone))->getOffset($now) / 3600;
+            $timeZones[] = ['zone' => $zone, 'gmt' => number_format($hours, 2, '.', ''), 'called' => $row['called'] ?? 0, 'not_called' => $row['not_called'] ?? 0];
+        }
+        usort($timeZones, fn (array $a, array $b): int => (float) $a['gmt'] <=> (float) $b['gmt'] ?: strcmp($a['zone'], $b['zone']));
         ksort($owners);
         ksort($ranks);
         $matrix = [];
@@ -81,7 +93,7 @@ final class ListStats
         return [
             'list_id' => $list, 'total' => $leads->count(), 'reset_at' => ($record === null ? null : ListVicidial::resetCutoff($record->fields ?? []))?->toIso8601String(),
             'statuses' => $statuses,
-            'owners' => $split($owners, 'owner'), 'ranks' => $split($ranks, 'rank'),
+            'owners' => $split($owners, 'owner'), 'ranks' => $split($ranks, 'rank'), 'time_zones' => $timeZones,
             'called_counts' => ['max' => $maxCalls, 'rows' => $matrix],
         ];
     }

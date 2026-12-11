@@ -15,6 +15,7 @@ type Stats = {
   statuses: (Split & { status: string; name: string; dialable: number; penetration: number })[]
   owners: (Split & { owner: string })[]
   ranks: (Split & { rank: string })[]
+  time_zones: (Split & { zone: string; gmt: string })[]
   called_counts: { max: number; rows: { status: string; name: string; counts: number[]; subtotal: number }[] }
 }
 
@@ -88,6 +89,7 @@ export function ListStatistics({ base }: { base: string }) {
         </table></div>
       </section>
       {split('Owners within this list', 'Owner', s.owners.map((r) => ({ label: r.owner, called: r.called, not_called: r.not_called })))}
+      {split('Time zones within this list', 'GMT offset', s.time_zones.map((r) => ({ label: (Number(r.gmt) >= 0 ? '+' : '') + r.gmt + ' (' + r.zone + ')', called: r.called, not_called: r.not_called })))}
       {split('Ranks within this list', 'Rank', s.ranks.map((r) => ({ label: r.rank, called: r.called, not_called: r.not_called })))}
       {s.called_counts.max > 0 && (
         <section className="panel lv-section"><h2>Called counts within this list</h2>

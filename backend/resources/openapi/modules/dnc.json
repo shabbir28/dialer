@@ -42,6 +42,16 @@
               "maxLength": 20,
               "pattern": "^[0-9+() .-]*$"
             }
+          },
+          {
+            "name": "campaign_id",
+            "in": "query",
+            "required": false,
+            "description": "The campaign whose DNC list is meant; omit for the internal list.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
           }
         ],
         "responses": {
@@ -209,6 +219,13 @@
                       "type": "string",
                       "maxLength": 40
                     }
+                  },
+                  "campaign_id": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1
                   }
                 }
               }
@@ -243,6 +260,16 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "campaign_id",
+            "in": "query",
+            "required": false,
+            "description": "The campaign whose DNC list is meant; omit for the internal list.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
           }
         ],
         "responses": {

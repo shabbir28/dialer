@@ -44,8 +44,8 @@ final class ListVicidialTest extends WorkspaceTestCase
     {
         $list = $this->boot();
         $this->lead($list, '+15550101001', ['owner' => 'alice', 'rank' => '5']);
-        $this->lead($list, '+15550101002');
-        $this->lead($list, '+15550101003');
+        $this->lead($list, '+15550101002', ['state' => 'CA']);
+        $this->lead($list, '+15550101003', ['state' => 'TX']);
         $this->dialed('+15550101001', 'NI');
         $this->dialed('+15550101001', 'SALE');
         $this->dialed('+15550101002', 'NI');
@@ -61,6 +61,10 @@ final class ListVicidialTest extends WorkspaceTestCase
         $this->assertSame(2, $stats['called_counts']['max']);
         $this->assertSame([0, 1], collect($stats['called_counts']['rows'])->firstWhere('status', 'SALE')['counts']);
         $this->assertSame(['', 'alice'], array_column($stats['owners'], 'owner'));
+        $zones = collect($stats['time_zones'])->keyBy('zone');
+        $this->assertSame([1, 0], [$zones['America/Los_Angeles']['called'], $zones['America/Los_Angeles']['not_called']], 'the California lead was called');
+        $this->assertSame([0, 1], [$zones['America/Chicago']['called'], $zones['America/Chicago']['not_called']], 'the Texas lead was not');
+        $this->assertLessThan((float) $zones['America/Chicago']['gmt'], (float) $zones['America/Los_Angeles']['gmt'], 'Pacific is behind Central');
     }
 
     public function test_resetting_the_called_status_makes_every_lead_new_again(): void

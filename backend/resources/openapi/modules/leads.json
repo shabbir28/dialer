@@ -2413,7 +2413,8 @@
                         "statuses",
                         "owners",
                         "ranks",
-                        "called_counts"
+                        "called_counts",
+                        "time_zones"
                       ],
                       "properties": {
                         "list_id": {
@@ -2519,6 +2520,32 @@
                                     "type": "integer"
                                   }
                                 }
+                              }
+                            }
+                          }
+                        },
+                        "time_zones": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "zone",
+                              "gmt",
+                              "called",
+                              "not_called"
+                            ],
+                            "properties": {
+                              "zone": {
+                                "type": "string"
+                              },
+                              "gmt": {
+                                "type": "string"
+                              },
+                              "called": {
+                                "type": "integer"
+                              },
+                              "not_called": {
+                                "type": "integer"
                               }
                             }
                           }

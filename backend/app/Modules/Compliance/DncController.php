@@ -19,7 +19,8 @@ final class DncController
     public function index(DncRequest $request, int $organization): JsonResponse
     {
         DirectoryAccess::scope($request->user(), $organization);
-        $query = DB::table('dnc_numbers')->where('organization_id', $organization)->orderBy('phone');
+        $campaign = $this->campaign($request, $organization);
+        $query = $this->list($organization, $campaign)->orderBy('phone');
         if (($search = DncNumbers::normalize((string) $request->query('search', ''))) !== null) {
             $query->where('phone', $search);
         } elseif ($request->query('search')) {
@@ -33,15 +34,17 @@ final class DncController
     public function download(DncRequest $request, int $organization): JsonResponse
     {
         DirectoryAccess::scope($request->user(), $organization);
-        $numbers = DB::table('dnc_numbers')->where('organization_id', $organization)->orderBy('phone')->limit(self::EXPORT_LIMIT)->pluck('phone')->all();
+        $campaign = $this->campaign($request, $organization);
+        $numbers = $this->list($organization, $campaign)->orderBy('phone')->limit(self::EXPORT_LIMIT)->pluck('phone')->all();
 
-        return ApiResponse::success($request, ['numbers' => $numbers, 'total' => DB::table('dnc_numbers')->where('organization_id', $organization)->count()]);
+        return ApiResponse::success($request, ['numbers' => $numbers, 'total' => $this->list($organization, $campaign)->count()]);
     }
 
     public function change(DncRequest $request, int $organization): JsonResponse
     {
         $result = $this->access->change($request, $organization, 'manage', 'dnc.numbers_changed', function () use ($request, $organization): array {
             $mode = $request->validated('mode');
+            $campaign = $this->campaign($request, $organization);
             $valid = [];
             $invalid = 0;
             foreach ($request->validated('numbers') as $raw) {
@@ -49,20 +52,40 @@ final class DncController
                 $digits === null ? $invalid++ : $valid[] = $digits;
             }
             $unique = array_values(array_unique($valid));
-            $have = DB::table('dnc_numbers')->where('organization_id', $organization)->whereIn('phone', $unique)->pluck('phone')->all();
+            $have = $this->list($organization, $campaign)->whereIn('phone', $unique)->pluck('phone')->all();
             if ($mode === 'add') {
                 $new = array_values(array_diff($unique, $have));
                 foreach (array_chunk($new, 500) as $chunk) {
-                    DB::table('dnc_numbers')->insert(array_map(fn (string $p): array => ['organization_id' => $organization, 'phone' => $p, 'added_by' => $request->user()->id, 'created_at' => now()], $chunk));
+                    DB::table('dnc_numbers')->insert(array_map(fn (string $p): array => ['organization_id' => $organization, 'campaign_id' => $campaign, 'phone' => $p, 'added_by' => $request->user()->id, 'created_at' => now()], $chunk));
                 }
 
                 return ['mode' => 'add', 'added' => count($new), 'already_listed' => count($valid) - count($new), 'invalid' => $invalid];
             }
-            DB::table('dnc_numbers')->where('organization_id', $organization)->whereIn('phone', $have)->delete();
+            $this->list($organization, $campaign)->whereIn('phone', $have)->delete();
 
             return ['mode' => 'delete', 'deleted' => count($have), 'not_listed' => count($unique) - count($have), 'invalid' => $invalid];
         });
 
         return ApiResponse::success($request, $result);
+    }
+
+    /** The campaign whose DNC list is meant (null: the internal list); a campaign outside the organization or the member's campaigns is not found. */
+    private function campaign(DncRequest $request, int $organization): ?int
+    {
+        $id = $request->input('campaign_id', $request->query('campaign_id'));
+        if ($id === null || $id === '') {
+            return null;
+        }
+        abort_unless(DB::table('campaigns')->where('organization_id', $organization)->where('id', (int) $id)->whereNull('archived_at')->exists()
+            && app(\App\Modules\Campaigns\CampaignAccess::class)->allows($request->user(), $organization, (int) $id), 404);
+
+        return (int) $id;
+    }
+
+    private function list(int $organization, ?int $campaign): \Illuminate\Database\Query\Builder
+    {
+        $query = DB::table('dnc_numbers')->where('organization_id', $organization);
+
+        return $campaign === null ? $query->whereNull('campaign_id') : $query->where('campaign_id', $campaign);
     }
 }

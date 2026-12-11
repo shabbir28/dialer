@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, EmptyState, ErrorState, PageHeader, Skeleton } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
-import { apiRequest } from '../../workspace-api'
+import { ApiError, apiRequest } from '../../workspace-api'
 import { readDirectory } from '../organizations/directory'
 import { CHUNK, TARGETS, guessTarget, mapRows, normalisePhone, readSheetFile, type ParsedSheet, type Target } from './bulk-load'
 import '../scripts/scripts.css'
@@ -14,6 +14,8 @@ const STANDARD: Target[] = ['vendor_lead_code', 'source_id', 'ignore', 'phone_co
 const STANDARD_LIST_COLUMN = 2
 const COUNTRY_CODES = [['1', 'USA / Canada'], ['44', 'United Kingdom'], ['61', 'Australia'], ['52', 'Mexico'], ['91', 'India'], ['92', 'Pakistan'], ['971', 'United Arab Emirates'], ['49', 'Germany'], ['33', 'France']]
 interface ListRow { id: number; name: string; summary?: { archived?: boolean } }
+interface TemplateRow { code: string; name: string | null; revision: number }
+interface TemplateFull extends TemplateRow { settings: Record<string, string> }
 interface BulkResult { accepted: number; duplicates: number; quarantined_total: number; quarantined: { reason: string }[] }
 const REASON_LABEL: Record<string, string> = { invalid_phone: 'bad phone number or length', suppressed: 'suppressed', invalid_area_code: 'invalid area code', unknown_list: 'list not found' }
 
@@ -39,6 +41,49 @@ export function LeadLoader() {
   const [error, setError] = useState('')
   const [done, setDone] = useState<{ accepted: number; duplicates: number; rejected: number; reasons: Record<string, number> } | null>(null)
 
+  const tplBase = '/api/v1/organizations/' + orgId + '/loader-templates'
+  const templates = useQuery({ queryKey: ['loader-templates', orgId], enabled: !!orgId, queryFn: async ({ signal }) => (await apiRequest<TemplateRow[]>(tplBase + '?per_page=100', { signal })).data })
+  const [templateCode, setTemplateCode] = useState('')
+  const [templateName, setTemplateName] = useState('')
+  const [pendingMap, setPendingMap] = useState<Record<string, string> | null>(null)
+  const applyMap = (header: string[], map: Record<string, string>) => header.map((h) => {
+    const t = map[h.trim().toLowerCase()]
+    return TARGETS.some((x) => x.value === t) ? t as Target : 'ignore'
+  })
+
+  async function applyTemplate(code: string) {
+    setTemplateCode(code); setError('')
+    if (!code) return
+    try {
+      const { data } = await apiRequest<TemplateFull>(tplBase + '/' + code)
+      const t = data.settings
+      setListId(t.list_id ?? ''); setPhoneCode(t.phone_code ?? ''); setLayout(t.layout === 'custom' ? 'custom' : 'standard')
+      setDupcheck((['none', 'list', 'system'].includes(t.dupcheck ?? '') ? t.dupcheck : 'system') as typeof dupcheck)
+      setUsacan(t.usacan_check === 'areacode' ? 'areacode' : 'none'); setStateConv(t.state_conversion === 'on'); setLength(t.phone_length || '10')
+      const map: Record<string, string> = {}
+      for (const line of (t.mapping ?? '').split(/\r?\n/)) { const at = line.lastIndexOf('='); if (at > 0) map[line.slice(0, at).trim().toLowerCase()] = line.slice(at + 1).trim() }
+      setPendingMap(map)
+      if (sheet) setTargets(applyMap(sheet.header, map))
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'The template could not be loaded.') }
+  }
+
+  async function saveTemplate() {
+    const code = templateName.trim().toUpperCase().replace(/[^A-Z0-9_-]+/g, '_').slice(0, 30)
+    if (!code) return
+    const settings = { template_name: templateName.trim().slice(0, 100), list_id: listId, phone_code: phoneCode, layout, dupcheck, usacan_check: usacan, state_conversion: stateConv ? 'on' : 'off', phone_length: length,
+      mapping: sheet && layout === 'custom' ? sheet.header.map((h, i) => h.trim() + ' = ' + targets[i]).join('\n') : '' }
+    try {
+      try { await apiRequest(tplBase, { method: 'POST', body: JSON.stringify({ code, settings }) }) }
+      catch (cause) {
+        if (!(cause instanceof ApiError) || cause.status !== 422) throw cause
+        const { data } = await apiRequest<TemplateRow>(tplBase + '/' + code)   // it exists: replace it
+        await apiRequest(tplBase + '/' + code, { method: 'PUT', body: JSON.stringify({ expected_revision: data.revision, settings }) })
+      }
+      setTemplateCode(code); setTemplateName('')
+      await cache.invalidateQueries({ queryKey: ['loader-templates'] })
+    } catch (cause) { setError(cause instanceof ApiError ? (Object.values(cause.fields)[0] ?? cause.message) : 'The template could not be saved.') }
+  }
+
   const effective = useMemo<Target[]>(() => (!sheet ? [] : layout === 'standard' ? STANDARD.slice(0, sheet.header.length) : targets), [sheet, layout, targets])
   // A standard file has no header row; the first row is data unless its phone cell is not a number.
   const allRows = useMemo(() => {
@@ -58,7 +103,7 @@ export function LeadLoader() {
       const parsed = await readSheetFile(file)
       setSheet(parsed); setFileName(file.name)
       let seen = false
-      setTargets(parsed.header.map(guessTarget).map((t) => (t === 'phone_number' ? (seen ? 'alt_phone' : ((seen = true), t)) : t)))
+      setTargets(pendingMap ? applyMap(parsed.header, pendingMap) : parsed.header.map(guessTarget).map((t) => (t === 'phone_number' ? (seen ? 'alt_phone' : ((seen = true), t)) : t)))
     } catch (cause) { setSheet(null); setError(cause instanceof Error ? cause.message : 'Could not read the file.') }
   }
 
@@ -109,6 +154,11 @@ export function LeadLoader() {
         </div>
       ) : (
         <form className="sc-form" onSubmit={(e) => void load(e)}>
+          <label><span>Template</span>
+            <select value={templateCode} onChange={(e) => void applyTemplate(e.target.value)} disabled={!canEdit || busy}>
+              <option value="">No template (use the settings below)</option>
+              {templates.data?.map((t) => <option key={t.code} value={t.code}>{t.code} - {t.name}</option>)}
+            </select></label>
           <label><span>Load leads from this file</span><input type="file" accept=".csv,.xlsx,.txt" disabled={!canEdit || busy} onChange={(e) => void choose(e.target.files?.[0])} /></label>
           <label><span>List ID Override</span>
             <select value={listId} onChange={(e) => setListId(e.target.value)} disabled={!canEdit || busy}>
@@ -157,6 +207,12 @@ export function LeadLoader() {
               <option value="on">FULL STATE NAME TO ABBREVIATION</option>
             </select></label>
           <label><span>Required Phone Number Length</span><input type="number" min={6} max={14} value={length} onChange={(e) => setLength(e.target.value)} disabled={!canEdit || busy} /></label>
+          {canEdit && (
+            <div className="sc-actions">
+              <label><span>Save these settings as a template</span><input value={templateName} maxLength={100} onChange={(e) => setTemplateName(e.target.value)} placeholder="Template name" /></label>
+              <Button onClick={() => void saveTemplate()} disabled={!templateName.trim() || busy}>Save template</Button>
+            </div>
+          )}
           {sheet && !hasPhone && <p className="sc-error" role="alert">Match one column to Phone number.</p>}
           {error && <p className="sc-error" role="alert">{error}</p>}
           {progress && <p role="status">{progress}</p>}

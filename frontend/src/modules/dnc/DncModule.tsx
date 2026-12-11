@@ -15,26 +15,29 @@ export function DncNumbers() {
   const cache = useQueryClient()
   const base = '/api/v1/organizations/' + orgId + '/dnc-numbers'
   const canEdit = !!session?.permissions.includes('compliance.manage') && ['manager', 'owner'].includes(organizations.find((o) => o.id === orgId)?.role ?? '')
+  const [listId, setListId] = useState('')
+  const campaigns = useQuery({ queryKey: ['dnc-campaigns', orgId], enabled: !!orgId, queryFn: async ({ signal }) => (await apiRequest<{ id: number; name: string; code: string }[]>('/api/v1/organizations/' + orgId + '/campaigns?per_page=100', { signal })).data })
+  const scope = listId ? 'campaign_id=' + listId : ''
   const [numbers, setNumbers] = useState('')
   const [mode, setMode] = useState<'add' | 'delete'>('add')
   const [search, setSearch] = useState('')
   const [looked, setLooked] = useState('')
-  const total = useQuery({ queryKey: ['dnc', orgId, 'total'], enabled: !!orgId, queryFn: async ({ signal }) => (await apiRequest<Row[]>(base + '?per_page=1', { signal })).meta?.total as number | undefined })
+  const total = useQuery({ queryKey: ['dnc', orgId, 'total', listId], enabled: !!orgId, queryFn: async ({ signal }) => (await apiRequest<Row[]>(base + '?per_page=1&' + scope, { signal })).meta?.total as number | undefined })
   const found = useQuery({
-    queryKey: ['dnc', orgId, 'search', looked], enabled: !!orgId && looked !== '',
-    queryFn: async ({ signal }) => (await apiRequest<Row[]>(base + '?per_page=5&search=' + encodeURIComponent(looked), { signal })).data,
+    queryKey: ['dnc', orgId, 'search', looked, listId], enabled: !!orgId && looked !== '',
+    queryFn: async ({ signal }) => (await apiRequest<Row[]>(base + '?per_page=5&' + scope + '&search=' + encodeURIComponent(looked), { signal })).data,
   })
   const change = useMutation({
-    mutationFn: async () => (await apiRequest<Result>(base, { method: 'POST', body: JSON.stringify({ mode, numbers: numbers.split(/\r?\n/).map((n) => n.trim()).filter(Boolean) }) })).data,
+    mutationFn: async () => (await apiRequest<Result>(base, { method: 'POST', body: JSON.stringify({ mode, ...(listId ? { campaign_id: Number(listId) } : {}), numbers: numbers.split(/\r?\n/).map((n) => n.trim()).filter(Boolean) }) })).data,
     onSuccess: async () => { setNumbers(''); await cache.invalidateQueries({ queryKey: ['dnc'] }) },
   })
   const download = useMutation({
     mutationFn: async () => {
-      const { data } = await apiRequest<{ numbers: string[] }>(base + '/download')
+      const { data } = await apiRequest<{ numbers: string[] }>(base + '/download?' + scope)
       const url = URL.createObjectURL(new Blob([data.numbers.join('\n') + '\n'], { type: 'text/plain' }))
       const link = document.createElement('a')
       link.href = url
-      link.download = 'SYSTEM_INTERNAL-dnc.txt'
+      link.download = (listId ? (campaigns.data?.find((c) => String(c.id) === listId)?.code ?? 'campaign') : 'SYSTEM_INTERNAL') + '-dnc.txt'
       link.click()
       URL.revokeObjectURL(url)
     },
@@ -44,10 +47,13 @@ export function DncNumbers() {
   const r = change.data
   return (
     <div className="sc">
-      <PageHeader title="Add or delete numbers from the DNC list" description="A number on the internal DNC list is never dialed, whatever list it is loaded into." />
+      <PageHeader title="Add or delete numbers from the DNC list" description="A number on the internal DNC list is never dialed. A campaign DNC list stops dialing for that campaign when its Use Campaign DNC List is on." />
       <form className="sc-form" onSubmit={submit}>
         <label><span>List</span>
-          <select disabled><option>SYSTEM_INTERNAL - INTERNAL DNC LIST</option></select></label>
+          <select value={listId} onChange={(e) => setListId(e.target.value)}>
+            <option value="">SYSTEM_INTERNAL - INTERNAL DNC LIST</option>
+            {campaigns.data?.map((c) => <option key={c.id} value={c.id}>{c.code} - {c.name} CAMPAIGN DNC LIST</option>)}
+          </select></label>
         <label><span>Phone Numbers (one phone number per line only)</span>
           <textarea rows={8} value={numbers} onChange={(e) => setNumbers(e.target.value)} disabled={!canEdit} required /></label>
         <fieldset className="ct-days">
@@ -76,7 +82,7 @@ export function DncNumbers() {
 
       <div className="sc-form">
         <h2>Download numbers in this list to a file</h2>
-        <p>SYSTEM_INTERNAL - INTERNAL DNC LIST{total.data !== undefined ? ' (' + total.data + ' numbers)' : ''}</p>
+        <p>{listId ? campaigns.data?.find((c) => String(c.id) === listId)?.code + ' campaign DNC list' : 'SYSTEM_INTERNAL - INTERNAL DNC LIST'}{total.data !== undefined ? ' (' + total.data + ' numbers)' : ''}</p>
         <div className="sc-actions"><Button onClick={() => download.mutate()} disabled={download.isPending}>DOWNLOAD</Button></div>
         {download.isError && <p className="sc-error" role="alert">{errorText(download.error)}</p>}
       </div>

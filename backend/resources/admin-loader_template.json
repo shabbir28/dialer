@@ -1,0 +1,86 @@
+{
+ "title": "Loader Templates",
+ "sections": [
+  {
+   "title": "Template",
+   "fields": [
+    {
+     "key": "template_name",
+     "label": "Template Name",
+     "type": "text",
+     "default": "",
+     "max": 100
+    },
+    {
+     "key": "list_id",
+     "label": "List ID Override (blank: from the file)",
+     "type": "text",
+     "default": "",
+     "max": 20
+    },
+    {
+     "key": "phone_code",
+     "label": "Phone Code Override (blank: from the file)",
+     "type": "text",
+     "default": "",
+     "max": 5
+    },
+    {
+     "key": "layout",
+     "label": "File layout",
+     "type": "select",
+     "options": [
+      "standard",
+      "custom"
+     ],
+     "default": "standard"
+    },
+    {
+     "key": "mapping",
+     "label": "Column mapping (one per line: file column header = field)",
+     "type": "textarea",
+     "default": "",
+     "max": 8000
+    },
+    {
+     "key": "dupcheck",
+     "label": "Lead Duplicate Check",
+     "type": "select",
+     "options": [
+      "none",
+      "list",
+      "system"
+     ],
+     "default": "system"
+    },
+    {
+     "key": "usacan_check",
+     "label": "USA-Canada Check",
+     "type": "select",
+     "options": [
+      "none",
+      "areacode"
+     ],
+     "default": "none"
+    },
+    {
+     "key": "state_conversion",
+     "label": "State Abbreviation Lookup",
+     "type": "select",
+     "options": [
+      "off",
+      "on"
+     ],
+     "default": "off"
+    },
+    {
+     "key": "phone_length",
+     "label": "Required Phone Number Length",
+     "type": "text",
+     "default": "10",
+     "max": 2
+    }
+   ]
+  }
+ ]
+}
