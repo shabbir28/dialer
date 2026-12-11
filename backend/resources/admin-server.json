@@ -24,8 +24,7 @@
      "type": "select",
      "options": [
       "Y",
-      "N",
-      "Y"
+      "N"
      ],
      "default": "Y"
     },
@@ -56,8 +55,7 @@
      "type": "select",
      "options": [
       "Y",
-      "N",
-      "Y"
+      "N"
      ],
      "default": "Y"
     },
@@ -67,8 +65,7 @@
      "type": "select",
      "options": [
       "Y",
-      "N",
-      "Y"
+      "N"
      ],
      "default": "Y"
     }
@@ -97,8 +94,7 @@
      "type": "select",
      "options": [
       "Y",
-      "N",
-      "Y"
+      "N"
      ],
      "default": "Y"
     },
@@ -213,8 +209,7 @@
      "type": "select",
      "options": [
       "Y",
-      "N",
-      "Y"
+      "N"
      ],
      "default": "Y"
     },
@@ -224,8 +219,7 @@
      "type": "select",
      "options": [
       "MEETME",
-      "CONFBRIDGE",
-      "MEETME"
+      "CONFBRIDGE"
      ],
      "default": "MEETME"
     },
@@ -248,8 +242,7 @@
      "options": [
       "SERVER_IP",
       "ALT_IP",
-      "EXTERNAL_IP",
-      "SERVER_IP"
+      "EXTERNAL_IP"
      ],
      "default": "SERVER_IP"
     },
@@ -299,7 +292,6 @@
      "type": "select",
      "options": [
       "Y",
-      "N",
       "N"
      ],
      "default": "N"
@@ -310,8 +302,7 @@
      "type": "select",
      "options": [
       "Y",
-      "N",
-      "Y"
+      "N"
      ],
      "default": "Y"
     },
@@ -323,8 +314,7 @@
       "NONE",
       "STDERR",
       "FILE",
-      "BOTH",
-      "FILE"
+      "BOTH"
      ],
      "default": "FILE"
     },
@@ -334,8 +324,7 @@
      "type": "select",
      "options": [
       "Y",
-      "N",
-      "Y"
+      "N"
      ],
      "default": "Y"
     },
@@ -345,7 +334,6 @@
      "type": "select",
      "options": [
       "Y",
-      "N",
       "N"
      ],
      "default": "N"
@@ -356,8 +344,7 @@
      "type": "select",
      "options": [
       "Y",
-      "N",
-      "Y"
+      "N"
      ],
      "default": "Y"
     },
@@ -367,7 +354,6 @@
      "type": "select",
      "options": [
       "Y",
-      "N",
       "N"
      ],
      "default": "N"
@@ -378,8 +364,7 @@
      "type": "select",
      "options": [
       "Y",
-      "N",
-      "Y"
+      "N"
      ],
      "default": "Y"
     },
@@ -389,7 +374,6 @@
      "type": "select",
      "options": [
       "Y",
-      "N",
       "N"
      ],
      "default": "N"
@@ -400,8 +384,7 @@
      "type": "select",
      "options": [
       "Y",
-      "N",
-      "Y"
+      "N"
      ],
      "default": "Y"
     },
@@ -411,7 +394,6 @@
      "type": "select",
      "options": [
       "Y",
-      "N",
       "N"
      ],
      "default": "N"

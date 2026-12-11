@@ -35,8 +35,7 @@
       "PJSIP_WIZ",
       "Zap",
       "IAX2",
-      "EXTERNAL",
-      "SIP"
+      "EXTERNAL"
      ],
      "default": "SIP"
     },
@@ -53,7 +52,6 @@
      "type": "select",
      "options": [
       "Y",
-      "N",
       "N"
      ],
      "default": "N"

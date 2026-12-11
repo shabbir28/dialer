@@ -40668,12 +40668,6 @@
             "$ref": "#/components/parameters/RequestId"
           },
           {
-            "$ref": "#/components/parameters/Page"
-          },
-          {
-            "$ref": "#/components/parameters/PerPage"
-          },
-          {
             "$ref": "#/components/parameters/WorkspaceXsrfToken"
           }
         ],
@@ -40915,12 +40909,6 @@
             "$ref": "#/components/parameters/RequestId"
           },
           {
-            "$ref": "#/components/parameters/Page"
-          },
-          {
-            "$ref": "#/components/parameters/PerPage"
-          },
-          {
             "$ref": "#/components/parameters/WorkspaceXsrfToken"
           }
         ],
@@ -41066,12 +41054,6 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
-          },
-          {
-            "$ref": "#/components/parameters/Page"
-          },
-          {
-            "$ref": "#/components/parameters/PerPage"
           },
           {
             "$ref": "#/components/parameters/WorkspaceXsrfToken"
@@ -48801,6 +48783,14 @@
               }
             }
           },
+          "401": {
+            "description": "Unauthenticated",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
           "403": {
             "description": "Forbidden",
             "headers": {
@@ -48810,7 +48800,12 @@
             }
           },
           "404": {
-            "$ref": "#/components/responses/WorkspaceError404"
+            "description": "Not found",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
           }
         },
         "security": [
@@ -48900,6 +48895,14 @@
               }
             }
           },
+          "401": {
+            "description": "Unauthenticated",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
           "403": {
             "description": "Forbidden",
             "headers": {
@@ -48909,10 +48912,23 @@
             }
           },
           "404": {
-            "$ref": "#/components/responses/WorkspaceError404"
+            "description": "Not found",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
           },
           "409": {
             "description": "Already clocked in, or not clocked in",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "419": {
+            "description": "CSRF token missing or expired",
             "headers": {
               "X-Request-ID": {
                 "$ref": "#/components/headers/RequestId"
@@ -49050,6 +49066,14 @@
                     }
                   }
                 }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
               }
             }
           },

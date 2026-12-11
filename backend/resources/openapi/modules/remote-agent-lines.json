@@ -99,12 +99,6 @@
     "parameters": [
      {
       "$ref": "#/components/parameters/RequestId"
-     },
-     {
-      "$ref": "#/components/parameters/Page"
-     },
-     {
-      "$ref": "#/components/parameters/PerPage"
      }
     ],
     "responses": {
@@ -341,12 +335,6 @@
     "parameters": [
      {
       "$ref": "#/components/parameters/RequestId"
-     },
-     {
-      "$ref": "#/components/parameters/Page"
-     },
-     {
-      "$ref": "#/components/parameters/PerPage"
      }
     ],
     "responses": {
@@ -491,12 +479,6 @@
     "parameters": [
      {
       "$ref": "#/components/parameters/RequestId"
-     },
-     {
-      "$ref": "#/components/parameters/Page"
-     },
-     {
-      "$ref": "#/components/parameters/PerPage"
      }
     ],
     "responses": {
