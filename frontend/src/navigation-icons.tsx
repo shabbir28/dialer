@@ -34,6 +34,7 @@ const destinations: Record<string, Entry> = {
   '/dialplan-entries': { icon: IconGitFork },
   '/phones': { icon: IconPhoneCall },
   '/numbers': { icon: IconHash },
+  '/dids': { icon: IconHash },
   '/ivr': { icon: IconRoute },
   '/queues': { icon: IconStack2 },
   '/in-groups': { icon: IconStack2 },

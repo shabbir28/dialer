@@ -36,6 +36,7 @@ export const managementMenu = [
     name: 'Inbound',
     links: [
       ['/numbers', 'Numbers'],
+      ['/dids', 'DIDs'],
       ['/ivr', 'IVR'],
       ['/queues', 'Queues'],
       ['/in-groups', 'In-Groups'],

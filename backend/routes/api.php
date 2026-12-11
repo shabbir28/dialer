@@ -120,6 +120,7 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         'scripts' => 'campaigns',
         'filters' => 'leads',
         'inbound-groups' => 'inbound',
+        'dids' => 'inbound',
         'carrier-inventory' => 'carriers',
         'billing' => 'billing',
         'integrations' => 'integrations',
