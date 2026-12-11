@@ -130,7 +130,7 @@
                       "type": "string",
                       "pattern": "^[a-z][a-z0-9_]{0,30}$"
                     },
-                    "maxItems": 12,
+                    "maxItems": 30,
                     "uniqueItems": true
                   },
                   "settings": {
@@ -1373,6 +1373,39 @@
                         "maxLength": 120
                       }
                     }
+                  },
+                  "dupcheck": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "list",
+                      "system"
+                    ]
+                  },
+                  "phone_code": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^[0-9]{1,4}$"
+                  },
+                  "phone_length": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 6,
+                    "maximum": 14
+                  },
+                  "usacan_check": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "areacode"
+                    ]
+                  },
+                  "state_conversion": {
+                    "type": "boolean"
                   }
                 }
               }
@@ -2544,7 +2577,7 @@
               "type": "string",
               "pattern": "^[a-z][a-z0-9_]{0,30}$"
             },
-            "maxItems": 12,
+            "maxItems": 30,
             "uniqueItems": true
           },
           "summary": {

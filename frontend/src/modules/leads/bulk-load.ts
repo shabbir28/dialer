@@ -3,11 +3,16 @@
 export type Cell = string | number | boolean | Date | null | undefined
 export interface ParsedSheet { header: string[]; rows: string[][] }
 export type Target = 'ignore' | 'phone_number' | 'alt_phone' | 'first_name' | 'last_name' | 'email' | 'city' | 'state' | 'zip' | 'address' | 'custom'
+  | 'phone_code' | 'title' | 'middle_initial' | 'address2' | 'address3' | 'province' | 'country_code' | 'date_of_birth' | 'vendor_lead_code' | 'source_id' | 'comments' | 'rank' | 'owner'
 
 export const TARGETS: { value: Target; label: string }[] = [
   { value: 'phone_number', label: 'Phone number' }, { value: 'first_name', label: 'First name' }, { value: 'last_name', label: 'Last name' },
   { value: 'email', label: 'Email' }, { value: 'alt_phone', label: 'Alternate phone' }, { value: 'city', label: 'City' }, { value: 'state', label: 'State' },
-  { value: 'zip', label: 'Zip' }, { value: 'address', label: 'Address' }, { value: 'custom', label: 'Other field (keep column name)' }, { value: 'ignore', label: 'Do not import' },
+  { value: 'zip', label: 'Zip' }, { value: 'address', label: 'Address' },
+  { value: 'phone_code', label: 'Phone code' }, { value: 'title', label: 'Title' }, { value: 'middle_initial', label: 'Middle initial' }, { value: 'address2', label: 'Address 2' },
+  { value: 'address3', label: 'Address 3' }, { value: 'province', label: 'Province' }, { value: 'country_code', label: 'Country' }, { value: 'date_of_birth', label: 'Date of birth' },
+  { value: 'vendor_lead_code', label: 'Vendor lead code' }, { value: 'source_id', label: 'Source ID' }, { value: 'comments', label: 'Comments' }, { value: 'rank', label: 'Rank' }, { value: 'owner', label: 'Owner' },
+  { value: 'custom', label: 'Other field (keep column name)' }, { value: 'ignore', label: 'Do not import' },
 ]
 export const CHUNK = 2000
 export const MAX_FILE_BYTES = 25 * 1024 * 1024
