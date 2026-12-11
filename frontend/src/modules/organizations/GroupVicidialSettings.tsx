@@ -12,7 +12,7 @@ type View = {
   active_users: number
   version: number
   settings: Record<string, string>
-  lists: Record<'campaigns' | 'allowed_reports' | 'agent_status_viewable_groups' | 'admin_viewable_groups', string[]>
+  lists: Record<'campaigns' | 'allowed_reports' | 'agent_status_viewable_groups' | 'admin_viewable_groups' | 'shifts', string[]>
 }
 type Named = { id: number; name: string }
 
@@ -27,6 +27,7 @@ export function GroupVicidialSettings({ base, team, writable }: { base: string; 
   const view = useQuery({ queryKey: key, queryFn: async ({ signal }) => (await apiRequest<View>(url, { signal })).data })
   const campaigns = useQuery({ queryKey: ['gv-campaigns', orgBase], queryFn: ({ signal }) => readDirectory<Named>(orgBase + '/campaigns', signal) })
   const teams = useQuery({ queryKey: ['gv-teams', orgBase], queryFn: ({ signal }) => readDirectory<Named>(base, signal) })
+  const shifts = useQuery({ queryKey: ['gv-shifts', orgBase], retry: false, queryFn: ({ signal }) => readDirectory<{ code: string; name: string | null }>(orgBase + '/admin/shifts', signal) })
   const [settings, setSettings] = useState<Record<string, string>>({})
   const [lists, setLists] = useState<View['lists'] | null>(null)
   const [saved, setSaved] = useState(false)
@@ -73,6 +74,7 @@ export function GroupVicidialSettings({ base, team, writable }: { base: string; 
         {multi('Allowed Campaigns', 'campaigns', (campaigns.data ?? []).map((c) => ({ value: String(c.id), label: c.name })))}
         {multi('Allowed Reports', 'allowed_reports', Object.entries(view.data.reports).map(([k, label]) => ({ value: k, label })))}
         {multi('Agent Status Viewable Groups', 'agent_status_viewable_groups', (teams.data ?? []).map((t) => ({ value: String(t.id), label: t.name })))}
+        {multi('Shifts (used with Shift Enforcement)', 'shifts', (shifts.data ?? []).map((x) => ({ value: x.code, label: x.code + ' - ' + (x.name ?? '') })))}
         {multi('Allowed User Groups', 'admin_viewable_groups', (teams.data ?? []).map((t) => ({ value: String(t.id), label: t.name })))}
       </fieldset>
       {save.isError && <ErrorState message={save.error.message} />}

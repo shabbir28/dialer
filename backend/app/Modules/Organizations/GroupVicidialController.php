@@ -70,6 +70,10 @@ final class GroupVicidialController
     /** @param array<string, list<int|string>> $lists */
     private function checkReferences(int $organization, int $team, array $lists): void
     {
+        $shifts = $lists['shifts'] ?? [];
+        if ($shifts !== [] && DB::table('admin_records')->where('organization_id', $organization)->where('kind', 'shift')->whereIn('code', $shifts)->count() !== count($shifts)) {
+            throw ValidationException::withMessages(['lists.shifts' => ['Choose shifts of this workspace.']]);
+        }
         foreach ([['campaigns', 'campaigns', 'archived_at'], ['agent_status_viewable_groups', 'organization_teams', null], ['admin_viewable_groups', 'organization_teams', null]] as [$key, $table, $archived]) {
             $ids = $lists[$key] ?? [];
             if ($ids === []) {

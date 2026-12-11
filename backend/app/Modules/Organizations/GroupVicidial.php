@@ -8,12 +8,12 @@ use App\Modules\Workspace\ConfigurationRecord;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The VICIdial Modify User Group settings of a team: the fields of resources/user-group-vicidial.json and four lists
- * (allowed campaigns, allowed reports, agent status viewable groups, admin viewable groups). An empty list means "all".
+ * The VICIdial Modify User Group settings of a team: the fields of resources/user-group-vicidial.json and five lists
+ * (allowed campaigns, allowed reports, agent status viewable groups, admin viewable groups, shifts). An empty list means "all".
  */
 final class GroupVicidial
 {
-    public const LISTS = ['campaigns', 'allowed_reports', 'agent_status_viewable_groups', 'admin_viewable_groups'];
+    public const LISTS = ['campaigns', 'allowed_reports', 'agent_status_viewable_groups', 'admin_viewable_groups', 'shifts'];
 
     /** @return array<string, array<string, mixed>> */
     public static function catalog(): array

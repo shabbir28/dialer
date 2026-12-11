@@ -1858,7 +1858,8 @@
                             "campaigns",
                             "allowed_reports",
                             "agent_status_viewable_groups",
-                            "admin_viewable_groups"
+                            "admin_viewable_groups",
+                            "shifts"
                           ],
                           "properties": {
                             "campaigns": {
@@ -1883,6 +1884,14 @@
                               "type": "array",
                               "items": {
                                 "type": "string"
+                              }
+                            },
+                            "shifts": {
+                              "type": "array",
+                              "maxItems": 200,
+                              "items": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9_-]{1,20}$"
                               }
                             }
                           }
@@ -1986,6 +1995,14 @@
                         "items": {
                           "type": "integer",
                           "minimum": 1
+                        }
+                      },
+                      "shifts": {
+                        "type": "array",
+                        "maxItems": 200,
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_-]{1,20}$"
                         }
                       }
                     }
@@ -2108,7 +2125,8 @@
                             "campaigns",
                             "allowed_reports",
                             "agent_status_viewable_groups",
-                            "admin_viewable_groups"
+                            "admin_viewable_groups",
+                            "shifts"
                           ],
                           "properties": {
                             "campaigns": {
@@ -2133,6 +2151,14 @@
                               "type": "array",
                               "items": {
                                 "type": "string"
+                              }
+                            },
+                            "shifts": {
+                              "type": "array",
+                              "maxItems": 200,
+                              "items": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9_-]{1,20}$"
                               }
                             }
                           }

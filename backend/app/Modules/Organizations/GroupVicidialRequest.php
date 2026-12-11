@@ -28,7 +28,7 @@ final class GroupVicidialRequest extends ApiRequest
         }
         foreach (GroupVicidial::LISTS as $key) {
             $rules['lists.'.$key] = ['sometimes', 'array', 'max:200'];
-            $rules['lists.'.$key.'.*'] = $key === 'allowed_reports' ? ['string', 'distinct', Rule::in(array_keys(VicidialReports::REPORTS))] : ['integer:strict', 'distinct', 'min:1'];
+            $rules['lists.'.$key.'.*'] = $key === 'allowed_reports' ? ['string', 'distinct', Rule::in(array_keys(VicidialReports::REPORTS))] : ($key === 'shifts' ? ['string', 'distinct', 'regex:/^[A-Za-z0-9_-]{1,20}$/D'] : ['integer:strict', 'distinct', 'min:1']);
         }
 
         return $rules;

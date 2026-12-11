@@ -100,6 +100,14 @@
      "default": "NEW -"
     },
     {
+     "key": "status_group_id",
+     "label": "Status Group",
+     "type": "text",
+     "max": 20,
+     "default": "",
+     "note": "A status group of the Admin screens: its selectable statuses become wrap-up dispositions of this campaign"
+    },
+    {
      "key": "lead_order",
      "label": "List Order",
      "type": "choice",

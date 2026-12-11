@@ -165,6 +165,39 @@ final class GroupVicidialTest extends WorkspaceTestCase
         $setGroup(['agent_ip_list' => '--- DISABLED ---']);
     }
 
+    public function test_shift_enforcement_keeps_a_group_to_its_shifts(): void
+    {
+        $this->boot();
+        $team = $this->team();
+        $agent = $this->agent($team, []);
+        $settings = '/api/v1/organizations/'.$this->org.'/softphone/campaign-settings';
+        $this->postJson('/api/v1/organizations/'.$this->org.'/admin/shifts', ['code' => 'DAY', 'settings' => ['shift_name' => 'Weekday office', 'shift_start_time' => '0900', 'shift_length' => '08:00', 'shift_weekdays' => '1 2 3 4 5']])->assertCreated();
+        $this->postJson('/api/v1/organizations/'.$this->org.'/admin/shifts', ['code' => 'NIGHT', 'settings' => ['shift_name' => 'Night', 'shift_start_time' => '2200', 'shift_length' => '06:00', 'shift_weekdays' => '1']])->assertCreated();
+        $this->putJson($this->url($team), ['expected_version' => 0, 'settings' => ['shift_enforcement' => 'ALL'], 'lists' => ['shifts' => ['NOPE']]])->assertStatus(422);
+        $this->putJson($this->url($team), ['expected_version' => 0, 'settings' => ['shift_enforcement' => 'ALL'], 'lists' => ['shifts' => ['DAY', 'NIGHT']]])->assertOk()->assertJsonPath('data.lists.shifts.1', 'NIGHT');
+        $at = function (string $when, int $status) use ($agent, $settings): void {
+            \Illuminate\Support\Carbon::setTestNow($when);
+            try {
+                $this->asMember($agent);
+                $this->getJson($settings)->assertStatus($status);
+            } finally {
+                \Illuminate\Support\Carbon::setTestNow();
+            }
+        };
+        $at('2026-12-14 10:00:00 UTC', 200);   // Monday in the day shift
+        $at('2026-12-14 20:00:00 UTC', 403);   // Monday evening: between the shifts
+        $at('2026-12-14 23:00:00 UTC', 200);   // Monday in the night shift
+        $at('2026-12-15 03:00:00 UTC', 200);   // Tuesday after midnight: the Monday night shift is still running
+        $at('2026-12-15 05:00:00 UTC', 403);   // it ended at 04:00
+        $at('2026-12-19 10:00:00 UTC', 403);   // Saturday
+        $this->asMember($this->admin);
+        $this->putJson($this->url($team), ['expected_version' => 1, 'settings' => ['shift_enforcement' => 'OFF']])->assertOk();
+        $at('2026-12-19 10:00:00 UTC', 200);   // enforcement off
+        $this->asMember($this->admin);
+        $this->putJson($this->url($team), ['expected_version' => 2, 'settings' => ['shift_enforcement' => 'START']])->assertOk();
+        $at('2026-12-19 10:00:00 UTC', 403);   // START: the softphone cannot be opened outside the shift
+    }
+
     public function test_reports_can_be_run_per_user_group_and_by_group(): void
     {
         $this->boot();

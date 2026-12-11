@@ -124,4 +124,44 @@ final class AdminRecordsTest extends WorkspaceTestCase
         $this->getJson($this->url('phones'))->assertOk()->assertJsonCount(0, 'data');   // not mixed up with the other Admin records
         $this->deleteJson('/api/v1/organizations/'.$this->org.'/loader-templates/PACIFIC')->assertOk();
     }
+
+    public function test_a_status_group_gives_its_statuses_to_the_campaigns_that_use_it(): void
+    {
+        $this->boot();
+        $base = '/api/v1/organizations/'.$this->org;
+        $codes = fn (int $campaign): array => DB::table('configuration_records')->where('organization_id', $this->org)->where('kind', 'disposition-codes')->whereNull('deleted_at')
+            ->whereRaw("(fields->>'campaign_id')::bigint = ?", [$campaign])->get()->map(fn ($r): string => json_decode($r->fields, true)['code'])->sort()->values()->all();
+        $this->postJson($base.'/admin/status-groups', ['code' => 'SG1', 'settings' => ['status_group_notes' => 'Closers', 'statuses' => "CLSD,Closed deal,Y\nHIDE,Hidden,N\nTRY,Try later"]])->assertCreated();
+        $campaign = $this->postJson($base.'/campaigns', ['code' => 'GRP', 'name' => 'Grouped', 'kind' => 'outreach', 'options' => ['vicidial' => ['status_group_id' => 'SG1'],
+            'vicidial_tables' => ['statuses' => [['status' => 'TRY', 'status_name' => 'Own try', 'selectable' => 'Y']]]]])->assertCreated()->json('data.id');
+        $this->assertSame(['CLSD', 'TRY'], $codes($campaign), 'the selectable statuses of the group, and the campaign\'s own');
+        $this->assertSame('Own try', DB::table('configuration_records')->where('kind', 'disposition-codes')->where('name', 'Own try')->value('name'), 'the campaign\'s own status wins');
+
+        $this->putJson($base.'/admin/status-groups/SG1', ['expected_revision' => 1, 'settings' => ['statuses' => "NEWONE,Brand new,Y"]])->assertOk();
+        $this->assertSame(['NEWONE', 'TRY'], $codes($campaign), 'editing the group updates its campaigns and drops removed statuses');
+        $this->deleteJson($base.'/admin/status-groups/SG1')->assertOk();
+        $this->assertSame(['TRY'], $codes($campaign), 'deleting the group removes what it gave');
+    }
+
+    public function test_cid_groups_pick_the_caller_id_by_area_code_state_or_at_random(): void
+    {
+        $this->boot();
+        $base = '/api/v1/organizations/'.$this->org;
+        $pick = fn (string $group, string $to): ?string => \App\Modules\Agents\CidGroup::pick($this->org, $group, $to);
+        $this->postJson($base.'/admin/cid-groups', ['code' => 'AREA', 'settings' => ['cid_group_type' => 'AREACODE', 'cids' => "214,12145559999,Dallas,Y\n310,13105558888,LA,Y\n212,12125557777,NY,N"]])->assertCreated();
+        $this->assertSame('2145559999', $pick('AREA', '+1 (214) 555-0100'));
+        $this->assertSame('3105558888', $pick('AREA', '3105550101'));
+        $this->assertNull($pick('AREA', '2125550101'), 'an inactive line is not used');
+        $this->assertNull($pick('AREA', '9995550101'), 'no line for the area code keeps the usual caller id');
+        $this->assertNull($pick('MISSING', '2145550101'));
+        $this->assertNull($pick('---DISABLED---', '2145550101'));
+
+        $list = DB::table('lead_lists')->insertGetId(['organization_id' => $this->org, 'name' => 'L', 'fields' => '[]']);
+        DB::table('lead_records')->insert(['organization_id' => $this->org, 'list_id' => $list, 'subject_ref' => 'sub_x1', 'attributes' => json_encode(['phone_number' => '4045550101', 'state' => 'GA']), 'provenance' => 'lab']);
+        $this->postJson($base.'/admin/cid-groups', ['code' => 'STATES', 'settings' => ['cid_group_type' => 'STATE', 'cids' => "GA,14045556666,Georgia,Y"]])->assertCreated();
+        $this->assertSame('4045556666', $pick('STATES', '4045550101'), 'the lead\'s state decides');
+        $this->assertNull($pick('STATES', '2145550101'));
+        $this->postJson($base.'/admin/cid-groups', ['code' => 'ANY', 'settings' => ['cid_group_type' => 'NONE', 'cids' => "x,18005551212,Main,Y"]])->assertCreated();
+        $this->assertSame('8005551212', $pick('ANY', '2145550101'));
+    }
 }

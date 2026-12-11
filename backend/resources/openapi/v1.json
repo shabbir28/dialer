@@ -38750,7 +38750,8 @@
                             "campaigns",
                             "allowed_reports",
                             "agent_status_viewable_groups",
-                            "admin_viewable_groups"
+                            "admin_viewable_groups",
+                            "shifts"
                           ],
                           "properties": {
                             "campaigns": {
@@ -38775,6 +38776,14 @@
                               "type": "array",
                               "items": {
                                 "type": "string"
+                              }
+                            },
+                            "shifts": {
+                              "type": "array",
+                              "maxItems": 200,
+                              "items": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9_-]{1,20}$"
                               }
                             }
                           }
@@ -38881,6 +38890,14 @@
                         "items": {
                           "type": "integer",
                           "minimum": 1
+                        }
+                      },
+                      "shifts": {
+                        "type": "array",
+                        "maxItems": 200,
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_-]{1,20}$"
                         }
                       }
                     }
@@ -39003,7 +39020,8 @@
                             "campaigns",
                             "allowed_reports",
                             "agent_status_viewable_groups",
-                            "admin_viewable_groups"
+                            "admin_viewable_groups",
+                            "shifts"
                           ],
                           "properties": {
                             "campaigns": {
@@ -39028,6 +39046,14 @@
                               "type": "array",
                               "items": {
                                 "type": "string"
+                              }
+                            },
+                            "shifts": {
+                              "type": "array",
+                              "maxItems": 200,
+                              "items": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9_-]{1,20}$"
                               }
                             }
                           }
@@ -47677,7 +47703,10 @@
                             "xferconf_d_number",
                             "xferconf_e_number",
                             "quick_transfer_button",
-                            "campaign_description"
+                            "campaign_description",
+                            "use_campaign_dnc",
+                            "use_other_campaign_dnc",
+                            "cid_group_id"
                           ],
                           "properties": {
                             "per_call_notes": {
@@ -47853,6 +47882,15 @@
                               "type": "string"
                             },
                             "campaign_description": {
+                              "type": "string"
+                            },
+                            "use_campaign_dnc": {
+                              "type": "string"
+                            },
+                            "use_other_campaign_dnc": {
+                              "type": "string"
+                            },
+                            "cid_group_id": {
                               "type": "string"
                             }
                           },

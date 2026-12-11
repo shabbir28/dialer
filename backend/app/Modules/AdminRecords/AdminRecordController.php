@@ -57,6 +57,7 @@ final class AdminRecordController
                 throw ValidationException::withMessages(['code' => ['This '.strtolower(AdminCatalog::KINDS[$kind][0]).' already exists.']]);
             }
             $this->save($request, $organization, $kind, $code, null);
+            $this->statusGroupChanged($organization, $kind, $code, []);
 
             return [];
         });
@@ -71,7 +72,9 @@ final class AdminRecordController
             if ((int) $current->revision !== (int) $request->validated('expected_revision')) {
                 abort(409, 'Someone else changed this. Reload and try again.');
             }
+            $old = $kind === 'status_group' ? array_column(app(\App\Modules\ConfigurationReview\CampaignStatusSync::class)->groupStatuses($organization, $code), 'status') : [];
             $this->save($request, $organization, $kind, $code, $current);
+            $this->statusGroupChanged($organization, $kind, $code, $old);
 
             return [];
         });
@@ -86,7 +89,9 @@ final class AdminRecordController
             if ($kind === 'server' && $this->serverInUse($organization, (string) (json_decode((string) $row->settings, true)['server_ip'] ?? ''))) {
                 throw ValidationException::withMessages(['code' => ['A phone or carrier still uses this server.']]);
             }
+            $old = $kind === 'status_group' ? array_column(app(\App\Modules\ConfigurationReview\CampaignStatusSync::class)->groupStatuses($organization, $code), 'status') : [];
             DB::table('admin_records')->where('id', $row->id)->delete();
+            $this->statusGroupChanged($organization, $kind, $code, $old);
 
             return [];
         });
@@ -116,6 +121,14 @@ final class AdminRecordController
         });
 
         return ApiResponse::success($request, $this->row('system', $this->systemRow($organization), false));
+    }
+
+    /** A status group's statuses are the wrap-up dispositions of the campaigns that use it. */
+    private function statusGroupChanged(int $organization, string $kind, string $code, array $old): void
+    {
+        if ($kind === 'status_group') {
+            app(\App\Modules\ConfigurationReview\CampaignStatusSync::class)->resyncGroup($organization, $code, $old);
+        }
     }
 
     private function systemRow(int $organization): ?object

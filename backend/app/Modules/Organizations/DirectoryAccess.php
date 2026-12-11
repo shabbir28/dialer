@@ -28,6 +28,14 @@ final class DirectoryAccess
         Gate::forUser($actor)->authorize($ability, $organization);
         // The user group's Agent IP Whitelist applies to the softphone.
         abort_if($ability === 'useSoftphone' && ! $actor->isSuperAdmin() && ! IpAccess::allowed($id, (int) $actor->getKey(), 'agent', (string) request()->ip()), 403, 'Your IP address is not allowed for your user group.');
+        // The user group's Shift Enforcement: ALL (and ADMIN_EXEMPT, since an admin is never bound) checks every softphone request, START only when the softphone opens.
+        if ($ability === 'useSoftphone' && ! $actor->isSuperAdmin()) {
+            $group = GroupVicidial::forMember($id, (int) $actor->getKey());
+            $mode = $group['settings']['shift_enforcement'] ?? 'OFF';
+            $opening = request()->route()?->getName() === 'softphone.campaign-settings';
+            abort_if(($mode === 'ALL' || $mode === 'ADMIN_EXEMPT' || ($mode === 'START' && $opening)) && ! ShiftSchedule::open($id, $group['lists']['shifts'] ?? []),
+                403, 'Your user group\'s shift is not running right now.');
+        }
         return $organization;
     }
 

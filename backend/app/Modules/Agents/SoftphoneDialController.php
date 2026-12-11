@@ -51,7 +51,9 @@ final class SoftphoneDialController
             throw ValidationException::withMessages(['destination' => [$refusal]]);
         }
         $eligibility = $guard->check($organization, $destination);
-        $input = ['extension' => $number, 'destination' => $destination, 'caller_id' => $dids->selected($organization, $request->user(), $line) ?: $extensions->callerId($organization, $number)];
+        // The campaign's CID Group (set on the Admin screens) picks the caller id by the dialed number's area code or the lead's state.
+        $callerId = \App\Modules\Agents\CidGroup::pick($organization, (string) (app(\App\Modules\Campaigns\CampaignSettings::class)->effective($request->user(), $organization)['settings']['cid_group_id'] ?? ''), $destination);
+        $input = ['extension' => $number, 'destination' => $destination, 'caller_id' => $callerId ?: $dids->selected($organization, $request->user(), $line) ?: $extensions->callerId($organization, $number)];
         $endpoint = SoftphoneExtension::browserEndpoint($line, $request->user());
         if ($endpoint !== $number) {
             $input['browser_endpoint'] = $endpoint;

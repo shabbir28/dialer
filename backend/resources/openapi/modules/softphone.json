@@ -2726,7 +2726,10 @@
                             "xferconf_d_number",
                             "xferconf_e_number",
                             "quick_transfer_button",
-                            "campaign_description"
+                            "campaign_description",
+                            "use_campaign_dnc",
+                            "use_other_campaign_dnc",
+                            "cid_group_id"
                           ],
                           "properties": {
                             "per_call_notes": {
@@ -2902,6 +2905,15 @@
                               "type": "string"
                             },
                             "campaign_description": {
+                              "type": "string"
+                            },
+                            "use_campaign_dnc": {
+                              "type": "string"
+                            },
+                            "use_other_campaign_dnc": {
+                              "type": "string"
+                            },
+                            "cid_group_id": {
                               "type": "string"
                             }
                           },
