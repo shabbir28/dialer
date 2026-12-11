@@ -7,6 +7,7 @@ import { apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 import { Softphone } from '../management/Softphone'
 import { CallHistory } from '../call-history/workspace'
+import { Timeclock } from '../timeclock/Timeclock'
 import { agentPortalPath, type AgentState } from './agent-permissions'
 
 export default function AgentPortal() {
@@ -67,6 +68,8 @@ function AgentDesk({ orgId }: { orgId: number }) {
           </span>
         )}
       </PageHeader>
+      {/* A user group with Force Timeclock Login keeps the softphone closed until the agent clocks in, so the clock is always here. */}
+      <Timeclock orgId={orgId} canReport={false} />
       {portal.isPending && <Skeleton label="Loading agent workspace" />}
       {portal.isError && <ErrorState message="Could not load Agent access." retry={() => void portal.refetch()} />}
       {presence.isError && <ErrorState message={presence.error.message} />}
