@@ -26,6 +26,8 @@ final class DirectoryAccess
             ->whereHas("members", fn($query) => $query->whereKey($actor->getKey()));
         $organization = ($lock ? $scope->lockForUpdate() : $scope)->firstOrFail();
         Gate::forUser($actor)->authorize($ability, $organization);
+        // The user group's Agent IP Whitelist applies to the softphone.
+        abort_if($ability === 'useSoftphone' && ! $actor->isSuperAdmin() && ! IpAccess::allowed($id, (int) $actor->getKey(), 'agent', (string) request()->ip()), 403, 'Your IP address is not allowed for your user group.');
         return $organization;
     }
 

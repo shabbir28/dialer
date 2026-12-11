@@ -71,6 +71,7 @@ final class LeadQueue
         $records = DB::table('lead_records')->whereIn('id', $pool->pluck('id')->all())->get(['id', 'list_id', 'attributes'])->keyBy('id');
         $events = $this->history($organization);
         $resets = $this->resets($organization);
+        $expired = $this->expiredLists($organization, $now);
         $dayStart = $now->startOfDay();
 
         $dial = $this->dialStatuses($s['dial_statuses']);
@@ -96,6 +97,9 @@ final class LeadQueue
             $record = $records->get($row->id);
             if ($record === null) {
                 continue;
+            }
+            if (isset($expired[(int) $record->list_id])) {
+                continue;   // the list's Expiration Date has passed
             }
             $attributes = json_decode((string) $record->attributes, true) ?: [];
             if ($filter !== null && ! LeadFilterMatcher::matches($attributes, $filter)) {
@@ -182,6 +186,20 @@ final class LeadQueue
         }
 
         return $events;
+    }
+
+    /** @return array<int, true> the lists whose Expiration Date (YYYY-MM-DD) is before today: their leads are no longer dialed */
+    private function expiredLists(int $organization, CarbonImmutable $now): array
+    {
+        $out = [];
+        foreach (ConfigurationRecord::where('organization_id', $organization)->where('kind', 'list-vicidial')->get(['name', 'fields']) as $record) {
+            $date = trim((string) ($record->fields['expiration_date'] ?? ''));
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/D', $date) === 1 && $date < $now->toDateString()) {
+                $out[(int) $record->name] = true;
+            }
+        }
+
+        return $out;
     }
 
     /** @return array<int, string> list id => when its called statuses were last reset (manually or by its Reset Times) */

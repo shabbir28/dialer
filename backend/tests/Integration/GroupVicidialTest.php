@@ -124,6 +124,47 @@ final class GroupVicidialTest extends WorkspaceTestCase
         $this->assertContains('call_history', $state);
     }
 
+    public function test_the_group_ip_whitelists_use_the_ip_lists_of_the_admin_screens(): void
+    {
+        $this->boot();
+        $team = $this->team();
+        $agent = $this->agent($team, []);
+        $settings = '/api/v1/organizations/'.$this->org.'/softphone/campaign-settings';
+        $from = fn (string $ip) => $this->withServerVariables(['REMOTE_ADDR' => $ip]);
+        $setGroup = function (array $values) use ($team): void {
+            $this->asMember($this->admin);
+            $version = (int) $this->getJson($this->url($team))->json('data.version');
+            $this->putJson($this->url($team), ['expected_version' => $version, 'settings' => $values])->assertOk();
+        };
+        $this->asMember($agent);
+        $from('10.9.9.9')->getJson($settings)->assertOk();
+
+        $this->asMember($this->admin);
+        $this->postJson('/api/v1/organizations/'.$this->org.'/admin/ip-lists', ['code' => 'OFFICE', 'settings' => ['ip_list_name' => 'Office', 'active' => 'Y', 'ip_address' => "10.1.2.0/24 # office\n192.168.5.*\n203.0.113.7"]])->assertCreated();
+        $setGroup(['agent_ip_list' => 'OFFICE']);
+        $this->asMember($agent);
+        foreach (['10.1.2.77', '192.168.5.40', '203.0.113.7'] as $ip) {
+            $from($ip)->getJson($settings)->assertOk();
+        }
+        foreach (['10.1.3.1', '203.0.113.8', '8.8.8.8'] as $ip) {
+            $from($ip)->getJson($settings)->assertForbidden();
+        }
+        $this->asMember($this->admin);
+        $from('8.8.8.8')->getJson($settings)->assertOk();   // a Super Admin is never locked out
+
+        $setGroup(['agent_ip_list' => 'MISSING']);
+        $this->asMember($agent);
+        $from('10.1.2.77')->getJson($settings)->assertForbidden();   // a list that does not exist refuses everyone
+
+        $this->asMember($this->admin);
+        $this->putJson('/api/v1/organizations/'.$this->org.'/admin/ip-lists/OFFICE', ['expected_revision' => 1, 'settings' => ['active' => 'N']])->assertOk();
+        $setGroup(['agent_ip_list' => 'OFFICE']);
+        $this->asMember($agent);
+        $from('8.8.8.8')->getJson($settings)->assertOk();   // an inactive list is off
+        $this->asMember($this->admin);
+        $setGroup(['agent_ip_list' => '--- DISABLED ---']);
+    }
+
     public function test_reports_can_be_run_per_user_group_and_by_group(): void
     {
         $this->boot();

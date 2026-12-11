@@ -148,6 +148,21 @@ final class LeadQueueTest extends WorkspaceTestCase
         $this->assertEqualsCanonicalizing([$a, $b], $this->ids());
     }
 
+    public function test_an_expired_list_is_no_longer_dialed(): void
+    {
+        $this->boot(['dial_statuses' => 'NEW -']);
+        $old = $this->list('Old');
+        $fresh = $this->list('Fresh');
+        $a = $this->lead($old, '2145550001', 'Aa');
+        $b = $this->lead($fresh, '2125550002', 'Bb');
+        $this->assertEqualsCanonicalizing([$a, $b], $this->ids());
+        foreach ([[$old, now()->subDay()->toDateString()], [$fresh, now()->addDay()->toDateString()]] as [$list, $date]) {
+            DB::table('configuration_records')->insert(['organization_id' => $this->org, 'kind' => 'list-vicidial', 'name' => (string) $list,
+                'fields' => json_encode(['expiration_date' => $date]), 'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        }
+        $this->assertSame([$b], $this->ids(), 'the list that expired yesterday is skipped');
+    }
+
     public function test_list_order_randomize_shuffles_leads_that_tie_on_the_order(): void
     {
         $this->boot(['dial_statuses' => 'NEW -', 'lead_order' => 'DOWN COUNT']);
