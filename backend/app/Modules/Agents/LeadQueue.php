@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Agents;
 
+use App\Modules\CallTimes\CallTimeSchedule;
 use App\Modules\Leads\LeadFilterController;
 use App\Modules\Leads\LeadFilterMatcher;
 use App\Modules\Campaigns\CampaignSettings;
@@ -31,7 +32,7 @@ final class LeadQueue
     private const ANSWERED = ['A', 'AA'];
     private const CALL_LIMIT = 50000;
 
-    public function __construct(private readonly SoftphoneAutoLead $pool, private readonly CampaignSettings $settings) {}
+    public function __construct(private readonly SoftphoneAutoLead $pool, private readonly CampaignSettings $settings, private readonly CallTimeSchedule $callTimes) {}
 
     /** Whether this member's campaign drives the queue (otherwise the rehearsal's own order applies). */
     public function applies(User $user, int $organization): bool
@@ -85,6 +86,9 @@ final class LeadQueue
 
         // The campaign's Lead Filter: only leads whose fields satisfy every condition of the filter are dialed.
         $filter = LeadFilterController::rulesFor($organization, $s['lead_filter_id']);
+        // The campaign's Local Call Time: a lead is dialed only while its own local time is inside the call time (its state call time, a holiday).
+        $zone = CallTimeSchedule::organizationZone($organization);
+        $callTime = $s['local_call_time'];
 
         $leads = [];
         foreach ($pool as $row) {
@@ -94,6 +98,9 @@ final class LeadQueue
             }
             $attributes = json_decode((string) $record->attributes, true) ?: [];
             if ($filter !== null && ! LeadFilterMatcher::matches($attributes, $filter)) {
+                continue;
+            }
+            if (! $this->callTimes->open($organization, $callTime, $attributes['state'] ?? null, $now->utc(), $zone)) {
                 continue;
             }
             $main = $this->digits((string) $row->number);

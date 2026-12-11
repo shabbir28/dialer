@@ -135,6 +135,32 @@ final class LeadQueueTest extends WorkspaceTestCase
         $this->assertCount(2, $this->ids(), 'a filter that no longer exists filters nothing');
     }
 
+    public function test_the_campaign_call_time_keeps_leads_out_of_the_queue_outside_their_local_hours(): void
+    {
+        \Illuminate\Support\Carbon::setTestNow('2026-12-14 15:00:00 UTC');   // 09:00 Central, 07:00 Pacific (consent is created relative to this clock too)
+        try {
+            $this->boot(['dial_statuses' => 'NEW -', 'local_call_time' => 'OFFICE']);
+            $list = $this->list('Timed');
+            $tx = $this->lead($list, '2145550001', 'Aa', ['state' => 'TX']);
+            $ca = $this->lead($list, '3105550002', 'Bb', ['state' => 'CA']);
+            $plain = $this->lead($list, '2125550003', 'Cc');
+            $this->assertEqualsCanonicalizing([$tx, $ca, $plain], $this->ids(), 'no call time named OFFICE exists yet, so nothing is restricted');
+            DB::table('call_times')->insert(['organization_id' => $this->org, 'kind' => 'call', 'code' => 'OFFICE', 'name' => 'Office', 'default_start' => 900, 'default_stop' => 1700,
+                'days' => '{}', 'state_rules' => '[]', 'holiday_rules' => '[]', 'revision' => 1, 'created_at' => now(), 'updated_at' => now()]);
+            $ids = $this->ids();
+            $this->assertContains($tx, $ids);
+            $this->assertNotContains($ca, $ids, 'it is 07:00 in California');
+            \Illuminate\Support\Carbon::setTestNow('2026-12-14 17:30:00 UTC');
+            $ids = $this->ids();
+            $this->assertContains($tx, $ids);
+            $this->assertContains($ca, $ids, 'it is 09:30 in California');
+            \Illuminate\Support\Carbon::setTestNow('2026-12-15 03:00:00 UTC');
+            $this->assertNotContains($tx, $this->ids(), 'it is 21:00 in Texas');
+        } finally {
+            \Illuminate\Support\Carbon::setTestNow();
+        }
+    }
+
     public function test_resetting_the_called_status_of_a_list_puts_its_leads_back_in_the_queue(): void
     {
         $this->boot(['dial_statuses' => 'NEW -']);

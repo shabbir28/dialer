@@ -1,0 +1,3117 @@
+{
+  "paths": {
+    "/api/v1/organizations/{organization}/call-times": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Call Times"
+        ],
+        "operationId": "listCallTime",
+        "summary": "List the call times",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List the call times",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CallTime"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Call Times"
+        ],
+        "operationId": "createCallTime",
+        "summary": "Add a call time",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Add a call time",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CallTime"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "default_start",
+                  "default_stop",
+                  "code"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 30
+                  },
+                  "comments": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 255
+                  },
+                  "user_group_id": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1
+                  },
+                  "default_start": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "default_stop": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "default_afterhours": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9_/.|-]*$"
+                  },
+                  "days": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "sunday": {
+                        "type": "object",
+                        "required": [
+                          "start",
+                          "stop"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "stop": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "afterhours": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9_/.|-]*$"
+                          }
+                        }
+                      },
+                      "monday": {
+                        "type": "object",
+                        "required": [
+                          "start",
+                          "stop"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "stop": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "afterhours": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9_/.|-]*$"
+                          }
+                        }
+                      },
+                      "tuesday": {
+                        "type": "object",
+                        "required": [
+                          "start",
+                          "stop"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "stop": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "afterhours": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9_/.|-]*$"
+                          }
+                        }
+                      },
+                      "wednesday": {
+                        "type": "object",
+                        "required": [
+                          "start",
+                          "stop"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "stop": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "afterhours": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9_/.|-]*$"
+                          }
+                        }
+                      },
+                      "thursday": {
+                        "type": "object",
+                        "required": [
+                          "start",
+                          "stop"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "stop": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "afterhours": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9_/.|-]*$"
+                          }
+                        }
+                      },
+                      "friday": {
+                        "type": "object",
+                        "required": [
+                          "start",
+                          "stop"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "stop": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "afterhours": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9_/.|-]*$"
+                          }
+                        }
+                      },
+                      "saturday": {
+                        "type": "object",
+                        "required": [
+                          "start",
+                          "stop"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "stop": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "afterhours": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9_/.|-]*$"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "state_rules": {
+                    "type": "array",
+                    "maxItems": 60,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{1,30}$"
+                    }
+                  },
+                  "holiday_rules": {
+                    "type": "array",
+                    "maxItems": 60,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{1,30}$"
+                    }
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,10}$"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/call-times/{code}": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "name": "code",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,10}$"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Call Times"
+        ],
+        "operationId": "getCallTime",
+        "summary": "Show a call time",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Show a call time",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CallTime"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Call Times"
+        ],
+        "operationId": "updateCallTime",
+        "summary": "Modify a call time",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Modify a call time",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CallTime"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "default_start",
+                  "default_stop",
+                  "expected_revision"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 30
+                  },
+                  "comments": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 255
+                  },
+                  "user_group_id": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1
+                  },
+                  "default_start": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "default_stop": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "default_afterhours": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9_/.|-]*$"
+                  },
+                  "days": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "sunday": {
+                        "type": "object",
+                        "required": [
+                          "start",
+                          "stop"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "stop": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "afterhours": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9_/.|-]*$"
+                          }
+                        }
+                      },
+                      "monday": {
+                        "type": "object",
+                        "required": [
+                          "start",
+                          "stop"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "stop": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "afterhours": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9_/.|-]*$"
+                          }
+                        }
+                      },
+                      "tuesday": {
+                        "type": "object",
+                        "required": [
+                          "start",
+                          "stop"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "stop": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "afterhours": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9_/.|-]*$"
+                          }
+                        }
+                      },
+                      "wednesday": {
+                        "type": "object",
+                        "required": [
+                          "start",
+                          "stop"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "stop": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "afterhours": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9_/.|-]*$"
+                          }
+                        }
+                      },
+                      "thursday": {
+                        "type": "object",
+                        "required": [
+                          "start",
+                          "stop"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "stop": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "afterhours": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9_/.|-]*$"
+                          }
+                        }
+                      },
+                      "friday": {
+                        "type": "object",
+                        "required": [
+                          "start",
+                          "stop"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "stop": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "afterhours": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9_/.|-]*$"
+                          }
+                        }
+                      },
+                      "saturday": {
+                        "type": "object",
+                        "required": [
+                          "start",
+                          "stop"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "stop": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "afterhours": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9_/.|-]*$"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "state_rules": {
+                    "type": "array",
+                    "maxItems": 60,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{1,30}$"
+                    }
+                  },
+                  "holiday_rules": {
+                    "type": "array",
+                    "maxItems": 60,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{1,30}$"
+                    }
+                  },
+                  "expected_revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Call Times"
+        ],
+        "operationId": "deleteCallTime",
+        "summary": "Delete a call time",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Delete a call time",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "code"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/call-times/defaults": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Call Times"
+        ],
+        "operationId": "addDefaultCallTimes",
+        "summary": "Add the six default call times that are missing",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Add the default call times",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "added"
+                      ],
+                      "properties": {
+                        "added": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/state-call-times": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Call Times"
+        ],
+        "operationId": "listStateCallTime",
+        "summary": "List the state call times",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List the state call times",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/StateCallTime"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Call Times"
+        ],
+        "operationId": "createStateCallTime",
+        "summary": "Add a state call time",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Add a state call time",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/StateCallTime"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "default_start",
+                  "default_stop",
+                  "state",
+                  "code"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 30
+                  },
+                  "comments": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 255
+                  },
+                  "user_group_id": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1
+                  },
+                  "default_start": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "default_stop": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "default_afterhours": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9_/.|-]*$"
+                  },
+                  "days": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "sunday": {
+                        "type": "object",
+                        "required": [
+                          "start",
+                          "stop"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "stop": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "afterhours": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9_/.|-]*$"
+                          }
+                        }
+                      },
+                      "monday": {
+                        "type": "object",
+                        "required": [
+                          "start",
+                          "stop"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "stop": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "afterhours": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9_/.|-]*$"
+                          }
+                        }
+                      },
+                      "tuesday": {
+                        "type": "object",
+                        "required": [
+                          "start",
+                          "stop"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "stop": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "afterhours": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9_/.|-]*$"
+                          }
+                        }
+                      },
+                      "wednesday": {
+                        "type": "object",
+                        "required": [
+                          "start",
+                          "stop"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "stop": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "afterhours": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9_/.|-]*$"
+                          }
+                        }
+                      },
+                      "thursday": {
+                        "type": "object",
+                        "required": [
+                          "start",
+                          "stop"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "stop": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "afterhours": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9_/.|-]*$"
+                          }
+                        }
+                      },
+                      "friday": {
+                        "type": "object",
+                        "required": [
+                          "start",
+                          "stop"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "stop": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "afterhours": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9_/.|-]*$"
+                          }
+                        }
+                      },
+                      "saturday": {
+                        "type": "object",
+                        "required": [
+                          "start",
+                          "stop"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "stop": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "afterhours": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9_/.|-]*$"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "state_rules": {
+                    "type": "array",
+                    "maxItems": 60,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{1,30}$"
+                    }
+                  },
+                  "holiday_rules": {
+                    "type": "array",
+                    "maxItems": 60,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{1,30}$"
+                    }
+                  },
+                  "state": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z]{2}$"
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,10}$"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/state-call-times/{code}": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "name": "code",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,10}$"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Call Times"
+        ],
+        "operationId": "getStateCallTime",
+        "summary": "Show a state call time",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Show a state call time",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/StateCallTime"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Call Times"
+        ],
+        "operationId": "updateStateCallTime",
+        "summary": "Modify a state call time",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Modify a state call time",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/StateCallTime"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "default_start",
+                  "default_stop",
+                  "state",
+                  "expected_revision"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 30
+                  },
+                  "comments": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 255
+                  },
+                  "user_group_id": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1
+                  },
+                  "default_start": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "default_stop": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "default_afterhours": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9_/.|-]*$"
+                  },
+                  "days": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "sunday": {
+                        "type": "object",
+                        "required": [
+                          "start",
+                          "stop"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "stop": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "afterhours": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9_/.|-]*$"
+                          }
+                        }
+                      },
+                      "monday": {
+                        "type": "object",
+                        "required": [
+                          "start",
+                          "stop"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "stop": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "afterhours": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9_/.|-]*$"
+                          }
+                        }
+                      },
+                      "tuesday": {
+                        "type": "object",
+                        "required": [
+                          "start",
+                          "stop"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "stop": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "afterhours": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9_/.|-]*$"
+                          }
+                        }
+                      },
+                      "wednesday": {
+                        "type": "object",
+                        "required": [
+                          "start",
+                          "stop"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "stop": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "afterhours": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9_/.|-]*$"
+                          }
+                        }
+                      },
+                      "thursday": {
+                        "type": "object",
+                        "required": [
+                          "start",
+                          "stop"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "stop": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "afterhours": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9_/.|-]*$"
+                          }
+                        }
+                      },
+                      "friday": {
+                        "type": "object",
+                        "required": [
+                          "start",
+                          "stop"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "stop": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "afterhours": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9_/.|-]*$"
+                          }
+                        }
+                      },
+                      "saturday": {
+                        "type": "object",
+                        "required": [
+                          "start",
+                          "stop"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "stop": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2400
+                          },
+                          "afterhours": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9_/.|-]*$"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "state_rules": {
+                    "type": "array",
+                    "maxItems": 60,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{1,30}$"
+                    }
+                  },
+                  "holiday_rules": {
+                    "type": "array",
+                    "maxItems": 60,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{1,30}$"
+                    }
+                  },
+                  "state": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z]{2}$"
+                  },
+                  "expected_revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Call Times"
+        ],
+        "operationId": "deleteStateCallTime",
+        "summary": "Delete a state call time",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Delete a state call time",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "code"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/call-time-holidays": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Call Times"
+        ],
+        "operationId": "listCallTimeHoliday",
+        "summary": "List the holidays",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List the holidays",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CallTimeHoliday"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Call Times"
+        ],
+        "operationId": "createCallTimeHoliday",
+        "summary": "Add a holiday",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Add a holiday",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CallTimeHoliday"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "holiday_date",
+                  "status",
+                  "start_time",
+                  "stop_time",
+                  "code"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "comments": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 255
+                  },
+                  "user_group_id": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1
+                  },
+                  "holiday_date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "INACTIVE",
+                      "EXPIRED"
+                    ]
+                  },
+                  "start_time": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "stop_time": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "afterhours": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9_/.|-]*$"
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,30}$"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/call-time-holidays/{code}": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "name": "code",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,30}$"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Call Times"
+        ],
+        "operationId": "getCallTimeHoliday",
+        "summary": "Show a holiday",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Show a holiday",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CallTimeHoliday"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Call Times"
+        ],
+        "operationId": "updateCallTimeHoliday",
+        "summary": "Modify a holiday",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Modify a holiday",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CallTimeHoliday"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "holiday_date",
+                  "status",
+                  "start_time",
+                  "stop_time",
+                  "expected_revision"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "comments": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 255
+                  },
+                  "user_group_id": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1
+                  },
+                  "holiday_date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "INACTIVE",
+                      "EXPIRED"
+                    ]
+                  },
+                  "start_time": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "stop_time": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "afterhours": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9_/.|-]*$"
+                  },
+                  "expected_revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Call Times"
+        ],
+        "operationId": "deleteCallTimeHoliday",
+        "summary": "Delete a holiday",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Delete a holiday",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "code"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CallTime": {
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "default_start",
+          "default_stop",
+          "days",
+          "state_rules",
+          "holiday_rules",
+          "revision",
+          "updated_at"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "comments": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_group_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "user_group": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "default_start": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2400
+          },
+          "default_stop": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2400
+          },
+          "default_afterhours": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "days": {
+            "type": "object",
+            "required": [
+              "sunday",
+              "monday",
+              "tuesday",
+              "wednesday",
+              "thursday",
+              "friday",
+              "saturday"
+            ],
+            "properties": {
+              "sunday": {
+                "type": "object",
+                "required": [
+                  "start",
+                  "stop",
+                  "afterhours"
+                ],
+                "properties": {
+                  "start": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "stop": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "afterhours": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "monday": {
+                "type": "object",
+                "required": [
+                  "start",
+                  "stop",
+                  "afterhours"
+                ],
+                "properties": {
+                  "start": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "stop": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "afterhours": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "tuesday": {
+                "type": "object",
+                "required": [
+                  "start",
+                  "stop",
+                  "afterhours"
+                ],
+                "properties": {
+                  "start": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "stop": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "afterhours": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "wednesday": {
+                "type": "object",
+                "required": [
+                  "start",
+                  "stop",
+                  "afterhours"
+                ],
+                "properties": {
+                  "start": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "stop": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "afterhours": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "thursday": {
+                "type": "object",
+                "required": [
+                  "start",
+                  "stop",
+                  "afterhours"
+                ],
+                "properties": {
+                  "start": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "stop": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "afterhours": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "friday": {
+                "type": "object",
+                "required": [
+                  "start",
+                  "stop",
+                  "afterhours"
+                ],
+                "properties": {
+                  "start": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "stop": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "afterhours": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "saturday": {
+                "type": "object",
+                "required": [
+                  "start",
+                  "stop",
+                  "afterhours"
+                ],
+                "properties": {
+                  "start": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "stop": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "afterhours": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "state_rules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "holiday_rules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "StateCallTime": {
+        "type": "object",
+        "required": [
+          "code",
+          "state",
+          "name",
+          "default_start",
+          "default_stop",
+          "days",
+          "state_rules",
+          "holiday_rules",
+          "revision",
+          "updated_at"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "comments": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_group_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "user_group": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "default_start": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2400
+          },
+          "default_stop": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2400
+          },
+          "default_afterhours": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "days": {
+            "type": "object",
+            "required": [
+              "sunday",
+              "monday",
+              "tuesday",
+              "wednesday",
+              "thursday",
+              "friday",
+              "saturday"
+            ],
+            "properties": {
+              "sunday": {
+                "type": "object",
+                "required": [
+                  "start",
+                  "stop",
+                  "afterhours"
+                ],
+                "properties": {
+                  "start": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "stop": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "afterhours": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "monday": {
+                "type": "object",
+                "required": [
+                  "start",
+                  "stop",
+                  "afterhours"
+                ],
+                "properties": {
+                  "start": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "stop": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "afterhours": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "tuesday": {
+                "type": "object",
+                "required": [
+                  "start",
+                  "stop",
+                  "afterhours"
+                ],
+                "properties": {
+                  "start": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "stop": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "afterhours": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "wednesday": {
+                "type": "object",
+                "required": [
+                  "start",
+                  "stop",
+                  "afterhours"
+                ],
+                "properties": {
+                  "start": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "stop": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "afterhours": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "thursday": {
+                "type": "object",
+                "required": [
+                  "start",
+                  "stop",
+                  "afterhours"
+                ],
+                "properties": {
+                  "start": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "stop": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "afterhours": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "friday": {
+                "type": "object",
+                "required": [
+                  "start",
+                  "stop",
+                  "afterhours"
+                ],
+                "properties": {
+                  "start": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "stop": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "afterhours": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "saturday": {
+                "type": "object",
+                "required": [
+                  "start",
+                  "stop",
+                  "afterhours"
+                ],
+                "properties": {
+                  "start": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "stop": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2400
+                  },
+                  "afterhours": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "state_rules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "holiday_rules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "CallTimeHoliday": {
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "holiday_date",
+          "status",
+          "start_time",
+          "stop_time",
+          "revision",
+          "updated_at"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "comments": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_group_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "user_group": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "holiday_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE",
+              "EXPIRED"
+            ]
+          },
+          "start_time": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2400
+          },
+          "stop_time": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2400
+          },
+          "afterhours": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

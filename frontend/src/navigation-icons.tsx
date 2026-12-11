@@ -58,6 +58,7 @@ const destinations: Record<string, Entry> = {
   '/pause-codes': { icon: IconPlayerPause },
   '/custom-fields': { icon: IconForms },
   '/filters': { icon: IconFilter },
+  '/call-times': { icon: IconCalendarTime },
   '/softphone': { icon: IconPhone },
   '/global-settings': { icon: IconAdjustmentsHorizontal },
   '/foundation': { icon: IconHeartRateMonitor },

@@ -69,6 +69,7 @@ export const managementMenu = [
       ['/pause-codes', 'Pause Codes'],
       ['/custom-fields', 'Custom Fields'],
       ['/filters', 'Filters'],
+      ['/call-times', 'Call Times'],
       ['/softphone', 'Softphone'],
       ['/global-settings', 'Global Settings'],
     ],

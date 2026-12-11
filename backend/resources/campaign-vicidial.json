@@ -1164,7 +1164,7 @@
      "label": "Local Call Time",
      "type": "text",
      "max": 255,
-     "default": "12pm-5pm",
+     "default": "9am-9pm",
      "note": "Set from this workspace"
     },
     {
