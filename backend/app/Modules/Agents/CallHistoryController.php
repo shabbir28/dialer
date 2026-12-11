@@ -67,6 +67,8 @@ final class CallHistoryController
         DirectoryAccess::scope($actor, $organization, 'useSoftphone');
         if ($actor->isAgent()) {
             $this->dialer->authorize($this->dialer->state($organization, $actor), 'call_history');
+            // Hide Call Log Info (campaign) or Agent Call Log View Override (user): the agent has no call log.
+            abort_if((app(\App\Modules\Campaigns\CampaignSettings::class)->effective($actor, $organization)['settings']['hide_call_log_info'] ?? 'N') === 'Y', 403, 'Your call log is hidden.');
         }
         $everyone = ! $actor->isAgent() && ! $actor->isCustomRole() && $actor->hasPermission('agents.read', $organization);
         $calls = SoftphoneCall::query()->where('softphone_calls.organization_id', $organization)

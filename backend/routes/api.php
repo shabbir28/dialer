@@ -18,7 +18,7 @@ require __DIR__.'/key-operations.php';
 Route::get('integration-data/organizations/{organization}/summary', \App\Modules\Integrations\ClientSummary::class)
     ->whereNumber('organization')->middleware('auth:sanctum')->name('integration-client.summary');
 
-Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSession::class])->group(function (): void {
+Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSession::class, \App\Modules\Identity\ApplyAdminDataOptions::class])->group(function (): void {
     require __DIR__.'/monitoring.php';
     require __DIR__.'/chat.php';
     Route::prefix('organizations/{organization}/agent-portal')->whereNumber('organization')

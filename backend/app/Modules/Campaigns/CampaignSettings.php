@@ -56,6 +56,10 @@ final class CampaignSettings
         if (preg_match('/^\d+$/D', $value('ready_max_logout')) === 1) {
             $settings['ready_max_logout'] = $value('ready_max_logout');
         }
+        // Agent Call Log View Override: Y shows the call log, N hides it, whatever the campaign says.
+        if (in_array($value('agent_call_log_view_override'), ['Y', 'N'], true)) {
+            $settings['hide_call_log_info'] = $value('agent_call_log_view_override') === 'N' ? 'Y' : 'N';
+        }
         foreach (['manual_dial_filter', 'hide_call_log_info'] as $key) {
             if ($value($key) !== '' && $value($key) !== 'DISABLED') {
                 $settings[$key] = $value($key);
