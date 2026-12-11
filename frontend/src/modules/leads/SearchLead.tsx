@@ -46,6 +46,10 @@ const locationOf = (contact: Contact) => [contact.city, contact.state, contact.z
 const dateLabel = (value: string | null) => value ? new Date(value).toLocaleString() : '—'
 const resultHeaders = ['Lead', 'Phone', 'Email', 'Location', 'List', 'Status', 'Calls', 'Updated']
 type Criteria = Record<string, string | number>
+type CallMatch = { source: 'softphone' | 'observed'; id: number; live: boolean; direction: string; number: string; agent: string | null; outcome: string
+  disposition: string | null; duration_seconds: number | null; started_at: string | null }
+type CallSearch = { calls: CallMatch[]; live: number }
+const digitsOf = (value: unknown) => String(value ?? '').replace(/\D/g, '')
 
 export function SearchLead() {
   const { orgId, session } = useWorkspace()
@@ -75,6 +79,16 @@ export function SearchLead() {
     queryFn: ({ signal }) => requestSearch(criteria ?? {}, page, pageSize, signal),
   })
   const rows = matches.data?.data ?? []
+  // A number that was dialed or answered is found here even when it is not a lead; a call still going on is flagged and refreshed.
+  const phoneCriterion = String(criteria?.phone_number ?? criteria?.alt_phone ?? '')
+  const requestCalls = (signal?: AbortSignal) => apiRequest<CallSearch>(base + '/lead-search/calls', { method: 'POST', body: JSON.stringify({ phone_number: phoneCriterion }), signal })
+  const calls = useQuery<Awaited<ReturnType<typeof requestCalls>>>({
+    queryKey: ['lead-search-calls', orgId, digitsOf(phoneCriterion)],
+    enabled: !!orgId && digitsOf(phoneCriterion).length >= 4 && !lead && !hopper,
+    refetchInterval: query => (query.state.data?.data.live ? 10_000 : false),
+    queryFn: ({ signal }) => requestCalls(signal),
+  })
+  const callRows = calls.data?.data.calls ?? []
   const total = matches.data?.meta.total ?? 0
 
   function submit(event: FormEvent) {
@@ -172,9 +186,24 @@ export function SearchLead() {
         }}>Clear</Button>}
       </footer>
     </form>
+    {criteria && callRows.length > 0 && <section className="panel" aria-label="Calls with this number">
+      <header className="panel-heading"><h2>Calls with this number</h2>{!!calls.data?.data.live && <Status tone="good">On a call now</Status>}</header>
+      <div className="table-scroll" tabIndex={0} aria-label="Call matches table">
+        <table><thead><tr>{['Number', 'Direction', 'Agent', 'Result', 'Disposition', 'Duration', 'Started'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+          <tbody>{callRows.map(call => <tr key={call.source + call.id}>
+            <td>{call.number}</td><td>{call.direction}</td><td>{call.agent ?? '—'}</td>
+            <td>{call.live ? <Status tone="good">On a call now</Status> : call.outcome}</td>
+            <td>{call.disposition ?? '—'}</td>
+            <td>{call.duration_seconds === null ? '—' : call.duration_seconds + ' s'}</td>
+            <td>{dateLabel(call.started_at)}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+      {rows.length === 0 && total === 0 && <p className="lead-search-note px-4 pb-3">This number is not a lead in your lists, but it was called.</p>}
+    </section>}
     {criteria && (matches.isPending ? <Skeleton label="Searching leads"/> : matches.isError ?
       <ErrorState message={matches.error.message} retry={() => void matches.refetch()}/> :
-      rows.length === 0 && total === 0 ? <EmptyState title="No leads match">Try a different value or remove a filter.</EmptyState> :
+      rows.length === 0 && total === 0 ? (callRows.length ? null : <EmptyState title="No leads match">Try a different value or remove a filter.</EmptyState>) :
       <section className="panel" aria-label="Search results">
         <div className="table-scroll lead-result-table" tabIndex={0} aria-label="Lead result table">
           <table><thead><tr>{resultHeaders.map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>

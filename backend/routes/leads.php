@@ -17,6 +17,7 @@ Route::prefix('organizations/{organization}/lead-lists/{record}/settings')->wher
     Route::put('', ResourcePreferenceController::class)->name('lists.preferences.save');
 });
 Route::post('organizations/{organization}/lead-search', [LeadController::class, 'search'])->whereNumber('organization');
+Route::post('organizations/{organization}/lead-search/calls', \App\Modules\Leads\LeadCallSearchController::class)->whereNumber('organization');
 
 Route::prefix('organizations/{organization}/lead-lists')->whereNumber('organization')->controller(LeadController::class)->group(function (): void {
     Route::get('', 'lists');
