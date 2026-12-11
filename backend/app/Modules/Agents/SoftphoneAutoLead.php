@@ -15,10 +15,19 @@ final class SoftphoneAutoLead
     /** @param list<int>|null $campaignIds Null grants organization-wide campaign access. */
     public function next(int $organization, int $after, ?array $campaignIds): ?object
     {
+        $hopper = app(\App\Modules\DialPolicy\Hopper::class);
+        $lead = $hopper->enabled($organization) ? $hopper->serve($organization, $after, $campaignIds, $this) : $this->scan($organization, $after, $campaignIds);
+
+        return $lead === null ? null : (object) ['id' => $lead->id, 'number' => $lead->number];
+    }
+
+    /** First eligible lead after the cursor, optionally within one list. Recycle rules apply. */
+    public function scan(int $organization, int $after, ?array $campaignIds, ?int $list = null): ?object
+    {
         $recycle = app(\App\Modules\DialPolicy\LeadRecycle::class);
         // Skip leads that a recycle rule says must wait or have used their attempts.
         for ($tries = 0; $tries < 200; $tries++) {
-            $lead = $this->candidate($organization, $after, $campaignIds);
+            $lead = $this->candidate($organization, $after, $campaignIds, null, $list);
             if ($lead === null || $recycle->allows($organization, (string) $lead->number)) {
                 return $lead;
             }
@@ -28,7 +37,15 @@ final class SoftphoneAutoLead
         return null;
     }
 
-    private function candidate(int $organization, int $after, ?array $campaignIds): ?object
+    /** Current checks for one specific lead; null when it is no longer eligible for this member. */
+    public function recheck(int $organization, int $lead, ?array $campaignIds): ?object
+    {
+        $found = $this->candidate($organization, $lead - 1, $campaignIds, $lead);
+
+        return $found !== null && app(\App\Modules\DialPolicy\LeadRecycle::class)->allows($organization, (string) $found->number) ? $found : null;
+    }
+
+    private function candidate(int $organization, int $after, ?array $campaignIds, ?int $only = null, ?int $list = null): ?object
     {
         $preferences = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'list-preferences')
             ->select('name', 'fields');
@@ -39,7 +56,7 @@ final class SoftphoneAutoLead
             ->leftJoinSub($preferences, 'prefs', fn ($join) => $join->whereRaw('prefs.name = l.id::text'))
             ->where('r.organization_id', $organization)
             ->whereRaw("(r.attributes->>'phone_number') ~ '^[+]?[0-9][0-9 ().-]*$'")
-            ->select('r.id', 'r.subject_ref')
+            ->select('r.id', 'r.subject_ref', 'r.list_id')
             ->selectRaw("regexp_replace(r.attributes->>'phone_number', '[^0-9]', '', 'g') AS digits")
             ->selectRaw("r.deleted_at IS NULL AND l.deleted_at IS NULL AND r.provenance = 'lab'
                 AND coalesce(prefs.fields->>'active', 'true') = 'true' AS rehearsal");
@@ -52,13 +69,13 @@ final class SoftphoneAutoLead
         }
         $normalized = DB::query()->fromSub($records, 'records')
             ->whereRaw('length(digits) BETWEEN 7 AND 15')
-            ->select('id', 'subject_ref', 'rehearsal', 'campaign_visible')
+            ->select('id', 'subject_ref', 'list_id', 'rehearsal', 'campaign_visible')
             ->selectRaw("CASE WHEN length(digits) = 10 THEN '1' || digits ELSE digits END AS number");
 
         // Multiple lists can contain the same phone. If its owner is ambiguous, skip it entirely.
         $numbers = DB::query()->fromSub($normalized, 'phones')->groupBy('number')
             ->havingRaw('count(DISTINCT subject_ref) = 1')
-            ->selectRaw('number, min(subject_ref) AS subject_ref, min(id) FILTER (WHERE rehearsal AND campaign_visible) AS id');
+            ->selectRaw('number, min(subject_ref) AS subject_ref, min(list_id) FILTER (WHERE rehearsal AND campaign_visible) AS list_id, min(id) FILTER (WHERE rehearsal AND campaign_visible) AS id');
 
         $now = now();
         $consent = Consent::query()->selectRaw("revoked_at IS NULL AND expires_at > ? AND evidence_ref <> ''", [$now])
@@ -69,8 +86,10 @@ final class SoftphoneAutoLead
         $blacklist = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'blacklist')
             ->whereColumn('fields->subject_ref', 'candidate.subject_ref');
 
-        return DB::query()->fromSub($numbers, 'candidate')->where('id', '>', $after)
+        return DB::query()->fromSub($numbers, 'candidate')
+            ->when($only !== null, fn ($query) => $query->where('id', $only), fn ($query) => $query->where('id', '>', $after))
+            ->when($list !== null, fn ($query) => $query->where('list_id', $list))
             ->whereNotIn('subject_ref', $blocked)->whereNotExists($blacklist->toBase())
-            ->where($consent->toBase(), '=', true)->orderBy('id')->first(['id', 'number']);
+            ->where($consent->toBase(), '=', true)->orderBy('id')->first(['id', 'number', 'list_id']);
     }
 }

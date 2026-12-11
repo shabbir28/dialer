@@ -45,12 +45,60 @@ function Section({ kind, title, intro, columns, fields }: {
   </section>
 }
 
+interface HopperState { enabled: boolean; size: number; filled_at: string | null; queued: number; per_list: { list_id: number; list_name: string; leads: number }[] }
+interface MixItem { list_id: number; list_name: string; weight: number }
+
+function HopperPanel() {
+  const { orgId, session, notify } = useWorkspace()
+  const cache = useQueryClient()
+  const base = '/api/v1/organizations/' + orgId
+  const manage = session?.permissions.includes('campaigns.manage') === true
+  const hopper = useQuery({ queryKey: ['hopper', orgId], enabled: !!orgId, queryFn: async ({ signal }) => (await apiRequest<HopperState>(base + '/hopper', { signal })).data })
+  const mix = useQuery({ queryKey: ['list-mix', orgId], enabled: !!orgId, queryFn: async ({ signal }) => (await apiRequest<MixItem[]>(base + '/list-mix', { signal })).data })
+  const lists = useQuery({ queryKey: ['hopper-lists', orgId], enabled: !!orgId && manage, queryFn: ({ signal }) => readDirectory<{ id: number; name: string }>(base + '/lead-lists', signal) })
+  const [size, setSize] = useState('')
+  const [weights, setWeights] = useState<Record<number, string>>({})
+  const refresh = async () => { await cache.invalidateQueries({ queryKey: ['hopper'] }); await cache.invalidateQueries({ queryKey: ['list-mix'] }) }
+  const settings = useMutation({ mutationFn: (body: object) => apiRequest(base + '/hopper/settings', { method: 'PUT', body: JSON.stringify(body) }), onSuccess: async () => { notify('Hopper settings saved.'); await refresh() } })
+  const refill = useMutation({ mutationFn: () => apiRequest(base + '/hopper/refill', { method: 'POST', body: '{}' }), onSuccess: async () => { notify('Hopper refilled.'); await refresh() } })
+  const saveMix = useMutation({
+    mutationFn: () => apiRequest(base + '/list-mix', { method: 'PUT', body: JSON.stringify({ items: Object.entries(weights).filter(([, weight]) => Number(weight) > 0).map(([list, weight]) => ({ list_id: Number(list), weight: Number(weight) })) }) }),
+    onSuccess: async () => { notify('List mix saved. Refill the hopper to apply it.'); await refresh() },
+  })
+  const current = Object.fromEntries((mix.data ?? []).map(item => [item.list_id, String(item.weight)]))
+  const shown = (id: number) => weights[id] ?? current[id] ?? ''
+  const error = settings.error ?? refill.error ?? saveMix.error
+  return <section className="panel p-6" aria-labelledby="hopper-title">
+    <h2 id="hopper-title">Hopper and list mix</h2>
+    <p>With the hopper on, Active mode offers leads from a prepared queue in list-mix order. Every offer is checked again for consent, suppression and recycle rules, so the queue never makes a lead dialable.</p>
+    {hopper.isError ? <ErrorState message={hopper.error.message} retry={() => void hopper.refetch()} /> : !hopper.data ? <Skeleton /> : <>
+      <p><Status tone={hopper.data.enabled ? 'good' : 'neutral'}>{hopper.data.enabled ? 'On' : 'Off'}</Status> {hopper.data.queued} leads queued of {hopper.data.size}
+        {hopper.data.filled_at ? ' · filled ' + new Date(hopper.data.filled_at).toLocaleString() : ''}</p>
+      <ul>{hopper.data.per_list.map(item => <li key={item.list_id}>{item.list_name}: {item.leads}</li>)}</ul>
+      {manage && <div className="flex flex-wrap items-end gap-2">
+        <Button disabled={settings.isPending} onClick={() => settings.mutate({ enabled: !hopper.data.enabled })}>{hopper.data.enabled ? 'Turn off' : 'Turn on'}</Button>
+        <Field label="Hopper size (10 to 1000)"><input inputMode="numeric" value={size} placeholder={String(hopper.data.size)} onChange={event => setSize(event.target.value)} /></Field>
+        <Button disabled={settings.isPending || !/^\d+$/.test(size)} onClick={() => settings.mutate({ size: Number(size) })}>Save size</Button>
+        <Button variant="primary" disabled={refill.isPending} onClick={() => refill.mutate()}>Refill now</Button>
+      </div>}
+    </>}
+    <h3>List mix</h3>
+    <p>Leave a weight empty to leave the list out of the mix once any weights are set. A weight of 2 means two leads from that list for each lead from a list with weight 1.</p>
+    {mix.isError || lists.isError ? <ErrorState message="The lists could not be loaded. Changing the list mix needs access to lead lists." /> : !mix.data || (manage && !lists.data) ? <Skeleton /> : manage ? <form onSubmit={event => { event.preventDefault(); saveMix.mutate() }}>
+      {lists.data!.map(list => <Field key={list.id} label={list.name + ' weight (1 to 20)'}><input inputMode="numeric" pattern="[0-9]*" value={shown(list.id)} onChange={event => setWeights({ ...current, ...weights, [list.id]: event.target.value })} /></Field>)}
+      <Button type="submit" variant="primary" disabled={saveMix.isPending}>Save list mix</Button>
+    </form> : mix.data.length ? <ul>{mix.data.map(item => <li key={item.list_id}>{item.list_name}: {item.weight}</li>)}</ul> : <p>No list mix set.</p>}
+    {error && <ErrorState message={error.message} />}
+  </section>
+}
+
 function DialPolicy() {
   const { orgId } = useWorkspace()
   if (!orgId) return <EmptyState title="Select an organization" />
   return <>
     <PageHeader title="Dialing aids" description="Local caller ID by area code, quick-dial presets and lead recycle. None of them skips consent, suppression or calling-hours checks." />
     <div className="space-y-4">
+      <HopperPanel key={'hopper-' + orgId} />
       <Section key={'ac-' + orgId} kind="areacode-caller-ids" title="Area code caller ID"
         intro="When an agent calls a number in an area code listed here, customers see this number. It must be an approved inbound number of the workspace. An agent's own pick still wins."
         columns={[{ head: 'Area code', cell: item => item.areacode ?? '' }, { head: 'Caller ID', cell: item => item.caller_id ?? '' }]}

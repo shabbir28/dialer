@@ -19,6 +19,17 @@ final class DialPolicyRequest extends ApiRequest
 
         return match ($this->route()->getName()) {
             'areacode-caller-ids.index', 'dial-presets.index', 'lead-recycle.index' => self::paginationRules(),
+            'hopper.show', 'hopper.refill', 'list-mix.show' => [],
+            'hopper.settings' => [
+                'enabled' => ['required_without:size', 'boolean:strict'],
+                'size' => ['required_without:enabled', 'integer:strict', 'between:10,1000'],
+            ],
+            'list-mix.replace' => [
+                'items' => ['present', 'array', 'max:50'],
+                'items.*' => ['array:list_id,weight'],
+                'items.*.list_id' => ['required', 'integer:strict', 'min:1', 'distinct'],
+                'items.*.weight' => ['required', 'integer:strict', 'between:1,20'],
+            ],
             'lead-recycle.store' => [
                 'status' => ['required', \Illuminate\Validation\Rule::in(LeadRecycle::STATUSES)],
                 'delay_minutes' => ['required', 'integer:strict', 'between:0,525600'],

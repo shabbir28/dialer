@@ -19,6 +19,13 @@ Route::prefix('organizations/{organization}')->whereNumber('organization')->grou
         Route::patch('{rule}', 'update')->whereNumber('rule')->name('lead-recycle.update');
         Route::delete('{rule}', 'destroy')->whereNumber('rule')->name('lead-recycle.destroy');
     });
+    Route::controller(\App\Modules\DialPolicy\HopperController::class)->group(function (): void {
+        Route::get('hopper', 'show')->name('hopper.show');
+        Route::put('hopper/settings', 'settings')->name('hopper.settings');
+        Route::post('hopper/refill', 'refill')->name('hopper.refill');
+        Route::get('list-mix', 'mix')->name('list-mix.show');
+        Route::put('list-mix', 'replaceMix')->name('list-mix.replace');
+    });
     Route::controller(DialPresetController::class)->prefix('dial-presets')->group(function (): void {
         Route::get('', 'index')->name('dial-presets.index');
         Route::post('', 'store')->name('dial-presets.store');

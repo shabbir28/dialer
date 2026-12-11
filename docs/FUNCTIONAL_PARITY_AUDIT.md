@@ -78,7 +78,7 @@ Status words: COMPLETE, PARTIAL, UI ONLY, CONFIGURATION ONLY, MOCK, MISSING, BRO
 | --- | --- | --- |
 | Campaigns: CRUD, versions, approve, publish, comparison, assignments | COMPLETE | `routes/campaigns.php`, `CampaignPublishTest`, `CampaignAccessTest` |
 | Campaigns: settings behavior | CONFIGURATION ONLY (108 of 121) | section 2 |
-| Campaigns: clone, per-campaign schedule, state call times, recycle, list mix, auto-alt, presets, AC-CID, hotkeys | PARTIAL (slice 7) | clone (`POST campaigns/{id}/clone`) and state call times done; per-campaign schedule was already covered by the `time_condition` option with Weekly and Holiday rules; presets and AC-CID done (slice 8); lead recycle done for Active mode (slice 10); list mix, auto-alt, hotkeys still MISSING |
+| Campaigns: clone, per-campaign schedule, state call times, recycle, list mix, auto-alt, presets, AC-CID, hotkeys | PARTIAL (slice 7) | clone (`POST campaigns/{id}/clone`) and state call times done; per-campaign schedule was already covered by the `time_condition` option with Weekly and Holiday rules; presets and AC-CID done (slice 8); lead recycle done for Active mode (slice 10); list mix and hopper done for Active mode (slice 11); auto-alt, hotkeys still MISSING |
 | Campaigns: hopper | MISSING | `hopper_*` keys have no table or worker |
 | Users: time sheet | PARTIAL | manual clock in/out only (section 2b) |
 | Users | PARTIAL | CRUD and roles tested; VICIdial "level" is display only, not an authorization level (kept that way on purpose) |
