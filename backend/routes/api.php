@@ -111,6 +111,7 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         'leads' => 'leads',
         'callbacks' => 'callbacks',
         'agents' => 'agents',
+        'remote-agent-lines' => 'agents',
         'call-history' => 'calls',
         'inbound' => 'inbound',
         'routing-policies' => 'routing',

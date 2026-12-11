@@ -27,7 +27,8 @@ export const managementMenu = [
     links: [
       ['/caller-id-sources', 'Caller ID Sources'],
       ['/transfer-destinations', 'Transfer Destinations'],
-      ['/remote-agents', 'Remote Agents'],
+      ['/remote-agent-lines', 'Remote Agents'],
+      ['/remote-agents', 'Remote Endpoints'],
       ['/carriers', 'SIP Trunks'],
       ['/phones', 'Extensions'],
     ],

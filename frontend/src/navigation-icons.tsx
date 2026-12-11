@@ -28,6 +28,7 @@ const destinations: Record<string, Entry> = {
   '/caller-id-sources': { icon: IconIdBadge2 },
   '/transfer-destinations': { icon: IconArrowsExchange },
   '/remote-agents': { icon: IconDeviceLaptop },
+  '/remote-agent-lines': { icon: IconDeviceLaptop },
   '/carriers': { icon: IconNetwork },
   '/sip-profiles': { icon: IconPlugConnected },
   '/load-balancing': { icon: IconShare },
