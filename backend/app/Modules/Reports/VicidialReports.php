@@ -15,6 +15,8 @@ use Illuminate\Validation\ValidationException;
  */
 final class VicidialReports
 {
+    use MoreVicidialReports;
+
     private const ROW_LIMIT = 50000;
     private const SIGN_IN = 'identity.session.signed_in';
     private const SIGN_OUT = 'identity.session.signed_out';
@@ -36,6 +38,15 @@ final class VicidialReports
         'team-performance' => ['Team Performance Detail', 'Agents'],
         'user-group-hourly' => ['User Group Hourly Report', 'Users'],
         'lists-overview' => ['Lists Pass Report', 'Lists'],
+        'outbound-interval' => ['Outbound Summary Interval Report', 'Outbound'],
+        'inbound-hourly' => ['Inbound Summary Hourly Report', 'Inbound'],
+        'list-statuses' => ['Lists Campaign Statuses Report', 'Lists'],
+        'called-counts' => ['Called Counts List IDs Report', 'Lists'],
+        'campaign-statuses' => ['Campaign Status List Report', 'Lists'],
+        'lead-source' => ['Outbound Lead Source Report', 'Lists'],
+        'performance-comparison' => ['Performance Comparison Report', 'Agents'],
+        'agent-days-time' => ['Single Agent Daily Time', 'Agents'],
+        'time-sheet' => ['User Time Sheet', 'Users'],
     ];
 
     /** @param array{from:string,to:string,timezone:string,campaign_ids?:list<int>,user_ids?:list<int>,team_ids?:list<int>} $input */
@@ -63,6 +74,15 @@ final class VicidialReports
             'team-performance' => $this->teams($organization, $from, $to, $users),
             'user-group-hourly' => $this->groupHourly($organization, $from, $to, $users, $input['timezone']),
             'lists-overview' => $this->lists($organization),
+            'outbound-interval' => $this->outboundInterval($organization, $from, $to, $users),
+            'inbound-hourly' => $this->inboundHourly($organization, $from, $to, $users),
+            'list-statuses' => $this->listStatuses($organization),
+            'called-counts' => $this->calledCounts($organization),
+            'campaign-statuses' => $this->campaignStatuses($organization),
+            'lead-source' => $this->leadSources($organization),
+            'performance-comparison' => $this->performanceComparison($organization, $from, $to, $users),
+            'agent-days-time' => $this->agentDays($organization, $from, $to, $users, false),
+            'time-sheet' => $this->agentDays($organization, $from, $to, $users, true),
         };
 
         return [

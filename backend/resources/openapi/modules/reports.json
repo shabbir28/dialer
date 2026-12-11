@@ -1358,6 +1358,15 @@
               "user-login",
               "export-calls",
               "lists-overview",
+              "outbound-interval",
+              "inbound-hourly",
+              "list-statuses",
+              "called-counts",
+              "campaign-statuses",
+              "lead-source",
+              "performance-comparison",
+              "agent-days-time",
+              "time-sheet",
               "team-performance",
               "user-group-hourly"
             ]

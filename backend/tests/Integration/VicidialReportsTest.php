@@ -62,6 +62,40 @@ final class VicidialReportsTest extends WorkspaceTestCase
         $this->report($org, 'lists-overview')->assertOk();
     }
 
+    public function test_the_lead_interval_and_comparison_reports(): void
+    {
+        [$admin, $organization] = $this->member();
+        $this->asMember($admin);
+        $org = $organization->id;
+        $list = DB::table('lead_lists')->insertGetId(['organization_id' => $org, 'name' => 'Main', 'fields' => '[]']);
+        foreach ([['2145550001', 'WEB1', 'V1'], ['2145550002', 'WEB1', 'V2'], ['2145550003', '', '']] as [$phone, $source, $vendor]) {
+            DB::table('lead_records')->insert(['organization_id' => $org, 'list_id' => $list, 'subject_ref' => 'sub_'.Str::lower(Str::random(10)),
+                'attributes' => json_encode(['phone_number' => $phone, 'source_id' => $source, 'vendor_lead_code' => $vendor]), 'provenance' => 'lab']);
+        }
+        $at = now()->subMinutes(20);
+        foreach ([['12145550001', 'SALE', 60], ['12145550001', 'NA', 0], ['12145550002', 'NA', 0]] as [$number, $status, $seconds]) {
+            DB::table('softphone_calls')->insert(['organization_id' => $org, 'user_id' => $admin->id, 'client_ref' => (string) Str::uuid(), 'direction' => 'outbound', 'number' => $number,
+                'outcome' => $seconds > 0 ? 'completed' : 'cancelled', 'duration_seconds' => $seconds, 'disposition' => $status, 'started_at' => $at, 'created_at' => $at]);
+        }
+        $statuses = $this->report($org, 'list-statuses')->assertOk()->json('data.sections.0');
+        $this->assertSame(3, $statuses['totals']['leads']);
+        $this->assertSame(2, $statuses['totals']['s_NA']);   // the latest call of leads 1 and 2 was NA
+        $this->assertSame(1, $statuses['totals']['s_NEW']);
+        $counts = $this->report($org, 'called-counts')->assertOk()->json('data.sections.0.totals');
+        $this->assertSame(1, $counts['c0']);
+        $this->assertSame(1, $counts['c1']);
+        $this->assertSame(1, $counts['c2']);
+        $sources = $this->report($org, 'lead-source')->assertOk()->json('data.sections.0.rows');
+        $this->assertSame('WEB1', $sources[1]['group']);
+        $this->assertSame(2, $sources[1]['leads']);
+        $this->report($org, 'campaign-statuses')->assertOk();
+        $this->assertSame(3, $this->report($org, 'outbound-interval')->assertOk()->json('data.sections.0.totals.calls'));
+        $this->assertSame(24, count($this->report($org, 'inbound-hourly')->assertOk()->json('data.sections.0.rows')));
+        $this->assertSame(1, count($this->report($org, 'performance-comparison')->assertOk()->json('data.sections.0.rows')));
+        $this->report($org, 'agent-days-time')->assertOk();
+        $this->report($org, 'time-sheet')->assertOk();
+    }
+
     public function test_the_agent_filter_narrows_every_report(): void
     {
         [$admin, $organization] = $this->member();
