@@ -120,6 +120,21 @@ final class LeadQueueTest extends WorkspaceTestCase
         $this->assertSame([$b, $c], $this->ids(), 'two NA calls exceed the attempt maximum of 1');
     }
 
+    public function test_the_campaign_lead_filter_limits_the_leads_that_are_dialed(): void
+    {
+        $this->boot(['dial_statuses' => 'NEW -']);
+        $list = $this->list('Filtered');
+        $tx = $this->lead($list, '2145550001', 'Aa', ['state' => 'TX']);
+        $this->lead($list, '2125550002', 'Bb', ['state' => 'NY']);
+        DB::table('lead_filters')->insert(['organization_id' => $this->org, 'code' => 'TXONLY', 'name' => 'TX', 'rules' => json_encode([['field' => 'state', 'operator' => 'is exactly', 'values' => ['TX']]]),
+            'revision' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $this->assertCount(2, $this->ids());
+        $this->change(['lead_filter_id' => 'TXONLY']);
+        $this->assertSame([$tx], $this->ids());
+        $this->change(['lead_filter_id' => 'GONE']);
+        $this->assertCount(2, $this->ids(), 'a filter that no longer exists filters nothing');
+    }
+
     public function test_resetting_the_called_status_of_a_list_puts_its_leads_back_in_the_queue(): void
     {
         $this->boot(['dial_statuses' => 'NEW -']);

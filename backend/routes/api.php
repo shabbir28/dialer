@@ -118,6 +118,7 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         'dialing' => 'dialing',
         'campaigns' => 'campaigns',
         'scripts' => 'campaigns',
+        'filters' => 'leads',
         'carrier-inventory' => 'carriers',
         'billing' => 'billing',
         'integrations' => 'integrations',

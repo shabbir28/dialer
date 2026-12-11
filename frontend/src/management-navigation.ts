@@ -63,7 +63,7 @@ export const managementMenu = [
       ['/disposition-codes', 'Dispositions'],
       ['/pause-codes', 'Pause Codes'],
       ['/custom-fields', 'Custom Fields'],
-      ['/lead-filters', 'Lead Filters'],
+      ['/filters', 'Filters'],
       ['/softphone', 'Softphone'],
       ['/global-settings', 'Global Settings'],
     ],

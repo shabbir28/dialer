@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Agents;
 
+use App\Modules\Leads\LeadFilterController;
+use App\Modules\Leads\LeadFilterMatcher;
 use App\Modules\Campaigns\CampaignSettings;
 use App\Modules\Identity\User;
 use App\Modules\Leads\ListVicidial;
@@ -81,6 +83,9 @@ final class LeadQueue
         $callLimit = (int) $s['call_count_limit'];
         $dailyLimit = (int) $s['daily_call_count_limit'];
 
+        // The campaign's Lead Filter: only leads whose fields satisfy every condition of the filter are dialed.
+        $filter = LeadFilterController::rulesFor($organization, $s['lead_filter_id']);
+
         $leads = [];
         foreach ($pool as $row) {
             $record = $records->get($row->id);
@@ -88,6 +93,9 @@ final class LeadQueue
                 continue;
             }
             $attributes = json_decode((string) $record->attributes, true) ?: [];
+            if ($filter !== null && ! LeadFilterMatcher::matches($attributes, $filter)) {
+                continue;
+            }
             $main = $this->digits((string) $row->number);
             $numbers = array_values(array_unique(array_filter([$main, ...$this->alternates($s['auto_alt_dial'], $attributes)])));
             // The lead's state: calls to any of its numbers since its list's last "reset called status"; the latest one decides its status.

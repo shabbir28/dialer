@@ -52,7 +52,7 @@ const destinations: Record<string, Entry> = {
   '/disposition-codes': { icon: IconListCheck },
   '/pause-codes': { icon: IconPlayerPause },
   '/custom-fields': { icon: IconForms },
-  '/lead-filters': { icon: IconFilter },
+  '/filters': { icon: IconFilter },
   '/softphone': { icon: IconPhone },
   '/global-settings': { icon: IconAdjustmentsHorizontal },
   '/foundation': { icon: IconHeartRateMonitor },
