@@ -13,6 +13,7 @@ import { DataTable } from './DataTable'
 import { extensionProfilesUrl, NewUserExtension, UserExtension } from './modules/management/UserExtension'
 import { UserOrganizationAccess } from './modules/management/UserOrganizationAccess'
 import { assignCampaigns, CampaignAccessEditor, CampaignsCell, NewUserCampaignPicker, useCampaignAssignments } from './modules/management/CampaignAccess'
+import { TwoFactorPanel } from './modules/security/TwoFactorPanel'
 import { usePlatformRoles } from './modules/management/platform-roles'
 import './modules/management/outbound.css'
 import { downloadInventory } from './modules/inventory-csv'
@@ -34,6 +35,7 @@ import {
 const credentials = z.object({
   email: z.email('Enter a valid email address.'),
   password: z.string().min(1, 'Enter your password.'),
+  code: z.string().max(32).optional(),
 })
 const newUser = z.object({
   name: z.string().trim().min(1, 'Enter a name.').max(100),
@@ -108,7 +110,7 @@ export function LoginPage() {
     mutationFn: async (values: z.infer<typeof credentials>) => {
       await initializeCsrf()
       return (
-        await apiRequest<SessionUser>('/api/v1/auth/login', { method: 'POST', body: JSON.stringify(values) })
+        await apiRequest<SessionUser>('/api/v1/auth/login', { method: 'POST', body: JSON.stringify({ ...values, code: values.code?.trim() || undefined }) })
       ).data
     },
     onSuccess: (user) => {
@@ -117,6 +119,7 @@ export function LoginPage() {
     },
     onSettled: () => resetField('password'),
   })
+  const needsCode = login.error instanceof ApiError && login.error.fields.code !== undefined
   if (session) return <Navigate to={destination} replace />
   return (
     <>
@@ -163,7 +166,18 @@ export function LoginPage() {
           </div>
           {errors.password && <small id="signin-password-error" role="alert">{errors.password.message}</small>}
         </div>
-        <SaveError error={login.error} />
+        {needsCode && (
+          <div className="field">
+            <label htmlFor="signin-code">Authenticator or recovery code</label>
+            <input {...register('code')} id="signin-code" inputMode="text" autoComplete="one-time-code" maxLength={32} autoFocus />
+            <small role="status">
+              {login.error instanceof ApiError && login.error.fields.code === 'two_factor_required'
+                ? 'This account uses two-factor authentication. Enter the code from your authenticator app.'
+                : login.error?.message}
+            </small>
+          </div>
+        )}
+        {!needsCode && <SaveError error={login.error} />}
         <Button type="submit" variant="primary" disabled={login.isPending || sessionLoading}>
           {login.isPending ? 'Signing in…' : 'Sign in'}
         </Button>
@@ -223,6 +237,7 @@ export function AccessPage() {
             </EmptyState>
           )}
         </section>
+        <TwoFactorPanel />
       </div>
     </>
   )

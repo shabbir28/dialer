@@ -98,7 +98,7 @@ Engines from your list, checked against code:
 
 | Engine | Status |
 | --- | --- |
-| Authentication, Permission, Audit | COMPLETE (`Identity`, policies, `identity_audit_events`); two-factor and password reset MISSING |
+| Authentication, Permission, Audit | COMPLETE (`Identity`, policies, `identity_audit_events`); two-factor DONE (slice 4, authenticator app plus recovery codes); password reset still MISSING (needs an outbound mail channel) |
 | Campaign, Lead, Eligibility (consent, DNC) | COMPLETE for storage and checks; Eligibility is fail-closed and tested (`ComplianceTest`) |
 | Agent state | PARTIAL: states stored on memberships; transitions driven by mock events |
 | Telephony | MOCK |

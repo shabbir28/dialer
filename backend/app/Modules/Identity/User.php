@@ -24,11 +24,11 @@ final class User extends Authenticatable
         'routing', 'dialing', 'callbacks', 'recordings', 'monitoring', 'reports', 'provider'];
 
     protected $fillable = ['name', 'email', 'password', 'platform_role', 'platform_role_id'];
-    protected $hidden = ['password', 'session_version'];
+    protected $hidden = ['password', 'session_version', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_last_step'];
 
     protected function casts(): array
     {
-        return ['password' => 'hashed', 'active' => 'boolean', 'session_version' => 'integer', 'platform_role_id' => 'integer', 'deleted_at' => 'datetime'];
+        return ['password' => 'hashed', 'active' => 'boolean', 'session_version' => 'integer', 'platform_role_id' => 'integer', 'deleted_at' => 'datetime', 'two_factor_confirmed_at' => 'datetime'];
     }
 
     public function customPlatformRole(): BelongsTo

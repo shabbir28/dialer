@@ -15,6 +15,13 @@ Route::middleware('web')->name('identity.')->group(function (): void {
         Route::get('security/ip-allowlist', [\App\Modules\SystemAdmin\IpAccessController::class, 'show'])->name('network.show');
         Route::put('security/ip-allowlist', [\App\Modules\SystemAdmin\IpAccessController::class, 'update'])->name('network.update');
         Route::get('auth/me', [SessionController::class, 'me'])->name('me');
+        Route::get('auth/two-factor', [\App\Modules\Identity\TwoFactorController::class, 'show'])->name('two-factor.show');
+        Route::middleware('throttle:10,1')->group(function (): void {
+            Route::post('auth/two-factor/setup', [\App\Modules\Identity\TwoFactorController::class, 'setup'])->name('two-factor.setup');
+            Route::post('auth/two-factor/confirm', [\App\Modules\Identity\TwoFactorController::class, 'confirm'])->name('two-factor.confirm');
+            Route::post('auth/two-factor/disable', [\App\Modules\Identity\TwoFactorController::class, 'disable'])->name('two-factor.disable');
+        });
+        Route::post('identity/users/{user}/two-factor/reset', [\App\Modules\Identity\TwoFactorController::class, 'reset'])->whereNumber('user')->name('users.two-factor-reset');
         Route::post('auth/logout', [SessionController::class, 'logout'])->name('logout');
         Route::get('identity/roles', [PlatformRoleController::class, 'index'])->name('roles.index');
         Route::post('identity/roles', [PlatformRoleController::class, 'store'])->name('roles.store');
