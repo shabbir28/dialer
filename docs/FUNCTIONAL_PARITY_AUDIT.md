@@ -37,6 +37,28 @@ The 13 consumers are mostly the real-time view (`Monitoring/MonitoringRealtime.p
 
 Required before any of these is called complete: a named consumer (policy, service or event handler), a test that changes the value and observes a different outcome, and, for compliance keys, a test that the setting can never weaken the Compliance module's fail-closed result.
 
+## 2a. First consumers added (2026-12-11, slice 1)
+
+`backend/app/Modules/Campaigns/CampaignPolicy.php` now applies published campaign options to the people assigned to the campaign. Rules: only assigned campaigns count; Super Admin and unassigned members are not restricted (existing organizations behave as before); with several campaigns the most restrictive value wins; options only remove abilities and never bypass Compliance; `enforce_hours` fails closed (missing or unreadable time condition counts as closed).
+
+| Option | Now acts on |
+| --- | --- |
+| `permit_manual`, `allow_manual` (false) | removes `manual_dial` from the agent's dialer permissions (`AgentDialerPolicy::state`), so manual dial, Active mode and the agent portal refuse it with 403 |
+| `permit_transfer`, `permit_quick_transfer` | removes `transfer` |
+| `permit_pause` | removes `pause` |
+| `permit_hangup` | removes `hangup` |
+| `permit_callback` | removes `callback_disposition` |
+| `enforce_hours` + `time_condition` | outside the time condition (weekly, holiday and custom rules, time zone aware) manual dialing and Active mode are refused |
+| `approved_manual_only` | `SoftphoneDialController` refuses (403) a manual dial whose number is not eligible, instead of simulating it |
+
+Also fixed: `SoftphoneDialController` never checked the `manual_dial` permission, so a group that had manual dial switched off could still start a call through that endpoint. It now calls `authorize($state, 'manual_dial')`.
+
+Deliberately not consumed: `require_consent`. Consent for Active mode is already mandatory (`SoftphoneAutoLead`) and a campaign toggle must not be able to switch it off. It stays enforced regardless of the option.
+
+Still **configuration only**: `permit_threeway`, `permit_pause_code`, `permit_search`, `permit_modify`, `permit_skip`, `permit_record`, `permit_voicemail`, `permit_conference`, `permit_park`, `permit_hold`, `permit_join`, `permit_dtmf` (they need to be mapped onto the call-control operations), and all dialing, hopper, pacing, press-1, preview and blended settings. Consumers with a backend reference: 13 before, 23 of 121 now (counting the options above).
+
+Executed: new `CampaignPolicyTest` (6 tests), a new softphone dial test (assigned member: unchanged when unassigned, refused with approved-numbers-only, refused with manual dial denied, allowed again when the options relax), PHPUnit 130, integration suite (see PROJECT_STATUS.md). Not executed: a real call; the provider is the mock.
+
 ## 3. Module register
 
 Status words: COMPLETE, PARTIAL, UI ONLY, CONFIGURATION ONLY, MOCK, MISSING, BROKEN, UNVERIFIED. "Both modes" is satisfied everywhere that the VICIdial frame calls the same `/api/v1` endpoints as Software Mode (checked in `frontend/src/modules/vicidial/listings.tsx`); no second engine exists.

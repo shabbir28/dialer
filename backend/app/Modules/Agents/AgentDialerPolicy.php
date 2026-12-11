@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Agents;
 
+use App\Modules\Campaigns\CampaignPolicy;
 use App\Modules\Identity\User;
 use App\Modules\Organizations\DirectoryAccess;
 use App\Modules\Organizations\DialerRestrictions;
@@ -20,6 +21,8 @@ final class AgentDialerPolicy
             ->where('membership.organization_id', $organization)->where('membership.user_id', $actor->id)
             ->firstOrFail(['membership.agent_paused', 'team.id', 'team.name', 'team.dialer_restrictions']);
         $denied = json_decode($membership->dialer_restrictions ?? '[]', true, flags: JSON_THROW_ON_ERROR);
+        // Published campaign options can only remove abilities from the group's own permissions.
+        $denied = array_values(array_unique([...$denied, ...app(CampaignPolicy::class)->forMember($actor, $organization)['denied']]));
 
         return [
             'mode' => 'simulation',

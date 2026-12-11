@@ -107,6 +107,38 @@ final class SoftphoneDialTest extends TestCase
         $switch($off->id, $occupied->id)->assertForbidden();
     }
 
+    public function test_published_campaign_options_restrict_manual_dialing_for_assigned_members(): void
+    {
+        $role = \App\Modules\Identity\PlatformRole::create(['name' => 'Desk '.Str::random(6), 'name_key' => Str::random(12)]);
+        $member = User::create(['name' => 'Assigned', 'email' => Str::uuid().'@example.test', 'password' => Str::random(40), 'platform_role' => 'custom', 'platform_role_id' => $role->id])->refresh();
+        $this->org->members()->attach($member, ['role' => 'owner']);
+        $this->desk($this->org, '1001', ['assigned_user_id' => $member->id]);
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($member, 'web')->withSession(['identity.version' => $member->session_version, 'identity.expires_at' => now()->addHour()->timestamp]);
+
+        // Not assigned to any campaign: behaviour is unchanged.
+        $this->dial('+15550100000')->assertOk()->assertJsonPath('data.dispatched', false);
+
+        $campaign = DB::table('campaigns')->insertGetId(['organization_id' => $this->org->id, 'code' => 'RESTRICT', 'name' => 'Restricted', 'kind' => 'outreach',
+            'current_version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $version = DB::table('campaign_configuration_versions')->insertGetId(['registry_id' => $campaign, 'version' => 1, 'base_version' => 0, 'desired_state' => 'active',
+            'rollback_plan' => 'none', 'review_state' => 'published', 'author_id' => $this->user->id, 'created_at' => now(), 'updated_at' => now()]);
+        $options = fn (array $values) => DB::table('campaign_version_options')->updateOrInsert(['version_id' => $version], ['options' => json_encode((object) $values)]);
+        DB::table('campaign_assignments')->insert(['organization_id' => $this->org->id, 'user_id' => $member->id, 'campaign_id' => $campaign, 'created_at' => now()]);
+
+        // Approved numbers only: a number with no consented lead record is refused instead of simulated.
+        $options(['approved_manual_only' => true]);
+        $this->dial('+15550100000')->assertForbidden();
+
+        // Manual dialing denied outright.
+        $options(['permit_manual' => 'Deny']);
+        $this->dial('+15550100000')->assertForbidden();
+
+        // Allowed again once the published options no longer restrict it.
+        $options(['permit_manual' => 'Allow']);
+        $this->dial('+15550100000')->assertOk();
+    }
+
     public function test_custom_role_members_can_dial_from_their_extension_but_portal_agents_cannot(): void
     {
         $this->assignExtension();

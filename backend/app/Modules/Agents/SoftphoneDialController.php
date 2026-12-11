@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Agents;
 
 use App\Modules\CallControl\CallEventBroadcaster;
+use App\Modules\Campaigns\CampaignPolicy;
 use App\Modules\CallControl\OriginateGuard;
 use App\Modules\Foundation\Http\ApiResponse;
 use App\Modules\Organizations\DirectoryAccess;
@@ -32,9 +33,12 @@ final class SoftphoneDialController
         CallProvider $provider,
         WebRtcEndpoints $endpoints,
         CallEventBroadcaster $stream,
+        CampaignPolicy $campaigns,
     ): JsonResponse {
         DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
-        abort_if($dialer->state($organization, $request->user())['paused'], 409, 'Resume availability before starting a call.');
+        $state = $dialer->state($organization, $request->user());
+        abort_if($state['paused'], 409, 'Resume availability before starting a call.');
+        $dialer->authorize($state, 'manual_dial');
         $destination = $request->validated('destination');
         $line = $extensions->resolve($organization, $request->user());
         if ($line === null) {
@@ -44,6 +48,8 @@ final class SoftphoneDialController
         abort_if($request->has('expected_extension') && $request->validated('expected_extension') !== $number,
             409, 'Your extension changed. Refresh the softphone before dialing.');
         $eligibility = $guard->check($organization, $destination);
+        abort_if($campaigns->forMember($request->user(), $organization)['approved_manual_only'] && ! $eligibility['eligible'],
+            403, 'Your campaign allows manual dialing of approved numbers only.');
         $input = ['extension' => $number, 'destination' => $destination, 'caller_id' => $dids->selected($organization, $request->user(), $line) ?: $extensions->callerId($organization, $number)];
         $endpoint = SoftphoneExtension::browserEndpoint($line, $request->user());
         if ($endpoint !== $number) {
