@@ -11,7 +11,11 @@ interface StatusRow { user_id: number; name: string; user_group: string | null; 
 interface DetailRow { event: string; at: string; ip: string | null }
 
 const hours = (seconds: number) => Math.floor(seconds / 3600) + ':' + String(Math.floor((seconds % 3600) / 60)).padStart(2, '0')
-const day = (offset = 0) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10)
+// Local calendar dates: the report window is read in the browser's own time zone.
+const day = (offset = 0) => {
+  const d = new Date(Date.now() + offset * 86400000)
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
+}
 
 /** VICIdial's Timeclock: clock in and out, and (with the agents permission) the three timeclock reports. */
 export function Timeclock({ orgId, canReport }: { orgId: number; canReport: boolean }) {
