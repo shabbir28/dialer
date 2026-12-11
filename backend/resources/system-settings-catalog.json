@@ -106,15 +106,64 @@
     {
      "key": "language_method",
      "label": "Language Method",
-     "kind": "str",
+     "kind": "sel",
      "default": "DISABLED",
+     "options": [
+      "DISABLED",
+      "MULTI_LANGUAGE",
+      "USER_SPECIFIED"
+     ],
      "effect": "stored"
     },
     {
      "key": "default_language",
      "label": "Default Language",
-     "kind": "str",
-     "default": "en",
+     "kind": "sel",
+     "default": "default English",
+     "options": [
+      "default English",
+      "666",
+      "8980",
+      "900",
+      "AR",
+      "BENGALI",
+      "czech",
+      "EN",
+      "es",
+      "fr",
+      "german",
+      "grrek",
+      "hindi",
+      "it",
+      "JP",
+      "MyLan",
+      "NL",
+      "Polski",
+      "Portugues",
+      "ru"
+     ],
+     "option_labels": {
+      "666": "666 - Turkish",
+      "900": "900 - 900",
+      "8980": "8980 - 8980 Spanish",
+      "default English": "default English",
+      "AR": "AR - Arabic Language",
+      "BENGALI": "BENGALI - BENGALI",
+      "czech": "czech - Czech",
+      "EN": "EN - en-us",
+      "es": "es - Espanol",
+      "fr": "fr - french",
+      "german": "german - german",
+      "grrek": "grrek - greek",
+      "hindi": "hindi - hindi",
+      "it": "it - italiano",
+      "JP": "JP - Japanese",
+      "MyLan": "MyLan - Traditional Chinese",
+      "NL": "NL - Nederland",
+      "Polski": "Polski - Polski",
+      "Portugues": "Portugues - Portugues Brasil",
+      "ru": "ru - ru"
+     },
      "effect": "stored"
     },
     {
@@ -127,8 +176,14 @@
     {
      "key": "agent_disable_display",
      "label": "Agent Disable Display",
-     "kind": "str",
+     "kind": "sel",
      "default": "ALL",
+     "options": [
+      "NOT_ACTIVE",
+      "LIVE_AGENT",
+      "EXTERNAL",
+      "ALL"
+     ],
      "effect": "stored"
     },
     {
@@ -141,8 +196,15 @@
     {
      "key": "auto_check_crashed_tables",
      "label": "Auto Check DB Crashed Tables",
-     "kind": "tog",
+     "kind": "sel",
      "default": "0",
+     "options": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4"
+     ],
      "effect": "stored"
     },
     {
@@ -270,22 +332,88 @@
     {
      "key": "agent_screen_header_date_format",
      "label": "Agent Screen Header Date Format",
-     "kind": "str",
+     "kind": "sel",
      "default": "MS_DASH_24HR",
+     "options": [
+      "MS_DASH_24HR",
+      "MS_DASH_AMPM",
+      "MS_SLASH_24HR",
+      "MS_SLASH_AMPM",
+      "DS_DASH_24HR",
+      "DS_DASH_AMPM",
+      "DS_SLASH_24HR",
+      "DS_SLASH_AMPM",
+      "AL_TEXT_24HR",
+      "AL_TEXT_AMPM"
+     ],
+     "option_labels": {
+      "MS_DASH_24HR": "MS_DASH_24HR - 2026-12-12 23:59:59",
+      "MS_DASH_AMPM": "MS_DASH_AMPM - 2026-12-12 11:59:59 PM",
+      "MS_SLASH_24HR": "MS_SLASH_24HR - 2026/12/12 23:59:59",
+      "MS_SLASH_AMPM": "MS_SLASH_AMPM - 2026/12/12 11:59:59 PM",
+      "DS_DASH_24HR": "DS_DASH_24HR - 12-12-2026 23:59:59",
+      "DS_DASH_AMPM": "DS_DASH_AMPM - 12-12-2026 11:59:59 PM",
+      "DS_SLASH_24HR": "DS_SLASH_24HR - 12/12/2026 23:59:59",
+      "DS_SLASH_AMPM": "DS_SLASH_AMPM - 12/12/2026 11:59:59 PM",
+      "AL_TEXT_24HR": "AL_TEXT_24HR - Sat 12 Dec 2026 23:59:59",
+      "AL_TEXT_AMPM": "AL_TEXT_AMPM - Sat 12 Dec 2026 11:59:59 PM"
+     },
      "effect": "stored"
     },
     {
      "key": "agent_screen_customer_date_format",
      "label": "Agent Screen Customer Date Format",
-     "kind": "str",
+     "kind": "sel",
      "default": "AL_TEXT_AMPM",
+     "options": [
+      "MS_DASH_24HR",
+      "MS_DASH_AMPM",
+      "MS_SLASH_24HR",
+      "MS_SLASH_AMPM",
+      "DS_DASH_24HR",
+      "DS_DASH_AMPM",
+      "DS_SLASH_24HR",
+      "DS_SLASH_AMPM",
+      "AL_TEXT_24HR",
+      "AL_TEXT_AMPM"
+     ],
+     "option_labels": {
+      "MS_DASH_24HR": "MS_DASH_24HR - 2026-12-12 23:59:59",
+      "MS_DASH_AMPM": "MS_DASH_AMPM - 2026-12-12 11:59:59 PM",
+      "MS_SLASH_24HR": "MS_SLASH_24HR - 2026/12/12 23:59:59",
+      "MS_SLASH_AMPM": "MS_SLASH_AMPM - 2026/12/12 11:59:59 PM",
+      "DS_DASH_24HR": "DS_DASH_24HR - 12-12-2026 23:59:59",
+      "DS_DASH_AMPM": "DS_DASH_AMPM - 12-12-2026 11:59:59 PM",
+      "DS_SLASH_24HR": "DS_SLASH_24HR - 12/12/2026 23:59:59",
+      "DS_SLASH_AMPM": "DS_SLASH_AMPM - 12/12/2026 11:59:59 PM",
+      "AL_TEXT_24HR": "AL_TEXT_24HR - Sat 12 Dec 2026 23:59:59",
+      "AL_TEXT_AMPM": "AL_TEXT_AMPM - Sat 12 Dec 2026 11:59:59 PM"
+     },
      "effect": "stored"
     },
     {
      "key": "agent_screen_customer_phone_format",
      "label": "Agent Screen Customer Phone Format",
-     "kind": "str",
+     "kind": "sel",
      "default": "US_PARN",
+     "options": [
+      "US_DASH",
+      "US_PARN",
+      "MS_NODS",
+      "UK_DASH",
+      "AU_SPAC",
+      "IT_DASH",
+      "FR_SPAC"
+     ],
+     "option_labels": {
+      "US_DASH": "US_DASH 000-000-0000",
+      "US_PARN": "US_PARN (000)000-0000",
+      "MS_NODS": "MS_NODS 0000000000",
+      "UK_DASH": "UK_DASH 00 0000-0000",
+      "AU_SPAC": "AU_SPAC 000 000 000",
+      "IT_DASH": "IT_DASH 0000-000-000",
+      "FR_SPAC": "FR_SPAC 00 00 00 00 00"
+     },
      "effect": "stored"
     },
     {
@@ -333,8 +461,13 @@
     {
      "key": "agent_browser_call_alerts",
      "label": "Agent Browser Call Alerts",
-     "kind": "tog",
+     "kind": "sel",
      "default": "0",
+     "options": [
+      "0",
+      "1",
+      "2"
+     ],
      "effect": "stored"
     },
     {
@@ -354,26 +487,93 @@
     {
      "key": "agent_hidden_browser_sound",
      "label": "Agent Hidden Browser Sound",
-     "kind": "str",
+     "kind": "sel",
      "default": "click_quiet",
+     "options": [
+      "---NONE---",
+      "click_quiet",
+      "click_single",
+      "slide_down",
+      "slide_up",
+      "swish",
+      "teleport1",
+      "teleport2",
+      "ticking_two",
+      "ticking_four",
+      "ticking_six",
+      "whip",
+      "whistle_up",
+      "whistle_two",
+      "whistle_three",
+      "whoosh",
+      "xylophone1",
+      "xylophone2",
+      "xylophone3",
+      "xylophone4",
+      "20Hz_tone"
+     ],
      "effect": "stored"
     },
     {
      "key": "agent_hidden_browser_volume",
      "label": "Agent Hidden Browser Sound Volume",
-     "kind": "int",
+     "kind": "sel",
      "default": "25",
-     "min": 0,
-     "max": 100,
+     "options": [
+      "0",
+      "1",
+      "5",
+      "10",
+      "15",
+      "20",
+      "25",
+      "30",
+      "35",
+      "40",
+      "45",
+      "50",
+      "55",
+      "60",
+      "65",
+      "70",
+      "75",
+      "80",
+      "85",
+      "90",
+      "95",
+      "100"
+     ],
      "effect": "stored"
     },
     {
      "key": "agent_hidden_browser_sound_seconds",
      "label": "Agent Hidden Browser Sound Seconds",
-     "kind": "int",
+     "kind": "sel",
      "default": "0",
-     "min": 0,
-     "max": 3600,
+     "options": [
+      "0",
+      "1",
+      "5",
+      "10",
+      "15",
+      "20",
+      "25",
+      "30",
+      "35",
+      "40",
+      "45",
+      "50",
+      "55",
+      "60",
+      "65",
+      "70",
+      "75",
+      "80",
+      "85",
+      "90",
+      "95",
+      "100"
+     ],
      "effect": "stored"
     },
     {
@@ -407,8 +607,13 @@
     {
      "key": "anyone_callback_inactive_lists",
      "label": "Anyone Callback Inactive Lists",
-     "kind": "str",
+     "kind": "sel",
      "default": "default",
+     "options": [
+      "default",
+      "NO_ADD_TO_HOPPER",
+      "KEEP_IN_HOPPER"
+     ],
      "effect": "stored"
     },
     {
@@ -428,9 +633,9 @@
     {
      "key": "sounds_web_directory",
      "label": "Sounds Web Directory",
-     "kind": "ro",
+     "kind": "str",
      "default": "",
-     "effect": "info"
+     "effect": "stored"
     },
     {
      "key": "custom_agent_login_sound",

@@ -6,7 +6,7 @@ import { Button, ErrorState, PageHeader, Skeleton, Status } from '../../ui'
 
 type Effect = 'live' | 'builtin' | 'stored' | 'external' | 'info'
 interface SettingField {
-  key: string; label: string; kind: string; effect: Effect; default?: string; help?: string; options?: string[]; min?: number; max?: number
+  key: string; label: string; kind: string; effect: Effect; default?: string; help?: string; options?: string[]; option_labels?: Record<string, string>; min?: number; max?: number
   value: string | string[] | null; set?: boolean
 }
 interface Section { id: string; title: string; note: string; fields: SettingField[] }
@@ -25,7 +25,7 @@ function Control({ field, value, onChange }: { field: SettingField; value: strin
     case 'ro': return <span>{String(field.value ?? '')}</span>
     case 'tog': return <select {...common} value={text} onChange={e => onChange(e.target.value)}><option value="0">0</option><option value="1">1</option></select>
     case 'yn': return <select {...common} value={text} onChange={e => onChange(e.target.value)}><option value="Y">Y</option><option value="N">N</option></select>
-    case 'sel': return <select {...common} value={text} onChange={e => onChange(e.target.value)}>{field.options?.map(item => <option key={item}>{item}</option>)}</select>
+    case 'sel': return <select {...common} value={text} onChange={e => onChange(e.target.value)}>{field.options?.map(item => <option key={item} value={item}>{field.option_labels?.[item] ?? item}</option>)}</select>
     case 'int': return <input {...common} type="number" inputMode="numeric" min={field.min} max={field.max} value={text} onChange={e => onChange(e.target.value)} />
     case 'gmt': return <input {...common} type="number" step="0.25" min={-12} max={14} value={text} onChange={e => onChange(e.target.value)} />
     case 'time': return <input {...common} inputMode="numeric" maxLength={4} pattern="[0-2][0-9][0-5][0-9]" value={text} onChange={e => onChange(e.target.value)} />

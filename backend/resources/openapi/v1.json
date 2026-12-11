@@ -51116,6 +51116,13 @@
               "type": "string"
             }
           },
+          "option_labels": {
+            "type": "object",
+            "description": "Display text for each option value, when it differs from the value.",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
           "min": {
             "type": "integer"
           },
