@@ -23,6 +23,10 @@ final class UserPolicy
 
     public function createWithRole(User $actor, string $role): bool
     {
+        if ($role === 'super_admin') {
+            return $actor->isSuperAdmin() && $this->manage($actor);
+        }
+
         return $this->manage($actor)
             || ($actor->hasPermission('identity.users.create_custom') && ($role === 'agent' || str_starts_with($role, 'custom:')));
     }

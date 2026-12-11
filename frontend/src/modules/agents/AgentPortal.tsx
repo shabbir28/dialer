@@ -10,6 +10,7 @@ import { agentPortalPath, type AgentState } from './agent-permissions'
 import { MyClock } from '../timeclock/workspace'
 import { Mine as MyQaResults } from '../qa/workspace'
 import { TwoFactorPanel } from '../security/TwoFactorPanel'
+import { SessionsPanel } from '../security/SessionsPanel'
 import { LoginHistoryRows } from '../security/LoginHistory'
 
 function MyAccount({ orgId }: { orgId: number }) {
@@ -19,6 +20,7 @@ function MyAccount({ orgId }: { orgId: number }) {
       <MyClock base={base} />
       <MyQaResults base={base} />
       <TwoFactorPanel />
+      <SessionsPanel />
       <section className="panel p-6"><h2>My sign-in history</h2><LoginHistoryRows path="/api/v1/auth/login-history" /></section>
     </section>
   )

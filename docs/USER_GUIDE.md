@@ -34,7 +34,12 @@ Header mein **Software mode** aur **VICIdial mode** ka switch hai (sirf unko dik
 - Organization roles: `owner`, `manager`, `viewer`.
 - Permissions domain ke hisab se `*.read` / `*.manage` (jaise `leads.read`, `agents.read`, `monitoring.read`).
 - Sidebar ka link tabhi dikhta hai jab user ko us page ki permission ho.
-- VICIdial Users list ka **level** (owner 9, manager 7, agent 1, baaki 4) sirf dikhane ke liye nikala jata hai, database mein stored nahi.
+- **Level (1 se 9)** database mein stored hai (Super Admin 9, Admin 8, Agent 1; set na ho to role se default). Level sirf label aur authority ki hadd hai, **koi permission nahi deta**. Sirf Super Admin level set karta hai.
+- **Suspend / Resume:** suspend karne par sessions aur API keys dono band ho jati hain, login nahi hota; record aur history rehti hai. Super Admin ko suspend nahi kiya ja sakta.
+- **Active sessions:** har user apne sessions dekh kar ek-ek ya baaki sab sign out kar sakta hai (Security page / agent "My account"). Admin kisi user ke sessions dekh aur khatam kar sakta hai.
+- **Super Admin role** sirf Super Admin de sakta hai, aur kam az kam ek active Super Admin hamesha rehna chahiye.
+- **Compliance:** consent, suppression aur state call time Super Admin par bhi lagte hain. Sirf campaign ka scoping (kaunsi campaign dikhe) Super Admin par nahi lagta.
+- **Audit:** role aur level badalne par pehle aur baad ki value (`from` / `to`) audit mein likhi jati hai. Password ya secret kabhi nahi.
 - Organization scope hamesha verified membership se aata hai, user ke bheje hue value se nahi.
 
 ## 4. Software mode sidebar (60 links, sab browser mein khol kar check hue)

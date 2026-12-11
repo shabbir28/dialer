@@ -15,6 +15,7 @@ import { extensionProfilesUrl, NewUserExtension, UserExtension } from './modules
 import { UserOrganizationAccess } from './modules/management/UserOrganizationAccess'
 import { assignCampaigns, CampaignAccessEditor, CampaignsCell, NewUserCampaignPicker, useCampaignAssignments } from './modules/management/CampaignAccess'
 import { TwoFactorPanel } from './modules/security/TwoFactorPanel'
+import { SessionsPanel } from './modules/security/SessionsPanel'
 import { LoginHistoryRows } from './modules/security/LoginHistory'
 import { usePlatformRoles } from './modules/management/platform-roles'
 import './modules/management/outbound.css'
@@ -249,6 +250,7 @@ export function AccessPage() {
           )}
         </section>
         <TwoFactorPanel />
+        <SessionsPanel />
         <section className="panel">
           <div className="panel-heading"><h2>My sign-in history</h2></div>
           <LoginHistoryRows path="/api/v1/auth/login-history" />

@@ -117,8 +117,9 @@ final class UserController
         Gate::authorize('readAudit', User::class);
         [$page, $limit] = IdentityInput::pagination($request);
         $rows = DB::table('identity_audit_events')->where('scope', 'platform')
-            ->orderByDesc('id')->paginate($limit, ['id', 'actor_id', 'action', 'scope', 'resource_id', 'request_id', 'created_at'], 'page', $page);
+            ->orderByDesc('id')->paginate($limit, ['id', 'actor_id', 'action', 'scope', 'resource_id', 'request_id', 'created_at', 'details'], 'page', $page);
 
-        return ApiResponse::page($request, $rows, fn ($row) => [...(array) $row, 'created_at' => Carbon::parse($row->created_at)->toISOString()]);
+        return ApiResponse::page($request, $rows, fn ($row) => [...(array) $row, 'details' => $row->details === null ? null : json_decode($row->details, true),
+            'created_at' => Carbon::parse($row->created_at)->toISOString()]);
     }
 }

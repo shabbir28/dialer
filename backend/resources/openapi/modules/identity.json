@@ -1109,6 +1109,12 @@
           "403": {
             "$ref": "#/components/responses/WorkspaceError403"
           },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
           "419": {
             "$ref": "#/components/responses/WorkspaceError419"
           },
@@ -1117,12 +1123,6 @@
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
-          },
-          "404": {
-            "$ref": "#/components/responses/WorkspaceError404"
-          },
-          "409": {
-            "$ref": "#/components/responses/WorkspaceError409"
           }
         },
         "requestBody": {
@@ -1223,6 +1223,12 @@
           "403": {
             "$ref": "#/components/responses/WorkspaceError403"
           },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
           "419": {
             "$ref": "#/components/responses/WorkspaceError419"
           },
@@ -1231,12 +1237,6 @@
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
-          },
-          "404": {
-            "$ref": "#/components/responses/WorkspaceError404"
-          },
-          "409": {
-            "$ref": "#/components/responses/WorkspaceError409"
           }
         },
         "requestBody": {
@@ -1507,17 +1507,14 @@
           "401": {
             "$ref": "#/components/responses/WorkspaceError401"
           },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
           "419": {
             "$ref": "#/components/responses/WorkspaceError419"
           },
           "422": {
             "$ref": "#/components/responses/WorkspaceError422"
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          },
-          "409": {
-            "$ref": "#/components/responses/WorkspaceError409"
           },
           "429": {
             "description": "Too many attempts",
@@ -1533,6 +1530,9 @@
                 }
               }
             }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
           }
         },
         "requestBody": {
@@ -1628,17 +1628,14 @@
           "401": {
             "$ref": "#/components/responses/WorkspaceError401"
           },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
           "419": {
             "$ref": "#/components/responses/WorkspaceError419"
           },
           "422": {
             "$ref": "#/components/responses/WorkspaceError422"
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          },
-          "409": {
-            "$ref": "#/components/responses/WorkspaceError409"
           },
           "429": {
             "description": "Too many attempts",
@@ -1654,6 +1651,9 @@
                 }
               }
             }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
           }
         },
         "requestBody": {
@@ -1745,17 +1745,14 @@
           "401": {
             "$ref": "#/components/responses/WorkspaceError401"
           },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
           "419": {
             "$ref": "#/components/responses/WorkspaceError419"
           },
           "422": {
             "$ref": "#/components/responses/WorkspaceError422"
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          },
-          "409": {
-            "$ref": "#/components/responses/WorkspaceError409"
           },
           "429": {
             "description": "Too many attempts",
@@ -1771,6 +1768,9 @@
                 }
               }
             }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
           }
         },
         "requestBody": {
@@ -1877,6 +1877,12 @@
           "401": {
             "$ref": "#/components/responses/WorkspaceError401"
           },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
           "419": {
             "$ref": "#/components/responses/WorkspaceError419"
           },
@@ -1885,12 +1891,6 @@
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
-          },
-          "403": {
-            "$ref": "#/components/responses/WorkspaceError403"
-          },
-          "404": {
-            "$ref": "#/components/responses/WorkspaceError404"
           }
         }
       }
@@ -2287,6 +2287,411 @@
           }
         }
       }
+    },
+    "/api/v1/auth/sessions": {
+      "get": {
+        "operationId": "listMySessions",
+        "summary": "Your own active sessions",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/IdentitySession"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sessions/revoke-others": {
+      "post": {
+        "operationId": "endMyOtherSessions",
+        "summary": "Sign out every other session of your account",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "description": "Decoded value of the first-party XSRF-TOKEN cookie.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "revoked": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "revoked"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sessions/{handle}": {
+      "delete": {
+        "operationId": "endMySession",
+        "summary": "End one of your other sessions",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "handle",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            }
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "description": "Decoded value of the first-party XSRF-TOKEN cookie.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "revoked": {
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "revoked"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/identity/users/{user}/sessions": {
+      "get": {
+        "operationId": "listUserSessions",
+        "summary": "Active sessions of one user",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "user",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/IdentitySession"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/identity/users/{user}/sessions/{handle}": {
+      "delete": {
+        "operationId": "endUserSession",
+        "summary": "End one session of a user",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "user",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "handle",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            }
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "description": "Decoded value of the first-party XSRF-TOKEN cookie.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "revoked": {
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "revoked"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2357,68 +2762,31 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "integer",
-            "minimum": 1
+            "type": "string"
           },
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
-          },
-          "email": {
-            "type": "string",
-            "format": "email",
-            "maxLength": 254
-          },
-          "role": {
-            "$ref": "#/components/schemas/PlatformRoleCode"
-          },
-          "active": {
+          "current": {
             "type": "boolean"
           },
-          "restricted_access": {
-            "type": "boolean",
-            "description": "True for an existing account retaining its previous audit access."
-          },
-          "permissions": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "role_name": {
-            "type": "string",
-            "maxLength": 80,
-            "description": "Display name when the account has a custom Softphone role."
-          },
-          "status": {
-            "enum": [
-              "active",
-              "inactive",
-              "suspended"
+          "ip_address": {
+            "type": [
+              "string",
+              "null"
             ]
           },
-          "level": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9,
-            "description": "VICIdial-style user level. A label and a ceiling for who may change whom; it grants no permissions."
-          },
-          "level_name": {
+          "device": {
             "type": "string"
+          },
+          "last_active_at": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
           "id",
-          "name",
-          "email",
-          "role",
-          "active",
-          "restricted_access",
-          "permissions",
-          "status",
-          "level",
-          "level_name"
+          "current",
+          "ip_address",
+          "device",
+          "last_active_at"
         ],
         "additionalProperties": false
       },
@@ -2488,6 +2856,16 @@
           "created_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "details": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Allowlisted before/after values (field, from, to, count); never secrets.",
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         },
         "required": [

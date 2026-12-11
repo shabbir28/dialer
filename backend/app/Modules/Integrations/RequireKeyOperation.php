@@ -17,7 +17,7 @@ final class RequireKeyOperation
         $key = $user?->currentAccessToken();
         abort_unless($key instanceof ClientToken, 401);
         $organization = (int) $key->organization_id;
-        abort_unless($user->active && $user->hasPermission($moduleAbility, $organization) && $key->can($scope), 403);
+        abort_unless($user->active && $user->suspended_at === null && $user->hasPermission($moduleAbility, $organization) && $key->can($scope), 403);
         $write = !$request->isMethodSafe();
         $request->attributes->set('client.operation', [
             'key' => $key->getKey(), 'scope' => $scope,
