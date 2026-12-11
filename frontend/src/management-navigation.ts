@@ -51,6 +51,8 @@ export const managementMenu = [
     name: 'Outbound',
     links: [
       ['/caller-id-sources', 'Caller ID Sources'],
+      ['/cid-groups', 'CID Groups'],
+      ['/queue-groups', 'Queue Groups'],
       ['/transfer-destinations', 'Transfer Destinations'],
       ['/remote-agents', 'Remote Agents'],
       ['/carriers', 'SIP Trunks'],
@@ -94,6 +96,9 @@ export const managementMenu = [
       ['/agent-scripts', 'Scripts'],
       ['/disposition-codes', 'Dispositions'],
       ['/pause-codes', 'Pause Codes'],
+      ['/status-groups', 'Status Groups'],
+      ['/music-on-hold', 'Music On Hold'],
+      ['/vm-message-groups', 'VM Message Groups'],
       ['/custom-fields', 'Custom Fields'],
       ['/lead-filters', 'Lead Filters'],
       ['/softphone', 'Softphone'],

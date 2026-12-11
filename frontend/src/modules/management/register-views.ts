@@ -17,6 +17,11 @@ export const registerViews: Record<string, View> = {
   'disposition-codes': {search:'Search code or label',choices:choices('category',['Contact','No contact','Sale','Do not call','Callback','System','Blacklist','Other'])},
   'pause-codes': {search:'Search code or label',choices:[['Billable','billable','Yes'],['Not billable','billable','No']],defaults:{billable:'No'}},
   'custom-fields': {search:'Search name or label',choices:[['Required','required','Yes'],['Optional','required','No'],['Read-only','read_only','Yes']],defaults:{required:'No',read_only:'No'}},
+  'music-on-hold': {search:'Search music classes',choices:[['Live','active','Yes'],['Off','active','No']],defaults:{active:'Yes'}},
+  'queue-groups': {search:'Search queue groups',choices:[['Live','active','Yes'],['Off','active','No']],defaults:{active:'Yes'}},
+  'status-groups': {search:'Search status groups'},
+  'cid-groups': {search:'Search CID groups',choices:[['Live','active','Yes'],['Off','active','No']],defaults:{active:'Yes'}},
+  'vm-message-groups': {search:'Search message groups',choices:[['Live','active','Yes'],['Off','active','No']],defaults:{active:'Yes'}},
   'lead-filters': {search:'Search name or description',choices:[['Active','active','Yes'],['Inactive','active','No']],defaults:{active:'Yes'}},
 }
 

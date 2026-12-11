@@ -92,7 +92,7 @@ Status words: COMPLETE, PARTIAL, UI ONLY, CONFIGURATION ONLY, MOCK, MISSING, BRO
 | Quality control | DONE (slice 3) | weighted score and critical flag, review queue and states, QC codes, supervisor approval, agent acknowledge and dispute, coaching notes; automated tests pass, no real-call verification |
 | Admin: audio library, dial patterns, time conditions, carriers, SIP profiles, conferences | CONFIGURATION ONLY | catalog kinds exist |
 | Admin: shifts | CONFIGURATION ONLY | see section 2b |
-| Admin: state call times, templates, screen labels and colors, status groups, CID groups, music on hold, VM message groups, settings containers, queue groups, user aliases | MISSING | see SOFTWARE_MODE_AUDIT.md section 2 for which are worth building |
+| Admin: state call times, templates, screen labels and colors, status groups, CID groups, music on hold, VM message groups, settings containers, queue groups, user aliases | PARTIAL (slices 7 and 9): state call times enforced; status, CID, queue and VM message groups and music on hold exist as registry only, no runtime consumer; templates, screen labels and colors, settings containers, user aliases MISSING | see SOFTWARE_MODE_AUDIT.md section 2 for which are worth building |
 | Agent workspace | MOCK | softphone and agent portal run against the mock provider; state machine tested (`SoftphoneAutoTest`, `AgentPortalTest`) but not against real call events |
 | Reports | PARTIAL | 20 of 43 links on real data; 23 without a source |
 | Shared engines | see below | |

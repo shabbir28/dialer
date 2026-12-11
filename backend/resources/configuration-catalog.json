@@ -2260,5 +2260,209 @@
         "language"
       ]
     }
+  },
+  "music-on-hold": {
+    "title": "Music On Hold",
+    "domain": "recordings",
+    "group": "Settings",
+    "item": "music on hold class",
+    "description": "Name a hold-music class and the audio library clips it plays. Configuration only: the telephony server reads it when a class is published.",
+    "fields": [
+      {
+        "key": "clips",
+        "label": "Audio library references (comma separated)",
+        "max": 400,
+        "pattern": "^[a-zA-Z0-9_,. -]{1,400}$"
+      },
+      {
+        "key": "order",
+        "label": "Play order",
+        "type": "select",
+        "options": [
+          "Random",
+          "In order"
+        ],
+        "optional": true,
+        "initial": "Random"
+      },
+      {
+        "key": "active",
+        "label": "This class is live",
+        "type": "select",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "optional": true,
+        "initial": "Yes"
+      }
+    ],
+    "sections": {
+      "Class": [
+        "name",
+        "clips",
+        "order",
+        "active"
+      ]
+    }
+  },
+  "queue-groups": {
+    "title": "Queue Groups",
+    "domain": "routing",
+    "group": "Outbound",
+    "item": "queue group",
+    "description": "Group queues so reports and routing can treat them together.",
+    "fields": [
+      {
+        "key": "queues",
+        "label": "Queue codes (comma separated)",
+        "max": 400,
+        "pattern": "^[a-zA-Z0-9_,. -]{1,400}$"
+      },
+      {
+        "key": "description",
+        "label": "Description",
+        "max": 500,
+        "optional": true
+      },
+      {
+        "key": "active",
+        "label": "This group is live",
+        "type": "select",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "optional": true,
+        "initial": "Yes"
+      }
+    ],
+    "sections": {
+      "Group": [
+        "name",
+        "queues",
+        "description",
+        "active"
+      ]
+    }
+  },
+  "status-groups": {
+    "title": "Status Groups",
+    "domain": "agents",
+    "group": "Settings",
+    "item": "status group",
+    "description": "Group disposition codes (for example every sale status) for reports and lead filters.",
+    "fields": [
+      {
+        "key": "statuses",
+        "label": "Disposition codes (comma separated)",
+        "max": 400,
+        "pattern": "^[a-zA-Z0-9_,. -]{1,400}$"
+      },
+      {
+        "key": "description",
+        "label": "Description",
+        "max": 500,
+        "optional": true
+      }
+    ],
+    "sections": {
+      "Group": [
+        "name",
+        "statuses",
+        "description"
+      ]
+    }
+  },
+  "cid-groups": {
+    "title": "CID Groups",
+    "domain": "carriers",
+    "group": "Outbound",
+    "item": "caller ID group",
+    "description": "Group caller ID sources so a campaign can draw numbers from several pools.",
+    "fields": [
+      {
+        "key": "sources",
+        "label": "Caller ID source names (comma separated)",
+        "max": 400,
+        "pattern": "^[a-zA-Z0-9_,. -]{1,400}$"
+      },
+      {
+        "key": "strategy",
+        "label": "Selection",
+        "type": "select",
+        "options": [
+          "Random",
+          "Round robin",
+          "By area code"
+        ],
+        "optional": true,
+        "initial": "Random"
+      },
+      {
+        "key": "active",
+        "label": "This group is live",
+        "type": "select",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "optional": true,
+        "initial": "Yes"
+      }
+    ],
+    "sections": {
+      "Group": [
+        "name",
+        "sources",
+        "strategy",
+        "active"
+      ]
+    }
+  },
+  "vm-message-groups": {
+    "title": "VM Message Groups",
+    "domain": "recordings",
+    "group": "Settings",
+    "item": "voicemail message group",
+    "description": "Group voicemail drop clips and choose how one is picked.",
+    "fields": [
+      {
+        "key": "messages",
+        "label": "Audio library references (comma separated)",
+        "max": 400,
+        "pattern": "^[a-zA-Z0-9_,. -]{1,400}$"
+      },
+      {
+        "key": "rotation",
+        "label": "Rotation",
+        "type": "select",
+        "options": [
+          "Random",
+          "In order"
+        ],
+        "optional": true,
+        "initial": "Random"
+      },
+      {
+        "key": "active",
+        "label": "This group is live",
+        "type": "select",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "optional": true,
+        "initial": "Yes"
+      }
+    ],
+    "sections": {
+      "Group": [
+        "name",
+        "messages",
+        "rotation",
+        "active"
+      ]
+    }
   }
 }
