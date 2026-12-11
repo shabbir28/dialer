@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { Activity, RefreshCw } from 'lucide-react'
-import { Button, EmptyState, ErrorState, Field, Modal, PageHeader, Skeleton, Status } from '../../ui'
+import { Button, EmptyState, ErrorState, Field, Modal, PageHeader, Skeleton, Status, Tabs } from '../../ui'
+import PlatformSettings from './PlatformSettings'
 import { apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 import type { WorkspacePage } from '../../workspace-types'
@@ -25,7 +26,7 @@ interface Settings {
   cache_driver: string
   queue_driver: string
 }
-function System() {
+function Health() {
   const { session, notify } = useWorkspace(),
     query = useQueryClient(),
     [edit, setEdit] = useState(false)
@@ -198,6 +199,18 @@ function Thresholds({
         </Button>
       </form>
     </Modal>
+  )
+}
+/** Service health and alert thresholds, plus every platform-wide system setting of the original admin page. */
+function System() {
+  const { session } = useWorkspace()
+  const [tab, setTab] = useState<'health' | 'settings'>('health')
+  const canSettings = session?.permissions.includes('settings.read') === true
+  return (
+    <>
+      {canSettings && <Tabs label="System administration sections" tabs={[{ id: 'health', label: 'Service health' }, { id: 'settings', label: 'System settings' }]} value={tab} onChange={setTab} />}
+      {canSettings && tab === 'settings' ? <PlatformSettings /> : <Health />}
+    </>
   )
 }
 export default [

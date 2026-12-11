@@ -111,6 +111,13 @@
      "effect": "stored"
     },
     {
+     "key": "default_language",
+     "label": "Default Language",
+     "kind": "str",
+     "default": "en",
+     "effect": "stored"
+    },
+    {
      "key": "webroot_writable",
      "label": "Webroot Writable",
      "kind": "tog",
@@ -127,6 +134,13 @@
     {
      "key": "clear_frozen_calls",
      "label": "Clear Frozen Calls",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "auto_check_crashed_tables",
+     "label": "Auto Check DB Crashed Tables",
      "kind": "tog",
      "default": "0",
      "effect": "stored"
@@ -324,6 +338,13 @@
      "effect": "stored"
     },
     {
+     "key": "hide_agent_failed_dial_codes",
+     "label": "Hide Agent Failed Dial Codes",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
      "key": "agent_login_kick_all",
      "label": "Agent Login Kick-all",
      "kind": "tog",
@@ -498,6 +519,13 @@
      "effect": "stored"
     },
     {
+     "key": "api_new_lead_url",
+     "label": "API New Lead URL",
+     "kind": "str",
+     "default": "",
+     "effect": "stored"
+    },
+    {
      "key": "shared_agent_campaign_dialing",
      "label": "Shared Agent Campaign Dialing",
      "kind": "tog",
@@ -555,6 +583,20 @@
      "label": "Manual Dial Phone Prefix Strip",
      "kind": "str",
      "default": "DISABLED",
+     "effect": "stored"
+    },
+    {
+     "key": "agent_manual_dialstring_filter",
+     "label": "Agent Manual Dialstring Filter",
+     "kind": "str",
+     "default": "",
+     "effect": "stored"
+    },
+    {
+     "key": "agent_3way_dialstring_filter",
+     "label": "Agent 3-Way Dialstring Filter",
+     "kind": "str",
+     "default": "",
      "effect": "stored"
     },
     {
@@ -1097,6 +1139,34 @@
     {
      "key": "allow_mute_recordings",
      "label": "Allow Mute Recordings",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "allow_stereo_recordings",
+     "label": "Allow Stereo Recordings",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "enable_stereo_parallel_recordings",
+     "label": "Enable Stereo Parallel Recordings",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "allow_recording_dtmf_detection",
+     "label": "Allow Recording DTMF Detection",
+     "kind": "tog",
+     "default": "0",
+     "effect": "stored"
+    },
+    {
+     "key": "allow_recording_dtmf_muting",
+     "label": "Allow Recording DTMF Muting",
      "kind": "tog",
      "default": "0",
      "effect": "stored"
