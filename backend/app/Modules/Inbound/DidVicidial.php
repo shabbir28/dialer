@@ -86,6 +86,12 @@ final class DidVicidial
                 $errors['settings.'.$key] = ['Choose a call menu that exists.'];
             }
         }
+        $phoneGroups = DB::table('filter_phone_groups')->where('organization_id', $organization)->pluck('code')->all();
+        foreach (['pre_filter_phone_group_id', 'filter_phone_group_id'] as $key) {
+            if (trim($settings[$key]) !== '' && $settings[$key] !== '---NONE---' && ! in_array($settings[$key], $phoneGroups, true)) {
+                $errors['settings.'.$key] = ['Choose a filter phone group that exists.'];
+            }
+        }
         $groups = null;
         foreach (self::catalog() as $key => $field) {
             if (($field['ref'] ?? '') === 'ingroup' && ! in_array($settings[$key], self::FIXED_GROUPS, true)) {

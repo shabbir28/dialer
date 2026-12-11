@@ -37,6 +37,7 @@ const destinations: Record<string, Entry> = {
   '/dids': { icon: IconHash },
   '/ivr': { icon: IconRoute },
   '/call-menus': { icon: IconRoute },
+  '/filter-phone-groups': { icon: IconFilter },
   '/queues': { icon: IconStack2 },
   '/in-groups': { icon: IconStack2 },
   '/conferences': { icon: IconUsers },

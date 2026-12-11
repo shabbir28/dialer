@@ -1,0 +1,850 @@
+{
+ "paths": {
+  "/api/v1/organizations/{organization}/inbound/filter-phone-groups": {
+   "parameters": [
+    {
+     "name": "organization",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "integer",
+      "minimum": 1
+     }
+    }
+   ],
+   "get": {
+    "tags": [
+     "Filter phone groups"
+    ],
+    "operationId": "listFilterPhoneGroups",
+    "summary": "List the filter phone groups",
+    "security": [
+     {
+      "WorkspaceSession": []
+     }
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/RequestId"
+     },
+     {
+      "$ref": "#/components/parameters/Page"
+     },
+     {
+      "$ref": "#/components/parameters/PerPage"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "List",
+      "headers": {
+       "X-Request-ID": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "data",
+          "meta"
+         ],
+         "properties": {
+          "data": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/FilterPhoneGroup"
+           }
+          },
+          "meta": {
+           "$ref": "#/components/schemas/PageMeta"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/WorkspaceError401"
+     },
+     "403": {
+      "$ref": "#/components/responses/WorkspaceError403"
+     },
+     "404": {
+      "$ref": "#/components/responses/WorkspaceError404"
+     },
+     "409": {
+      "$ref": "#/components/responses/WorkspaceError409"
+     },
+     "419": {
+      "$ref": "#/components/responses/WorkspaceError419"
+     },
+     "422": {
+      "$ref": "#/components/responses/WorkspaceError422"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "Filter phone groups"
+    ],
+    "operationId": "createFilterPhoneGroup",
+    "summary": "Add a filter phone group",
+    "security": [
+     {
+      "WorkspaceSession": []
+     }
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/RequestId"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Add",
+      "headers": {
+       "X-Request-ID": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "data",
+          "meta"
+         ],
+         "properties": {
+          "data": {
+           "$ref": "#/components/schemas/FilterPhoneGroup"
+          },
+          "meta": {
+           "$ref": "#/components/schemas/Meta"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/WorkspaceError401"
+     },
+     "403": {
+      "$ref": "#/components/responses/WorkspaceError403"
+     },
+     "404": {
+      "$ref": "#/components/responses/WorkspaceError404"
+     },
+     "409": {
+      "$ref": "#/components/responses/WorkspaceError409"
+     },
+     "419": {
+      "$ref": "#/components/responses/WorkspaceError419"
+     },
+     "422": {
+      "$ref": "#/components/responses/WorkspaceError422"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "code",
+         "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+         "code": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_]{1,20}$"
+         },
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+         },
+         "description": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "maxLength": 100
+         },
+         "user_group_id": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "minimum": 1
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/organizations/{organization}/inbound/filter-phone-groups/{code}": {
+   "parameters": [
+    {
+     "name": "organization",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "integer",
+      "minimum": 1
+     }
+    },
+    {
+     "name": "code",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_]{1,20}$"
+     }
+    }
+   ],
+   "get": {
+    "tags": [
+     "Filter phone groups"
+    ],
+    "operationId": "getFilterPhoneGroup",
+    "summary": "Show a filter phone group",
+    "security": [
+     {
+      "WorkspaceSession": []
+     }
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/RequestId"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Show",
+      "headers": {
+       "X-Request-ID": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "data",
+          "meta"
+         ],
+         "properties": {
+          "data": {
+           "$ref": "#/components/schemas/FilterPhoneGroup"
+          },
+          "meta": {
+           "$ref": "#/components/schemas/Meta"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/WorkspaceError401"
+     },
+     "403": {
+      "$ref": "#/components/responses/WorkspaceError403"
+     },
+     "404": {
+      "$ref": "#/components/responses/WorkspaceError404"
+     },
+     "409": {
+      "$ref": "#/components/responses/WorkspaceError409"
+     },
+     "419": {
+      "$ref": "#/components/responses/WorkspaceError419"
+     },
+     "422": {
+      "$ref": "#/components/responses/WorkspaceError422"
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "Filter phone groups"
+    ],
+    "operationId": "updateFilterPhoneGroup",
+    "summary": "Modify a filter phone group",
+    "security": [
+     {
+      "WorkspaceSession": []
+     }
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/RequestId"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Modify",
+      "headers": {
+       "X-Request-ID": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "data",
+          "meta"
+         ],
+         "properties": {
+          "data": {
+           "$ref": "#/components/schemas/FilterPhoneGroup"
+          },
+          "meta": {
+           "$ref": "#/components/schemas/Meta"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/WorkspaceError401"
+     },
+     "403": {
+      "$ref": "#/components/responses/WorkspaceError403"
+     },
+     "404": {
+      "$ref": "#/components/responses/WorkspaceError404"
+     },
+     "409": {
+      "$ref": "#/components/responses/WorkspaceError409"
+     },
+     "419": {
+      "$ref": "#/components/responses/WorkspaceError419"
+     },
+     "422": {
+      "$ref": "#/components/responses/WorkspaceError422"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "expected_revision",
+         "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+         "expected_revision": {
+          "type": "integer",
+          "minimum": 1
+         },
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+         },
+         "description": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "maxLength": 100
+         },
+         "user_group_id": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "minimum": 1
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "Filter phone groups"
+    ],
+    "operationId": "deleteFilterPhoneGroup",
+    "summary": "Delete a filter phone group",
+    "security": [
+     {
+      "WorkspaceSession": []
+     }
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/RequestId"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Delete",
+      "headers": {
+       "X-Request-ID": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "data",
+          "meta"
+         ],
+         "properties": {
+          "data": {
+           "type": "object",
+           "required": [
+            "code"
+           ],
+           "properties": {
+            "code": {
+             "type": "string"
+            }
+           }
+          },
+          "meta": {
+           "$ref": "#/components/schemas/Meta"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/WorkspaceError401"
+     },
+     "403": {
+      "$ref": "#/components/responses/WorkspaceError403"
+     },
+     "404": {
+      "$ref": "#/components/responses/WorkspaceError404"
+     },
+     "409": {
+      "$ref": "#/components/responses/WorkspaceError409"
+     },
+     "419": {
+      "$ref": "#/components/responses/WorkspaceError419"
+     },
+     "422": {
+      "$ref": "#/components/responses/WorkspaceError422"
+     }
+    }
+   }
+  },
+  "/api/v1/organizations/{organization}/inbound/filter-phone-groups/{code}/numbers": {
+   "parameters": [
+    {
+     "name": "organization",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "integer",
+      "minimum": 1
+     }
+    },
+    {
+     "name": "code",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_]{1,20}$"
+     }
+    }
+   ],
+   "get": {
+    "tags": [
+     "Filter phone groups"
+    ],
+    "operationId": "listFilterPhoneNumbers",
+    "summary": "List the numbers of a group",
+    "security": [
+     {
+      "WorkspaceSession": []
+     }
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/RequestId"
+     },
+     {
+      "$ref": "#/components/parameters/Page"
+     },
+     {
+      "$ref": "#/components/parameters/PerPage"
+     },
+     {
+      "name": "search",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9]{1,20}$"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Numbers",
+      "headers": {
+       "X-Request-ID": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "data",
+          "meta"
+         ],
+         "properties": {
+          "data": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": [
+             "number"
+            ],
+            "properties": {
+             "number": {
+              "type": "string"
+             }
+            }
+           }
+          },
+          "meta": {
+           "$ref": "#/components/schemas/PageMeta"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/WorkspaceError401"
+     },
+     "403": {
+      "$ref": "#/components/responses/WorkspaceError403"
+     },
+     "404": {
+      "$ref": "#/components/responses/WorkspaceError404"
+     },
+     "409": {
+      "$ref": "#/components/responses/WorkspaceError409"
+     },
+     "419": {
+      "$ref": "#/components/responses/WorkspaceError419"
+     },
+     "422": {
+      "$ref": "#/components/responses/WorkspaceError422"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "Filter phone groups"
+    ],
+    "operationId": "addFilterPhoneNumbers",
+    "summary": "Add numbers to a group",
+    "security": [
+     {
+      "WorkspaceSession": []
+     }
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/RequestId"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Added",
+      "headers": {
+       "X-Request-ID": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "data",
+          "meta"
+         ],
+         "properties": {
+          "data": {
+           "type": "object",
+           "required": [
+            "added",
+            "duplicates",
+            "invalid"
+           ],
+           "properties": {
+            "added": {
+             "type": "integer"
+            },
+            "duplicates": {
+             "type": "integer"
+            },
+            "invalid": {
+             "type": "integer"
+            }
+           }
+          },
+          "meta": {
+           "$ref": "#/components/schemas/Meta"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/WorkspaceError401"
+     },
+     "403": {
+      "$ref": "#/components/responses/WorkspaceError403"
+     },
+     "404": {
+      "$ref": "#/components/responses/WorkspaceError404"
+     },
+     "409": {
+      "$ref": "#/components/responses/WorkspaceError409"
+     },
+     "419": {
+      "$ref": "#/components/responses/WorkspaceError419"
+     },
+     "422": {
+      "$ref": "#/components/responses/WorkspaceError422"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "numbers"
+        ],
+        "additionalProperties": false,
+        "properties": {
+         "numbers": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "items": {
+           "type": "string",
+           "maxLength": 30
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/organizations/{organization}/inbound/filter-phone-groups/{code}/numbers/delete": {
+   "parameters": [
+    {
+     "name": "organization",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "integer",
+      "minimum": 1
+     }
+    },
+    {
+     "name": "code",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_]{1,20}$"
+     }
+    }
+   ],
+   "post": {
+    "tags": [
+     "Filter phone groups"
+    ],
+    "operationId": "deleteFilterPhoneNumbers",
+    "summary": "Remove numbers from a group",
+    "security": [
+     {
+      "WorkspaceSession": []
+     }
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/RequestId"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Removed",
+      "headers": {
+       "X-Request-ID": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "data",
+          "meta"
+         ],
+         "properties": {
+          "data": {
+           "type": "object",
+           "required": [
+            "deleted",
+            "not_found",
+            "invalid"
+           ],
+           "properties": {
+            "deleted": {
+             "type": "integer"
+            },
+            "not_found": {
+             "type": "integer"
+            },
+            "invalid": {
+             "type": "integer"
+            }
+           }
+          },
+          "meta": {
+           "$ref": "#/components/schemas/Meta"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/WorkspaceError401"
+     },
+     "403": {
+      "$ref": "#/components/responses/WorkspaceError403"
+     },
+     "404": {
+      "$ref": "#/components/responses/WorkspaceError404"
+     },
+     "409": {
+      "$ref": "#/components/responses/WorkspaceError409"
+     },
+     "419": {
+      "$ref": "#/components/responses/WorkspaceError419"
+     },
+     "422": {
+      "$ref": "#/components/responses/WorkspaceError422"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "numbers"
+        ],
+        "additionalProperties": false,
+        "properties": {
+         "numbers": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "items": {
+           "type": "string",
+           "maxLength": 30
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "FilterPhoneGroup": {
+    "type": "object",
+    "required": [
+     "code",
+     "name",
+     "phones_count",
+     "revision",
+     "updated_at"
+    ],
+    "properties": {
+     "code": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "description": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "user_group_id": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "user_group": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "phones_count": {
+      "type": "integer"
+     },
+     "revision": {
+      "type": "integer"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   }
+  }
+ }
+}

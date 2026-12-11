@@ -122,6 +122,7 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         'inbound-groups' => 'inbound',
         'dids' => 'inbound',
         'call-menus' => 'inbound',
+        'filter-phone-groups' => 'inbound',
         'carrier-inventory' => 'carriers',
         'billing' => 'billing',
         'integrations' => 'integrations',

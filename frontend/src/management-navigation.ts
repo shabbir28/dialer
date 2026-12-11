@@ -39,6 +39,7 @@ export const managementMenu = [
       ['/dids', 'DIDs'],
       ['/ivr', 'IVR'],
       ['/call-menus', 'Call Menus'],
+      ['/filter-phone-groups', 'Filter Phone Groups'],
       ['/queues', 'Queues'],
       ['/in-groups', 'In-Groups'],
       ['/conferences', 'Conferences'],
