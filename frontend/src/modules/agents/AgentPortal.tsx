@@ -48,10 +48,7 @@ function AgentDesk({ orgId }: { orgId: number }) {
   })
   const agent = portal.data?.data
   if (phoneOnly) return (
-    <div className="page-stack">
-      <PageHeader title="Web phone" description="Your phone for this workspace.">
-        <Button onClick={() => void signOut()}><LogOut />Sign out</Button>
-      </PageHeader>
+    <div className="page-stack phone-fit">
       {portal.isPending && <Skeleton label="Loading web phone" />}
       {portal.isError && <ErrorState message="Could not load your web phone." retry={() => void portal.refetch()} />}
       {agent && !portal.isError && <Softphone agent={agent} presencePending={presence.isPending} />}
