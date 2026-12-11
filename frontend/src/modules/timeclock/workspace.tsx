@@ -16,7 +16,7 @@ const hms = (seconds: number) => [Math.floor(seconds / 3600), Math.floor(seconds
 const when = (value: string | null) => value ? new Date(value).toLocaleString() : 'still in'
 const seconds = (entry: Entry) => Math.max(0, Math.round(((entry.clocked_out_at ? Date.parse(entry.clocked_out_at) : Date.now()) - Date.parse(entry.clocked_in_at)) / 1000))
 
-function MyClock({ base }: { base: string }) {
+export function MyClock({ base }: { base: string }) {
   const { notify } = useWorkspace()
   const cache = useQueryClient()
   const state = useQuery({ queryKey: ['time-clock', base], queryFn: ({ signal }) => apiRequest<ClockState>(base + '/time-clock', { signal }) })

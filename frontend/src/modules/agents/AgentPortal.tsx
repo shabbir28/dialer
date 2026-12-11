@@ -7,6 +7,22 @@ import { useWorkspace } from '../../workspace-context'
 import { Softphone } from '../management/Softphone'
 import { CallHistory } from '../call-history/workspace'
 import { agentPortalPath, type AgentState } from './agent-permissions'
+import { MyClock } from '../timeclock/workspace'
+import { Mine as MyQaResults } from '../qa/workspace'
+import { TwoFactorPanel } from '../security/TwoFactorPanel'
+import { LoginHistoryRows } from '../security/LoginHistory'
+
+function MyAccount({ orgId }: { orgId: number }) {
+  const base = '/api/v1/organizations/' + orgId
+  return (
+    <section className="space-y-4" aria-label="My account">
+      <MyClock base={base} />
+      <MyQaResults base={base} />
+      <TwoFactorPanel />
+      <section className="panel p-6"><h2>My sign-in history</h2><LoginHistoryRows path="/api/v1/auth/login-history" /></section>
+    </section>
+  )
+}
 
 export default function AgentPortal() {
   const { orgId } = useWorkspace()
@@ -51,6 +67,7 @@ function AgentDesk({ orgId }: { orgId: number }) {
           </dl>
           <Softphone agent={agent} presencePending={presence.isPending} />
           {agent.permissions.includes('call_history') && <CallHistory />}
+          <MyAccount orgId={orgId} />
         </>
       )}
     </div>

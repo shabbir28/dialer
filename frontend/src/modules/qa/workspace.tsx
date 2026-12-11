@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ClipboardCheck } from 'lucide-react'
 import { Button, EmptyState, ErrorState, Field, PageHeader, Skeleton, Status } from '../../ui'
-import { apiRequest } from '../../workspace-api'
+import { ApiError, apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 import type { WorkspacePage } from '../../workspace-types'
 import { readDirectory } from '../organizations/directory'
@@ -117,7 +117,7 @@ function Codes({ base, manage }: { base: string; manage: boolean }) {
   </section>
 }
 
-function Mine({ base }: { base: string }) {
+export function Mine({ base }: { base: string }) {
   const { notify } = useWorkspace()
   const cache = useQueryClient()
   const mine = useQuery({ queryKey: ['qa-reviews', base, 'mine'], queryFn: ({ signal }) => readDirectory<Review>(base + '/qa-reviews/mine', signal) })
@@ -128,7 +128,7 @@ function Mine({ base }: { base: string }) {
   })
   return <section className="panel p-6" aria-labelledby="mine-title">
     <h2 id="mine-title">My QA results</h2>
-    {mine.isError ? <ErrorState message={mine.error.message} retry={() => void mine.refetch()} /> : !mine.data ? <Skeleton /> : mine.data.length ? mine.data.map(review => <article key={review.id} className="panel p-4">
+    {mine.isError ? (mine.error instanceof ApiError && mine.error.status === 403 ? <p>Reviews of your own calls appear here when you take calls.</p> : <ErrorState message={mine.error.message} retry={() => void mine.refetch()} />) : !mine.data ? <Skeleton /> : mine.data.length ? mine.data.map(review => <article key={review.id} className="panel p-4">
       <h3>Review {review.id} <Status tone={tone(review.state)}>{review.state}</Status></h3>
       {review.score && <p>Score {review.score.weighted_score}{review.score.critical_failed ? ' — a critical criterion failed' : ''}{review.qc_code ? ' · ' + review.qc_code.code + ' ' + review.qc_code.name : ''}</p>}
       <ul>{(review.events ?? []).map(event => <li key={event.id}>{event.action}{event.note ? ': ' + event.note : ''}</li>)}</ul>
