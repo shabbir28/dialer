@@ -9,6 +9,7 @@ import { ActionForm, Register, type InputField } from '../RegisterTools'
 import { apiRequest, ApiError } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 import { Button, EmptyState, ErrorState, Field, Modal, PageHeader, RegisterSummary, Skeleton, Status, Tabs } from '../../ui'
+import '../call-times/call-times.css'
 import { DataTable } from '../../DataTable'
 import { downloadInventory } from '../inventory-csv'
 import { ListReset, ListSettings, ListStatistics } from './ListVicidialPanels'
@@ -204,9 +205,16 @@ function Leads() {
         filter={{label:'Status',segmented:true,options:['Enabled','Disabled','Archived'].map(value=>({value,label:value})),match:(row,value)=>listStatus(row)===value}}
         initialSort={{id:'name',direction:'asc'}} actionLabel={row=>row.name}
         columns={[
-          {id:'name',label:'List',value:row=>row.name,render:row=><div className="list-row-name">
-            <Button className="text-link" variant="quiet" onClick={()=>setList(row)}>{row.name}</Button>
-            {row.summary?.description&&<small>{row.summary.description}</small>}</div>},
+          {id:'id',label:'List ID',value:row=>row.id,render:row=><Button className="text-link" variant="quiet" onClick={()=>setList(row)}>{row.id}</Button>},
+          {id:'name',label:'List name',value:row=>row.name},
+          {id:'description',label:'Description',value:row=>row.summary?.description??'—'},
+          {id:'leads',label:'Leads count',value:row=>row.summary?.leads??0},
+          {id:'call_time',label:'Call time',value:row=>row.summary?.call_time??'campaign'},
+          {id:'active',label:'Active',value:row=>row.summary?.active!==false?'Y':'N',render:row=><label className="checkbox-row">
+            <input type="checkbox" aria-label={'Dial from '+row.name} checked={row.summary?.active!==false}
+              disabled={!canManage||listStatus(row)==='Archived'||toggling===row.id} onChange={event=>void setDialing(row,event.target.checked)}/>
+            {' '}{row.summary?.active!==false?'Y':'N'}</label>},
+          {id:'last_call',label:'Last call date',value:row=>row.summary?.last_call_at??'',render:row=>row.summary?.last_call_at?new Date(row.summary.last_call_at).toLocaleString():'—'},
           {id:'campaign',label:'Campaign',value:row=>row.summary?.campaign??'Not on a campaign',render:row=>canPickCampaign&&listStatus(row)!=='Archived'?
             <select aria-label={'Campaign for '+row.name} value={row.summary?.campaign_id??''} disabled={assigning===row.id||campaigns.isPending}
               onChange={event=>void setCampaign(row,event.target.value)}>
@@ -216,15 +224,7 @@ function Leads() {
                 {campaignGroups.filter(group=>group.parent_id===parent.id).map(group=><option key={group.id} value={group.id}>{parent.name} › {group.name}</option>)}
               </optgroup>)}
             </select>:(row.summary?.campaign??'Not on a campaign')},
-          {id:'leads',label:'Leads',value:row=>row.summary?.leads??0},
-          {id:'sales',label:'Sales',value:()=> '—'},
-          {id:'loadable',label:'Loadable',value:()=> '—'},
-          {id:'zone',label:'Timezone from',value:row=>row.summary?.timezone_from??row.summary?.timezone??'—'},
-          {id:'dialing',label:'Dialing',value:row=>row.summary?.active!==false?'On':'Paused',render:row=><label className="checkbox-row">
-            <input type="checkbox" aria-label={'Dial from '+row.name} checked={row.summary?.active!==false}
-              disabled={!canManage||listStatus(row)==='Archived'||toggling===row.id} onChange={event=>void setDialing(row,event.target.checked)}/>
-            {' '}{row.summary?.active!==false?'On':'Paused'}</label>},
-          {id:'status',label:'Status',value:listStatus,render:row=><Status tone={listStatus(row)==='Enabled'?'good':'neutral'}>{listStatus(row)}</Status>},
+          {id:'modify',label:'Modify',value:()=>'',render:row=>canManage&&listStatus(row)!=='Archived'?<Button className="text-link nowrap" variant="quiet" onClick={()=>{setList(row);setForm('settings')}}>MODIFY</Button>:<Button className="text-link" variant="quiet" onClick={()=>setList(row)}>VIEW</Button>},
           {id:'download',label:'Download',value:()=>'',render:row=><button type="button" className="icon-btn" aria-label={'Download leads of '+row.name} title="Download leads (CSV)"
             disabled={exporting} onClick={()=>void exportLeads(row)}><Download aria-hidden="true" size={16}/></button>},
         ]} actions={row=><>

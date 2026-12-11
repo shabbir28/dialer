@@ -1,0 +1,68 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Compliance;
+
+use App\Modules\Foundation\Http\ApiResponse;
+use App\Modules\Organizations\DirectoryAccess;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
+
+/** VICIdial's "Add or delete numbers from the DNC list", its DNC log search and the download of the list. */
+final class DncController
+{
+    private const EXPORT_LIMIT = 50000;
+
+    public function __construct(private readonly DirectoryAccess $access) {}
+
+    public function index(DncRequest $request, int $organization): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization);
+        $query = DB::table('dnc_numbers')->where('organization_id', $organization)->orderBy('phone');
+        if (($search = DncNumbers::normalize((string) $request->query('search', ''))) !== null) {
+            $query->where('phone', $search);
+        } elseif ($request->query('search')) {
+            $query->whereRaw('false');
+        }
+        $page = $query->paginate($request->integer('per_page', 25), ['phone', 'created_at']);
+
+        return ApiResponse::page($request, $page, fn ($row): array => ['phone' => $row->phone, 'added_at' => \Carbon\CarbonImmutable::parse($row->created_at)->toIso8601String()]);
+    }
+
+    public function download(DncRequest $request, int $organization): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization);
+        $numbers = DB::table('dnc_numbers')->where('organization_id', $organization)->orderBy('phone')->limit(self::EXPORT_LIMIT)->pluck('phone')->all();
+
+        return ApiResponse::success($request, ['numbers' => $numbers, 'total' => DB::table('dnc_numbers')->where('organization_id', $organization)->count()]);
+    }
+
+    public function change(DncRequest $request, int $organization): JsonResponse
+    {
+        $result = $this->access->change($request, $organization, 'manage', 'dnc.numbers_changed', function () use ($request, $organization): array {
+            $mode = $request->validated('mode');
+            $valid = [];
+            $invalid = 0;
+            foreach ($request->validated('numbers') as $raw) {
+                $digits = DncNumbers::normalize($raw);
+                $digits === null ? $invalid++ : $valid[] = $digits;
+            }
+            $unique = array_values(array_unique($valid));
+            $have = DB::table('dnc_numbers')->where('organization_id', $organization)->whereIn('phone', $unique)->pluck('phone')->all();
+            if ($mode === 'add') {
+                $new = array_values(array_diff($unique, $have));
+                foreach (array_chunk($new, 500) as $chunk) {
+                    DB::table('dnc_numbers')->insert(array_map(fn (string $p): array => ['organization_id' => $organization, 'phone' => $p, 'added_by' => $request->user()->id, 'created_at' => now()], $chunk));
+                }
+
+                return ['mode' => 'add', 'added' => count($new), 'already_listed' => count($valid) - count($new), 'invalid' => $invalid];
+            }
+            DB::table('dnc_numbers')->where('organization_id', $organization)->whereIn('phone', $have)->delete();
+
+            return ['mode' => 'delete', 'deleted' => count($have), 'not_listed' => count($unique) - count($have), 'invalid' => $invalid];
+        });
+
+        return ApiResponse::success($request, $result);
+    }
+}

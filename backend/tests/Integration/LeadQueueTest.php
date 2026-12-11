@@ -135,6 +135,19 @@ final class LeadQueueTest extends WorkspaceTestCase
         $this->assertCount(2, $this->ids(), 'a filter that no longer exists filters nothing');
     }
 
+    public function test_a_number_on_the_dnc_list_is_never_queued(): void
+    {
+        $this->boot(['dial_statuses' => 'NEW -']);
+        $list = $this->list('Dnc');
+        $a = $this->lead($list, '2145550001', 'Aa');
+        $b = $this->lead($list, '2125550002', 'Bb');
+        $this->assertEqualsCanonicalizing([$a, $b], $this->ids());
+        $this->postJson('/api/v1/organizations/'.$this->org.'/dnc-numbers', ['mode' => 'add', 'numbers' => ['214-555-0001']])->assertOk();
+        $this->assertSame([$b], $this->ids());
+        $this->postJson('/api/v1/organizations/'.$this->org.'/dnc-numbers', ['mode' => 'delete', 'numbers' => ['2145550001']])->assertOk();
+        $this->assertEqualsCanonicalizing([$a, $b], $this->ids());
+    }
+
     public function test_the_campaign_call_time_keeps_leads_out_of_the_queue_outside_their_local_hours(): void
     {
         \Illuminate\Support\Carbon::setTestNow('2026-12-14 15:00:00 UTC');   // 09:00 Central, 07:00 Pacific (consent is created relative to this clock too)

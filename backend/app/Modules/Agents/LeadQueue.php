@@ -88,6 +88,7 @@ final class LeadQueue
         $filter = LeadFilterController::rulesFor($organization, $s['lead_filter_id']);
         // The campaign's Local Call Time: a lead is dialed only while its own local time is inside the call time (its state call time, a holiday).
         $zone = CallTimeSchedule::organizationZone($organization);
+        $dnc = \App\Modules\Compliance\DncNumbers::all($organization);
         $callTime = $s['local_call_time'];
 
         $leads = [];
@@ -104,6 +105,9 @@ final class LeadQueue
                 continue;
             }
             $main = $this->digits((string) $row->number);
+            if (isset($dnc[$main])) {
+                continue;   // on the internal DNC list
+            }
             $numbers = array_values(array_unique(array_filter([$main, ...$this->alternates($s['auto_alt_dial'], $attributes)])));
             // The lead's state: calls to any of its numbers since its list's last "reset called status"; the latest one decides its status.
             $cutoff = $resets[(int) $record->list_id] ?? null;

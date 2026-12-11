@@ -121,6 +121,7 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         'scripts' => 'campaigns',
         'filters' => 'leads',
         'call-times' => 'campaigns',
+        'dnc' => 'compliance',
         'inbound-groups' => 'inbound',
         'dids' => 'inbound',
         'call-menus' => 'inbound',

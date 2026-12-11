@@ -34,6 +34,9 @@ final class OriginateGuard
     /** @return array{eligible: bool, reason: string, subject_known: bool} */
     public function check(int $organization, string $destination, string $field = 'destination'): array
     {
+        if (\App\Modules\Compliance\DncNumbers::contains($organization, $destination)) {
+            throw ValidationException::withMessages([$field => ['This number cannot be contacted: suppressed.']]);
+        }
         $labNumber = in_array(PhoneNumber::digits($destination), array_map(PhoneNumber::digits(...), config('dialer.lab_destinations', [])), true);
         $lead = $this->lead($organization, $destination);
         if ($lead === null) {
