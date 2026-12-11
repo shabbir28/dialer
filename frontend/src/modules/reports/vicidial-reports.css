@@ -1,0 +1,22 @@
+.vr { display: grid; grid-template-columns: 220px 1fr; gap: 1rem; align-items: start; }
+.vr-menu { display: grid; gap: .75rem; position: sticky; top: .5rem; }
+.vr-menu h3 { font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; opacity: .65; margin: 0 0 .25rem; }
+.vr-menu a, .vr-menu button { display: block; width: 100%; text-align: left; padding: .35rem .5rem; border-radius: 6px; border: 0; background: transparent; color: inherit; font: inherit; font-size: .85rem; cursor: pointer; text-decoration: none; }
+.vr-menu a:hover, .vr-menu button:hover, .vr-menu button.on { background: color-mix(in srgb, currentColor 10%, transparent); }
+.vr-menu button.on { font-weight: 600; }
+.vr-main h2 { margin: 0; }
+.vr-help, .vr-note, .vr-window { opacity: .7; font-size: .85rem; margin: .25rem 0 .75rem; }
+.vr-form { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; margin-bottom: 1rem; }
+.vr-form label { display: grid; gap: .25rem; font-size: .8rem; }
+.vr-form select[multiple] { min-width: 200px; }
+.vr-section { margin-bottom: 1.25rem; }
+.vr-section-head { display: flex; justify-content: space-between; align-items: center; }
+.vr-section-head h3 { margin: 0; font-size: 1rem; }
+.vr-scroll { overflow: auto; border: 1px solid color-mix(in srgb, currentColor 15%, transparent); border-radius: 8px; margin-top: .4rem; }
+.vr table { border-collapse: collapse; width: 100%; font-size: .82rem; }
+.vr th, .vr td { padding: .4rem .6rem; border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent); white-space: nowrap; text-align: left; }
+.vr th { position: sticky; top: 0; background: color-mix(in srgb, currentColor 6%, transparent); }
+.vr .num { text-align: right; font-variant-numeric: tabular-nums; }
+.vr tfoot td { font-weight: 600; background: color-mix(in srgb, currentColor 6%, transparent); }
+.vr-empty { text-align: center !important; opacity: .6; }
+@media (max-width: 800px) { .vr { grid-template-columns: 1fr; } .vr-menu { position: static; } }

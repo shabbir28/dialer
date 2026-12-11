@@ -1,0 +1,97 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration;
+
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+final class VicidialReportsTest extends WorkspaceTestCase
+{
+    private function seedCalls(int $org, int $user, array $rows): void
+    {
+        foreach ($rows as [$direction, $status, $seconds, $at]) {
+            DB::table('softphone_calls')->insert(['organization_id' => $org, 'user_id' => $user, 'client_ref' => (string) Str::uuid(), 'direction' => $direction,
+                'number' => '+1555010'.random_int(1000, 9999), 'outcome' => $seconds > 0 ? 'completed' : 'cancelled', 'duration_seconds' => $seconds, 'disposition' => $status,
+                'started_at' => $at, 'created_at' => $at]);
+        }
+    }
+
+    private function report(int $org, string $report, array $body = []): \Illuminate\Testing\TestResponse
+    {
+        $today = now()->toDateString();
+
+        return $this->postJson('/api/v1/organizations/'.$org.'/reports/vicidial/'.$report, $body + ['from' => $today, 'to' => $today, 'timezone' => 'UTC']);
+    }
+
+    public function test_reports_are_computed_from_the_workspace_calls(): void
+    {
+        [$admin, $organization] = $this->member();
+        $this->asMember($admin);
+        $org = $organization->id;
+        [$other, $otherOrg] = $this->member();
+        $at = now()->subMinutes(30);
+        $this->seedCalls($org, $admin->id, [['outbound', 'SALE', 120, $at], ['outbound', 'NA', 0, $at], ['outbound', 'SALE', 60, $at], ['inbound', 'A', 30, $at]]);
+        $this->seedCalls($otherOrg->id, $other->id, [['outbound', 'SALE', 999, $at]]);
+
+        $out = $this->report($org, 'outbound-calling')->assertOk()->json('data');
+        $this->assertSame('Outbound Calling Report', $out['title']);
+        $totals = collect($out['sections'][0]['rows'])->pluck('value', 'metric');
+        $this->assertSame(3, $totals['Total calls']);
+        $statuses = collect($out['sections'][1]['rows'])->keyBy('status');
+        $this->assertSame(2, $statuses['SALE']['calls']);
+        $this->assertSame('0:03:00', $statuses['SALE']['talk']);
+        $this->assertSame(3, $out['sections'][1]['totals']['calls']);
+
+        $this->assertSame(1, $this->report($org, 'inbound-calling')->assertOk()->json('data.sections.1.totals.calls'));
+
+        $perf = $this->report($org, 'agent-performance')->assertOk()->json('data.sections.0');
+        $this->assertCount(1, $perf['rows']);
+        $this->assertSame(4, $perf['rows'][0]['calls']);
+        $this->assertSame(3, $perf['rows'][0]['answered']);
+        $this->assertSame('0:03:30', $perf['totals']['talk']);
+
+        $detail = $this->report($org, 'agent-status')->assertOk()->json('data.sections.0');
+        $this->assertSame(2, $detail['rows'][0]['s_SALE']);
+
+        $this->assertCount(4, $this->report($org, 'export-calls')->assertOk()->json('data.sections.0.rows'));
+        $this->assertSame(1, count($this->report($org, 'agent-daily')->assertOk()->json('data.sections')));
+        $this->report($org, 'agent-time')->assertOk();
+        $this->report($org, 'user-login')->assertOk();
+        $this->report($org, 'lists-overview')->assertOk();
+    }
+
+    public function test_the_agent_filter_narrows_every_report(): void
+    {
+        [$admin, $organization] = $this->member();
+        $this->asMember($admin);
+        $org = $organization->id;
+        $second = $this->postJson('/api/v1/identity/users', ['name' => 'Second', 'email' => 'second.'.Str::lower(Str::random(6)).'@goconnectivo.com', 'password' => 'Agent-12345678',
+            'role' => 'agent', 'organization_id' => $org])->assertCreated()->json('data.id');
+        $at = now()->subMinutes(10);
+        $this->seedCalls($org, $admin->id, [['outbound', 'A', 10, $at]]);
+        $this->seedCalls($org, $second, [['outbound', 'A', 20, $at], ['outbound', 'B', 0, $at]]);
+
+        $this->assertSame(2, $this->report($org, 'agent-performance', ['user_ids' => [$second]])->json('data.sections.0.totals.calls') - 0);
+        $this->assertCount(2, $this->report($org, 'export-calls', ['user_ids' => [$second]])->json('data.sections.0.rows'));
+    }
+
+    public function test_the_window_and_the_report_name_are_validated(): void
+    {
+        [$admin, $organization] = $this->member();
+        $this->asMember($admin);
+        $this->report($organization->id, 'nonsense')->assertNotFound();
+        $this->report($organization->id, 'export-calls', ['from' => '2026-01-01', 'to' => '2026-03-01'])->assertStatus(422);
+        $this->report($organization->id, 'export-calls', ['user_ids' => ['x']])->assertStatus(422);
+    }
+
+    public function test_a_member_without_the_reports_permission_is_refused(): void
+    {
+        [$admin, $organization] = $this->member();
+        [$agent] = $this->member('owner', 'agent');
+        DB::table('organization_memberships')->insert(['organization_id' => $organization->id, 'user_id' => $agent->id, 'role' => 'manager']);
+        $this->asMember($agent);
+        $this->report($organization->id, 'export-calls')->assertForbidden();
+    }
+}

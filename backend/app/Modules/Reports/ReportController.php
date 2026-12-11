@@ -65,6 +65,14 @@ final class ReportController
         return ApiResponse::success($request, $report->read($organization, $request->validated()));
     }
 
+    public function vicidial(ReportRequest $request, int $organization, string $report, VicidialReports $reports): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization);
+        abort_unless(isset(VicidialReports::REPORTS[$report]), 404);
+
+        return ApiResponse::success($request, $reports->run($organization, $report, $request->validated()));
+    }
+
     public function store(ReportRequest $request, int $organization): JsonResponse
     {
         $export = $this->exports->request($request->user(), $organization, $request->validated(), ApiResponse::requestId($request));
