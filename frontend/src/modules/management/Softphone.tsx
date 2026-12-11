@@ -124,6 +124,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const base = '/api/v1/organizations/' + org + '/softphone'
   const allows = (permission: DialerPermission) => !agent || agent.permissions.includes(permission)
   const canReadHistory = allows('call_history')
+  const phoneOnly = !agent && session?.role.startsWith('custom:') === true && session.permissions.every(item => item === 'softphone.read')
   const canDispatch = !agent && (session?.permissions.includes('agents.read') === true || session?.role.startsWith('custom:') === true)
   const [wanted, setMode] = useState<'active' | 'manual'>('active')
   const [autoCall, setAutoCall] = useState(false)
@@ -633,7 +634,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     <div className="page-stack">
       <DirtyFormGuard dirty={phase !== 'idle'} />
       {!agent && <PageHeader title="Softphone" description={browser.state === 'off' || browser.state === 'failed'
-        ? 'Practice the full call flow. Saved calls appear under Call history. Calls are simulated unless live calling is switched on for your extension.'
+        ? (phoneOnly ? 'Practice the full call flow. Calls are simulated unless live calling is switched on for your extension.' : 'Practice the full call flow. Saved calls appear under Call history. Calls are simulated unless live calling is switched on for your extension.')
         : 'Your browser is the phone. Calls to numbers on the lab list are real; any other number is a rehearsal.'}>
         <Button onClick={() => {
           void assignment.refetch()

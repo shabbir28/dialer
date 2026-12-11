@@ -538,6 +538,17 @@ export function UsersPage() {
       void cache.invalidateQueries({ queryKey: ['identity'] })
     },
   })
+  const setLevel = useMutation({
+    mutationFn: async ({ id, level }: { id: number; level: number }) => {
+      await initializeCsrf()
+      return apiRequest('/api/v1/identity/users/' + id, { method: 'PATCH', body: JSON.stringify({ level }) })
+    },
+    onSuccess: () => { notify('Level changed'); void cache.invalidateQueries({ queryKey: ['identity'] }) },
+    onError: error => { notify(errorText(error)); void cache.invalidateQueries({ queryKey: ['identity'] }) },
+  })
+  // Only levels below the actor's own can be handed out, and only to people below the actor's level; the server enforces the same.
+  const ceiling = session?.role === 'super_admin' ? 8 : (session?.level ?? 1) - 1
+  const levelEditable = (r: PlatformUser) => canManage && r.active && r.id !== session?.id && r.role !== 'super_admin' && !!r.level && r.level <= ceiling
   if (detail !== null) return <UserDetail id={detail} onBack={() => setDetail(null)} />
   return (
     <section className="outbound-register">
@@ -587,7 +598,12 @@ export function UsersPage() {
             {
               id: 'level', label: 'Level',
               value: (r) => String(r.level ?? ''),
-              render: (r) => (r.level ? (mode === 'vicidial' ? String(r.level) : r.level + ' · ' + (r.level_name ?? levelNames[r.level - 1])) : '—'),
+              render: (r) => levelEditable(r) ? (
+                <select aria-label={'Level for ' + r.name} value={r.level} disabled={setLevel.isPending && setLevel.variables?.id === r.id}
+                  onChange={event => setLevel.mutate({ id: r.id, level: Number(event.target.value) })}>
+                  {levelNames.slice(0, ceiling).map((name, index) => <option key={name} value={index + 1}>{mode === 'vicidial' ? index + 1 : (index + 1) + ' · ' + name}</option>)}
+                </select>
+              ) : (r.level ? (mode === 'vicidial' ? String(r.level) : r.level + ' · ' + (r.level_name ?? levelNames[r.level - 1])) : '—'),
             },
             { id: 'twofactor', label: 'Two-factor', value: (r) => (r.two_factor ? 'On' : 'Off') },
             { id: 'lastlogin', label: 'Last sign-in', value: (r) => r.last_login_at ?? '', render: (r) => (r.last_login_at ? new Date(r.last_login_at).toLocaleString() : 'Never') },
