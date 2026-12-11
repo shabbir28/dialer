@@ -45268,7 +45268,7 @@
       "DialerRestrictions": {
         "type": "array",
         "uniqueItems": true,
-        "maxItems": 7,
+        "maxItems": 9,
         "items": {
           "type": "string",
           "enum": [
@@ -45278,7 +45278,9 @@
             "hangup",
             "pause",
             "callback_disposition",
-            "call_history"
+            "call_history",
+            "threeway",
+            "record"
           ]
         }
       },

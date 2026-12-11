@@ -48,6 +48,9 @@ Required before any of these is called complete: a named consumer (policy, servi
 | `permit_pause` | removes `pause` |
 | `permit_hangup` | removes `hangup` |
 | `permit_callback` | removes `callback_disposition` |
+| `permit_threeway`, `permit_conference`, `permit_join` | removes `threeway` (warm transfer start and merge, 403) |
+| `permit_record` | removes `record` (pause and resume recording, 403) |
+| `permit_transfer` now also guards `queue-transfer` and `transfer` | the queue and blind transfer endpoints refused it before only in the UI |
 | `enforce_hours` + `time_condition` | outside the time condition (weekly, holiday and custom rules, time zone aware) manual dialing and Active mode are refused |
 | `approved_manual_only` | `SoftphoneDialController` refuses (403) a manual dial whose number is not eligible, instead of simulating it |
 
@@ -55,7 +58,7 @@ Also fixed: `SoftphoneDialController` never checked the `manual_dial` permission
 
 Deliberately not consumed: `require_consent`. Consent for Active mode is already mandatory (`SoftphoneAutoLead`) and a campaign toggle must not be able to switch it off. It stays enforced regardless of the option.
 
-Still **configuration only**: `permit_threeway`, `permit_pause_code`, `permit_search`, `permit_modify`, `permit_skip`, `permit_record`, `permit_voicemail`, `permit_conference`, `permit_park`, `permit_hold`, `permit_join`, `permit_dtmf` (they need to be mapped onto the call-control operations), and all dialing, hopper, pacing, press-1, preview and blended settings. Consumers with a backend reference: 13 before, 23 of 121 now (counting the options above).
+Still **configuration only**: `permit_pause_code`, `permit_search`, `permit_modify`, `permit_skip`, `permit_voicemail`, `permit_park`, `permit_hold`, `permit_dtmf` (the platform has no agent-facing endpoint for them yet: hold, DTMF and park happen in the browser phone, and there is no lead search, edit or skip endpoint for agents), and all dialing, hopper, pacing, press-1, preview and blended settings. Consumers with a backend reference: 13 before, 23 of 121 now (counting the options above).
 
 Executed: new `CampaignPolicyTest` (6 tests), a new softphone dial test (assigned member: unchanged when unassigned, refused with approved-numbers-only, refused with manual dial denied, allowed again when the options relax), PHPUnit 130, integration suite (see PROJECT_STATUS.md). Not executed: a real call; the provider is the mock.
 

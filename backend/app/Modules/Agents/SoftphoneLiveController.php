@@ -56,6 +56,7 @@ final class SoftphoneLiveController
     public function transfer(SoftphoneTransferRequest $request, int $organization, SoftphoneExtension $extensions, CallProvider $provider, CallEventBroadcaster $stream, SoftphoneCallLookup $calls): JsonResponse
     {
         DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
+        app(\App\Modules\Agents\AgentDialerPolicy::class)->authorize(app(\App\Modules\Agents\AgentDialerPolicy::class)->state($organization, $request->user()), 'transfer');
         $line = $extensions->resolve($organization, $request->user());
         abort_if($line === null, 422, 'No active softphone extension is assigned to you.');
         $target = (string) $request->validated('extension');

@@ -27,6 +27,10 @@ final class CampaignPolicy
         'permit_pause' => 'pause',
         'permit_hangup' => 'hangup',
         'permit_callback' => 'callback_disposition',
+        'permit_threeway' => 'threeway',
+        'permit_conference' => 'threeway',
+        'permit_join' => 'threeway',
+        'permit_record' => 'record',
     ];
 
     public function __construct(private readonly CampaignAccess $access) {}

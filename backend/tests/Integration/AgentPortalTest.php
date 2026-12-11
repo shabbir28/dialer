@@ -49,7 +49,7 @@ final class AgentPortalTest extends WorkspaceTestCase
         $this->asMember(User::findOrFail($agent));
         $this->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('data.permissions', ['agent-portal.read', 'softphone.read']);
         $this->getJson('/api/v1/organizations')->assertOk()->assertJsonPath('meta.total', 1);
-        $this->getJson($portal)->assertOk()->assertJsonPath('data.group.id', $group)->assertJsonPath('data.permissions', ['inbound_calls', 'pause']);
+        $this->getJson($portal)->assertOk()->assertJsonPath('data.group.id', $group)->assertJsonPath('data.permissions', ['inbound_calls', 'pause', 'threeway', 'record']);
         $this->getJson($root.$other->id.'/agent-portal')->assertNotFound();
         foreach ([$users, '/api/v1/identity/roles', $base.'/campaigns', $base.'/teams', $base.'/overview'] as $url) {
             $this->getJson($url)->assertForbidden();
