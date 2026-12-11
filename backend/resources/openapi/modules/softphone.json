@@ -2740,7 +2740,10 @@
                             "pause_max_exceptions",
                             "pause_after_next_call",
                             "comments_dispo_screen",
-                            "manual_dial_override"
+                            "manual_dial_override",
+                            "status_display_fields",
+                            "comments_callback_screen",
+                            "comments_all_tabs"
                           ],
                           "properties": {
                             "per_call_notes": {
@@ -2958,6 +2961,15 @@
                               "type": "string"
                             },
                             "manual_dial_override": {
+                              "type": "string"
+                            },
+                            "status_display_fields": {
+                              "type": "string"
+                            },
+                            "comments_callback_screen": {
+                              "type": "string"
+                            },
+                            "comments_all_tabs": {
                               "type": "string"
                             }
                           },

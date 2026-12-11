@@ -63,10 +63,11 @@ final class CampaignManualControlsTest extends WorkspaceTestCase
     public function test_manual_dial_override_and_the_new_agent_screen_settings_reach_the_softphone(): void
     {
         [, $blocked, $org, $base] = $this->agent(['manual_dial_override' => 'DISABLE_ALL', 'timer_action' => 'MESSAGE_ONLY', 'timer_action_seconds' => '90', 'timer_action_message' => 'Offer the upgrade',
-            'agent_clipboard_copy' => 'phone_number', 'script_top_dispo' => 'Y', 'pause_max_exceptions' => 'LUNCH', 'pause_after_next_call' => 'ENABLED', 'comments_dispo_screen' => 'REPLACE_CALL_NOTES']);
+            'agent_clipboard_copy' => 'phone_number', 'script_top_dispo' => 'Y', 'pause_max_exceptions' => 'LUNCH', 'pause_after_next_call' => 'ENABLED', 'comments_dispo_screen' => 'REPLACE_CALL_NOTES', 'status_display_fields' => 'NAME_CALLID_LEADID', 'comments_callback_screen' => 'REPLACE_CB_NOTES', 'comments_all_tabs' => 'ENABLED']);
         $this->asMember($blocked);
         $this->getJson($base.'/softphone/campaign-settings')->assertOk()->assertJsonPath('data.settings.manual_dial_allowed', 'N')->assertJsonPath('data.settings.timer_action_message', 'Offer the upgrade')
-            ->assertJsonPath('data.settings.agent_clipboard_copy', 'phone_number')->assertJsonPath('data.settings.pause_max_exceptions', 'LUNCH')->assertJsonPath('data.settings.comments_dispo_screen', 'REPLACE_CALL_NOTES');
+            ->assertJsonPath('data.settings.agent_clipboard_copy', 'phone_number')->assertJsonPath('data.settings.pause_max_exceptions', 'LUNCH')->assertJsonPath('data.settings.comments_dispo_screen', 'REPLACE_CALL_NOTES')->assertJsonPath('data.settings.status_display_fields', 'NAME_CALLID_LEADID')
+            ->assertJsonPath('data.settings.comments_callback_screen', 'REPLACE_CB_NOTES')->assertJsonPath('data.settings.comments_all_tabs', 'ENABLED');
         $this->assertStringContainsString('turned off', (string) app(\App\Modules\Campaigns\CampaignSettings::class)->manualDialRefusal($blocked, $org, '2145550001'));
         [, $open, $org2] = $this->agent(['manual_dial_override' => 'NONE']);
         $this->assertNull(app(\App\Modules\Campaigns\CampaignSettings::class)->manualDialRefusal($open, $org2, '2145550001'));

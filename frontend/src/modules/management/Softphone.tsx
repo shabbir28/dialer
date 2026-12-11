@@ -702,8 +702,17 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     copied.current = call.ref
     if (value) void navigator.clipboard?.writeText(value).catch(() => undefined)
   }, [rules?.agent_clipboard_copy, phase, call?.ref, lead.data]) // eslint-disable-line react-hooks/exhaustive-deps
-  // Comments Dispo Screen REPLACE_CALL_NOTES: the lead's comments start the call notes.
   const leadComments = lead.data?.fields.find((f) => f.key === 'comments')?.value ?? ''
+  // Status Display Fields: which of the lead's name, call id, lead id and list id the status line shows.
+  const statusParts = (rules?.status_display_fields ?? 'CALLID') === '---NONE---' ? [] : (rules?.status_display_fields ?? 'CALLID').split('_')
+  const leadName = [lead.data?.fields.find((f) => f.key === 'first_name')?.value, lead.data?.fields.find((f) => f.key === 'last_name')?.value].filter(Boolean).join(' ')
+  const statusLine = [statusParts.includes('NAME') && leadName ? leadName : '', statusParts.includes('CALLID') && call ? 'Call ' + call.ref : '',
+    statusParts.includes('LEADID') && lead.data ? 'Lead ' + lead.data.id : '', statusParts.includes('LISTID') && lead.data?.list_id ? 'List ' + lead.data.list_id : ''].filter(Boolean).join(' · ')
+  // Comments Callback Screen REPLACE_CB_NOTES: the lead's comments start the callback comments.
+  useEffect(() => {
+    if (rules?.comments_callback_screen === 'REPLACE_CB_NOTES' && phase === 'wrapup' && leadComments && !draft.comments.trim()) setDraft((d) => ({ ...d, comments: leadComments }))
+  }, [rules?.comments_callback_screen, phase, leadComments]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Comments Dispo Screen REPLACE_CALL_NOTES: the lead's comments start the call notes.
   useEffect(() => {
     if (rules?.comments_dispo_screen === 'REPLACE_CALL_NOTES' && phase === 'wrapup' && leadComments && !notes.trim()) setNotes(leadComments)
   }, [rules?.comments_dispo_screen, phase, leadComments]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -951,6 +960,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
             <div className="phone-body phone-active">
               <p className="phone-direction">{call.direction === 'inbound' ? 'Incoming' : 'Outgoing'}</p>
               <p className="phone-number">{call.number}</p>
+              {statusLine && <p className="phone-note-hint">{statusLine}</p>}
+              {rules?.comments_all_tabs === 'ENABLED' && leadComments && <p className="phone-note-hint" role="note">Lead comments: {leadComments}</p>}
               <p className="phone-timer" role="status">{phase === 'connected' ? state + ' · ' + clock(seconds) : state}</p>
               {phase === 'incoming' && (
                 <div className="phone-pair">
