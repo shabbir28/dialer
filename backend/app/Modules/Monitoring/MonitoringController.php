@@ -38,6 +38,15 @@ final class MonitoringController
             $input['team_id'] ?? null, (bool) ($input['hide_paused'] ?? false)));
     }
 
+    public function campaignSummary(MonitoringRealtimeRequest $request, int $organization, CampaignSummary $summary): JsonResponse
+    {
+        $this->authorize($request, $organization);
+        $allowed = $request->user()->hasPermission('campaigns.read', $organization)
+            ? app(\App\Modules\Campaigns\CampaignAccess::class)->ids($request->user(), $organization) : [];
+
+        return ApiResponse::success($request, $summary->read($organization, $allowed, $request->validated('mode', 'all')));
+    }
+
     public function subscribe(Request $request, int $organization, MonitoringStream $stream): JsonResponse
     {
         $this->authorize($request, $organization);

@@ -52,9 +52,9 @@ trait MoreVicidialReports
     /**
      * Every lead of the workspace with its list, campaign, called count and status: NEW until it is called, then the status of its latest call.
      *
-     * @return Collection<int, array{list_id:int,list:string,campaign:string,called:int,status:string,source:string,vendor:string}>
+     * @return Collection<int, array{list_id:int,list:string,campaign:string,campaign_id:int,called:int,status:string,source:string,vendor:string}>
      */
-    private function leadStates(int $org): Collection
+    public function leadStates(int $org): Collection
     {
         $byNumber = [];
         foreach (DB::table('softphone_calls')->where('organization_id', $org)->where('direction', 'outbound')->orderBy('started_at')->limit(self::ROW_LIMIT * 4)
@@ -65,18 +65,20 @@ trait MoreVicidialReports
         }
         $campaigns = DB::table('campaigns')->where('organization_id', $org)->pluck('name', 'id')->all();
         $listCampaign = [];
+        $listCampaignId = [];
         foreach (DB::table('configuration_records')->where('organization_id', $org)->where('kind', 'list-preferences')->whereNull('deleted_at')->get(['name', 'fields']) as $p) {
             $id = (int) (json_decode((string) $p->fields, true)['campaign_id'] ?? 0);
             $listCampaign[(int) $p->name] = $campaigns[$id] ?? 'Not on a campaign';
+            $listCampaignId[(int) $p->name] = $id;
         }
 
         return DB::table('lead_records as r')->join('lead_lists as l', 'l.id', '=', 'r.list_id')->where('r.organization_id', $org)->whereNull('r.deleted_at')->whereNull('l.deleted_at')
             ->orderBy('r.id')->limit(self::ROW_LIMIT * 4)->get(['r.id', 'r.list_id', 'l.name', 'r.attributes'])
-            ->mapWithKeys(function ($r) use ($byNumber, $listCampaign): array {
+            ->mapWithKeys(function ($r) use ($byNumber, $listCampaign, $listCampaignId): array {
                 $a = json_decode((string) $r->attributes, true) ?: [];
                 $seen = $byNumber[PhoneNumber::digits((string) ($a['phone_number'] ?? ''))] ?? null;
 
-                return [(int) $r->id => ['list_id' => (int) $r->list_id, 'list' => (string) $r->name, 'campaign' => $listCampaign[(int) $r->list_id] ?? 'Not on a campaign',
+                return [(int) $r->id => ['list_id' => (int) $r->list_id, 'list' => (string) $r->name, 'campaign' => $listCampaign[(int) $r->list_id] ?? 'Not on a campaign', 'campaign_id' => $listCampaignId[(int) $r->list_id] ?? 0,
                     'called' => $seen['count'] ?? 0, 'status' => $seen['status'] ?? 'NEW', 'source' => (string) ($a['source_id'] ?? ''), 'vendor' => (string) ($a['vendor_lead_code'] ?? '')]];
             });
     }

@@ -152,6 +152,20 @@ final class CampaignSettings
         return is_array($options['vicidial'] ?? null) ? ['settings' => $options['vicidial'], 'tables' => $options['vicidial_tables'] ?? []] : null;
     }
 
+    /** @return array<string, string> every VICIdial setting of one campaign with the screen's defaults for what was never saved */
+    public function forCampaign(int $organization, int $campaign): array
+    {
+        $saved = $this->saved($organization, $campaign)['settings'] ?? [];
+        $settings = [];
+        foreach (json_decode((string) file_get_contents(resource_path('campaign-vicidial.json')), true)['sections'] as $section) {
+            foreach ($section['fields'] as $field) {
+                $settings[$field['key']] = (string) ($saved[$field['key']] ?? $field['default']);
+            }
+        }
+
+        return $settings;
+    }
+
     /** @return array<string, string> status code => name: the system statuses and the campaign's own */
     public function statusNames(int $organization, ?int $campaign): array
     {

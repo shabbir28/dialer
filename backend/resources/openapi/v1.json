@@ -26506,6 +26506,105 @@
         }
       }
     },
+    "/api/v1/organizations/{organization}/monitoring/campaign-summary": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Monitoring"
+        ],
+        "operationId": "getRealtimeCampaignSummary",
+        "summary": "Read the real-time campaign summary: each campaign's dial settings and live counts",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "in": "query",
+            "name": "mode",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "auto",
+                "manual",
+                "inbound"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Campaign summary",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RealtimeCampaignSummary"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "request_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "required": [
+                        "request_id"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
     "/api/v1/organizations": {
       "parameters": [],
       "get": {
@@ -59390,6 +59489,100 @@
           "teams",
           "campaigns"
         ]
+      },
+      "RealtimeCampaignSummary": {
+        "type": "object",
+        "required": [
+          "as_of",
+          "campaigns"
+        ],
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "campaigns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "code",
+                "kind",
+                "settings",
+                "dialable_leads",
+                "leads_in_hopper",
+                "calls_today",
+                "dropped_answered",
+                "dropped_percent",
+                "agents"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "auto",
+                    "manual",
+                    "inbound"
+                  ]
+                },
+                "settings": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "dialable_leads": {
+                  "type": "integer"
+                },
+                "leads_in_hopper": {
+                  "type": "integer"
+                },
+                "calls_today": {
+                  "type": "integer"
+                },
+                "dropped_answered": {
+                  "type": "string"
+                },
+                "dropped_percent": {
+                  "type": "number"
+                },
+                "dnc_numbers": {
+                  "type": "integer"
+                },
+                "agents": {
+                  "type": "object",
+                  "required": [
+                    "logged_in",
+                    "in_calls",
+                    "paused"
+                  ],
+                  "properties": {
+                    "logged_in": {
+                      "type": "integer"
+                    },
+                    "in_calls": {
+                      "type": "integer"
+                    },
+                    "paused": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
       },
       "Organization": {
         "type": "object",

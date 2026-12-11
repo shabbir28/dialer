@@ -17,6 +17,8 @@ type Result = { report: string; title: string; notes: string[]; window: { from: 
 const MENU: { group: string; items: { key: string; label: string; help: string; live?: string }[] }[] = [
   { group: 'Real-Time Reports', items: [
     { key: 'live-main', label: 'Real-Time Main Report', help: 'Agents on the phone, paused or waiting right now.', live: '/monitoring' },
+    { key: 'live-summary', label: 'Real-Time Campaign Summary', help: 'Every campaign with its dial settings and live numbers.', live: '/monitoring/campaign-summary' },
+    { key: 'live-whiteboard', label: 'Real-Time Whiteboard Report', help: "Today's disposition, agent and team totals and rates.", live: '/monitoring/whiteboard' },
   ] },
   { group: 'Inbound Reports', items: [
     { key: 'inbound-calling', label: 'Inbound Report', help: 'Inbound calls by status, length and hour.' },
