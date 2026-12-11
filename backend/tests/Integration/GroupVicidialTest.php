@@ -1,0 +1,141 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration;
+
+use App\Modules\Campaigns\CampaignAccess;
+use App\Modules\Identity\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+final class GroupVicidialTest extends WorkspaceTestCase
+{
+    private int $org;
+    private User $admin;
+
+    private function team(string $name = 'Closers'): int
+    {
+        $branch = DB::table('organization_branches')->where('organization_id', $this->org)->value('id')
+            ?? DB::table('organization_branches')->insertGetId(['organization_id' => $this->org, 'name' => 'Main']);
+
+        return DB::table('organization_teams')->insertGetId(['organization_id' => $this->org, 'branch_id' => $branch, 'name' => $name]);
+    }
+
+    private function boot(): void
+    {
+        [$this->admin, $organization] = $this->member();
+        $this->org = $organization->id;
+        $this->asMember($this->admin);
+    }
+
+    private function url(int $team): string
+    {
+        return '/api/v1/organizations/'.$this->org.'/teams/'.$team.'/vicidial';
+    }
+
+    /** An agent in the team, assigned to the given campaigns. */
+    private function agent(int $team, array $campaigns): User
+    {
+        $id = $this->postJson('/api/v1/identity/users', ['name' => 'Group agent', 'email' => 'ga.'.Str::lower(Str::random(6)).'@goconnectivo.com', 'password' => 'Agent-12345678',
+            'role' => 'agent', 'organization_id' => $this->org])->assertCreated()->json('data.id');
+        DB::table('organization_memberships')->where('organization_id', $this->org)->where('user_id', $id)->update(['team_id' => $team]);
+        $this->putJson('/api/v1/organizations/'.$this->org.'/campaign-assignments/'.$id, ['campaign_ids' => $campaigns])->assertOk();
+
+        return User::find($id);
+    }
+
+    private function campaign(string $code): int
+    {
+        return $this->postJson('/api/v1/organizations/'.$this->org.'/campaigns', ['code' => Str::upper($code).Str::upper(Str::random(4)), 'name' => $code, 'kind' => 'outreach'])->assertCreated()->json('data.id');
+    }
+
+    public function test_the_settings_are_read_saved_and_validated(): void
+    {
+        $this->boot();
+        $team = $this->team();
+        $campaign = $this->campaign('Main');
+        $view = $this->getJson($this->url($team))->assertOk()->json('data');
+        $this->assertSame(0, $view['version']);
+        $this->assertSame('N', $view['settings']['agent_call_log_view']);
+        $this->assertSame('Y', $view['settings']['agent_xfer_blind_transfer']);
+        $this->assertSame([], $view['lists']['campaigns']);
+        $this->assertArrayHasKey('agent-time', $view['reports']);
+
+        $this->putJson($this->url($team), ['expected_version' => 0, 'settings' => ['agent_call_log_view' => 'Y'],
+            'lists' => ['campaigns' => [$campaign], 'allowed_reports' => ['agent-time']]])->assertOk()->assertJsonPath('data.version', 1)
+            ->assertJsonPath('data.lists.campaigns.0', (string) $campaign)->assertJsonPath('data.settings.agent_call_log_view', 'Y');
+        $this->putJson($this->url($team), ['expected_version' => 0, 'settings' => []])->assertStatus(409);
+        $this->putJson($this->url($team), ['expected_version' => 1, 'settings' => ['agent_call_log_view' => 'maybe']])->assertStatus(422);
+        $this->putJson($this->url($team), ['expected_version' => 1, 'lists' => ['allowed_reports' => ['nope']]])->assertStatus(422);
+        $this->putJson($this->url($team), ['expected_version' => 1, 'lists' => ['campaigns' => [99999999]]])->assertStatus(422);
+        $this->getJson($this->url(99999999))->assertNotFound();
+    }
+
+    public function test_allowed_campaigns_narrow_the_campaigns_of_the_groups_agents(): void
+    {
+        $this->boot();
+        $team = $this->team();
+        $a = $this->campaign('Alpha');
+        $b = $this->campaign('Beta');
+        $agent = $this->agent($team, [$a, $b]);
+        $access = app(CampaignAccess::class);
+        $this->assertEqualsCanonicalizing([$a, $b], $access->ids($agent, $this->org));
+
+        $this->putJson($this->url($team), ['expected_version' => 0, 'lists' => ['campaigns' => [$a]]])->assertOk();
+        $this->assertSame([$a], $access->ids($agent, $this->org));
+        $this->putJson($this->url($team), ['expected_version' => 1, 'lists' => ['campaigns' => []]])->assertOk();
+        $this->assertEqualsCanonicalizing([$a, $b], $access->ids($agent, $this->org), 'an empty list means all campaigns');
+    }
+
+    public function test_allowed_reports_limit_the_reports_a_member_can_run(): void
+    {
+        $this->boot();
+        $team = $this->team();
+        DB::table('organization_memberships')->where('organization_id', $this->org)->where('user_id', $this->admin->id)->update(['team_id' => $team]);
+        $today = now()->toDateString();
+        $run = fn (string $report) => $this->postJson('/api/v1/organizations/'.$this->org.'/reports/vicidial/'.$report, ['from' => $today, 'to' => $today, 'timezone' => 'UTC']);
+        $menu = fn () => $this->getJson('/api/v1/organizations/'.$this->org.'/reports/vicidial')->assertOk()->json('data.allowed');
+
+        $run('export-calls')->assertOk();
+        $this->assertNull($menu());
+        $this->putJson($this->url($team), ['expected_version' => 0, 'lists' => ['allowed_reports' => ['agent-time']]])->assertOk();
+        $run('export-calls')->assertForbidden();
+        $run('agent-time')->assertOk();
+        $this->assertSame(['agent-time'], $menu());
+    }
+
+    public function test_the_group_decides_call_log_view_and_transfers_for_its_agents(): void
+    {
+        $this->boot();
+        $team = $this->team();
+        $agent = $this->agent($team, []);
+        $policy = app(\App\Modules\Agents\AgentDialerPolicy::class);
+        $this->assertContains('call_history', $policy->state($this->org, $agent)['permissions'], 'a group never saved on this screen changes nothing');
+
+        $this->putJson($this->url($team), ['expected_version' => 0, 'settings' => ['agent_call_log_view' => 'N']])->assertOk();
+        $this->assertNotContains('call_history', $policy->state($this->org, $agent)['permissions']);
+        $this->assertContains('transfer', $policy->state($this->org, $agent)['permissions']);
+        $off = ['agent_xfer_consultative' => 'N', 'agent_xfer_dial_override' => 'N', 'agent_xfer_vm_transfer' => 'N', 'agent_xfer_blind_transfer' => 'N',
+            'agent_xfer_dial_with_customer' => 'N', 'agent_xfer_park_customer_dial' => 'N', 'agent_call_log_view' => 'Y'];
+        $this->putJson($this->url($team), ['expected_version' => 1, 'settings' => $off])->assertOk();
+        $state = $policy->state($this->org, $agent)['permissions'];
+        $this->assertNotContains('transfer', $state);
+        $this->assertContains('call_history', $state);
+    }
+
+    public function test_a_viewer_cannot_change_a_group_and_another_workspace_is_missing(): void
+    {
+        $this->boot();
+        $team = $this->team();
+        [$other, $otherOrg] = $this->member();
+        $foreign = DB::table('organization_branches')->insertGetId(['organization_id' => $otherOrg->id, 'name' => 'B']);
+        $foreignTeam = DB::table('organization_teams')->insertGetId(['organization_id' => $otherOrg->id, 'branch_id' => $foreign, 'name' => 'Foreign']);
+        $this->getJson('/api/v1/organizations/'.$this->org.'/teams/'.$foreignTeam.'/vicidial')->assertNotFound();
+
+        [$agent] = $this->member('owner', 'agent');
+        DB::table('organization_memberships')->insert(['organization_id' => $this->org, 'user_id' => $agent->id, 'role' => 'manager']);
+        $this->asMember($agent);
+        $this->putJson($this->url($team), ['expected_version' => 0, 'settings' => []])->assertForbidden();
+    }
+}

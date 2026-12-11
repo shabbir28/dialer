@@ -103,6 +103,8 @@ function Directory({ tab, parent, role, groups=false }: { tab: DirectoryTab; par
   const activeAgents = members.data?.filter(member => member.is_agent && member.active) ?? []
   if (groups) columns.push(
     { id: 'description', label: 'What it is for', value: row => row.description ?? '—' },
+    { id: 'users', label: 'Users', value: row => members.data ? members.data.filter(member => member.team_id === row.id).length : '—' },
+    { id: 'active', label: 'Active', value: row => members.data ? members.data.filter(member => member.team_id === row.id && member.active).length : '—' },
     { id: 'members', label: 'Agents', value: row => members.data ? activeAgents.filter(member => member.team_id === row.id).length : '—' },
     { id: 'restrictions', label: 'Restrictions', value: row => row.dialer_restrictions?.length ?? 0,
       render: row => row.dialer_restrictions?.length ? <Status tone="warn">{row.dialer_restrictions.length} enforced</Status> : <span>None</span> },

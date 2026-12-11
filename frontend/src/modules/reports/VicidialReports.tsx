@@ -50,21 +50,27 @@ export function VicidialReports() {
   const [to, setTo] = useState(todayIn(tz))
   const [campaigns, setCampaigns] = useState<string[]>([])
   const [agents, setAgents] = useState<string[]>([])
-  const item = useMemo(() => MENU.flatMap((g) => g.items).find((i) => i.key === report)!, [report])
+  // The reports the member's user group allows (null: all of them).
+  const allowedQuery = useQuery({ queryKey: ['vr-allowed', orgId], queryFn: async ({ signal }) => (await apiRequest<{ allowed: string[] | null }>(base + '/reports/vicidial', { signal })).data.allowed })
+  const allowed = allowedQuery.data ?? null
+  const menu = useMemo(() => MENU.map((g) => ({ ...g, items: g.items.filter((i) => i.live || allowed === null || allowed.includes(i.key)) })).filter((g) => g.items.length > 0), [allowed])
+  const visible = menu.flatMap((g) => g.items)
+  const item = visible.find((i) => i.key === report) ?? visible.find((i) => !i.live)
 
   const campaignList = useQuery({ queryKey: ['vr-campaigns', orgId], queryFn: ({ signal }) => readDirectory<{ id: number; name: string }>(base + '/campaigns', signal) })
   const agentList = useQuery({ queryKey: ['vr-members', orgId], queryFn: ({ signal }) => readDirectory<{ id: number; name: string }>(base + '/memberships', signal) })
   const run = useMutation({
-    mutationFn: async () => (await apiRequest<Result>(base + '/reports/vicidial/' + report, { method: 'POST', body: JSON.stringify({
+    mutationFn: async () => (await apiRequest<Result>(base + '/reports/vicidial/' + item!.key, { method: 'POST', body: JSON.stringify({
       from, to, timezone: tz, ...(campaigns.length ? { campaign_ids: campaigns.map(Number) } : {}), ...(agents.length ? { user_ids: agents.map(Number) } : {}) }) })).data,
   })
   const pick = (set: (v: string[]) => void) => (e: React.ChangeEvent<HTMLSelectElement>) => set(Array.from(e.target.selectedOptions, (o) => o.value).filter(Boolean))
   const csv = (s: Section) => downloadInventory((run.data?.title ?? 'report') + ' - ' + s.title, [s.columns.map((c) => c.label), ...s.rows.map((r) => s.columns.map((c) => r[c.key] ?? '')), ...(s.totals ? [s.columns.map((c) => s.totals?.[c.key] ?? '')] : [])])
 
+  if (!item) return <EmptyState title="No reports are allowed for your user group" />
   return (
     <div className="vr">
       <nav className="vr-menu" aria-label="Reports">
-        {MENU.map((g) => (
+        {menu.map((g) => (
           <div key={g.group}>
             <h3>{g.group}</h3>
             {g.items.map((i) => i.live

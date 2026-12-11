@@ -69,8 +69,26 @@ final class ReportController
     {
         DirectoryAccess::scope($request->user(), $organization);
         abort_unless(isset(VicidialReports::REPORTS[$report]), 404);
+        $allowed = $this->allowedReports($request, $organization);
+        abort_unless($allowed === null || in_array($report, $allowed, true), 403);
 
         return ApiResponse::success($request, $reports->run($organization, $report, $request->validated()));
+    }
+
+    /** The reports the member's user group allows (null: all of them). */
+    public function vicidialMenu(ReportRequest $request, int $organization): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization);
+
+        return ApiResponse::success($request, ['allowed' => $this->allowedReports($request, $organization)]);
+    }
+
+    /** @return list<string>|null */
+    private function allowedReports(ReportRequest $request, int $organization): ?array
+    {
+        $list = \App\Modules\Organizations\GroupVicidial::forMember($organization, $request->user()->id)['lists']['allowed_reports'] ?? [];
+
+        return $list === [] ? null : $list;
     }
 
     public function store(ReportRequest $request, int $organization): JsonResponse

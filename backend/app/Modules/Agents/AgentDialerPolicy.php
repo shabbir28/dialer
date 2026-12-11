@@ -20,6 +20,17 @@ final class AgentDialerPolicy
             ->where('membership.organization_id', $organization)->where('membership.user_id', $actor->id)
             ->firstOrFail(['membership.agent_paused', 'team.id', 'team.name', 'team.dialer_restrictions']);
         $denied = json_decode($membership->dialer_restrictions ?? '[]', true, flags: JSON_THROW_ON_ERROR);
+        // A group saved on the VICIdial screen also decides whether its agents see their call log and may transfer at all.
+        $group = \App\Modules\Organizations\GroupVicidial::forMember($organization, $actor->id)['settings'] ?? null;
+        if ($group !== null) {
+            if ($group['agent_call_log_view'] === 'N') {
+                $denied[] = 'call_history';
+            }
+            $transfers = array_filter($group, fn (string $v, string $k): bool => str_starts_with($k, 'agent_xfer_') && $v === 'Y', ARRAY_FILTER_USE_BOTH);
+            if ($transfers === []) {
+                $denied[] = 'transfer';
+            }
+        }
 
         return [
             'mode' => 'simulation',

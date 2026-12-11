@@ -16,7 +16,7 @@ final class ReportRequest extends ApiRequest
         }
         return $this->user()?->hasPermission(
             'reports.' .
-                (in_array($this->route()->getActionMethod(), ['daily', 'index','rehearsal','operations','vicidial'], true) ? 'read' : 'manage'),
+                (in_array($this->route()->getActionMethod(), ['daily', 'index','rehearsal','operations','vicidial','vicidialMenu'], true) ? 'read' : 'manage'),
         ) === true;
     }
     public function rules(): array

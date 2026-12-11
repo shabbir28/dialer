@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { Button, DirtyFormGuard, EmptyState, ErrorState, Field, Modal, Skeleton, Status, Tabs } from '../../ui'
 import { ApiError, apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
+import { GroupVicidialSettings } from './GroupVicidialSettings'
 import { dialerPermissions, type DialerPermission } from '../agents/agent-permissions'
 import type { DirectoryRow } from './directory'
 
@@ -83,7 +84,7 @@ export function AgentGroupEditor({ base, row, branches, members, membersLoading,
           setValidation('')
           save.mutate()
         }}>
-          <Tabs label="User group sections" tabs={['Overview', 'Dialer permissions', ...(row ? ['Members'] : [])].map(id => ({ id, label: id }))} value={tab} onChange={setTab} />
+          <Tabs label="User group sections" tabs={['Overview', 'Dialer permissions', ...(row ? ['Members', 'VICIdial settings'] : [])].map(id => ({ id, label: id }))} value={tab} onChange={setTab} />
           {tab === 'Overview' && <div className="grid gap-3">
             <Field label="Name" error={fields.name}>
               <input value={name} onChange={event => setName(event.target.value)} disabled={!canManage} required maxLength={100} />
@@ -132,6 +133,7 @@ export function AgentGroupEditor({ base, row, branches, members, membersLoading,
             </>}
             {assignment.isError && <ErrorState message={assignment.error.message} />}
           </section>}
+          {tab === 'VICIdial settings' && row && <GroupVicidialSettings base={base} team={row.id} writable={canManage} />}
           {validation && <ErrorState message={validation} />}
           {save.isError && <ErrorState message={save.error.message} />}
           <DirtyFormGuard dirty={dirty && !save.isSuccess} />

@@ -166,9 +166,12 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const campaignRules = useQuery({
     queryKey: ['softphone-campaign-settings', org, session?.id],
     enabled: assignment.isSuccess,
-    queryFn: async ({ signal }) => (await apiRequest<{ settings: Record<string, string> | null }>(base + '/campaign-settings', { signal })).data.settings,
+    queryFn: async ({ signal }) => (await apiRequest<{ settings: Record<string, string> | null; group: Record<string, string> | null }>(base + '/campaign-settings', { signal })).data,
   })
-  const rules = campaignRules.data ?? null
+  const rules = campaignRules.data?.settings ?? null
+  // The user group's transfer options (null: the group was not set up on the VICIdial screens, so nothing is hidden).
+  const blindAllowed = campaignRules.data?.group?.agent_xfer_blind_transfer !== 'N'
+  const warmAllowed = campaignRules.data?.group?.agent_xfer_consultative !== 'N'
   const notesOn = rules?.per_call_notes !== 'DISABLED'
   const dispoMode = rules?.disable_dispo_screen ?? 'DISPO_ENABLED'
   const [wrapUntil, setWrapUntil] = useState(0)
@@ -934,8 +937,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                     <form className="phone-transfer" onSubmit={(e) => { e.preventDefault(); if (transferMode === 'queue') void submitQueue(); else void submitTransfer() }}>
                       {liveMode && (
                         <div className="phone-pair" role="group" aria-label="Transfer type">
-                          <Button aria-pressed={transferMode === 'blind'} onClick={() => setTransferMode('blind')}>Transfer</Button>
-                          <Button aria-pressed={transferMode === 'warm'} onClick={() => setTransferMode('warm')}>Warm transfer</Button>
+                          {blindAllowed && <Button aria-pressed={transferMode === 'blind'} onClick={() => setTransferMode('blind')}>Transfer</Button>}
+                          {warmAllowed && <Button aria-pressed={transferMode === 'warm'} onClick={() => setTransferMode('warm')}>Warm transfer</Button>}
                           <Button aria-pressed={transferMode === 'queue'} onClick={() => setTransferMode('queue')}>To queue</Button>
                         </div>
                       )}

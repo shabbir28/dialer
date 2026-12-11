@@ -2644,7 +2644,8 @@
                       "additionalProperties": false,
                       "required": [
                         "campaign",
-                        "settings"
+                        "settings",
+                        "group"
                       ],
                       "properties": {
                         "campaign": {
@@ -2853,6 +2854,15 @@
                             }
                           },
                           "description": "Null unless the member's campaign was saved on the VICIdial campaign screens or the member has VICIdial user settings."
+                        },
+                        "group": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "additionalProperties": {
+                            "type": "string"
+                          }
                         }
                       }
                     },

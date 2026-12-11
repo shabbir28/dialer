@@ -78,7 +78,10 @@ final class SoftphoneController
     {
         DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
 
-        return ApiResponse::success($request, app(\App\Modules\Campaigns\CampaignSettings::class)->effective($request->user(), $organization));
+        $group = \App\Modules\Organizations\GroupVicidial::forMember($organization, $request->user()->id)['settings'] ?? null;
+
+        return ApiResponse::success($request, app(\App\Modules\Campaigns\CampaignSettings::class)->effective($request->user(), $organization)
+            + ['group' => $group === null ? null : array_intersect_key($group, array_flip(['agent_call_log_view', 'agent_status_view_time', 'agent_fullscreen', 'agent_xfer_consultative', 'agent_xfer_blind_transfer']))]);
     }
 
     /** The agent's scheduled callbacks and the rules the campaign sets for them. */

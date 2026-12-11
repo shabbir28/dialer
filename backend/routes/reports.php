@@ -9,6 +9,7 @@ Route::prefix('organizations/{organization}/reports')->whereNumber('organization
     Route::post('daily','daily');
     Route::post('agent-time', 'agentTime');
     Route::post('operations', 'operations');
+    Route::get('vicidial', 'vicidialMenu');
     Route::post('vicidial/{report}', 'vicidial')->where('report', '[a-z-]+');
     Route::post('rehearsal', 'rehearsal');
     Route::get('exports','index');
