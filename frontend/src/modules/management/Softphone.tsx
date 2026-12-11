@@ -201,6 +201,9 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const autoSaved = useRef('')
   const [pausePicking, setPausePicking] = useState(false)
   const [pauseCode, setPauseCode] = useState('')
+  const [activePauseCode, setActivePauseCode] = useState('')   // the reason of the current pause (Agent Pause Max Exceptions)
+  const pauseAfterThis = useRef(false)                          // Agent Pause After Next Call Link
+  const [pauseNext, setPauseNext] = useState(false)
   const controls = useMutation({
     mutationFn: async (change: { paused: boolean; pause_code?: string | null } | { extension_id: number; previous_id: number | null }) => {
       await apiRequest(base + ('paused' in change ? '/presence' : '/extension'), { method: 'PUT', body: JSON.stringify(change) })
@@ -240,7 +243,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   // The script of the call's list, user group or campaign, with the lead's values filled in.
   const script = useQuery({
     queryKey: ['softphone-script', org, call?.number],
-    enabled: assignment.isSuccess && (phase === 'connected' || phase === 'dialing') && !!call?.number,
+    enabled: assignment.isSuccess && (phase === 'connected' || phase === 'dialing' || (phase === 'wrapup' && rules?.script_top_dispo === 'Y')) && !!call?.number,
     queryFn: async ({ signal }) => (await apiRequest<{ script: { code: string; name: string; color: string; html: string } | null }>(base + '/script?number=' + encodeURIComponent(call!.number), { signal })).data.script,
     staleTime: 60_000,
   })
@@ -248,7 +251,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const lead = useQuery({
     queryKey: ['softphone-lead', org, call?.number],
     enabled: assignment.isSuccess && (phase === 'connected' || phase === 'dialing' || phase === 'wrapup') && !!call?.number,
-    queryFn: async ({ signal }) => (await apiRequest<{ lead: { id: number; list_name: string; fields: { key: string; label: string; value: string }[] } | null }>(base + '/lead?number=' + encodeURIComponent(call!.number), { signal })).data.lead,
+    queryFn: async ({ signal }) => (await apiRequest<{ lead: { id: number; list_id?: number; list_name: string; fields: { key: string; label: string; value: string }[] } | null }>(base + '/lead?number=' + encodeURIComponent(call!.number), { signal })).data.lead,
     staleTime: 60_000,
   })
   const [number, setNumber] = useState('')
@@ -649,7 +652,9 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       // Campaign wrap-up: a pause before the next call, and an automatic pause after each call.
       const wrapSeconds = Number(rules?.wrapup_seconds ?? 0)
       if (wrapSeconds > 0) { setClockNow(Date.now()); setWrapUntil(Date.now() + wrapSeconds * 1000) }
-      if (rules?.pause_after_each_call === 'Y' && !paused) changeMode('pause')
+      const pauseNow2 = rules?.pause_after_each_call === 'Y' || pauseAfterThis.current
+      pauseAfterThis.current = false; setPauseNext(false)
+      if (pauseNow2 && !paused) changeMode('pause')
     } catch (e) {
       if (e instanceof ApiError && e.fields.disposition_id) {
         setError(e.fields.disposition_id)
@@ -663,7 +668,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
 
   const idleKind = paused ? 'paused' : phase === 'idle' && assignment.isSuccess ? 'ready' : 'busy'
   useEffect(() => { setIdleSince(Date.now()); setIdleNow(Date.now()) }, [idleKind, number])
-  const idleLimit = idleKind === 'paused' ? pauseMax : idleKind === 'ready' ? readyMax : 0
+  const pauseExempt = (rules?.pause_max_exceptions ?? '').split(/\s+/).filter(Boolean).includes(activePauseCode)
+  const idleLimit = idleKind === 'paused' ? (pauseExempt ? 0 : pauseMax) : idleKind === 'ready' ? readyMax : 0
   useEffect(() => {
     if (idleLimit <= 0) return
     const timer = window.setInterval(() => setIdleNow(Date.now()), 1000)
@@ -677,6 +683,30 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     notify(idleKind === 'paused' ? 'Signed out: paused longer than your campaign allows.' : 'Signed out: idle longer than your campaign allows.')
     void signOut()
   }, [idleLeft]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Timer Action MESSAGE_ONLY: a reminder shows once the call has run Timer Action Seconds.
+  const timerSeconds = Number(rules?.timer_action_seconds ?? 0)
+  const timerShown = useRef('')
+  useEffect(() => {
+    if (rules?.timer_action !== 'MESSAGE_ONLY' || phase !== 'connected' || !call || timerShown.current === call.ref || timerSeconds < 1 || seconds < timerSeconds) return
+    timerShown.current = call.ref
+    notify(rules.timer_action_message || 'Call timer reached ' + timerSeconds + ' seconds.')
+  }, [rules?.timer_action, phase, call?.ref, seconds, timerSeconds]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Agent Screen Clipboard Copy: the chosen lead field is copied when the call connects (never a hidden phone number).
+  const copied = useRef('')
+  useEffect(() => {
+    const choice = rules?.agent_clipboard_copy ?? 'NONE'
+    if (choice === 'NONE' || phase !== 'connected' || !call || !lead.data || copied.current === call.ref) return
+    const key = ({ address1: 'address', postal_code: 'zip' } as Record<string, string>)[choice] ?? choice
+    const value = choice === 'lead_id' ? String(lead.data.id) : choice === 'list_id' ? String(lead.data.list_id ?? '') : lead.data.fields.find((f) => f.key === key)?.value
+    copied.current = call.ref
+    if (value) void navigator.clipboard?.writeText(value).catch(() => undefined)
+  }, [rules?.agent_clipboard_copy, phase, call?.ref, lead.data]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Comments Dispo Screen REPLACE_CALL_NOTES: the lead's comments start the call notes.
+  const leadComments = lead.data?.fields.find((f) => f.key === 'comments')?.value ?? ''
+  useEffect(() => {
+    if (rules?.comments_dispo_screen === 'REPLACE_CALL_NOTES' && phase === 'wrapup' && leadComments && !notes.trim()) setNotes(leadComments)
+  }, [rules?.comments_dispo_screen, phase, leadComments]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Wrap-up rules: with the disposition screen disabled the call saves at once; Dispo Call Max Seconds saves it
   // with the campaign's status when the agent takes too long.
@@ -721,6 +751,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   function pauseNow(code: string | null) {
     setPausePicking(false)
     pauseRequested.current = true
+    setActivePauseCode(code ?? '')
     setMode('manual')
     controls.mutate({ paused: true, ...(code ? { pause_code: code } : {}) }, { onSettled: () => { pauseRequested.current = false } })
   }
@@ -859,6 +890,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                 <Button type="button" variant="quiet" onClick={() => setPausePicking(false)}>Cancel</Button>
               </div>
             )}
+            {rules?.crm_popup_login === 'Y' && /^https?:\/\//i.test(rules.crm_login_address ?? '') && <a className="phone-line-help" href={rules.crm_login_address} target="_blank" rel="noopener noreferrer">Open CRM</a>}
             <span className="phone-availability">
               <Status tone={state === 'Ready' ? 'good' : 'warn'}>{state}</Status>
             </span>
@@ -945,6 +977,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                     {warm === 'none' && <button type="button" aria-pressed={held} disabled={requestingAction} onClick={() => void toggleHold()}>{held ? <Play /> : <Pause />}{held ? 'Resume' : 'Hold'}</button>}
                     {liveMode && recordingOn && rules?.recording_allowed !== 'N' && <button type="button" aria-pressed={recording === 'paused'} disabled={requestingAction} onClick={() => void toggleRecording()}><CircleDot />{recording === 'paused' ? 'Resume recording' : 'Pause recording'}</button>}
                     {!liveMode && <button type="button" aria-pressed={panel === 'keypad'} onClick={() => setPanel(panel === 'keypad' ? 'none' : 'keypad')}><Grid3x3 />Keypad</button>}
+                    {rules?.pause_after_next_call === 'ENABLED' && <button type="button" aria-pressed={pauseNext} onClick={() => { pauseAfterThis.current = !pauseAfterThis.current; setPauseNext(pauseAfterThis.current) }}><Pause />Pause after this call</button>}
                     {canTransfer && warm === 'none' && <button type="button" aria-pressed={panel === 'transfer'} onClick={() => setPanel(panel === 'transfer' ? 'none' : 'transfer')}><PhoneForwarded />Transfer</button>}
                   </div>
                   {panel === 'keypad' && <><output aria-label="Digits sent">{sent || 'Press a key to send a tone'}</output>{keypad}</>}
@@ -1003,6 +1036,13 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
           {phase === 'wrapup' && call?.outcome && (
             <form className="phone-body" onSubmit={(e) => { e.preventDefault(); void save() }}>
               <p className="phone-number">{call.number}</p>
+              {rules?.script_top_dispo === 'Y' && script.data && (
+                <details className="phone-script" open>
+                  <summary>Script · {script.data.name}</summary>
+                  <ScriptFrame html={script.data.html} color={script.data.color} />
+                </details>
+              )}
+              {rules?.comments_dispo_screen && rules.comments_dispo_screen !== 'DISABLED' && leadComments && <p className="phone-note-hint" role="note">Lead comments: {leadComments}</p>}
               <p className="phone-timer" role="status">
                 {outcomes[call.outcome]} · {clock(call.duration)}{call.transferredTo ? ' · Transferred to ' + call.transferredTo : ''}
               </p>

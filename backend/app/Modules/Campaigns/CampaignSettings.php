@@ -19,7 +19,7 @@ final class CampaignSettings
         'next_dial_my_callbacks', 'scheduled_callbacks_force_dial', 'scheduled_callbacks_auto_reschedule', 'callback_hours_block', 'callback_list_calltime',
         'callback_active_limit_override', 'scheduled_callbacks_timezones_container', 'local_call_time',
         'manual_dial_call_time_check', 'daily_limit_manual', 'daily_call_count_limit', 'campaign_recording', 'enable_xfer_presets', 'hide_xfer_number_to_dial',
-        'xferconf_a_number', 'xferconf_b_number', 'xferconf_c_number', 'xferconf_d_number', 'xferconf_e_number', 'quick_transfer_button', 'campaign_description', 'use_campaign_dnc', 'use_other_campaign_dnc', 'cid_group_id', 'screen_labels', 'disable_alter_custphone'];
+        'xferconf_a_number', 'xferconf_b_number', 'xferconf_c_number', 'xferconf_d_number', 'xferconf_e_number', 'quick_transfer_button', 'campaign_description', 'use_campaign_dnc', 'use_other_campaign_dnc', 'cid_group_id', 'screen_labels', 'disable_alter_custphone', 'timer_action', 'timer_action_seconds', 'timer_action_message', 'agent_clipboard_copy', 'script_top_dispo', 'crm_popup_login', 'crm_login_address', 'pause_max_exceptions', 'pause_after_next_call', 'comments_dispo_screen', 'manual_dial_override'];
 
     /** What the softphone does when no campaign is set up on the VICIdial screens (today's behaviour). */
     private const NEUTRAL = ['per_call_notes' => 'ENABLED', 'wrapup_seconds' => '0', 'wrapup_message' => '', 'wrapup_bypass' => 'ENABLED',
@@ -34,9 +34,20 @@ final class CampaignSettings
         'callback_active_limit_override' => 'N', 'scheduled_callbacks_timezones_container' => '', 'local_call_time' => '24hours',
         'manual_dial_call_time_check' => 'DISABLED', 'daily_limit_manual' => 'DISABLED', 'daily_call_count_limit' => '0', 'campaign_recording' => 'ONDEMAND',
         'enable_xfer_presets' => 'DISABLED', 'hide_xfer_number_to_dial' => 'DISABLED', 'xferconf_a_number' => '', 'xferconf_b_number' => '', 'xferconf_c_number' => '', 'xferconf_d_number' => '',
-        'xferconf_e_number' => '', 'quick_transfer_button' => 'N', 'campaign_description' => '', 'use_campaign_dnc' => 'N', 'use_other_campaign_dnc' => '', 'cid_group_id' => '', 'screen_labels' => '', 'disable_alter_custphone' => 'N'];
+        'xferconf_e_number' => '', 'quick_transfer_button' => 'N', 'campaign_description' => '', 'use_campaign_dnc' => 'N', 'use_other_campaign_dnc' => '', 'cid_group_id' => '', 'screen_labels' => '', 'disable_alter_custphone' => 'N', 'timer_action' => 'NONE', 'timer_action_seconds' => '1', 'timer_action_message' => '', 'agent_clipboard_copy' => 'NONE', 'script_top_dispo' => 'N', 'crm_popup_login' => 'N', 'crm_login_address' => '', 'pause_max_exceptions' => '', 'pause_after_next_call' => 'DISABLED', 'comments_dispo_screen' => 'DISABLED', 'manual_dial_override' => 'NONE'];
 
     public function __construct(private readonly CampaignAccess $access) {}
+
+    /** Manual Dial Override: ALLOW_ALL lets every agent of the campaign dial manually, DISABLE_ALL stops them, whatever their own user setting says. */
+    private static function manualOverride(array $settings): array
+    {
+        $override = $settings['manual_dial_override'] ?? 'NONE';
+        if ($override === 'ALLOW_ALL' || $override === 'DISABLE_ALL') {
+            $settings['manual_dial_allowed'] = $override === 'ALLOW_ALL' ? 'Y' : 'N';
+        }
+
+        return $settings;
+    }
 
     /**
      * The campaign whose VICIdial settings drive the member's softphone: the first live campaign they are assigned to
@@ -51,7 +62,7 @@ final class CampaignSettings
         $own = $user->isSuperAdmin() ? null : (DB::table('users')->where('id', $user->id)->value('vicidial'));
         $own = is_string($own) ? (json_decode($own, true) ?: null) : null;
         if ($own === null) {
-            return $result;
+            return $result['settings'] === null ? $result : ['campaign' => $result['campaign'], 'settings' => self::manualOverride($result['settings'])];
         }
         // The member's own VICIdial user screen: their switches, and overrides that win over the campaign.
         $mine = $own['settings'] ?? [];
@@ -91,7 +102,7 @@ final class CampaignSettings
         $settings['transfers_allowed'] = $value('vicidial_transfers') === '0' ? 'N' : 'Y';
         $settings['recording_allowed'] = $value('vicidial_recording') === '0' ? 'N' : ($settings['recording_allowed'] ?? 'Y');
 
-        return ['campaign' => $result['campaign'], 'settings' => $settings];
+        return ['campaign' => $result['campaign'], 'settings' => self::manualOverride($settings)];
     }
 
     /** The effective settings, or today's defaults when nothing is set up for the member. @return array<string, string> */
@@ -255,6 +266,9 @@ final class CampaignSettings
         $s = $effective['settings'];
         if ($s === null) {
             return null;
+        }
+        if (($s['manual_dial_allowed'] ?? 'Y') === 'N') {
+            return 'Manual dialing is turned off for your account.';
         }
         $digits = preg_replace('/\D/', '', $destination) ?? '';
         $national = strlen($digits) === 11 && $digits[0] === '1' ? substr($digits, 1) : $digits;

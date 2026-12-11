@@ -47706,7 +47706,18 @@
                             "campaign_description",
                             "use_campaign_dnc",
                             "use_other_campaign_dnc",
-                            "cid_group_id"
+                            "cid_group_id",
+                            "timer_action",
+                            "timer_action_seconds",
+                            "timer_action_message",
+                            "agent_clipboard_copy",
+                            "script_top_dispo",
+                            "crm_popup_login",
+                            "crm_login_address",
+                            "pause_max_exceptions",
+                            "pause_after_next_call",
+                            "comments_dispo_screen",
+                            "manual_dial_override"
                           ],
                           "properties": {
                             "per_call_notes": {
@@ -47891,6 +47902,39 @@
                               "type": "string"
                             },
                             "cid_group_id": {
+                              "type": "string"
+                            },
+                            "timer_action": {
+                              "type": "string"
+                            },
+                            "timer_action_seconds": {
+                              "type": "string"
+                            },
+                            "timer_action_message": {
+                              "type": "string"
+                            },
+                            "agent_clipboard_copy": {
+                              "type": "string"
+                            },
+                            "script_top_dispo": {
+                              "type": "string"
+                            },
+                            "crm_popup_login": {
+                              "type": "string"
+                            },
+                            "crm_login_address": {
+                              "type": "string"
+                            },
+                            "pause_max_exceptions": {
+                              "type": "string"
+                            },
+                            "pause_after_next_call": {
+                              "type": "string"
+                            },
+                            "comments_dispo_screen": {
+                              "type": "string"
+                            },
+                            "manual_dial_override": {
                               "type": "string"
                             }
                           },
