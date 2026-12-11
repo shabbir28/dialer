@@ -106,3 +106,5 @@
   .phone-fit .phone-keys button { width: clamp(46px, 8.2dvh, 68px); height: clamp(46px, 8.2dvh, 68px); }
   .phone-fit .phone-body { gap: clamp(8px, 1.6dvh, 14px); padding: clamp(8px, 1.8dvh, 16px); }
 }
+.phone-inbound-line { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--quiet); overflow-wrap: anywhere; }
+.phone-inbound-line strong { color: var(--ink); font-weight: 650; }
