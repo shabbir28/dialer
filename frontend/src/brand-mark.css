@@ -1,12 +1,12 @@
 .brand-logo .dialvora-brand { display:flex; align-items:center; justify-content:center; position:relative; width:auto; height:auto; flex:none; padding:0; border:0; border-radius:0; background:none; }
 .dialvora-brand img { display:block; object-fit:contain; }
-.dialvora-brand .dialvora-full { height:96px; width:auto; max-width:100%; }
+.dialvora-brand .dialvora-full { width:132px; height:auto; max-width:100%; }
 .dialvora-brand .dialvora-symbol { display:none; width:40px; height:40px; }
 .dialvora-brand .dialvora-full-light { display:none; mix-blend-mode:multiply; }
 :root[data-theme='light'] .dialvora-brand .dialvora-full-light { display:block; }
 :root[data-theme='light'] .dialvora-brand .dialvora-full-dark { display:none; }
-.shell .sidebar .brand-logo,.mobile-nav .brand-logo { height:auto; min-height:64px; justify-content:center; padding:8px 0; }
+.shell .sidebar .brand-logo,.mobile-nav .brand-logo { height:auto; min-height:64px; justify-content:center; padding:12px 0 8px; }
 .shell.is-collapsed .sidebar .dialvora-full { display:none !important; }
 .shell.is-collapsed .sidebar .dialvora-symbol { display:block; }
 @media(max-width:1000px) { .shell .sidebar .dialvora-full { display:none !important; }.shell .sidebar .dialvora-symbol { display:block; } }
-.product-brand .dialvora-brand .dialvora-full { height:64px; }
+.product-brand .dialvora-brand .dialvora-full { width:88px; }
