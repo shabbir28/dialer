@@ -455,3 +455,9 @@
 
 .link-button{background:none;border:0;padding:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
 .link-button:hover{text-decoration:none}
+
+/* Portal pages (Agent / web phone): the navbar is stuck to the very top edge of the screen and stays there. */
+:root body .station { margin: 0; padding: 0; border-radius: 0; border-top: 0; border-image: none; border-left: 0; border-right: 0; min-height: 100dvh; overflow: visible; }
+:root body .station > .station-head { position: sticky; top: 0; z-index: 30; margin: 0; padding: 4px 20px; gap: 8px 16px; background: var(--surface); border-radius: 0; }
+:root body .station-head .dialvora-brand .dialvora-full { width: 72px; margin: -8px 0 -10px; }
+:root body .station > main { padding: 12px 20px 16px; }

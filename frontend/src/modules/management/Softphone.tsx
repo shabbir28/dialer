@@ -727,7 +727,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
           )}
 
           {(live || phase === 'incoming') && call && (
-            <div className={'phone-body phone-active' + (phase === 'incoming' ? ' phone-incoming' : '')}>
+            <div className={'phone-body phone-active' + (call.direction === 'inbound' ? ' phone-incoming' : '')}>
               <p className="phone-direction">{call.direction === 'inbound' ? 'Incoming' : 'Outgoing'}</p>
               <p className="phone-number">{call.number}</p>
               {call.direction === 'inbound' && <p className="phone-inbound-number">Inbound number: {inboundNumbers.length ? inboundNumbers.map(item => item.display || item.number).join(', ') : 'not assigned'}</p>}
