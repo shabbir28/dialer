@@ -73,6 +73,17 @@ function DidForm({ base, orgId, did, canEdit, onDone }: { base: string; orgId: n
     onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['dids'] }); await cache.invalidateQueries({ queryKey: ['did'] }); onDone() },
   })
   const set = (key: string, value: string) => setValues({ ...values, [key]: value })
+  // Copy DID: take the settings of another DID (the number itself stays); they are saved with SUBMIT.
+  const others = useQuery({ queryKey: ['did-others', orgId], queryFn: ({ signal }) => readDirectory<Did>(base, signal) })
+  const [copyFrom, setCopyFrom] = useState('')
+  const [copyError, setCopyError] = useState('')
+  async function copySettings() {
+    setCopyError('')
+    try {
+      const { data } = await apiRequest<Detail>(base + '/' + copyFrom)
+      setValues(data.settings); setTeam(data.user_group_id ? String(data.user_group_id) : '')
+    } catch { setCopyError('The DID could not be copied.') }
+  }
   const input = (f: Field) => {
     const id = 'did-' + f.key
     const v = values[f.key] ?? f.default
@@ -85,6 +96,17 @@ function DidForm({ base, orgId, did, canEdit, onDone }: { base: string; orgId: n
   return (
     <form className="sc-form ig-form" onSubmit={submit}>
       <h2>Modify DID: {did.number}</h2>
+      {canEdit && (
+        <div className="sc-actions">
+          <label><span>Copy settings from another DID</span>
+            <select value={copyFrom} onChange={(e) => setCopyFrom(e.target.value)}>
+              <option value="">Choose a DID</option>
+              {others.data?.filter((o) => o.id !== did.id).map((o) => <option key={o.id} value={o.id}>{o.number}{o.description ? ' - ' + o.description : ''}</option>)}
+            </select></label>
+          <Button onClick={() => void copySettings()} disabled={!copyFrom}>Copy DID settings</Button>
+          {copyError && <span className="sc-error" role="alert">{copyError}</span>}
+        </div>
+      )}
       <label><span>Admin User Group</span>
         <select value={team} onChange={(e) => setTeam(e.target.value)} disabled={!canEdit}>
           <option value="">All Admin User Groups</option>

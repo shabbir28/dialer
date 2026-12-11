@@ -5,6 +5,7 @@ import { Button, EmptyState, ErrorState, Modal, PageHeader, Skeleton } from '../
 import { useWorkspace } from '../../workspace-context'
 import { ApiError, apiRequest } from '../../workspace-api'
 import { readDirectory } from '../organizations/directory'
+import { CopyFrom } from '../inbound-groups/CopyFrom'
 import '../scripts/scripts.css'
 import '../inbound-groups/inbound-groups.css'
 
@@ -33,9 +34,11 @@ export function CallMenus() {
       <nav className="sc-tabs" aria-label="Call menu screens">
         <button type="button" className={view === 'list' ? 'on' : ''} onClick={() => go({})}>Show Call Menus</button>
         {canEdit && <button type="button" className={view === 'add' ? 'on' : ''} onClick={() => go({ view: 'add' })}>Add A New Call Menu</button>}
+        {canEdit && <button type="button" className={view === 'copy' ? 'on' : ''} onClick={() => go({ view: 'copy' })}>Copy Call Menu</button>}
       </nav>
       {list.isPending ? <Skeleton /> : list.isError ? <ErrorState message={list.error.message} retry={() => void list.refetch()} />
         : view === 'add' && canEdit ? <MenuForm key="new" base={base} orgId={orgId} others={list.data} onDone={(c) => go({ view: 'modify', menu: c })} />
+        : view === 'copy' && canEdit ? <CopyFrom<Menu> label="Copy a call menu" rows={list.data} base={base} render={(source) => <MenuForm key={source.code} base={base} orgId={orgId} copyOf={source} others={list.data} onDone={(c) => go({ view: 'modify', menu: c })} />} />
         : view === 'modify' && code ? <Modify key={code} base={base} orgId={orgId} code={code} canEdit={canEdit} others={list.data} onDone={() => go({})} />
         : (
           <div className="sc-scroll">
@@ -65,19 +68,20 @@ function Modify({ base, orgId, code, canEdit, others, onDone }: { base: string; 
   return <MenuForm key={menu.data.revision} base={base} orgId={orgId} menu={menu.data} others={others} canEdit={canEdit} onDone={onDone} />
 }
 
-function MenuForm({ base, orgId, menu, others, canEdit = true, onDone }: { base: string; orgId: number; menu?: Menu; others: Menu[]; canEdit?: boolean; onDone: (code: string) => void }) {
+function MenuForm({ base, orgId, menu, copyOf, others, canEdit = true, onDone }: { base: string; orgId: number; menu?: Menu; copyOf?: Menu; others: Menu[]; canEdit?: boolean; onDone: (code: string) => void }) {
   const cache = useQueryClient()
+  const from = menu ?? copyOf   // a copy starts from another menu's settings but is saved as a new one
   const root = base.replace(/\/inbound\/call-menus$/, '')
   const [code, setCode] = useState(menu?.code ?? '')
-  const [name, setName] = useState(menu?.name ?? '')
-  const [team, setTeam] = useState(menu?.user_group_id ? String(menu.user_group_id) : '')
-  const [values, setValues] = useState<Record<string, string>>(menu?.settings ?? {})
-  const [options, setOptions] = useState<Option[]>(menu?.options ?? [])
+  const [name, setName] = useState(from?.name ?? '')
+  const [team, setTeam] = useState(from?.user_group_id ? String(from.user_group_id) : '')
+  const [values, setValues] = useState<Record<string, string>>(from?.settings ?? {})
+  const [options, setOptions] = useState<Option[]>(from?.options ?? [])
   const [deleting, setDeleting] = useState(false)
   const catalog = useQuery({ queryKey: ['call-menu-catalog', orgId], queryFn: async ({ signal }) => (await apiRequest<Catalog>(base + '/catalog', { signal })).data })
   const teams = useQuery({ queryKey: ['cm-teams', orgId], queryFn: ({ signal }) => readDirectory<{ id: number; name: string }>(root + '/teams', signal) })
   const groups = useQuery({ queryKey: ['cm-ingroups', orgId], retry: false, queryFn: ({ signal }) => readDirectory<{ code: string; name: string }>(root + '/inbound-groups', signal) })
-  const get = (f: Field) => values[f.key] ?? menu?.settings?.[f.key] ?? f.default
+  const get = (f: Field) => values[f.key] ?? from?.settings?.[f.key] ?? f.default
   const settings = Object.fromEntries((catalog.data?.settings ?? []).map((f) => [f.key, get(f)]))
   const body = { name, user_group_id: team ? Number(team) : null, settings, options: options.map((o) => ({ ...o, description: o.description || null, route_value: o.route_value || null, context: o.context || null })) }
   const save = useMutation({

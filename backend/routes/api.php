@@ -27,6 +27,11 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
             Route::put('presence', 'presence')->name('agent-portal.presence');
             Route::post('actions', 'action')->name('agent-portal.action');
         });
+    Route::controller(\App\Modules\Agents\TimeclockController::class)->prefix('organizations/{organization}/timeclock')->whereNumber('organization')->group(function (): void {
+        Route::get('', 'state')->name('timeclock.state');
+        Route::post('', 'punch')->name('timeclock.punch');
+        Route::get('report', 'report')->name('timeclock.report');
+    });
     Route::get('organizations/{organization}/softphone/script', [\App\Modules\Scripts\ScriptController::class, 'agent'])
         ->whereNumber('organization')->name('softphone.script');
     Route::get('organizations/{organization}/softphone/auto-next', \App\Modules\Agents\SoftphoneAutoController::class)

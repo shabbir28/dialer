@@ -12,6 +12,7 @@ import type { WorkspacePage } from '../../workspace-types'
 import { labels, readDirectory, type DirectoryRow, type DirectoryTab } from './directory'
 import { OrganizationSettings } from './settings'
 import { AgentGroupEditor, type UserGroup } from './AgentGroupEditor'
+import { BulkGroupChange } from './BulkGroupChange'
 
 type Section = 'branches' | 'teams' | 'memberships' | 'settings'
 interface Edit {
@@ -70,7 +71,12 @@ function OrganizationPage() {
 function UserGroups() {
   const {orgId,organizations}=useWorkspace()
   const scope=organizations.find(item=>item.id===orgId)
-  return scope?<Directory key={scope.id} tab="teams" parent={scope.id} role={scope.role} groups/>:
+  const [bulk,setBulk]=useState(false)
+  return scope?<>
+    <Directory key={scope.id} tab="teams" parent={scope.id} role={scope.role} groups/>
+    <div className="mt-4"><Button onClick={()=>setBulk(!bulk)} aria-expanded={bulk}>Bulk Group Change</Button></div>
+    {bulk&&<BulkGroupChange orgId={scope.id} canChange={scope.role==='owner'}/>}
+  </>:
     <EmptyState title="Select an organization">Choose a workspace to see its user groups.</EmptyState>
 }
 

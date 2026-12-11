@@ -5,6 +5,7 @@ import { Button, EmptyState, ErrorState, Modal, PageHeader, Skeleton } from '../
 import { useWorkspace } from '../../workspace-context'
 import { ApiError, apiRequest } from '../../workspace-api'
 import { readDirectory } from '../organizations/directory'
+import { CopyFrom } from './CopyFrom'
 import '../scripts/scripts.css'
 import './inbound-groups.css'
 
@@ -34,9 +35,11 @@ export function InboundGroups() {
       <nav className="sc-tabs" aria-label="In-group screens">
         <button type="button" className={view === 'list' ? 'on' : ''} onClick={() => go({})}>Show In-Groups</button>
         {canEdit && <button type="button" className={view === 'add' ? 'on' : ''} onClick={() => go({ view: 'add' })}>Add A New In-Group</button>}
+        {canEdit && <button type="button" className={view === 'copy' ? 'on' : ''} onClick={() => go({ view: 'copy' })}>Copy In-Group</button>}
       </nav>
       {list.isPending ? <Skeleton /> : list.isError ? <ErrorState message={list.error.message} retry={() => void list.refetch()} />
         : view === 'add' && canEdit ? <GroupForm key="new" base={base} orgId={orgId} others={list.data} onDone={(c) => go({ view: 'modify', group: c })} />
+        : view === 'copy' && canEdit ? <CopyFrom<InGroup> label="Copy an in-group" rows={list.data} base={base} render={(source) => <GroupForm key={source.code} base={base} orgId={orgId} copyOf={source} others={list.data} onDone={(c) => go({ view: 'modify', group: c })} />} />
         : view === 'modify' && code ? <Modify key={code} base={base} orgId={orgId} code={code} canEdit={canEdit} others={list.data} onDone={() => go({})} />
         : (
           <div className="sc-scroll">
@@ -66,22 +69,23 @@ function Modify({ base, orgId, code, canEdit, others, onDone }: { base: string; 
   return <GroupForm key={group.data.revision} base={base} orgId={orgId} group={group.data} others={others} canEdit={canEdit} onDone={onDone} />
 }
 
-function GroupForm({ base, orgId, group, others, canEdit = true, onDone }: { base: string; orgId: number; group?: InGroup; others: InGroup[]; canEdit?: boolean; onDone: (code: string) => void }) {
+function GroupForm({ base, orgId, group, copyOf, others, canEdit = true, onDone }: { base: string; orgId: number; group?: InGroup; copyOf?: InGroup; others: InGroup[]; canEdit?: boolean; onDone: (code: string) => void }) {
   const cache = useQueryClient()
+  const from = group ?? copyOf   // a copy starts from another in-group's settings but is saved as a new one
   const [code, setCode] = useState(group?.code ?? '')
-  const [name, setName] = useState(group?.name ?? '')
-  const [active, setActive] = useState<'Y' | 'N'>(group?.active ?? 'Y')
-  const [team, setTeam] = useState(group?.user_group_id ? String(group.user_group_id) : '')
-  const [values, setValues] = useState<Record<string, string>>(group?.settings ?? {})
+  const [name, setName] = useState(from?.name ?? '')
+  const [active, setActive] = useState<'Y' | 'N'>(from?.active ?? 'Y')
+  const [team, setTeam] = useState(from?.user_group_id ? String(from.user_group_id) : '')
+  const [values, setValues] = useState<Record<string, string>>(from?.settings ?? {})
   const [agents, setAgents] = useState<Record<number, { rank: number; grade: number }>>(
-    Object.fromEntries((group?.agents ?? []).map((a) => [a.user_id, { rank: a.rank, grade: a.grade }])))
+    Object.fromEntries((from?.agents ?? []).map((a) => [a.user_id, { rank: a.rank, grade: a.grade }])))
   const [deleting, setDeleting] = useState(false)
   const root = base.replace(/\/inbound-groups$/, '')
   const catalog = useQuery({ queryKey: ['in-group-catalog', orgId], queryFn: async ({ signal }) => (await apiRequest<{ sections: Section[] }>(base + '/catalog', { signal })).data.sections })
   const teams = useQuery({ queryKey: ['ig-teams', orgId], queryFn: ({ signal }) => readDirectory<{ id: number; name: string }>(root + '/teams', signal) })
   const scripts = useQuery({ queryKey: ['ig-scripts', orgId], retry: false, queryFn: ({ signal }) => readDirectory<{ code: string; name: string }>(root + '/scripts', signal) })
   const members = useQuery({ queryKey: ['ig-members', orgId], queryFn: ({ signal }) => readDirectory<{ id: number; name: string; active?: boolean }>(root + '/memberships', signal) })
-  const get = (f: Field) => values[f.key] ?? group?.settings?.[f.key] ?? f.default
+  const get = (f: Field) => values[f.key] ?? from?.settings?.[f.key] ?? f.default
   const settings = Object.fromEntries((catalog.data ?? []).flatMap((s) => s.fields).map((f) => [f.key, get(f)]))
   const body = {
     name, active, user_group_id: team ? Number(team) : null, settings,

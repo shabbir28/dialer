@@ -63,6 +63,7 @@ export const managementMenu = [
     name: 'Admin',
     links: [
       ['/call-times', 'Call Times'],
+      ['/timeclock', 'Timeclock'],
       ['/admin-phones', 'Phones'],
       ['/admin-carriers', 'Carriers'],
       ['/admin-servers', 'Servers'],
