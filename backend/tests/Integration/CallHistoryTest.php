@@ -47,16 +47,11 @@ final class CallHistoryTest extends WorkspaceTestCase
         $all = $this->getJson($url)->assertOk()->assertJsonCount(3, 'data')->json('data');
         self::assertEqualsCanonicalizing(['Agent 1001', 'Agent 1002', 'Agent 1003'], array_column($all, 'agent'));
 
-        $this->asMember($second);
-        $rows = $this->getJson($url)->assertOk()->assertJsonCount(2, 'data')->json('data');
-        $byNumber = array_column($rows, null, 'number');
-        self::assertSame('own', $byNumber['13527764022']['relation']);
-        self::assertSame('transferred_in', $byNumber['13527764021']['relation']);
-        self::assertSame('Agent 1001', $byNumber['13527764021']['agent']);
-        self::assertArrayNotHasKey('13527764023', $byNumber);
-
-        $this->asMember($third);
-        $this->getJson($url)->assertOk()->assertJsonCount(1, 'data');
+        // Agents no longer receive call history at all.
+        foreach ([$first, $second, $third] as $agent) {
+            $this->asMember($agent);
+            $this->getJson($url)->assertForbidden();
+        }
         $this->asMember($first);
         $this->getJson("/api/v1/organizations/{$other->id}/call-history")->assertNotFound();
     }
@@ -94,11 +89,11 @@ final class CallHistoryTest extends WorkspaceTestCase
         $this->get("{$url}/{$without}/recording")->assertNotFound();
         $this->getJson("{$url}/{$withRecording}")->assertOk()->assertJsonPath('data.recording.label', 'Call recording');
 
-        $this->asMember($first);
-        $this->get("{$url}/{$withRecording}/recording")->assertOk();
-        $this->asMember($second);
-        $this->getJson("{$url}/{$withRecording}")->assertOk()->assertJsonPath('data.recording.playable', false);
-        $this->get("{$url}/{$withRecording}/recording")->assertForbidden();
+        foreach ([$first, $second] as $agent) {
+            $this->asMember($agent);
+            $this->getJson("{$url}/{$withRecording}")->assertForbidden();
+            $this->get("{$url}/{$withRecording}/recording")->assertForbidden();
+        }
         unlink($dir.'/rec-1700000000.5.wav');
         rmdir($dir);
     }

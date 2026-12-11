@@ -5,7 +5,6 @@ import { Button, ErrorState, PageHeader, Skeleton, Status } from '../../ui'
 import { apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 import { Softphone } from '../management/Softphone'
-import { CallHistory } from '../call-history/workspace'
 import { agentPortalPath, type AgentState } from './agent-permissions'
 import { MyClock } from '../timeclock/workspace'
 import { Mine as MyQaResults } from '../qa/workspace'
@@ -80,7 +79,6 @@ function AgentDesk({ orgId }: { orgId: number }) {
             <div><dt className="text-xs text-muted">Call mode</dt><dd className="mt-1">Simulation</dd></div>
           </dl>
           <Softphone agent={agent} presencePending={presence.isPending} />
-          {agent.permissions.includes('call_history') && <CallHistory />}
           <MyAccount orgId={orgId} />
         </>
       )}

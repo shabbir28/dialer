@@ -22,7 +22,8 @@ final class AgentDialerPolicy
             ->firstOrFail(['membership.agent_paused', 'team.id', 'team.name', 'team.dialer_restrictions']);
         $denied = json_decode($membership->dialer_restrictions ?? '[]', true, flags: JSON_THROW_ON_ERROR);
         // Published campaign options can only remove abilities from the group's own permissions.
-        $denied = array_values(array_unique([...$denied, ...app(CampaignPolicy::class)->forMember($actor, $organization)['denied']]));
+        // Personal call history is closed for every agent, whatever the group or campaign allows.
+        $denied = array_values(array_unique([...$denied, 'call_history', ...app(CampaignPolicy::class)->forMember($actor, $organization)['denied']]));
 
         return [
             'mode' => 'simulation',

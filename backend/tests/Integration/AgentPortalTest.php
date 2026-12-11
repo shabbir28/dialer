@@ -80,7 +80,8 @@ final class AgentPortalTest extends WorkspaceTestCase
         $this->asMember($admin);
         $this->patchJson($base.'/teams/'.$group, ['dialer_restrictions' => ['pause']])->assertOk();
         $this->asMember(User::findOrFail($agent));
-        $this->getJson($calls)->assertOk()->assertJsonPath('data.0.id', $saved);
+        $this->getJson($calls)->assertForbidden(); // personal call history is closed for every agent
+        self::assertNotNull($saved);
         $this->getJson($base.'/softphone/dispositions')->assertOk()->assertJsonCount(2, 'data');
         $this->putJson($portal.'/presence', ['paused' => true])->assertForbidden();
 
