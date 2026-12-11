@@ -94,4 +94,36 @@ final class VicidialReportsTest extends WorkspaceTestCase
         $this->asMember($agent);
         $this->report($organization->id, 'export-calls')->assertForbidden();
     }
+
+    public function test_the_inbound_reports_count_answered_and_missed_calls_and_describe_the_setup(): void
+    {
+        [$admin, $organization] = $this->member();
+        $this->asMember($admin);
+        $org = $organization->id;
+        $at = now()->subMinutes(30);
+        $this->seedCalls($org, $admin->id, [['inbound', 'A', 60, $at], ['inbound', 'A', 0, $at], ['inbound', 'A', 30, $at], ['outbound', 'SALE', 99, $at]]);
+
+        $daily = $this->report($org, 'inbound-daily')->assertOk()->json('data');
+        $this->assertSame('Inbound Daily Report', $daily['title']);
+        $this->assertSame(3, $daily['sections'][0]['totals']['calls']);
+        $this->assertSame(2, $daily['sections'][0]['totals']['answered']);
+        $this->assertSame(1, $daily['sections'][0]['totals']['missed']);
+        $this->assertSame(66.7, $daily['sections'][0]['totals']['answer_rate']);
+        $this->assertStringContainsString('DID or in-group', implode(' ', $daily['notes']));
+
+        $agents = $this->report($org, 'inbound-agents')->assertOk()->json('data.sections.0');
+        $this->assertSame(3, $agents['rows'][0]['calls']);
+        $this->assertSame('0:01:30', $agents['rows'][0]['talk']);
+
+        $callers = $this->report($org, 'inbound-callers')->assertOk()->json('data.sections.0.rows');
+        $this->assertSame(3, array_sum(array_column($callers, 'calls')));
+
+        DB::table('inbound_groups')->insert(['organization_id' => $org, 'code' => 'SALES', 'name' => 'Sales', 'settings' => '{}', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('inbound_destinations')->insert(['organization_id' => $org, 'name' => 'Main', 'code' => 'did_15551234567', 'kind' => 'did']);
+        $setup = $this->report($org, 'inbound-setup')->assertOk()->json('data.sections');
+        $this->assertSame('SALES', $setup[0]['rows'][0]['code']);
+        $this->assertSame('+15551234567', $setup[1]['rows'][0]['did']);
+        $this->assertCount(3, $setup);
+        $this->assertStringNotContainsString('DID or in-group', implode(' ', $this->report($org, 'inbound-setup')->json('data.notes')));
+    }
 }

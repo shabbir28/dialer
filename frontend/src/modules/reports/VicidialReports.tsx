@@ -20,6 +20,10 @@ const MENU: { group: string; items: { key: string; label: string; help: string; 
   ] },
   { group: 'Inbound Reports', items: [
     { key: 'inbound-calling', label: 'Inbound Report', help: 'Inbound calls by status, length and hour.' },
+    { key: 'inbound-daily', label: 'Inbound Daily Report', help: 'Inbound calls per day: answered, missed, talk time.' },
+    { key: 'inbound-agents', label: 'Inbound Agent Report', help: 'Inbound calls handled per agent.' },
+    { key: 'inbound-callers', label: 'Inbound Caller Report', help: 'Callers ranked by number of calls.' },
+    { key: 'inbound-setup', label: 'In-Group and DID Overview', help: 'In-groups, DIDs and call menus as configured.' },
   ] },
   { group: 'Outbound Reports', items: [
     { key: 'outbound-calling', label: 'Outbound Calling Report', help: 'Outbound calls by status, length and hour.' },

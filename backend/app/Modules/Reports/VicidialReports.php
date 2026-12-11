@@ -23,6 +23,10 @@ final class VicidialReports
     public const REPORTS = [
         'outbound-calling' => ['Outbound Calling Report', 'Outbound'],
         'inbound-calling' => ['Inbound Report', 'Inbound'],
+        'inbound-daily' => ['Inbound Daily Report', 'Inbound'],
+        'inbound-agents' => ['Inbound Agent Report', 'Inbound'],
+        'inbound-callers' => ['Inbound Caller Report', 'Inbound'],
+        'inbound-setup' => ['In-Group and DID Overview', 'Inbound'],
         'agent-performance' => ['Agent Performance Detail', 'Agents'],
         'agent-status' => ['Agent Status Detail', 'Agents'],
         'agent-time' => ['Agent Time Detail', 'Agents'],
@@ -40,9 +44,16 @@ final class VicidialReports
         [$from, $to] = $this->window($input);
         $users = $this->agents($actor, $organization, $input['campaign_ids'] ?? [], $input['user_ids'] ?? [], $input['team_ids'] ?? []);
         $notes = ['Rehearsal calls recorded by the browser softphone; nothing here comes from production telephony.'];
+        if (str_starts_with($report, 'inbound-') && $report !== 'inbound-setup') {
+            $notes[] = 'The browser softphone does not record which DID or in-group a call arrived on, so these reports group by day, agent and caller. A missed call is an inbound call with no talk time.';
+        }
         $sections = match ($report) {
             'outbound-calling' => $this->calling($organization, $from, $to, $users, 'outbound'),
             'inbound-calling' => $this->calling($organization, $from, $to, $users, 'inbound'),
+            'inbound-daily' => $this->inboundDaily($organization, $from, $to, $users, $input['timezone']),
+            'inbound-agents' => $this->inboundAgents($organization, $from, $to, $users),
+            'inbound-callers' => $this->inboundCallers($organization, $from, $to, $users),
+            'inbound-setup' => $this->inboundSetup($organization),
             'agent-performance' => $this->performance($organization, $from, $to, $users),
             'agent-status' => $this->statusDetail($organization, $from, $to, $users),
             'agent-time' => $this->time($organization, $from, $to, $users, $input['timezone']),
@@ -386,5 +397,87 @@ final class VicidialReports
 
         return [$this->section('Lead lists', [$this->column('id', 'List ID', 'number'), $this->column('name', 'List name'),
             $this->column('leads', 'Leads', 'number')], $rows, ['id' => '', 'name' => 'TOTAL', 'leads' => array_sum(array_column($rows, 'leads'))])];
+    }
+
+    private function inboundDaily(int $org, CarbonImmutable $from, CarbonImmutable $to, array $users, string $zone): array
+    {
+        $calls = $this->calls($org, $from, $to, $users, 'inbound');
+        $rows = [];
+        foreach ($calls->groupBy(fn ($c): string => $c->at->setTimezone($from->getTimezone())->format('Y-m-d'))->sortKeys() as $day => $g) {
+            $answered = $g->filter(fn ($c): bool => $c->seconds > 0);
+            $rows[] = ['day' => $day, 'calls' => $g->count(), 'answered' => $answered->count(), 'missed' => $g->count() - $answered->count(),
+                'answer_rate' => round(100 * $answered->count() / $g->count(), 1), 'talk' => $this->hms((int) $g->sum('seconds')),
+                'average' => $this->hms($answered->count() ? (int) round($answered->sum('seconds') / $answered->count()) : 0), 'longest' => $this->hms((int) $g->max('seconds'))];
+        }
+        $answered = array_sum(array_column($rows, 'answered'));
+        $total = array_sum(array_column($rows, 'calls'));
+
+        return [$this->section('Inbound calls per day', [$this->column('day', 'Day'), $this->column('calls', 'Calls', 'number'), $this->column('answered', 'Answered', 'number'),
+            $this->column('missed', 'Missed', 'number'), $this->column('answer_rate', '% answered', 'number'), $this->column('talk', 'Talk time'),
+            $this->column('average', 'Average talk'), $this->column('longest', 'Longest')], $rows,
+            ['day' => 'TOTAL', 'calls' => $total, 'answered' => $answered, 'missed' => $total - $answered, 'answer_rate' => $total ? round(100 * $answered / $total, 1) : 0,
+                'talk' => $this->hms((int) $calls->sum('seconds')), 'average' => '', 'longest' => $this->hms((int) $calls->max('seconds'))])];
+    }
+
+    private function inboundAgents(int $org, CarbonImmutable $from, CarbonImmutable $to, array $users): array
+    {
+        $calls = $this->calls($org, $from, $to, $users, 'inbound')->groupBy('user_id');
+        $rows = [];
+        foreach ($users as $id => $name) {
+            $g = $calls->get($id, collect());
+            $answered = $g->filter(fn ($c): bool => $c->seconds > 0);
+            $rows[] = ['agent' => $name, 'calls' => $g->count(), 'answered' => $answered->count(), 'missed' => $g->count() - $answered->count(),
+                'talk' => $this->hms((int) $g->sum('seconds')), 'average' => $this->hms($answered->count() ? (int) round($answered->sum('seconds') / $answered->count()) : 0),
+                'longest' => $this->hms((int) $g->max('seconds'))];
+        }
+        usort($rows, fn (array $a, array $b): int => $b['calls'] <=> $a['calls']);
+
+        return [$this->section('Inbound calls per agent', [$this->column('agent', 'Agent'), $this->column('calls', 'Calls', 'number'), $this->column('answered', 'Answered', 'number'),
+            $this->column('missed', 'Missed', 'number'), $this->column('talk', 'Talk time'), $this->column('average', 'Average talk'), $this->column('longest', 'Longest')], $rows,
+            ['agent' => 'TOTAL', 'calls' => array_sum(array_column($rows, 'calls')), 'answered' => array_sum(array_column($rows, 'answered')), 'missed' => array_sum(array_column($rows, 'missed')),
+                'talk' => $this->hms((int) $this->calls($org, $from, $to, $users, 'inbound')->sum('seconds')), 'average' => '', 'longest' => ''])];
+    }
+
+    private function inboundCallers(int $org, CarbonImmutable $from, CarbonImmutable $to, array $users): array
+    {
+        $rows = $this->calls($org, $from, $to, $users, 'inbound')->groupBy(fn ($c): string => substr((string) preg_replace('/\D/', '', (string) $c->number), -10) ?: (string) $c->number)
+            ->map(function (Collection $g, string $number): array {
+                $answered = $g->filter(fn ($c): bool => $c->seconds > 0)->count();
+
+                return ['caller' => $number, 'calls' => $g->count(), 'answered' => $answered, 'missed' => $g->count() - $answered, 'talk' => $this->hms((int) $g->sum('seconds')),
+                    'last_call' => $g->max('at')->toIso8601String()];
+            })->sortByDesc('calls')->take(200)->values()->all();
+
+        return [$this->section('Callers (last 10 digits, most calls first, up to 200)', [$this->column('caller', 'Caller'), $this->column('calls', 'Calls', 'number'),
+            $this->column('answered', 'Answered', 'number'), $this->column('missed', 'Missed', 'number'), $this->column('talk', 'Talk time'), $this->column('last_call', 'Last call', 'datetime')], $rows)];
+    }
+
+    /** Configuration, not calls: what the inbound side is set up to do. */
+    private function inboundSetup(int $org): array
+    {
+        $groups = DB::table('inbound_groups as g')->where('g.organization_id', $org)->orderBy('g.code')
+            ->selectRaw("g.code, g.name, g.active, g.settings, (select count(*) from inbound_group_agents a where a.inbound_group_id = g.id)::integer as agents")->get()
+            ->map(function ($g): array {
+                $settings = \App\Modules\Inbound\InboundGroupSettings::resolve(json_decode((string) $g->settings, true) ?: []);
+
+                return ['code' => $g->code, 'name' => $g->name, 'active' => $g->active ? 'Y' : 'N', 'priority' => $settings['queue_priority'], 'call_time' => $settings['call_time_id'], 'agents' => (int) $g->agents];
+            })->all();
+        $records = DB::table('configuration_records')->where('organization_id', $org)->where('kind', \App\Modules\Inbound\DidVicidial::KIND)->get()->keyBy('name');
+        $dids = DB::table('inbound_destinations')->where('organization_id', $org)->where('kind', 'did')->orderBy('name')->get()->map(function ($d) use ($records): array {
+            $f = json_decode((string) ($records->get((string) $d->id)->fields ?? '{}'), true) ?: [];
+
+            return ['did' => preg_match('/^did_([1-9][0-9]{6,14})$/D', $d->code, $m) === 1 ? '+'.$m[1] : $d->code, 'description' => (string) ($f['did_description'] ?? $d->name),
+                'active' => (string) ($f['did_active'] ?? 'Y'), 'route' => (string) ($f['did_route'] ?? 'AGENT'),
+                'target' => (string) ($f[match ($f['did_route'] ?? 'AGENT') { 'IN_GROUP' => 'group_id', 'CALLMENU' => 'menu_id', 'EXTEN' => 'extension', 'PHONE' => 'phone', 'AGENT' => 'user', default => 'voicemail_ext' }] ?? '')];
+        })->all();
+        $menus = DB::table('call_menus')->where('organization_id', $org)->orderBy('code')->get(['code', 'name', 'options'])
+            ->map(fn ($m): array => ['code' => $m->code, 'name' => $m->name, 'options' => count(json_decode((string) $m->options, true) ?: [])])->all();
+
+        return [
+            $this->section('In-groups', [$this->column('code', 'In-group'), $this->column('name', 'Name'), $this->column('active', 'Active'), $this->column('priority', 'Priority'),
+                $this->column('call_time', 'Call time'), $this->column('agents', 'Agents', 'number')], $groups),
+            $this->section('DIDs', [$this->column('did', 'DID'), $this->column('description', 'Description'), $this->column('active', 'Active'), $this->column('route', 'Route'), $this->column('target', 'Goes to')], $dids),
+            $this->section('Call menus', [$this->column('code', 'Menu'), $this->column('name', 'Name'), $this->column('options', 'Options', 'number')], $menus),
+        ];
     }
 }

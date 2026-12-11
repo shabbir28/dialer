@@ -1347,6 +1347,10 @@
             "enum": [
               "outbound-calling",
               "inbound-calling",
+              "inbound-daily",
+              "inbound-agents",
+              "inbound-callers",
+              "inbound-setup",
               "agent-performance",
               "agent-status",
               "agent-time",
