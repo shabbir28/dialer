@@ -1,0 +1,19 @@
+.sc { display: grid; gap: 1rem; }
+.sc-tabs { display: flex; gap: .5rem; flex-wrap: wrap; }
+.sc-tabs button { padding: .4rem .8rem; border-radius: 6px; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); background: transparent; color: inherit; cursor: pointer; }
+.sc-tabs button.on { background: color-mix(in srgb, currentColor 12%, transparent); font-weight: 600; }
+.sc-scroll { overflow: auto; border: 1px solid color-mix(in srgb, currentColor 15%, transparent); border-radius: 8px; }
+.sc-table { border-collapse: collapse; width: 100%; font-size: .85rem; }
+.sc-table th, .sc-table td { padding: .45rem .7rem; text-align: left; border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent); white-space: nowrap; }
+.sc-table th { background: color-mix(in srgb, currentColor 6%, transparent); }
+.sc-link { background: none; border: 0; color: inherit; text-decoration: underline; cursor: pointer; padding: 0; font: inherit; }
+.sc-empty { text-align: center !important; opacity: .6; }
+.sc-swatch { display: inline-block; width: .9rem; height: .9rem; border-radius: 3px; border: 1px solid #888; vertical-align: middle; }
+.sc-form { display: grid; gap: .75rem; max-width: 860px; }
+.sc-form h2 { margin: 0; font-size: 1.1rem; }
+.sc-form label, .sc-text { display: grid; gap: .25rem; font-size: .85rem; }
+.sc-insert { display: flex; gap: .5rem; }
+.sc-text textarea { font-family: ui-monospace, monospace; font-size: .85rem; }
+.sc-actions { display: flex; gap: .6rem; flex-wrap: wrap; }
+.sc-error { color: #e5484d; }
+.sc-frame { width: 100%; min-height: 260px; border: 1px solid color-mix(in srgb, currentColor 20%, transparent); border-radius: 8px; background: white; }

@@ -59,7 +59,7 @@ export const managementMenu = [
       ['/audio-library', 'Audio Library'],
       ['/soundboards', 'Soundboards'],
       ['/time-conditions', 'Time Conditions'],
-      ['/agent-scripts', 'Scripts'],
+      ['/scripts', 'Scripts'],
       ['/disposition-codes', 'Dispositions'],
       ['/pause-codes', 'Pause Codes'],
       ['/custom-fields', 'Custom Fields'],

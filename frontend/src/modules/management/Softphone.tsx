@@ -12,6 +12,7 @@ import { extensionProfilesUrl, useExtensionInventory } from './UserExtension'
 import { agentPortalPath, type AgentAction, type AgentState, type DialerPermission } from '../agents/agent-permissions'
 import { AutoDialMode, useAutoLead, type DialMode } from './AutoDialMode'
 import { SoftphoneNotes } from './SoftphoneNotes'
+import { ScriptFrame } from '../scripts/ScriptsModule'
 import './softphone.css'
 
 type Outcome = 'completed' | 'missed' | 'declined' | 'cancelled' | 'busy' | 'no_answer'
@@ -235,8 +236,15 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const inboundAllowed = allows('inbound_calls') && assignment.data?.data.can_receive === true
   const canReceive = inboundAllowed && ready
   const [phase, setPhase] = useState<Phase>('idle')
-  const [number, setNumber] = useState('')
   const [call, setCall] = useState<ActiveCall | null>(null)
+  // The script of the call's list, user group or campaign, with the lead's values filled in.
+  const script = useQuery({
+    queryKey: ['softphone-script', org, call?.number],
+    enabled: assignment.isSuccess && (phase === 'connected' || phase === 'dialing') && !!call?.number,
+    queryFn: async ({ signal }) => (await apiRequest<{ script: { code: string; name: string; color: string; html: string } | null }>(base + '/script?number=' + encodeURIComponent(call!.number), { signal })).data.script,
+    staleTime: 60_000,
+  })
+  const [number, setNumber] = useState('')
   const [muted, setMuted] = useState(false)
   const [held, setHeld] = useState(false)
   const [panel, setPanel] = useState<'none' | 'keypad' | 'transfer'>('none')
@@ -910,6 +918,12 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                   <button type="button" className="phone-call" onClick={answer}><Phone size={18} />Answer</button>
                   {allows('hangup') && <button type="button" className="phone-hangup" disabled={requestingAction} onClick={() => void authorized('hangup', () => { if (liveRef.current) { liveRef.current = false; setLiveMode(false); browser.declineIncoming() } finish('declined') })}><PhoneOff size={18} />Decline</button>}
                 </div>
+              )}
+              {phase === 'connected' && script.data && (
+                <details className="phone-script" open>
+                  <summary>Script · {script.data.name}</summary>
+                  <ScriptFrame html={script.data.html} color={script.data.color} />
+                </details>
               )}
               {phase === 'connected' && (
                 <>

@@ -48,6 +48,7 @@ const destinations: Record<string, Entry> = {
   '/soundboards': { icon: IconWaveform },
   '/time-conditions': { icon: IconCalendarTime },
   '/agent-scripts': { icon: IconScript },
+  '/scripts': { icon: IconScript },
   '/disposition-codes': { icon: IconListCheck },
   '/pause-codes': { icon: IconPlayerPause },
   '/custom-fields': { icon: IconForms },

@@ -16,6 +16,7 @@ final class RequireDomainPermission
         $read = $request->isMethodSafe()
             || ($domain === 'leads' && $request->route()->getActionMethod() === 'search')
             || ($domain === 'compliance' && $request->route()->getActionMethod() === 'eligibility')
+            || ($domain === 'campaigns' && $request->routeIs('scripts.preview'))
             || ($domain === 'integrations' && $request->routeIs('integrations.preview'));
         $ability = $domain.'.'.($read ? 'read' : 'manage');
         $actor = $request->user();

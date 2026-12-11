@@ -27,6 +27,8 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
             Route::put('presence', 'presence')->name('agent-portal.presence');
             Route::post('actions', 'action')->name('agent-portal.action');
         });
+    Route::get('organizations/{organization}/softphone/script', [\App\Modules\Scripts\ScriptController::class, 'agent'])
+        ->whereNumber('organization')->name('softphone.script');
     Route::get('organizations/{organization}/softphone/auto-next', \App\Modules\Agents\SoftphoneAutoController::class)
         ->whereNumber('organization')->name('softphone.auto-next');
     Route::get('organizations/{organization}/softphone/extension', \App\Modules\Agents\SoftphoneController::class)
@@ -115,6 +117,7 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         'system' => 'system',
         'dialing' => 'dialing',
         'campaigns' => 'campaigns',
+        'scripts' => 'campaigns',
         'carrier-inventory' => 'carriers',
         'billing' => 'billing',
         'integrations' => 'integrations',

@@ -33,10 +33,9 @@ import {
   AuthLayout,
   AgentLayout,
   SupervisorLayout,
-  ScriptPreview,
   ConsoleFrame,
 } from './ContactCenterLayouts'
-import { Headset, RadioTower, ScrollText, UserRound } from 'lucide-react'
+import { Headset, RadioTower, UserRound } from 'lucide-react'
 
 import { EmptyState, ErrorState, IconButton, Modal, Skeleton, ThemeButton } from './ui'
 import { WorkspaceProvider } from './WorkspaceProvider'
@@ -143,21 +142,7 @@ const foundationPages: WorkspacePage[] = [
     permission: 'monitoring.read',
     Component: SupervisorLayout,
   },
-  {
-    path: '/scripts',
-    title: 'Agent Scripts (Preview)',
-    group: 'Scripts and forms',
-    icon: ScrollText,
-    permission: 'campaigns.read',
-    requiresOrg: true,
-    Component: () => (
-      <>
-        <h1>Scripts and forms</h1>
-        <p className="mb-4 text-muted">Campaign training material for the simulated agent station.</p>
-        <ScriptPreview />
-      </>
-    ),
-  },
+
   { path: '/sign-in', title: 'Sign in', group: 'Account', icon: LogIn, Component: LoginPage },
   {
     path: '/access',
