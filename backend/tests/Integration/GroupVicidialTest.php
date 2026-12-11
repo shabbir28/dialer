@@ -124,6 +124,51 @@ final class GroupVicidialTest extends WorkspaceTestCase
         $this->assertContains('call_history', $state);
     }
 
+    public function test_reports_can_be_run_per_user_group_and_by_group(): void
+    {
+        $this->boot();
+        $a = $this->team('Alpha');
+        $b = $this->team('Beta');
+        $one = $this->agent($a, []);
+        $two = $this->agent($b, []);
+        $at = now()->subMinutes(10);
+        foreach ([[$one, 60], [$one, 30], [$two, 10]] as [$user, $seconds]) {
+            DB::table('softphone_calls')->insert(['organization_id' => $this->org, 'user_id' => $user->id, 'client_ref' => (string) Str::uuid(), 'direction' => 'outbound', 'number' => '+1555010'.random_int(1000, 9999),
+                'outcome' => 'completed', 'duration_seconds' => $seconds, 'disposition' => 'A', 'started_at' => $at, 'created_at' => $at]);
+        }
+        $today = now()->toDateString();
+        $run = fn (string $report, array $extra = []) => $this->postJson('/api/v1/organizations/'.$this->org.'/reports/vicidial/'.$report, ['from' => $today, 'to' => $today, 'timezone' => 'UTC'] + $extra);
+
+        $teams = collect($run('team-performance')->assertOk()->json('data.sections.0.rows'))->keyBy('group');
+        $this->assertSame(2, $teams['Alpha']['calls']);
+        $this->assertSame('0:01:30', $teams['Alpha']['talk']);
+        $this->assertSame(1, $teams['Beta']['calls']);
+        $this->assertSame(1, $run('agent-performance', ['team_ids' => [$b]])->json('data.sections.0.totals.calls'));
+        $hourly = $run('user-group-hourly')->assertOk()->json('data.sections.0');
+        $this->assertSame(3, $hourly['totals']['total']);
+        $this->assertContains('Alpha', array_column($hourly['columns'], 'label'));
+    }
+
+    public function test_allowed_user_groups_narrow_the_users_and_reports_an_admin_sees(): void
+    {
+        $this->boot();
+        $mine = $this->team('Mine');
+        $other = $this->team('Other');
+        $inMine = $this->agent($mine, []);
+        $inOther = $this->agent($other, []);
+        [$lead] = $this->member('owner', 'operator');
+        DB::table('organization_memberships')->insert(['organization_id' => $this->org, 'user_id' => $lead->id, 'role' => 'manager', 'team_id' => $mine]);
+        foreach ([$inMine, $inOther] as $agent) {
+            DB::table('campaign_assignments')->insertOrIgnore(['organization_id' => $this->org, 'user_id' => $agent->id, 'campaign_id' => $c = $this->campaign('Shared'), 'created_at' => now()]);
+            DB::table('campaign_assignments')->insertOrIgnore(['organization_id' => $this->org, 'user_id' => $lead->id, 'campaign_id' => $c, 'created_at' => now()]);
+        }
+        $visible = fn () => User::query()->visibleInIdentityDirectory($lead)->pluck('users.id')->all();
+        $this->assertContains($inOther->id, $visible());
+        $this->putJson($this->url($mine), ['expected_version' => 0, 'lists' => ['admin_viewable_groups' => [$mine]]])->assertOk();
+        $this->assertContains($inMine->id, $visible());
+        $this->assertNotContains($inOther->id, $visible());
+    }
+
     public function test_a_viewer_cannot_change_a_group_and_another_workspace_is_missing(): void
     {
         $this->boot();

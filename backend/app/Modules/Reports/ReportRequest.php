@@ -35,7 +35,8 @@ final class ReportRequest extends ApiRequest
                 ...($this->input('report')==='Transfer Performance'
                     ? ['group'=>['sometimes',Rule::in(ReportRehearsal::TRANSFER_GROUPS)]] : [])],
             'vicidial' => [...$window, 'campaign_ids' => ['sometimes', 'array', 'max:50'], 'campaign_ids.*' => ['integer:strict', 'min:1'],
-                'user_ids' => ['sometimes', 'array', 'max:200'], 'user_ids.*' => ['integer:strict', 'min:1']],
+                'user_ids' => ['sometimes', 'array', 'max:200'], 'user_ids.*' => ['integer:strict', 'min:1'],
+                'team_ids' => ['sometimes', 'array', 'max:100'], 'team_ids.*' => ['integer:strict', 'min:1']],
             'store' => $window,
             'index' => self::paginationRules() + self::windowRules(),
             default => [],

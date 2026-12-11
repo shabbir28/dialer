@@ -29,14 +29,16 @@ final class VicidialReports
         'agent-daily' => ['Single Agent Daily', 'Agents'],
         'user-login' => ['User Group Login Report', 'Users'],
         'export-calls' => ['Export Calls Report', 'Export'],
+        'team-performance' => ['Team Performance Detail', 'Agents'],
+        'user-group-hourly' => ['User Group Hourly Report', 'Users'],
         'lists-overview' => ['Lists Pass Report', 'Lists'],
     ];
 
-    /** @param array{from:string,to:string,timezone:string,campaign_ids?:list<int>,user_ids?:list<int>} $input */
-    public function run(int $organization, string $report, array $input): array
+    /** @param array{from:string,to:string,timezone:string,campaign_ids?:list<int>,user_ids?:list<int>,team_ids?:list<int>} $input */
+    public function run(\App\Modules\Identity\User $actor, int $organization, string $report, array $input): array
     {
         [$from, $to] = $this->window($input);
-        $users = $this->agents($organization, $input['campaign_ids'] ?? [], $input['user_ids'] ?? []);
+        $users = $this->agents($actor, $organization, $input['campaign_ids'] ?? [], $input['user_ids'] ?? [], $input['team_ids'] ?? []);
         $notes = ['Rehearsal calls recorded by the browser softphone; nothing here comes from production telephony.'];
         $sections = match ($report) {
             'outbound-calling' => $this->calling($organization, $from, $to, $users, 'outbound'),
@@ -47,6 +49,8 @@ final class VicidialReports
             'agent-daily' => $this->daily($organization, $from, $to, $users, $input['timezone']),
             'user-login' => $this->logins($from, $to, $users),
             'export-calls' => $this->export($organization, $from, $to, $users, $input['timezone']),
+            'team-performance' => $this->teams($organization, $from, $to, $users),
+            'user-group-hourly' => $this->groupHourly($organization, $from, $to, $users, $input['timezone']),
             'lists-overview' => $this->lists($organization),
         };
 
@@ -72,14 +76,21 @@ final class VicidialReports
     /**
      * The members of the workspace the report covers, as id => display name.
      *
+     * The user group's "Allowed User Groups" narrow what a member of that group may see (a Super Admin sees everything).
+     *
      * @param list<int> $campaigns
      * @param list<int> $selected
+     * @param list<int> $teams
      * @return array<int,string>
      */
-    private function agents(int $organization, array $campaigns, array $selected): array
+    private function agents(\App\Modules\Identity\User $actor, int $organization, array $campaigns, array $selected, array $teams): array
     {
+        $viewable = $actor->isSuperAdmin() ? [] : array_map('intval', \App\Modules\Organizations\GroupVicidial::forMember($organization, $actor->id)['lists']['admin_viewable_groups'] ?? []);
+
         return DB::table('organization_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')
             ->where('m.organization_id', $organization)->whereNull('u.deleted_at')
+            ->when($viewable !== [], fn ($q) => $q->whereIn('m.team_id', $viewable))
+            ->when($teams !== [], fn ($q) => $q->whereIn('m.team_id', $teams))
             ->when($campaigns !== [], fn ($q) => $q->whereIn('m.user_id', DB::table('campaign_assignments')
                 ->where('organization_id', $organization)->whereIn('campaign_id', $campaigns)->select('user_id')))
             ->when($selected !== [], fn ($q) => $q->whereIn('m.user_id', $selected))
@@ -302,6 +313,68 @@ final class VicidialReports
         return [$this->section('Calls', [$this->column('date', 'Call date'), $this->column('agent', 'Agent'), $this->column('direction', 'Direction'),
             $this->column('number', 'Phone number'), $this->column('status', 'Status'), $this->column('seconds', 'Seconds', 'number'),
             $this->column('transferred_to', 'Transferred to')], $rows)];
+    }
+
+    /** @param array<int,string> $users @return array<int, array{id:?int,name:string}> user id => group */
+    private function groupsOf(int $organization, array $users): array
+    {
+        $names = DB::table('organization_teams')->where('organization_id', $organization)->pluck('name', 'id');
+        $out = [];
+        foreach (DB::table('organization_memberships')->where('organization_id', $organization)->whereIn('user_id', $users === [] ? [0] : array_keys($users))->pluck('team_id', 'user_id') as $user => $team) {
+            $out[(int) $user] = ['id' => $team === null ? null : (int) $team, 'name' => $team === null ? '---NONE---' : (string) ($names[$team] ?? '#'.$team)];
+        }
+
+        return $out;
+    }
+
+    private function teams(int $org, CarbonImmutable $from, CarbonImmutable $to, array $users): array
+    {
+        $groups = $this->groupsOf($org, $users);
+        $calls = $this->calls($org, $from, $to, $users)->groupBy(fn ($c): string => $groups[$c->user_id]['name'] ?? '---NONE---');
+        $members = collect($users)->groupBy(fn ($name, $id): string => $groups[$id]['name'] ?? '---NONE---');
+        $rows = [];
+        foreach ($members as $group => $people) {
+            $g = $calls->get($group, collect());
+            $n = $g->count();
+            $rows[] = ['group' => $group, 'agents' => $people->count(), 'active_agents' => $g->pluck('user_id')->unique()->count(), 'calls' => $n,
+                'answered' => $g->filter(fn ($c): bool => $c->seconds > 0)->count(), 'talk' => $this->hms((int) $g->sum('seconds')),
+                'average' => $this->hms($n ? (int) round($g->avg('seconds')) : 0), '_s' => (int) $g->sum('seconds')];
+        }
+        usort($rows, fn ($a, $b): int => $b['calls'] <=> $a['calls'] ?: strcmp($a['group'], $b['group']));
+        $totals = ['group' => 'TOTAL', 'agents' => array_sum(array_column($rows, 'agents')), 'active_agents' => array_sum(array_column($rows, 'active_agents')),
+            'calls' => array_sum(array_column($rows, 'calls')), 'answered' => array_sum(array_column($rows, 'answered')), 'talk' => $this->hms(array_sum(array_column($rows, '_s'))), 'average' => ''];
+        $rows = array_map(fn (array $r): array => array_diff_key($r, ['_s' => 1]), $rows);
+
+        return [$this->section('Performance by user group', [$this->column('group', 'User group'), $this->column('agents', 'Agents', 'number'),
+            $this->column('active_agents', 'Agents who called', 'number'), $this->column('calls', 'Calls', 'number'), $this->column('answered', 'Answered', 'number'),
+            $this->column('talk', 'Talk time'), $this->column('average', 'Avg talk')], $rows, $totals)];
+    }
+
+    private function groupHourly(int $org, CarbonImmutable $from, CarbonImmutable $to, array $users, string $tz): array
+    {
+        $groups = $this->groupsOf($org, $users);
+        $calls = $this->calls($org, $from, $to, $users);
+        $names = collect($groups)->pluck('name')->unique()->sort()->values()->all();
+        $columns = [$this->column('hour', 'Hour')];
+        foreach ($names as $i => $name) {
+            $columns[] = $this->column('g'.$i, $name, 'number');
+        }
+        $columns[] = $this->column('total', 'Total', 'number');
+        $rows = [];
+        $byHour = $calls->groupBy(fn ($c): string => $c->at->setTimezone($tz)->format('H'))->sortKeys();
+        $totals = ['hour' => 'TOTAL', 'total' => $calls->count()];
+        foreach ($names as $i => $name) {
+            $totals['g'.$i] = $calls->filter(fn ($c): bool => ($groups[$c->user_id]['name'] ?? '---NONE---') === $name)->count();
+        }
+        foreach ($byHour as $hour => $g) {
+            $row = ['hour' => $hour.':00', 'total' => $g->count()];
+            foreach ($names as $i => $name) {
+                $row['g'.$i] = $g->filter(fn ($c): bool => ($groups[$c->user_id]['name'] ?? '---NONE---') === $name)->count();
+            }
+            $rows[] = $row;
+        }
+
+        return [$this->section('Calls per hour by user group', $columns, $rows, $totals)];
     }
 
     private function lists(int $organization): array

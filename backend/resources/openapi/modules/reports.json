@@ -1353,7 +1353,9 @@
               "agent-daily",
               "user-login",
               "export-calls",
-              "lists-overview"
+              "lists-overview",
+              "team-performance",
+              "user-group-hourly"
             ]
           }
         }
@@ -1410,6 +1412,14 @@
                   "user_ids": {
                     "type": "array",
                     "maxItems": 200,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "team_ids": {
+                    "type": "array",
+                    "maxItems": 100,
                     "items": {
                       "type": "integer",
                       "minimum": 1

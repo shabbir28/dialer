@@ -72,7 +72,7 @@ final class ReportController
         $allowed = $this->allowedReports($request, $organization);
         abort_unless($allowed === null || in_array($report, $allowed, true), 403);
 
-        return ApiResponse::success($request, $reports->run($organization, $report, $request->validated()));
+        return ApiResponse::success($request, $reports->run($request->user(), $organization, $report, $request->validated()));
     }
 
     /** The reports the member's user group allows (null: all of them). */

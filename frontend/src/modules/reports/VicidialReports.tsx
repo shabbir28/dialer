@@ -29,9 +29,11 @@ const MENU: { group: string; items: { key: string; label: string; help: string; 
     { key: 'agent-status', label: 'Agent Status Detail', help: 'Calls per agent split by the status they were saved with.' },
     { key: 'agent-performance', label: 'Agent Performance Detail', help: 'Calls, answered calls, talk time and transfers per agent.' },
     { key: 'agent-daily', label: 'Single Agent Daily', help: 'Day by day totals for each selected agent.' },
+    { key: 'team-performance', label: 'Team Performance Detail', help: 'Calls, answered calls and talk time for each user group.' },
   ] },
   { group: 'User Reports', items: [
     { key: 'user-login', label: 'User Group Login Report', help: 'Every login and logout with the session length.' },
+    { key: 'user-group-hourly', label: 'User Group Hourly Report', help: 'Calls per hour, split by user group.' },
   ] },
   { group: 'Export / Lists', items: [
     { key: 'export-calls', label: 'Export Calls Report', help: 'Every call in the period, ready to download as CSV.' },
@@ -50,6 +52,7 @@ export function VicidialReports() {
   const [to, setTo] = useState(todayIn(tz))
   const [campaigns, setCampaigns] = useState<string[]>([])
   const [agents, setAgents] = useState<string[]>([])
+  const [groups, setGroups] = useState<string[]>([])
   // The reports the member's user group allows (null: all of them).
   const allowedQuery = useQuery({ queryKey: ['vr-allowed', orgId], queryFn: async ({ signal }) => (await apiRequest<{ allowed: string[] | null }>(base + '/reports/vicidial', { signal })).data.allowed })
   const allowed = allowedQuery.data ?? null
@@ -59,9 +62,10 @@ export function VicidialReports() {
 
   const campaignList = useQuery({ queryKey: ['vr-campaigns', orgId], queryFn: ({ signal }) => readDirectory<{ id: number; name: string }>(base + '/campaigns', signal) })
   const agentList = useQuery({ queryKey: ['vr-members', orgId], queryFn: ({ signal }) => readDirectory<{ id: number; name: string }>(base + '/memberships', signal) })
+  const groupList = useQuery({ queryKey: ['vr-groups', orgId], queryFn: ({ signal }) => readDirectory<{ id: number; name: string }>(base + '/teams', signal) })
   const run = useMutation({
     mutationFn: async () => (await apiRequest<Result>(base + '/reports/vicidial/' + item!.key, { method: 'POST', body: JSON.stringify({
-      from, to, timezone: tz, ...(campaigns.length ? { campaign_ids: campaigns.map(Number) } : {}), ...(agents.length ? { user_ids: agents.map(Number) } : {}) }) })).data,
+      from, to, timezone: tz, ...(campaigns.length ? { campaign_ids: campaigns.map(Number) } : {}), ...(agents.length ? { user_ids: agents.map(Number) } : {}), ...(groups.length ? { team_ids: groups.map(Number) } : {}) }) })).data,
   })
   const pick = (set: (v: string[]) => void) => (e: React.ChangeEvent<HTMLSelectElement>) => set(Array.from(e.target.selectedOptions, (o) => o.value).filter(Boolean))
   const csv = (s: Section) => downloadInventory((run.data?.title ?? 'report') + ' - ' + s.title, [s.columns.map((c) => c.label), ...s.rows.map((r) => s.columns.map((c) => r[c.key] ?? '')), ...(s.totals ? [s.columns.map((c) => s.totals?.[c.key] ?? '')] : [])])
@@ -89,6 +93,11 @@ export function VicidialReports() {
               <select multiple size={5} aria-label="Campaigns" value={campaigns} onChange={pick(setCampaigns)}>
                 <option value="">-- ALL CAMPAIGNS --</option>
                 {campaignList.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select></label>
+            <label>User Groups
+              <select multiple size={5} aria-label="User Groups" value={groups} onChange={pick(setGroups)}>
+                <option value="">-- ALL USER GROUPS --</option>
+                {groupList.data?.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
               </select></label>
             <label>Users
               <select multiple size={5} aria-label="Users" value={agents} onChange={pick(setAgents)}>

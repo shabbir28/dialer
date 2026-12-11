@@ -121,6 +121,18 @@ final class User extends Authenticatable
             return $query;
         }
 
+        // The user group's Allowed User Groups: in a workspace where the Admin's own group lists some, only members of those groups are visible.
+        foreach (DB::table('organization_memberships as m')->join('configuration_records as c', function ($join): void {
+            $join->on('c.organization_id', '=', 'm.organization_id')->where('c.kind', 'user-group-vicidial')->whereRaw('c.name = m.team_id::text')->whereNull('c.deleted_at');
+        })->where('m.user_id', $actor->id)->get(['m.organization_id', 'c.fields']) as $row) {
+            $allowed = array_map('intval', json_decode((string) $row->fields, true)['admin_viewable_groups'] ?? []);
+            if ($allowed !== []) {
+                $query->whereNotExists(fn ($hidden) => $hidden->select(DB::raw(1))->from('organization_memberships as v')
+                    ->whereColumn('v.user_id', 'users.id')->where('v.organization_id', $row->organization_id)
+                    ->where(fn ($outside) => $outside->whereNull('v.team_id')->orWhereNotIn('v.team_id', $allowed)));
+            }
+        }
+
         // Campaign isolation: an Admin only sees users who share at least one assigned campaign with them
         // (a user with no campaign is not visible until one is assigned).
         return $query->whereIn('users.platform_role', ['custom', self::ROLES['agent']])->whereIn('users.id', DB::table('organization_memberships')
