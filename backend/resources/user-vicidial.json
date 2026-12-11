@@ -560,7 +560,7 @@
       "0",
       "1"
      ],
-     "default": "0"
+     "default": "1"
     },
     {
      "key": "alter_agent_interface_options",
@@ -580,7 +580,7 @@
       "0",
       "1"
      ],
-     "default": "0"
+     "default": "1"
     },
     {
      "key": "change_agent_campaign",
@@ -610,7 +610,7 @@
       "0",
       "1"
      ],
-     "default": "0"
+     "default": "1"
     },
     {
      "key": "delete_user_groups",
@@ -620,7 +620,7 @@
       "0",
       "1"
      ],
-     "default": "0"
+     "default": "1"
     },
     {
      "key": "modify_lists",
@@ -630,7 +630,7 @@
       "0",
       "1"
      ],
-     "default": "0"
+     "default": "1"
     },
     {
      "key": "delete_lists",
@@ -640,7 +640,7 @@
       "0",
       "1"
      ],
-     "default": "0"
+     "default": "1"
     },
     {
      "key": "load_leads",
@@ -650,7 +650,7 @@
       "0",
       "1"
      ],
-     "default": "0"
+     "default": "1"
     },
     {
      "key": "modify_leads",
@@ -664,7 +664,7 @@
       "4",
       "5"
      ],
-     "default": "0"
+     "default": "1"
     },
     {
      "key": "export_gdpr_leads",
@@ -691,7 +691,7 @@
       "0",
       "1"
      ],
-     "default": "0"
+     "default": "1"
     },
     {
      "key": "delete_from_dnc",
@@ -701,7 +701,7 @@
       "0",
       "1"
      ],
-     "default": "0"
+     "default": "1"
     },
     {
      "key": "modify_campaigns",
@@ -711,7 +711,7 @@
       "0",
       "1"
      ],
-     "default": "0"
+     "default": "1"
     },
     {
      "key": "campaign_detail",
@@ -741,7 +741,7 @@
       "0",
       "1"
      ],
-     "default": "0"
+     "default": "1"
     },
     {
      "key": "modify_ingroups",
@@ -751,7 +751,7 @@
       "0",
       "1"
      ],
-     "default": "0"
+     "default": "1"
     },
     {
      "key": "delete_ingroups",
@@ -761,7 +761,7 @@
       "0",
       "1"
      ],
-     "default": "0"
+     "default": "1"
     },
     {
      "key": "modify_inbound_dids",
@@ -771,7 +771,7 @@
       "0",
       "1"
      ],
-     "default": "0"
+     "default": "1"
     },
     {
      "key": "delete_inbound_dids",
@@ -781,7 +781,7 @@
       "0",
       "1"
      ],
-     "default": "0"
+     "default": "1"
     },
     {
      "key": "modify_custom_dialplans",
@@ -791,7 +791,7 @@
       "0",
       "1"
      ],
-     "default": "0"
+     "default": "1"
     },
     {
      "key": "modify_remoteagents",
@@ -801,7 +801,7 @@
       "0",
       "1"
      ],
-     "default": "0"
+     "default": "1"
     },
     {
      "key": "delete_remote_agents",
@@ -811,7 +811,7 @@
       "0",
       "1"
      ],
-     "default": "0"
+     "default": "1"
     },
     {
      "key": "modify_scripts",
@@ -881,7 +881,7 @@
       "0",
       "1"
      ],
-     "default": "0"
+     "default": "1"
     },
     {
      "key": "delete_call_times",
@@ -891,7 +891,7 @@
       "0",
       "1"
      ],
-     "default": "0"
+     "default": "1"
     },
     {
      "key": "modify_servers",
@@ -921,7 +921,7 @@
       "0",
       "1"
      ],
-     "default": "0"
+     "default": "1"
     },
     {
      "key": "modify_carriers",
@@ -931,7 +931,7 @@
       "0",
       "1"
      ],
-     "default": "0"
+     "default": "1"
     },
     {
      "key": "modify_labels",
@@ -961,7 +961,7 @@
       "0",
       "1"
      ],
-     "default": "0"
+     "default": "1"
     },
     {
      "key": "modify_voicemail",
@@ -971,7 +971,7 @@
       "0",
       "1"
      ],
-     "default": "0"
+     "default": "1"
     },
     {
      "key": "modify_audiostore",
@@ -981,7 +981,7 @@
       "0",
       "1"
      ],
-     "default": "0"
+     "default": "1"
     },
     {
      "key": "modify_moh",
@@ -991,7 +991,7 @@
       "0",
       "1"
      ],
-     "default": "0"
+     "default": "1"
     },
     {
      "key": "modify_tts",
@@ -1111,7 +1111,7 @@
       "0",
       "1"
      ],
-     "default": "0"
+     "default": "1"
     },
     {
      "key": "api_list_restrict",
@@ -1163,7 +1163,8 @@
      ],
      "default": "0"
     }
-   ]
+   ],
+   "note": "For a level 8 Admin, 0 takes away the matching access; 1 keeps what the Admin role allows. Never applied to a Super Admin."
   }
  ]
 }

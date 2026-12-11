@@ -51,6 +51,28 @@ final class User extends Authenticatable
         return $this->platform_role === self::ROLES['agent'];
     }
 
+    /**
+     * VICIdial Admin Interface Options for a level 8 Admin: a permission is taken away when every option that grants
+     * it is set to 0. They never add more than the Admin role allows, and never apply to a Super Admin.
+     */
+    public const ADMIN_OPTIONS = [
+        'reports.read' => ['view_reports'],
+        'monitoring.read' => ['view_reports'],
+        'reports.manage' => ['export_reports'],
+        'identity.users.create_custom' => ['modify_users'],
+        'campaigns.manage' => ['modify_campaigns', 'delete_campaigns'],
+        'leads.manage' => ['modify_lists', 'delete_lists', 'load_leads', 'modify_leads'],
+        'compliance.manage' => ['delete_from_dnc'],
+        'inbound.manage' => ['modify_ingroups', 'delete_ingroups', 'modify_inbound_dids', 'delete_inbound_dids'],
+        'carriers.manage' => ['modify_carriers', 'modify_phones'],
+        'organizations.manage' => ['modify_usergroups', 'delete_user_groups'],
+        'agents.manage' => ['modify_remoteagents', 'delete_remote_agents'],
+        'routing.manage' => ['modify_call_times', 'delete_call_times', 'modify_custom_dialplans'],
+        'callbacks.manage' => ['modify_statuses'],
+        'recordings.manage' => ['modify_audiostore', 'modify_moh', 'modify_voicemail'],
+        'integrations.manage' => ['vdc_agent_api_access'],
+    ];
+
     /** VICIdial user level → this app's role: 1-6 Agent, 7 Team Lead, 8 Admin, 9 Super Admin. */
     public const LEVEL_ROLES = [1 => 'agent', 2 => 'agent', 3 => 'agent', 4 => 'agent', 5 => 'agent', 6 => 'agent', 7 => 'team_lead', 8 => 'admin', 9 => 'super_admin'];
 
@@ -64,6 +86,27 @@ final class User extends Authenticatable
         }
 
         return match ($code) { 'super_admin' => 9, 'admin' => 8, 'team_lead' => 7, default => 1 };
+    }
+
+    /** @param list<string> $permissions @return list<string> */
+    private function withAdminOptions(array $permissions): array
+    {
+        $options = $this->vicidial['settings'] ?? null;
+        if (! is_array($options)) {
+            return $permissions;
+        }
+        $off = fn (string $key): bool => (string) ($options[$key] ?? '1') === '0';
+        $removed = [];
+        foreach (self::ADMIN_OPTIONS as $permission => $keys) {
+            if (array_reduce($keys, fn (bool $all, string $key): bool => $all && $off($key), true)) {
+                $removed[] = $permission;
+            }
+        }
+        if (in_array('reports.read', $removed, true)) {
+            $removed[] = 'reports.manage';
+        }
+
+        return array_values(array_diff($permissions, $removed));
     }
 
     public function isTeamLead(): bool
@@ -115,6 +158,9 @@ final class User extends Authenticatable
                     $permissions[] = $domain.'.manage';
                 }
             }
+        }
+        if ($this->platform_role === self::ROLES['admin']) {
+            $permissions = $this->withAdminOptions($permissions);
         }
         if ($this->isSuperAdmin()) {
             array_push($permissions, 'system.read', 'system.manage', 'security.manage', 'billing.read', 'billing.manage', 'integrations.read', 'integrations.manage');

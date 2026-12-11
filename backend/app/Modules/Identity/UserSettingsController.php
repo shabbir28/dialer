@@ -41,6 +41,13 @@ final class UserSettingsController
         foreach (array_keys($input['campaign_ranks'] ?? []) as $campaign) {
             abort_unless(preg_match('/^[1-9][0-9]{0,17}$/D', (string) $campaign) === 1, 422, 'Campaign ranks are keyed by campaign id.');
         }
+        // Admin Interface Options change what an Admin may do: only full user management, and never on your own account.
+        $current = $this->view($target)['vicidial'];
+        $changedAdmin = array_filter(array_keys($input['vicidial'] ?? []), fn (string $key): bool => self::isAdminOption($key)
+            && (string) $input['vicidial'][$key] !== (string) ($current[$key] ?? ''));
+        if ($changedAdmin !== []) {
+            abort_unless($request->user()->hasPermission('identity.users.manage') && ! $request->user()->is($target), 403, 'Only a Super Admin can change another account\'s admin options.');
+        }
         $level = $input['user_level'] ?? null;
         if ($level !== null && User::LEVEL_ROLES[$level] !== $this->roleCode($target)) {
             // As in VICIdial, the level decides what the account may do: it changes the role (full user management only).
@@ -55,6 +62,15 @@ final class UserSettingsController
         AuditTrail::record($request, 'identity.user.settings.updated', 'platform', $target->id);
 
         return ApiResponse::success($request, $this->view($target->refresh()));
+    }
+
+    public static function isAdminOption(string $key): bool
+    {
+        static $keys = null;
+        $keys ??= collect(json_decode((string) file_get_contents(resource_path('user-vicidial.json')), true)['sections'])
+            ->filter(fn (array $s): bool => isset($s['min_level']))->flatMap(fn (array $s) => array_column($s['fields'], 'key'))->all();
+
+        return in_array($key, $keys, true);
     }
 
     /** @return array<string, array<string, mixed>> */

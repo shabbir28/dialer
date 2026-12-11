@@ -12,7 +12,7 @@ import { TimeSheet, UserStats, UserStatus } from './UserActivity'
 import '../campaigns/campaigns.css'
 
 type Field = { key: string; label: string; type: 'choice' | 'text'; options?: string[]; max?: number; default: string; note?: string }
-type Section = { name: string; fields: Field[]; min_level?: number }
+type Section = { name: string; fields: Field[]; min_level?: number; note?: string }
 type Row = PlatformUser & { user_level?: number }
 type Settings = { id: number; user_level: number; vicidial: Record<string, string>; campaign_ranks: Record<string, number> }
 type Team = { id: number; name: string }
@@ -136,7 +136,11 @@ function useCreateUser(onDone: (id: number) => void) {
     mutationFn: async ({ name, email, password, level, team, settings, campaigns }: { name: string; email: string; password: string; level: number; team?: string; settings?: Omit<Settings, 'id' | 'user_level'>; campaigns?: number[] }) => {
       const role = levelRole(level)
       const created = (await apiRequest<{ id: number }>('/api/v1/identity/users', { method: 'POST', body: JSON.stringify({
-        name, email, password, role, ...(orgId && role !== 'super_admin' ? { organization_id: orgId } : {}), ...(role === 'agent' && team ? { team_id: Number(team) } : {}) }) })).data
+        name, email, password, role, ...(orgId && (role === 'agent' || role === 'team_lead') ? { organization_id: orgId } : {}), ...(role === 'agent' && team ? { team_id: Number(team) } : {}) }) })).data
+      // An Admin joins the current workspace as a manager after the account exists.
+      if (orgId && role === 'admin') {
+        await apiRequest('/api/v1/organizations/' + orgId + '/memberships', { method: 'POST', body: JSON.stringify({ user_id: created.id, role: 'manager' }) })
+      }
       const { user_level: _ignored, ...vicidial } = settings?.vicidial ?? {}
       await apiRequest('/api/v1/identity/users/' + created.id + '/settings', { method: 'PUT', body: JSON.stringify({ user_level: level,
         ...(settings ? { vicidial, campaign_ranks: settings.campaign_ranks } : {}) }) })
@@ -279,17 +283,20 @@ function ModifyForm({ user, data, campaigns, canEdit, canLevel, group, url, onSa
       </div>
       {sections.filter((section) => !section.min_level || Number(values.user_level) >= section.min_level).map((section) => {
         const fields = section.fields.filter((f) => f.key !== 'user_level')
+        // Admin Interface Options: only a Super Admin changes them, and never for their own account.
+        const locked = !!section.min_level && (!canLevel || user.id === session?.id)
         const open = !closed.has(section.name)
         return (
           <div key={section.name} className="vc-card vc-section">
             <button type="button" className="vc-section-head" aria-expanded={open} onClick={() => toggle(section.name)}>
               {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}<span>{section.name}</span><em>{fields.length}</em></button>
+            {open && section.note && <p className="vc-muted">{section.note}</p>}
             {open && <div className="vc-grid">{fields.map((f) => (
               <label key={f.key} className="vc-row"><span className="vc-label">{f.label}</span>
                 {f.type === 'choice'
-                  ? <select aria-label={f.label} value={values[f.key] ?? f.default} disabled={!canEdit || !user.active} onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}>
+                  ? <select aria-label={f.label} value={values[f.key] ?? f.default} disabled={!canEdit || !user.active || locked} onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}>
                       {(f.options ?? []).map((o) => <option key={o} value={o}>{o}</option>)}</select>
-                  : <input aria-label={f.label} value={values[f.key] ?? ''} maxLength={f.max} disabled={!canEdit || !user.active} onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))} />}
+                  : <input aria-label={f.label} value={values[f.key] ?? ''} maxLength={f.max} disabled={!canEdit || !user.active || locked} onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))} />}
                 {f.note && <small>{f.note}</small>}</label>
             ))}</div>}
           </div>
