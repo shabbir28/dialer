@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity;
 
+use App\Modules\Foundation\Http\ApiRequest;
 use App\Modules\Foundation\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,11 +19,21 @@ final class UserController
     public function index(Request $request): JsonResponse
     {
         Gate::authorize('viewAny', User::class);
-        [$page, $limit] = IdentityInput::pagination($request);
-        $rows = User::query()->visibleInIdentityDirectory($request->user())->with('customPlatformRole')
-            ->orderBy('id')->paginate($limit, ['*'], 'page', $page);
+        $input = IdentityInput::read($request, UserDirectory::rules());
+        $query = User::query()->visibleInIdentityDirectory($request->user())->with('customPlatformRole');
+        $rows = UserDirectory::apply($query, $request, $request->user(), $input)
+            ->orderBy('users.id')->paginate((int) ($input['per_page'] ?? 25), ['users.*'], 'page', (int) ($input['page'] ?? 1));
+        $decorated = collect(UserDirectory::rows($rows->items(), $request->user()))->keyBy('id');
 
-        return ApiResponse::page($request, $rows, fn (User $user) => $user->summary());
+        return ApiResponse::page($request, $rows, fn (User $user) => $decorated[$user->id]);
+    }
+
+    public function show(Request $request, int $user): JsonResponse
+    {
+        Gate::authorize('viewAny', User::class);
+        $target = User::query()->visibleInIdentityDirectory($request->user())->with('customPlatformRole')->findOrFail($user);
+
+        return ApiResponse::success($request, [...UserDirectory::rows([$target], $request->user())[0], 'permissions' => $target->permissions()]);
     }
 
     public function store(Request $request): JsonResponse
@@ -115,8 +126,10 @@ final class UserController
     public function audit(Request $request): JsonResponse
     {
         Gate::authorize('readAudit', User::class);
-        [$page, $limit] = IdentityInput::pagination($request);
+        $input = IdentityInput::read($request, ApiRequest::paginationRules() + ['resource_id' => ['sometimes', 'string', 'regex:/\A[0-9]{1,18}\z/D']]);
+        [$page, $limit] = [(int) ($input['page'] ?? 1), (int) ($input['per_page'] ?? 25)];
         $rows = DB::table('identity_audit_events')->where('scope', 'platform')
+            ->when(isset($input['resource_id']), fn ($q) => $q->where('resource_id', $input['resource_id']))
             ->orderByDesc('id')->paginate($limit, ['id', 'actor_id', 'action', 'scope', 'resource_id', 'request_id', 'created_at', 'details'], 'page', $page);
 
         return ApiResponse::page($request, $rows, fn ($row) => [...(array) $row, 'details' => $row->details === null ? null : json_decode($row->details, true),

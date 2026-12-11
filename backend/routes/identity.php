@@ -29,6 +29,7 @@ Route::middleware('web')->name('identity.')->group(function (): void {
         Route::delete('identity/roles/{role}', [PlatformRoleController::class, 'destroy'])->where('role', '[1-9][0-9]{0,17}')->name('roles.destroy');
         Route::get('identity/users', [UserController::class, 'index'])->name('users.index');
         Route::post('identity/users', [UserController::class, 'store'])->name('users.store');
+        Route::get('identity/users/{user}', [UserController::class, 'show'])->whereNumber('user')->name('users.show');
         Route::patch('identity/users/{user}', [UserController::class, 'update'])->whereNumber('user')->name('users.update');
         Route::delete('identity/users/{user}', [UserController::class, 'deactivate'])->whereNumber('user')->name('users.deactivate');
         Route::delete('identity/users/{user}/account', [UserController::class, 'destroy'])->whereNumber('user')->name('users.delete');

@@ -3,7 +3,7 @@ import './user-form.css'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { UserRound, Eye, EyeOff, KeyRound, Plus, ShieldCheck } from 'lucide-react'
 import { ApiError, apiRequest, initializeCsrf } from './workspace-api'
@@ -17,6 +17,8 @@ import { assignCampaigns, CampaignAccessEditor, CampaignsCell, NewUserCampaignPi
 import { TwoFactorPanel } from './modules/security/TwoFactorPanel'
 import { SessionsPanel } from './modules/security/SessionsPanel'
 import { LoginHistoryRows } from './modules/security/LoginHistory'
+import { UserDetail } from './modules/security/UserDetail'
+import { filterQuery, noFilters, UserFilterBar, type UserFilters } from './modules/security/UserFilters'
 import { usePlatformRoles } from './modules/management/platform-roles'
 import './modules/management/outbound.css'
 import { downloadInventory } from './modules/inventory-csv'
@@ -60,7 +62,7 @@ const newUser = z.object({
 function needsWorkspace(role: string) {
   return role === 'agent' || isCustomRole(role)
 }
-type PlatformUser = Omit<SessionUser, 'permissions'> & { active: boolean }
+type PlatformUser = Omit<SessionUser, 'permissions'> & { active: boolean; two_factor?: boolean; last_login_at?: string | null; memberships?: { organization_id: number; organization: string; team_id: number | null; team: string | null }[] }
 const levelNames = ['Outbound Agent', 'Inbound Agent', 'Closer / Verifier', 'Team Leader', 'Supervisor', 'Campaign Manager', 'Operations Manager', 'Administrator', 'Super Admin']
 const statusOf = (user: PlatformUser) => user.status ?? (user.active ? 'active' : 'inactive')
 type Audit = {
@@ -495,13 +497,23 @@ export function UsersPage() {
   const canManage = !!session?.permissions.includes('identity.users.manage'),
     canCreate = canManage || !!session?.permissions.includes('identity.users.create_custom'),
     canRevoke = !!session?.permissions.includes('identity.sessions.revoke')
-  const query = useRecords<PlatformUser>('users', '/api/v1/identity/users')
+  const [filters, setFilters] = useState<UserFilters>(noFilters)
+  const [page, setPage] = useState(1)
+  const [size, setSize] = useState(25)
+  const [detail, setDetail] = useState<number | null>(null)
+  const filterString = filterQuery(filters).toString()
+  const query = useQuery({
+    queryKey: ['identity', 'users', filterString, page, size],
+    placeholderData: keepPreviousData,
+    queryFn: ({ signal }) => apiRequest<PlatformUser[]>('/api/v1/identity/users?' + (filterString ? filterString + '&' : '') + 'page=' + page + '&per_page=' + size, { signal }),
+  })
   const campaignAssignments = useCampaignAssignments()
   const exportUsers=useMutation({mutationFn:async()=>{
-    const all=await readDirectory<PlatformUser>('/api/v1/identity/users',new AbortController().signal)
-    downloadInventory('users.csv',[['ID','Name','Email','Platform role','Active'],...all.map(u=>[u.id,u.name,u.email,platformRoleLabel(u),u.active])])
+    const all=await readDirectory<PlatformUser>('/api/v1/identity/users' + (filterString ? '?' + filterString : ''),new AbortController().signal)
+    downloadInventory('users.csv',[['ID','Name','Email','Platform role','Level','Status','Two-factor','Last sign-in','Workspaces'],...all.map(u=>[u.id,u.name,u.email,platformRoleLabel(u),u.level ?? '',statusOf(u),u.two_factor ? 'on' : 'off',u.last_login_at ?? '',(u.memberships ?? []).map(m=>m.organization).join('; ')])])
   },onError:()=>notify('Could not export the user directory.')})
-  const rows = query.data?.pages.flatMap((p) => p.data) ?? []
+  const rows = query.data?.data ?? []
+  const changeFilters = (next: UserFilters) => { setFilters(next); setPage(1) }
   const [editor, setEditor] = useState<PlatformUser | 'create' | null>(null)
   const [action, setAction] = useState<{ user: PlatformUser; type: 'revoke' | 'deactivate' | 'delete' | 'suspend' | 'resume' } | null>(null)
   const [history, setHistory] = useState<PlatformUser | null>(null)
@@ -523,6 +535,7 @@ export function UsersPage() {
       void cache.invalidateQueries({ queryKey: ['identity'] })
     },
   })
+  if (detail !== null) return <UserDetail id={detail} onBack={() => setDetail(null)} />
   return (
     <section className="outbound-register">
       <PageHeader
@@ -530,7 +543,7 @@ export function UsersPage() {
         description="Manage user profiles, platform roles and access to the selected organization."
       >
         <Button onClick={()=>void query.refetch()} disabled={query.isFetching}>Refresh</Button>
-        <Button disabled={exportUsers.isPending} onClick={()=>exportUsers.mutate()}>Export CSV</Button>
+        <Button disabled={exportUsers.isPending} onClick={()=>exportUsers.mutate()}>Export CSV (current filters)</Button>
         {canCreate && (
           <Button variant="primary" onClick={() => setEditor('create')}>
             <Plus />
@@ -541,15 +554,13 @@ export function UsersPage() {
       {query.isSuccess && (
         <RegisterSummary
           metrics={[
-            { label: 'Platform accounts', value: query.data.pages[0]?.meta.total ?? rows.length },
-            { label: 'Active in loaded records', value: rows.filter((row) => row.active).length },
-            ...(canManage ? [{
-              label: 'Super admins in loaded records',
-              value: rows.filter((row) => row.role === 'super_admin' && row.active).length,
-            }] : []),
+            { label: filterString ? 'Matching accounts' : 'Platform accounts', value: query.data.meta.total ?? rows.length },
+            { label: 'Suspended on this page', value: rows.filter((row) => row.status === 'suspended').length },
+            { label: 'Two-factor on this page', value: rows.filter((row) => row.two_factor).length },
           ]}
         />
       )}
+      <UserFilterBar value={filters} onChange={changeFilters} />
       {query.isLoading ? (
         <Skeleton />
       ) : query.isError ? (
@@ -557,12 +568,13 @@ export function UsersPage() {
       ) : (
         <DataTable
           title="Users" className="outbound-table" actionLabel={row=>row.name}
-          searchPlaceholder="Search name or email"
+          searchable={false}
+          serverPage={{ page, size, total: query.data?.meta.total ?? 0, change: setPage, resize: (next) => { setSize(next); setPage(1) }, busy: query.isFetching }}
           register={{recordName:'user',emptyDescription:'Add a local user account and assign workspace access from its Access tab.'}}
           rows={rows}
           rowId={(r) => r.id}
           columns={[
-            { id: 'name', label: 'Name', value: (r) => r.name },
+            { id: 'name', label: 'Name', value: (r) => r.name, render: (r) => <button type="button" className="link-button" onClick={() => setDetail(r.id)}>{r.name}</button> },
             { id: 'email', label: 'Email', value: (r) => r.email },
             { id: 'role', label: 'Role', value: platformRoleLabel,
               render: (r) => <>{platformRoleLabel(r)} {r.restricted_access && <Status>Restricted access</Status>}</> },
@@ -574,6 +586,9 @@ export function UsersPage() {
               value: (r) => String(r.level ?? ''),
               render: (r) => (r.level ? (mode === 'vicidial' ? String(r.level) : r.level + ' · ' + (r.level_name ?? levelNames[r.level - 1])) : '—'),
             },
+            { id: 'twofactor', label: 'Two-factor', value: (r) => (r.two_factor ? 'On' : 'Off') },
+            { id: 'lastlogin', label: 'Last sign-in', value: (r) => r.last_login_at ?? '', render: (r) => (r.last_login_at ? new Date(r.last_login_at).toLocaleString() : 'Never') },
+            { id: 'workspaces', label: 'Workspace · group', value: (r) => (r.memberships ?? []).map((m) => m.organization + (m.team ? ' · ' + m.team : '')).join(', ') },
             {
               id: 'active',
               label: 'Status',
@@ -583,15 +598,11 @@ export function UsersPage() {
               ),
             },
           ]}
-          filter={{
-            label: 'Status', segmented:true,
-            options: [{value:'active',label:'Active'},{value:'suspended',label:'Suspended'},{value:'inactive',label:'Not active'}],
-            match: (r, v) => v === 'inactive' ? !r.active : statusOf(r) === v,
-          }}
           actions={
             canManage || canRevoke
               ? (r) => (
                   <>
+                    <Button onClick={() => setDetail(r.id)}>Details</Button>
                     {canManage && r.active && <Button onClick={() => setEditor(r)}>Edit</Button>}
                     {r.active && canRevoke && (
                       <Button
@@ -635,11 +646,6 @@ export function UsersPage() {
               : undefined
           }
         />
-      )}
-      {query.hasNextPage && (
-        <Button disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
-          Load more users ({rows.length} of {query.data?.pages[0]?.meta.total})
-        </Button>
       )}
       {editor !== null && (
         <UserEditor

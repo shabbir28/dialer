@@ -332,6 +332,82 @@
           },
           {
             "$ref": "#/components/parameters/PerPage"
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "description": "Matches part of the name or email.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "description": "Platform role.",
+            "schema": {
+              "type": "string",
+              "pattern": "^(super_admin|admin|agent|auditor|custom(:[1-9][0-9]{0,17})?)$"
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "description": "Effective user level.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Account status.",
+            "schema": {
+              "enum": [
+                "active",
+                "suspended",
+                "inactive"
+              ]
+            }
+          },
+          {
+            "name": "two_factor",
+            "in": "query",
+            "required": false,
+            "description": "Whether two-factor authentication is on.",
+            "schema": {
+              "enum": [
+                "yes",
+                "no"
+              ]
+            }
+          },
+          {
+            "name": "organization_id",
+            "in": "query",
+            "required": false,
+            "description": "Only members of this workspace (one the caller belongs to).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "team_id",
+            "in": "query",
+            "required": false,
+            "description": "Only members of this user group.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
           }
         ],
         "responses": {
@@ -704,6 +780,74 @@
             "$ref": "#/components/responses/InternalError"
           }
         }
+      },
+      "get": {
+        "operationId": "showIdentityUser",
+        "summary": "One user with effective permissions",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "user",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/IdentityUserDetail"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
       }
     },
     "/api/v1/identity/users/{user}/revoke-sessions": {
@@ -823,6 +967,16 @@
           },
           {
             "$ref": "#/components/parameters/PerPage"
+          },
+          {
+            "name": "resource_id",
+            "in": "query",
+            "required": false,
+            "description": "Only events about this account.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{1,18}$"
+            }
           }
         ],
         "responses": {
@@ -2743,6 +2897,50 @@
           },
           "level_name": {
             "type": "string"
+          },
+          "two_factor": {
+            "type": "boolean"
+          },
+          "last_login_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "memberships": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "organization_id": {
+                  "type": "integer"
+                },
+                "organization": {
+                  "type": "string"
+                },
+                "team_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "team": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "organization_id",
+                "organization",
+                "team_id",
+                "team"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Only workspaces the caller can also see."
           }
         },
         "required": [
@@ -2909,6 +3107,123 @@
           "name",
           "active_users",
           "can_delete"
+        ],
+        "additionalProperties": false
+      },
+      "IdentityUserDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254
+          },
+          "role": {
+            "$ref": "#/components/schemas/PlatformRoleCode"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "restricted_access": {
+            "type": "boolean",
+            "description": "True for an existing account retaining its previous audit access."
+          },
+          "role_name": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Display name when the account has a custom Softphone role."
+          },
+          "status": {
+            "enum": [
+              "active",
+              "inactive",
+              "suspended"
+            ]
+          },
+          "level": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9,
+            "description": "VICIdial-style user level. A label and a ceiling for who may change whom; it grants no permissions."
+          },
+          "level_name": {
+            "type": "string"
+          },
+          "two_factor": {
+            "type": "boolean"
+          },
+          "last_login_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "memberships": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "organization_id": {
+                  "type": "integer"
+                },
+                "organization": {
+                  "type": "string"
+                },
+                "team_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "team": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "organization_id",
+                "organization",
+                "team_id",
+                "team"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Only workspaces the caller can also see."
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Effective platform permissions."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "role",
+          "active",
+          "restricted_access",
+          "status",
+          "level",
+          "level_name",
+          "two_factor",
+          "last_login_at",
+          "memberships",
+          "permissions"
         ],
         "additionalProperties": false
       }
