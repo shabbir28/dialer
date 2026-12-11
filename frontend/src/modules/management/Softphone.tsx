@@ -707,7 +707,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
           {liveNote && <p role="status" className="phone-live">{liveNote}</p>}
           {phase === 'idle' && (
             <form onSubmit={submit} className="phone-body">
-              {mode === 'active' ? <p role="status">{autoNotice ? autoNotice + ' Choose Manual to dial a number yourself.' : 'Finding the next eligible lead…'}</p> : canDial ? <>
+              {mode === 'active' ? <p role="status" className="phone-wait">{autoNotice && !autoNotice.startsWith('No eligible') ? autoNotice + ' Choose Manual to dial a number yourself.' : 'Active: you will receive customer calls. Please wait.'}</p> : canDial ? <>
                 <div className="phone-display">
                   <input aria-label="Number to call" placeholder="Enter number" value={number} maxLength={36} autoComplete="off"
                     onChange={(e) => { setNumber(e.target.value.replace(/\s/g, '')); setError('') }} />
@@ -727,9 +727,10 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
           )}
 
           {(live || phase === 'incoming') && call && (
-            <div className="phone-body phone-active">
+            <div className={'phone-body phone-active' + (phase === 'incoming' ? ' phone-incoming' : '')}>
               <p className="phone-direction">{call.direction === 'inbound' ? 'Incoming' : 'Outgoing'}</p>
               <p className="phone-number">{call.number}</p>
+              {call.direction === 'inbound' && <p className="phone-inbound-number">Inbound number: {inboundNumbers.length ? inboundNumbers.map(item => item.display || item.number).join(', ') : 'not assigned'}</p>}
               <p className="phone-timer" role="status">{phase === 'connected' ? state + ' · ' + clock(seconds) : state}</p>
               {phase === 'incoming' && (
                 <div className="phone-pair">

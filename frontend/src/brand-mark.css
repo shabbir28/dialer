@@ -14,3 +14,7 @@
 :root .shell .sidebar { height:100dvh; max-height:100dvh; overflow:hidden; }
 :root .shell .sidebar .brand-logo { flex:none; }
 :root .shell .sidebar > nav { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+/* Portal header sits flush at the top of the page, compact. */
+:root .station { padding: 0; }
+:root .station-head { padding: 4px 24px; gap: 8px 16px; }
+:root .station-head .dialvora-brand .dialvora-full { width: 72px; margin: -8px 0 -10px; }

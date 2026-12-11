@@ -37,8 +37,8 @@ export function SoftphoneNotes({ storageKey, value, onChange, disabled }: {
       </header>
       <textarea aria-label="Call notes" value={value} maxLength={LIMIT} disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
-        placeholder="Write while you talk. Notes are saved with this call in Call History. Do not enter real personal data." />
-      <footer><span>{value.length}/{LIMIT}</span><span>Goes to Call History when you save the call</span></footer>
+        placeholder="Your notes are saved automatically. If you transfer the call, your notes are transferred with it." />
+      <footer><span>{value.length}/{LIMIT}</span><span>Saved with the call and sent along on transfer</span></footer>
     </aside>
   )
 }
