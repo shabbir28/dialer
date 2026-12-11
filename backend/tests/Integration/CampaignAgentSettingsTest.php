@@ -82,13 +82,20 @@ final class CampaignAgentSettingsTest extends WorkspaceTestCase
         $options = $row['configuration']['options'];
         $options['vicidial'] += ['agent_screen_time_display' => 'ENABLED_FULL', 'agent_display_dialable_leads' => 'Y', 'display_queue_count' => 'N'];
         $this->patchJson($base.'/campaigns/'.$campaign, ['expected_revision' => $row['configuration']['revision'], 'options' => $options])->assertOk();
+        // "Dialable" counts leads a rehearsal may really use: this one has consent, the second list's lead is not in the campaign.
+        $subject = (string) DB::table('lead_records')->where('list_id', $mine)->value('subject_ref');
+        DB::table('consent_records')->insert(['organization_id' => $org->id, 'subject_ref' => $subject, 'scope' => 'outbound', 'source' => 'lab', 'evidence_ref' => 'ev_'.Str::random(6),
+            'granted_at' => now()->subHour(), 'expires_at' => now()->addDay(), 'retention_review_at' => now()->addDay()]);
+        $this->asMember($lead);
+        $this->assertSame(1, $this->getJson($base.'/softphone/agent-stats')->assertOk()->json('data.dialable_leads'), 'a NEW lead with consent in the campaign list is dialable');
         foreach ([30, 90] as $seconds) {
             DB::table('softphone_calls')->insert(['organization_id' => $org->id, 'user_id' => $lead->id, 'client_ref' => (string) Str::uuid(), 'direction' => 'outbound',
                 'number' => '3055550101', 'outcome' => 'completed', 'duration_seconds' => $seconds, 'started_at' => now(), 'created_at' => now()]);
         }
         $this->asMember($lead);
-        $this->assertSame(['calls_today' => 2, 'talk_seconds_today' => 120, 'average_talk_seconds' => 60, 'queue_count' => null, 'dialable_leads' => 1],
-            $this->getJson($base.'/softphone/agent-stats')->assertOk()->json('data'));
+        $stats = $this->getJson($base.'/softphone/agent-stats')->assertOk()->json('data');
+        // The lead was called twice, so it is no longer NEW and the default Dial Statuses no longer offer it.
+        $this->assertSame(['calls_today' => 2, 'talk_seconds_today' => 120, 'average_talk_seconds' => 60, 'queue_count' => null, 'dialable_leads' => 0], $stats);
         $this->getJson($base.'/softphone/campaign-settings')->assertOk()->assertJsonPath('data.settings.pause_max', '600')
             ->assertJsonPath('data.settings.ready_max_logout', '900')->assertJsonPath('data.settings.manual_dial_filter', 'DNC_AND_CAMPLISTS');
     }

@@ -15,6 +15,24 @@ final class SoftphoneAutoLead
     /** @param list<int>|null $campaignIds Null grants organization-wide campaign access. */
     public function next(int $organization, int $after, ?array $campaignIds, ?array $onlySubjects = null): ?object
     {
+        return $this->eligible($organization, $campaignIds)->where('id', '>', $after)
+            ->when($onlySubjects !== null, fn ($q) => $q->whereIn('subject_ref', $onlySubjects ?: ['']))->orderBy('id')->first(['id', 'number']);
+    }
+
+    /**
+     * Every contact a rehearsal may use right now, with the same consent, suppression, list and number-ownership checks as
+     * next(). The lead queue orders and filters this pool by the campaign's VICIdial settings.
+     *
+     * @param list<int>|null $campaignIds
+     * @return \Illuminate\Support\Collection<int, object>
+     */
+    public function pool(int $organization, ?array $campaignIds, int $limit = 5000): \Illuminate\Support\Collection
+    {
+        return $this->eligible($organization, $campaignIds)->orderBy('id')->limit($limit)->get(['id', 'number', 'subject_ref']);
+    }
+
+    private function eligible(int $organization, ?array $campaignIds): \Illuminate\Database\Query\Builder
+    {
         $preferences = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'list-preferences')
             ->select('name', 'fields');
         $records = DB::table('lead_records as r')
@@ -54,9 +72,8 @@ final class SoftphoneAutoLead
         $blacklist = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'blacklist')
             ->whereColumn('fields->subject_ref', 'candidate.subject_ref');
 
-        return DB::query()->fromSub($numbers, 'candidate')->where('id', '>', $after)
-            ->when($onlySubjects !== null, fn ($q) => $q->whereIn('subject_ref', $onlySubjects ?: ['']))
+        return DB::query()->fromSub($numbers, 'candidate')->whereNotNull('id')
             ->whereNotIn('subject_ref', $blocked)->whereNotExists($blacklist->toBase())
-            ->where($consent->toBase(), '=', true)->orderBy('id')->first(['id', 'number']);
+            ->where($consent->toBase(), '=', true);
     }
 }

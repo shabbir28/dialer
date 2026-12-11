@@ -1,0 +1,167 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration;
+
+use App\Modules\Agents\LeadQueue;
+use App\Modules\Identity\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+final class LeadQueueTest extends WorkspaceTestCase
+{
+    private int $org;
+    private int $campaign;
+    private User $agent;
+    private User $super;
+
+    private function boot(array $vicidial = [], array $tables = []): void
+    {
+        [$this->super, $organization] = $this->member();
+        $this->org = $organization->id;
+        $this->asMember($this->super);
+        $this->campaign = $this->postJson('/api/v1/organizations/'.$this->org.'/campaigns', ['code' => 'Q'.Str::upper(Str::random(5)), 'name' => 'Queue', 'kind' => 'outreach',
+            'options' => ['vicidial' => $vicidial] + ($tables === [] ? [] : ['vicidial_tables' => $tables])])->assertCreated()->json('data.id');
+        $id = $this->postJson('/api/v1/identity/users', ['name' => 'Queuer', 'email' => 'queuer.'.Str::lower(Str::random(6)).'@goconnectivo.com', 'password' => 'Agent-12345678',
+            'role' => 'agent', 'organization_id' => $this->org])->assertCreated()->json('data.id');
+        $this->putJson('/api/v1/organizations/'.$this->org.'/campaign-assignments/'.$id, ['campaign_ids' => [$this->campaign]])->assertOk();
+        $this->agent = User::find($id);
+    }
+
+    private function change(array $vicidial, ?array $tables = null): void
+    {
+        $this->asMember($this->super);
+        $row = collect($this->getJson('/api/v1/organizations/'.$this->org.'/campaigns?per_page=100')->json('data'))->firstWhere('id', $this->campaign);
+        $options = $row['configuration']['options'];
+        $options['vicidial'] = $vicidial + $options['vicidial'];
+        if ($tables !== null) {
+            $options['vicidial_tables'] = $tables;
+        }
+        $this->patchJson('/api/v1/organizations/'.$this->org.'/campaigns/'.$this->campaign, ['expected_revision' => $row['configuration']['revision'], 'options' => $options])->assertOk();
+    }
+
+    private function list(string $name): int
+    {
+        $id = DB::table('lead_lists')->insertGetId(['organization_id' => $this->org, 'name' => $name, 'fields' => '[]']);
+        DB::table('configuration_records')->insert(['organization_id' => $this->org, 'kind' => 'list-preferences', 'name' => (string) $id,
+            'fields' => json_encode(['campaign_id' => $this->campaign]), 'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+
+        return $id;
+    }
+
+    private function lead(int $list, string $phone, string $last, array $more = []): int
+    {
+        $subject = 'sub_'.Str::lower(Str::random(8));
+        $id = DB::table('lead_records')->insertGetId(['organization_id' => $this->org, 'list_id' => $list, 'subject_ref' => $subject,
+            'attributes' => json_encode(['phone_number' => $phone, 'last_name' => $last] + $more), 'provenance' => 'lab']);
+        DB::table('consent_records')->insert(['organization_id' => $this->org, 'subject_ref' => $subject, 'scope' => 'outbound', 'source' => 'lab', 'evidence_ref' => 'ev_'.Str::random(6),
+            'granted_at' => now()->subHour(), 'expires_at' => now()->addDay(), 'retention_review_at' => now()->addDay()]);
+
+        return $id;
+    }
+
+    private function savedCall(string $phone, string $status, string $ago = '-10 minutes'): void
+    {
+        DB::table('softphone_calls')->insert(['organization_id' => $this->org, 'user_id' => $this->agent->id, 'client_ref' => (string) Str::uuid(), 'direction' => 'outbound',
+            'number' => $phone, 'outcome' => 'completed', 'duration_seconds' => 5, 'started_at' => now()->modify($ago), 'created_at' => now(),
+            'disposition_snapshot' => json_encode(['id' => null, 'code' => $status, 'label' => $status])]);
+    }
+
+    private function ids(): array
+    {
+        return array_column(app(LeadQueue::class)->queue($this->agent->refresh(), $this->org, [$this->campaign]), 'id');
+    }
+
+    public function test_dial_statuses_order_call_limits_recycle_and_the_position_in_the_queue(): void
+    {
+        $this->boot(['dial_statuses' => 'NEW -', 'lead_order' => 'DOWN', 'lead_order_secondary' => 'LEAD_ASCEND']);
+        $list = $this->list('Main');
+        $a = $this->lead($list, '3055550001', 'Zed');
+        $b = $this->lead($list, '3055550002', 'Abe');
+        $c = $this->lead($list, '3055550003', 'Moe');
+        $queue = app(LeadQueue::class);
+        $this->assertTrue($queue->applies($this->agent, $this->org));
+        $this->assertSame([$a, $b, $c], $this->ids());
+
+        foreach ([['UP', [$c, $b, $a]], ['DOWN LAST NAME', [$b, $c, $a]], ['UP LAST NAME', [$a, $c, $b]], ['UP PHONE', [$c, $b, $a]]] as [$order, $expected]) {
+            $this->change(['lead_order' => $order]);
+            $this->assertSame($expected, $this->ids(), $order);
+        }
+        $this->change(['lead_order' => 'RANDOM']);
+        $random = $this->ids();
+        $this->assertEqualsCanonicalizing([$a, $b, $c], $random);
+        $this->assertSame($random, $this->ids(), 'RANDOM is stable for an agent on a day');
+
+        // The queue position: the next lead, the head for an unknown one, nothing after the last.
+        $this->change(['lead_order' => 'DOWN']);
+        $this->assertSame($b, $queue->next($this->agent->refresh(), $this->org, [$this->campaign], $a)->id);
+        $this->assertSame($a, $queue->next($this->agent, $this->org, [$this->campaign], 0)->id);
+        $this->assertSame($a, $queue->next($this->agent, $this->org, [$this->campaign], 999999)->id);
+        $this->assertNull($queue->next($this->agent, $this->org, [$this->campaign], $c));
+        $this->assertSame(3, $queue->dialable($this->agent, $this->org, [$this->campaign]));
+
+        // A called lead leaves the queue unless its status is a Dial Status.
+        $this->savedCall('3055550001', 'NA');
+        $this->assertSame([$b, $c], $this->ids());
+        $this->change(['dial_statuses' => 'NEW NA -']);
+        $this->assertSame([$a, $b, $c], $this->ids());
+        $this->change(['call_count_limit' => '1']);
+        $this->assertSame([$b, $c], $this->ids(), 'Call Count Limit 1: a lead called once is done');
+        $this->change(['call_count_limit' => '0', 'daily_call_count_limit' => '1']);
+        $this->assertSame([$b, $c], $this->ids(), 'Daily Call Count Limit 1: called today');
+
+        // Lead Recycle: NA is not a Dial Status, but after its attempt delay the lead is dialed again, up to its attempt maximum.
+        $this->change(['dial_statuses' => 'NEW -', 'daily_call_count_limit' => '0'], ['recycle' => [['status' => 'NA', 'attempt_delay' => '1800', 'attempt_maximum' => '1', 'active' => 'Y']]]);
+        $this->assertSame([$b, $c], $this->ids(), 'called 10 minutes ago, the 30 minute delay has not passed');
+        DB::table('softphone_calls')->where('number', '3055550001')->update(['started_at' => now()->subHour()]);
+        $this->assertSame([$a, $b, $c], $this->ids(), 'after the delay it is dialable again');
+        $this->savedCall('3055550001', 'NA', '-45 minutes');
+        $this->assertSame([$b, $c], $this->ids(), 'two NA calls exceed the attempt maximum of 1');
+    }
+
+    public function test_auto_alt_dial_offers_the_alternate_number_and_list_mix_interleaves_lists(): void
+    {
+        $this->boot(['dial_statuses' => 'NEW -', 'lead_order' => 'DOWN', 'auto_alt_dial' => 'ALT_ONLY'], ['auto_alt' => [['status' => 'NA']]]);
+        $list = $this->list('Alt');
+        $b = $this->lead($list, '3055550002', 'Abe', ['alt_phone' => '(305) 555-0099']);
+        $queue = app(LeadQueue::class);
+        $this->assertSame('13055550002', $queue->queue($this->agent, $this->org, [$this->campaign])[0]['number']);
+
+        $this->savedCall('3055550002', 'NA');
+        $item = $queue->queue($this->agent->refresh(), $this->org, [$this->campaign])[0];
+        $this->assertSame([$b, '13055550099'], [$item['id'], $item['number']], 'after NA the alternate number is dialed first');
+        $this->savedCall('3055550099', 'NA');
+        $this->assertSame([], $this->ids(), 'both numbers tried and NA is not a Dial Status');
+
+        // List Mix: two lists, taken round robin (EVEN_MIX), list by list (IN_ORDER) or as one random set.
+        $this->boot(['dial_statuses' => 'NEW -', 'lead_order' => 'DOWN', 'list_order_mix' => 'MIX1']);
+        $one = $this->list('One');
+        $two = $this->list('Two');
+        $o1 = $this->lead($one, '3055551001', 'A');
+        $o2 = $this->lead($one, '3055551002', 'B');
+        $t1 = $this->lead($two, '3055552001', 'C');
+        $t2 = $this->lead($two, '3055552002', 'D');
+        $mix = fn (string $method, string $status = 'ACTIVE') => ['list_mix' => [['vcl_id' => 'MIX1', 'vcl_name' => 'Mix', 'mix_method' => $method, 'status' => $status,
+            'list_mix_container' => $one.'|1|50|NEW'."\n".$two.'|2|50|NEW']]];
+        $this->change([], $mix('EVEN_MIX'));
+        $this->assertSame([$o1, $t1, $o2, $t2], $this->ids());
+        $this->change([], $mix('IN_ORDER'));
+        $this->assertSame([$o1, $o2, $t1, $t2], $this->ids());
+        $this->change([], $mix('RANDOM'));
+        $this->assertEqualsCanonicalizing([$o1, $o2, $t1, $t2], $this->ids());
+        $this->change([], $mix('EVEN_MIX', 'INACTIVE'));
+        $this->assertSame([$o1, $o2, $t1, $t2], $this->ids(), 'an inactive mix is ignored');
+    }
+
+    public function test_a_campaign_never_saved_on_the_vicidial_screens_keeps_the_plain_order(): void
+    {
+        [$super, $organization] = $this->member();
+        $this->asMember($super);
+        $campaign = $this->postJson('/api/v1/organizations/'.$organization->id.'/campaigns', ['code' => 'PLN', 'name' => 'Plain', 'kind' => 'outreach'])->assertCreated()->json('data.id');
+        $id = $this->postJson('/api/v1/identity/users', ['name' => 'Plain', 'email' => 'plain.'.Str::lower(Str::random(6)).'@goconnectivo.com', 'password' => 'Agent-12345678',
+            'role' => 'agent', 'organization_id' => $organization->id])->assertCreated()->json('data.id');
+        $this->putJson('/api/v1/organizations/'.$organization->id.'/campaign-assignments/'.$id, ['campaign_ids' => [$campaign]])->assertOk();
+        $this->assertFalse(app(LeadQueue::class)->applies(User::find($id), $organization->id));
+    }
+}

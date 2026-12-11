@@ -19,6 +19,7 @@ final class SoftphoneAutoController
         AgentDialerPolicy $dialer,
         SoftphoneAutoLead $leads,
         AgentCallbacks $callbacks,
+        LeadQueue $queue,
     ): JsonResponse {
         $actor = $request->user();
         DirectoryAccess::scope($actor, $organization, 'useSoftphone');
@@ -42,7 +43,10 @@ final class SoftphoneAutoController
         if ($lead !== null) {
             $callbacks->startFor($actor, $organization, (string) DB::table('lead_records')->where('id', $lead->id)->value('subject_ref'));
         }
-        $lead ??= $leads->next($organization, $request->integer('after_id'), $campaignIds);
+        // A campaign saved on the VICIdial screens orders the leads by its own settings; any other keeps the plain order.
+        $lead ??= $queue->applies($actor, $organization)
+            ? $queue->next($actor, $organization, $campaignIds, $request->integer('after_id'))
+            : $leads->next($organization, $request->integer('after_id'), $campaignIds);
 
         return ApiResponse::success($request, [
             'mode' => 'simulation',

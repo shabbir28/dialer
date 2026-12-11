@@ -103,18 +103,47 @@ final class CampaignSettings
         return ($settings[$what.'_allowed'] ?? 'Y') !== 'N';
     }
 
-    /** @return array{campaign: array{id: int, name: string}|null, settings: array<string, string>|null} */
-    private function campaignOnly(User $user, int $organization): array
+    /**
+     * Everything the lead queue needs about the member's campaign: its id, all VICIdial screen settings (with the screen's
+     * defaults) and the sub-screen tables. Null when the member has no campaign or it was never saved on the VICIdial screens.
+     *
+     * @return array{campaign_id: int, settings: array<string, string>, tables: array<string, list<array<string, string>>>}|null
+     */
+    public function engine(User $user, int $organization): ?array
+    {
+        $row = $this->campaignRow($user, $organization);
+        $options = $row === null ? [] : (json_decode((string) $row->options, true) ?: []);
+        if ($row === null || ! is_array($options['vicidial'] ?? null)) {
+            return null;
+        }
+        $settings = [];
+        foreach (json_decode((string) file_get_contents(resource_path('campaign-vicidial.json')), true)['sections'] as $section) {
+            foreach ($section['fields'] as $field) {
+                $settings[$field['key']] = (string) ($options['vicidial'][$field['key']] ?? $field['default']);
+            }
+        }
+
+        return ['campaign_id' => (int) $row->id, 'settings' => $settings, 'tables' => $options['vicidial_tables'] ?? []];
+    }
+
+    private function campaignRow(User $user, int $organization): ?object
     {
         $ids = $this->access->ids($user, $organization);
         if ($ids === null || $ids === []) {
-            return ['campaign' => null, 'settings' => null];
+            return null;
         }
-        $row = DB::table('campaigns as c')
+
+        return DB::table('campaigns as c')
             ->leftJoin('campaign_configuration_versions as v', fn ($join) => $join->on('v.registry_id', '=', 'c.id')->on('v.version', '=', 'c.current_version'))
             ->leftJoin('campaign_version_options as o', 'o.version_id', '=', 'v.id')
             ->where('c.organization_id', $organization)->whereNull('c.archived_at')->whereIn('c.id', $ids)
             ->orderByRaw('c.parent_id is not null')->orderBy('c.id')->first(['c.id', 'c.name', 'o.options']);
+    }
+
+    /** @return array{campaign: array{id: int, name: string}|null, settings: array<string, string>|null} */
+    private function campaignOnly(User $user, int $organization): array
+    {
+        $row = $this->campaignRow($user, $organization);
         if ($row === null) {
             return ['campaign' => null, 'settings' => null];
         }
@@ -220,8 +249,11 @@ final class CampaignSettings
         }
         if ($settings['agent_display_dialable_leads'] === 'Y') {
             $lists = $effective['campaign'] === null ? [] : $this->campaignLists($organization, $effective['campaign']['id']);
-            $stats['dialable_leads'] = $lists === [] ? 0 : DB::table('lead_records')->where('organization_id', $organization)
-                ->whereNull('deleted_at')->whereIn('list_id', $lists)->count();
+            $queue = app(\App\Modules\Agents\LeadQueue::class);
+            // With the campaign's lead rules (Dial Statuses, Lead Recycle, call limits) this is the real dialable count.
+            $stats['dialable_leads'] = $queue->applies($user, $organization)
+                ? $queue->dialable($user, $organization, $this->access->ids($user, $organization))
+                : ($lists === [] ? 0 : DB::table('lead_records')->where('organization_id', $organization)->whereNull('deleted_at')->whereIn('list_id', $lists)->count());
         }
 
         return $stats;
