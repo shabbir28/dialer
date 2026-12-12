@@ -120,3 +120,7 @@
   .phone-fit .phone-keys { --k: 60px; }
   .phone-fit .phone-notes textarea { min-height: 140px; }
 }
+.phone-sent { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
+.phone-sent output { min-width: 0; }
+.phone-sent button { display: inline-grid; place-items: center; min-height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--subtle); color: var(--ink); font-size: 12px; font-weight: 600; }
+.phone-sent button:hover { border-color: var(--accent); }

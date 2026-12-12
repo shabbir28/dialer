@@ -749,7 +749,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                     {!liveMode && <button type="button" aria-pressed={panel === 'keypad'} onClick={() => setPanel(panel === 'keypad' ? 'none' : 'keypad')}><Grid3x3 />Keypad</button>}
                     {allows('transfer') && warm === 'none' && <button type="button" aria-pressed={panel === 'transfer'} onClick={() => setPanel(panel === 'transfer' ? 'none' : 'transfer')}><PhoneForwarded />Transfer</button>}
                   </div>
-                  {panel === 'keypad' && <><output aria-label="Digits sent">{sent || 'Press a key to send a tone'}</output>{keypad}</>}
+                  {panel === 'keypad' && <><div className="phone-sent"><output aria-label="Digits sent">{sent || 'Press a key to send a tone'}</output>{sent && <><button type="button" aria-label="Erase last digit" onClick={() => setSent(value => value.slice(0, -1))}><Delete size={18} /></button><button type="button" onClick={() => setSent('')}>Clear</button></>}</div>{keypad}</>}
                   {liveMode && recordingOn && <p role="status" className="phone-live"><CircleDot size={14} /> {recording === 'paused' ? 'Recording paused: nothing is being recorded.' : 'This call is being recorded.'}</p>}
                   {warm === 'consulting' && (
                     <div className="phone-transfer" role="group" aria-label="Warm transfer">
