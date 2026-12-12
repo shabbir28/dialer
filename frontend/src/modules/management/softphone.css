@@ -96,15 +96,27 @@
 .phone-incoming { order: -1; border-bottom: 1px solid var(--line); background: var(--selected); }
 .phone-inbound-number { margin: 0; color: var(--quiet); font-size: 13px; }
 .phone-wait { margin: 0; padding: 18px 12px; text-align: center; color: var(--ink); font-weight: 600; }
-/* Level-1 web phone page: everything fits the screen; panels scroll inside instead of the page. */
+/* Level-1 web phone page: the whole phone fits the screen height without a scrollbar, on any screen and in dark mode. */
+.phone-inbound-line { color: var(--ink); opacity: .9; line-height: 1.4; }
+.phone-call:disabled { opacity: .7; }
+.phone-fit .phone-keys { --k: clamp(34px, calc((100dvh - 500px) / 4), 68px); grid-template-columns: repeat(3, var(--k)); gap: clamp(4px, 1dvh, 12px) clamp(10px, 2.2dvh, 18px); }
+.phone-fit .phone-keys button { width: var(--k); height: var(--k); }
+.phone-fit .phone-keys b { font-size: clamp(15px, calc(var(--k) * .33), 22px); }
+.phone-fit .phone-keys small { font-size: 8px; min-height: 0; line-height: 1; }
 @media (min-width: 761px) {
-  .phone-fit { gap: 0; }
-  .phone-fit .phone-layout { height: calc(100dvh - 104px); min-height: 0; }
-  .phone-fit .phone, .phone-fit .phone-queue, .phone-fit .phone-notes { min-height: 0; max-height: 100%; overflow-y: auto; }
+  .phone-fit .phone-layout { height: calc(100dvh - 96px); min-height: 0; }
+  .phone-fit .phone, .phone-fit .phone-queue, .phone-fit .phone-notes { min-height: 0; max-height: 100%; overflow-y: auto; scrollbar-width: thin; }
   .phone-fit .phone-notes textarea { flex: 1; min-height: 0; }
-  .phone-fit .phone-keys { grid-template-columns: repeat(3, clamp(46px, 8.2dvh, 68px)); gap: clamp(6px, 1.4dvh, 12px) 18px; }
-  .phone-fit .phone-keys button { width: clamp(46px, 8.2dvh, 68px); height: clamp(46px, 8.2dvh, 68px); }
-  .phone-fit .phone-body { gap: clamp(8px, 1.6dvh, 14px); padding: clamp(8px, 1.8dvh, 16px); }
+  .phone-fit .phone-body { gap: clamp(6px, 1.2dvh, 14px); padding: clamp(8px, 1.4dvh, 16px); }
+  .phone-fit .phone-display input { height: clamp(38px, 6dvh, 52px); }
+  .phone-fit .phone-call, .phone-fit .phone-hangup { min-height: clamp(36px, 5.5dvh, 46px); }
+  .phone-fit .phone-options { padding-top: clamp(6px, 1.2dvh, 14px); gap: 6px; }
+  .phone-fit .phone-options .btn { min-height: 30px; padding-block: 4px; }
+  .phone-fit .phone-mic small:not(.phone-mic-problem) { display: none; }
+  .phone-fit .phone > header { padding: 6px 12px; }
 }
-.phone-inbound-line { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--quiet); overflow-wrap: anywhere; }
-.phone-inbound-line strong { color: var(--ink); font-weight: 650; }
+@media (min-width: 761px) and (max-height: 720px) { .phone-fit .phone-mic { display: none; } }
+@media (max-width: 760px) {
+  .phone-fit .phone-keys { --k: 60px; }
+  .phone-fit .phone-notes textarea { min-height: 140px; }
+}

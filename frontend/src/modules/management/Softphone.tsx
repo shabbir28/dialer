@@ -109,7 +109,7 @@ function MicrophoneCheck({ muted, live = false }: { muted: boolean; live?: boole
     <div className="phone-mic">
       <Button onClick={() => void toggle()}><Mic />{stream ? 'Stop microphone test' : 'Test microphone'}</Button>
       {stream && <meter aria-label="Microphone level" min={0} max={100} value={muted ? 0 : level} />}
-      <small>{problem || (live ? 'The level is measured on this computer. This is a live call: your voice is sent to the other person unless you mute.' : 'The level is measured on this computer. Audio is not recorded or transmitted.')}</small>
+      <small className={problem ? "phone-mic-problem" : undefined}>{problem || (live ? 'The level is measured on this computer. This is a live call: your voice is sent to the other person unless you mute.' : 'The level is measured on this computer. Audio is not recorded or transmitted.')}</small>
     </div>
   )
 }
