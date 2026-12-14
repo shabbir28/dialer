@@ -213,7 +213,7 @@ final class MonitoringRealtime
             }
             $rows[] = [
                 'id' => 'user:'.$member->id, 'station' => ($stations[$member->id] ?? '') ?: null, 'user' => $member->name, 'team' => $member->team,
-                'status' => $phase === 'wrapup' ? 'DISPO' : ($phase !== null ? 'INCALL' : ($member->agent_paused ? 'PAUSED' : 'READY')), 'phase' => $phase,
+                'status' => match (true) { $phase === 'wrapup' => 'DISPO', in_array($phase, ['dialing', 'ringing'], true) => 'RINGING', $phase !== null => 'INCALL', default => $member->agent_paused ? 'PAUSED' : 'READY' }, 'phase' => $phase,
                 'seconds' => max(0, (int) ($since !== null ? Carbon::parse($since)->diffInSeconds($now) : $now->timestamp - (int) ($lastSeen[$member->id] ?? $now->timestamp))),
                 'campaign' => ($assigned->get($member->id)?->pluck('name')->first()), 'calls' => (int) ($today[$member->id] ?? 0),
                 'customer' => null, 'bot' => null, 'in_groups' => null, 'source' => 'session',

@@ -38,7 +38,7 @@ export interface Snapshot {
   stream: { app_key: string; port: number; channel: string } | null
 }
 
-export type AgentStatus = 'READY' | 'PAUSED' | 'INCALL' | 'DISPO'
+export type AgentStatus = 'READY' | 'PAUSED' | 'INCALL' | 'RINGING' | 'DISPO'
 /** The live main report (GET /monitoring/realtime). */
 export type MainReport = {
   as_of: string

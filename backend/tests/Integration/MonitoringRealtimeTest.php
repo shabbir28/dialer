@@ -112,7 +112,8 @@ final class MonitoringRealtimeTest extends WorkspaceTestCase
         $this->asMember($agent);
         $this->putJson($state, ['phase' => 'dialing'])->assertOk();
         $this->asMember($super);
-        $this->getJson($path)->assertOk()->assertJsonPath('data.live.ringing', 1)->assertJsonPath('data.live.active_calls', 1);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.live.ringing', 1)->assertJsonPath('data.live.active_calls', 1)
+            ->assertJsonPath('data.agents.0.status', 'RINGING');
 
         $this->asMember($agent);
         $this->putJson($state, ['phase' => 'wrapup'])->assertOk();
