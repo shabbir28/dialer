@@ -166,6 +166,6 @@
 .phone-sent button { display: inline-grid; place-items: center; min-height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--subtle); color: var(--ink); font-size: 12px; font-weight: 600; }
 .phone-sent button:hover { border-color: var(--accent); }
 /* Header rows: the inbound/outbound line and the callbacks button each take their own full row instead of overlapping. */
-.phone-inbound-line { display: flex; flex-wrap: wrap; gap: 0 14px; }
-.phone-inbound-line span { white-space: nowrap; }
-.phone > header .phone-callbacks { grid-column: 1 / -1; justify-self: start; order: 0; flex-basis: auto; }
+.phone > header .phone-inbound-line { grid-column: 1 / -1; order: 9; min-width: 0; margin: 0; font-size: 12px; display: flex; flex-wrap: wrap; gap: 0 14px; overflow-wrap: anywhere; }
+.phone-inbound-line span { min-width: 0; }
+.phone > header .phone-callbacks { grid-column: 1 / -1; justify-self: start; order: 8; flex-basis: auto; }
