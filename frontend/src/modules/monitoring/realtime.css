@@ -10,7 +10,26 @@
   --rt-link: #a5b4fc; --rt-accent: #7c83ff; --rt-good: #4cc882; --rt-bad: #ff7a80;
   background: radial-gradient(800px 320px at 8% 0%, #1b1d2e 0%, transparent 70%), radial-gradient(800px 360px at 100% 100%, #241a24 0%, transparent 70%), #111216;
 }
-.rt-bar, .rt-options, .rt-stats, .rt-live, .rt-table, .rt-legend {
+.rt-bar, .rt-options, .rt-stats, .rt-live, .rt-table, /* Hovering a row keeps its status colour and text colour (the global row hover tint made white text unreadable). */
+.rt-table tbody tr.tone-ready:hover { background: #a9dede; color: #0e2a2a; filter: brightness(.93); }
+.rt-table tbody tr.tone-ready-1:hover { background: #1f1ff0; color: #fff; filter: brightness(.93); }
+.rt-table tbody tr.tone-ready-5:hover { background: #1a1a6e; color: #fff; filter: brightness(.93); }
+.rt-table tbody tr.tone-ringing:hover { background: #ffd89a; color: #3b2600; filter: brightness(.93); }
+.rt-table tbody tr.tone-dispo:hover { background: #e4e7ea; color: #1b2a33; filter: brightness(.93); }
+.rt-table tbody tr.tone-call:hover { background: #ecd9f2; color: #2b1a33; filter: brightness(.93); }
+.rt-table tbody tr.tone-call-10:hover { background: #d6cbe2; color: #241b2e; filter: brightness(.93); }
+.rt-table tbody tr.tone-call-1:hover { background: #e07be0; color: #2b0f2b; filter: brightness(.93); }
+.rt-table tbody tr.tone-call-5:hover { background: #7b0a7b; color: #fff; filter: brightness(.93); }
+.rt-table tbody tr.tone-paused:hover { background: #f7ee8a; color: #2e2b05; filter: brightness(.93); }
+.rt-table tbody tr.tone-paused-1:hover { background: #e8e000; color: #2e2b05; filter: brightness(.93); }
+.rt-table tbody tr.tone-paused-5:hover { background: #7d7d00; color: #fff; filter: brightness(.93); }
+.rt-table tbody tr.tone-chat:hover { background: #ff6b6b; filter: brightness(.93); }
+.rt-table tbody tr.tone-email:hover { background: #ffa500; filter: brightness(.93); }
+.rt-table tbody tr.tone-notready:hover { background: #ffd6d6; filter: brightness(.93); }
+.rt-table tbody tr.tone-threeway:hover { background: #1e6b0a; filter: brightness(.93); }
+.rt-table tbody tr.tone-dead:hover { background: #000; filter: brightness(.93); }
+
+.rt-legend {
   background: var(--rt-panel); border: 1px solid var(--rt-line); border-radius: 12px; box-shadow: 0 1px 8px rgba(40, 40, 120, .05);
   backdrop-filter: blur(6px);
 }
