@@ -1,0 +1,44 @@
+{
+ "title": "Music On Hold",
+ "sections": [
+  {
+   "title": "Music on hold",
+   "fields": [
+    {
+     "key": "moh_name",
+     "label": "Music On Hold Name",
+     "type": "text",
+     "default": "",
+     "max": 100
+    },
+    {
+     "key": "active",
+     "label": "Active",
+     "type": "select",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "Y"
+    },
+    {
+     "key": "random",
+     "label": "Random Order",
+     "type": "select",
+     "options": [
+      "N",
+      "Y"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "files",
+     "label": "Audio files (one per line)",
+     "type": "textarea",
+     "default": "",
+     "max": 4000
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,34 @@
+{
+ "title": "VM Message Groups",
+ "sections": [
+  {
+   "title": "VM message group",
+   "fields": [
+    {
+     "key": "leave_vm_message_group_notes",
+     "label": "VM Message Group Notes",
+     "type": "text",
+     "default": "",
+     "max": 255
+    },
+    {
+     "key": "active",
+     "label": "Active",
+     "type": "select",
+     "options": [
+      "N",
+      "Y"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "messages",
+     "label": "Messages (one per line: Description,Audio file)",
+     "type": "textarea",
+     "default": "",
+     "max": 8000
+    }
+   ]
+  }
+ ]
+}

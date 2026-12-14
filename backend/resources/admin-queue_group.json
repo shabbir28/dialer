@@ -1,0 +1,34 @@
+{
+ "title": "Queue Groups",
+ "sections": [
+  {
+   "title": "Queue group",
+   "fields": [
+    {
+     "key": "queue_group_name",
+     "label": "Queue Group Name",
+     "type": "text",
+     "default": "",
+     "max": 100
+    },
+    {
+     "key": "active",
+     "label": "Active",
+     "type": "select",
+     "options": [
+      "N",
+      "Y"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "included_ingroups",
+     "label": "Included In-Groups (one per line)",
+     "type": "textarea",
+     "default": "",
+     "max": 4000
+    }
+   ]
+  }
+ ]
+}

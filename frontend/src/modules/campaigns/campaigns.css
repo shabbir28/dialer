@@ -1,0 +1,73 @@
+/* Campaigns: the VICIdial campaign screens in this app's look (theme variables, light and dark). */
+.vc-page { display: grid; gap: 10px; }
+.vc-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.vc-head h1 { margin: 0; font-size: 22px; font-weight: 700; }
+.vc-nav { display: inline-flex; gap: 4px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.vc-nav button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 600; padding: 6px 11px; border-radius: 7px; cursor: pointer; }
+.vc-nav button:hover { color: var(--ink); }
+.vc-subnav { flex-basis: 100%; flex-wrap: wrap; }
+.vc-nav button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+
+.vc-card { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); min-width: 0; }
+.vc-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.vc-card-head h2 { margin: 0; font-size: 13.5px; font-weight: 650; }
+.vc-card-head h2 b { color: var(--accent); }
+.vc-sub, .vc-muted { color: var(--muted); font-weight: 500; font-size: 12.5px; }
+.vc-muted { margin: 0; padding: 10px 12px; }
+.vc-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); cursor: pointer; }
+
+.vc-scroll { overflow-x: auto; }
+.vc-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.vc-table th { text-align: left; font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); font-weight: 650; padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.vc-table td { padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.vc-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.vc-table tbody tr:last-child td { border-bottom: 0; }
+.vc-code { font-family: ui-monospace, Consolas, monospace; font-weight: 600; }
+.vc-statuses { max-width: 280px; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; }
+.vc-yn { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; font-weight: 700; font-size: 11px; }
+.vc-yn.y { background: color-mix(in srgb, var(--success, #2f9e6a) 18%, transparent); color: var(--success, #2f9e6a); }
+.vc-yn.n { background: color-mix(in srgb, var(--muted) 18%, transparent); color: var(--muted); }
+.vc-link { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.vc-link:hover { text-decoration: underline; }
+
+.vc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 2px 18px; padding: 8px 12px 12px; }
+.vc-row { display: grid; grid-template-columns: minmax(150px, 46%) minmax(0, 1fr); align-items: center; gap: 4px 10px; padding: 3px 0; font-size: 12.5px; }
+.vc-label { color: var(--muted); font-weight: 550; line-height: 1.25; }
+.vc-label i { margin-left: 5px; color: var(--accent); font-style: normal; font-size: 9px; vertical-align: 1px; }
+.vc-row select, .vc-row input { width: 100%; min-width: 0; height: 28px; padding: 0 8px; font-size: 12.5px; }
+.vc-row small { grid-column: 2; color: var(--muted); font-size: 11px; margin-top: -2px; }
+
+.vc-modify { display: grid; gap: 8px; padding-bottom: 64px; }
+.vc-tools { display: inline-flex; align-items: center; gap: 12px; }
+.vc-search { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); }
+.vc-search input { border: 0 !important; outline: 0 !important; box-shadow: none !important; background: transparent !important; height: 24px; width: 180px; font-size: 12.5px; padding: 0; }
+.vc-section-head { display: flex; align-items: center; gap: 7px; width: 100%; padding: 9px 12px; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; text-align: left; }
+.vc-section-head em { margin-left: auto; font-style: normal; font-size: 11px; color: var(--muted); font-weight: 600; }
+.vc-section[aria-expanded] { overflow: hidden; }
+.vc-section .vc-grid { border-top: 1px solid var(--line); }
+.vc-groups { list-style: none; margin: 0; padding: 8px 12px 10px; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+
+.vc-form .vc-actions { display: flex; justify-content: flex-end; padding: 0 12px 12px; }
+.vc-savebar { position: sticky; bottom: 8px; z-index: 5; display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: 0 6px 20px rgba(0, 0, 0, .18); }
+.vc-error { color: var(--error, #d1343b); font-size: 12.5px; margin: 0 12px 8px; }
+.vc-savebar .vc-error { margin: 0 auto 0 0; }
+.vc-ok { color: var(--success, #2f9e6a); font-size: 12.5px; font-weight: 600; margin-right: auto; }
+
+@media (max-width: 720px) {
+  .vc-grid { grid-template-columns: minmax(0, 1fr); }
+  .vc-row { grid-template-columns: minmax(0, 1fr); }
+  .vc-row small { grid-column: 1; }
+}
+
+/* Sub-screen tables */
+.vc-edit td { padding: 4px 8px; }
+.vc-edit select, .vc-edit input, .vc-edit textarea { height: 26px; min-width: 64px; max-width: 220px; padding: 0 6px; font-size: 12px; }
+.vc-edit textarea { height: auto; min-width: 220px; padding: 4px 6px; font-family: ui-monospace, Consolas, monospace; }
+.vc-row textarea { width: 100%; min-height: 54px; padding: 6px 8px; font-size: 12px; font-family: ui-monospace, Consolas, monospace; }
+.vc-icon { display: inline-grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 7px; background: none; color: var(--muted); cursor: pointer; }
+.vc-icon:hover { color: var(--error, #d1343b); border-color: currentColor; }
+.vc-pad { padding: 0 12px 12px; display: flex; justify-content: flex-end; }
+
+.vc-yn-select { width: 56px; padding: 2px 6px; font-weight: 700; font-size: 12px; border-radius: 6px; }
+.vc-yn-select.y { color: var(--success, #2f9e6a); }
+.vc-yn-select.n { color: var(--muted); }

@@ -69,8 +69,59 @@ final class SoftphoneController
 
     public function presence(SoftphoneRequest $request, int $organization): JsonResponse
     {
-        $state = $this->dialer->setPaused($organization, $request->user(), $request->validated('paused'));
-        return ApiResponse::success($request, ['paused' => $state['paused']]);
+        $state = $this->dialer->setPaused($organization, $request->user(), $request->validated('paused'), $request->validated('pause_code'));
+        return ApiResponse::success($request, ['paused' => $state['paused'], 'pause_code' => $state['pause_code']]);
+    }
+
+    /** The VICIdial settings of the member's campaign that the softphone follows (null when none apply). */
+    public function campaignSettings(SoftphoneRequest $request, int $organization): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
+
+        $group = \App\Modules\Organizations\GroupVicidial::forMember($organization, $request->user()->id)['settings'] ?? null;
+
+        return ApiResponse::success($request, app(\App\Modules\Campaigns\CampaignSettings::class)->effective($request->user(), $organization)
+            + ['group' => $group === null ? null : array_intersect_key($group, array_flip(['agent_call_log_view', 'agent_status_view_time', 'agent_fullscreen', 'agent_xfer_consultative', 'agent_xfer_blind_transfer']))]);
+    }
+
+    /** The agent's scheduled callbacks and the rules the campaign sets for them. */
+    public function callbacks(SoftphoneRequest $request, int $organization, \App\Modules\Agents\AgentCallbacks $callbacks): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
+
+        return ApiResponse::success($request, $callbacks->list($request->user(), $organization));
+    }
+
+    public function scheduleCallback(SoftphoneRequest $request, int $organization, \App\Modules\Agents\AgentCallbacks $callbacks): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
+
+        return ApiResponse::success($request, $callbacks->schedule($request->user(), $organization, $request->validated('number'),
+            \Carbon\CarbonImmutable::parse($request->validated('scheduled_at')), $request->validated('comments'), $request->validated('user_only'), $request->validated('timezone')), 201);
+    }
+
+    public function moveCallback(SoftphoneRequest $request, int $organization, int $callback, \App\Modules\Agents\AgentCallbacks $callbacks): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
+        $callbacks->move($request->user(), $organization, $callback, $request->validated('status'));
+
+        return ApiResponse::success($request, ['id' => $callback, 'status' => $request->validated('status')]);
+    }
+
+    /** The agent screen counters the member's campaign shows (today's calls and talk, queue, leads). */
+    public function agentStats(SoftphoneRequest $request, int $organization): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
+
+        return ApiResponse::success($request, app(\App\Modules\Campaigns\CampaignSettings::class)->agentStats($request->user(), $organization));
+    }
+
+    /** The pause codes of the member's campaigns, and whether one must be chosen to pause. */
+    public function pauseCodes(SoftphoneRequest $request, int $organization): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
+
+        return ApiResponse::success($request, app(\App\Modules\Campaigns\CampaignSettings::class)->pauseCodes($request->user(), $organization));
     }
 
     public function callState(SoftphoneRequest $request, int $organization): JsonResponse

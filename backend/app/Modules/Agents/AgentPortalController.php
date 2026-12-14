@@ -21,7 +21,7 @@ final class AgentPortalController
 
     public function presence(AgentPortalRequest $request, int $organization): JsonResponse
     {
-        $state = $this->dialer->setPaused($organization, $request->user(), $request->validated('paused'));
+        $state = $this->dialer->setPaused($organization, $request->user(), $request->validated('paused'), $request->validated('pause_code'));
 
         return ApiResponse::success($request, $state);
     }

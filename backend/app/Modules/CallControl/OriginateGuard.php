@@ -23,14 +23,23 @@ final class OriginateGuard
 
     public function __construct(private readonly ContactEligibility $eligibility, private readonly StateCallWindow $stateWindow) {}
 
-    /** @return array{eligible: bool, reason: string, subject_known: bool} */
-    public function check(int $organization, string $destination, string $field = 'destination'): array
+    /** The lead record this organization holds for a number, if any. */
+    public function lead(int $organization, string $destination): ?LeadRecord
     {
-        $labNumber = in_array(PhoneNumber::digits($destination), array_map(PhoneNumber::digits(...), config('dialer.lab_destinations', [])), true);
-        $lead = LeadRecord::where('organization_id', $organization)
+        return LeadRecord::where('organization_id', $organization)
             ->whereIn('list_id', LeadList::select('id')->where('organization_id', $organization))
             ->where(fn ($query) => $query->whereIn(DB::raw("attributes->>'phone_number'"), $this->spellings($destination)))
             ->orderBy('id')->first();
+    }
+
+    /** @return array{eligible: bool, reason: string, subject_known: bool} */
+    public function check(int $organization, string $destination, string $field = 'destination'): array
+    {
+        if (\App\Modules\Compliance\DncNumbers::contains($organization, $destination)) {
+            throw ValidationException::withMessages([$field => ['This number cannot be contacted: suppressed.']]);
+        }
+        $labNumber = in_array(PhoneNumber::digits($destination), array_map(PhoneNumber::digits(...), config('dialer.lab_destinations', [])), true);
+        $lead = $this->lead($organization, $destination);
         if ($lead === null) {
             // A listed lab number (the owner's own phone) may be dialed without a lead record.
             return $labNumber ? ['eligible' => true, 'reason' => 'lab_allowlist', 'subject_known' => false]

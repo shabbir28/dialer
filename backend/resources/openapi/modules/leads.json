@@ -130,7 +130,7 @@
                       "type": "string",
                       "pattern": "^[a-z][a-z0-9_]{0,30}$"
                     },
-                    "maxItems": 12,
+                    "maxItems": 30,
                     "uniqueItems": true
                   },
                   "settings": {
@@ -1373,6 +1373,39 @@
                         "maxLength": 120
                       }
                     }
+                  },
+                  "dupcheck": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "list",
+                      "system"
+                    ]
+                  },
+                  "phone_code": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^[0-9]{1,4}$"
+                  },
+                  "phone_length": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 6,
+                    "maximum": 14
+                  },
+                  "usacan_check": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "areacode"
+                    ]
+                  },
+                  "state_conversion": {
+                    "type": "boolean"
                   }
                 }
               }
@@ -2058,6 +2091,688 @@
           }
         }
       }
+    },
+    "/api/v1/organizations/{organization}/lead-lists/{list}/vicidial": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "name": "list",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Leads"
+        ],
+        "operationId": "getLeadListVicidial",
+        "summary": "Read the VICIdial Modify List settings of a list",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the VICIdial Modify List settings of a list",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "sections",
+                        "version",
+                        "settings",
+                        "reset_at"
+                      ],
+                      "properties": {
+                        "sections": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "name",
+                              "fields"
+                            ],
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "fields": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "required": [
+                                    "key",
+                                    "label",
+                                    "type",
+                                    "default"
+                                  ],
+                                  "properties": {
+                                    "key": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": "string"
+                                    },
+                                    "type": {
+                                      "type": "string",
+                                      "enum": [
+                                        "text",
+                                        "choice"
+                                      ]
+                                    },
+                                    "default": {
+                                      "type": "string"
+                                    },
+                                    "max": {
+                                      "type": "integer"
+                                    },
+                                    "options": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "labels": {
+                                      "type": "object"
+                                    },
+                                    "note": {
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "version": {
+                          "type": "integer"
+                        },
+                        "settings": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        },
+                        "reset_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Leads"
+        ],
+        "operationId": "putLeadListVicidial",
+        "summary": "Save the VICIdial Modify List settings of a list",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "expected_version",
+                  "settings"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "expected_version": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "settings": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Save the VICIdial Modify List settings of a list",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "sections",
+                        "version",
+                        "settings",
+                        "reset_at"
+                      ],
+                      "properties": {
+                        "sections": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "name",
+                              "fields"
+                            ],
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "fields": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "required": [
+                                    "key",
+                                    "label",
+                                    "type",
+                                    "default"
+                                  ],
+                                  "properties": {
+                                    "key": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": "string"
+                                    },
+                                    "type": {
+                                      "type": "string",
+                                      "enum": [
+                                        "text",
+                                        "choice"
+                                      ]
+                                    },
+                                    "default": {
+                                      "type": "string"
+                                    },
+                                    "max": {
+                                      "type": "integer"
+                                    },
+                                    "options": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "labels": {
+                                      "type": "object"
+                                    },
+                                    "note": {
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "version": {
+                          "type": "integer"
+                        },
+                        "settings": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        },
+                        "reset_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/lead-lists/{list}/vicidial/reset": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "name": "list",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Leads"
+        ],
+        "operationId": "resetLeadListCalledStatus",
+        "summary": "Reset the lead called status of a list",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reset the lead called status of a list",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "version",
+                        "settings",
+                        "reset_at"
+                      ],
+                      "properties": {
+                        "version": {
+                          "type": "integer"
+                        },
+                        "settings": {
+                          "type": "object"
+                        },
+                        "reset_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/lead-lists/{list}/vicidial/stats": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "name": "list",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Leads"
+        ],
+        "operationId": "getLeadListVicidialStats",
+        "summary": "Statuses, owners, ranks and called counts within a list",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Statuses, owners, ranks and called counts within a list",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "list_id",
+                        "total",
+                        "reset_at",
+                        "statuses",
+                        "owners",
+                        "ranks",
+                        "called_counts",
+                        "time_zones"
+                      ],
+                      "properties": {
+                        "list_id": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        },
+                        "reset_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "statuses": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "called": {
+                                "type": "integer"
+                              },
+                              "not_called": {
+                                "type": "integer"
+                              },
+                              "dialable": {
+                                "type": "integer"
+                              },
+                              "penetration": {
+                                "type": "number"
+                              }
+                            }
+                          }
+                        },
+                        "owners": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "owner": {
+                                "type": "string"
+                              },
+                              "called": {
+                                "type": "integer"
+                              },
+                              "not_called": {
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        },
+                        "ranks": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "rank": {
+                                "type": "string"
+                              },
+                              "called": {
+                                "type": "integer"
+                              },
+                              "not_called": {
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        },
+                        "called_counts": {
+                          "type": "object",
+                          "required": [
+                            "max",
+                            "rows"
+                          ],
+                          "properties": {
+                            "max": {
+                              "type": "integer"
+                            },
+                            "rows": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "status": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "counts": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "integer"
+                                    }
+                                  },
+                                  "subtotal": {
+                                    "type": "integer"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "time_zones": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "zone",
+                              "gmt",
+                              "called",
+                              "not_called"
+                            ],
+                            "properties": {
+                              "zone": {
+                                "type": "string"
+                              },
+                              "gmt": {
+                                "type": "string"
+                              },
+                              "called": {
+                                "type": "integer"
+                              },
+                              "not_called": {
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2082,7 +2797,7 @@
               "type": "string",
               "pattern": "^[a-z][a-z0-9_]{0,30}$"
             },
-            "maxItems": 12,
+            "maxItems": 30,
             "uniqueItems": true
           },
           "summary": {
@@ -2134,6 +2849,15 @@
                 ]
               },
               "timezone_from": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "call_time": {
+                "type": "string"
+              },
+              "last_call_at": {
                 "type": [
                   "string",
                   "null"

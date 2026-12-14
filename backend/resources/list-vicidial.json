@@ -1,0 +1,242 @@
+{
+  "source": "VICIdial Modify List screen (field names, labels and choices only)",
+  "sections": [
+    {
+      "name": "Calling",
+      "fields": [
+        {
+          "key": "local_call_time",
+          "label": "Local Call Time",
+          "type": "choice",
+          "options": [
+            "campaign",
+            "12pm-5pm",
+            "12pm-9pm",
+            "24hours",
+            "5pm-9pm",
+            "9am-5pm",
+            "9am-9pm"
+          ],
+          "default": "campaign",
+          "labels": {
+            "campaign": "Campaign - Use Campaign Settings",
+            "12pm-5pm": "12pm-5pm - default 12pm to 5pm calling",
+            "12pm-9pm": "12pm-9pm - default 12pm to 9pm calling",
+            "24hours": "24hours - default 24 hours calling",
+            "5pm-9pm": "5pm-9pm - default 5pm to 9pm calling",
+            "9am-5pm": "9am-5pm - default 9am to 5pm calling",
+            "9am-9pm": "9am-9pm - default 9am to 9pm calling"
+          }
+        },
+        {
+          "key": "time_zone_setting",
+          "label": "Time Zone Setting",
+          "type": "choice",
+          "options": [
+            "COUNTRY_AND_AREA_CODE",
+            "POSTAL_CODE",
+            "NANPA_PREFIX",
+            "OWNER_TIME_ZONE_CODE"
+          ],
+          "default": "COUNTRY_AND_AREA_CODE"
+        },
+        {
+          "key": "reset_time",
+          "label": "Reset Times",
+          "type": "text",
+          "max": 100,
+          "default": "",
+          "note": "Times of day (HHMM, separated by dashes) when the lead called status is reset"
+        },
+        {
+          "key": "daily_reset_limit",
+          "label": "Daily Reset Limit",
+          "type": "text",
+          "max": 3,
+          "default": "-1"
+        },
+        {
+          "key": "expiration_date",
+          "label": "Expiration Date",
+          "type": "text",
+          "max": 10,
+          "default": ""
+        },
+        {
+          "key": "auto_alt_threshold",
+          "label": "Auto Alt Threshold Override",
+          "type": "text",
+          "max": 3,
+          "default": "-1"
+        },
+        {
+          "key": "dial_prefix",
+          "label": "Dial Prefix Override",
+          "type": "text",
+          "max": 20,
+          "default": ""
+        },
+        {
+          "key": "inventory_report",
+          "label": "Inventory Report",
+          "type": "choice",
+          "options": [
+            "Y",
+            "N"
+          ],
+          "default": "Y"
+        },
+        {
+          "key": "audit_comments",
+          "label": "Audit Comments",
+          "type": "choice",
+          "options": [
+            "1",
+            "0"
+          ],
+          "default": "0",
+          "labels": {
+            "1": "Y",
+            "0": "N"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Overrides",
+      "fields": [
+        {
+          "key": "agent_script_override",
+          "label": "Agent Script Override",
+          "type": "text",
+          "max": 20,
+          "default": ""
+        },
+        {
+          "key": "inbound_list_script_override",
+          "label": "Inbound Script Override",
+          "type": "text",
+          "max": 20,
+          "default": ""
+        },
+        {
+          "key": "inbound_drop_voicemail",
+          "label": "Inbound Drop Voicemail Override",
+          "type": "text",
+          "max": 20,
+          "default": ""
+        },
+        {
+          "key": "inbound_after_hours_voicemail",
+          "label": "Inbound After Hours Voicemail Override",
+          "type": "text",
+          "max": 20,
+          "default": ""
+        },
+        {
+          "key": "campaign_cid_override",
+          "label": "Campaign CID Override",
+          "type": "text",
+          "max": 20,
+          "default": ""
+        },
+        {
+          "key": "cid_group_id",
+          "label": "Campaign CID Group Override",
+          "type": "text",
+          "max": 20,
+          "default": "---DISABLED---"
+        },
+        {
+          "key": "am_message_exten_override",
+          "label": "Answering Machine Message Override",
+          "type": "text",
+          "max": 100,
+          "default": ""
+        },
+        {
+          "key": "drop_inbound_group_override",
+          "label": "Drop Inbound Group Override",
+          "type": "text",
+          "max": 20,
+          "default": "---NONE---"
+        },
+        {
+          "key": "status_group_id",
+          "label": "Status Group Override",
+          "type": "text",
+          "max": 20,
+          "default": "NONE"
+        },
+        {
+          "key": "web_form_address",
+          "label": "Web Form",
+          "type": "text",
+          "max": 1000,
+          "default": ""
+        },
+        {
+          "key": "web_form_address_two",
+          "label": "Web Form Two",
+          "type": "text",
+          "max": 1000,
+          "default": ""
+        },
+        {
+          "key": "na_call_url",
+          "label": "No Agent Call URL",
+          "type": "text",
+          "max": 1000,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "Transfer",
+      "fields": [
+        {
+          "key": "xferconf_a_number",
+          "label": "Transfer-Conf Number 1 Override",
+          "type": "text",
+          "max": 50,
+          "default": ""
+        },
+        {
+          "key": "xferconf_b_number",
+          "label": "Transfer-Conf Number 2 Override",
+          "type": "text",
+          "max": 50,
+          "default": ""
+        },
+        {
+          "key": "xferconf_c_number",
+          "label": "Transfer-Conf Number 3 Override",
+          "type": "text",
+          "max": 50,
+          "default": ""
+        },
+        {
+          "key": "xferconf_d_number",
+          "label": "Transfer-Conf Number 4 Override",
+          "type": "text",
+          "max": 50,
+          "default": ""
+        },
+        {
+          "key": "xferconf_e_number",
+          "label": "Transfer-Conf Number 5 Override",
+          "type": "text",
+          "max": 50,
+          "default": ""
+        },
+        {
+          "key": "default_xfer_group",
+          "label": "Default Transfer Group",
+          "type": "text",
+          "max": 20,
+          "default": "---NONE---"
+        }
+      ]
+    }
+  ]
+}

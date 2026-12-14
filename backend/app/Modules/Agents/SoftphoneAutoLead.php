@@ -13,8 +13,12 @@ use Illuminate\Support\Facades\DB;
 final class SoftphoneAutoLead
 {
     /** @param list<int>|null $campaignIds Null grants organization-wide campaign access. */
-    public function next(int $organization, int $after, ?array $campaignIds): ?object
+    public function next(int $organization, int $after, ?array $campaignIds, ?array $onlySubjects = null): ?object
     {
+        if ($onlySubjects !== null) {
+            // Due callbacks: only the listed contacts, in id order, never through the hopper.
+            return $this->eligible($organization, $campaignIds)->where('id', '>', $after)->whereIn('subject_ref', $onlySubjects ?: [''])->orderBy('id')->first(['id', 'number']);
+        }
         $hopper = app(\App\Modules\DialPolicy\Hopper::class);
         $lead = $hopper->enabled($organization) ? $hopper->serve($organization, $after, $campaignIds, $this) : $this->scan($organization, $after, $campaignIds);
 
@@ -46,6 +50,26 @@ final class SoftphoneAutoLead
     }
 
     private function candidate(int $organization, int $after, ?array $campaignIds, ?int $only = null, ?int $list = null): ?object
+    {
+        return $this->eligible($organization, $campaignIds)
+            ->when($only !== null, fn ($query) => $query->where('id', $only), fn ($query) => $query->where('id', '>', $after))
+            ->when($list !== null, fn ($query) => $query->where('list_id', $list))
+            ->orderBy('id')->first(['id', 'number', 'list_id']);
+    }
+
+    /**
+     * Every contact a rehearsal may use right now, with the same consent, suppression, list and number-ownership checks as
+     * candidate(). The lead queue orders and filters this pool by the campaign's VICIdial settings.
+     *
+     * @param list<int>|null $campaignIds
+     * @return \Illuminate\Support\Collection<int, object>
+     */
+    public function pool(int $organization, ?array $campaignIds, int $limit = 5000): \Illuminate\Support\Collection
+    {
+        return $this->eligible($organization, $campaignIds)->orderBy('id')->limit($limit)->get(['id', 'number', 'subject_ref']);
+    }
+
+    private function eligible(int $organization, ?array $campaignIds): \Illuminate\Database\Query\Builder
     {
         $preferences = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'list-preferences')
             ->select('name', 'fields');
@@ -86,10 +110,8 @@ final class SoftphoneAutoLead
         $blacklist = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'blacklist')
             ->whereColumn('fields->subject_ref', 'candidate.subject_ref');
 
-        return DB::query()->fromSub($numbers, 'candidate')
-            ->when($only !== null, fn ($query) => $query->where('id', $only), fn ($query) => $query->where('id', '>', $after))
-            ->when($list !== null, fn ($query) => $query->where('list_id', $list))
+        return DB::query()->fromSub($numbers, 'candidate')->whereNotNull('id')
             ->whereNotIn('subject_ref', $blocked)->whereNotExists($blacklist->toBase())
-            ->where($consent->toBase(), '=', true)->orderBy('id')->first(['id', 'number', 'list_id']);
+            ->where($consent->toBase(), '=', true);
     }
 }

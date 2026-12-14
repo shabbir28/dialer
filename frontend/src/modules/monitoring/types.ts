@@ -50,7 +50,7 @@ export type MainReport = {
   trunks: { code: string; active: number; today: number }[]
   agents: {
     id: string; station: string | null; user: string; team: string | null; status: AgentStatus; seconds: number
-    campaign: string | null; calls: number; customer: string | null; bot: string | null; in_groups: string | null; source: 'session' | 'provider'
+    campaign: string | null; calls: number; customer: string | null; bot: string | null; in_groups: string | null; source: 'session' | 'provider'; pause_code?: string | null
   }[]
   teams: { id: number; name: string }[]
   campaigns: { id: number; name: string; parent_id: number | null }[]

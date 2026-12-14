@@ -1,0 +1,2069 @@
+{
+ "title": "System Settings",
+ "sections": [
+  {
+   "title": "Settings",
+   "fields": [
+    {
+     "key": "use_non_latin",
+     "label": "Use Non-Latin(UTF-8)",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "enable_languages",
+     "label": "Enable Languages",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "language_method",
+     "label": "Language Method",
+     "type": "select",
+     "options": [
+      "DISABLED",
+      "MYSQL"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "webroot_writable",
+     "label": "Webroot Writable",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "vicidial_agent_disable",
+     "label": "Agent Disable Display",
+     "type": "select",
+     "options": [
+      "NOT_ACTIVE",
+      "LIVE_AGENT",
+      "EXTERNAL",
+      "ALL"
+     ],
+     "default": "ALL"
+    },
+    {
+     "key": "frozen_server_call_clear",
+     "label": "Clear Frozen Calls",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "allowed_sip_stacks",
+     "label": "Allowed SIP Stacks",
+     "type": "select",
+     "options": [
+      "SIP",
+      "PJSIP",
+      "SIP_and_PJSIP"
+     ],
+     "default": "SIP_and_PJSIP"
+    },
+    {
+     "key": "allow_sipsak_messages",
+     "label": "Allow SIPSAK Messages",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "admin_modify_refresh",
+     "label": "Admin Modify Auto-Refresh",
+     "type": "text",
+     "max": 5,
+     "default": ""
+    },
+    {
+     "key": "nocache_admin",
+     "label": "Admin No-Cache",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "admin_row_click",
+     "label": "Admin Row Click",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "entries_per_page",
+     "label": "Admin Records Per Page",
+     "type": "text",
+     "max": 5,
+     "default": ""
+    },
+    {
+     "key": "user_admin_redirect",
+     "label": "Admin User Redirect",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "enable_agc_xfer_log",
+     "label": "Enable Agent Transfer Logfile",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "enable_agc_dispo_log",
+     "label": "Enable Agent Disposition Logfile",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "timeclock_end_of_day",
+     "label": "Timeclock End Of Day",
+     "type": "text",
+     "max": 4,
+     "default": ""
+    },
+    {
+     "key": "default_local_gmt",
+     "label": "Default Local GMT",
+     "type": "text",
+     "default": "",
+     "max": 100
+    },
+    {
+     "key": "default_voicemail_timezone",
+     "label": "Default Voicemail Zone",
+     "type": "text",
+     "default": "",
+     "max": 100
+    },
+    {
+     "key": "agents_calls_reset",
+     "label": "Agents Calls Reset",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "vdc_header_date_format",
+     "label": "Agent Screen Header Date Format",
+     "type": "select",
+     "options": [
+      "MS_DASH_24HR 2008-06-24 23:59:59",
+      "US_SLASH_24HR 06/24/2008 23:59:59",
+      "EU_SLASH_24HR 24/06/2008 23:59:59",
+      "AL_TEXT_24HR JUN 24 23:59:59",
+      "MS_DASH_AMPM 2008-06-24 11:59:59 PM",
+      "US_SLASH_AMPM 06/24/2008 11:59:59 PM",
+      "EU_SLASH_AMPM 24/06/2008 11:59:59 PM",
+      "AL_TEXT_AMPM JUN 24 11:59:59 PM",
+      "MS_DASH_24HR  2008-06-24 23:59:59"
+     ],
+     "default": "MS_DASH_24HR  2008-06-24 23:59:59"
+    },
+    {
+     "key": "vdc_customer_date_format",
+     "label": "Agent Screen Customer Date Format",
+     "type": "select",
+     "options": [
+      "MS_DASH_24HR 2008-06-24 23:59:59",
+      "US_SLASH_24HR 06/24/2008 23:59:59",
+      "EU_SLASH_24HR 24/06/2008 23:59:59",
+      "AL_TEXT_24HR JUN 24 23:59:59",
+      "MS_DASH_AMPM 2008-06-24 11:59:59 PM",
+      "US_SLASH_AMPM 06/24/2008 11:59:59 PM",
+      "EU_SLASH_AMPM 24/06/2008 11:59:59 PM",
+      "AL_TEXT_AMPM JUN 24 11:59:59 PM",
+      "AL_TEXT_AMPM  OCT 24 2008 11:59:59 PM"
+     ],
+     "default": "AL_TEXT_AMPM  OCT 24 2008 11:59:59 PM"
+    },
+    {
+     "key": "vdc_header_phone_format",
+     "label": "Agent Screen Customer Phone Format",
+     "type": "select",
+     "options": [
+      "US_DASH 000-000-0000",
+      "US_PARN (000)000-0000",
+      "MS_NODS 0000000000",
+      "UK_DASH 00 0000-0000",
+      "AU_SPAC 000 000 000",
+      "IT_DASH 0000-000-000",
+      "FR_SPAC 00 00 00 00 00"
+     ],
+     "default": "US_PARN (000)000-0000"
+    },
+    {
+     "key": "vdc_agent_api_active",
+     "label": "Agent API Active",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "agent_notifications",
+     "label": "Allow Agent API Notifications",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "agent_hide_hangup",
+     "label": "Allow Hide Customer Hangup Button",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "agent_xfer_park_3way",
+     "label": "Agent Screen Park Xfer Button",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "agent_logout_link",
+     "label": "Agent Screen Logout Link Credentials",
+     "type": "select",
+     "options": [
+      "1",
+      "0",
+      "2",
+      "3",
+      "4"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "agent_soundboards",
+     "label": "Agent Soundboards",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "browser_call_alerts",
+     "label": "Agent Browser Call Alerts",
+     "type": "select",
+     "options": [
+      "2",
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "login_kickall",
+     "label": "Agent Login Kick-all",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "agent_hidden_sound",
+     "label": "Agent Hidden Browser Sound",
+     "type": "text",
+     "default": "",
+     "max": 100
+    },
+    {
+     "key": "agent_hidden_sound_seconds",
+     "label": "Agent Hidden Browser Sound Seconds",
+     "type": "text",
+     "default": "",
+     "max": 100
+    },
+    {
+     "key": "enable_pause_code_limits",
+     "label": "Enable Pause Code Time Limits",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "agentonly_callback_campaign_lock",
+     "label": "Agent Only Callback Campaign Lock",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "callback_time_24hour",
+     "label": "Callback Time 24 Hours",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "anyone_callback_inactive_lists",
+     "label": "Anyone Callback Inactive Lists",
+     "type": "select",
+     "options": [
+      "default",
+      "NO_ADD_TO_HOPPER",
+      "KEEP_IN_HOPPER"
+     ],
+     "default": "default"
+    },
+    {
+     "key": "sounds_central_control_active",
+     "label": "Central Sound Control Active",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "sounds_web_server",
+     "label": "Sounds Web Server",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "meetme_enter_login_filename",
+     "label": "Custom Agent Login Sound",
+     "type": "text",
+     "max": 255,
+     "default": ""
+    },
+    {
+     "key": "meetme_enter_leave3way_filename",
+     "label": "Custom Agent Leave 3way Sound",
+     "type": "text",
+     "max": 255,
+     "default": ""
+    },
+    {
+     "key": "admin_home_url",
+     "label": "Admin Home URL",
+     "type": "text",
+     "max": 255,
+     "default": ""
+    },
+    {
+     "key": "admin_web_directory",
+     "label": "Admin Web Directory",
+     "type": "text",
+     "max": 255,
+     "default": ""
+    },
+    {
+     "key": "agent_script",
+     "label": "Agent Screen Script",
+     "type": "text",
+     "max": 100,
+     "default": ""
+    },
+    {
+     "key": "active_voicemail_server",
+     "label": "Active Voicemail Server",
+     "type": "text",
+     "default": "",
+     "max": 100
+    },
+    {
+     "key": "allow_voicemail_greeting",
+     "label": "Allow Voicemail Greeting Chooser",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "auto_dial_limit",
+     "label": "Auto Dial Limit",
+     "type": "text",
+     "default": "",
+     "max": 100
+    },
+    {
+     "key": "max_logged_in_agents",
+     "label": "Allow Campaign Agent Limits",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "outbound_autodial_active",
+     "label": "Outbound Auto-Dial Active",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "hopper_hold_inserts",
+     "label": "Lead Hopper Hold Inserts Allowed",
+     "type": "select",
+     "options": [
+      "1",
+      "2",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "allow_shared_dial",
+     "label": "Shared Agent Campaign Dialing",
+     "type": "select",
+     "options": [
+      "5",
+      "4",
+      "3",
+      "2",
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "agent_search_method",
+     "label": "Agent Search Method Override",
+     "type": "select",
+     "options": [
+      "3",
+      "2",
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "ofcom_uk_drop_calc",
+     "label": "UK OFCOM Drop Calculation",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "outbound_calls_per_second",
+     "label": "Max FILL Calls per Second",
+     "type": "text",
+     "max": 4,
+     "default": ""
+    },
+    {
+     "key": "web_loader_phone_length",
+     "label": "Web Lead Loader Phone Length",
+     "type": "select",
+     "options": [
+      "DISABLED",
+      "CHOOSE",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18"
+     ],
+     "default": "10"
+    },
+    {
+     "key": "web_loader_phone_strip",
+     "label": "Web Lead Loader Phone Prefix Strip",
+     "type": "text",
+     "max": 10,
+     "default": ""
+    },
+    {
+     "key": "manual_dial_phone_strip",
+     "label": "Manual Dial Phone Prefix Strip",
+     "type": "text",
+     "max": 10,
+     "default": ""
+    },
+    {
+     "key": "allow_custom_dialplan",
+     "label": "Allow Custom Dialplan Entries",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "pllb_grouping_limit",
+     "label": "PLLB Grouping Limit",
+     "type": "text",
+     "max": 3,
+     "default": ""
+    },
+    {
+     "key": "generate_cross_server_exten",
+     "label": "Generate Cross-Server Phone Extensions",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "usacan_phone_dialcode_fix",
+     "label": "USA-Canada Phone Number Dialcode Fix",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "default_phone_code",
+     "label": "Default Phone Code",
+     "type": "text",
+     "max": 8,
+     "default": ""
+    },
+    {
+     "key": "user_territories_active",
+     "label": "User Territories Active",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "user_codes_admin",
+     "label": "User Codes Admin Pulldown",
+     "type": "select",
+     "options": [
+      "0",
+      "1",
+      "2"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "list_status_modification_confirmation",
+     "label": "List Status Modification Confirmation",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "enable_first_webform",
+     "label": "Enable First Webform",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "enable_second_webform",
+     "label": "Enable Second Webform",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "enable_third_webform",
+     "label": "Enable Third Webform",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "enable_second_script",
+     "label": "Enable Second Script Tab",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "enable_tts_integration",
+     "label": "Enable TTS Integration",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "callcard_enabled",
+     "label": "Enable CallCard",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "test_campaign_calls",
+     "label": "Enable Campaign Test Calls",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "enable_international_dncs",
+     "label": "Enable International DNCs",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "did_system_filter",
+     "label": "DID System Filter",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "inbound_answer_config",
+     "label": "Inbound Answer Configuration",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "inbound_credits",
+     "label": "Inbound Calls Credits",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "abandon_check_queue",
+     "label": "Enable Abandon Check Queue",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "user_new_lead_limit",
+     "label": "New Leads Per List Limit",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "daily_call_count_limit",
+     "label": "Enable Daily Called Count Limits",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "call_limit_24hour",
+     "label": "Enable 24-Hour Called Count Limits",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "call_quota_lead_ranking",
+     "label": "Call Quota Lead Ranking",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "demographic_quotas",
+     "label": "Demographic Quotas",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "custom_fields_enabled",
+     "label": "Enable Custom List Fields",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "expanded_list_stats",
+     "label": "Enable Expanded List Stats",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "hide_inactive_lists",
+     "label": "Hide Inactive Lists",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "country_code_list_stats",
+     "label": "Country Code List Stats",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "enable_did_entry_list_id",
+     "label": "Enable DID Entry List ID",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "weekday_resets",
+     "label": "Enable List Weekday Resets",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "allow_manage_active_lists",
+     "label": "Lead Manager Active Lists",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "enable_gdpr_download_deletion",
+     "label": "Enable GDPR-compliant Data Download Deletion",
+     "type": "select",
+     "options": [
+      "2",
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "expired_lists_inactive",
+     "label": "Expired Lists Auto Inactive",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "enable_drop_lists",
+     "label": "Enable Drop Lists",
+     "type": "select",
+     "options": [
+      "0",
+      "1",
+      "2"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "source_id_display",
+     "label": "Admin Lead Source ID Display",
+     "type": "select",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "allow_web_debug",
+     "label": "Allow Web DB Debug",
+     "type": "select",
+     "options": [
+      "0",
+      "1"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "agent_debug_logging",
+     "label": "Agent Screen Debug Logging",
+     "type": "text",
+     "max": 20,
+     "default": ""
+    },
+    {
+     "key": "log_latency_gaps",
+     "label": "Agent Latency Gaps Logging",
+     "type": "select",
+     "options": [
+      "0",
+      "1",
+      "2"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "agent_screen_timer",
+     "label": "Agent Screen Timer",
+     "type": "select",
+     "options": [
+      "setTimeout",
+      "setTimeoutAudioLoop",
+      "EventSource"
+     ],
+     "default": "setTimeout"
+    },
+    {
+     "key": "enhanced_disconnect_logging",
+     "label": "Enhanced Disconnect Logging",
+     "type": "select",
+     "options": [
+      "6",
+      "5",
+      "4",
+      "3",
+      "2",
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "sip_event_logging",
+     "label": "SIP Event Logging",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "cache_carrier_stats_realtime",
+     "label": "Cached Realtime Carrier Stats",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "campaign_cid_areacodes_enabled",
+     "label": "Enable CID Groups and Campaign Areacode CID",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "outbound_cid_any",
+     "label": "Outbound Call Any CID",
+     "type": "select",
+     "options": [
+      "DISABLED",
+      "API_ONLY"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "opensips_cid_name",
+     "label": "OpenSIPs CID Name Support",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "did_ra_extensions_enabled",
+     "label": "Enable Remote Agent Extension Overrides",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "enhanced_agent_monitoring",
+     "label": "Enable Enhanced Agent Monitoring",
+     "type": "select",
+     "options": [
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "agent_whisper_enabled",
+     "label": "Enable Agent Whisper Monitoring",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "user_hide_realtime_enabled",
+     "label": "Enable User Hide RealTime",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "manual_auto_next",
+     "label": "Enable Manual Dial Auto Next",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "manual_dial_validation",
+     "label": "Enable Manual Dial Validation",
+     "type": "select",
+     "options": [
+      "0",
+      "1",
+      "2"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "contacts_enabled",
+     "label": "Enable Contacts",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "call_menu_qualify_enabled",
+     "label": "Call Menu Qualify Enabled",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "alt_ivr_logging",
+     "label": "Call Menu Alt DTMF Logging",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "allow_ip_lists",
+     "label": "Allow IP Lists",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "system_ip_blacklist",
+     "label": "System IP Blacklist",
+     "type": "select",
+     "options": [
+      "ViciWhite",
+      ""
+     ],
+     "default": ""
+    },
+    {
+     "key": "level_8_disable_add",
+     "label": "Level 8 Disable Add",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "script_remove_js",
+     "label": "Script Text Remove JS",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "admin_list_counts",
+     "label": "Admin List Counts Link",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "allow_emails",
+     "label": "Allow Emails",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "allow_chats",
+     "label": "Allow Chats",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "chat_timeout",
+     "label": "Chat Timeout in seconds",
+     "type": "text",
+     "max": 3,
+     "default": ""
+    },
+    {
+     "key": "chat_url",
+     "label": "Chat URL",
+     "type": "text",
+     "max": 255,
+     "default": ""
+    },
+    {
+     "key": "agent_push_events",
+     "label": "Agent Push Events",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "agent_push_url",
+     "label": "Agent Push URL",
+     "type": "text",
+     "max": 1000,
+     "default": ""
+    },
+    {
+     "key": "log_recording_access",
+     "label": "Log Recording Access",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "recording_buttons",
+     "label": "Recording Buttons Type",
+     "type": "select",
+     "options": [
+      "START_STOP",
+      "START_STOP_NOGAP",
+      "RECORDING",
+      "RECORDING_NOGAP",
+      "2xHEIGHT_RECORDING",
+      "2xHEIGHT_RECORDING_NOGAP"
+     ],
+     "default": "START_STOP"
+    },
+    {
+     "key": "mute_recordings",
+     "label": "Allow Mute Recordings",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "require_password_length",
+     "label": "User Password Minimum Length",
+     "type": "select",
+     "options": [
+      "0",
+      "12",
+      "14",
+      "16",
+      "18",
+      "20",
+      "25",
+      "30",
+      "35",
+      "40",
+      "45",
+      "50",
+      "60",
+      "70"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "two_factor_auth_hours",
+     "label": "Two-Factor Admin Auth Hours",
+     "type": "text",
+     "max": 4,
+     "default": ""
+    },
+    {
+     "key": "two_factor_auth_agent_hours",
+     "label": "Two-Factor Agent Auth Hours",
+     "type": "text",
+     "max": 4,
+     "default": ""
+    },
+    {
+     "key": "two_factor_container",
+     "label": "Two-Factor Auth Config Container",
+     "type": "select",
+     "options": [
+      "---DISABLED---"
+     ],
+     "default": "---DISABLED---"
+    },
+    {
+     "key": "user_account_emails",
+     "label": "User Login Link Emails Allowed",
+     "type": "select",
+     "options": [
+      "DISABLED",
+      "SEND_NO_PASS",
+      "SEND_WITH_PASS"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "phone_defaults_container",
+     "label": "Default Phone Settings Container",
+     "type": "select",
+     "options": [
+      "---DISABLED---",
+      "PHONE_DEFAULTS"
+     ],
+     "default": "---DISABLED---"
+    },
+    {
+     "key": "default_phone_registration_password",
+     "label": "Default Phone Registration Password",
+     "type": "text",
+     "max": 100,
+     "default": "",
+     "secret": true
+    },
+    {
+     "key": "default_phone_login_password",
+     "label": "Default Phone Login Password",
+     "type": "text",
+     "max": 100,
+     "default": "",
+     "secret": true
+    },
+    {
+     "key": "default_server_password",
+     "label": "Default Server Password",
+     "type": "text",
+     "max": 100,
+     "default": "",
+     "secret": true
+    },
+    {
+     "key": "enable_auto_reports",
+     "label": "Enable Automated Reports",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "report_default_format",
+     "label": "Report Default Format",
+     "type": "select",
+     "options": [
+      "\n\t\t",
+      "HTML",
+      "TEXT"
+     ],
+     "default": "TEXT"
+    },
+    {
+     "key": "slave_db_server",
+     "label": "Secondary Database Server",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "reports_use_slave_db",
+     "label": "Reports to use Secondary DB",
+     "type": "text",
+     "default": "",
+     "max": 100
+    },
+    {
+     "key": "custom_reports_use_slave_db",
+     "label": "Custom Reports to use Secondary DB",
+     "type": "select",
+     "options": [
+      "--NONE--"
+     ],
+     "default": "--NONE--"
+    },
+    {
+     "key": "reload_dialplan_on_servers",
+     "label": "Reload Dialplan On Servers",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "label_hide_field_logs",
+     "label": "Hide Label in Call Logs",
+     "type": "select",
+     "options": [
+      "N",
+      "Y"
+     ],
+     "default": "Y"
+    },
+    {
+     "key": "label_title",
+     "label": "Label Title",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_first_name",
+     "label": "Label First Name",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_middle_initial",
+     "label": "Label Middle Initial",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_last_name",
+     "label": "Label Last Name",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_address1",
+     "label": "Label Address1",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_address2",
+     "label": "Label Address2",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_address3",
+     "label": "Label Address3",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_city",
+     "label": "Label City",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_state",
+     "label": "Label State",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_province",
+     "label": "Label Province",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_postal_code",
+     "label": "Label Postal Code",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_vendor_lead_code",
+     "label": "Label Vendor Lead Code",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_gender",
+     "label": "Label Gender",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_phone_number",
+     "label": "Label Phone Number",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_phone_code",
+     "label": "Label Phone Code",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_alt_phone",
+     "label": "Label Alt Phone",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_security_phrase",
+     "label": "Label Security Phrase",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_email",
+     "label": "Label Email",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_comments",
+     "label": "Label Comments",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_lead_id",
+     "label": "Label Lead ID",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_list_id",
+     "label": "Label List ID",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_entry_date",
+     "label": "Label Entry Date",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_gmt_offset_now",
+     "label": "Label Timezone",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_source_id",
+     "label": "Label Source ID",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_called_since_last_reset",
+     "label": "Label Reset Code",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_status",
+     "label": "Label Status",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_user",
+     "label": "Label User",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_date_of_birth",
+     "label": "Label Date of Birth",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_country_code",
+     "label": "Label Country Code",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_last_local_call_time",
+     "label": "Label Last Call",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_called_count",
+     "label": "Label Called Count",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_rank",
+     "label": "Label Rank",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_owner",
+     "label": "Label Owner",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "label_entry_list_id",
+     "label": "Label Entry List ID",
+     "type": "text",
+     "max": 60,
+     "default": ""
+    },
+    {
+     "key": "admin_screen_colors",
+     "label": "Admin Screen Colors",
+     "type": "select",
+     "options": [
+      "default",
+      "alt_green",
+      "basic_orange",
+      "basic_purple",
+      "basic_red",
+      "basic_yellow",
+      "default_blue_test",
+      "default_grey_agent",
+      "pale_green",
+      "red_rust"
+     ],
+     "default": "default"
+    },
+    {
+     "key": "agent_screen_colors",
+     "label": "Agent Screen Colors",
+     "type": "select",
+     "options": [
+      "default",
+      "alt_green",
+      "basic_orange",
+      "basic_purple",
+      "basic_red",
+      "basic_yellow",
+      "default_blue_test",
+      "default_grey_agent",
+      "pale_green",
+      "red_rust"
+     ],
+     "default": "default"
+    },
+    {
+     "key": "agent_chat_screen_colors",
+     "label": "Agent Chat Screen Colors",
+     "type": "select",
+     "options": [
+      "default",
+      "alt_green",
+      "basic_orange",
+      "basic_purple",
+      "basic_red",
+      "basic_yellow",
+      "default_blue_test",
+      "default_grey_agent",
+      "pale_green",
+      "red_rust"
+     ],
+     "default": "default"
+    },
+    {
+     "key": "qc_features_active",
+     "label": "QC Features Active",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "qc_claim_limit",
+     "label": "QC Claim Limit",
+     "type": "text",
+     "max": 3,
+     "default": ""
+    },
+    {
+     "key": "qc_expire_days",
+     "label": "QC Expire Days",
+     "type": "text",
+     "max": 3,
+     "default": ""
+    },
+    {
+     "key": "default_codecs",
+     "label": "Default Codecs",
+     "type": "text",
+     "max": 100,
+     "default": ""
+    },
+    {
+     "key": "default_webphone",
+     "label": "Default Webphone",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "default_external_server_ip",
+     "label": "Default External Server IP",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "webphone_url",
+     "label": "Webphone URL",
+     "type": "text",
+     "max": 255,
+     "default": ""
+    },
+    {
+     "key": "webphone_systemkey",
+     "label": "Webphone System Key",
+     "type": "text",
+     "max": 100,
+     "default": ""
+    },
+    {
+     "key": "noanswer_log",
+     "label": "No-Answer Log",
+     "type": "select",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "did_agent_log",
+     "label": "DID Agent Log",
+     "type": "select",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "alt_log_server_ip",
+     "label": "Alt-Log DB Server",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "alt_log_dbname",
+     "label": "Alt-Log DB Name",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "alt_log_login",
+     "label": "Alt-Log DB Login",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "alt_log_pass",
+     "label": "Alt-Log DB Password",
+     "type": "text",
+     "max": 50,
+     "default": "",
+     "secret": true
+    },
+    {
+     "key": "tables_use_alt_log_db",
+     "label": "Alt-Log Tables",
+     "type": "select",
+     "options": [
+      "NONE",
+      "log_noanswer",
+      "did_agent_log",
+      "contact_information"
+     ],
+     "default": "NONE"
+    },
+    {
+     "key": "coldstorage_server_ip",
+     "label": "Cold-Storage DB Server",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "coldstorage_dbname",
+     "label": "Cold-Storage DB Name",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "coldstorage_login",
+     "label": "Cold-Storage DB Login",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "coldstorage_pass",
+     "label": "Cold-Storage DB Password",
+     "type": "text",
+     "max": 50,
+     "default": "",
+     "secret": true
+    },
+    {
+     "key": "coldstorage_port",
+     "label": "Cold-Storage DB Port",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "enable_queuemetrics_logging",
+     "label": "Enable QueueMetrics Logging",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "queuemetrics_server_ip",
+     "label": "QueueMetrics Server IP",
+     "type": "text",
+     "max": 15,
+     "default": ""
+    },
+    {
+     "key": "queuemetrics_dbname",
+     "label": "QueueMetrics DB Name",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "queuemetrics_login",
+     "label": "QueueMetrics DB Login",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "queuemetrics_pass",
+     "label": "QueueMetrics DB Password",
+     "type": "text",
+     "max": 50,
+     "default": "",
+     "secret": true
+    },
+    {
+     "key": "queuemetrics_url",
+     "label": "QueueMetrics URL",
+     "type": "text",
+     "max": 255,
+     "default": ""
+    },
+    {
+     "key": "queuemetrics_log_id",
+     "label": "QueueMetrics Log ID",
+     "type": "text",
+     "max": 10,
+     "default": ""
+    },
+    {
+     "key": "queuemetrics_eq_prepend",
+     "label": "QueueMetrics EnterQueue Prepend",
+     "type": "select",
+     "options": [
+      "NONE",
+      "lead_id",
+      "list_id",
+      "source_id",
+      "vendor_lead_code",
+      "address3",
+      "security_phrase"
+     ],
+     "default": "NONE"
+    },
+    {
+     "key": "queuemetrics_loginout",
+     "label": "QueueMetrics Login-Out",
+     "type": "select",
+     "options": [
+      "STANDARD",
+      "CALLBACK",
+      "NONE"
+     ],
+     "default": "STANDARD"
+    },
+    {
+     "key": "queuemetrics_callstatus",
+     "label": "QueueMetrics CallStatus",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "1"
+    },
+    {
+     "key": "queuemetrics_addmember_enabled",
+     "label": "QueueMetrics Addmember Enabled",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "queuemetrics_dispo_pause",
+     "label": "QueueMetrics Dispo Pause Code",
+     "type": "text",
+     "max": 6,
+     "default": ""
+    },
+    {
+     "key": "queuemetrics_pause_type",
+     "label": "QueueMetrics Pause Type Logging",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "queuemetrics_pausereason",
+     "label": "QueueMetrics PAUSEREASON Logging",
+     "type": "select",
+     "options": [
+      "STANDARD",
+      "EVERY_NEW",
+      "EVERY_NEW_ADMINCALL",
+      "EVERY_NEW_ALLCALL"
+     ],
+     "default": "STANDARD"
+    },
+    {
+     "key": "queuemetrics_pe_phone_append",
+     "label": "QueueMetrics Phone Environment Phone Append",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "queuemetrics_record_hold",
+     "label": "QueueMetrics Hold Call Log",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "queuemetrics_socket",
+     "label": "QueueMetrics Socket Send",
+     "type": "select",
+     "options": [
+      "NONE",
+      "CONNECT_COMPLETE"
+     ],
+     "default": "NONE"
+    },
+    {
+     "key": "queuemetrics_socket_url",
+     "label": "QueueMetrics Socket Send URL",
+     "type": "text",
+     "max": 2000,
+     "default": ""
+    },
+    {
+     "key": "enable_vtiger_integration",
+     "label": "Enable Vtiger Integration",
+     "type": "select",
+     "options": [
+      "1",
+      "0"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "vtiger_server_ip",
+     "label": "Vtiger DB Server IP",
+     "type": "text",
+     "max": 15,
+     "default": ""
+    },
+    {
+     "key": "vtiger_dbname",
+     "label": "Vtiger DB Name",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "vtiger_login",
+     "label": "Vtiger DB Login",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "vtiger_pass",
+     "label": "Vtiger DB Password",
+     "type": "text",
+     "max": 50,
+     "default": "",
+     "secret": true
+    },
+    {
+     "key": "vtiger_url",
+     "label": "Vtiger URL",
+     "type": "text",
+     "max": 255,
+     "default": ""
+    }
+   ]
+  }
+ ]
+}

@@ -4,6 +4,7 @@ import { Activity, BarChart3, CalendarDays, ChartColumn, Clock, ListChecks, Serv
 import { useNavigate } from 'react-router-dom'
 import { VdReport } from '../vicidial/VdReport'
 import { ReportDirectory } from './report-directory'
+import { VicidialReports } from './VicidialReports'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import { ActionForm, Register } from '../RegisterTools'
@@ -43,7 +44,7 @@ function Reports() {
   const [range, setRange] = useState(initial),
     [edit, setEdit] = useState(false),
     [exporting, setExporting] = useState(false),
-    [tab, setTab] = useState('catalog'),
+    [tab, setTab] = useState('vicidial'),
     [failure, setFailure] = useState('')
   const manage =
     session?.permissions.includes('reports.manage') &&
@@ -112,6 +113,7 @@ function Reports() {
         value={tab}
         onChange={setTab}
         tabs={[
+          { id: 'vicidial', label: 'Reports' },
           { id: 'catalog', label: 'Report directory' },
           { id: 'daily', label: 'Daily report' },
           { id: 'exports', label: 'My exports' },
@@ -124,7 +126,9 @@ function Reports() {
     <div className="report-directory">
       {tab !== 'catalog' && directoryHeader}
       {tab !== 'catalog' && failure && <ErrorState message={failure} />}
-      {tab === 'catalog' ? (
+      {tab === 'vicidial' ? (
+        <VicidialReports />
+      ) : tab === 'catalog' ? (
         <ReportDirectory range={range} editRange={() => setEdit(true)} directoryHeader={directoryHeader} />
       ) : tab === 'exports' ? (
         <>

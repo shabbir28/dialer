@@ -1,0 +1,24 @@
+{
+ "title": "Status Groups",
+ "sections": [
+  {
+   "title": "Status group",
+   "fields": [
+    {
+     "key": "status_group_notes",
+     "label": "Status Group Notes",
+     "type": "text",
+     "default": "",
+     "max": 255
+    },
+    {
+     "key": "statuses",
+     "label": "Statuses (one per line: STATUS,Description,Selectable Y/N)",
+     "type": "textarea",
+     "default": "",
+     "max": 8000
+    }
+   ]
+  }
+ ]
+}

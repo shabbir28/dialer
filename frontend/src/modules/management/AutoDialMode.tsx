@@ -24,7 +24,8 @@ export function useAutoLead(base: string, extensionId: number | undefined, activ
           handlers.current.onStop('No eligible training leads remain.')
           return
         }
-        if (data.lead.id <= cursor.current || !/^[0-9]{7,15}$/.test(data.lead.number)) throw new Error('Invalid rehearsal lead.')
+        // The server orders leads by the campaign's rules, so ids no longer only grow; the same lead twice would be a loop.
+        if (data.lead.id === cursor.current || !/^[0-9]{7,15}$/.test(data.lead.number)) throw new Error('Invalid rehearsal lead.')
         cursor.current = data.lead.id
         handlers.current.onLead(data.lead.number)
       } catch {

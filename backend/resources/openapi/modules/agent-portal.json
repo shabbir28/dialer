@@ -147,6 +147,14 @@
                 "properties": {
                   "paused": {
                     "type": "boolean"
+                  },
+                  "pause_code": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^[A-Za-z0-9]{1,6}$",
+                    "description": "One of the agent's campaign pause codes; required when a campaign sets Agent Pause Codes Active to FORCE."
                   }
                 },
                 "additionalProperties": false

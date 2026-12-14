@@ -1,22 +1,26 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ResourceSettingsEditor } from '../ResourceSettingsEditor'
-import { ClipboardList, Download } from 'lucide-react'
+import { ClipboardList, Download, FilePlus2, ListPlus, Upload } from 'lucide-react'
 import { z } from 'zod'
 import { useQueryClient, useQuery } from '@tanstack/react-query'
-import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { readDirectory } from '../organizations/directory'
 import { ActionForm, Register, type InputField } from '../RegisterTools'
 import { apiRequest, ApiError } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 import { Button, EmptyState, ErrorState, Field, Modal, PageHeader, RegisterSummary, Skeleton, Status, Tabs } from '../../ui'
+import '../call-times/call-times.css'
 import { DataTable } from '../../DataTable'
+import { AddLead } from './AddLead'
+import { LeadLoader } from './LeadLoader'
 import { downloadInventory } from '../inventory-csv'
+import { ListReset, ListSettings, ListStatistics } from './ListVicidialPanels'
 import { BulkLoad } from './BulkLoad'
 import '../list-register.css'
 import type { WorkspacePage } from '../../workspace-types'
 
 interface List {
-  summary?:{campaign_id?:number|null;leads:number;active:boolean|null;timezone:string|null;campaign:string|null;archived:boolean;description:string|null;timezone_from:string|null}
+  summary?:{campaign_id?:number|null;leads:number;active:boolean|null;timezone:string|null;campaign:string|null;archived:boolean;description:string|null;timezone_from:string|null;call_time?:string;last_call_at?:string|null}
   id: number
   name: string
   fields: string[]
@@ -58,6 +62,17 @@ function Leads() {
     setParams(row ? {list:String(row.id)} : {})
   }
   const [form, setForm] = useState('')
+  const action = params.get('action')
+  useEffect(() => {
+    if (!action || !lists.isSuccess) return
+    const next = new URLSearchParams(params)
+    next.delete('action')
+    setParams(next, { replace: true })
+    if (action === 'new-list') setForm('list')
+    if (action === 'load') setForm(list ? 'import' : 'choose-import-list')
+    if (action === 'new-lead') setForm(list ? 'lead' : 'choose-lead-list')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [action, lists.isSuccess])
   const prefix = useLocation().pathname.startsWith('/tools/') ? '/tools' : '/admin'
   const [editing, setEditing] = useState<Lead | null>(null)
   const [result, setResult] = useState<{ title: string; summary: string; rows: string[] } | null>(null)
@@ -192,9 +207,16 @@ function Leads() {
         filter={{label:'Status',segmented:true,options:['Enabled','Disabled','Archived'].map(value=>({value,label:value})),match:(row,value)=>listStatus(row)===value}}
         initialSort={{id:'name',direction:'asc'}} actionLabel={row=>row.name}
         columns={[
-          {id:'name',label:'List',value:row=>row.name,render:row=><div className="list-row-name">
-            <Button className="text-link" variant="quiet" onClick={()=>setList(row)}>{row.name}</Button>
-            {row.summary?.description&&<small>{row.summary.description}</small>}</div>},
+          {id:'id',label:'List ID',value:row=>row.id,render:row=><Button className="text-link" variant="quiet" onClick={()=>setList(row)}>{row.id}</Button>},
+          {id:'name',label:'List name',value:row=>row.name},
+          {id:'description',label:'Description',value:row=>row.summary?.description??'—'},
+          {id:'leads',label:'Leads count',value:row=>row.summary?.leads??0},
+          {id:'call_time',label:'Call time',value:row=>row.summary?.call_time??'campaign'},
+          {id:'active',label:'Active',value:row=>row.summary?.active!==false?'Y':'N',render:row=><label className="checkbox-row">
+            <input type="checkbox" aria-label={'Dial from '+row.name} checked={row.summary?.active!==false}
+              disabled={!canManage||listStatus(row)==='Archived'||toggling===row.id} onChange={event=>void setDialing(row,event.target.checked)}/>
+            {' '}{row.summary?.active!==false?'Y':'N'}</label>},
+          {id:'last_call',label:'Last call date',value:row=>row.summary?.last_call_at??'',render:row=>row.summary?.last_call_at?new Date(row.summary.last_call_at).toLocaleString():'—'},
           {id:'campaign',label:'Campaign',value:row=>row.summary?.campaign??'Not on a campaign',render:row=>canPickCampaign&&listStatus(row)!=='Archived'?
             <select aria-label={'Campaign for '+row.name} value={row.summary?.campaign_id??''} disabled={assigning===row.id||campaigns.isPending}
               onChange={event=>void setCampaign(row,event.target.value)}>
@@ -204,15 +226,7 @@ function Leads() {
                 {campaignGroups.filter(group=>group.parent_id===parent.id).map(group=><option key={group.id} value={group.id}>{parent.name} › {group.name}</option>)}
               </optgroup>)}
             </select>:(row.summary?.campaign??'Not on a campaign')},
-          {id:'leads',label:'Leads',value:row=>row.summary?.leads??0},
-          {id:'sales',label:'Sales',value:()=> '—'},
-          {id:'loadable',label:'Loadable',value:()=> '—'},
-          {id:'zone',label:'Timezone from',value:row=>row.summary?.timezone_from??row.summary?.timezone??'—'},
-          {id:'dialing',label:'Dialing',value:row=>row.summary?.active!==false?'On':'Paused',render:row=><label className="checkbox-row">
-            <input type="checkbox" aria-label={'Dial from '+row.name} checked={row.summary?.active!==false}
-              disabled={!canManage||listStatus(row)==='Archived'||toggling===row.id} onChange={event=>void setDialing(row,event.target.checked)}/>
-            {' '}{row.summary?.active!==false?'On':'Paused'}</label>},
-          {id:'status',label:'Status',value:listStatus,render:row=><Status tone={listStatus(row)==='Enabled'?'good':'neutral'}>{listStatus(row)}</Status>},
+          {id:'modify',label:'Modify',value:()=>'',render:row=>canManage&&listStatus(row)!=='Archived'?<Button className="text-link nowrap" variant="quiet" onClick={()=>{setList(row);setForm('settings')}}>MODIFY</Button>:<Button className="text-link" variant="quiet" onClick={()=>setList(row)}>VIEW</Button>},
           {id:'download',label:'Download',value:()=>'',render:row=><button type="button" className="icon-btn" aria-label={'Download leads of '+row.name} title="Download leads (CSV)"
             disabled={exporting} onClick={()=>void exportLeads(row)}><Download aria-hidden="true" size={16}/></button>},
         ]} actions={row=><>
@@ -229,7 +243,7 @@ function Leads() {
       {list.summary?.description&&<p className="list-note">{list.summary.description}</p>}
       <Tabs label="Lead list details" value={tab} onChange={setTab}
         tabs={[{id:'Overview',label:'Overview'},{id:'Leads',label:'Leads · '+(list.summary?.leads??0)},
-          {id:'Dial history',label:'Dial history'},{id:'Reset',label:'Reset'}]}/>
+          {id:'Statistics',label:'Statuses & counts'},{id:'Settings',label:'Modify list'},{id:'Reset',label:'Reset'}]}/>
       {tab==='Overview'&&<>
         <RegisterSummary metrics={[{label:'Total leads',value:list.summary?.leads??0},{label:'Dialled',value:'—'},
           {label:'Remaining',value:'—'},{label:'Sales',value:'—'}]}/>
@@ -247,8 +261,9 @@ function Leads() {
         </div>}
         {listStatus(list)!=='Archived'&&<Button className="justify-self-start" onClick={()=>void compare()}>Compare fixture</Button>}
       </>}
-      {tab==='Dial history'&&<EmptyState title="Dial history unavailable">Per-list call activity requires provider observations linked to this list.</EmptyState>}
-      {tab==='Reset'&&<EmptyState title="Dial attempt reset unavailable">A provider connection is required to reset dialing attempts for a list.</EmptyState>}
+      {tab==='Statistics'&&<ListStatistics base={listUrl+'/vicidial'}/>}
+      {tab==='Settings'&&<ListSettings base={listUrl+'/vicidial'} writable={!!editable}/>}
+      {tab==='Reset'&&<ListReset base={listUrl+'/vicidial'} writable={!!editable}/>}
       {tab==='Leads'&&<>
           {editable&&<Button className="justify-self-start" onClick={()=>setForm('lead')}>Add record</Button>}
           <Register<Lead>
@@ -312,6 +327,13 @@ function Leads() {
           }}
         />
       ))}
+      {form === 'choose-lead-list' && <Modal title="Add a new lead" onClose={close}>
+        {activeRows.length ? <label className="field">Add the lead to list<select defaultValue="" onChange={event=>{
+            const target=activeRows.find(item=>item.id===Number(event.target.value))
+            if(target){setList(target);setForm('lead')}
+          }}><option value="">Choose a list</option>{activeRows.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+          : <><p>Create a list before adding a lead.</p><Button onClick={()=>setForm('list')}>New list</Button></>}
+      </Modal>}
       {form === 'choose-import-list' && <Modal title="Import leads" onClose={close}>
         {activeRows.length ? <label className="field">Destination list<select defaultValue="" onChange={event=>{
             const target=activeRows.find(item=>item.id===Number(event.target.value))
@@ -390,12 +412,16 @@ function LeadImport({url,close,saved}:{url:string;close:()=>void;saved:()=>Promi
 export default [
   {
     path: '/leads',
-    title: 'Lead Lists',
-    group: 'Lists & DNC',
+    title: 'Show Lists',
+    group: 'Lists',
     icon: ClipboardList,
     requiresOrg: true,
     authenticated: true,
     permission: 'leads.read',
     Component: Leads,
   },
+  { path: '/lists/add', title: 'Add A New List', group: 'Lists', icon: ListPlus, requiresOrg: true, authenticated: true, permission: 'leads.manage' as const,
+    Component: () => <Navigate to={(useLocation().pathname.startsWith('/tools/') ? '/tools' : '/admin') + '/leads?action=new-list'} replace /> },
+  { path: '/lists/add-lead', title: 'Add A New Lead', group: 'Lists', icon: FilePlus2, requiresOrg: true, authenticated: true, permission: 'leads.manage' as const, Component: AddLead },
+  { path: '/lists/load-leads', title: 'Load New Leads', group: 'Lists', icon: Upload, requiresOrg: true, authenticated: true, permission: 'leads.manage' as const, Component: LeadLoader },
 ] satisfies WorkspacePage[]

@@ -29,7 +29,7 @@ final class UserAdmin
                 if ($team !== null && $values['role'] !== 'agent') {
                     throw ValidationException::withMessages(['team_id' => ['Choose the Agent role to set a user group during creation.']]);
                 }
-                if ($values['role'] === 'agent' || $assignment['platform_role_id'] !== null || $extension !== null) {
+                if ($values['role'] === 'agent' || $values['role'] === 'team_lead' || $assignment['platform_role_id'] !== null || $extension !== null) {
                     if (! isset($values['organization_id'])) {
                         throw ValidationException::withMessages(['organization_id' => ['Choose a workspace for this user.']]);
                     }
@@ -81,6 +81,8 @@ final class UserAdmin
                 'suspend', 'resume' => ['identity.users.manage', 'identity.users.suspend'],
                 default => ['identity.users.manage'],
             };
+            // A Team Lead may act on their own agents; the policy below checks which ones.
+            $allowed[] = 'identity.users.manage_team';
             abort_unless($actor && collect($allowed)->contains(fn (string $permission) => $actor->hasPermission($permission)), 403);
             $user = $users->get($id);
             abort_unless($user, 404);
@@ -96,6 +98,7 @@ final class UserAdmin
                     $assignment = PlatformRole::assignment($changes['role']);
                     if ($assignment['platform_role'] !== $user->platform_role || $assignment['platform_role_id'] !== $user->platform_role_id) {
                         abort_if($actor->is($user), 403);
+                        abort_unless($actor->hasPermission('identity.users.manage'), 403, 'A Team Lead cannot change roles.');
                         // Only a Super Admin hands out the Super Admin role, and one must always remain.
                         abort_if($assignment['platform_role'] === User::ROLES['super_admin'] && ! $actor->isSuperAdmin(), 403);
                         if ($user->isSuperAdmin() && ! self::anotherSuperAdmin($user->id)) {

@@ -34,15 +34,14 @@ import {
   AuthLayout,
   AgentLayout,
   SupervisorLayout,
-  ScriptPreview,
   ConsoleFrame,
 } from './ContactCenterLayouts'
-import { Headset, RadioTower, ScrollText, UserRound } from 'lucide-react'
+import { Headset, RadioTower, UserRound } from 'lucide-react'
 
 import { EmptyState, ErrorState, IconButton, Modal, Skeleton, ThemeButton } from './ui'
 import { WorkspaceProvider } from './WorkspaceProvider'
 import { useWorkspace } from './workspace-context'
-import { isCustomRole, platformRoleLabel, type SessionUser, type WorkspacePage } from './workspace-types'
+import { isCustomRole, platformRoleLabel, teamLeadPages, type SessionUser, type WorkspacePage } from './workspace-types'
 import { managementMenu, menuLabels } from './management-navigation'
 import { Avatar, Indicator } from '@mantine/core'
 import { IconUser } from '@tabler/icons-react'
@@ -119,7 +118,7 @@ const AgentPortal = lazy(() => import('./modules/agents/AgentPortal'))
 const ApiReference = lazy(() => import('./ApiReference'))
 const AccessPage = lazy(() => import('./identity').then((module) => ({ default: module.AccessPage })))
 const AuditPage = lazy(() => import('./identity').then((module) => ({ default: module.AuditPage })))
-const UsersPage = lazy(() => import('./identity').then((module) => ({ default: module.UsersPage })))
+const UsersModule = lazy(() => import('./modules/users/UsersModule').then((module) => ({ default: module.UsersModule })))
 const publicPaths = new Set(['/lab', '/sign-in', '/foundation'])
 const foundationPages: WorkspacePage[] = [
   { path: '/', title: 'Overview', group: 'Workspace', icon: LayoutDashboard, Component: Overview },
@@ -146,21 +145,7 @@ const foundationPages: WorkspacePage[] = [
     permission: 'monitoring.read',
     Component: SupervisorLayout,
   },
-  {
-    path: '/scripts',
-    title: 'Agent Scripts (Preview)',
-    group: 'Scripts and forms',
-    icon: ScrollText,
-    permission: 'campaigns.read',
-    requiresOrg: true,
-    Component: () => (
-      <>
-        <h1>Scripts and forms</h1>
-        <p className="mb-4 text-muted">Campaign training material for the simulated agent station.</p>
-        <ScriptPreview />
-      </>
-    ),
-  },
+
   { path: '/sign-in', title: 'Sign in', group: 'Account', icon: LogIn, Component: LoginPage },
   {
     path: '/access',
@@ -176,7 +161,8 @@ const foundationPages: WorkspacePage[] = [
     group: 'Administration',
     icon: Users,
     permission: 'identity.users.read',
-    Component: UsersPage,
+    // The VICIdial user screens: list, add, copy, search and modify.
+    Component: UsersModule,
   },
   {
     path: '/identity/audit',
@@ -221,6 +207,7 @@ function sectionOf(page: WorkspacePage) {
     ?? Object.keys(sections).find((group) => sections[group]?.includes(page.path)) ?? page.group
 }
 function canOpenPage(page: WorkspacePage, session: SessionUser | null) {
+  if (session?.role === 'team_lead' && !teamLeadPages.includes(page.path)) return false
   const settings = sectionOf(page) === 'Settings' && !['/disposition-codes', '/softphone'].includes(page.path)
   return (!page.permission || session?.permissions.includes(page.permission)) &&
     (!settings || session?.permissions.includes('settings.read'))

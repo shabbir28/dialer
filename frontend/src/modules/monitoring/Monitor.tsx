@@ -231,7 +231,7 @@ export default function Monitor() {
               const seconds = a.seconds + elapsed
               return (
                 <tr key={a.id} className={'tone-' + tone(a.status, seconds)}>
-                  <td>{a.station ?? '—'}</td><td>{a.user}</td><td>{a.team ?? '—'}</td><td>{a.status}</td><td>{clock(seconds)}</td>
+                  <td>{a.station ?? '—'}</td><td>{a.user}</td><td>{a.team ?? '—'}</td><td>{a.status}{a.pause_code ? ' · ' + a.pause_code : ''}</td><td>{clock(seconds)}</td>
                   <td>{a.campaign ?? '—'}</td><td>{a.calls}</td><td>{a.customer ?? '—'}</td><td>{a.bot ?? '—'}</td><td>{a.in_groups ?? '—'}</td>
                 </tr>
               )

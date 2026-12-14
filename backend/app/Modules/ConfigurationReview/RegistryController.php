@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 final class RegistryController
 {
     public function __construct(private readonly DirectoryAccess $directory, private readonly ProviderRead $provider, private readonly InventoryProfiles $profiles,
-        private readonly CampaignAccess $campaigns) {}
+        private readonly CampaignAccess $campaigns, private readonly CampaignStatusSync $statuses) {}
 
     public function index(RegistryRequest $request, int $organization): JsonResponse
     {
@@ -71,6 +71,7 @@ final class RegistryController
                     ]);
                     $this->storeOptions($id, $request->validated('options'));
                     $this->applyNow($row, $id, 1, $request->user()->id);
+                    $this->statuses->sync($organization, $row->id, [], $request->validated('options'));
                 }
                 return $row->toArray();
             });
@@ -119,6 +120,8 @@ final class RegistryController
                 $versions = DB::table($type->versionsTable())->where('registry_id', $record);
                 $latest = (int) $versions->max('version');
                 abort_unless($request->integer('expected_revision') === $latest, 409);
+                $before = json_decode((string) DB::table('campaign_version_options')->join($type->versionsTable().' as v', 'v.id', '=', 'campaign_version_options.version_id')
+                    ->where('v.registry_id', $record)->where('v.version', $latest)->value('campaign_version_options.options'), true) ?: [];
                 $id = $versions->insertGetId([
                     'registry_id'=>$record, 'version'=>$latest + 1, 'base_version'=>$row->current_version,
                     'desired_state'=>$request->input('options.requested_status') === 'Active' ? 'active' : 'paused',
@@ -127,6 +130,7 @@ final class RegistryController
                 ]);
                 $this->storeOptions($id, $request->validated('options'));
                 $this->applyNow($row, $id, $latest + 1, $request->user()->id);
+                $this->statuses->sync($organization, $record, $before, $request->validated('options'));
             }
             $row->update($request->safe()->only(['name','provider_key']));
             if ($type === RegistryType::Carrier && $request->has('profile')) {

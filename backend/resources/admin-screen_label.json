@@ -1,0 +1,155 @@
+{
+ "title": "Screen Labels",
+ "sections": [
+  {
+   "title": "Screen label",
+   "fields": [
+    {
+     "key": "label_name",
+     "label": "Screen Label Name",
+     "type": "text",
+     "default": "",
+     "max": 100
+    }
+   ]
+  },
+  {
+   "title": "Agent screen labels",
+   "fields": [
+    {
+     "key": "label_title",
+     "label": "Title",
+     "type": "text",
+     "default": "Title",
+     "max": 50
+    },
+    {
+     "key": "label_first_name",
+     "label": "First Name",
+     "type": "text",
+     "default": "First",
+     "max": 50
+    },
+    {
+     "key": "label_middle_initial",
+     "label": "Middle Initial",
+     "type": "text",
+     "default": "MI",
+     "max": 50
+    },
+    {
+     "key": "label_last_name",
+     "label": "Last Name",
+     "type": "text",
+     "default": "Last",
+     "max": 50
+    },
+    {
+     "key": "label_address1",
+     "label": "Address1",
+     "type": "text",
+     "default": "Address1",
+     "max": 50
+    },
+    {
+     "key": "label_address2",
+     "label": "Address2",
+     "type": "text",
+     "default": "Address2",
+     "max": 50
+    },
+    {
+     "key": "label_address3",
+     "label": "Address3",
+     "type": "text",
+     "default": "Address3",
+     "max": 50
+    },
+    {
+     "key": "label_city",
+     "label": "City",
+     "type": "text",
+     "default": "City",
+     "max": 50
+    },
+    {
+     "key": "label_state",
+     "label": "State",
+     "type": "text",
+     "default": "State",
+     "max": 50
+    },
+    {
+     "key": "label_province",
+     "label": "Province",
+     "type": "text",
+     "default": "Province",
+     "max": 50
+    },
+    {
+     "key": "label_postal_code",
+     "label": "Postal Code",
+     "type": "text",
+     "default": "PostCode",
+     "max": 50
+    },
+    {
+     "key": "label_vendor_lead_code",
+     "label": "Vendor ID",
+     "type": "text",
+     "default": "Vendor ID",
+     "max": 50
+    },
+    {
+     "key": "label_gender",
+     "label": "Gender",
+     "type": "text",
+     "default": "Gender",
+     "max": 50
+    },
+    {
+     "key": "label_phone_number",
+     "label": "Phone",
+     "type": "text",
+     "default": "Phone",
+     "max": 50
+    },
+    {
+     "key": "label_phone_code",
+     "label": "DialCode",
+     "type": "text",
+     "default": "DialCode",
+     "max": 50
+    },
+    {
+     "key": "label_alt_phone",
+     "label": "Alt. Phone",
+     "type": "text",
+     "default": "Alt. Phone",
+     "max": 50
+    },
+    {
+     "key": "label_security_phrase",
+     "label": "Show",
+     "type": "text",
+     "default": "Show",
+     "max": 50
+    },
+    {
+     "key": "label_email",
+     "label": "Email",
+     "type": "text",
+     "default": "Email",
+     "max": 50
+    },
+    {
+     "key": "label_comments",
+     "label": "Comments",
+     "type": "text",
+     "default": "Comments",
+     "max": 50
+    }
+   ]
+  }
+ ]
+}

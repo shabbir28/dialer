@@ -17,7 +17,7 @@ final class AgentPortalRequest extends ApiRequest
     public function rules(): array
     {
         return match ($this->route()->getName()) {
-            'agent-portal.presence' => ['paused' => ['required', 'boolean:strict']],
+            'agent-portal.presence' => ['paused' => ['required', 'boolean:strict'], 'pause_code' => ['sometimes', 'nullable', 'string', 'regex:/^[A-Za-z0-9]{1,6}$/D']],
             'agent-portal.action' => ['action' => ['required', Rule::in(['manual_dial', 'inbound_calls', 'transfer', 'hangup'])]],
             default => [],
         };

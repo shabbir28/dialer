@@ -242,9 +242,9 @@ final class SoftphoneDialTest extends TestCase
         $written = str_replace("\r", '', (string) file_get_contents($file));
         self::assertSame(3, substr_count($written, '[1001]'), 'the endpoint is written once, not on every request');
         self::assertStringContainsString('password='.$expected, $written);
-        self::assertStringContainsString("
+        self::assertStringContainsString(str_replace("\r", '', "
 allow=ulaw,alaw
-", $written, 'only codecs the call server can bridge to the carrier are offered');
+"), $written, 'only codecs the call server can bridge to the carrier are offered');
         self::assertStringNotContainsString('opus', $written);
 
         config(['dialer.softphone.reserved' => ['1001']]);

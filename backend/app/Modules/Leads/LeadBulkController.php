@@ -28,6 +28,7 @@ final class LeadBulkController
             $apply,
             (bool) $request->validated('allow_duplicates', false),
             $request->validated('provenance'),
+            $request->safe()->only(['dupcheck', 'phone_code', 'phone_length', 'usacan_check', 'state_conversion']),
         );
         if ($apply) {
             $report = $this->access->change($request, $organization, 'manage', 'leads.bulk_import.applied', $run);

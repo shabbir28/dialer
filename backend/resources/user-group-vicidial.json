@@ -1,0 +1,215 @@
+{
+  "source": "VICIdial Modify User Group screen (field names, labels and choices only)",
+  "sections": [
+    {
+      "name": "Group",
+      "fields": [
+        {
+          "key": "forced_timeclock_login",
+          "label": "Force Timeclock Login",
+          "type": "choice",
+          "options": [
+            "N",
+            "Y",
+            "ADMIN_EXEMPT"
+          ],
+          "default": "N",
+          "note": "Stored only: this workspace has no time clock"
+        },
+        {
+          "key": "shift_enforcement",
+          "label": "Shift Enforcement",
+          "type": "choice",
+          "options": [
+            "OFF",
+            "START",
+            "ALL",
+            "ADMIN_EXEMPT"
+          ],
+          "default": "OFF",
+          "note": "Stored only: this workspace has no shifts"
+        },
+        {
+          "key": "agent_status_view_time",
+          "label": "Agent Status View Time",
+          "type": "choice",
+          "options": [
+            "Y",
+            "N"
+          ],
+          "default": "N"
+        },
+        {
+          "key": "agent_call_log_view",
+          "label": "Agent Call Log View",
+          "type": "choice",
+          "options": [
+            "Y",
+            "N"
+          ],
+          "default": "N",
+          "note": "Y lets the group's agents see their call history"
+        },
+        {
+          "key": "agent_fullscreen",
+          "label": "Agent Fullscreen",
+          "type": "choice",
+          "options": [
+            "Y",
+            "N"
+          ],
+          "default": "N"
+        },
+        {
+          "key": "script_id",
+          "label": "Script Override",
+          "type": "text",
+          "max": 20,
+          "default": "NONE"
+        }
+      ]
+    },
+    {
+      "name": "Agent transfers",
+      "fields": [
+        {
+          "key": "agent_xfer_consultative",
+          "label": "Agent Allow Consultative Xfer",
+          "type": "choice",
+          "options": [
+            "Y",
+            "N"
+          ],
+          "default": "Y"
+        },
+        {
+          "key": "agent_xfer_dial_override",
+          "label": "Agent Allow Dial Override Xfer",
+          "type": "choice",
+          "options": [
+            "Y",
+            "N"
+          ],
+          "default": "Y"
+        },
+        {
+          "key": "agent_xfer_vm_transfer",
+          "label": "Agent Allow Voicemail Message Xfer",
+          "type": "choice",
+          "options": [
+            "Y",
+            "N"
+          ],
+          "default": "Y"
+        },
+        {
+          "key": "agent_xfer_blind_transfer",
+          "label": "Agent Allow Blind Xfer",
+          "type": "choice",
+          "options": [
+            "Y",
+            "N"
+          ],
+          "default": "Y"
+        },
+        {
+          "key": "agent_xfer_dial_with_customer",
+          "label": "Agent Allow Dial With Customer Xfer",
+          "type": "choice",
+          "options": [
+            "Y",
+            "N"
+          ],
+          "default": "Y"
+        },
+        {
+          "key": "agent_xfer_park_customer_dial",
+          "label": "Agent Allow Park Customer Dial Xfer",
+          "type": "choice",
+          "options": [
+            "Y",
+            "N"
+          ],
+          "default": "Y"
+        }
+      ]
+    },
+    {
+      "name": "Admin and webphone",
+      "fields": [
+        {
+          "key": "reports_header_override",
+          "label": "Reports Header Override",
+          "type": "text",
+          "max": 8,
+          "default": "DISABLED"
+        },
+        {
+          "key": "admin_home_url",
+          "label": "Home URL Override",
+          "type": "text",
+          "max": 255,
+          "default": ""
+        },
+        {
+          "key": "webphone_url_override",
+          "label": "Webphone URL Override",
+          "type": "text",
+          "max": 255,
+          "default": ""
+        },
+        {
+          "key": "webphone_systemkey_override",
+          "label": "Webphone System Key Override",
+          "type": "text",
+          "max": 100,
+          "default": ""
+        },
+        {
+          "key": "webphone_dialpad_override",
+          "label": "Webphone Dialpad Override",
+          "type": "choice",
+          "options": [
+            "DISABLED",
+            "Y",
+            "N",
+            "TOGGLE",
+            "TOGGLE_OFF"
+          ],
+          "default": "DISABLED"
+        },
+        {
+          "key": "webphone_layout",
+          "label": "Webphone Layout Override",
+          "type": "text",
+          "max": 255,
+          "default": ""
+        },
+        {
+          "key": "admin_ip_list",
+          "label": "Admin IP Whitelist",
+          "type": "text",
+          "max": 20,
+          "default": "--- DISABLED ---",
+          "note": "Stored only"
+        },
+        {
+          "key": "agent_ip_list",
+          "label": "Agent IP Whitelist",
+          "type": "text",
+          "max": 20,
+          "default": "--- DISABLED ---",
+          "note": "Stored only"
+        },
+        {
+          "key": "api_ip_list",
+          "label": "API IP Whitelist",
+          "type": "text",
+          "max": 20,
+          "default": "--- DISABLED ---",
+          "note": "Stored only"
+        }
+      ]
+    }
+  ]
+}

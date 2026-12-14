@@ -53,7 +53,7 @@ const newUser = z.object({
       (v) => new TextEncoder().encode(v).length <= 72 && !v.includes('\u0000'),
       'Use at most 72 bytes without null characters.',
     ),
-  role: z.string().regex(/^(?:admin|super_admin|agent|custom:[1-9][0-9]{0,17})?$/, 'Select an available platform role.'),
+  role: z.string().regex(/^(?:admin|super_admin|agent|team_lead|custom:[1-9][0-9]{0,17})?$/, 'Select an available platform role.'),
   organization_id: z.number().int().positive().optional(),
   extension_id: z.number().int().positive().optional(),
   team_id: z.number().int().positive().optional(),
@@ -61,9 +61,9 @@ const newUser = z.object({
 })
 
 function needsWorkspace(role: string) {
-  return role === 'agent' || isCustomRole(role)
+  return role === 'agent' || role === 'team_lead' || isCustomRole(role)
 }
-type PlatformUser = Omit<SessionUser, 'permissions'> & { active: boolean; two_factor?: boolean; receives_queue_calls?: boolean; dids?: { id: number; name: string; number: string; via: 'group' | 'extension' }[]; last_login_at?: string | null; memberships?: { organization_id: number; organization: string; team_id: number | null; team: string | null }[] }
+export type PlatformUser = Omit<SessionUser, 'permissions'> & { active: boolean; two_factor?: boolean; receives_queue_calls?: boolean; dids?: { id: number; name: string; number: string; via: 'group' | 'extension' }[]; last_login_at?: string | null; memberships?: { organization_id: number; organization: string; team_id: number | null; team: string | null }[] }
 const levelNames = ['Outbound Agent', 'Inbound Agent', 'Closer / Verifier', 'Team Leader', 'Supervisor', 'Campaign Manager', 'Operations Manager', 'Administrator', 'Super Admin']
 const statusOf = (user: PlatformUser) => user.status ?? (user.active ? 'active' : 'inactive')
 type Audit = {
@@ -262,7 +262,7 @@ export function AccessPage() {
     </>
   )
 }
-function UserEditor({
+export function UserEditor({
   user,
   onClose,
   onSaved,
@@ -276,6 +276,8 @@ function UserEditor({
   // Campaigns chosen in "Add user"; saved right after the account is created.
   const [newCampaigns, setNewCampaigns] = useState<Set<number>>(() => new Set())
   const canAssignBuiltIns = session?.permissions.includes('identity.users.manage') === true
+  // A Team Lead edits the name only; roles, workspaces and extensions stay with the administrators.
+  const leadOnly = session?.role === 'team_lead'
   const roles = usePlatformRoles()
   const workspaces = organizations.filter(organization => organization.role === 'owner' || organization.role === 'manager')
   const [confirmDiscard, setConfirmDiscard] = useState(false)
@@ -339,7 +341,7 @@ function UserEditor({
       return apiRequest(user ? '/api/v1/identity/users/' + user.id : '/api/v1/identity/users', {
         method: user ? 'PATCH' : 'POST',
         body: JSON.stringify(user
-          ? { name: values.name, ...(values.role ? { role: values.role } : {}), ...(values.level && values.level !== user.level ? { level: values.level } : {}) }
+          ? { name: values.name, ...(values.role && !leadOnly ? { role: values.role } : {}), ...(values.level && values.level !== user.level ? { level: values.level } : {}) }
           : {
               ...values,
               ...(needsWorkspace(values.role) || values.extension_id ? { organization_id } : {}),
@@ -405,7 +407,7 @@ function UserEditor({
           else if (invalid.organization_id) setTab(assigningWorkspace ? 'Access' : 'Extension')
           else setTab(invalid.role || invalid.team_id ? 'Access' : 'Profile')
         })}>
-          <Tabs label="User sections" tabs={['Profile', 'Access', 'Extension'].map(id => ({ id, label: id }))} value={tab} onChange={setTab} />
+          <Tabs label="User sections" tabs={(leadOnly ? ['Profile'] : ['Profile', 'Access', 'Extension']).map(id => ({ id, label: id }))} value={tab} onChange={setTab} />
           <section hidden={tab !== 'Profile'} className="space-y-3 user-grid">
             <Field label="Name" error={errors.name?.message}>
               <input {...register('name')} required maxLength={100} />
@@ -495,9 +497,10 @@ function UserEditor({
 export function UsersPage() {
   const { session, notify } = useWorkspace(),
     cache = useQueryClient()
-  const canManage = !!session?.permissions.includes('identity.users.manage'),
-    canCreate = canManage || !!session?.permissions.includes('identity.users.create_custom'),
-    canRevoke = !!session?.permissions.includes('identity.sessions.revoke')
+  // A Team Lead manages the agents shown to them (the server checks each one); everyone else needs full user management.
+  const canManage = !!session?.permissions.includes('identity.users.manage') || !!session?.permissions.includes('identity.users.manage_team'),
+    canCreate = !!session?.permissions.includes('identity.users.manage') || !!session?.permissions.includes('identity.users.create_custom'),
+    canRevoke = !!session?.permissions.includes('identity.sessions.revoke') || !!session?.permissions.includes('identity.users.manage_team')
   const [filters, setFilters] = useState<UserFilters>(noFilters)
   const [page, setPage] = useState(1)
   const pageSetting = useDisplaySettings().admin_records_per_page

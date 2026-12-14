@@ -16,7 +16,7 @@ final class ReportRequest extends ApiRequest
         }
         return $this->user()?->hasPermission(
             'reports.' .
-                (in_array($this->route()->getActionMethod(), ['daily', 'index','rehearsal','operations'], true) ? 'read' : 'manage'),
+                (in_array($this->route()->getActionMethod(), ['daily', 'index','rehearsal','operations','vicidial','vicidialMenu'], true) ? 'read' : 'manage'),
         ) === true;
     }
     public function rules(): array
@@ -34,6 +34,9 @@ final class ReportRequest extends ApiRequest
                 'scenario'=>'required|in:service-desk,after-hours,empty',
                 ...($this->input('report')==='Transfer Performance'
                     ? ['group'=>['sometimes',Rule::in(ReportRehearsal::TRANSFER_GROUPS)]] : [])],
+            'vicidial' => [...$window, 'campaign_ids' => ['sometimes', 'array', 'max:50'], 'campaign_ids.*' => ['integer:strict', 'min:1'],
+                'user_ids' => ['sometimes', 'array', 'max:200'], 'user_ids.*' => ['integer:strict', 'min:1'],
+                'team_ids' => ['sometimes', 'array', 'max:100'], 'team_ids.*' => ['integer:strict', 'min:1']],
             'store' => $window,
             'index' => self::paginationRules() + self::windowRules(),
             default => [],

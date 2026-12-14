@@ -1,0 +1,114 @@
+{
+ "title": "Screen Colors",
+ "sections": [
+  {
+   "title": "Colors",
+   "fields": [
+    {
+     "key": "colors_name",
+     "label": "Colors Name",
+     "type": "text",
+     "default": "",
+     "max": 100
+    },
+    {
+     "key": "active",
+     "label": "Active",
+     "type": "select",
+     "options": [
+      "N",
+      "Y"
+     ],
+     "default": "Y"
+    },
+    {
+     "key": "menu_background",
+     "label": "Menu Background",
+     "type": "text",
+     "default": "",
+     "max": 6
+    },
+    {
+     "key": "frame_background",
+     "label": "Frame Background",
+     "type": "text",
+     "default": "",
+     "max": 6
+    },
+    {
+     "key": "std_row1_background",
+     "label": "Standard Row1 Background",
+     "type": "text",
+     "default": "",
+     "max": 6
+    },
+    {
+     "key": "std_row2_background",
+     "label": "Standard Row2 Background",
+     "type": "text",
+     "default": "",
+     "max": 6
+    },
+    {
+     "key": "std_row3_background",
+     "label": "Standard Row3 Background",
+     "type": "text",
+     "default": "",
+     "max": 6
+    },
+    {
+     "key": "std_row4_background",
+     "label": "Standard Row4 Background",
+     "type": "text",
+     "default": "",
+     "max": 6
+    },
+    {
+     "key": "std_row5_background",
+     "label": "Standard Row5 Background",
+     "type": "text",
+     "default": "",
+     "max": 6
+    },
+    {
+     "key": "alt_row1_background",
+     "label": "Alternate Row1 Background",
+     "type": "text",
+     "default": "",
+     "max": 6
+    },
+    {
+     "key": "alt_row2_background",
+     "label": "Alternate Row2 Background",
+     "type": "text",
+     "default": "",
+     "max": 6
+    },
+    {
+     "key": "alt_row3_background",
+     "label": "Alternate Row3 Background",
+     "type": "text",
+     "default": "",
+     "max": 6
+    },
+    {
+     "key": "web_logo",
+     "label": "Web Logo",
+     "type": "select",
+     "options": [
+      "default_new",
+      "default_old"
+     ],
+     "default": "default_new"
+    },
+    {
+     "key": "button_color",
+     "label": "Button Color",
+     "type": "text",
+     "default": "",
+     "max": 6
+    }
+   ]
+  }
+ ]
+}

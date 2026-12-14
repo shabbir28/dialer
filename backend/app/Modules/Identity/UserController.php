@@ -59,7 +59,7 @@ final class UserController
 
     public function update(Request $request, int $user): JsonResponse
     {
-        Gate::authorize('manage', User::class);
+        abort_unless($request->user()->hasPermission('identity.users.manage') || $request->user()->hasPermission('identity.users.manage_team'), 403);
         $changes = IdentityInput::read($request, [
             'name' => ['required_without_all:role,level,receives_queue_calls', 'string', 'max:100'],
             'role' => ['required_without_all:name,level,receives_queue_calls', 'string', PlatformRole::CODE_PATTERN],

@@ -61,6 +61,15 @@ final class CampaignAccess
             ->where('a.user_id', $user)->pluck('a.campaign_id');
         $children = $direct->isEmpty() ? collect() : DB::table('campaigns')->where('organization_id', $organization)
             ->whereIn('parent_id', $direct)->pluck('id');
-        return $direct->merge($children)->map(fn ($id): int => (int) $id)->unique()->values()->all();
+        $ids = $direct->merge($children)->map(fn ($id): int => (int) $id)->unique()->values()->all();
+        // The user group's Allowed Campaigns (when it was saved on the VICIdial screen and lists any) narrow the member's campaigns.
+        $allowed = \App\Modules\Organizations\GroupVicidial::forMember($organization, $user)['lists']['campaigns'] ?? [];
+        if ($allowed !== []) {
+            $allowed = array_map('intval', $allowed);
+            $inside = DB::table('campaigns')->where('organization_id', $organization)->whereIn('parent_id', $allowed)->pluck('id')->map(fn ($id): int => (int) $id)->all();
+            $ids = array_values(array_intersect($ids, [...$allowed, ...$inside]));
+        }
+
+        return $ids;
     }
 }

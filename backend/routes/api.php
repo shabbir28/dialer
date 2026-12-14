@@ -18,7 +18,7 @@ require __DIR__.'/key-operations.php';
 Route::get('integration-data/organizations/{organization}/summary', \App\Modules\Integrations\ClientSummary::class)
     ->whereNumber('organization')->middleware('auth:sanctum')->name('integration-client.summary');
 
-Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSession::class])->group(function (): void {
+Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSession::class, \App\Modules\Identity\ApplyAdminDataOptions::class])->group(function (): void {
     require __DIR__.'/monitoring.php';
     require __DIR__.'/chat.php';
     Route::prefix('organizations/{organization}/agent-portal')->whereNumber('organization')
@@ -27,6 +27,8 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
             Route::put('presence', 'presence')->name('agent-portal.presence');
             Route::post('actions', 'action')->name('agent-portal.action');
         });
+    Route::get('organizations/{organization}/softphone/script', [\App\Modules\Scripts\ScriptController::class, 'agent'])
+        ->whereNumber('organization')->name('softphone.script');
     Route::get('organizations/{organization}/softphone/auto-next', \App\Modules\Agents\SoftphoneAutoController::class)
         ->whereNumber('organization')->name('softphone.auto-next');
     Route::get('organizations/{organization}/softphone/extension', \App\Modules\Agents\SoftphoneController::class)
@@ -37,12 +39,26 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         ->whereNumber('organization')->name('softphone.select');
     Route::put('organizations/{organization}/softphone/caller-id', [\App\Modules\Agents\SoftphoneController::class, 'callerId'])
         ->whereNumber('organization')->name('softphone.caller-id');
+    Route::get('organizations/{organization}/softphone/campaign-settings', [\App\Modules\Agents\SoftphoneController::class, 'campaignSettings'])
+        ->whereNumber('organization')->name('softphone.campaign-settings');
+    Route::get('organizations/{organization}/softphone/callbacks', [\App\Modules\Agents\SoftphoneController::class, 'callbacks'])
+        ->whereNumber('organization')->name('softphone.callbacks.index');
+    Route::post('organizations/{organization}/softphone/callbacks', [\App\Modules\Agents\SoftphoneController::class, 'scheduleCallback'])
+        ->whereNumber('organization')->name('softphone.callbacks.store');
+    Route::put('organizations/{organization}/softphone/callbacks/{callback}', [\App\Modules\Agents\SoftphoneController::class, 'moveCallback'])
+        ->whereNumber(['organization', 'callback'])->name('softphone.callbacks.update');
+    Route::get('organizations/{organization}/softphone/agent-stats', [\App\Modules\Agents\SoftphoneController::class, 'agentStats'])
+        ->whereNumber('organization')->name('softphone.agent-stats');
+    Route::get('organizations/{organization}/softphone/pause-codes', [\App\Modules\Agents\SoftphoneController::class, 'pauseCodes'])
+        ->whereNumber('organization')->name('softphone.pause-codes');
     Route::put('organizations/{organization}/softphone/presence', [\App\Modules\Agents\SoftphoneController::class, 'presence'])
         ->whereNumber('organization')->name('softphone.presence');
     Route::put('organizations/{organization}/softphone/call-state', [\App\Modules\Agents\SoftphoneController::class, 'callState'])
         ->whereNumber('organization')->name('softphone.call-state');
     Route::get('organizations/{organization}/softphone/webrtc', \App\Modules\Agents\SoftphoneWebRtcController::class)
         ->whereNumber('organization')->name('softphone.webrtc');
+    Route::get('organizations/{organization}/softphone/lead', \App\Modules\Agents\SoftphoneLeadController::class)
+        ->whereNumber('organization')->name('softphone.lead');
     // The agent sees only reviews about their own calls, after approval, so these sit outside the recordings domain.
     Route::controller(\App\Modules\QualityControl\QaReviewController::class)->prefix('organizations/{organization}/qa-reviews')->whereNumber('organization')->group(function (): void {
         Route::get('mine', 'mine')->name('qa-reviews.mine');
@@ -112,13 +128,25 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         'leads' => 'leads',
         'callbacks' => 'callbacks',
         'agents' => 'agents',
+        'remote-agent-lines' => 'agents',
         'call-history' => 'calls',
         'inbound' => 'inbound',
         'routing-policies' => 'routing',
         'system' => 'system',
         'dialing' => 'dialing',
         'campaigns' => 'campaigns',
+        'scripts' => 'campaigns',
+        'filters' => 'leads',
+        'call-times' => 'campaigns',
+        'dnc' => 'compliance',
+        'inbound-groups' => 'inbound',
+        'dids' => 'inbound',
+        'call-menus' => 'inbound',
+        'filter-phone-groups' => 'inbound',
         'carrier-inventory' => 'carriers',
+        'admin-records' => 'carriers',
+        'loader-templates' => 'leads',
+        'admin-system-settings' => 'system',
         'billing' => 'billing',
         'integrations' => 'integrations',
         'timeclock' => 'agents',

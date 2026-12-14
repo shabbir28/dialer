@@ -1,0 +1,3334 @@
+{
+ "source": "VICIdial 2.14 campaign modify screen (field names, labels and choices only)",
+ "sections": [
+  {
+   "name": "Basic",
+   "fields": [
+    {
+     "key": "campaign_description",
+     "label": "Campaign Description",
+     "type": "text",
+     "max": 255,
+     "default": "",
+     "bind": "description"
+    },
+    {
+     "key": "active",
+     "label": "Active",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "Y",
+     "bind": "requested_status"
+    },
+    {
+     "key": "user_group",
+     "label": "Admin User Group",
+     "type": "text",
+     "max": 255,
+     "default": "---ALL---",
+     "note": "Set from this workspace"
+    },
+    {
+     "key": "park_file_name",
+     "label": "Park Music-on-Hold",
+     "type": "text",
+     "max": 100,
+     "default": ""
+    },
+    {
+     "key": "web_form_address",
+     "label": "Web Form",
+     "type": "text",
+     "max": 9999,
+     "default": ""
+    },
+    {
+     "key": "web_form_address_two",
+     "label": "Web Form Two",
+     "type": "text",
+     "max": 9999,
+     "default": ""
+    },
+    {
+     "key": "web_form_target",
+     "label": "Web Form Target",
+     "type": "text",
+     "max": 255,
+     "default": "vdcwebform"
+    },
+    {
+     "key": "allow_closers",
+     "label": "Allow Closers",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "Y"
+    },
+    {
+     "key": "campaign_allow_inbound",
+     "label": "Allow Inbound and Blended",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    }
+   ]
+  },
+  {
+   "name": "Dial statuses & list order",
+   "fields": [
+    {
+     "key": "dial_status",
+     "label": "Add A Dial Status to Call",
+     "type": "text",
+     "max": 255,
+     "default": "",
+     "note": "Set from this workspace"
+    },
+    {
+     "key": "dial_statuses",
+     "label": "Dial Statuses",
+     "type": "text",
+     "max": 255,
+     "default": "NEW -"
+    },
+    {
+     "key": "status_group_id",
+     "label": "Status Group",
+     "type": "text",
+     "max": 20,
+     "default": "",
+     "note": "A status group of the Admin screens: its selectable statuses become wrap-up dispositions of this campaign"
+    },
+    {
+     "key": "lead_order",
+     "label": "List Order",
+     "type": "choice",
+     "options": [
+      "RANDOM",
+      "DOWN",
+      "UP",
+      "DOWN PHONE",
+      "UP PHONE",
+      "DOWN LAST NAME",
+      "UP LAST NAME",
+      "DOWN COUNT",
+      "UP COUNT",
+      "DOWN LAST CALL TIME",
+      "UP LAST CALL TIME",
+      "DOWN RANK",
+      "UP RANK",
+      "DOWN OWNER",
+      "UP OWNER",
+      "DOWN TIMEZONE",
+      "UP TIMEZONE",
+      "DOWN 2nd NEW",
+      "DOWN 3rd NEW",
+      "DOWN 4th NEW",
+      "DOWN 5th NEW",
+      "DOWN 6th NEW",
+      "UP 2nd NEW",
+      "UP 3rd NEW",
+      "UP 4th NEW",
+      "UP 5th NEW",
+      "UP 6th NEW",
+      "DOWN PHONE 2nd NEW",
+      "DOWN PHONE 3rd NEW",
+      "DOWN PHONE 4th NEW",
+      "DOWN PHONE 5th NEW",
+      "DOWN PHONE 6th NEW",
+      "UP PHONE 2nd NEW",
+      "UP PHONE 3rd NEW",
+      "UP PHONE 4th NEW",
+      "UP PHONE 5th NEW",
+      "UP PHONE 6th NEW",
+      "DOWN LAST NAME 2nd NEW",
+      "DOWN LAST NAME 3rd NEW",
+      "DOWN LAST NAME 4th NEW",
+      "DOWN LAST NAME 5th NEW",
+      "DOWN LAST NAME 6th NEW",
+      "UP LAST NAME 2nd NEW",
+      "UP LAST NAME 3rd NEW",
+      "UP LAST NAME 4th NEW",
+      "UP LAST NAME 5th NEW",
+      "UP LAST NAME 6th NEW",
+      "DOWN COUNT 2nd NEW",
+      "DOWN COUNT 3rd NEW",
+      "DOWN COUNT 4th NEW",
+      "DOWN COUNT 5th NEW",
+      "DOWN COUNT 6th NEW",
+      "UP COUNT 2nd NEW",
+      "UP COUNT 3rd NEW",
+      "UP COUNT 4th NEW",
+      "UP COUNT 5th NEW",
+      "UP COUNT 6th NEW",
+      "RANDOM 2nd NEW",
+      "RANDOM 3rd NEW",
+      "RANDOM 4th NEW",
+      "RANDOM 5th NEW",
+      "RANDOM 6th NEW",
+      "DOWN LAST CALL TIME 2nd NEW",
+      "DOWN LAST CALL TIME 3rd NEW",
+      "DOWN LAST CALL TIME 4th NEW",
+      "DOWN LAST CALL TIME 5th NEW",
+      "DOWN LAST CALL TIME 6th NEW",
+      "UP LAST CALL TIME 2nd NEW",
+      "UP LAST CALL TIME 3rd NEW",
+      "UP LAST CALL TIME 4th NEW",
+      "UP LAST CALL TIME 5th NEW",
+      "UP LAST CALL TIME 6th NEW",
+      "DOWN RANK 2nd NEW",
+      "DOWN RANK 3rd NEW",
+      "DOWN RANK 4th NEW",
+      "DOWN RANK 5th NEW",
+      "DOWN RANK 6th NEW",
+      "UP RANK 2nd NEW",
+      "UP RANK 3rd NEW",
+      "UP RANK 4th NEW",
+      "UP RANK 5th NEW",
+      "UP RANK 6th NEW",
+      "DOWN OWNER 2nd NEW",
+      "DOWN OWNER 3rd NEW",
+      "DOWN OWNER 4th NEW",
+      "DOWN OWNER 5th NEW",
+      "DOWN OWNER 6th NEW",
+      "UP OWNER 2nd NEW",
+      "UP OWNER 3rd NEW",
+      "UP OWNER 4th NEW",
+      "UP OWNER 5th NEW",
+      "UP OWNER 6th NEW",
+      "DOWN TIMEZONE 2nd NEW",
+      "DOWN TIMEZONE 3rd NEW",
+      "DOWN TIMEZONE 4th NEW",
+      "DOWN TIMEZONE 5th NEW",
+      "DOWN TIMEZONE 6th NEW",
+      "UP TIMEZONE 2nd NEW",
+      "UP TIMEZONE 3rd NEW",
+      "UP TIMEZONE 4th NEW",
+      "UP TIMEZONE 5th NEW",
+      "UP TIMEZONE 6th NEW"
+     ],
+     "default": "DOWN",
+     "bind": "lead_order"
+    },
+    {
+     "key": "lead_order_randomize",
+     "label": "List Order Randomize",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "lead_order_secondary",
+     "label": "List Order Secondary",
+     "type": "choice",
+     "options": [
+      "LEAD_ASCEND",
+      "LEAD_DESCEND",
+      "CALLTIME_ASCEND",
+      "CALLTIME_DESCEND",
+      "VENDOR_ASCEND",
+      "VENDOR_DESCEND"
+     ],
+     "default": "LEAD_ASCEND"
+    },
+    {
+     "key": "list_order_mix",
+     "label": "List Mix",
+     "type": "text",
+     "max": 255,
+     "default": "DISABLED",
+     "note": "Set from this workspace"
+    },
+    {
+     "key": "lead_filter_id",
+     "label": "Lead Filter",
+     "type": "text",
+     "max": 255,
+     "default": "NONE",
+     "note": "Set from this workspace"
+    }
+   ]
+  },
+  {
+   "name": "Hopper & call limits",
+   "fields": [
+    {
+     "key": "drop_lockout_time",
+     "label": "Drop Lockout Time",
+     "type": "text",
+     "max": 6,
+     "default": "0"
+    },
+    {
+     "key": "call_count_limit",
+     "label": "Call Count Limit",
+     "type": "text",
+     "max": 5,
+     "default": "0"
+    },
+    {
+     "key": "call_count_target",
+     "label": "Call Count Target",
+     "type": "text",
+     "max": 5,
+     "default": "3"
+    },
+    {
+     "key": "daily_call_count_limit",
+     "label": "Daily Call Count Limit",
+     "type": "text",
+     "max": 5,
+     "default": "0"
+    },
+    {
+     "key": "daily_limit_manual",
+     "label": "Daily Call Limit Manual",
+     "type": "choice",
+     "options": [
+      "DISABLED",
+      "COUNT_ONLY",
+      "RESTRICT_ONLY",
+      "COUNT_AND_RESTRICT"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "hopper_level",
+     "label": "Minimum Hopper Level",
+     "type": "choice",
+     "options": [
+      "1",
+      "5",
+      "10",
+      "20",
+      "50",
+      "100",
+      "200",
+      "500",
+      "700",
+      "1000",
+      "2000",
+      "3000",
+      "4000",
+      "5000"
+     ],
+     "default": "1",
+     "bind": "hopper_target"
+    },
+    {
+     "key": "use_auto_hopper",
+     "label": "Automatic Hopper Level",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "auto_hopper_multi",
+     "label": "Automatic Hopper Multiplier",
+     "type": "choice",
+     "options": [
+      "0.1",
+      "0.2",
+      "0.3",
+      "0.4",
+      "0.5",
+      "0.6",
+      "0.7",
+      "0.8",
+      "0.9",
+      "1.0",
+      "1.1",
+      "1.2",
+      "1.3",
+      "1.4",
+      "1.5",
+      "1.6",
+      "1.7",
+      "1.8",
+      "1.9",
+      "2.0",
+      "2.2",
+      "2.4",
+      "2.6",
+      "2.8",
+      "3.0",
+      "3.5",
+      "4.0"
+     ],
+     "default": "0.1"
+    },
+    {
+     "key": "auto_trim_hopper",
+     "label": "Auto Trim Hopper",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "Y"
+    },
+    {
+     "key": "hopper_vlc_dup_check",
+     "label": "Hopper VLC Dup Check",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "manual_dial_hopper_check",
+     "label": "Manual Dial Hopper Check",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    }
+   ]
+  },
+  {
+   "name": "Dial method & pacing",
+   "fields": [
+    {
+     "key": "dial_method",
+     "label": "Dial Method",
+     "type": "choice",
+     "options": [
+      "MANUAL",
+      "RATIO",
+      "ADAPT_HARD_LIMIT",
+      "ADAPT_TAPERED",
+      "ADAPT_AVERAGE",
+      "INBOUND_MAN"
+     ],
+     "default": "MANUAL",
+     "bind": "dial_mode"
+    },
+    {
+     "key": "auto_dial_level",
+     "label": "Auto Dial Level",
+     "type": "choice",
+     "options": [
+      "3",
+      "0",
+      "1",
+      "1.1",
+      "1.2",
+      "1.3",
+      "1.4",
+      "1.5",
+      "1.6",
+      "1.7",
+      "1.8",
+      "1.9",
+      "2",
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5",
+      "2.6",
+      "2.7",
+      "2.8",
+      "2.9",
+      "3.25",
+      "3.5",
+      "3.75",
+      "4",
+      "4.5",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "20",
+      "22",
+      "24",
+      "26"
+     ],
+     "default": "0",
+     "bind": "dial_level"
+    },
+    {
+     "key": "dial_level_threshold",
+     "label": "Auto Dial Level Threshold",
+     "type": "choice",
+     "options": [
+      "DISABLED",
+      "LOGGED-IN_AGENTS",
+      "NON-PAUSED_AGENTS",
+      "WAITING_AGENTS"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "available_only_ratio_tally",
+     "label": "Available Only Tally",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "available_only_tally_threshold",
+     "label": "Available Only Tally Threshold",
+     "type": "choice",
+     "options": [
+      "DISABLED",
+      "LOGGED-IN_AGENTS",
+      "NON-PAUSED_AGENTS",
+      "WAITING_AGENTS"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "incall_tally_threshold_seconds",
+     "label": "Agent In-Call Tally Seconds Threshold",
+     "type": "text",
+     "max": 4,
+     "default": "0"
+    },
+    {
+     "key": "adaptive_dropped_percentage",
+     "label": "Drop Percentage Limit",
+     "type": "choice",
+     "options": [
+      "100",
+      "99",
+      "98",
+      "97",
+      "96",
+      "95",
+      "94",
+      "93",
+      "92",
+      "91",
+      "90",
+      "89",
+      "88",
+      "87",
+      "86",
+      "85",
+      "84",
+      "83",
+      "82",
+      "81",
+      "80",
+      "79",
+      "78",
+      "77",
+      "76",
+      "75",
+      "74",
+      "73",
+      "72",
+      "71",
+      "70",
+      "69",
+      "68",
+      "67",
+      "66",
+      "65",
+      "64",
+      "63",
+      "62",
+      "61",
+      "60",
+      "59",
+      "58",
+      "57",
+      "56",
+      "55",
+      "54",
+      "53",
+      "52",
+      "51",
+      "50",
+      "49",
+      "48",
+      "47",
+      "46",
+      "45",
+      "44",
+      "43",
+      "42",
+      "41",
+      "40",
+      "39",
+      "38",
+      "37",
+      "36",
+      "35",
+      "34",
+      "33",
+      "32",
+      "31",
+      "30",
+      "29",
+      "28",
+      "27",
+      "26",
+      "25",
+      "24",
+      "23",
+      "22",
+      "21",
+      "20",
+      "19",
+      "18",
+      "17",
+      "16",
+      "15",
+      "14",
+      "13",
+      "12",
+      "11",
+      "10",
+      "9",
+      "8",
+      "7",
+      "6",
+      "5",
+      "4",
+      "3",
+      "2.9",
+      "2.8",
+      "2.7",
+      "2.6",
+      "2.5",
+      "2.4",
+      "2.3",
+      "2.2",
+      "2.1",
+      "2",
+      "1.9",
+      "1.8",
+      "1.7",
+      "1.6",
+      "1.5",
+      "1.4",
+      "1.3",
+      "1.2",
+      "1.1",
+      "1",
+      "0.9",
+      "0.8",
+      "0.7",
+      "0.6",
+      "0.5",
+      "0.4",
+      "0.3",
+      "0.2",
+      "0.099999999999998"
+     ],
+     "default": "3"
+    },
+    {
+     "key": "adaptive_maximum_level",
+     "label": "Maximum Adapt Dial Level",
+     "type": "text",
+     "max": 6,
+     "default": "3.0"
+    },
+    {
+     "key": "adaptive_latest_server_time",
+     "label": "Latest Server Time",
+     "type": "text",
+     "max": 4,
+     "default": "2100"
+    },
+    {
+     "key": "adaptive_intensity",
+     "label": "Adapt Intensity Modifier",
+     "type": "choice",
+     "options": [
+      "40",
+      "39",
+      "38",
+      "37",
+      "36",
+      "35",
+      "34",
+      "33",
+      "32",
+      "31",
+      "30",
+      "29",
+      "28",
+      "27",
+      "26",
+      "25",
+      "24",
+      "23",
+      "22",
+      "21",
+      "20",
+      "19",
+      "18",
+      "17",
+      "16",
+      "15",
+      "14",
+      "13",
+      "12",
+      "11",
+      "10",
+      "9",
+      "8",
+      "7",
+      "6",
+      "5",
+      "4",
+      "3",
+      "2",
+      "1",
+      "0",
+      "-1",
+      "-2",
+      "-3",
+      "-4",
+      "-5",
+      "-6",
+      "-7",
+      "-8",
+      "-9",
+      "-10",
+      "-11",
+      "-12",
+      "-13",
+      "-14",
+      "-15",
+      "-16",
+      "-17",
+      "-18",
+      "-19",
+      "-20",
+      "-21",
+      "-22",
+      "-23",
+      "-24",
+      "-25",
+      "-26",
+      "-27",
+      "-28",
+      "-29",
+      "-30",
+      "-31",
+      "-32",
+      "-33",
+      "-34",
+      "-35",
+      "-36",
+      "-37",
+      "-38",
+      "-39",
+      "-40"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "adaptive_dl_diff_target",
+     "label": "Dial Level Difference Target",
+     "type": "choice",
+     "options": [
+      "40",
+      "39",
+      "38",
+      "37",
+      "36",
+      "35",
+      "34",
+      "33",
+      "32",
+      "31",
+      "30",
+      "29",
+      "28",
+      "27",
+      "26",
+      "25",
+      "24",
+      "23",
+      "22",
+      "21",
+      "20",
+      "19",
+      "18",
+      "17",
+      "16",
+      "15",
+      "14",
+      "13",
+      "12",
+      "11",
+      "10",
+      "9",
+      "8",
+      "7",
+      "6",
+      "5",
+      "4",
+      "3",
+      "2",
+      "1",
+      "0",
+      "-1",
+      "-2",
+      "-3",
+      "-4",
+      "-5",
+      "-6",
+      "-7",
+      "-8",
+      "-9",
+      "-10",
+      "-11",
+      "-12",
+      "-13",
+      "-14",
+      "-15",
+      "-16",
+      "-17",
+      "-18",
+      "-19",
+      "-20",
+      "-21",
+      "-22",
+      "-23",
+      "-24",
+      "-25",
+      "-26",
+      "-27",
+      "-28",
+      "-29",
+      "-30",
+      "-31",
+      "-32",
+      "-33",
+      "-34",
+      "-35",
+      "-36",
+      "-37",
+      "-38",
+      "-39",
+      "-40"
+     ],
+     "default": "0"
+    },
+    {
+     "key": "dl_diff_target_method",
+     "label": "Dial Level Difference Target Method",
+     "type": "choice",
+     "options": [
+      "ADAPT_CALC_ONLY",
+      "CALLS_PLACED"
+     ],
+     "default": "ADAPT_CALC_ONLY"
+    },
+    {
+     "key": "concurrent_transfers",
+     "label": "Concurrent Transfers",
+     "type": "choice",
+     "options": [
+      "AUTO",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "15",
+      "20",
+      "25",
+      "30",
+      "40",
+      "50",
+      "60",
+      "80",
+      "100",
+      "1000",
+      "10000"
+     ],
+     "default": "AUTO"
+    },
+    {
+     "key": "queue_priority",
+     "label": "Queue Priority",
+     "type": "choice",
+     "options": [
+      "99",
+      "98",
+      "97",
+      "96",
+      "95",
+      "94",
+      "93",
+      "92",
+      "91",
+      "90",
+      "89",
+      "88",
+      "87",
+      "86",
+      "85",
+      "84",
+      "83",
+      "82",
+      "81",
+      "80",
+      "79",
+      "78",
+      "77",
+      "76",
+      "75",
+      "74",
+      "73",
+      "72",
+      "71",
+      "70",
+      "69",
+      "68",
+      "67",
+      "66",
+      "65",
+      "64",
+      "63",
+      "62",
+      "61",
+      "60",
+      "59",
+      "58",
+      "57",
+      "56",
+      "55",
+      "54",
+      "53",
+      "52",
+      "51",
+      "50",
+      "49",
+      "48",
+      "47",
+      "46",
+      "45",
+      "44",
+      "43",
+      "42",
+      "41",
+      "40",
+      "39",
+      "38",
+      "37",
+      "36",
+      "35",
+      "34",
+      "33",
+      "32",
+      "31",
+      "30",
+      "29",
+      "28",
+      "27",
+      "26",
+      "25",
+      "24",
+      "23",
+      "22",
+      "21",
+      "20",
+      "19",
+      "18",
+      "17",
+      "16",
+      "15",
+      "14",
+      "13",
+      "12",
+      "11",
+      "10",
+      "9",
+      "8",
+      "7",
+      "6",
+      "5",
+      "4",
+      "3",
+      "2",
+      "1",
+      "0",
+      "-1",
+      "-2",
+      "-3",
+      "-4",
+      "-5",
+      "-6",
+      "-7",
+      "-8",
+      "-9",
+      "-10",
+      "-11",
+      "-12",
+      "-13",
+      "-14",
+      "-15",
+      "-16",
+      "-17",
+      "-18",
+      "-19",
+      "-20",
+      "-21",
+      "-22",
+      "-23",
+      "-24",
+      "-25",
+      "-26",
+      "-27",
+      "-28",
+      "-29",
+      "-30",
+      "-31",
+      "-32",
+      "-33",
+      "-34",
+      "-35",
+      "-36",
+      "-37",
+      "-38",
+      "-39",
+      "-40",
+      "-41",
+      "-42",
+      "-43",
+      "-44",
+      "-45",
+      "-46",
+      "-47",
+      "-48",
+      "-49",
+      "-50",
+      "-51",
+      "-52",
+      "-53",
+      "-54",
+      "-55",
+      "-56",
+      "-57",
+      "-58",
+      "-59",
+      "-60",
+      "-61",
+      "-62",
+      "-63",
+      "-64",
+      "-65",
+      "-66",
+      "-67",
+      "-68",
+      "-69",
+      "-70",
+      "-71",
+      "-72",
+      "-73",
+      "-74",
+      "-75",
+      "-76",
+      "-77",
+      "-78",
+      "-79",
+      "-80",
+      "-81",
+      "-82",
+      "-83",
+      "-84",
+      "-85",
+      "-86",
+      "-87",
+      "-88",
+      "-89",
+      "-90",
+      "-91",
+      "-92",
+      "-93",
+      "-94",
+      "-95",
+      "-96",
+      "-97",
+      "-98",
+      "-99"
+     ],
+     "default": "50"
+    },
+    {
+     "key": "drop_rate_group",
+     "label": "Multiple Campaign Drop Rate Group",
+     "type": "text",
+     "max": 255,
+     "default": "DISABLED",
+     "note": "Set from this workspace"
+    },
+    {
+     "key": "inbound_queue_no_dial",
+     "label": "Inbound Queue No Dial",
+     "type": "choice",
+     "options": [
+      "DISABLED",
+      "ENABLED",
+      "ALL_SERVERS",
+      "ENABLED_WITH_CHAT",
+      "ALL_SERVERS_WITH_CHAT"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "inbound_no_agents_no_dial_container",
+     "label": "Inbound No-Agents No-Dial",
+     "type": "text",
+     "max": 255,
+     "default": "",
+     "note": "Set from this workspace"
+    },
+    {
+     "key": "inbound_no_agents_no_dial_threshold",
+     "label": "Inbound No-Agents No-Dial Threshold",
+     "type": "text",
+     "max": 3,
+     "default": "0"
+    }
+   ]
+  },
+  {
+   "name": "Alt dialing & call time",
+   "fields": [
+    {
+     "key": "auto_alt_dial",
+     "label": "Auto Alt-Number Dialing",
+     "type": "choice",
+     "options": [
+      "NONE",
+      "ALT_ONLY",
+      "ADDR3_ONLY",
+      "ALT_AND_ADDR3",
+      "ALT_AND_EXTENDED",
+      "ALT_AND_ADDR3_AND_EXTENDED",
+      "EXTENDED_ONLY",
+      "MULTI_LEAD"
+     ],
+     "default": "NONE"
+    },
+    {
+     "key": "next_agent_call",
+     "label": "Next Agent Call",
+     "type": "choice",
+     "options": [
+      "random",
+      "oldest_call_start",
+      "oldest_call_finish",
+      "overall_user_level",
+      "campaign_rank",
+      "campaign_grade_random",
+      "fewest_calls",
+      "longest_wait_time",
+      "overall_user_level_wait_time",
+      "campaign_rank_wait_time",
+      "fewest_calls_wait_time"
+     ],
+     "default": "random"
+    },
+    {
+     "key": "local_call_time",
+     "label": "Local Call Time",
+     "type": "text",
+     "max": 255,
+     "default": "9am-9pm",
+     "note": "Set from this workspace"
+    },
+    {
+     "key": "dial_timeout",
+     "label": "Dial Timeout",
+     "type": "text",
+     "max": 3,
+     "default": "60",
+     "bind": "manual_ring"
+    },
+    {
+     "key": "dial_timeout_lead_container",
+     "label": "Dial Timeout Lead Container",
+     "type": "text",
+     "max": 255,
+     "default": "",
+     "note": "Set from this workspace"
+    },
+    {
+     "key": "dial_prefix",
+     "label": "Dial Prefix",
+     "type": "text",
+     "max": 20,
+     "default": "9"
+    },
+    {
+     "key": "manual_dial_prefix",
+     "label": "Manual Dial Prefix",
+     "type": "text",
+     "max": 20,
+     "default": ""
+    },
+    {
+     "key": "omit_phone_code",
+     "label": "Omit Phone Code",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    }
+   ]
+  },
+  {
+   "name": "Caller ID",
+   "fields": [
+    {
+     "key": "campaign_cid",
+     "label": "Campaign CallerID",
+     "type": "text",
+     "max": 20,
+     "default": "",
+     "bind": "caller_number"
+    },
+    {
+     "key": "use_custom_cid",
+     "label": "Custom CallerID",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N",
+      "AREACODE",
+      "USER_CUSTOM_1",
+      "USER_CUSTOM_2",
+      "USER_CUSTOM_3",
+      "USER_CUSTOM_4",
+      "USER_CUSTOM_5"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "cid_group_id",
+     "label": "CID Group",
+     "type": "text",
+     "max": 255,
+     "default": "",
+     "note": "Set from this workspace"
+    },
+    {
+     "key": "cid_group_id_two",
+     "label": "CID Group Failover",
+     "type": "text",
+     "max": 255,
+     "default": "",
+     "note": "Set from this workspace"
+    }
+   ]
+  },
+  {
+   "name": "Routing & recording",
+   "fields": [
+    {
+     "key": "campaign_vdad_exten",
+     "label": "Routing Extension",
+     "type": "text",
+     "max": 20,
+     "default": "8370"
+    },
+    {
+     "key": "campaign_rec_exten",
+     "label": "Campaign Rec exten",
+     "type": "text",
+     "max": 10,
+     "default": "8309"
+    },
+    {
+     "key": "campaign_recording",
+     "label": "Campaign Recording",
+     "type": "choice",
+     "options": [
+      "NEVER",
+      "ONDEMAND",
+      "ALLCALLS",
+      "ALLFORCE"
+     ],
+     "default": "ONDEMAND",
+     "bind": "record"
+    },
+    {
+     "key": "campaign_rec_filename",
+     "label": "Campaign Rec Filename",
+     "type": "text",
+     "max": 50,
+     "default": "FULLDATE_CUSTPHONE"
+    },
+    {
+     "key": "allcalls_delay",
+     "label": "Recording Delay",
+     "type": "text",
+     "max": 3,
+     "default": "0"
+    },
+    {
+     "key": "routing_initiated_recordings",
+     "label": "Routing Initiated Recording",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "Y"
+    }
+   ]
+  },
+  {
+   "name": "Notes & agent screen",
+   "fields": [
+    {
+     "key": "per_call_notes",
+     "label": "Call Notes Per Call",
+     "type": "choice",
+     "options": [
+      "ENABLED",
+      "DISABLED"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "comments_all_tabs",
+     "label": "Comments All Tabs",
+     "type": "choice",
+     "options": [
+      "ENABLED",
+      "DISABLED"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "comments_dispo_screen",
+     "label": "Comments Dispo Screen",
+     "type": "choice",
+     "options": [
+      "ENABLED",
+      "DISABLED",
+      "REPLACE_CALL_NOTES"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "comments_callback_screen",
+     "label": "Comments Callback Screen",
+     "type": "choice",
+     "options": [
+      "ENABLED",
+      "DISABLED",
+      "REPLACE_CB_NOTES"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "qc_comment_history",
+     "label": "QC Comments History",
+     "type": "choice",
+     "options": [
+      "CLICK",
+      "AUTO_OPEN",
+      "CLICK_ALLOW_MINIMIZE",
+      "AUTO_OPEN_ALLOW_MINIMIZE"
+     ],
+     "default": "CLICK"
+    },
+    {
+     "key": "hide_call_log_info",
+     "label": "Hide Call Log Info",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N",
+      "SHOW_1",
+      "SHOW_2",
+      "SHOW_3",
+      "SHOW_4",
+      "SHOW_5",
+      "SHOW_6",
+      "SHOW_7",
+      "SHOW_8",
+      "SHOW_9",
+      "SHOW_10"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "agent_lead_search",
+     "label": "Agent Lead Search",
+     "type": "choice",
+     "options": [
+      "ENABLED",
+      "DISABLED",
+      "LIVE_CALL_INBOUND",
+      "LIVE_CALL_INBOUND_AND_MANUAL"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "agent_lead_search_method",
+     "label": "Agent Lead Search Method",
+     "type": "choice",
+     "options": [
+      "SYSTEM",
+      "CAMPAIGNLISTS",
+      "CAMPLISTS_ALL",
+      "LIST",
+      "USER_CAMPAIGNLISTS",
+      "USER_CAMPLISTS_ALL",
+      "USER_LIST",
+      "GROUP_SYSTEM",
+      "GROUP_CAMPAIGNLISTS",
+      "GROUP_CAMPLISTS_ALL",
+      "GROUP_LIST",
+      "TERRITORY_SYSTEM",
+      "TERRITORY_CAMPAIGNLISTS",
+      "TERRITORY_CAMPLISTS_ALL",
+      "TERRITORY_LIST"
+     ],
+     "default": "CAMPLISTS_ALL"
+    }
+   ]
+  },
+  {
+   "name": "Script & form",
+   "fields": [
+    {
+     "key": "script_id",
+     "label": "Script",
+     "type": "text",
+     "max": 255,
+     "default": "",
+     "note": "Set from this workspace"
+    },
+    {
+     "key": "clear_script",
+     "label": "Clear Script",
+     "type": "choice",
+     "options": [
+      "DISABLED",
+      "ENABLED"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "clear_form",
+     "label": "Clear Form Tab",
+     "type": "choice",
+     "options": [
+      "DISABLED",
+      "ENABLED",
+      "ACKNOWLEDGE"
+     ],
+     "default": "ACKNOWLEDGE"
+    },
+    {
+     "key": "get_call_launch",
+     "label": "Get Call Launch",
+     "type": "choice",
+     "options": [
+      "NONE",
+      "SCRIPT",
+      "PREVIEW_SCRIPT",
+      "WEBFORM",
+      "PREVIEW_WEBFORM",
+      "WEBFORMTWO",
+      "PREVIEW_WEBFORMTWO"
+     ],
+     "default": "NONE"
+    }
+   ]
+  },
+  {
+   "name": "Answering machine & voicemail",
+   "fields": [
+    {
+     "key": "am_message_exten",
+     "label": "Answering Machine Message",
+     "type": "text",
+     "max": 100,
+     "default": "vm-goodbye"
+    },
+    {
+     "key": "vmm_daily_limit",
+     "label": "Voicemail Message Daily Limit",
+     "type": "text",
+     "max": 3,
+     "default": "0"
+    },
+    {
+     "key": "waitforsilence_options",
+     "label": "WaitForSilence Options",
+     "type": "text",
+     "max": 25,
+     "default": ""
+    },
+    {
+     "key": "am_message_wildcards",
+     "label": "AM Message Wildcards",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "amd_type",
+     "label": "AMD Type",
+     "type": "choice",
+     "options": [
+      "AMD",
+      "KHOMP",
+      "CPD"
+     ],
+     "default": "AMD"
+    },
+    {
+     "key": "amd_send_to_vmx",
+     "label": "AMD send to Action",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "amd_agent_route_options",
+     "label": "AMD Agent Route Options",
+     "type": "choice",
+     "options": [
+      "ENABLED",
+      "PENDING",
+      "DISABLED"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "cpd_amd_action",
+     "label": "CPD AMD Action",
+     "type": "choice",
+     "options": [
+      "DISABLED",
+      "DISPO",
+      "MESSAGE",
+      "INGROUP",
+      "CALLMENU"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "cpd_unknown_action",
+     "label": "CPD Unknown Action",
+     "type": "choice",
+     "options": [
+      "DISABLED",
+      "DISPO",
+      "MESSAGE",
+      "INGROUP",
+      "CALLMENU"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "amd_inbound_group",
+     "label": "AMD Inbound Group",
+     "type": "text",
+     "max": 255,
+     "default": "---NONE---",
+     "note": "Set from this workspace"
+    },
+    {
+     "key": "amd_callmenu",
+     "label": "AMD Call Menu",
+     "type": "text",
+     "max": 255,
+     "default": "---NONE---",
+     "note": "Set from this workspace"
+    },
+    {
+     "key": "leave_vm_message_group_id",
+     "label": "VM Message Group",
+     "type": "text",
+     "max": 255,
+     "default": "---NONE---",
+     "note": "Set from this workspace"
+    },
+    {
+     "key": "leave_vm_no_dispo",
+     "label": "Leave VM No Dispo",
+     "type": "choice",
+     "options": [
+      "DISABLED",
+      "ENABLED"
+     ],
+     "default": "DISABLED"
+    }
+   ]
+  },
+  {
+   "name": "Transfer & conference",
+   "fields": [
+    {
+     "key": "xferconf_a_dtmf",
+     "label": "Transfer-Conf DTMF 1",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "xferconf_a_number",
+     "label": "Transfer-Conf Number 1",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "xferconf_b_dtmf",
+     "label": "Transfer-Conf DTMF 2",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "xferconf_b_number",
+     "label": "Transfer-Conf Number 2",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "xferconf_c_number",
+     "label": "Transfer-Conf Number 3",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "xferconf_d_number",
+     "label": "Transfer-Conf Number 4",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "xferconf_e_number",
+     "label": "Transfer-Conf Number 5",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "enable_xfer_presets",
+     "label": "Enable Transfer Presets",
+     "type": "choice",
+     "options": [
+      "DISABLED",
+      "ENABLED",
+      "CONTACTS"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "hide_xfer_number_to_dial",
+     "label": "Hide Transfer Number to Dial",
+     "type": "choice",
+     "options": [
+      "DISABLED",
+      "ENABLED"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "prepopulate_transfer_preset",
+     "label": "PrePopulate Transfer Preset",
+     "type": "choice",
+     "options": [
+      "N",
+      "PRESET_1",
+      "PRESET_2",
+      "PRESET_3",
+      "PRESET_4",
+      "PRESET_5"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "quick_transfer_button",
+     "label": "Quick Transfer Button",
+     "type": "choice",
+     "options": [
+      "N",
+      "IN_GROUP",
+      "PRESET_1",
+      "PRESET_2",
+      "PRESET_3",
+      "PRESET_4",
+      "PRESET_5",
+      "LOCKED_IN_GROUP",
+      "LOCKED_PRESET_1",
+      "LOCKED_PRESET_2",
+      "LOCKED_PRESET_3",
+      "LOCKED_PRESET_4",
+      "LOCKED_PRESET_5"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "transfer_button_launch",
+     "label": "Transfer-Conf Button Launch",
+     "type": "choice",
+     "options": [
+      "NONE",
+      "SCRIPT",
+      "WEBFORM",
+      "WEBFORMTWO"
+     ],
+     "default": "NONE"
+    },
+    {
+     "key": "transfer_no_dispo",
+     "label": "Transfer No Dispo",
+     "type": "choice",
+     "options": [
+      "DISABLED",
+      "EXTERNAL_ONLY",
+      "LOCAL_ONLY",
+      "LEAVE3WAY_ONLY",
+      "LOCAL_AND_EXTERNAL",
+      "LOCAL_AND_LEAVE3WAY",
+      "LEAVE3WAY_AND_EXTERNAL",
+      "LOCAL_AND_EXTERNAL_AND_LEAVE3WAY"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "custom_3way_button_transfer",
+     "label": "Custom 3-Way Button Transfer",
+     "type": "choice",
+     "options": [
+      "DISABLED",
+      "PRESET_1",
+      "PRESET_2",
+      "PRESET_3",
+      "PRESET_4",
+      "PRESET_5",
+      "FIELD_address3",
+      "FIELD_province",
+      "FIELD_security_phrase",
+      "FIELD_vendor_lead_code",
+      "FIELD_email",
+      "FIELD_owner",
+      "PARK_PRESET_1",
+      "PARK_PRESET_2",
+      "PARK_PRESET_3",
+      "PARK_PRESET_4",
+      "PARK_PRESET_5",
+      "PARK_FIELD_address3",
+      "PARK_FIELD_province",
+      "PARK_FIELD_security_phrase",
+      "PARK_FIELD_vendor_lead_code",
+      "PARK_FIELD_email",
+      "PARK_FIELD_owner",
+      "VIEW_PRESET",
+      "VIEW_CONTACTS"
+     ],
+     "default": "DISABLED"
+    }
+   ]
+  },
+  {
+   "name": "3-Way calls",
+   "fields": [
+    {
+     "key": "three_way_call_cid",
+     "label": "3-Way Call Outbound CallerID",
+     "type": "choice",
+     "options": [
+      "CAMPAIGN",
+      "CUSTOMER",
+      "AGENT_PHONE",
+      "AGENT_CHOOSE",
+      "CUSTOM_CID"
+     ],
+     "default": "CUSTOMER"
+    },
+    {
+     "key": "three_way_dial_prefix",
+     "label": "3-Way Call Dial Prefix",
+     "type": "text",
+     "max": 20,
+     "default": "87"
+    },
+    {
+     "key": "three_way_volume_buttons",
+     "label": "3-Way Volume Buttons",
+     "type": "choice",
+     "options": [
+      "ENABLED",
+      "DISABLED"
+     ],
+     "default": "ENABLED"
+    },
+    {
+     "key": "customer_3way_hangup_logging",
+     "label": "Customer 3-Way Hangup Logging",
+     "type": "choice",
+     "options": [
+      "DISABLED",
+      "ENABLED"
+     ],
+     "default": "ENABLED"
+    },
+    {
+     "key": "customer_3way_hangup_seconds",
+     "label": "Customer 3-Way Hangup Seconds",
+     "type": "text",
+     "max": 5,
+     "default": "5"
+    },
+    {
+     "key": "customer_3way_hangup_action",
+     "label": "Customer 3-Way Hangup Action",
+     "type": "choice",
+     "options": [
+      "NONE",
+      "DISPO"
+     ],
+     "default": "NONE"
+    },
+    {
+     "key": "three_way_record_stop",
+     "label": "3-Way Recording Stop",
+     "type": "choice",
+     "options": [
+      "N",
+      "Y"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "three_way_record_stop_exception",
+     "label": "3-Way Recording Stop Exception",
+     "type": "text",
+     "max": 255,
+     "default": "",
+     "note": "Set from this workspace"
+    },
+    {
+     "key": "leave_3way_start_recording",
+     "label": "Leave 3-Way Start Recording",
+     "type": "choice",
+     "options": [
+      "DISABLED",
+      "ALL_CALLS",
+      "ALL_BUT_EXCEPTIONS",
+      "ONLY_EXCEPTIONS"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "leave_3way_start_recording_exception",
+     "label": "Leave 3-Way Start Recording Exception",
+     "type": "text",
+     "max": 255,
+     "default": "",
+     "note": "Set from this workspace"
+    },
+    {
+     "key": "hangup_xfer_record_start",
+     "label": "Hangup Xfer Recording Start",
+     "type": "choice",
+     "options": [
+      "N",
+      "Y"
+     ],
+     "default": "N"
+    }
+   ]
+  },
+  {
+   "name": "Park & timer",
+   "fields": [
+    {
+     "key": "ivr_park_call",
+     "label": "Park Call IVR",
+     "type": "choice",
+     "options": [
+      "DISABLED",
+      "ENABLED",
+      "ENABLED_PARK_ONLY",
+      "ENABLED_BUTTON_HIDDEN"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "ivr_park_call_agi",
+     "label": "Park Call IVR AGI",
+     "type": "text",
+     "max": 1000,
+     "default": ""
+    },
+    {
+     "key": "timer_action",
+     "label": "Timer Action",
+     "type": "choice",
+     "options": [
+      "NONE",
+      "D1_DIAL",
+      "D2_DIAL",
+      "D3_DIAL",
+      "D4_DIAL",
+      "D5_DIAL",
+      "D1_DIAL_QUIET",
+      "D2_DIAL_QUIET",
+      "D3_DIAL_QUIET",
+      "D4_DIAL_QUIET",
+      "D5_DIAL_QUIET",
+      "MESSAGE_ONLY",
+      "WEBFORM",
+      "WEBFORMTWO",
+      "HANGUP",
+      "CALLMENU",
+      "EXTENSION",
+      "IN_GROUP"
+     ],
+     "default": "NONE"
+    },
+    {
+     "key": "timer_action_message",
+     "label": "Timer Action Message",
+     "type": "text",
+     "max": 255,
+     "default": ""
+    },
+    {
+     "key": "timer_action_seconds",
+     "label": "Timer Action Seconds",
+     "type": "text",
+     "max": 10,
+     "default": "1"
+    },
+    {
+     "key": "timer_action_destination",
+     "label": "Timer Action Destination",
+     "type": "text",
+     "max": 30,
+     "default": ""
+    }
+   ]
+  },
+  {
+   "name": "Scheduled callbacks",
+   "fields": [
+    {
+     "key": "scheduled_callbacks",
+     "label": "Scheduled Callbacks",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "scheduled_callbacks_alert",
+     "label": "Scheduled Callbacks Alert",
+     "type": "choice",
+     "options": [
+      "NONE",
+      "BLINK",
+      "RED",
+      "BLINK_RED",
+      "BLINK_DEFER",
+      "RED_DEFER",
+      "BLINK_RED_DEFER"
+     ],
+     "default": "NONE"
+    },
+    {
+     "key": "scheduled_callbacks_email_alert",
+     "label": "Send Callbacks Email",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "scheduled_callbacks_count",
+     "label": "Scheduled Callbacks Count",
+     "type": "choice",
+     "options": [
+      "LIVE",
+      "ALL_ACTIVE"
+     ],
+     "default": "ALL_ACTIVE"
+    },
+    {
+     "key": "callback_days_limit",
+     "label": "Scheduled Callbacks Days Limit",
+     "type": "text",
+     "max": 3,
+     "default": "0"
+    },
+    {
+     "key": "callback_hours_block",
+     "label": "Scheduled Callbacks Hours Block",
+     "type": "text",
+     "max": 2,
+     "default": "0"
+    },
+    {
+     "key": "callback_list_calltime",
+     "label": "Scheduled Callbacks Calltime Block",
+     "type": "choice",
+     "options": [
+      "ENABLED",
+      "DISABLED"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "callback_active_limit",
+     "label": "Scheduled Callbacks Active Limit",
+     "type": "text",
+     "max": 5,
+     "default": "0"
+    },
+    {
+     "key": "callback_active_limit_override",
+     "label": "Scheduled Callbacks Active Limit Override",
+     "type": "choice",
+     "options": [
+      "N",
+      "Y"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "callback_display_days",
+     "label": "Scheduled Callbacks Display Days",
+     "type": "text",
+     "max": 3,
+     "default": "0"
+    },
+    {
+     "key": "callback_dnc",
+     "label": "Anyone Callbacks DNC Filter",
+     "type": "choice",
+     "options": [
+      "ENABLED",
+      "DISABLED"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "my_callback_option",
+     "label": "My Callbacks Checkbox Default",
+     "type": "choice",
+     "options": [
+      "CHECKED",
+      "UNCHECKED"
+     ],
+     "default": "UNCHECKED"
+    },
+    {
+     "key": "show_previous_callback",
+     "label": "Show Previous Callback",
+     "type": "choice",
+     "options": [
+      "DISABLED",
+      "ENABLED"
+     ],
+     "default": "ENABLED"
+    },
+    {
+     "key": "callback_useronly_move_minutes",
+     "label": "Scheduled Callbacks Useronly Move Minutes",
+     "type": "text",
+     "max": 5,
+     "default": "0"
+    },
+    {
+     "key": "next_dial_my_callbacks",
+     "label": "Next-Dial My Callbacks",
+     "type": "choice",
+     "options": [
+      "DISABLED",
+      "ENABLED"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "scheduled_callbacks_force_dial",
+     "label": "Scheduled Callbacks Force Dial",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "scheduled_callbacks_timezones_container",
+     "label": "Scheduled Callbacks Local Timezones",
+     "type": "text",
+     "max": 255,
+     "default": "",
+     "note": "Set from this workspace"
+    },
+    {
+     "key": "scheduled_callbacks_auto_reschedule",
+     "label": "Scheduled Callbacks Auto Reschedule",
+     "type": "choice",
+     "options": [
+      "DISABLED",
+      "DAY_1",
+      "DAY_2",
+      "DAY_3",
+      "DAY_4",
+      "DAY_5",
+      "DAY_6",
+      "WEEK_1",
+      "WEEK_2",
+      "WEEK_3",
+      "MONTH_1",
+      "MONTH_2",
+      "MONTH_3",
+      "MONTH_4",
+      "MONTH_5",
+      "MONTH_6"
+     ],
+     "default": "DISABLED"
+    }
+   ]
+  },
+  {
+   "name": "Drop & safe harbor",
+   "fields": [
+    {
+     "key": "drop_call_seconds",
+     "label": "Drop Call Seconds",
+     "type": "text",
+     "max": 2,
+     "default": "5"
+    },
+    {
+     "key": "drop_action",
+     "label": "Drop Action",
+     "type": "choice",
+     "options": [
+      "AUDIO",
+      "HANGUP",
+      "MESSAGE",
+      "VOICEMAIL",
+      "VMAIL_NO_INST",
+      "IN_GROUP",
+      "CALLMENU"
+     ],
+     "default": "AUDIO"
+    },
+    {
+     "key": "safe_harbor_exten",
+     "label": "Safe Harbor Exten",
+     "type": "text",
+     "max": 20,
+     "default": "8307"
+    },
+    {
+     "key": "safe_harbor_audio",
+     "label": "Safe Harbor Audio",
+     "type": "text",
+     "max": 100,
+     "default": "buzz"
+    },
+    {
+     "key": "safe_harbor_audio_field",
+     "label": "Safe Harbor Audio Field",
+     "type": "choice",
+     "options": [
+      "DISABLED",
+      "vendor_lead_code",
+      "source_id",
+      "list_id",
+      "phone_code",
+      "phone_number",
+      "title",
+      "first_name",
+      "middle_initial",
+      "last_name",
+      "address1",
+      "address2",
+      "address3",
+      "city",
+      "state",
+      "province",
+      "postal_code",
+      "country_code",
+      "gender",
+      "alt_phone",
+      "email",
+      "security_phrase",
+      "comments",
+      "rank",
+      "owner",
+      "entry_list_id"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "safe_harbor_menu_id",
+     "label": "Safe Harbor Call Menu",
+     "type": "text",
+     "max": 255,
+     "default": "",
+     "note": "Set from this workspace"
+    },
+    {
+     "key": "voicemail_ext",
+     "label": "Voicemail",
+     "type": "text",
+     "max": 10,
+     "default": ""
+    },
+    {
+     "key": "drop_inbound_group",
+     "label": "Drop Transfer Group",
+     "type": "text",
+     "max": 255,
+     "default": "---NONE---",
+     "note": "Set from this workspace"
+    }
+   ]
+  },
+  {
+   "name": "Dispo & wrap-up",
+   "fields": [
+    {
+     "key": "disable_dispo_screen",
+     "label": "Disable Dispo Screen",
+     "type": "choice",
+     "options": [
+      "DISPO_ENABLED",
+      "DISPO_DISABLED",
+      "DISPO_SELECT_DISABLED"
+     ],
+     "default": "DISPO_ENABLED"
+    },
+    {
+     "key": "disable_dispo_status",
+     "label": "Disable Dispo Status",
+     "type": "text",
+     "max": 6,
+     "default": ""
+    },
+    {
+     "key": "script_top_dispo",
+     "label": "Script on top of Dispo",
+     "type": "choice",
+     "options": [
+      "N",
+      "Y"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "wrapup_seconds",
+     "label": "Wrap Up Seconds",
+     "type": "text",
+     "max": 3,
+     "default": "0"
+    },
+    {
+     "key": "wrapup_message",
+     "label": "Wrap Up Message",
+     "type": "text",
+     "max": 255,
+     "default": "Wrapup Call"
+    },
+    {
+     "key": "wrapup_bypass",
+     "label": "Wrap Up Bypass",
+     "type": "choice",
+     "options": [
+      "ENABLED",
+      "DISABLED"
+     ],
+     "default": "ENABLED"
+    },
+    {
+     "key": "wrapup_after_hotkey",
+     "label": "Wrap Up After Hotkey",
+     "type": "choice",
+     "options": [
+      "ENABLED",
+      "DISABLED"
+     ],
+     "default": "DISABLED"
+    }
+   ]
+  },
+  {
+   "name": "Dead call & pause limits",
+   "fields": [
+    {
+     "key": "dead_trigger_action",
+     "label": "Dead Call Trigger Action",
+     "type": "choice",
+     "options": [
+      "DISABLED",
+      "AUDIO",
+      "URL",
+      "AUDIO_AND_URL"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "dead_trigger_seconds",
+     "label": "Dead Call Trigger Seconds",
+     "type": "text",
+     "max": 4,
+     "default": "0"
+    },
+    {
+     "key": "dead_trigger_repeat",
+     "label": "Dead Call Trigger Repeat",
+     "type": "choice",
+     "options": [
+      "NO",
+      "REPEAT_ALL",
+      "REPEAT_AUDIO",
+      "REPEAT_URL"
+     ],
+     "default": "NO"
+    },
+    {
+     "key": "dead_trigger_filename",
+     "label": "Dead Call Trigger Audio",
+     "type": "text",
+     "max": 100,
+     "default": ""
+    },
+    {
+     "key": "dead_trigger_url",
+     "label": "Dead Call Trigger URL",
+     "type": "text",
+     "max": 5000,
+     "default": ""
+    },
+    {
+     "key": "dead_max",
+     "label": "Dead Call Max Seconds",
+     "type": "text",
+     "max": 4,
+     "default": "0"
+    },
+    {
+     "key": "dead_max_dispo",
+     "label": "Dead Call Max Status",
+     "type": "text",
+     "max": 6,
+     "default": "DCMX"
+    },
+    {
+     "key": "dead_to_dispo",
+     "label": "Dead Call to Dispo Only",
+     "type": "choice",
+     "options": [
+      "ENABLED",
+      "DISABLED"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "dispo_max",
+     "label": "Dispo Call Max Seconds",
+     "type": "text",
+     "max": 4,
+     "default": "0"
+    },
+    {
+     "key": "dispo_max_dispo",
+     "label": "Dispo Call Max Status",
+     "type": "text",
+     "max": 6,
+     "default": "DISMX"
+    },
+    {
+     "key": "pause_max",
+     "label": "Agent Pause Max Seconds",
+     "type": "text",
+     "max": 4,
+     "default": "0"
+    },
+    {
+     "key": "pause_max_dispo",
+     "label": "Agent Pause Max Status",
+     "type": "text",
+     "max": 6,
+     "default": "PAUSMX"
+    },
+    {
+     "key": "pause_max_exceptions",
+     "label": "Agent Pause Max Exceptions",
+     "type": "text",
+     "max": 255,
+     "default": "",
+     "note": "Set from this workspace"
+    },
+    {
+     "key": "ready_max_logout",
+     "label": "Agent Ready Max Seconds Logout",
+     "type": "text",
+     "max": 6,
+     "default": "0"
+    },
+    {
+     "key": "in_man_dial_next_ready_seconds",
+     "label": "Inbound Manual Dial Agent Forced Ready Seconds",
+     "type": "text",
+     "max": 6,
+     "default": "0"
+    },
+    {
+     "key": "in_man_dial_next_ready_seconds_override",
+     "label": "InMan Agent Forced Ready Override Container",
+     "type": "text",
+     "max": 255,
+     "default": "",
+     "note": "Set from this workspace"
+    },
+    {
+     "key": "customer_gone_seconds",
+     "label": "Customer Gone Warning Seconds",
+     "type": "text",
+     "max": 4,
+     "default": "30"
+    }
+   ]
+  },
+  {
+   "name": "DNC & pause codes",
+   "fields": [
+    {
+     "key": "use_internal_dnc",
+     "label": "Use Internal DNC List",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N",
+      "AREACODE"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "use_campaign_dnc",
+     "label": "Use Campaign DNC List",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N",
+      "AREACODE"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "use_other_campaign_dnc",
+     "label": "Other Campaign DNC",
+     "type": "text",
+     "max": 8,
+     "default": ""
+    },
+    {
+     "key": "agent_pause_codes_active",
+     "label": "Agent Pause Codes Active",
+     "type": "choice",
+     "options": [
+      "FORCE",
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "auto_pause_precall",
+     "label": "Auto Pause Pre-Call Work",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "auto_resume_precall",
+     "label": "Auto Resume Pre-Call Work",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "auto_pause_precall_code",
+     "label": "Auto Pause Pre-Call Code",
+     "type": "text",
+     "max": 6,
+     "default": "PRECAL"
+    }
+   ]
+  },
+  {
+   "name": "Agent screen display",
+   "fields": [
+    {
+     "key": "campaign_stats_refresh",
+     "label": "Campaign Stats Refresh",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "realtime_agent_time_stats",
+     "label": "Real-Time Agent Time Stats",
+     "type": "choice",
+     "options": [
+      "DISABLED",
+      "WAIT_CUST_ACW",
+      "WAIT_CUST_ACW_PAUSE",
+      "CALLS_WAIT_CUST_ACW_PAUSE"
+     ],
+     "default": "CALLS_WAIT_CUST_ACW_PAUSE"
+    },
+    {
+     "key": "disable_alter_custdata",
+     "label": "Disable Alter Customer Data",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "disable_alter_custphone",
+     "label": "Disable Alter Customer Phone",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N",
+      "HIDE"
+     ],
+     "default": "Y"
+    },
+    {
+     "key": "no_hopper_leads_logins",
+     "label": "Allow No-Hopper-Leads Logins",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "no_hopper_dialing",
+     "label": "No Hopper Dialing",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "agent_dial_owner_only",
+     "label": "Owner Only Dialing",
+     "type": "choice",
+     "options": [
+      "NONE",
+      "USER",
+      "TERRITORY",
+      "USER_GROUP",
+      "USER_BLANK",
+      "TERRITORY_BLANK",
+      "USER_GROUP_BLANK"
+     ],
+     "default": "NONE"
+    },
+    {
+     "key": "owner_populate",
+     "label": "Owner Populate",
+     "type": "choice",
+     "options": [
+      "ENABLED",
+      "DISABLED"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "agent_display_dialable_leads",
+     "label": "Agent Display Dialable Leads",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "screen_labels",
+     "label": "Agent Screen Labels",
+     "type": "text",
+     "max": 255,
+     "default": "--SYSTEM-SETTINGS--",
+     "note": "Set from this workspace"
+    },
+    {
+     "key": "allow_required_fields",
+     "label": "Allow Required Fields",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "status_display_fields",
+     "label": "Status Display Fields",
+     "type": "choice",
+     "options": [
+      "NAME",
+      "CALLID",
+      "LEADID",
+      "LISTID",
+      "CALLID_LEADID",
+      "CALLID_LISTID",
+      "CALLID_LEADID_LISTID",
+      "NAME_CALLID",
+      "NAME_CALLID_LEADID",
+      "NAME_CALLID_LISTID",
+      "NAME_CALLID_LEADID_LISTID",
+      "---NONE---"
+     ],
+     "default": "CALLID"
+    },
+    {
+     "key": "status_display_ingroup",
+     "label": "Status Display In-Group",
+     "type": "choice",
+     "options": [
+      "ENABLED",
+      "DISABLED"
+     ],
+     "default": "ENABLED"
+    },
+    {
+     "key": "agent_display_fields",
+     "label": "Agent Display Fields",
+     "type": "text",
+     "max": 100,
+     "default": ""
+    },
+    {
+     "key": "agent_screen_time_display",
+     "label": "Agent Screen Time Display",
+     "type": "choice",
+     "options": [
+      "DISABLED",
+      "ENABLED_BASIC",
+      "ENABLED_FULL",
+      "ENABLED_BILL_BREAK_LUNCH_COACH",
+      "ENABLED_BASIC_RANGE",
+      "ENABLED_FULL_RANGE",
+      "ENABLED_EXTENDED_RANGE",
+      "ENABLED_BILL_BREAK_LUNCH_COACH_RANGE"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "display_queue_count",
+     "label": "Agent Display Queue Count",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "Y"
+    },
+    {
+     "key": "calls_inqueue_count_one",
+     "label": "Calls In Queue Count Display 1",
+     "type": "text",
+     "max": 255,
+     "default": "DISABLED",
+     "note": "Set from this workspace"
+    },
+    {
+     "key": "calls_inqueue_count_two",
+     "label": "Calls In Queue Count Display 2",
+     "type": "text",
+     "max": 255,
+     "default": "DISABLED",
+     "note": "Set from this workspace"
+    },
+    {
+     "key": "view_calls_in_queue",
+     "label": "Agent View Calls in Queue",
+     "type": "choice",
+     "options": [
+      "NONE",
+      "ALL",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5"
+     ],
+     "default": "NONE"
+    },
+    {
+     "key": "view_calls_in_queue_launch",
+     "label": "View Calls in Queue Launch",
+     "type": "choice",
+     "options": [
+      "AUTO",
+      "MANUAL"
+     ],
+     "default": "MANUAL"
+    },
+    {
+     "key": "calls_waiting_vl_one",
+     "label": "Calls in Queue Extra Column 1",
+     "type": "choice",
+     "options": [
+      "DISABLED",
+      "lead_id",
+      "entry_date",
+      "status",
+      "user",
+      "vendor_lead_code",
+      "source_id",
+      "list_id",
+      "gmt_offset_now",
+      "called_since_last_reset",
+      "phone_code",
+      "phone_number",
+      "title",
+      "first_name",
+      "middle_initial",
+      "last_name",
+      "address1",
+      "address2",
+      "address3",
+      "city",
+      "state",
+      "province",
+      "postal_code",
+      "country_code",
+      "gender",
+      "date_of_birth",
+      "alt_phone",
+      "email",
+      "security_phrase",
+      "comments",
+      "called_count",
+      "last_local_call_time",
+      "rank",
+      "owner",
+      "entry_list_id"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "calls_waiting_vl_two",
+     "label": "Calls in Queue Extra Column 2",
+     "type": "choice",
+     "options": [
+      "DISABLED",
+      "lead_id",
+      "entry_date",
+      "status",
+      "user",
+      "vendor_lead_code",
+      "source_id",
+      "list_id",
+      "gmt_offset_now",
+      "called_since_last_reset",
+      "phone_code",
+      "phone_number",
+      "title",
+      "first_name",
+      "middle_initial",
+      "last_name",
+      "address1",
+      "address2",
+      "address3",
+      "city",
+      "state",
+      "province",
+      "postal_code",
+      "country_code",
+      "gender",
+      "date_of_birth",
+      "alt_phone",
+      "email",
+      "security_phrase",
+      "comments",
+      "called_count",
+      "last_local_call_time",
+      "rank",
+      "owner",
+      "entry_list_id"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "grab_calls_in_queue",
+     "label": "Agent Grab Calls in Queue",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "call_requeue_button",
+     "label": "Agent Call Re-Queue Button",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "pause_after_each_call",
+     "label": "Agent Pause After Each Call",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "pause_after_next_call",
+     "label": "Agent Pause After Next Call Link",
+     "type": "choice",
+     "options": [
+      "ENABLED",
+      "DISABLED"
+     ],
+     "default": "DISABLED"
+    }
+   ]
+  },
+  {
+   "name": "Manual dial",
+   "fields": [
+    {
+     "key": "manual_dial_override",
+     "label": "Manual Dial Override",
+     "type": "choice",
+     "options": [
+      "NONE",
+      "ALLOW_ALL",
+      "DISABLE_ALL"
+     ],
+     "default": "NONE"
+    },
+    {
+     "key": "manual_dial_override_field",
+     "label": "Manual Dial Override Field",
+     "type": "choice",
+     "options": [
+      "ENABLED",
+      "DISABLED"
+     ],
+     "default": "ENABLED"
+    },
+    {
+     "key": "manual_dial_list_id",
+     "label": "Manual Dial List ID",
+     "type": "text",
+     "max": 19,
+     "default": "998"
+    },
+    {
+     "key": "manual_dial_filter",
+     "label": "Manual Dial Filter",
+     "type": "choice",
+     "options": [
+      "NONE",
+      "DNC_ONLY",
+      "CAMPDNC_ONLY",
+      "INTERNALDNC_ONLY",
+      "DNC_AND_CAMPDNC",
+      "CAMPLISTS_ONLY",
+      "CAMPLISTS_ALL",
+      "SYSTEM",
+      "DNC_AND_CAMPLISTS",
+      "CAMPDNC_ONLY_AND_CAMPLISTS",
+      "INTERNALDNC_ONLY_AND_CAMPLISTS",
+      "DNC_AND_CAMPDNC_AND_CAMPLISTS",
+      "DNC_AND_CAMPLISTS_ALL",
+      "CAMPDNC_ONLY_AND_CAMPLISTS_ALL",
+      "INTERNALDNC_ONLY_AND_CAMPLISTS_ALL",
+      "DNC_AND_CAMPDNC_AND_CAMPLISTS_ALL",
+      "DNC_AND_SYSTEM",
+      "CAMPDNC_ONLY_AND_SYSTEM",
+      "INTERNALDNC_ONLY_AND_SYSTEM",
+      "DNC_AND_CAMPDNC_AND_SYSTEM",
+      "NONE_WITH_ALT",
+      "DNC_ONLY_WITH_ALT",
+      "CAMPDNC_ONLY_WITH_ALT",
+      "INTERNALDNC_ONLY_WITH_ALT",
+      "DNC_AND_CAMPDNC_WITH_ALT",
+      "CAMPLISTS_ONLY_WITH_ALT",
+      "CAMPLISTS_ALL_WITH_ALT",
+      "SYSTEM_WITH_ALT",
+      "DNC_AND_CAMPLISTS_WITH_ALT",
+      "CAMPDNC_ONLY_AND_CAMPLISTS_WITH_ALT",
+      "INTERNALDNC_ONLY_AND_CAMPLISTS_WITH_ALT",
+      "DNC_AND_CAMPDNC_AND_CAMPLISTS_WITH_ALT",
+      "DNC_AND_CAMPLISTS_ALL_WITH_ALT",
+      "CAMPDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT",
+      "INTERNALDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT",
+      "DNC_AND_CAMPDNC_AND_CAMPLISTS_ALL_WITH_ALT",
+      "DNC_AND_SYSTEM_WITH_ALT",
+      "CAMPDNC_ONLY_AND_SYSTEM_WITH_ALT",
+      "INTERNALDNC_ONLY_AND_SYSTEM_WITH_ALT",
+      "DNC_AND_CAMPDNC_AND_SYSTEM_WITH_ALT",
+      "NONE_WITH_ALT_ADDR3",
+      "DNC_ONLY_WITH_ALT_ADDR3",
+      "CAMPDNC_ONLY_WITH_ALT_ADDR3",
+      "INTERNALDNC_ONLY_WITH_ALT_ADDR3",
+      "DNC_AND_CAMPDNC_WITH_ALT_ADDR3",
+      "CAMPLISTS_ONLY_WITH_ALT_ADDR3",
+      "CAMPLISTS_ALL_WITH_ALT_ADDR3",
+      "SYSTEM_WITH_ALT_ADDR3",
+      "DNC_AND_CAMPLISTS_WITH_ALT_ADDR3",
+      "CAMPDNC_ONLY_AND_CAMPLISTS_WITH_ALT_ADDR3",
+      "INTERNALDNC_ONLY_AND_CAMPLISTS_WITH_ALT_ADDR3",
+      "DNC_AND_CAMPDNC_AND_CAMPLISTS_WITH_ALT_ADDR3",
+      "DNC_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+      "CAMPDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+      "INTERNALDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+      "DNC_AND_CAMPDNC_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+      "DNC_AND_SYSTEM_WITH_ALT_ADDR3",
+      "CAMPDNC_ONLY_AND_SYSTEM_WITH_ALT_ADDR3",
+      "INTERNALDNC_ONLY_AND_SYSTEM_WITH_ALT_ADDR3",
+      "DNC_AND_CAMPDNC_AND_SYSTEM_WITH_ALT_ADDR3",
+      "CALLBACK",
+      "DNC_AND_CALLBACK",
+      "CAMPDNC_ONLY_AND_CALLBACK",
+      "INTERNALDNC_ONLY_AND_CALLBACK",
+      "DNC_AND_CAMPDNC_AND_CALLBACK",
+      "NONE_WITH_ALT_AND_CALLBACK",
+      "DNC_ONLY_WITH_ALT_AND_CALLBACK",
+      "CAMPDNC_ONLY_WITH_ALT_AND_CALLBACK",
+      "INTERNALDNC_ONLY_WITH_ALT_AND_CALLBACK",
+      "DNC_AND_CAMPDNC_WITH_ALT_AND_CALLBACK",
+      "NONE_WITH_ALT_ADDR3_AND_CALLBACK",
+      "DNC_ONLY_WITH_ALT_ADDR3_AND_CALLBACK",
+      "CAMPDNC_ONLY_WITH_ALT_ADDR3_AND_CALLBACK",
+      "INTERNALDNC_ONLY_WITH_ALT_ADDR3_AND_CALLBACK",
+      "DNC_AND_CAMPDNC_WITH_ALT_ADDR3_AND_CALLBACK"
+     ],
+     "default": "NONE"
+    },
+    {
+     "key": "manual_preview_dial",
+     "label": "Manual Preview Dial",
+     "type": "choice",
+     "options": [
+      "DISABLED",
+      "PREVIEW_AND_SKIP",
+      "PREVIEW_ONLY"
+     ],
+     "default": "PREVIEW_AND_SKIP"
+    },
+    {
+     "key": "manual_dial_search_checkbox",
+     "label": "Manual Dial Search Checkbox",
+     "type": "choice",
+     "options": [
+      "SELECTED",
+      "SELECTED_RESET",
+      "SELECTED_LOCK",
+      "UNSELECTED",
+      "UNSELECTED_RESET",
+      "UNSELECTED_LOCK"
+     ],
+     "default": "SELECTED"
+    },
+    {
+     "key": "manual_dial_search_filter",
+     "label": "Manual Dial Search Filter",
+     "type": "choice",
+     "options": [
+      "NONE",
+      "CAMPLISTS_ONLY",
+      "CAMPLISTS_ALL",
+      "NONE_WITH_ALT",
+      "CAMPLISTS_ONLY_WITH_ALT",
+      "CAMPLISTS_ALL_WITH_ALT",
+      "NONE_WITH_ALT_ADDR3",
+      "CAMPLISTS_ONLY_WITH_ALT_ADDR3",
+      "CAMPLISTS_ALL_WITH_ALT_ADDR3"
+     ],
+     "default": "NONE"
+    },
+    {
+     "key": "manual_dial_lead_id",
+     "label": "Manual Dial by Lead ID",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "manual_dial_call_time_check",
+     "label": "Manual Call Time Check",
+     "type": "choice",
+     "options": [
+      "DISABLED",
+      "ENABLED"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "api_manual_dial",
+     "label": "Manual Dial API",
+     "type": "choice",
+     "options": [
+      "STANDARD",
+      "QUEUE",
+      "QUEUE_AND_AUTOCALL"
+     ],
+     "default": "STANDARD"
+    },
+    {
+     "key": "manual_dial_cid",
+     "label": "Manual Dial CID",
+     "type": "choice",
+     "options": [
+      "CAMPAIGN",
+      "AGENT_PHONE",
+      "AGENT_PHONE_OVERRIDE"
+     ],
+     "default": "CAMPAIGN"
+    },
+    {
+     "key": "manual_dial_timeout",
+     "label": "Manual Dial Timeout",
+     "type": "text",
+     "max": 3,
+     "default": ""
+    },
+    {
+     "key": "post_phone_time_diff_alert",
+     "label": "Phone Post Time Difference Alert",
+     "type": "choice",
+     "options": [
+      "ENABLED",
+      "OUTSIDE_CALLTIME_ONLY",
+      "OUTSIDE_CALLTIME_PHONE",
+      "OUTSIDE_CALLTIME_POSTAL",
+      "OUTSIDE_CALLTIME_BOTH",
+      "DISABLED"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "in_group_dial",
+     "label": "In-Group Manual Dial",
+     "type": "choice",
+     "options": [
+      "DISABLED",
+      "MANUAL_DIAL",
+      "NO_DIAL",
+      "BOTH"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "in_group_dial_select",
+     "label": "In-Group Manual Dial Select",
+     "type": "choice",
+     "options": [
+      "CAMPAIGN_SELECTED",
+      "ALL_USER_GROUP"
+     ],
+     "default": "CAMPAIGN_SELECTED"
+    },
+    {
+     "key": "alt_number_dialing",
+     "label": "Manual Alt Num Dialing",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N",
+      "SELECTED",
+      "SELECTED_TIMER_ALT",
+      "SELECTED_TIMER_ADDR3",
+      "UNSELECTED",
+      "UNSELECTED_TIMER_ALT",
+      "UNSELECTED_TIMER_ADDR3"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "timer_alt_seconds",
+     "label": "Timer Alt Seconds",
+     "type": "text",
+     "max": 4,
+     "default": "0"
+    }
+   ]
+  },
+  {
+   "name": "Agent tools & CRM",
+   "fields": [
+    {
+     "key": "agent_clipboard_copy",
+     "label": "Agent Screen Clipboard Copy",
+     "type": "choice",
+     "options": [
+      "NONE",
+      "lead_id",
+      "list_id",
+      "title",
+      "first_name",
+      "middle_initial",
+      "last_name",
+      "phone_code",
+      "phone_number",
+      "address1",
+      "address2",
+      "address3",
+      "city",
+      "state",
+      "province",
+      "postal_code",
+      "country_code",
+      "alt_phone",
+      "comments",
+      "date_of_birth",
+      "email",
+      "gender",
+      "gmt_offset_now",
+      "security_phrase",
+      "vendor_lead_code"
+     ],
+     "default": "NONE"
+    },
+    {
+     "key": "agent_allow_group_alias",
+     "label": "Group Alias Allowed",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "pllb_grouping",
+     "label": "PLLB Grouping",
+     "type": "choice",
+     "options": [
+      "DISABLED",
+      "ONE_SERVER_ONLY",
+      "CASCADING"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "pllb_grouping_limit",
+     "label": "PLLB Grouping Limit",
+     "type": "text",
+     "max": 3,
+     "default": "50"
+    },
+    {
+     "key": "crm_popup_login",
+     "label": "CRM Popup Login",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "crm_login_address",
+     "label": "CRM Popup Address",
+     "type": "text",
+     "max": 5000,
+     "default": ""
+    },
+    {
+     "key": "start_call_url",
+     "label": "Start Call URL",
+     "type": "text",
+     "max": 5000,
+     "default": ""
+    },
+    {
+     "key": "dispo_call_url",
+     "label": "Dispo Call URL",
+     "type": "text",
+     "max": 5000,
+     "default": ""
+    },
+    {
+     "key": "na_call_url",
+     "label": "No Agent Call URL",
+     "type": "text",
+     "max": 5000,
+     "default": ""
+    },
+    {
+     "key": "extension_appended_cidname",
+     "label": "Extension Append CID",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N",
+      "Y_USER",
+      "Y_WITH_CAMPAIGN",
+      "Y_USER_WITH_CAMPAIGN"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "blind_monitor_warning",
+     "label": "Blind Monitor Warning",
+     "type": "choice",
+     "options": [
+      "DISABLED",
+      "ALERT",
+      "NOTICE",
+      "AUDIO",
+      "ALERT_NOTICE",
+      "ALERT_AUDIO",
+      "NOTICE_AUDIO",
+      "ALL"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "blind_monitor_message",
+     "label": "Blind Monitor Notice",
+     "type": "text",
+     "max": 255,
+     "default": "Someone is blind monitoring your session"
+    },
+    {
+     "key": "blind_monitor_filename",
+     "label": "Blind Monitor Filename",
+     "type": "text",
+     "max": 100,
+     "default": ""
+    }
+   ]
+  },
+  {
+   "name": "Inbound & transfer groups",
+   "fields": [
+    {
+     "key": "max_inbound_calls",
+     "label": "Max Inbound Calls",
+     "type": "text",
+     "max": 4,
+     "default": ""
+    },
+    {
+     "key": "max_inbound_calls_outcome",
+     "label": "Max Inbound Calls Outcome",
+     "type": "choice",
+     "options": [
+      "DEFAULT",
+      "ALLOW_AGENTDIRECT",
+      "ALLOW_MI_PAUSE",
+      "ALLOW_AGENTDIRECT_AND_MI_PAUSE"
+     ],
+     "default": "DEFAULT"
+    },
+    {
+     "key": "default_xfer_group",
+     "label": "Default Transfer Group",
+     "type": "text",
+     "max": 255,
+     "default": "---NONE---",
+     "note": "Set from this workspace"
+    },
+    {
+     "key": "agent_xfer_validation",
+     "label": "Agent Transfer In-Group Validation",
+     "type": "choice",
+     "options": [
+      "N",
+      "Y"
+     ],
+     "default": "N"
+    }
+   ]
+  }
+ ]
+}

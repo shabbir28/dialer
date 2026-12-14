@@ -27,6 +27,11 @@ final class UserLevels
             return 9;
         }
 
+        if ($user->user_level === null && ($user->isTeamLead() || $user->isAgent())) {
+            // The level saved on the VICIdial user screen, while it still matches the role.
+            return $user->userLevel();
+        }
+
         return $user->user_level ?? match (true) {
             $user->platform_role === 'operator' => 8,
             $user->platform_role === 'auditor' => 7,

@@ -37,6 +37,8 @@ final class SoftphoneDialController
         \App\Modules\DialPolicy\AreaCodeCallerId $areaCodes,
     ): JsonResponse {
         DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
+        // The member's VICIdial user screen: Agent Call Manual 0 turns manual dialing off.
+        abort_unless(app(\App\Modules\Campaigns\CampaignSettings::class)->allows($request->user(), $organization, 'manual_dial'), 403, 'Manual dialing is turned off for your account.');
         $state = $dialer->state($organization, $request->user());
         abort_if($state['paused'], 409, 'Resume availability before starting a call.');
         $dialer->authorize($state, 'manual_dial');
@@ -48,10 +50,17 @@ final class SoftphoneDialController
         $number = $line->fields['number'];
         abort_if($request->has('expected_extension') && $request->validated('expected_extension') !== $number,
             409, 'Your extension changed. Refresh the softphone before dialing.');
+        // The campaign's Manual Dial Filter may limit manual calls to the numbers in its lead lists.
+        $refusal = app(\App\Modules\Campaigns\CampaignSettings::class)->manualDialRefusal($request->user(), $organization, $destination);
+        if ($refusal !== null) {
+            throw ValidationException::withMessages(['destination' => [$refusal]]);
+        }
         $eligibility = $guard->check($organization, $destination);
+        // The campaign's CID Group (set on the Admin screens) picks the caller id by the dialed number's area code or the lead's state.
+        $cidGroup = \App\Modules\Agents\CidGroup::pick($organization, (string) (app(\App\Modules\Campaigns\CampaignSettings::class)->effective($request->user(), $organization)['settings']['cid_group_id'] ?? ''), $destination);
         abort_if($campaigns->forMember($request->user(), $organization)['approved_manual_only'] && ! $eligibility['eligible'],
             403, 'Your campaign allows manual dialing of approved numbers only.');
-        $input = ['extension' => $number, 'destination' => $destination, 'caller_id' => $dids->picked($organization, $request->user(), $line)
+        $input = ['extension' => $number, 'destination' => $destination, 'caller_id' => $cidGroup ?: $dids->picked($organization, $request->user(), $line)
             ?: ($areaCodes->for($organization, $destination) ?? ($dids->selected($organization, $request->user(), $line) ?: $extensions->callerId($organization, $number)))];
         $endpoint = SoftphoneExtension::browserEndpoint($line, $request->user());
         if ($endpoint !== $number) {

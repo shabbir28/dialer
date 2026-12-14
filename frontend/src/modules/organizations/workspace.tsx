@@ -12,6 +12,7 @@ import type { WorkspacePage } from '../../workspace-types'
 import { labels, readDirectory, type DirectoryRow, type DirectoryTab } from './directory'
 import { OrganizationSettings } from './settings'
 import { AgentGroupEditor, callRouting, type CampaignChoice, type NumberChoice, type UserGroup } from './AgentGroupEditor'
+import { BulkGroupChange } from './BulkGroupChange'
 
 type Section = 'branches' | 'teams' | 'memberships' | 'settings'
 interface Edit {
@@ -70,7 +71,12 @@ function OrganizationPage() {
 function UserGroups() {
   const {orgId,organizations}=useWorkspace()
   const scope=organizations.find(item=>item.id===orgId)
-  return scope?<Directory key={scope.id} tab="teams" parent={scope.id} role={scope.role} groups/>:
+  const [bulk,setBulk]=useState(false)
+  return scope?<>
+    <Directory key={scope.id} tab="teams" parent={scope.id} role={scope.role} groups/>
+    <div className="mt-4"><Button onClick={()=>setBulk(!bulk)} aria-expanded={bulk}>Bulk Group Change</Button></div>
+    {bulk&&<BulkGroupChange orgId={scope.id} canChange={scope.role==='owner'}/>}
+  </>:
     <EmptyState title="Select an organization">Choose a workspace to see its user groups.</EmptyState>
 }
 
@@ -109,6 +115,8 @@ function Directory({ tab, parent, role, groups=false }: { tab: DirectoryTab; par
   const activeAgents = members.data?.filter(member => member.is_agent && member.active) ?? []
   if (groups) columns.push(
     { id: 'description', label: 'What it is for', value: row => row.description ?? '—' },
+    { id: 'users', label: 'Users', value: row => members.data ? members.data.filter(member => member.team_id === row.id).length : '—' },
+    { id: 'active', label: 'Active', value: row => members.data ? members.data.filter(member => member.team_id === row.id && member.active).length : '—' },
     { id: 'members', label: 'Agents', value: row => members.data ? activeAgents.filter(member => member.team_id === row.id).length : '—' },
     { id: 'campaign', label: 'Campaign', value: row => campaigns.data?.find(item => item.id === row.campaign_id)?.name ?? (row.campaign_id ? '#' + row.campaign_id : '—') },
     { id: 'numbers', label: 'Numbers', value: row => (row.dids ?? []).map(item => item.name + ' ' + item.number).join(', ') || '—',

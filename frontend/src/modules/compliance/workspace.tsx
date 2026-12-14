@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Ban, ShieldCheck } from 'lucide-react'
 import { SuppressionRegister } from './SuppressionRegister'
+import { DncNumbers } from '../dnc/DncModule'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { DataTable } from '../../DataTable'
 import { readDirectory } from '../organizations/directory'
@@ -225,9 +226,11 @@ function CompliancePage() {
   )
 }
 export default [
-  { path: '/dnc', title: 'Do Not Call', group: 'Lists & DNC', icon: ShieldCheck, authenticated: true,
+  { path: '/dnc', title: 'Add DNC Number', group: 'Lists', icon: ShieldCheck, authenticated: true,
+    requiresOrg: true, permission: 'compliance.read', Component: DncNumbers },
+  { path: '/suppressions', title: 'Suppressions', group: 'Lists', icon: ShieldCheck, authenticated: true,
     requiresOrg: true, permission: 'compliance.read', Component: SuppressionRegister },
-  { path: '/blacklist', title: 'Blacklist', group: 'Lists & DNC', icon: Ban, authenticated: true,
+  { path: '/blacklist', title: 'Blacklist', group: 'Lists', icon: Ban, authenticated: true,
     requiresOrg: true, permission: 'compliance.read', Component: () => <SuppressionRegister blacklist/> },
   {
     path: '/compliance',

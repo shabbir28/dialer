@@ -31,6 +31,7 @@ final class SoftphoneControlController
 
     public function warmStart(SoftphoneControlRequest $request, int $organization): JsonResponse
     {
+        abort_unless(app(\App\Modules\Campaigns\CampaignSettings::class)->allows($request->user(), $organization, 'transfers'), 403, 'Transfers are turned off for your account.');
         [$line, $call, $customer] = $this->mine($request, $organization, 'threeway');
         $target = (string) $request->validated('extension');
         $known = collect($this->extensions->directory($organization))->pluck('number')->all();
@@ -77,6 +78,7 @@ final class SoftphoneControlController
 
     public function queueTransfer(SoftphoneControlRequest $request, int $organization): JsonResponse
     {
+        abort_unless(app(\App\Modules\Campaigns\CampaignSettings::class)->allows($request->user(), $organization, 'transfers'), 403, 'Transfers are turned off for your account.');
         [, , $customer] = $this->mine($request, $organization, 'transfer');
         $queue = (string) $request->validated('queue');
         abort_unless($queue === self::queueName($organization), 422, 'Choose the workspace queue.');
@@ -87,6 +89,7 @@ final class SoftphoneControlController
 
     public function recording(SoftphoneControlRequest $request, int $organization): JsonResponse
     {
+        abort_unless(app(\App\Modules\Campaigns\CampaignSettings::class)->allows($request->user(), $organization, 'recording'), 403, 'Recording control is turned off for your account.');
         [, , $customer] = $this->mine($request, $organization, 'record');
         $action = (string) $request->validated('action');
         $outcome = $this->perform($organization, 'recording', $customer, ['state' => $action]);
