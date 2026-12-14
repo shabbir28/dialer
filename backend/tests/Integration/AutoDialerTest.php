@@ -203,4 +203,28 @@ final class AutoDialerTest extends WorkspaceTestCase
         $this->getJson($base.'queue')->assertOk()->assertJsonPath('data.receives', false)->assertJsonCount(0, 'data.calls');
         $this->postJson($base.'queue/'.$call.'/take')->assertForbidden();
     }
+
+    public function test_a_list_is_dialed_from_the_top_or_in_random_order_as_chosen(): void
+    {
+        $numbers = array_map(fn (int $n): string => '+14155550'.$n, range(101, 110));
+        config(['dialer.lab_destinations' => $numbers]);
+        $this->online('active');
+        $first = $this->lead($numbers[0]);
+        foreach (array_slice($numbers, 1) as $number) {
+            $this->lead($number);
+        }
+        // Top to bottom is the default: the first uploaded lead is called first.
+        self::assertSame([$this->org => [$this->campaign => $first]], [$this->org => [$this->campaign => $this->dialer()->tick()[0]['lead']]]);
+
+        $this->asMember(User::find(DB::table('organization_memberships')->where('organization_id', $this->org)->where('role', 'owner')->value('user_id')));
+        $url = '/api/v1/organizations/'.$this->org.'/lead-lists/'.$this->list.'/dial-order';
+        $this->putJson($url, ['order' => 'sideways'])->assertUnprocessable();
+        $this->putJson($url, ['order' => 'random'])->assertOk()->assertJsonPath('data.order', 'random');
+        $summary = collect($this->getJson('/api/v1/organizations/'.$this->org.'/lead-lists')->assertOk()->json('data'))->firstWhere('id', $this->list);
+        self::assertSame('random', $summary['summary']['dial_order']);
+        // Random order still dials one eligible lead at a time.
+        DB::table('auto_dial_attempts')->delete();
+        self::assertCount(1, $this->dialer()->tick());
+        $this->putJson($url, ['order' => 'top'])->assertOk();
+    }
 }

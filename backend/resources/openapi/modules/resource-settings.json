@@ -452,6 +452,15 @@
             "type": "boolean",
             "x-section": "Overview"
           },
+          "pick_order": {
+            "title": "How the auto dialer picks numbers",
+            "type": "string",
+            "x-section": "Overview",
+            "enum": [
+              "top",
+              "random"
+            ]
+          },
           "campaign_id": {
             "title": "Campaign",
             "type": "integer",

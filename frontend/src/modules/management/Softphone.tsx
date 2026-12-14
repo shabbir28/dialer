@@ -325,6 +325,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const liveRef = useRef(false)
   // The server says the ring that is being confirmed is a call from the workspace queue.
   const queueCallRef = useRef(false)
+  // The number of a queue call that is being connected. The screen stays as it was: nothing about ringing or answering is shown.
+  const pendingAuto = useRef<string | null>(null)
   const webrtc = useQuery({
     queryKey: ['softphone-webrtc', org, session?.id, extension?.number],
     queryFn: ({ signal }) => apiRequest<BrowserPhoneDetails>(base + '/webrtc', { signal }),
@@ -348,6 +350,16 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     },
     onAnswered: () => {
       if (!liveRef.current) return
+      if (pendingAuto.current !== null) {
+        // The queue call is up: show it now, already connected and timing.
+        const from = pendingAuto.current
+        pendingAuto.current = null
+        reset()
+        directionRef.current = 'inbound'; customerAnswered.current = true
+        setCall({ ref: crypto.randomUUID(), direction: 'inbound', number: from, startedAt: stamp(), answeredAt: Date.now(), outcome: null, duration: 0, transferredTo: null })
+        setSeconds(0); setPhase('connected'); setLiveNote('')
+        return
+      }
       if (directionRef.current === 'inbound') {
         customerAnswered.current = true
         setCall((current) => current && { ...current, answeredAt: Date.now() })
@@ -360,6 +372,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     },
     onEnded: () => {
       if (!liveRef.current) return
+      pendingAuto.current = null
       liveRef.current = false; setLiveMode(false)
       const answered = customerAnswered.current
       // A call from the queue that nobody answered leaves no wrap-up: the phone is Ready at once, so the queue can ring it again.
@@ -406,20 +419,18 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   // A call that rings this extension (a customer on our number, or a transfer) is offered for answer or decline.
   const incomingFrom = browser.incoming?.from
   const incomingAuto = browser.incoming?.auto ?? false
-  const [autoConnect, setAutoConnect] = useState(false)
   useEffect(() => {
     if (!incomingFrom || !offerReady || pauseRequested.current) return
     liveRef.current = true; setLiveMode(true)
+    if (incomingAuto || queueCallRef.current) {
+      // A call the auto dialer hands to a ready agent connects by itself. No ring screen, no sound, no Answer button:
+      // the call appears, with its timer, only once it is connected.
+      pendingAuto.current = incomingFrom; directionRef.current = 'inbound'; customerAnswered.current = false; transferRef.current = null
+      browser.answerIncoming()
+      return
+    }
     start('inbound', incomingFrom, true)
-    // A call the auto dialer hands to a ready agent connects at once: no ring screen, no Answer button, the timer starts when it is up.
-    if (incomingAuto || queueCallRef.current) { setAutoConnect(true); browser.answerIncoming() }
   }, [incomingFrom, offerReady]) // eslint-disable-line react-hooks/exhaustive-deps
-  // If the automatic connect does not complete (for example the microphone is blocked), the ordinary Answer button appears.
-  useEffect(() => {
-    if (!autoConnect || phase !== 'incoming') return
-    const timer = window.setTimeout(() => setAutoConnect(false), 6000)
-    return () => window.clearTimeout(timer)
-  }, [autoConnect, phase])
   const targets = useQuery({
     queryKey: ['softphone-targets', org],
     queryFn: ({ signal }) => apiRequest<{ extensions: { number: string; name: string }[]; queues: { id: string; name: string }[] }>(base + '/transfer-targets', { signal }),
@@ -428,7 +439,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const play = useTones(sound)
 
   function reset() {
-    setAutoCall(false); setAutoConnect(false)
+    setAutoCall(false)
     setPhase('idle'); setCall(null); setMuted(false); setHeld(false); setPanel('none'); setSent(''); setWarm('none'); setWarmWith(''); setTransferMode('blind'); setRecording('recording'); setRecordingOn(false)
     setTransfer(''); setSeconds(0); setDisposition(''); setError('')
   }
@@ -825,7 +836,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   }, [base, reportedPhase, mode])
   useEffect(() => () => { void apiRequest(base + '/call-state', { method: 'PUT', body: JSON.stringify({ phase: 'idle' }), keepalive: true }).catch(() => undefined) }, [base])
   const state = {
-    idle: paused ? (agent ? 'Unavailable' : 'Paused') : !assignment.isSuccess || !extension ? 'Unavailable' : 'Ready', dialing: 'Dialing…', ringing: 'Ringing…', incoming: autoConnect ? 'Connecting…' : 'Incoming call',
+    idle: paused ? (agent ? 'Unavailable' : 'Paused') : !assignment.isSuccess || !extension ? 'Unavailable' : 'Ready', dialing: 'Dialing…', ringing: 'Ringing…', incoming: 'Incoming call',
     connected: held ? 'On hold' : 'Connected', wrapup: 'Wrap-up',
   }[phase]
   const keypad = (
@@ -989,7 +1000,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
               {rules?.comments_all_tabs === 'ENABLED' && leadComments && <p className="phone-note-hint" role="note">Lead comments: {leadComments}</p>}
               {call.direction === 'inbound' && <p className="phone-inbound-number">Inbound number: {inboundNumbers.length ? inboundNumbers.map(item => item.display || item.number).join(', ') : 'not assigned'}</p>}
               <p className="phone-timer" role="status">{phase === 'connected' ? state + ' · ' + clock(seconds) : state}</p>
-              {phase === 'incoming' && !autoConnect && (
+              {phase === 'incoming' && (
                 <div className="phone-pair">
                   <button type="button" className="phone-call" onClick={answer}><Phone size={18} />Answer</button>
                   {allows('hangup') && <button type="button" className="phone-hangup" disabled={requestingAction} onClick={() => void authorized('hangup', () => { if (liveRef.current) { liveRef.current = false; setLiveMode(false); browser.declineIncoming() } finish('declined') })}><PhoneOff size={18} />Decline</button>}

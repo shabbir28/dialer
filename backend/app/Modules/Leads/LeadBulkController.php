@@ -55,6 +55,21 @@ final class LeadBulkController
         return ApiResponse::success($request, $data);
     }
 
+    /** How the auto dialer works through a list: from the top as uploaded, or in random order. */
+    public function dialOrder(LeadsRequest $request, int $organization, int $list): JsonResponse
+    {
+        $data = $this->access->change($request, $organization, 'manage', 'leads.list.dial_order', function () use ($request, $organization, $list): array {
+            LeadList::where('organization_id', $organization)->findOrFail($list);
+            $current = $this->preferences->read($organization, 'list', $list);
+            $settings = [...(array) $current['settings'], 'pick_order' => $request->validated('order')];
+            $saved = $this->preferences->save($request->user(), $organization, 'list', $list, (int) $current['version'], $settings);
+
+            return ['id' => $list, 'order' => ((array) $saved['settings'])['pick_order'] ?? 'top'];
+        });
+
+        return ApiResponse::success($request, $data);
+    }
+
     /** Puts a list on a campaign, or takes it off one when campaign_id is null. */
     public function campaign(LeadsRequest $request, int $organization, int $list): JsonResponse
     {

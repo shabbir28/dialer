@@ -20,7 +20,7 @@ import '../list-register.css'
 import type { WorkspacePage } from '../../workspace-types'
 
 interface List {
-  summary?:{campaign_id?:number|null;leads:number;active:boolean|null;timezone:string|null;campaign:string|null;archived:boolean;description:string|null;timezone_from:string|null;call_time?:string;last_call_at?:string|null}
+  summary?:{dial_order?:'top'|'random';campaign_id?:number|null;leads:number;active:boolean|null;timezone:string|null;campaign:string|null;archived:boolean;description:string|null;timezone_from:string|null;call_time?:string;last_call_at?:string|null}
   id: number
   name: string
   fields: string[]
@@ -125,6 +125,14 @@ function Leads() {
     } catch (cause) { notify(cause instanceof Error ? cause.message : 'Could not change the campaign') }
     finally { setAssigning(null) }
   }
+  async function setDialOrder(row:List,order:'top'|'random') {
+    setToggling(row.id)
+    try {
+      await apiRequest(base+'/'+row.id+'/dial-order',{method:'PUT',body:JSON.stringify({order})})
+      await changed(row.name+(order==='random'?' is dialed in random order':' is dialed from the top, as uploaded'))
+    } catch (cause) { notify(cause instanceof Error ? cause.message : 'Could not change the dial order') }
+    finally { setToggling(null) }
+  }
   async function setDialing(row:List,active:boolean) {
     setToggling(row.id)
     try {
@@ -216,6 +224,9 @@ function Leads() {
             <input type="checkbox" aria-label={'Dial from '+row.name} checked={row.summary?.active!==false}
               disabled={!canManage||listStatus(row)==='Archived'||toggling===row.id} onChange={event=>void setDialing(row,event.target.checked)}/>
             {' '}{row.summary?.active!==false?'Y':'N'}</label>},
+          {id:'dial_order',label:'Dial order',value:row=>row.summary?.dial_order==='random'?'Random':'Top to bottom',render:row=><select aria-label={'Dial order for '+row.name}
+            value={row.summary?.dial_order??'top'} disabled={!canManage||listStatus(row)==='Archived'||toggling===row.id} onChange={event=>void setDialOrder(row,event.target.value as 'top'|'random')}>
+            <option value="top">Top to bottom</option><option value="random">Random</option></select>},
           {id:'last_call',label:'Last call date',value:row=>row.summary?.last_call_at??'',render:row=>row.summary?.last_call_at?new Date(row.summary.last_call_at).toLocaleString():'—'},
           {id:'campaign',label:'Campaign',value:row=>row.summary?.campaign??'Not on a campaign',render:row=>canPickCampaign&&listStatus(row)!=='Archived'?
             <select aria-label={'Campaign for '+row.name} value={row.summary?.campaign_id??''} disabled={assigning===row.id||campaigns.isPending}

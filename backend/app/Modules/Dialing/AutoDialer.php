@@ -36,6 +36,9 @@ final class AutoDialer
     private const MAX_ATTEMPTS = 3;
     private const CANDIDATES = 25;
 
+    /** @var array<int, true> list ids that are dialed in random order */
+    private array $random = [];
+
     /** @var array<int, array<string, true>> organization => extensions of agents who are ready for a direct call */
     private array $ready = [];
 
@@ -77,11 +80,15 @@ final class AutoDialer
     private function activeLists(): array
     {
         $found = [];
+        $this->random = [];
         foreach (ConfigurationRecord::where('kind', 'list-preferences')->whereNotNull('fields->campaign_id')->get() as $row) {
             if (($row->fields['active'] ?? true) === false || ! ctype_digit((string) $row->name) || ! is_numeric($row->fields['campaign_id'])) {
                 continue;
             }
             $found[(int) $row->organization_id][(int) $row->fields['campaign_id']][] = (int) $row->name;
+            if (($row->fields['pick_order'] ?? 'top') === 'random') {
+                $this->random[(int) $row->name] = true;
+            }
         }
 
         return $found;
@@ -199,7 +206,10 @@ final class AutoDialer
             }
             $query->whereRaw("regexp_replace(r.attributes->>'phone_number', '[^0-9]', '', 'g') in (".implode(',', array_fill(0, count($allowed), '?')).')', $allowed);
         }
-        foreach ($query->orderBy('r.id')->limit(self::CANDIDATES)->get(['r.id', 'r.attributes']) as $lead) {
+        // A list set to random order is dialed in random order; every other list from the top, as uploaded.
+        $randomLists = array_values(array_filter($lists, fn (int $l): bool => isset($this->random[$l])));
+        $ordered = $randomLists === [] ? $query->orderBy('r.id') : $query->orderByRaw('(case when r.list_id in ('.implode(',', array_map('intval', $randomLists)).') then random() end), r.id');
+        foreach ($ordered->limit(self::CANDIDATES)->get(['r.id', 'r.attributes']) as $lead) {
             $number = PhoneNumber::digits((string) (json_decode((string) $lead->attributes, true)['phone_number'] ?? ''));
             $number = strlen($number) === 10 ? '1'.$number : $number;
             $ref = null;
