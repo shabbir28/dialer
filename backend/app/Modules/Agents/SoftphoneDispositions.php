@@ -22,8 +22,11 @@ final class SoftphoneDispositions
                     ->whereRaw("campaigns.id = (configuration_records.fields->>'campaign_id')::bigint");
             })->where(fn (Builder $scope) => $scope->whereNull('fields->campaign_id')->orWhereNotNull('campaigns.id'));
         } elseif ($campaigns) {
+            $ids = array_map('intval', $campaigns);
+            // A disposition is offered when it is shared, belongs to one of the member's campaigns, or lists one of them as an extra campaign.
             $query->where(fn (Builder $scope) => $scope->whereNull('fields->campaign_id')
-                ->orWhereRaw("(configuration_records.fields->>'campaign_id')::bigint in (".implode(',', array_map('intval', $campaigns)).')'));
+                ->orWhereRaw("(configuration_records.fields->>'campaign_id')::bigint in (".implode(',', $ids).')')
+                ->orWhereRaw('('.implode(' or ', array_map(static fn (int $id): string => "configuration_records.fields->'campaign_ids' @> '[{$id}]'::jsonb", $ids)).')'));
         } else {
             $query->whereNull('fields->campaign_id');
         }

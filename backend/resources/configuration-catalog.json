@@ -934,6 +934,18 @@
         "reference": "campaign"
       },
       {
+        "key": "campaign_ids",
+        "label": "Also available to campaigns",
+        "type": "list",
+        "optional": true,
+        "max": 30,
+        "items": {
+          "type": "integer",
+          "min": 1,
+          "max": 2147483647
+        }
+      },
+      {
         "key": "finished",
         "label": "The lead is finished",
         "type": "select",
