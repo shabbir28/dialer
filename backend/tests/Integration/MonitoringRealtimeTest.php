@@ -133,4 +133,26 @@ final class MonitoringRealtimeTest extends WorkspaceTestCase
         $row = $this->getJson($path)->assertOk()->assertJsonPath('data.agents.0.status', 'READY')->json('data.agents.0');
         $this->assertLessThan(10, $row['seconds']);
     }
+
+    public function test_an_extension_that_the_call_server_is_ringing_shows_the_agent_as_ringing_without_the_browser(): void
+    {
+        [$super, $org] = $this->member();
+        $agent = User::create(['email' => Str::uuid().'@example.test', 'name' => 'Ringer', 'password' => Str::random(36), 'platform_role' => 'agent'])->refresh();
+        DB::table('organization_memberships')->insert(['organization_id' => $org->id, 'user_id' => $agent->id, 'role' => 'viewer', 'agent_paused' => false, 'agent_status_at' => now()->subHour()]);
+        DB::table('sessions')->insert(['id' => Str::random(40), 'user_id' => $agent->id, 'payload' => '', 'last_activity' => now()->timestamp]);
+        DB::table('configuration_records')->insert(['organization_id' => $org->id, 'kind' => 'extension-profiles', 'name' => 'Line 1001', 'version' => 1, 'created_at' => now(), 'updated_at' => now(),
+            'fields' => json_encode(['assigned_user_id' => $agent->id, 'number' => '1001', 'status' => 'Active', 'softphone' => 'Yes'])]);
+        $this->asMember($super);
+        $path = '/api/v1/organizations/'.$org->id.'/monitoring/realtime';
+        $this->getJson($path)->assertOk()->assertJsonPath('data.agents.0.status', 'READY');
+
+        $call = DB::table('call_records')->insertGetId(['organization_id' => $org->id, 'correlation_id' => 'r1', 'state' => 'active', 'direction' => 'inbound', 'started_at' => now()->subSeconds(12),
+            'last_event_at' => now(), 'leg_count' => 1, 'has_gaps' => false]);
+        DB::table('call_legs')->insert(['call_id' => $call, 'leg_ref' => 'PJSIP/1001-0000000a', 'state' => 'active', 'started_at' => now()->subSeconds(12)]);
+        $row = $this->getJson($path)->assertOk()->assertJsonPath('data.agents.0.status', 'RINGING')->json('data.agents.0');
+        $this->assertLessThan(20, $row['seconds']);
+
+        DB::table('call_legs')->where('call_id', $call)->update(['answered_at' => now()]);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.agents.0.status', 'READY');
+    }
 }

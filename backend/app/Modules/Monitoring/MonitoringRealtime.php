@@ -202,6 +202,16 @@ final class MonitoringRealtime
             ->whereIn('user_id', $ids)->selectRaw('user_id, count(*) as total')->groupBy('user_id')->pluck('total', 'user_id');
         $lastSeen = DB::table('sessions')->whereIn('user_id', $ids)->selectRaw('user_id, max(last_activity) as seen')->groupBy('user_id')->pluck('seen', 'user_id');
 
+        // The call server decides when an extension rings: a leg to the agent's extension that is open and unanswered means the
+        // agent is ringing now (an auto-dialed or inbound call from the queue), whatever the browser reports.
+        $ringing = [];
+        foreach (DB::table('call_legs')->whereNull('ended_at')->whereNull('answered_at')->where('started_at', '>=', $now->copy()->subSeconds(90))
+            ->where('leg_ref', 'like', 'PJSIP/%')->orderBy('started_at')->get(['leg_ref', 'started_at']) as $leg) {
+            if (preg_match('/^PJSIP\/([A-Za-z0-9_-]+)-[0-9a-f]{8}$/D', $leg->leg_ref, $m) === 1) {
+                $ringing[$m[1]] ??= $leg->started_at;
+            }
+        }
+
         $rows = [];
         foreach ($members as $member) {
             $since = $member->agent_status_at ?? null;
@@ -210,6 +220,11 @@ final class MonitoringRealtime
                 && Carbon::parse($member->agent_call_seen_at)->gte($now->copy()->subSeconds(self::CALL_HEARTBEAT_SECONDS)) ? $member->agent_call_state : null;
             if ($phase !== null) {
                 $since = $member->agent_call_state_at;
+            }
+            $station = ($stations[$member->id] ?? '') ?: null;
+            if ($phase === null && $station !== null && isset($ringing[$station])) {
+                $phase = 'ringing';
+                $since = $ringing[$station];
             }
             $rows[] = [
                 'id' => 'user:'.$member->id, 'station' => ($stations[$member->id] ?? '') ?: null, 'user' => $member->name, 'team' => $member->team,
