@@ -30,8 +30,6 @@ export const managementMenu = [
   {
     name: 'Lists',
     links: [
-      ['/leads', 'Show Lists'],
-      ['/lists/add', 'Add A New List'],
       ['/search-lead', 'Search For A Lead'],
       ['/lists/add-lead', 'Add A New Lead'],
       ['/dnc', 'Add DNC Number'],

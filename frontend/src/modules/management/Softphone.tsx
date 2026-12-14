@@ -937,7 +937,10 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
             <span className="phone-availability">
               <Status tone={state === 'Ready' ? 'good' : 'warn'}>{state}</Status>
             </span>
-            {extension && assignment.isSuccess && <p className="phone-inbound-line"><span>Inbound number: <strong>{inboundNumbers.length ? inboundNumbers.map(item => item.display || item.number).join(', ') : 'not assigned'}</strong> → ext {extension.number}</span> <span>Outbound number: <strong>{outbound || 'not set'}</strong></span></p>}
+            {extension && assignment.isSuccess && <div className="phone-numbers">
+              <div className="phone-number-card"><small>Inbound number</small><strong>{inboundNumbers.length ? inboundNumbers.map(item => item.display || item.number).join(', ') : 'not assigned'}</strong><em>→ ext {extension.number}</em></div>
+              <div className="phone-number-card"><small>Outbound number</small><strong>{outbound || 'not set'}</strong></div>
+            </div>}
             {!extension && assignment.isSuccess && (session?.permissions.includes('carriers.read')
               ? <Link className="phone-line-help" to="/admin/phones">Assign one in Extensions</Link>
               : agent && <small className="phone-line-help">Ask an administrator to assign your extension.</small>)}

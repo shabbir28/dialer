@@ -66,6 +66,9 @@ final class LiveCallTracker
         $call = $this->record($organization, $linked, 'inbound');
         $digits = preg_replace('/\D/', '', (string) ($event['CallerIDNum'] ?? '')) ?? '';
         DB::table('call_records')->where('id', $call)->update(['queue_code' => $match[0], 'customer_number' => $digits !== '' ? substr($digits, 0, 16) : null]);
+        if ($digits !== '') {   // the customer picked up: the dialer stops counting this call as still ringing, so the next number can go out at once
+            DB::table('auto_dial_attempts')->where('organization_id', $organization)->where('outcome', 'placed')->whereRaw('right(number, 10) = ?', [substr($digits, -10)])->update(['outcome' => 'answered']);
+        }
         $this->leg($call, $channel, false);
         $this->touch($organization, $call);
     }

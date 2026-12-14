@@ -12,7 +12,7 @@ use Throwable;
 /** Long-running worker: places the next call of every campaign that has a list switched on for dialing. */
 final class AutoDial extends Command
 {
-    protected $signature = 'dialer:auto-dial {--once : run one round and stop} {--interval=3 : seconds between rounds}';
+    protected $signature = 'dialer:auto-dial {--once : run one round and stop} {--interval=1 : seconds between rounds}';
     protected $description = 'Dial the lists of active campaigns one number at a time and hand answered calls to the agents';
 
     public function handle(AutoDialer $dialer): int
