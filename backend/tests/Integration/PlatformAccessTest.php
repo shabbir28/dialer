@@ -30,7 +30,7 @@ final class PlatformAccessTest extends WorkspaceTestCase
         $this->asMember($super);
         $this->patchJson($path, ['name' => 'Agent', 'expected_name' => 'Desk staff'])->assertUnprocessable();
         $this->patchJson($path, ['name' => 'back office', 'expected_name' => 'Desk staff'])->assertUnprocessable();
-        $this->patchJson($path, $rename + ['permissions' => []])->assertUnprocessable();
+        $this->patchJson($path, $rename + ['colour' => 'red'])->assertUnprocessable(); // unknown field
         $this->deleteJson($path)->assertUnprocessable();
         [$assignee] = $this->member();
         $assignee->update(['platform_role' => 'custom', 'platform_role_id' => $id]);

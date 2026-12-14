@@ -58,7 +58,7 @@ final class UserSettingsController
         unset($settings['user_level']);
         $next = ['user_level' => $level ?? ($stored['user_level'] ?? $target->userLevel()), 'settings' => $settings,
             'campaign_ranks' => array_key_exists('campaign_ranks', $input) ? $input['campaign_ranks'] : ($stored['campaign_ranks'] ?? [])];
-        DB::table('users')->where('id', $target->id)->update(['vicidial' => json_encode($next, JSON_THROW_ON_ERROR), 'updated_at' => now()]);
+        DB::table('users')->where('id', $target->id)->update(['vicidial' => json_encode($next, JSON_THROW_ON_ERROR), 'user_level' => (int) $next['user_level'], 'updated_at' => now()]);
         AuditTrail::record($request, 'identity.user.settings.updated', 'platform', $target->id);
 
         return ApiResponse::success($request, $this->view($target->refresh()));

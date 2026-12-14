@@ -111,7 +111,7 @@ final class GroupVicidialTest extends WorkspaceTestCase
         $team = $this->team();
         $agent = $this->agent($team, []);
         $policy = app(\App\Modules\Agents\AgentDialerPolicy::class);
-        $this->assertContains('call_history', $policy->state($this->org, $agent)['permissions'], 'a group never saved on this screen changes nothing');
+        $this->assertNotContains('call_history', $policy->state($this->org, $agent)['permissions'], 'personal call history is closed for every agent');
 
         $this->putJson($this->url($team), ['expected_version' => 0, 'settings' => ['agent_call_log_view' => 'N']])->assertOk();
         $this->assertNotContains('call_history', $policy->state($this->org, $agent)['permissions']);
@@ -121,7 +121,7 @@ final class GroupVicidialTest extends WorkspaceTestCase
         $this->putJson($this->url($team), ['expected_version' => 1, 'settings' => $off])->assertOk();
         $state = $policy->state($this->org, $agent)['permissions'];
         $this->assertNotContains('transfer', $state);
-        $this->assertContains('call_history', $state);
+        $this->assertNotContains('call_history', $state);
     }
 
     public function test_the_group_ip_whitelists_use_the_ip_lists_of_the_admin_screens(): void
@@ -198,37 +198,20 @@ final class GroupVicidialTest extends WorkspaceTestCase
         $at('2026-12-19 10:00:00 UTC', 403);   // START: the softphone cannot be opened outside the shift
     }
 
-    public function test_timeclock_records_hours_and_forced_login_gates_the_softphone(): void
+    public function test_forced_timeclock_login_gates_the_softphone(): void
     {
         $this->boot();
         $team = $this->team();
         $agent = $this->agent($team, []);
-        $clock = '/api/v1/organizations/'.$this->org.'/timeclock';
+        $clock = '/api/v1/organizations/'.$this->org.'/time-clock';
         $settings = '/api/v1/organizations/'.$this->org.'/softphone/campaign-settings';
         $this->putJson($this->url($team), ['expected_version' => 0, 'settings' => ['forced_timeclock_login' => 'Y']])->assertOk();
         $this->asMember($agent);
-        $this->getJson($settings)->assertForbidden();          // not clocked in
-        \Illuminate\Support\Carbon::setTestNow('2026-12-14 09:00:00 UTC');
-        try {
-            $this->asMember($agent);
-            $this->postJson($clock, ['action' => 'out'])->assertStatus(409);
-            $this->postJson($clock, ['action' => 'in'])->assertOk()->assertJsonPath('data.status', 'in');
-            $this->postJson($clock, ['action' => 'in'])->assertStatus(409);
-            $this->getJson($settings)->assertOk();
-            \Illuminate\Support\Carbon::setTestNow('2026-12-14 11:30:00 UTC');
-            $this->asMember($agent);
-            $this->postJson($clock, ['action' => 'out'])->assertOk()->assertJsonPath('data.status', 'out');
-            $this->getJson($clock.'/report?view=users&from=2026-12-14&to=2026-12-14')->assertForbidden();   // reports need the agents permission
-            $this->asMember($this->admin);
-            $this->getJson($clock.'/report?view=users&from=2026-12-14&to=2026-12-14')->assertOk()
-                ->assertJsonPath('data.rows.0.seconds', 9000)->assertJsonPath('data.rows.0.clock_ins', 1);
-            $this->getJson($clock.'/report?view=status&from=2026-12-14&to=2026-12-14')->assertOk();
-            $this->getJson($clock.'/report?view=detail&user_id='.$agent->id.'&from=2026-12-14&to=2026-12-14')->assertOk()->assertJsonCount(2, 'data.events');
-        } finally {
-            \Illuminate\Support\Carbon::setTestNow();
-        }
-        $this->asMember($agent);
-        $this->getJson($settings)->assertForbidden();          // clocked out again
+        $this->getJson($settings)->assertForbidden();            // not clocked in
+        $this->postJson($clock.'/clock-in')->assertCreated();    // the clock itself stays reachable
+        $this->getJson($settings)->assertOk();
+        $this->postJson($clock.'/clock-out')->assertOk();
+        $this->getJson($settings)->assertForbidden();            // clocked out again
     }
 
     public function test_reports_can_be_run_per_user_group_and_by_group(): void

@@ -8,7 +8,7 @@ export type PlatformRole = BuiltInRole | CustomRole
 export const platformRoleLabels: Record<BuiltInRole, string> = { admin: 'Admin', super_admin: 'Super Admin', agent: 'Agent', team_lead: 'Team Lead' }
 
 /** A Team Lead opens only these pages (in their own campaigns): dashboard, live monitoring, users, call history and the timeclock. */
-export const teamLeadPages = ['/', '/monitoring', '/identity/users', '/call-history', '/timeclock']
+export const teamLeadPages = ['/', '/monitoring', '/identity/users', '/call-history', '/time-clock']
 
 export function isCustomRole(role: string): role is CustomRole {
   return role.startsWith('custom:')
@@ -41,6 +41,9 @@ export interface SessionUser {
   role: PlatformRole
   role_name?: string
   restricted_access: boolean
+  status?: 'active' | 'inactive' | 'suspended'
+  level?: number
+  level_name?: string
   permissions: string[]
 }
 

@@ -81,6 +81,11 @@ const compactColumns: Record<string, string[]> = {
   'pause-codes': ['code', 'position', 'campaign_id', 'billable', 'approval', 'time_limit'],
   'custom-fields': ['key', 'type', 'position', 'required', 'read_only'],
   'lead-filters': ['description', 'rules', 'campaign_ids', 'active'],
+  'music-on-hold': ['clips', 'order', 'active'],
+  'queue-groups': ['queues', 'active'],
+  'status-groups': ['statuses'],
+  'cid-groups': ['sources', 'strategy', 'active'],
+  'vm-message-groups': ['messages', 'rotation', 'active'],
 }
 
 function configurationMetrics(kind: string, rows: Row[], total: number) {

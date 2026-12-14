@@ -6,7 +6,7 @@ use App\Modules\CallTimes\CallTimeController;
 use App\Modules\CallTimes\HolidayController;
 use Illuminate\Support\Facades\Route;
 
-foreach (['call-times' => 'call', 'state-call-times' => 'state'] as $path => $kind) {
+foreach (['call-times' => 'call', 'call-time-states' => 'state'] as $path => $kind) {
     Route::prefix('organizations/{organization}/'.$path)->whereNumber('organization')->controller(CallTimeController::class)->group(function () use ($path, $kind): void {
         Route::get('', 'index')->name($path.'.index')->defaults('kind', $kind);
         Route::post('', 'store')->name($path.'.store')->defaults('kind', $kind);

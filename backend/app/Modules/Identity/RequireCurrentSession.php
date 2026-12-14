@@ -16,7 +16,7 @@ final class RequireCurrentSession
     {
         $user = $request->user();
         $session = $request->session();
-        if (! $user instanceof User || ! $user->active || $session->get('identity.version') !== $user->session_version
+        if (! $user instanceof User || ! $user->active || $user->suspended_at !== null || $session->get('identity.version') !== $user->session_version
             || $session->get('identity.expires_at', 0) <= now()->timestamp) {
             Auth::guard('web')->logout();
             $session->invalidate();

@@ -35,6 +35,10 @@ final class RecordingRequest extends ApiRequest
                 'name' => ['required', 'string', 'max:80'],
                 'criteria' => ['required', 'array', 'list', 'min:1', 'max:12'],
                 'criteria.*' => ['required', 'regex:/\A[a-z][a-z0-9_]{0,30}\z/', 'distinct'],
+                'weights' => ['nullable', 'array'],
+                'weights.*' => ['required', 'integer', 'between:1,100'],
+                'critical' => ['nullable', 'array', 'list', 'max:12'],
+                'critical.*' => ['required', 'string', 'distinct'],
             ],
             'assess' => [
                 'template_id' => ['required', 'integer', 'min:1'],
@@ -44,5 +48,26 @@ final class RecordingRequest extends ApiRequest
             ],
             default => [],
         };
+    }
+
+    public function withValidator(\Illuminate\Validation\Validator $validator): void
+    {
+        $validator->after(function ($validator): void {
+            if ($this->route()->getActionMethod() !== 'newTemplate') {
+                return;
+            }
+            $criteria = (array) $this->input('criteria', []);
+            $weights = $this->input('weights');
+            if (is_array($weights) && $weights !== []) {
+                if (array_diff($criteria, array_keys($weights)) || array_diff(array_keys($weights), $criteria)) {
+                    $validator->errors()->add('weights', 'Give a weight to every criterion, and only to criteria in this template.');
+                } elseif (array_sum($weights) !== 100) {
+                    $validator->errors()->add('weights', 'Weights must add up to 100.');
+                }
+            }
+            if (array_diff((array) $this->input('critical', []), $criteria)) {
+                $validator->errors()->add('critical', 'Critical criteria must be criteria of this template.');
+            }
+        });
     }
 }

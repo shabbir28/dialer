@@ -88,6 +88,8 @@ final class RecordingController
                 'id' => $row->id,
                 'name' => $row->name,
                 'criteria' => json_decode($row->criteria, true, flags: JSON_THROW_ON_ERROR),
+                'weights' => $row->weights ? json_decode($row->weights, true, flags: JSON_THROW_ON_ERROR) : null,
+                'critical' => json_decode($row->critical ?? '[]', true, flags: JSON_THROW_ON_ERROR),
             ],
         );
     }
@@ -104,6 +106,8 @@ final class RecordingController
                     'organization_id' => $organization,
                     'name' => $r->validated('name'),
                     'criteria' => json_encode($r->validated('criteria'), JSON_THROW_ON_ERROR),
+                    'weights' => $r->validated('weights') ? json_encode($r->validated('weights'), JSON_THROW_ON_ERROR) : null,
+                    'critical' => $r->validated('critical') ? json_encode(array_values($r->validated('critical')), JSON_THROW_ON_ERROR) : null,
                 ]);
                 return ['id' => $id] + $r->validated();
             },
@@ -111,9 +115,17 @@ final class RecordingController
         return ApiResponse::success($r, $data, 201);
     }
 
-    private function answers(object $row): array
+    private function answers(object $row, ?object $template = null): array
     {
-        return [
+        $template ??= DB::table('qa_templates')->where('id', $row->template_id)->first();
+        $scores = json_decode($row->scores, true, flags: JSON_THROW_ON_ERROR);
+        $result = $template === null ? [] : QaScore::evaluate(
+            json_decode($template->criteria, true, flags: JSON_THROW_ON_ERROR),
+            $template->weights ? json_decode($template->weights, true, flags: JSON_THROW_ON_ERROR) : null,
+            $template->critical ? json_decode($template->critical, true, flags: JSON_THROW_ON_ERROR) : null,
+            $scores,
+        );
+        return $result + [
             'id' => $row->id,
             'revision' => $row->revision,
             'template_id' => $row->template_id,
@@ -151,28 +163,7 @@ final class RecordingController
                 ->where('organization_id', $organization)
                 ->where('id', $r->integer('template_id'))
                 ->firstOrFail();
-            $keys = json_decode($template->criteria, true, flags: JSON_THROW_ON_ERROR);
-            $scores = $r->validated('scores');
-            if (array_diff($keys, array_keys($scores)) || array_diff(array_keys($scores), $keys)) {
-                throw ValidationException::withMessages([
-                    'scores' => ['Score every criterion in the selected template.'],
-                ]);
-            }
-            $key = [
-                'organization_id' => $organization,
-                'recording_id' => $recording,
-                'template_id' => $template->id,
-                'reviewer_id' => $r->user()->id,
-            ];
-            $current = (int) DB::table('qa_evaluations')->where($key)->max('revision');
-            abort_if($current !== $r->integer('base_revision'), 409);
-            $id = DB::table('qa_evaluations')->insertGetId(
-                $key + [
-                    'scores' => json_encode(array_map('intval', $scores), JSON_THROW_ON_ERROR),
-                    'revision' => $current + 1,
-                    'created_at' => now(),
-                ],
-            );
+            $id = app(QaEvaluationWriter::class)->write($organization, $recording, $template, $r->user()->id, $r->validated('scores'), $r->integer('base_revision'));
             AuditTrail::record($r, 'recordings.evaluation.revised', 'organization:' . $organization, $id);
             return $this->answers(DB::table('qa_evaluations')->where('id', $id)->firstOrFail());
         });

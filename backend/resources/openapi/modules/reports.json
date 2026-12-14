@@ -1092,7 +1092,20 @@
                       "call-history",
                       "recordings",
                       "admin-activity",
-                      "billing-usage"
+                      "billing-usage",
+                      "agent-calls",
+                      "calls-by-day",
+                      "calls-by-hour",
+                      "agent-dispositions",
+                      "system-summary",
+                      "server-health",
+                      "timeclock",
+                      "timeclock-detail",
+                      "timeclock-status",
+                      "group-hourly",
+                      "transfers",
+                      "call-control-audit",
+                      "schedule-adherence"
                     ]
                   },
                   "from": {

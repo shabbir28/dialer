@@ -27,11 +27,6 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
             Route::put('presence', 'presence')->name('agent-portal.presence');
             Route::post('actions', 'action')->name('agent-portal.action');
         });
-    Route::controller(\App\Modules\Agents\TimeclockController::class)->prefix('organizations/{organization}/timeclock')->whereNumber('organization')->group(function (): void {
-        Route::get('', 'state')->name('timeclock.state');
-        Route::post('', 'punch')->name('timeclock.punch');
-        Route::get('report', 'report')->name('timeclock.report');
-    });
     Route::get('organizations/{organization}/softphone/script', [\App\Modules\Scripts\ScriptController::class, 'agent'])
         ->whereNumber('organization')->name('softphone.script');
     Route::get('organizations/{organization}/softphone/auto-next', \App\Modules\Agents\SoftphoneAutoController::class)
@@ -64,6 +59,20 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         ->whereNumber('organization')->name('softphone.webrtc');
     Route::get('organizations/{organization}/softphone/lead', \App\Modules\Agents\SoftphoneLeadController::class)
         ->whereNumber('organization')->name('softphone.lead');
+    // The agent sees only reviews about their own calls, after approval, so these sit outside the recordings domain.
+    Route::controller(\App\Modules\QualityControl\QaReviewController::class)->prefix('organizations/{organization}/qa-reviews')->whereNumber('organization')->group(function (): void {
+        Route::get('mine', 'mine')->name('qa-reviews.mine');
+        Route::post('{review}/acknowledge', 'acknowledge')->whereNumber('review')->name('qa-reviews.acknowledge');
+        Route::post('{review}/dispute', 'dispute')->whereNumber('review')->name('qa-reviews.dispute');
+    });
+    Route::controller(\App\Modules\TimeClock\TimeClockController::class)->prefix('organizations/{organization}/time-clock')->whereNumber('organization')->group(function (): void {
+        Route::get('', 'show')->name('time-clock.show');
+        Route::get('entries', 'entries')->name('time-clock.entries');
+        Route::post('clock-in', 'clockIn')->name('time-clock.in');
+        Route::post('clock-out', 'clockOut')->name('time-clock.out');
+    });
+    Route::get('organizations/{organization}/softphone/presets', [\App\Modules\DialPolicy\DialPresetController::class, 'mine'])
+        ->whereNumber('organization')->name('dial-presets.mine');
     Route::post('organizations/{organization}/softphone/dial', \App\Modules\Agents\SoftphoneDialController::class)
         ->whereNumber('organization')->name('softphone.dial');
     Route::controller(\App\Modules\Agents\SoftphoneControlController::class)->prefix('organizations/{organization}/softphone')->whereNumber('organization')->group(function (): void {
@@ -76,6 +85,7 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
     });
     Route::controller(\App\Modules\Agents\SoftphoneLiveController::class)->group(function (): void {
         Route::get('organizations/{organization}/softphone/live', 'state')->whereNumber('organization')->name('softphone.live');
+        Route::get('organizations/{organization}/softphone/queue', \App\Modules\Agents\SoftphoneQueueController::class)->whereNumber('organization')->name('softphone.queue');
         Route::get('organizations/{organization}/softphone/transfer-targets', 'targets')->whereNumber('organization')->name('softphone.transfer-targets');
         Route::post('organizations/{organization}/softphone/transfer', 'transfer')->whereNumber('organization')->name('softphone.transfer');
     });
@@ -139,6 +149,10 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         'admin-system-settings' => 'system',
         'billing' => 'billing',
         'integrations' => 'integrations',
+        'timeclock' => 'agents',
+        'quality-control' => 'recordings',
+        'state-call-times' => 'campaigns',
+        'dial-policy' => 'campaigns',
     ];
     foreach ($modules as $file => $domain) {
         Route::middleware(\App\Modules\Workspace\RequireDomainPermission::class.':'.$domain)->group(__DIR__.'/'.$file.'.php');

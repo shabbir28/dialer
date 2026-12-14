@@ -21,6 +21,7 @@ Route::prefix("organizations/{organization}")->group(function (): void {
         ->name("branches.update");
     Route::get("teams/{team}/vicidial", [\App\Modules\Organizations\GroupVicidialController::class, "show"])->whereNumber("team");
     Route::put("teams/{team}/vicidial", [\App\Modules\Organizations\GroupVicidialController::class, "update"])->whereNumber("team");
+    Route::get('team-numbers', [StructureController::class, 'numbers'])->name('teams.numbers');
     Route::apiResource("teams", StructureController::class)->except("update")->whereNumber("team");
     Route::patch("teams/{team}", [StructureController::class, "update"])
         ->whereNumber("team")

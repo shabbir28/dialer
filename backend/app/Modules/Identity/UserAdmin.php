@@ -44,8 +44,13 @@ final class UserAdmin
                 } elseif (isset($values['organization_id'])) {
                     throw ValidationException::withMessages(['organization_id' => ['Choose Agent, a custom Softphone role or an extension to set a workspace.']]);
                 }
+                if (isset($values['level']) && ! $actor->isSuperAdmin() && $values['level'] >= UserLevels::for($actor)) {
+                    throw ValidationException::withMessages(['level' => ['Choose a level below your own.']]);
+                }
                 $user = User::create(['name' => $values['name'], 'email' => $values['email'],
-                    'password' => $values['password'], ...$assignment])->refresh();
+                    'password' => $values['password'], ...$assignment])->forceFill(['user_level' => $values['level'] ?? null]);
+                $user->save();
+                $user->refresh();
                 AuditTrail::record($request, 'identity.user.created', 'platform', $user->id);
                 if ($organization !== null) {
                     $organization->members()->attach($user->id, ['role' => 'viewer', 'team_id' => $team]);
@@ -70,11 +75,21 @@ final class UserAdmin
             $actorId = $request->user()->id;
             $users = User::query()->whereIn('id', [$actorId, $id])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $actor = $users->get($actorId);
-            $permission = $ability === 'revokeSessions' ? 'identity.sessions.revoke' : 'identity.users.manage';
+            // Suspending and ending sessions have their own permissions, separate from full user management.
+            $allowed = match ($ability) {
+                'revokeSessions' => ['identity.sessions.revoke'],
+                'suspend', 'resume' => ['identity.users.manage', 'identity.users.suspend'],
+                default => ['identity.users.manage'],
+            };
             // A Team Lead may act on their own agents; the policy below checks which ones.
-            abort_unless($actor && ($actor->hasPermission($permission) || $actor->hasPermission('identity.users.manage_team')), 403);
+            $allowed[] = 'identity.users.manage_team';
+            abort_unless($actor && collect($allowed)->contains(fn (string $permission) => $actor->hasPermission($permission)), 403);
             $user = $users->get($id);
             abort_unless($user, 404);
+            // Without full user management an actor only reaches the accounts the directory shows them.
+            if (! $actor->hasPermission('identity.users.manage')) {
+                abort_unless(User::query()->visibleInIdentityDirectory($actor)->whereKey($id)->exists(), 404);
+            }
             Gate::forUser($actor)->authorize($ability, $user);
 
             $invalidate = $ability !== 'update';
@@ -84,11 +99,33 @@ final class UserAdmin
                     if ($assignment['platform_role'] !== $user->platform_role || $assignment['platform_role_id'] !== $user->platform_role_id) {
                         abort_if($actor->is($user), 403);
                         abort_unless($actor->hasPermission('identity.users.manage'), 403, 'A Team Lead cannot change roles.');
+                        // Only a Super Admin hands out the Super Admin role, and one must always remain.
+                        abort_if($assignment['platform_role'] === User::ROLES['super_admin'] && ! $actor->isSuperAdmin(), 403);
+                        if ($user->isSuperAdmin() && ! self::anotherSuperAdmin($user->id)) {
+                            throw ValidationException::withMessages(['role' => ['At least one active Super Admin must remain.']]);
+                        }
+                        AuditTrail::record($request, 'identity.user.role.changed', 'platform', $id,
+                            ['from' => self::roleCode($user), 'to' => $assignment['platform_role'] === 'custom' ? 'custom:'.$assignment['platform_role_id'] : $assignment['platform_role']]);
                         $user->fill($assignment);
                         $invalidate = true;
                     }
                 }
                 $user->name = $changes['name'] ?? $user->name;
+                if (isset($changes['receives_queue_calls']) && $changes['receives_queue_calls'] !== (bool) $user->receives_queue_calls) {
+                    AuditTrail::record($request, 'identity.user.queue_calls.changed', 'platform', $id, ['from' => (int) $user->receives_queue_calls, 'to' => (int) $changes['receives_queue_calls']]);
+                    $user->receives_queue_calls = $changes['receives_queue_calls'];
+                }
+                if (isset($changes['level']) && $changes['level'] !== UserLevels::for($user)) {
+                    if (! UserLevels::mayAssign($actor, $user, $changes['level'])) {
+                        throw ValidationException::withMessages(['level' => ['You can only set levels below your own, for people below your level.']]);
+                    }
+                    abort_if($user->isSuperAdmin(), 422, 'The Super Admin level is fixed.');
+                    AuditTrail::record($request, 'identity.user.level.changed', 'platform', $id, ['from' => UserLevels::for($user), 'to' => $changes['level']]);
+                    $user->user_level = $changes['level'];
+                }
+            } elseif ($ability === 'suspend' || $ability === 'resume') {
+                $user->suspended_at = $ability === 'suspend' ? now() : null;
+                $invalidate = $ability === 'suspend';
             } elseif ($ability === 'deactivate') {
                 $user->active = false;
             } elseif ($ability === 'delete') {
@@ -105,9 +142,15 @@ final class UserAdmin
                 $user->session_version++;
                 DB::table('sessions')->where('user_id', $id)->delete();
             }
+            if (in_array($ability, ['suspend', 'deactivate', 'revokeSessions'], true)) {
+                // API keys are credentials too: they stop working together with the sessions.
+                DB::table('personal_access_tokens')->where('tokenable_type', User::class)->where('tokenable_id', $id)->delete();
+            }
             $user->save();
             $action = match ($ability) {
                 'deactivate' => 'identity.user.deactivated',
+                'suspend' => 'identity.user.suspended',
+                'resume' => 'identity.user.resumed',
                 'delete' => 'identity.user.deleted',
                 'revokeSessions' => 'identity.sessions.revoked',
                 default => 'identity.user.updated',
@@ -116,5 +159,17 @@ final class UserAdmin
 
             return $user;
         }, 3);
+    }
+
+    /** Stored role identifier, as kept in the audit details (for example operator, agent, custom:3). */
+    private static function roleCode(User $user): string
+    {
+        return $user->platform_role === 'custom' ? 'custom:'.$user->platform_role_id : (string) $user->platform_role;
+    }
+
+    private static function anotherSuperAdmin(int $except): bool
+    {
+        return User::query()->where('platform_role', User::ROLES['super_admin'])->where('active', true)
+            ->whereNull('suspended_at')->whereNull('deleted_at')->whereKeyNot($except)->exists();
     }
 }

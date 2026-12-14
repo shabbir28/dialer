@@ -49,6 +49,7 @@ final class RegistryRequest extends ApiRequest
                     'profile'=>'sometimes|required|array',
                     'expected_profile_version'=>[Rule::requiredIf($this->has('profile')),Rule::prohibitedIf(!$this->has('profile')),'integer:strict','min:0'],
                 ] : [])],
+            'clone' => ['code' => ['required', 'string', 'regex:/^[A-Z0-9][A-Z0-9_-]{0,47}$/D'], 'name' => ['required', 'string', 'max:100']],
             'draft' => ['desired_state' => ['required', Rule::in($type->states())],
                 'rollback_plan' => ['required', 'string', 'min:8', 'max:320'],
                 ...($type === RegistryType::Campaign ? CampaignOptions::rules((int) $this->route('organization')) : [])],

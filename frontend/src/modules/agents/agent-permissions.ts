@@ -5,6 +5,8 @@ export const dialerPermissions = [
   ['hangup', 'Hang up', 'End or decline a simulated call from the Softphone.'],
   ['pause', 'Pause', 'Pause availability for new calls.'],
   ['callback_disposition', 'Callback disposition', 'Mark a saved call as callback requested.'],
+  ['threeway', 'Three-way calling', 'Start a warm transfer and join all three parties.'],
+  ['record', 'Recording controls', 'Pause and resume the recording of the current call.'],
   ['call_history', 'My call history', 'Read personal call history in the current workspace.'],
 ] as const
 

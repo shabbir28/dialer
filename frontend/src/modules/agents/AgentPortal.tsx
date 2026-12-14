@@ -1,14 +1,29 @@
-import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Pause, Play, RefreshCw } from 'lucide-react'
+import { LogOut, Pause, Play, RefreshCw } from 'lucide-react'
 import { ConsoleFrame } from '../../ContactCenterLayouts'
 import { Button, ErrorState, PageHeader, Skeleton, Status } from '../../ui'
 import { apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 import { Softphone } from '../management/Softphone'
-import { CallHistory } from '../call-history/workspace'
-import { Timeclock } from '../timeclock/Timeclock'
 import { agentPortalPath, type AgentState } from './agent-permissions'
+import { MyClock } from '../timeclock/workspace'
+import { Mine as MyQaResults } from '../qa/workspace'
+import { TwoFactorPanel } from '../security/TwoFactorPanel'
+import { SessionsPanel } from '../security/SessionsPanel'
+import { LoginHistoryRows } from '../security/LoginHistory'
+
+function MyAccount({ orgId }: { orgId: number }) {
+  const base = '/api/v1/organizations/' + orgId
+  return (
+    <section className="space-y-4" aria-label="My account">
+      <MyClock base={base} />
+      <MyQaResults base={base} />
+      <TwoFactorPanel />
+      <SessionsPanel />
+      <section className="panel p-6"><h2>My sign-in history</h2><LoginHistoryRows path="/api/v1/auth/login-history" /></section>
+    </section>
+  )
+}
 
 export default function AgentPortal() {
   const { orgId } = useWorkspace()
@@ -16,7 +31,9 @@ export default function AgentPortal() {
 }
 
 function AgentDesk({ orgId }: { orgId: number }) {
-  const { session, organizations } = useWorkspace()
+  const { session, organizations, signOut } = useWorkspace()
+  // Level 1 (Outbound Agent) works from the web phone only; everything else on this page is hidden.
+  const phoneOnly = session?.level === 1
   const cache = useQueryClient()
   const key = ['agent-portal', orgId, session?.id]
   const path = agentPortalPath(orgId)
@@ -25,51 +42,28 @@ function AgentDesk({ orgId }: { orgId: number }) {
     refetchInterval: 15000,
   })
   const presence = useMutation({
-    mutationFn: ({ paused, code }: { paused: boolean; code?: string }) => apiRequest<AgentState>(path + '/presence', { method: 'PUT', body: JSON.stringify({ paused, ...(code ? { pause_code: code } : {}) }) }),
-    onSuccess: (response) => { cache.setQueryData(key, response); setPicking(false) },
+    mutationFn: (paused: boolean) => apiRequest<AgentState>(path + '/presence', { method: 'PUT', body: JSON.stringify({ paused }) }),
+    onSuccess: (response) => cache.setQueryData(key, response),
     onError: () => void portal.refetch(),
   })
   const agent = portal.data?.data
-  // Campaign pause codes: the agent picks a reason before pausing (required when a campaign forces it).
-  const pauseCodes = useQuery({
-    queryKey: ['softphone-pause-codes', orgId, session?.id],
-    queryFn: async ({ signal }) => (await apiRequest<{ codes: { code: string; name: string }[]; required: boolean }>('/api/v1/organizations/' + orgId + '/softphone/pause-codes', { signal })).data,
-  })
-  const [picking, setPicking] = useState(false)
-  // Hide Call Log Info: Y keeps the agent's call history off the agent screen.
-  const campaignRules = useQuery({
-    queryKey: ['softphone-campaign-settings', orgId, session?.id],
-    queryFn: async ({ signal }) => (await apiRequest<{ settings: Record<string, string> | null }>('/api/v1/organizations/' + orgId + '/softphone/campaign-settings', { signal })).data.settings,
-  })
-  const hideLog = campaignRules.data?.hide_call_log_info === 'Y'
-  const [code, setCode] = useState('')
-  const togglePause = () => {
-    if (!agent) return
-    if (!agent.paused && pauseCodes.data?.codes.length) { setCode(pauseCodes.data.codes[0]?.code ?? ''); setPicking(true); return }
-    presence.mutate({ paused: !agent.paused })
-  }
+  if (phoneOnly) return (
+    <div className="page-stack phone-fit">
+      {portal.isPending && <Skeleton label="Loading web phone" />}
+      {portal.isError && <ErrorState message="Could not load your web phone." retry={() => void portal.refetch()} />}
+      {agent && !portal.isError && <Softphone agent={agent} presencePending={presence.isPending} />}
+    </div>
+  )
   return (
     <div className="page-stack">
       <PageHeader title="Agent" description="Your extension and calls in this workspace.">
         <Button onClick={() => void portal.refetch()} disabled={portal.isFetching}><RefreshCw />Refresh access</Button>
         {agent && (agent.paused || agent.permissions.includes('pause')) && (
-          <Button variant="primary" disabled={presence.isPending} onClick={togglePause}>
+          <Button variant="primary" disabled={presence.isPending} onClick={() => presence.mutate(!agent.paused)}>
             {agent.paused ? <Play /> : <Pause />}{agent.paused ? 'Resume availability' : 'Pause availability'}
           </Button>
         )}
-        {picking && (
-          <span className="phone-pause-pick" role="group" aria-label="Pause code">
-            <select aria-label="Pause code" value={code} onChange={(e) => setCode(e.target.value)}>
-              {!pauseCodes.data?.required && <option value="">No pause code</option>}
-              {pauseCodes.data?.codes.map((c) => <option key={c.code} value={c.code}>{c.code} - {c.name}</option>)}
-            </select>
-            <Button variant="primary" disabled={presence.isPending || (pauseCodes.data?.required && !code)} onClick={() => presence.mutate({ paused: true, code: code || undefined })}>Pause</Button>
-            <Button variant="quiet" onClick={() => setPicking(false)}>Cancel</Button>
-          </span>
-        )}
       </PageHeader>
-      {/* A user group with Force Timeclock Login keeps the softphone closed until the agent clocks in, so the clock is always here. */}
-      <Timeclock orgId={orgId} canReport={false} />
       {portal.isPending && <Skeleton label="Loading agent workspace" />}
       {portal.isError && <ErrorState message="Could not load Agent access." retry={() => void portal.refetch()} />}
       {presence.isError && <ErrorState message={presence.error.message} />}
@@ -82,7 +76,7 @@ function AgentDesk({ orgId }: { orgId: number }) {
             <div><dt className="text-xs text-muted">Call mode</dt><dd className="mt-1">Simulation</dd></div>
           </dl>
           <Softphone agent={agent} presencePending={presence.isPending} />
-          {agent.permissions.includes('call_history') && !hideLog && <CallHistory />}
+          <MyAccount orgId={orgId} />
         </>
       )}
     </div>

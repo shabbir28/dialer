@@ -1018,7 +1018,7 @@
         }
       }
     },
-    "/api/v1/organizations/{organization}/state-call-times": {
+    "/api/v1/organizations/{organization}/call-time-states": {
       "parameters": [
         {
           "name": "organization",
@@ -1034,7 +1034,7 @@
         "tags": [
           "Call Times"
         ],
-        "operationId": "listStateCallTime",
+        "operationId": "listCallTimeState",
         "summary": "List the state call times",
         "security": [
           {
@@ -1072,7 +1072,7 @@
                     "data": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/StateCallTime"
+                        "$ref": "#/components/schemas/CallTimeState"
                       }
                     },
                     "meta": {
@@ -1107,7 +1107,7 @@
         "tags": [
           "Call Times"
         ],
-        "operationId": "createStateCallTime",
+        "operationId": "createCallTimeState",
         "summary": "Add a state call time",
         "security": [
           {
@@ -1137,7 +1137,7 @@
                   ],
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/StateCallTime"
+                      "$ref": "#/components/schemas/CallTimeState"
                     },
                     "meta": {
                       "$ref": "#/components/schemas/Meta"
@@ -1453,7 +1453,7 @@
         }
       }
     },
-    "/api/v1/organizations/{organization}/state-call-times/{code}": {
+    "/api/v1/organizations/{organization}/call-time-states/{code}": {
       "parameters": [
         {
           "name": "organization",
@@ -1478,7 +1478,7 @@
         "tags": [
           "Call Times"
         ],
-        "operationId": "getStateCallTime",
+        "operationId": "getCallTimeState",
         "summary": "Show a state call time",
         "security": [
           {
@@ -1508,7 +1508,7 @@
                   ],
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/StateCallTime"
+                      "$ref": "#/components/schemas/CallTimeState"
                     },
                     "meta": {
                       "$ref": "#/components/schemas/Meta"
@@ -1542,7 +1542,7 @@
         "tags": [
           "Call Times"
         ],
-        "operationId": "updateStateCallTime",
+        "operationId": "updateCallTimeState",
         "summary": "Modify a state call time",
         "security": [
           {
@@ -1572,7 +1572,7 @@
                   ],
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/StateCallTime"
+                      "$ref": "#/components/schemas/CallTimeState"
                     },
                     "meta": {
                       "$ref": "#/components/schemas/Meta"
@@ -1891,7 +1891,7 @@
         "tags": [
           "Call Times"
         ],
-        "operationId": "deleteStateCallTime",
+        "operationId": "deleteCallTimeState",
         "summary": "Delete a state call time",
         "security": [
           {
@@ -2760,7 +2760,7 @@
           }
         }
       },
-      "StateCallTime": {
+      "CallTimeState": {
         "type": "object",
         "required": [
           "code",

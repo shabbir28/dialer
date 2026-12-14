@@ -273,9 +273,33 @@
 :root .sidebar .nav-link:hover .nav-tile, :root .sidebar .group-switch:hover .nav-tile { transform: scale(1.12); }
 :root .sidebar a.nav-link[href$='/dashboard'] .nav-tile { color: #349daf; background: color-mix(in srgb, #349daf 14%, transparent); }
 :root .sidebar  a.nav-link[href$='/NONE'] .nav-tile { color: #349daf; background: color-mix(in srgb, #349daf 14%, transparent); }
+:root .sidebar a.nav-link[href$='/monitoring'] .nav-tile { color: #e5584f; background: color-mix(in srgb, #e5584f 14%, transparent); }
+:root .sidebar a.nav-link[href$='/recordings'] .nav-tile { color: #8b6cf0; background: color-mix(in srgb, #8b6cf0 14%, transparent); }
+:root .sidebar a.nav-link[href$='/qa-reviews'] .nav-tile { color: #6c8cf0; background: color-mix(in srgb, #6c8cf0 14%, transparent); }
+:root .sidebar a.nav-link[href$='/callbacks'] .nav-tile { color: #1fb5d4; background: color-mix(in srgb, #1fb5d4 14%, transparent); }
+:root .sidebar a.nav-link[href$='/servers'] .nav-tile { color: #4f9cf0; background: color-mix(in srgb, #4f9cf0 14%, transparent); }
+:root .sidebar a.nav-link[href$='/agents'] .nav-tile { color: #2fb67c; background: color-mix(in srgb, #2fb67c 14%, transparent); }
+:root .sidebar a.nav-link[href$='/report-system-summary'] .nav-tile { color: #2fb67c; background: color-mix(in srgb, #2fb67c 14%, transparent); }
+:root .sidebar a.nav-link[href$='/report-user-stats'] .nav-tile { color: #4f7cf0; background: color-mix(in srgb, #4f7cf0 14%, transparent); }
+:root .sidebar a.nav-link[href$='/report-calls-by-day'] .nav-tile { color: #8a9be8; background: color-mix(in srgb, #8a9be8 14%, transparent); }
+:root .sidebar a.nav-link[href$='/report-calls-by-hour'] .nav-tile { color: #1fb5d4; background: color-mix(in srgb, #1fb5d4 14%, transparent); }
+:root .sidebar a.nav-link[href$='/report-dispositions'] .nav-tile { color: #2fb67c; background: color-mix(in srgb, #2fb67c 14%, transparent); }
+:root .sidebar a.nav-link[href$='/report-server-health'] .nav-tile { color: #4f9cf0; background: color-mix(in srgb, #4f9cf0 14%, transparent); }
+:root .sidebar a.nav-link[href$='/compliance'] .nav-tile { color: #2fb67c; background: color-mix(in srgb, #2fb67c 14%, transparent); }
+:root .sidebar a.nav-link[href$='/routing'] .nav-tile { color: #8b6cf0; background: color-mix(in srgb, #8b6cf0 14%, transparent); }
+:root .sidebar a.nav-link[href$='/dialing'] .nav-tile { color: #e5584f; background: color-mix(in srgb, #e5584f 14%, transparent); }
+:root .sidebar a.nav-link[href$='/billing'] .nav-tile { color: #e0a030; background: color-mix(in srgb, #e0a030 14%, transparent); }
+:root .sidebar a.nav-link[href$='/integrations'] .nav-tile { color: #1fb5d4; background: color-mix(in srgb, #1fb5d4 14%, transparent); }
+:root .sidebar a.nav-link[href$='/system'] .nav-tile { color: #4f7cf0; background: color-mix(in srgb, #4f7cf0 14%, transparent); }
+:root .sidebar a.nav-link[href$='/provider'] .nav-tile { color: #4f9cf0; background: color-mix(in srgb, #4f9cf0 14%, transparent); }
+:root .sidebar a.nav-link[href$='/organizations'] .nav-tile { color: #8a9be8; background: color-mix(in srgb, #8a9be8 14%, transparent); }
+:root .sidebar a.nav-link[href$='/organization-structure'] .nav-tile { color: #2fb67c; background: color-mix(in srgb, #2fb67c 14%, transparent); }
+:root .sidebar a.nav-link[href$='/time-clock'] .nav-tile { color: #e0a030; background: color-mix(in srgb, #e0a030 14%, transparent); }
 :root .sidebar a.nav-link[href$='/reports'] .nav-tile { color: #4f7cf0; background: color-mix(in srgb, #4f7cf0 14%, transparent); }
 :root .sidebar a.nav-link[href$='/call-history'] .nav-tile { color: #4f9cf0; background: color-mix(in srgb, #4f9cf0 14%, transparent); }
 :root .sidebar a.nav-link[href$='/campaigns'] .nav-tile { color: #e5588f; background: color-mix(in srgb, #e5588f 14%, transparent); }
+:root .sidebar a.nav-link[href$='/state-call-times'] .nav-tile { color: #d9822b; background: color-mix(in srgb, #d9822b 14%, transparent); }
+:root .sidebar a.nav-link[href$='/dialing-aids'] .nav-tile { color: #2fb67c; background: color-mix(in srgb, #2fb67c 14%, transparent); }
 :root .sidebar a.nav-link[href$='/search-lead'] .nav-tile { color: #8b6cf0; background: color-mix(in srgb, #8b6cf0 14%, transparent); }
 :root .sidebar a.nav-link[href$='/lead-vendors'] .nav-tile { color: #2fb67c; background: color-mix(in srgb, #2fb67c 14%, transparent); }
 :root .sidebar a.nav-link[href$='/leads'] .nav-tile { color: #2fb67c; background: color-mix(in srgb, #2fb67c 14%, transparent); }
@@ -287,7 +311,6 @@
 :root .sidebar a.nav-link[href$='/audio-library'] .nav-tile { color: #8b6cf0; background: color-mix(in srgb, #8b6cf0 14%, transparent); }
 :root .sidebar a.nav-link[href$='/soundboards'] .nav-tile { color: #e5588f; background: color-mix(in srgb, #e5588f 14%, transparent); }
 :root .sidebar a.nav-link[href$='/time-conditions'] .nav-tile { color: #8a9be8; background: color-mix(in srgb, #8a9be8 14%, transparent); }
-:root .sidebar a.nav-link[href$='/scripts'] .nav-tile,
 :root .sidebar a.nav-link[href$='/agent-scripts'] .nav-tile { color: #4f7cf0; background: color-mix(in srgb, #4f7cf0 14%, transparent); }
 :root .sidebar a.nav-link[href$='/disposition-codes'] .nav-tile { color: #2fb67c; background: color-mix(in srgb, #2fb67c 14%, transparent); }
 :root .sidebar a.nav-link[href$='/pause-codes'] .nav-tile { color: #4f9cf0; background: color-mix(in srgb, #4f9cf0 14%, transparent); }
@@ -411,3 +434,30 @@
 :root .notif-empty { margin: 0; padding: 18px 14px; color: var(--quiet); font-size: 13px; line-height: 1.55; }
 @keyframes notif-in { from { opacity: 0; transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) { :root .notif-menu { animation: none; } }
+
+/* ---- Skeleton: compact, no wasted padding ---- */
+:root .skeleton { padding: 0; gap: 14px; }
+:root .sk-table { border-radius: 12px; }
+:root .sk-row { gap: 16px; padding: 10px 14px; }
+:root .sk-row .sk-bar { height: 10px; }
+:root .sk-card { padding: 14px; gap: 10px; }
+:root .sk-six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+:root .sk-panels { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; }
+:root .sk-panels .sk-table { padding: 14px; gap: 12px; min-height: 140px; }
+@media (max-width: 1280px) { :root .sk-six { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 900px) { :root .sk-six { grid-template-columns: repeat(2, minmax(0, 1fr)); } :root .sk-panels { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---- Skeleton: no flash on quick loads ---- */
+:root .skeleton { opacity: 0; transition: opacity .25s ease; }
+:root .skeleton.sk-show { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { :root .skeleton { transition: none; } }
+:root .sidebar a.nav-link[href$='/vicidial'] .nav-tile { color: #e5584f; background: color-mix(in srgb, #e5584f 14%, transparent); }
+
+.link-button{background:none;border:0;padding:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
+.link-button:hover{text-decoration:none}
+
+/* Portal pages (Agent / web phone): the navbar is stuck to the very top edge of the screen and stays there. */
+:root body .station { margin: 0; padding: 0; border-radius: 0; border-top: 0; border-image: none; border-left: 0; border-right: 0; min-height: 100dvh; overflow: visible; }
+:root body .station > .station-head { position: sticky; top: 0; z-index: 30; margin: 0; padding: 4px 20px; gap: 8px 16px; background: var(--surface); border-radius: 0; }
+:root body .station-head .dialvora-brand .dialvora-full { width: 72px; margin: -8px 0 -10px; }
+:root body .station > main { padding: 12px 20px 16px; }

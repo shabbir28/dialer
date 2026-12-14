@@ -16,6 +16,17 @@ final class PlatformRole extends Model
 
     protected $fillable = ['name', 'name_key'];
 
+    protected function casts(): array
+    {
+        return ['permissions' => 'array'];
+    }
+
+    /** Extra permissions on top of the Softphone, always limited to what the catalog allows. */
+    public function extraPermissions(): array
+    {
+        return array_values(array_intersect(PermissionCatalog::keys(), (array) ($this->permissions ?? [])));
+    }
+
     public function code(): string
     {
         return 'custom:'.$this->getKey();

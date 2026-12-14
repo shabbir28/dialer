@@ -13,6 +13,7 @@ import { agentPortalPath, type AgentAction, type AgentState, type DialerPermissi
 import { AutoDialMode, useAutoLead, type DialMode } from './AutoDialMode'
 import { SoftphoneNotes } from './SoftphoneNotes'
 import { ScriptFrame } from '../scripts/ScriptsModule'
+import { SoftphoneQueue } from './SoftphoneQueue'
 import './softphone.css'
 
 type Outcome = 'completed' | 'missed' | 'declined' | 'cancelled' | 'busy' | 'no_answer'
@@ -110,7 +111,7 @@ function MicrophoneCheck({ muted, live = false }: { muted: boolean; live?: boole
     <div className="phone-mic">
       <Button onClick={() => void toggle()}><Mic />{stream ? 'Stop microphone test' : 'Test microphone'}</Button>
       {stream && <meter aria-label="Microphone level" min={0} max={100} value={muted ? 0 : level} />}
-      <small>{problem || (live ? 'The level is measured on this computer. This is a live call: your voice is sent to the other person unless you mute.' : 'The level is measured on this computer. Audio is not recorded or transmitted.')}</small>
+      <small className={problem ? "phone-mic-problem" : undefined}>{problem || (live ? 'The level is measured on this computer. This is a live call: your voice is sent to the other person unless you mute.' : 'The level is measured on this computer. Audio is not recorded or transmitted.')}</small>
     </div>
   )
 }
@@ -126,6 +127,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const base = '/api/v1/organizations/' + org + '/softphone'
   const allows = (permission: DialerPermission) => !agent || agent.permissions.includes(permission)
   const canReadHistory = allows('call_history')
+  const phoneOnly = !agent && session?.role.startsWith('custom:') === true && session.permissions.every(item => item === 'softphone.read')
   const canDispatch = !agent && (session?.permissions.includes('agents.read') === true || session?.role.startsWith('custom:') === true)
   const [wanted, setMode] = useState<'active' | 'manual'>('active')
   const [autoCall, setAutoCall] = useState(false)
@@ -239,6 +241,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const inboundAllowed = allows('inbound_calls') && assignment.data?.data.can_receive === true
   const canReceive = inboundAllowed && ready
   const [phase, setPhase] = useState<Phase>('idle')
+  const [number, setNumber] = useState('')
+  const presets = useQuery({ queryKey: ['softphone-presets', org], enabled: !!org, retry: false, queryFn: ({ signal }) => apiRequest<{ id: number; name: string; number: string }[]>(base + '/presets', { signal }) })
   const [call, setCall] = useState<ActiveCall | null>(null)
   // The script of the call's list, user group or campaign, with the lead's values filled in.
   const script = useQuery({
@@ -254,7 +258,6 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     queryFn: async ({ signal }) => (await apiRequest<{ lead: { id: number; list_id?: number; list_name: string; fields: { key: string; label: string; value: string }[] } | null }>(base + '/lead?number=' + encodeURIComponent(call!.number), { signal })).data.lead,
     staleTime: 60_000,
   })
-  const [number, setNumber] = useState('')
   const [muted, setMuted] = useState(false)
   const [held, setHeld] = useState(false)
   const [panel, setPanel] = useState<'none' | 'keypad' | 'transfer'>('none')
@@ -831,7 +834,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
         </div>
       )}
       {!agent && <PageHeader title="Softphone" description={browser.state === 'off' || browser.state === 'failed'
-        ? 'Practice the full call flow. Saved calls appear under Call history. Calls are simulated unless live calling is switched on for your extension.'
+        ? (phoneOnly ? 'Practice the full call flow. Calls are simulated unless live calling is switched on for your extension.' : 'Practice the full call flow. Saved calls appear under Call history. Calls are simulated unless live calling is switched on for your extension.')
         : 'Your browser is the phone. Calls to numbers on the lab list are real; any other number is a rehearsal.'}>
         <Button onClick={() => {
           void assignment.refetch()
@@ -844,6 +847,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       </PageHeader>}
       {assignment.isError && <ErrorState message={assignment.error.message} retry={() => void assignment.refetch()} />}
       <div className="phone-layout">
+        <SoftphoneQueue org={org} />
         <section className="panel phone" aria-label="Phone">
           <header>
             <div className="phone-line">
@@ -903,6 +907,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
             <span className="phone-availability">
               <Status tone={state === 'Ready' ? 'good' : 'warn'}>{state}</Status>
             </span>
+            {extension && assignment.isSuccess && <p className="phone-inbound-line">Inbound number: <strong>{inboundNumbers.length ? inboundNumbers.map(item => item.display || item.number).join(', ') : 'not assigned'}</strong> <span>→ ext {extension.number}</span> · Outbound number: <strong>{outbound || 'not set'}</strong></p>}
             {!extension && assignment.isSuccess && (session?.permissions.includes('carriers.read')
               ? <Link className="phone-line-help" to="/admin/phones">Assign one in Extensions</Link>
               : agent && <small className="phone-line-help">Ask an administrator to assign your extension.</small>)}
@@ -938,12 +943,13 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
           {liveNote && <p role="status" className="phone-live">{liveNote}</p>}
           {phase === 'idle' && (
             <form onSubmit={submit} className="phone-body">
-              {mode === 'active' ? <p role="status">{autoNotice ? autoNotice + ' Choose Manual to dial a number yourself.' : 'Finding the next eligible lead…'}</p> : canDial ? <>
+              {mode === 'active' ? <p role="status" className="phone-wait">{autoNotice && !autoNotice.startsWith('No eligible') ? autoNotice + ' Choose Manual to dial a number yourself.' : 'Active: you will receive customer calls. Please wait.'}</p> : canDial ? <>
                 <div className="phone-display">
                   <input aria-label="Number to call" placeholder="Enter number" value={number} maxLength={36} autoComplete="off"
                     onChange={(e) => { setNumber(e.target.value.replace(/\s/g, '')); setError('') }} />
                   <button type="button" aria-label="Erase last digit" disabled={!number} onClick={() => setNumber(number.slice(0, -1))}><Delete size={18} /></button>
                 </div>
+                {presets.data?.data.length ? <div className="phone-pair" role="group" aria-label="Quick dial">{presets.data.data.map(preset => <Button key={preset.id} onClick={() => { setNumber(preset.number.replace(/\s/g, '')); setError('') }}>{preset.name}</Button>)}</div> : null}
                 {keypad}
                 <button type="submit" className="phone-call" disabled={!number || requestingAction || changingControls || wrapLeft > 0}><Phone size={18} />Call</button>
               </> : <p className="text-muted">{paused ? 'Resume availability to start new calls.' : !ready ? 'Waiting for softphone availability.' : rules?.manual_dial_allowed === 'N' ? 'Manual dialing is turned off for your account.' : 'Manual dial is disabled for your group.'}</p>}
@@ -957,11 +963,12 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
           )}
 
           {(live || phase === 'incoming') && call && (
-            <div className="phone-body phone-active">
+            <div className={'phone-body phone-active' + (call.direction === 'inbound' ? ' phone-incoming' : '')}>
               <p className="phone-direction">{call.direction === 'inbound' ? 'Incoming' : 'Outgoing'}</p>
               <p className="phone-number">{call.number}</p>
               {statusLine && <p className="phone-note-hint">{statusLine}</p>}
               {rules?.comments_all_tabs === 'ENABLED' && leadComments && <p className="phone-note-hint" role="note">Lead comments: {leadComments}</p>}
+              {call.direction === 'inbound' && <p className="phone-inbound-number">Inbound number: {inboundNumbers.length ? inboundNumbers.map(item => item.display || item.number).join(', ') : 'not assigned'}</p>}
               <p className="phone-timer" role="status">{phase === 'connected' ? state + ' · ' + clock(seconds) : state}</p>
               {phase === 'incoming' && (
                 <div className="phone-pair">
@@ -986,12 +993,12 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                     <button type="button" aria-pressed={muted} onClick={() => { const next = !muted; setMuted(next); if (liveMode) browser.mute(next) }}>{muted ? <MicOff /> : <Mic />}{muted ? 'Unmute' : 'Mute'}</button>
                     {liveMode && <button type="button" aria-pressed={noise} onClick={toggleNoise}><AudioLines />Noise {noise ? 'on' : 'off'}</button>}
                     {warm === 'none' && <button type="button" aria-pressed={held} disabled={requestingAction} onClick={() => void toggleHold()}>{held ? <Play /> : <Pause />}{held ? 'Resume' : 'Hold'}</button>}
-                    {liveMode && recordingOn && rules?.recording_allowed !== 'N' && <button type="button" aria-pressed={recording === 'paused'} disabled={requestingAction} onClick={() => void toggleRecording()}><CircleDot />{recording === 'paused' ? 'Resume recording' : 'Pause recording'}</button>}
+                    {liveMode && recordingOn && allows('record') && rules?.recording_allowed !== 'N' && <button type="button" aria-pressed={recording === 'paused'} disabled={requestingAction} onClick={() => void toggleRecording()}><CircleDot />{recording === 'paused' ? 'Resume recording' : 'Pause recording'}</button>}
                     {!liveMode && <button type="button" aria-pressed={panel === 'keypad'} onClick={() => setPanel(panel === 'keypad' ? 'none' : 'keypad')}><Grid3x3 />Keypad</button>}
                     {rules?.pause_after_next_call === 'ENABLED' && <button type="button" aria-pressed={pauseNext} onClick={() => { pauseAfterThis.current = !pauseAfterThis.current; setPauseNext(pauseAfterThis.current) }}><Pause />Pause after this call</button>}
                     {canTransfer && warm === 'none' && <button type="button" aria-pressed={panel === 'transfer'} onClick={() => setPanel(panel === 'transfer' ? 'none' : 'transfer')}><PhoneForwarded />Transfer</button>}
                   </div>
-                  {panel === 'keypad' && <><output aria-label="Digits sent">{sent || 'Press a key to send a tone'}</output>{keypad}</>}
+                  {panel === 'keypad' && <><div className="phone-sent"><output aria-label="Digits sent">{sent || 'Press a key to send a tone'}</output>{sent && <><button type="button" aria-label="Erase last digit" onClick={() => setSent(value => value.slice(0, -1))}><Delete size={18} /></button><button type="button" onClick={() => setSent('')}>Clear</button></>}</div>{keypad}</>}
                   {liveMode && recordingOn && <p role="status" className="phone-live"><CircleDot size={14} /> {recording === 'paused' ? 'Recording paused: nothing is being recorded.' : 'This call is being recorded.'}</p>}
                   {warm === 'consulting' && (
                     <div className="phone-transfer" role="group" aria-label="Warm transfer">
@@ -1008,7 +1015,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                       {liveMode && (
                         <div className="phone-pair" role="group" aria-label="Transfer type">
                           {blindAllowed && <Button aria-pressed={transferMode === 'blind'} onClick={() => setTransferMode('blind')}>Transfer</Button>}
-                          {warmAllowed && <Button aria-pressed={transferMode === 'warm'} onClick={() => setTransferMode('warm')}>Warm transfer</Button>}
+                          {warmAllowed && allows('threeway') && <Button aria-pressed={transferMode === 'warm'} onClick={() => setTransferMode('warm')}>Warm transfer</Button>}
                           <Button aria-pressed={transferMode === 'queue'} onClick={() => setTransferMode('queue')}>To queue</Button>
                         </div>
                       )}

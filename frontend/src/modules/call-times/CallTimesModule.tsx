@@ -38,8 +38,8 @@ interface Holiday {
   user_group: string | null
   revision: number
 }
-type Kind = 'call-times' | 'state-call-times' | 'call-time-holidays'
-const TABS: [Kind, string, string][] = [['call-times', 'Call Times', 'Add A New Call Time'], ['state-call-times', 'State Call Times', 'Add A New State Call Time'], ['call-time-holidays', 'Holidays', 'Add A New Holiday']]
+type Kind = 'call-times' | 'call-time-states' | 'call-time-holidays'
+const TABS: [Kind, string, string][] = [['call-times', 'Call Times', 'Add A New Call Time'], ['call-time-states', 'State Call Times', 'Add A New State Call Time'], ['call-time-holidays', 'Holidays', 'Add A New Holiday']]
 const errorText = (error: unknown) => error instanceof ApiError ? (Object.values(error.fields)[0] ?? error.message) : 'The change could not be saved.'
 const hhmm = (n: number) => String(n).padStart(4, '0')
 
@@ -82,7 +82,7 @@ export function CallTimes() {
               <thead>
                 {kind === 'call-time-holidays'
                   ? <tr><th>Holiday ID</th><th>Name</th><th>Date</th><th>Status</th><th>Start</th><th>Stop</th><th>Admin group</th><th>Modify</th></tr>
-                  : <tr><th>{kind === 'call-times' ? 'Call Time ID' : 'State Call Time ID'}</th><th>Name</th>{kind === 'state-call-times' && <th>State</th>}<th>Default start</th><th>Default stop</th><th>Admin group</th><th>Modify</th></tr>}
+                  : <tr><th>{kind === 'call-times' ? 'Call Time ID' : 'State Call Time ID'}</th><th>Name</th>{kind === 'call-time-states' && <th>State</th>}<th>Default start</th><th>Default stop</th><th>Admin group</th><th>Modify</th></tr>}
               </thead>
               <tbody>
                 {list.data.length === 0 && (
@@ -95,7 +95,7 @@ export function CallTimes() {
                   <tr key={r.code}>
                     <td><button type="button" className="sc-link" onClick={() => go({ view: 'modify', item: r.code })}>{r.code}</button></td>
                     <td>{r.name}</td>
-                    {kind === 'state-call-times' && <td>{r.state}</td>}
+                    {kind === 'call-time-states' && <td>{r.state}</td>}
                     {kind === 'call-time-holidays'
                       ? <><td>{r.holiday_date}</td><td>{r.status}</td><td>{hhmm(r.start_time)}</td><td>{hhmm(r.stop_time)}</td></>
                       : <><td>{hhmm(r.default_start)}</td><td>{hhmm(r.default_stop)}</td></>}
@@ -140,7 +140,7 @@ function Form({ kind, base, orgId, item, canEdit = true, onDone }: { kind: Kind;
   const [deleting, setDeleting] = useState(false)
   const orgBase = base.replace(/\/[a-z-]+$/, '')
   const teams = useQuery({ queryKey: ['ct-groups', orgId], queryFn: ({ signal }) => readDirectory<{ id: number; name: string }>(orgBase + '/teams', signal) })
-  const states = useQuery({ queryKey: ['call-times', orgId, 'state-call-times'], queryFn: ({ signal }) => readDirectory<CallTime>(orgBase + '/state-call-times', signal), enabled: kind === 'call-times' })
+  const states = useQuery({ queryKey: ['call-times', orgId, 'call-time-states'], queryFn: ({ signal }) => readDirectory<CallTime>(orgBase + '/call-time-states', signal), enabled: kind === 'call-times' })
   const holidays = useQuery({ queryKey: ['call-times', orgId, 'call-time-holidays'], queryFn: ({ signal }) => readDirectory<Holiday>(orgBase + '/call-time-holidays', signal), enabled: kind !== 'call-time-holidays' })
 
   const common = { name, comments: comments || null, user_group_id: group ? Number(group) : null }
@@ -148,7 +148,7 @@ function Form({ kind, base, orgId, item, canEdit = true, onDone }: { kind: Kind;
     ? { ...common, holiday_date: date, status, start_time: num(start), stop_time: num(stop), afterhours: after || null }
     : {
       ...common, default_start: num(start), default_stop: num(stop), default_afterhours: after || null,
-      ...(kind === 'state-call-times' ? { state } : {}),
+      ...(kind === 'call-time-states' ? { state } : {}),
       days: Object.fromEntries(DAYS.map((d) => [d, { start: num(days[d].start), stop: num(days[d].stop), afterhours: days[d].afterhours || null }])),
       state_rules: stateRules, holiday_rules: holidayRules,
     }
@@ -162,14 +162,14 @@ function Form({ kind, base, orgId, item, canEdit = true, onDone }: { kind: Kind;
   })
   const submit = (e: FormEvent) => { e.preventDefault(); save.mutate() }
   const toggle = (list: string[], set: (v: string[]) => void, value: string) => set(list.includes(value) ? list.filter((v) => v !== value) : [...list, value])
-  const noun = holiday ? 'holiday' : kind === 'state-call-times' ? 'state call time' : 'call time'
+  const noun = holiday ? 'holiday' : kind === 'call-time-states' ? 'state call time' : 'call time'
   return (
     <form className="sc-form" onSubmit={submit}>
       <h2>{item ? 'Modify ' + noun + ': ' + item.code : 'Add a new ' + noun}</h2>
       <label><span>{holiday ? 'Holiday ID' : 'Call Time ID'}</span><input value={code} onChange={(e) => setCode(e.target.value)} maxLength={holiday ? 30 : 10} disabled={!!item} required pattern={holiday ? '[A-Za-z0-9_\\-]{1,30}' : '[A-Za-z0-9_\\-]{1,10}'} /></label>
       <label><span>Name</span><input value={name} onChange={(e) => setName(e.target.value)} maxLength={holiday ? 100 : 30} disabled={!canEdit} required /></label>
       <label><span>Comments</span><input value={comments} onChange={(e) => setComments(e.target.value)} maxLength={255} disabled={!canEdit} /></label>
-      {kind === 'state-call-times' && <label><span>State (two letters)</span><input value={state} onChange={(e) => setState(e.target.value.toUpperCase())} maxLength={2} disabled={!canEdit} required pattern="[A-Za-z]{2}" /></label>}
+      {kind === 'call-time-states' && <label><span>State (two letters)</span><input value={state} onChange={(e) => setState(e.target.value.toUpperCase())} maxLength={2} disabled={!canEdit} required pattern="[A-Za-z]{2}" /></label>}
       {holiday && (
         <>
           <label><span>Holiday Date</span><input type="date" value={date} onChange={(e) => setDate(e.target.value)} disabled={!canEdit} required /></label>

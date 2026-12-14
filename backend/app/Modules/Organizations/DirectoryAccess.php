@@ -37,9 +37,9 @@ final class DirectoryAccess
                 403, 'Your user group\'s shift is not running right now.');
         }
         // Force Timeclock Login Y (or ADMIN_EXEMPT, as an admin is never bound): the member must be clocked in to use the softphone.
-        if ($ability === 'useSoftphone' && ! $actor->isSuperAdmin() && ! str_starts_with((string) request()->route()?->getName(), 'timeclock.')) {
+        if ($ability === 'useSoftphone' && ! $actor->isSuperAdmin() && ! str_starts_with((string) request()->route()?->getName(), 'time-clock.')) {
             $forced = GroupVicidial::forMember($id, (int) $actor->getKey())['settings']['forced_timeclock_login'] ?? 'N';
-            abort_if(in_array($forced, ['Y', 'ADMIN_EXEMPT'], true) && ! \App\Modules\Agents\TimeclockController::clockedIn($id, (int) $actor->getKey()), 403, 'Clock in on the Timeclock page before you start working.');
+            abort_if(in_array($forced, ['Y', 'ADMIN_EXEMPT'], true) && ! \Illuminate\Support\Facades\DB::table('time_clock_entries')->where('organization_id', $id)->where('user_id', $actor->getKey())->whereNull('clocked_out_at')->exists(), 403, 'Clock in on the Timeclock page before you start working.');
         }
         return $organization;
     }

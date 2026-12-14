@@ -57,6 +57,7 @@ final class SoftphoneLiveController
     {
         abort_unless(app(\App\Modules\Campaigns\CampaignSettings::class)->allows($request->user(), $organization, 'transfers'), 403, 'Transfers are turned off for your account.');
         DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
+        app(\App\Modules\Agents\AgentDialerPolicy::class)->authorize(app(\App\Modules\Agents\AgentDialerPolicy::class)->state($organization, $request->user()), 'transfer');
         $line = $extensions->resolve($organization, $request->user());
         abort_if($line === null, 422, 'No active softphone extension is assigned to you.');
         $target = (string) $request->validated('extension');

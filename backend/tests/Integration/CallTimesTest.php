@@ -41,8 +41,8 @@ final class CallTimesTest extends WorkspaceTestCase
         $this->postJson($this->url('call-times'), $this->time(['code' => 'BAD3', 'days' => ['monday' => ['start' => 1700, 'stop' => 900]]]))->assertStatus(422);
         $this->postJson($this->url('call-times'), $this->time(['code' => 'BAD4', 'state_rules' => ['nope']]))->assertStatus(422);
 
-        $this->postJson($this->url('state-call-times'), ['code' => 'florida', 'state' => 'fl', 'name' => 'Florida', 'default_start' => 800, 'default_stop' => 2000])->assertCreated()->assertJsonPath('data.state', 'FL');
-        $this->postJson($this->url('state-call-times'), ['code' => 'nostate', 'name' => 'No state', 'default_start' => 800, 'default_stop' => 2000])->assertStatus(422);
+        $this->postJson($this->url('call-time-states'), ['code' => 'florida', 'state' => 'fl', 'name' => 'Florida', 'default_start' => 800, 'default_stop' => 2000])->assertCreated()->assertJsonPath('data.state', 'FL');
+        $this->postJson($this->url('call-time-states'), ['code' => 'nostate', 'name' => 'No state', 'default_start' => 800, 'default_stop' => 2000])->assertStatus(422);
         $this->postJson($this->url('call-time-holidays'), ['code' => 'XMAS', 'name' => 'Christmas', 'holiday_date' => '2026-12-25', 'status' => 'ACTIVE', 'start_time' => 0, 'stop_time' => 0])->assertCreated();
         $this->postJson($this->url('call-time-holidays'), ['code' => 'BADD', 'name' => 'Bad', 'holiday_date' => '25/12/2026', 'status' => 'ACTIVE', 'start_time' => 0, 'stop_time' => 0])->assertStatus(422);
 
@@ -50,10 +50,10 @@ final class CallTimesTest extends WorkspaceTestCase
         $this->putJson($this->url('call-times', '/OFFICE'), $edit(['state_rules' => ['florida'], 'holiday_rules' => ['XMAS'], 'expected_revision' => 1]))->assertOk()
             ->assertJsonPath('data.state_rules.0', 'florida')->assertJsonPath('data.revision', 2);
         $this->putJson($this->url('call-times', '/OFFICE'), $edit(['expected_revision' => 1]))->assertStatus(409);
-        $this->deleteJson($this->url('state-call-times', '/florida'))->assertStatus(422);
+        $this->deleteJson($this->url('call-time-states', '/florida'))->assertStatus(422);
         $this->deleteJson($this->url('call-time-holidays', '/XMAS'))->assertStatus(422);
         $this->deleteJson($this->url('call-times', '/OFFICE'))->assertOk();
-        $this->deleteJson($this->url('state-call-times', '/florida'))->assertOk();
+        $this->deleteJson($this->url('call-time-states', '/florida'))->assertOk();
         $this->deleteJson($this->url('call-time-holidays', '/XMAS'))->assertOk();
     }
 
@@ -69,7 +69,7 @@ final class CallTimesTest extends WorkspaceTestCase
     public function test_calling_is_judged_in_the_leads_own_time_with_state_rules_weekdays_and_holidays(): void
     {
         $this->boot();
-        $this->postJson($this->url('state-call-times'), ['code' => 'florida', 'state' => 'FL', 'name' => 'Florida', 'default_start' => 1000, 'default_stop' => 1200])->assertCreated();
+        $this->postJson($this->url('call-time-states'), ['code' => 'florida', 'state' => 'FL', 'name' => 'Florida', 'default_start' => 1000, 'default_stop' => 1200])->assertCreated();
         $this->postJson($this->url('call-time-holidays'), ['code' => 'XMAS', 'name' => 'Christmas', 'holiday_date' => '2026-12-25', 'status' => 'ACTIVE', 'start_time' => 1300, 'stop_time' => 1400])->assertCreated();
         $this->postJson($this->url('call-time-holidays'), ['code' => 'OLD', 'name' => 'Old', 'holiday_date' => '2026-12-26', 'status' => 'INACTIVE', 'start_time' => 0, 'stop_time' => 0])->assertCreated();
         $this->postJson($this->url('call-times'), $this->time(['state_rules' => ['florida'], 'holiday_rules' => ['XMAS', 'OLD'],

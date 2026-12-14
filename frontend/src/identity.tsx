@@ -3,16 +3,23 @@ import './user-form.css'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { UserRound, Eye, EyeOff, KeyRound, Plus, ShieldCheck } from 'lucide-react'
 import { ApiError, apiRequest, initializeCsrf } from './workspace-api'
+import { useAppMode } from './app-mode'
 import { useWorkspace } from './workspace-context'
 import { customRoleLabel, isCustomRole, platformRoleLabel, platformRoles, platformRoleLabels, type SessionUser } from './workspace-types'
 import { DataTable } from './DataTable'
 import { extensionProfilesUrl, NewUserExtension, UserExtension } from './modules/management/UserExtension'
 import { UserOrganizationAccess } from './modules/management/UserOrganizationAccess'
 import { assignCampaigns, CampaignAccessEditor, CampaignsCell, NewUserCampaignPicker, useCampaignAssignments } from './modules/management/CampaignAccess'
+import { TwoFactorPanel } from './modules/security/TwoFactorPanel'
+import { SessionsPanel } from './modules/security/SessionsPanel'
+import { LoginHistoryRows } from './modules/security/LoginHistory'
+import { UserDetail } from './modules/security/UserDetail'
+import { useDisplaySettings } from './modules/system/display-settings'
+import { filterQuery, noFilters, UserFilterBar, type UserFilters } from './modules/security/UserFilters'
 import { usePlatformRoles } from './modules/management/platform-roles'
 import './modules/management/outbound.css'
 import { downloadInventory } from './modules/inventory-csv'
@@ -34,6 +41,7 @@ import {
 const credentials = z.object({
   email: z.email('Enter a valid email address.'),
   password: z.string().min(1, 'Enter your password.'),
+  code: z.string().max(32).optional(),
 })
 const newUser = z.object({
   name: z.string().trim().min(1, 'Enter a name.').max(100),
@@ -49,12 +57,15 @@ const newUser = z.object({
   organization_id: z.number().int().positive().optional(),
   extension_id: z.number().int().positive().optional(),
   team_id: z.number().int().positive().optional(),
+  level: z.number().int().min(1).max(9).optional(),
 })
 
 function needsWorkspace(role: string) {
   return role === 'agent' || role === 'team_lead' || isCustomRole(role)
 }
-export type PlatformUser = Omit<SessionUser, 'permissions'> & { active: boolean }
+export type PlatformUser = Omit<SessionUser, 'permissions'> & { active: boolean; two_factor?: boolean; receives_queue_calls?: boolean; dids?: { id: number; name: string; number: string; via: 'group' | 'extension' }[]; last_login_at?: string | null; memberships?: { organization_id: number; organization: string; team_id: number | null; team: string | null }[] }
+const levelNames = ['Outbound Agent', 'Inbound Agent', 'Closer / Verifier', 'Team Leader', 'Supervisor', 'Campaign Manager', 'Operations Manager', 'Administrator', 'Super Admin']
+const statusOf = (user: PlatformUser) => user.status ?? (user.active ? 'active' : 'inactive')
 type Audit = {
   id: number
   actor_id: number | null
@@ -108,7 +119,7 @@ export function LoginPage() {
     mutationFn: async (values: z.infer<typeof credentials>) => {
       await initializeCsrf()
       return (
-        await apiRequest<SessionUser>('/api/v1/auth/login', { method: 'POST', body: JSON.stringify(values) })
+        await apiRequest<SessionUser>('/api/v1/auth/login', { method: 'POST', body: JSON.stringify({ ...values, code: values.code?.trim() || undefined }) })
       ).data
     },
     onSuccess: (user) => {
@@ -117,6 +128,7 @@ export function LoginPage() {
     },
     onSettled: () => resetField('password'),
   })
+  const needsCode = login.error instanceof ApiError && login.error.fields.code !== undefined
   if (session) return <Navigate to={destination} replace />
   return (
     <>
@@ -163,13 +175,30 @@ export function LoginPage() {
           </div>
           {errors.password && <small id="signin-password-error" role="alert">{errors.password.message}</small>}
         </div>
-        <SaveError error={login.error} />
+        {needsCode && (
+          <div className="field">
+            <label htmlFor="signin-code">Authenticator or recovery code</label>
+            <input {...register('code')} id="signin-code" inputMode="text" autoComplete="one-time-code" maxLength={32} autoFocus />
+            <small role="status">
+              {login.error instanceof ApiError && login.error.fields.code === 'two_factor_required'
+                ? 'This account uses two-factor authentication. Enter the code from your authenticator app.'
+                : login.error?.message}
+            </small>
+          </div>
+        )}
+        {!needsCode && <SaveError error={login.error} />}
         <Button type="submit" variant="primary" disabled={login.isPending || sessionLoading}>
           {login.isPending ? 'Signing in…' : 'Sign in'}
         </Button>
       </form>
     </>
   )
+}
+function LoginHistoryModal({ user, onClose }: { user: PlatformUser; onClose: () => void }) {
+  return <Modal title={'Sign-in history: ' + user.name} onClose={onClose}>
+    <LoginHistoryRows path={'/api/v1/identity/users/' + user.id + '/login-history'} />
+    <div className="actions"><Button onClick={onClose}>Close</Button></div>
+  </Modal>
 }
 export function AccessPage() {
   const { session } = useWorkspace()
@@ -222,6 +251,12 @@ export function AccessPage() {
               Organization membership determines access to tenant resources.
             </EmptyState>
           )}
+        </section>
+        <TwoFactorPanel />
+        <SessionsPanel />
+        <section className="panel">
+          <div className="panel-heading"><h2>My sign-in history</h2></div>
+          <LoginHistoryRows path="/api/v1/auth/login-history" />
         </section>
       </div>
     </>
@@ -278,6 +313,7 @@ export function UserEditor({
   }, [user, workspaceId, workspaces, setValue])
   const extensionId = useWatch({ control, name: 'extension_id' })
   const teamId = useWatch({ control, name: 'team_id' })
+  const levelValue = useWatch({ control, name: 'level' })
   const assigningWorkspace = !user && needsWorkspace(selectedRole)
   const choosingGroup = !user && selectedRole === 'agent' && tab === 'Access' && !!workspaceId
   const teamsUrl = `/api/v1/organizations/${workspaceId}/teams`
@@ -305,7 +341,7 @@ export function UserEditor({
       return apiRequest(user ? '/api/v1/identity/users/' + user.id : '/api/v1/identity/users', {
         method: user ? 'PATCH' : 'POST',
         body: JSON.stringify(user
-          ? { name: values.name, ...(values.role && !leadOnly ? { role: values.role } : {}) }
+          ? { name: values.name, ...(values.role && !leadOnly ? { role: values.role } : {}), ...(values.level && values.level !== user.level ? { level: values.level } : {}) }
           : {
               ...values,
               ...(needsWorkspace(values.role) || values.extension_id ? { organization_id } : {}),
@@ -406,6 +442,15 @@ export function UserEditor({
                 {roles.data?.map(role => <option key={role.role} value={role.role}>{customRoleLabel(role.name)}</option>)}
               </select>
             </Field>
+            {canAssignBuiltIns && (
+              <Field label="User level (1 to 9)">
+                <select value={levelValue ?? user?.level ?? ''} onChange={event => setValue('level', event.target.value ? Number(event.target.value) : undefined, { shouldDirty: true })}>
+                  <option value="">{user ? 'Keep current' : 'Default for the role'}</option>
+                  {levelNames.map((name, index) => <option key={name} value={index + 1}>{index + 1} · {name}</option>)}
+                </select>
+                <small>The level is a label and an authority ceiling. What the user can do still comes from the role and permissions.</small>
+              </Field>
+            )}
             {roles.isPending && <p role="status">Loading custom roles…</p>}
             {roles.isError && <ErrorState message="Could not load custom roles." retry={() => void roles.refetch()} />}
             {choosingGroup && (teams.isError ? <ErrorState message="Could not load user groups." retry={() => void teams.refetch()} /> : (
@@ -456,31 +501,66 @@ export function UsersPage() {
   const canManage = !!session?.permissions.includes('identity.users.manage') || !!session?.permissions.includes('identity.users.manage_team'),
     canCreate = !!session?.permissions.includes('identity.users.manage') || !!session?.permissions.includes('identity.users.create_custom'),
     canRevoke = !!session?.permissions.includes('identity.sessions.revoke') || !!session?.permissions.includes('identity.users.manage_team')
-  const query = useRecords<PlatformUser>('users', '/api/v1/identity/users')
+  const [filters, setFilters] = useState<UserFilters>(noFilters)
+  const [page, setPage] = useState(1)
+  const pageSetting = useDisplaySettings().admin_records_per_page
+  const [chosenSize, setSize] = useState<number | null>(null)
+  const size = chosenSize ?? (pageSetting > 0 ? pageSetting : 25)
+  const [detail, setDetail] = useState<number | null>(null)
+  const filterString = filterQuery(filters).toString()
+  const query = useQuery({
+    queryKey: ['identity', 'users', filterString, page, size],
+    placeholderData: keepPreviousData,
+    queryFn: ({ signal }) => apiRequest<PlatformUser[]>('/api/v1/identity/users?' + (filterString ? filterString + '&' : '') + 'page=' + page + '&per_page=' + size, { signal }),
+  })
   const campaignAssignments = useCampaignAssignments()
   const exportUsers=useMutation({mutationFn:async()=>{
-    const all=await readDirectory<PlatformUser>('/api/v1/identity/users',new AbortController().signal)
-    downloadInventory('users.csv',[['ID','Name','Email','Platform role','Active'],...all.map(u=>[u.id,u.name,u.email,platformRoleLabel(u),u.active])])
+    const all=await readDirectory<PlatformUser>('/api/v1/identity/users' + (filterString ? '?' + filterString : ''),new AbortController().signal)
+    downloadInventory('users.csv',[['ID','Name','Email','Platform role','Level','Status','Two-factor','Last sign-in','Workspaces'],...all.map(u=>[u.id,u.name,u.email,platformRoleLabel(u),u.level ?? '',statusOf(u),u.two_factor ? 'on' : 'off',u.last_login_at ?? '',(u.memberships ?? []).map(m=>m.organization).join('; ')])])
   },onError:()=>notify('Could not export the user directory.')})
-  const rows = query.data?.pages.flatMap((p) => p.data) ?? []
+  const rows = query.data?.data ?? []
+  const changeFilters = (next: UserFilters) => { setFilters(next); setPage(1) }
   const [editor, setEditor] = useState<PlatformUser | 'create' | null>(null)
-  const [action, setAction] = useState<{ user: PlatformUser; type: 'revoke' | 'deactivate' | 'delete' } | null>(null)
+  const [action, setAction] = useState<{ user: PlatformUser; type: 'revoke' | 'deactivate' | 'delete' | 'suspend' | 'resume' } | null>(null)
+  const [history, setHistory] = useState<PlatformUser | null>(null)
+  const mode = useAppMode()
   const perform = useMutation({
     mutationFn: async () => {
       if (!action) return
       await initializeCsrf()
       const p = '/api/v1/identity/users/' + action.user.id
-      return apiRequest(action.type === 'revoke' ? p + '/revoke-sessions' : action.type === 'delete' ? p + '/account' : p, {
-        method: action.type === 'revoke' ? 'POST' : 'DELETE',
-        body: action.type === 'revoke' ? '{}' : undefined,
+      const post = action.type === 'revoke' || action.type === 'suspend' || action.type === 'resume'
+      return apiRequest(action.type === 'revoke' ? p + '/revoke-sessions' : action.type === 'suspend' ? p + '/suspend' : action.type === 'resume' ? p + '/resume' : action.type === 'delete' ? p + '/account' : p, {
+        method: post ? 'POST' : 'DELETE',
+        body: post ? '{}' : undefined,
       })
     },
     onSuccess: () => {
-      notify(action?.type === 'revoke' ? 'Sessions revoked' : action?.type === 'delete' ? 'User deleted' : 'User deactivated')
+      notify({ revoke: 'Sessions revoked', delete: 'User deleted', suspend: 'User suspended', resume: 'User resumed', deactivate: 'User deactivated' }[action?.type ?? 'deactivate'])
       setAction(null)
       void cache.invalidateQueries({ queryKey: ['identity'] })
     },
   })
+  const setLevel = useMutation({
+    mutationFn: async ({ id, level }: { id: number; level: number }) => {
+      await initializeCsrf()
+      return apiRequest('/api/v1/identity/users/' + id, { method: 'PATCH', body: JSON.stringify({ level }) })
+    },
+    onSuccess: () => { notify('Level changed'); void cache.invalidateQueries({ queryKey: ['identity'] }) },
+    onError: error => { notify(errorText(error)); void cache.invalidateQueries({ queryKey: ['identity'] }) },
+  })
+  const setQueue = useMutation({
+    mutationFn: async ({ id, receives }: { id: number; receives: boolean }) => {
+      await initializeCsrf()
+      return apiRequest('/api/v1/identity/users/' + id, { method: 'PATCH', body: JSON.stringify({ receives_queue_calls: receives }) })
+    },
+    onSuccess: () => { notify('Queue setting changed'); void cache.invalidateQueries({ queryKey: ['identity'] }) },
+    onError: error => { notify(errorText(error)); void cache.invalidateQueries({ queryKey: ['identity'] }) },
+  })
+  // Only levels below the actor's own can be handed out, and only to people below the actor's level; the server enforces the same.
+  const ceiling = session?.role === 'super_admin' ? 8 : (session?.level ?? 1) - 1
+  const levelEditable = (r: PlatformUser) => canManage && r.active && r.id !== session?.id && r.role !== 'super_admin' && !!r.level && r.level <= ceiling
+  if (detail !== null) return <UserDetail id={detail} onBack={() => setDetail(null)} />
   return (
     <section className="outbound-register">
       <PageHeader
@@ -488,7 +568,7 @@ export function UsersPage() {
         description="Manage user profiles, platform roles and access to the selected organization."
       >
         <Button onClick={()=>void query.refetch()} disabled={query.isFetching}>Refresh</Button>
-        <Button disabled={exportUsers.isPending} onClick={()=>exportUsers.mutate()}>Export CSV</Button>
+        <Button disabled={exportUsers.isPending} onClick={()=>exportUsers.mutate()}>Export CSV (current filters)</Button>
         {canCreate && (
           <Button variant="primary" onClick={() => setEditor('create')}>
             <Plus />
@@ -499,15 +579,13 @@ export function UsersPage() {
       {query.isSuccess && (
         <RegisterSummary
           metrics={[
-            { label: 'Platform accounts', value: query.data.pages[0]?.meta.total ?? rows.length },
-            { label: 'Active in loaded records', value: rows.filter((row) => row.active).length },
-            ...(session?.permissions.includes('identity.users.manage') ? [{
-              label: 'Super admins in loaded records',
-              value: rows.filter((row) => row.role === 'super_admin' && row.active).length,
-            }] : []),
+            { label: filterString ? 'Matching accounts' : 'Platform accounts', value: query.data.meta.total ?? rows.length },
+            { label: 'Suspended on this page', value: rows.filter((row) => row.status === 'suspended').length },
+            { label: 'Two-factor on this page', value: rows.filter((row) => row.two_factor).length },
           ]}
         />
       )}
+      <UserFilterBar value={filters} onChange={changeFilters} />
       {query.isLoading ? (
         <Skeleton />
       ) : query.isError ? (
@@ -515,12 +593,13 @@ export function UsersPage() {
       ) : (
         <DataTable
           title="Users" className="outbound-table" actionLabel={row=>row.name}
-          searchPlaceholder="Search name or email"
+          searchable={false}
+          serverPage={{ page, size, total: query.data?.meta.total ?? 0, change: setPage, resize: (next) => { setSize(next); setPage(1) }, busy: query.isFetching }}
           register={{recordName:'user',emptyDescription:'Add a local user account and assign workspace access from its Access tab.'}}
           rows={rows}
           rowId={(r) => r.id}
           columns={[
-            { id: 'name', label: 'Name', value: (r) => r.name },
+            { id: 'name', label: 'Name', value: (r) => r.name, render: (r) => <button type="button" className="link-button" onClick={() => setDetail(r.id)}>{r.name}</button> },
             { id: 'email', label: 'Email', value: (r) => r.email },
             { id: 'role', label: 'Role', value: platformRoleLabel,
               render: (r) => <>{platformRoleLabel(r)} {r.restricted_access && <Status>Restricted access</Status>}</> },
@@ -528,23 +607,42 @@ export function UsersPage() {
               value: (r) => r.role === 'super_admin' ? 'All campaigns' : (campaignAssignments.data ?? []).filter((a) => a.user_id === r.id).map((a) => a.campaign_name).join(', '),
               render: (r) => <CampaignsCell user={r} assignments={campaignAssignments.data} /> },
             {
+              id: 'level', label: 'Level',
+              value: (r) => String(r.level ?? ''),
+              render: (r) => levelEditable(r) ? (
+                <select aria-label={'Level for ' + r.name} value={r.level} disabled={setLevel.isPending && setLevel.variables?.id === r.id}
+                  onChange={event => setLevel.mutate({ id: r.id, level: Number(event.target.value) })}>
+                  {levelNames.slice(0, ceiling).map((name, index) => <option key={name} value={index + 1}>{mode === 'vicidial' ? index + 1 : (index + 1) + ' · ' + name}</option>)}
+                </select>
+              ) : (r.level ? (mode === 'vicidial' ? String(r.level) : r.level + ' · ' + (r.level_name ?? levelNames[r.level - 1])) : '—'),
+            },
+            { id: 'dids', label: 'DID', value: (r) => (r.dids ?? []).map(item => item.name + ' ' + item.number).join(', '),
+              render: (r) => r.dids?.length ? <span>{r.dids.map(item => <span key={item.id} className="block" title={item.via === 'group' ? 'From the user group' : 'Routed to the extension'}><strong>{item.name}</strong> <span className="text-muted">{item.number}</span></span>)}</span> : <span className="text-muted">No DID</span> },
+            { id: 'queue', label: 'Queue calls', value: (r) => (r.receives_queue_calls === false ? '0' : '1'),
+              render: (r) => canManage && r.active && r.role !== 'super_admin' ? (
+                <select aria-label={'Queue calls for ' + r.name} title="1 = receives queue calls, 0 = does not" value={r.receives_queue_calls === false ? '0' : '1'}
+                  disabled={setQueue.isPending && setQueue.variables?.id === r.id}
+                  onChange={event => setQueue.mutate({ id: r.id, receives: event.target.value === '1' })}>
+                  <option value="1">1</option><option value="0">0</option>
+                </select>
+              ) : (r.receives_queue_calls === false ? '0' : '1') },
+            { id: 'twofactor', label: 'Two-factor', value: (r) => (r.two_factor ? 'On' : 'Off') },
+            { id: 'lastlogin', label: 'Last sign-in', value: (r) => r.last_login_at ?? '', render: (r) => (r.last_login_at ? new Date(r.last_login_at).toLocaleString() : 'Never') },
+            { id: 'workspaces', label: 'Workspace · group', value: (r) => (r.memberships ?? []).map((m) => m.organization + (m.team ? ' · ' + m.team : '')).join(', ') },
+            {
               id: 'active',
               label: 'Status',
-              value: (r) => (r.active ? 'Active' : 'Inactive'),
+              value: (r) => statusOf(r),
               render: (r) => (
-                <Status tone={r.active ? 'good' : 'neutral'}>{r.active ? 'Active' : 'Inactive'}</Status>
+                <Status tone={statusOf(r) === 'active' ? 'good' : 'neutral'}>{{ active: 'Active', inactive: 'Inactive', suspended: 'Suspended' }[statusOf(r)]}</Status>
               ),
             },
           ]}
-          filter={{
-            label: 'Status', segmented:true,
-            options: [{value:'active',label:'Active'},{value:'inactive',label:'Not active'}],
-            match: (r, v) => r.active===(v==='active'),
-          }}
           actions={
             canManage || canRevoke
               ? (r) => (
                   <>
+                    <Button onClick={() => setDetail(r.id)}>Details</Button>
                     {canManage && r.active && <Button onClick={() => setEditor(r)}>Edit</Button>}
                     {r.active && canRevoke && (
                       <Button
@@ -566,6 +664,12 @@ export function UsersPage() {
                         Deactivate
                       </Button>
                     )}
+                    {canManage && r.active && r.id !== session?.id && r.role !== 'super_admin' && (
+                      <Button onClick={() => { perform.reset(); setAction({ user: r, type: r.status === 'suspended' ? 'resume' : 'suspend' }) }}>
+                        {r.status === 'suspended' ? 'Resume' : 'Suspend'}
+                      </Button>
+                    )}
+                    <Button onClick={() => setHistory(r)}>Login history</Button>
                     {canManage && r.id !== session?.id && r.role !== 'super_admin' && (
                       <Button
                         variant="danger"
@@ -583,11 +687,6 @@ export function UsersPage() {
           }
         />
       )}
-      {query.hasNextPage && (
-        <Button disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
-          Load more users ({rows.length} of {query.data?.pages[0]?.meta.total})
-        </Button>
-      )}
       {editor !== null && (
         <UserEditor
           user={editor === 'create' ? null : editor}
@@ -599,16 +698,21 @@ export function UsersPage() {
           }}
         />
       )}
+      {history && <LoginHistoryModal user={history} onClose={() => setHistory(null)} />}
       {action && (
         <Modal
-          title={action.type === 'deactivate' ? 'Deactivate account?' : action.type === 'delete' ? 'Delete user?' : 'Revoke sessions?'}
+          title={{ deactivate: 'Deactivate account?', delete: 'Delete user?', revoke: 'Revoke sessions?', suspend: 'Suspend account?', resume: 'Resume account?' }[action.type]}
           onClose={() => {
             if (!perform.isPending) setAction(null)
           }}
         >
           <p>
             {action.user.name}{' '}
-            {action.type === 'deactivate'
+            {action.type === 'suspend'
+              ? 'cannot sign in and is signed out now. You can resume the account later.'
+              : action.type === 'resume'
+                ? 'can sign in again.'
+                : action.type === 'deactivate'
               ? 'will lose access to this workspace.'
               : action.type === 'delete'
                 ? 'will be removed from the user list and lose access, workspaces and campaigns. The email address can be used again. Call history keeps the name. This cannot be undone.'

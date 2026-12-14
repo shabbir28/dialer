@@ -59,13 +59,13 @@ final class TeamLeadTest extends WorkspaceTestCase
         $this->patchJson('/api/v1/identity/users/'.$mine, ['name' => 'Mine Renamed'])->assertOk()->assertJsonPath('data.name', 'Mine Renamed');
         $this->patchJson('/api/v1/identity/users/'.$mine, ['name' => 'Mine Renamed', 'role' => 'agent'])->assertOk();
         $this->patchJson('/api/v1/identity/users/'.$mine, ['role' => 'admin'])->assertForbidden();
-        $this->patchJson('/api/v1/identity/users/'.$other, ['name' => 'Not mine'])->assertForbidden();
-        $this->patchJson('/api/v1/identity/users/'.$super->id, ['name' => 'Boss'])->assertForbidden();
-        $this->patchJson('/api/v1/identity/users/'.$lead, ['name' => 'Myself'])->assertForbidden();
+        $this->patchJson('/api/v1/identity/users/'.$other, ['name' => 'Not mine'])->assertNotFound();
+        $this->patchJson('/api/v1/identity/users/'.$super->id, ['name' => 'Boss'])->assertNotFound();
+        $this->patchJson('/api/v1/identity/users/'.$lead, ['name' => 'Myself'])->assertNotFound();
         $this->postJson('/api/v1/identity/users/'.$mine.'/revoke-sessions', [])->assertOk();
-        $this->deleteJson('/api/v1/identity/users/'.$other)->assertForbidden();
-        $this->deleteJson('/api/v1/identity/users/'.$other.'/account')->assertForbidden();
-        $this->deleteJson('/api/v1/identity/users/'.$super->id.'/account')->assertForbidden();
+        $this->deleteJson('/api/v1/identity/users/'.$other)->assertNotFound();
+        $this->deleteJson('/api/v1/identity/users/'.$other.'/account')->assertNotFound();
+        $this->deleteJson('/api/v1/identity/users/'.$super->id.'/account')->assertNotFound();
         $this->assertSame('agent', User::find($mine)->platform_role);
         $this->assertTrue(User::find($other)->active);
 

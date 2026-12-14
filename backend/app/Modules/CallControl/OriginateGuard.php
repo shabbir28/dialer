@@ -7,6 +7,7 @@ namespace App\Modules\CallControl;
 use App\Modules\Compliance\ContactEligibility;
 use App\Modules\Leads\LeadList;
 use App\Modules\Leads\LeadRecord;
+use App\Modules\StateCallTimes\StateCallWindow;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -20,7 +21,7 @@ final class OriginateGuard
 {
     private const REFUSED = ['suppressed', 'revoked', 'expired'];
 
-    public function __construct(private readonly ContactEligibility $eligibility) {}
+    public function __construct(private readonly ContactEligibility $eligibility, private readonly StateCallWindow $stateWindow) {}
 
     /** The lead record this organization holds for a number, if any. */
     public function lead(int $organization, string $destination): ?LeadRecord
@@ -47,6 +48,11 @@ final class OriginateGuard
         $decision = $this->eligibility->evaluate($organization, (string) $lead->subject_ref, 'outbound', CarbonImmutable::now());
         if (in_array($decision['reason'], self::REFUSED, true)) {
             throw ValidationException::withMessages([$field => ['This number cannot be contacted: '.$decision['reason'].'.']]);
+        }
+
+        $window = $this->stateWindow->check($organization, ((array) $lead->attributes)['state'] ?? null);
+        if (! $window['allowed']) {
+            throw ValidationException::withMessages([$field => ['This number cannot be called now: outside the permitted calling hours for '.$window['state'].'.']]);
         }
 
         return $labNumber ? ['eligible' => true, 'reason' => 'lab_allowlist', 'subject_known' => true]

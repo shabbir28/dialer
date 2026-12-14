@@ -24,11 +24,11 @@ final class User extends Authenticatable
         'routing', 'dialing', 'callbacks', 'recordings', 'monitoring', 'reports', 'provider'];
 
     protected $fillable = ['name', 'email', 'password', 'platform_role', 'platform_role_id'];
-    protected $hidden = ['password', 'session_version'];
+    protected $hidden = ['password', 'session_version', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_last_step'];
 
     protected function casts(): array
     {
-        return ['password' => 'hashed', 'active' => 'boolean', 'session_version' => 'integer', 'platform_role_id' => 'integer', 'deleted_at' => 'datetime', 'vicidial' => 'array'];
+        return ['password' => 'hashed', 'active' => 'boolean', 'session_version' => 'integer', 'platform_role_id' => 'integer', 'deleted_at' => 'datetime', 'two_factor_confirmed_at' => 'datetime', 'suspended_at' => 'datetime', 'user_level' => 'integer', 'vicidial' => 'array'];
     }
 
     public function customPlatformRole(): BelongsTo
@@ -79,6 +79,9 @@ final class User extends Authenticatable
     /** The VICIdial user level: the saved one while it still matches the role, otherwise the role's own level. */
     public function userLevel(): int
     {
+        if ($this->user_level !== null) {
+            return (int) $this->user_level;
+        }
         $code = array_search($this->platform_role, self::ROLES, true) ?: ($this->isCustomRole() ? 'agent' : 'agent');
         $saved = (int) ($this->vicidial['user_level'] ?? 0);
         if ($saved >= 1 && $saved <= 9 && self::LEVEL_ROLES[$saved] === $code) {
@@ -149,11 +152,11 @@ final class User extends Authenticatable
             return [];
         }
         if ($this->isCustomRole()) {
-            return ['softphone.read'];
+            return array_values(array_unique(['softphone.read', ...($this->customPlatformRole?->extraPermissions() ?? [])]));
         }
 
         $permissions = match ($this->platform_role) {
-            'admin' => ['identity.users.read', 'identity.users.manage', 'identity.sessions.revoke', 'identity.audit.read',
+            'admin' => ['identity.users.read', 'identity.users.manage', 'identity.users.suspend', 'identity.users.reset_two_factor', 'identity.sessions.revoke', 'identity.audit.read',
                 'identity.roles.read', 'identity.roles.manage', 'organizations.create', 'settings.read', 'settings.manage', 'softphone.read'],
             'operator' => ['identity.users.read', 'identity.users.create_custom', 'identity.roles.read'],
             'auditor' => ['identity.audit.read', 'softphone.read'],
@@ -212,6 +215,10 @@ final class User extends Authenticatable
                 : (array_search($this->platform_role, self::ROLES, true) ?: 'admin'),
             ...($this->isCustomRole() ? ['role_name' => $this->customPlatformRole->name] : []),
             'active' => $this->active,
+            'status' => UserLevels::status($this),
+            'level' => UserLevels::for($this),
+            'user_level' => UserLevels::for($this),
+            'level_name' => UserLevels::name(UserLevels::for($this)),
             'restricted_access' => $this->platform_role === 'auditor',
         ];
     }

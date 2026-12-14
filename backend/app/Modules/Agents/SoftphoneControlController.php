@@ -26,12 +26,13 @@ final class SoftphoneControlController
         private readonly CallProvider $provider,
         private readonly CallEventBroadcaster $stream,
         private readonly SoftphoneCallLookup $calls,
+        private readonly AgentDialerPolicy $dialer,
     ) {}
 
     public function warmStart(SoftphoneControlRequest $request, int $organization): JsonResponse
     {
         abort_unless(app(\App\Modules\Campaigns\CampaignSettings::class)->allows($request->user(), $organization, 'transfers'), 403, 'Transfers are turned off for your account.');
-        [$line, $call, $customer] = $this->mine($request, $organization);
+        [$line, $call, $customer] = $this->mine($request, $organization, 'threeway');
         $target = (string) $request->validated('extension');
         $known = collect($this->extensions->directory($organization))->pluck('number')->all();
         abort_unless(in_array($target, $known, true) && $target !== (string) $line->fields['number'], 422, 'Choose another extension in this workspace.');
@@ -78,7 +79,7 @@ final class SoftphoneControlController
     public function queueTransfer(SoftphoneControlRequest $request, int $organization): JsonResponse
     {
         abort_unless(app(\App\Modules\Campaigns\CampaignSettings::class)->allows($request->user(), $organization, 'transfers'), 403, 'Transfers are turned off for your account.');
-        [, , $customer] = $this->mine($request, $organization);
+        [, , $customer] = $this->mine($request, $organization, 'transfer');
         $queue = (string) $request->validated('queue');
         abort_unless($queue === self::queueName($organization), 422, 'Choose the workspace queue.');
         $outcome = $this->perform($organization, 'queue-transfer', $customer, ['queue' => $queue]);
@@ -89,7 +90,7 @@ final class SoftphoneControlController
     public function recording(SoftphoneControlRequest $request, int $organization): JsonResponse
     {
         abort_unless(app(\App\Modules\Campaigns\CampaignSettings::class)->allows($request->user(), $organization, 'recording'), 403, 'Recording control is turned off for your account.');
-        [, , $customer] = $this->mine($request, $organization);
+        [, , $customer] = $this->mine($request, $organization, 'record');
         $action = (string) $request->validated('action');
         $outcome = $this->perform($organization, 'recording', $customer, ['state' => $action]);
 
@@ -103,7 +104,7 @@ final class SoftphoneControlController
 
     private function finishWarm(SoftphoneControlRequest $request, int $organization, string $operation): JsonResponse
     {
-        [, $call, $customer] = $this->mine($request, $organization);
+        [, $call, $customer] = $this->mine($request, $organization, $operation === 'warm-merge' ? 'threeway' : null);
         abort_if($call === null, 409, 'You have no active call.');
         $warm = Cache::get($this->key($organization, (int) $call->id));
         abort_unless(is_array($warm), 409, 'No warm transfer is in progress.');
@@ -122,9 +123,13 @@ final class SoftphoneControlController
     }
 
     /** @return array{0: \App\Modules\Workspace\ConfigurationRecord, 1: ?object, 2: ?string} */
-    private function mine(SoftphoneControlRequest $request, int $organization): array
+    private function mine(SoftphoneControlRequest $request, int $organization, ?string $needs = null): array
     {
         DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
+        if ($needs !== null) {
+            // Group restrictions and published campaign options can each remove the ability.
+            $this->dialer->authorize($this->dialer->state($organization, $request->user()), $needs);
+        }
         $line = $this->extensions->resolve($organization, $request->user());
         abort_if($line === null, 422, 'No active softphone extension is assigned to you.');
         $call = $this->calls->active($organization, SoftphoneExtension::browserEndpoint($line, $request->user()));

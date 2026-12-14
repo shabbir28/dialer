@@ -305,11 +305,11 @@ export function LiveDashboard() {
       {directoryState === 'error' ? (
         <ErrorState message="Organization memberships could not be loaded." retry={() => void refreshOrganizations()} />
       ) : !orgId && directoryState === 'loading' ? (
-        <Skeleton label="Loading memberships" />
+        <Skeleton label="Loading memberships" variant="dashboard" />
       ) : !orgId ? (
         <section className="rd-panel"><EmptyState title="Select an organization">The dashboard shows the organization you are a member of.</EmptyState></section>
       ) : overview.isLoading ? (
-        <Skeleton />
+        <Skeleton variant="dashboard" />
       ) : overview.isError || !o ? (
         <ErrorState message="The organization overview could not be loaded." retry={() => void overview.refetch()} />
       ) : (
@@ -339,13 +339,13 @@ export function LiveDashboard() {
 
           <Panel title="Live calls" className="rd-calls" legend={r ? <span className="panel-note">{r.calls.length} in progress, {r.recent_calls?.length ?? 0} ended in the last 15 minutes</span> : undefined}
             action={can('calls.read') ? <Link className="panel-chip panel-chip-link" to="/admin/call-history">Call history</Link> : undefined}>
-            {r ? <CallsTable calls={r.calls} recent={r.recent_calls ?? []} snapshotAt={live.dataUpdatedAt} /> : canMonitor ? (live.isLoading ? <Skeleton label="Loading calls" /> : <EmptyState title="Call snapshot unavailable" />) : <EmptyState title="Monitoring access required">Ask an administrator for monitoring access to see live calls.</EmptyState>}
+            {r ? <CallsTable calls={r.calls} recent={r.recent_calls ?? []} snapshotAt={live.dataUpdatedAt} /> : canMonitor ? (live.isLoading ? <Skeleton label="Loading calls" variant="lines" /> : <EmptyState title="Call snapshot unavailable" />) : <EmptyState title="Monitoring access required">Ask an administrator for monitoring access to see live calls.</EmptyState>}
           </Panel>
 
           <div className="rd-bottom">
             <Panel title="Live activity" className="rd-activity" legend={<ChartLegend />}
               action={<span className="panel-chip">{samples.length ? `Last ${samples.length} samples` : 'Live samples'}</span>}>
-              {canMonitor ? (live.isLoading ? <Skeleton /> : <ActivityChart samples={samples} />) : <EmptyState title="Monitoring access required" />}
+              {canMonitor ? (live.isLoading ? <Skeleton variant="lines" /> : <ActivityChart samples={samples} />) : <EmptyState title="Monitoring access required" />}
             </Panel>
             <Panel title="Agent status" className="rd-agents"
               action={can('agents.read') ? <Link className="panel-icon" to="/admin/agents" aria-label="Manage agents" title="Manage agents"><Users size={15} /></Link> : undefined}>
