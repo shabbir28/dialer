@@ -126,7 +126,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const allows = (permission: DialerPermission) => !agent || agent.permissions.includes(permission)
   const canReadHistory = allows('call_history')
   const phoneOnly = !agent && session?.role.startsWith('custom:') === true && session.permissions.every(item => item === 'softphone.read')
-  const canDispatch = !agent && (session?.permissions.includes('agents.read') === true || session?.role.startsWith('custom:') === true)
+  const canDispatch = !!agent || session?.role === 'agent' || session?.permissions.includes('agents.read') === true || session?.role.startsWith('custom:') === true
   const [wanted, setMode] = useState<'active' | 'manual'>('active')
   const [autoCall, setAutoCall] = useState(false)
   const [autoNotice, setAutoNotice] = useState('')
@@ -157,7 +157,9 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     !allows('manual_dial') ? 'Dialing is disabled for your group.' : ''
   // Active is the default; it falls back to Manual while Active is unavailable or the member is paused.
   const mode: 'active' | 'manual' = autoUnavailable || paused ? 'manual' : wanted
-  const canUseBrowserPhone = mode === 'manual' && !autoCall && !agent && session?.role !== 'agent'
+  // Agents keep the browser phone registered in Active mode too, so customer calls can ring it; others register in Manual only.
+  const isAgentRole = !!agent || session?.role === 'agent'
+  const canUseBrowserPhone = (mode === 'manual' || isAgentRole) && !autoCall
   const controls = useMutation({
     mutationFn: async (change: { paused: boolean } | { extension_id: number; previous_id: number | null }) => {
       await apiRequest(base + ('paused' in change ? '/presence' : '/extension'), { method: 'PUT', body: JSON.stringify(change) })
@@ -593,7 +595,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     }
   }
 
-  useAutoLead(base, extension?.id, mode === 'active' && !nextInbound && ready && !autoUnavailable && !changingControls &&
+  useAutoLead(base, extension?.id, mode === 'active' && !(isAgentRole && phoneDetails?.available) && !nextInbound && ready && !autoUnavailable && !changingControls &&
     !saving && phase === 'idle', target => {
       liveRef.current = false
       setLiveMode(false)

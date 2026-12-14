@@ -139,7 +139,7 @@ final class SoftphoneDialTest extends TestCase
         $this->dial('+15550100000')->assertOk();
     }
 
-    public function test_custom_role_members_can_dial_from_their_extension_but_portal_agents_cannot(): void
+    public function test_custom_role_members_and_portal_agents_can_dial_from_their_own_extension(): void
     {
         $this->assignExtension();
         $role = \App\Modules\Identity\PlatformRole::create(['name' => 'Desk '.Str::random(6), 'name_key' => Str::random(12)]);
@@ -151,7 +151,8 @@ final class SoftphoneDialTest extends TestCase
         $this->user->update(['platform_role' => 'agent', 'platform_role_id' => null]);
         $this->app['auth']->forgetGuards();
         $this->actingAs($this->user->refresh(), 'web')->withSession(['identity.version' => $this->user->session_version, 'identity.expires_at' => now()->addHour()->timestamp]);
-        $this->dial('+15550100000')->assertForbidden();
+        // Portal agents dial from their own extension too; the lab allowlist still keeps the call simulated for other numbers.
+        $this->dial('+15550100000')->assertOk()->assertJsonPath('data.extension', '1001')->assertJsonPath('data.dispatched', false);
     }
 
     public function test_pausing_persists_and_prevents_new_calls_until_resumed(): void
