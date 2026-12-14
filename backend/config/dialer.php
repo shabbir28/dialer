@@ -25,6 +25,8 @@ return [
         'username' => env('ASTERISK_AMI_USER', ''),
         'secret' => env('ASTERISK_AMI_SECRET', ''),
         'context' => env('ASTERISK_ORIGINATE_CONTEXT', 'dialer-out'),
+        // The call server's call detail log, read only to list calls that did not connect on the trunks. Empty turns the list off.
+        'cdr_file' => env('ASTERISK_CDR_FILE', ''),
     ],
     // AI assistant. The key is only ever read from the environment; it is never sent to the browser.
     'assistant' => [
