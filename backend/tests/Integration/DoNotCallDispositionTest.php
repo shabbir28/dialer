@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration;
+
+use App\Modules\Workspace\ConfigurationRecord;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+final class DoNotCallDispositionTest extends WorkspaceTestCase
+{
+    public function test_a_do_not_call_disposition_keeps_the_call_in_history_and_stops_the_number_from_being_dialed_again(): void
+    {
+        [$super, $org] = $this->member();
+        $this->asMember($super);
+        $base = '/api/v1/organizations/'.$org->id;
+        DB::table('carrier_assets')->insert(['organization_id' => $org->id, 'code' => 'EP1', 'kind' => 'endpoint', 'name' => 'Phone']);
+        ConfigurationRecord::forceCreate(['organization_id' => $org->id, 'kind' => 'extension-profiles', 'name' => 'Softphone 1001', 'version' => 1,
+            'fields' => ['assigned_user_id' => $super->id, 'softphone' => 'Yes', 'status' => 'Active', 'number' => '1001', 'asset_code' => 'EP1']]);
+        $dnc = $this->postJson($base.'/configuration/disposition-codes', ['name' => 'Do Not Call', 'fields' => ['category' => 'Do not call', 'position' => 1, 'code' => 'DNC']])->assertCreated()->json('data.id');
+        $plain = $this->postJson($base.'/configuration/disposition-codes', ['name' => 'No answer', 'fields' => ['category' => 'No contact', 'position' => 2, 'code' => 'NA']])->assertCreated()->json('data.id');
+        $save = fn (string $number, int $disposition) => $this->postJson($base.'/softphone/calls', ['client_ref' => (string) Str::uuid(), 'direction' => 'outbound',
+            'number' => $number, 'outcome' => 'completed', 'duration_seconds' => 12, 'started_at' => '2026-12-15T09:00:00Z', 'disposition' => null,
+            'disposition_id' => $disposition, 'notes' => null, 'transferred_to' => null]);
+
+        $save('+15550100101', $plain)->assertCreated();
+        $this->assertDatabaseMissing('dnc_numbers', ['organization_id' => $org->id, 'phone' => '15550100101']);
+        $this->postJson($base.'/softphone/dial', ['destination' => '+15550100101'])->assertOk()->assertJsonPath('data.eligibility.reason', 'no_subject_record'); // not suppressed: only a missing lead record
+
+        $save('+15550100102', $dnc)->assertCreated()->assertJsonPath('data.disposition_label', 'Do Not Call');
+        $this->assertDatabaseHas('dnc_numbers', ['organization_id' => $org->id, 'phone' => '15550100102', 'campaign_id' => null]);
+        $this->assertDatabaseHas('identity_audit_events', ['action' => 'compliance.dnc.added_by_disposition']);
+        $this->postJson($base.'/softphone/dial', ['destination' => '+15550100102'])->assertUnprocessable()->assertSee('suppressed'); // refused outright, never handed to the call server
+        $this->getJson($base.'/call-history')->assertOk()->assertJsonFragment(['disposition_label' => 'Do Not Call']);
+
+        $save('+15550100102', $dnc)->assertCreated(); // saving it again does not duplicate the DNC row
+        self::assertSame(1, DB::table('dnc_numbers')->where('organization_id', $org->id)->where('phone', '15550100102')->count());
+    }
+}
