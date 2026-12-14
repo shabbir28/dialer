@@ -157,31 +157,23 @@
   .phone-fit .phone > header { padding: 6px 12px; }
 }
 @media (min-width: 761px) and (max-height: 720px) { .phone-fit .phone-mic { display: none; } }
-/* Small screens: the phone comes first and its parts shrink with the screen height so the keypad and Call button stay in view. */
+/* Small screens: only the phone is shown and it is sized to the screen, so nothing scrolls (no page scroll, no scrollbar inside the phone). */
 @media (max-width: 760px) {
-  .phone-fit .phone { order: 1; max-width: none; }
-  .phone-fit .phone-queue { order: 2; max-height: 200px; }
-  .phone-fit .phone-notes { order: 3; position: static; }
-  .phone-fit .phone-notes textarea { min-height: 120px; }
+  html:has(.phone-fit), body:has(.phone-fit) { overflow: hidden; height: 100dvh; }
+  .phone-fit .phone-queue, .phone-fit .phone-notes { display: none; }
+  .phone-fit .phone-layout { display: block; height: auto; min-height: 0; }
+  .phone-fit .phone { max-width: none; max-height: calc(100dvh - 96px); overflow: hidden; }
   .phone-fit .phone > header { padding: 6px 10px; gap: 3px 6px; }
-  .phone-fit .phone-live { margin: 0 8px 6px; padding: 5px 8px; font-size: 12px; }
-  .phone-fit .phone-body { gap: clamp(6px, 1.2dvh, 12px); padding: clamp(8px, 1.4dvh, 14px); }
-  .phone-fit .phone-keys { --k: clamp(40px, calc((100dvh - 520px) / 4), 62px); grid-template-columns: repeat(3, var(--k)); gap: clamp(4px, 1dvh, 10px) clamp(10px, 4vw, 18px); }
+  .phone-fit .phone-live { margin: 0 8px 4px; padding: 4px 8px; font-size: 12px; }
+  .phone-fit .phone-body { gap: clamp(4px, 1dvh, 10px); padding: clamp(6px, 1.2dvh, 12px); }
+  .phone-fit .phone-keys { --k: clamp(30px, calc((100dvh - 500px) / 4), 62px); grid-template-columns: repeat(3, var(--k)); gap: clamp(3px, .8dvh, 10px) clamp(10px, 4vw, 18px); }
   .phone-fit .phone-keys button { width: var(--k); height: var(--k); }
-  .phone-fit .phone-keys b { font-size: clamp(15px, calc(var(--k) * .36), 22px); }
-  .phone-fit .phone-display input { height: clamp(38px, 6dvh, 50px); font-size: 20px; }
-  .phone-fit .phone-call, .phone-fit .phone-hangup { min-height: clamp(38px, 6dvh, 46px); }
-  .phone-fit .phone-options { padding-top: 8px; gap: 6px; }
-  .phone-fit .phone-options .btn { min-height: 30px; padding-block: 4px; }
-  .phone-fit .phone-mic small:not(.phone-mic-problem) { display: none; }
+  .phone-fit .phone-keys b { font-size: clamp(13px, calc(var(--k) * .36), 22px); }
+  .phone-fit .phone-keys small { display: none; }
+  .phone-fit .phone-display input { height: clamp(34px, 5.5dvh, 48px); font-size: 20px; }
+  .phone-fit .phone-call, .phone-fit .phone-hangup { min-height: clamp(34px, 5.5dvh, 44px); }
+  .phone-fit .phone-options { padding-top: 6px; gap: 6px; }
+  .phone-fit .phone-options .btn { min-height: 28px; padding-block: 3px; }
+  .phone-fit .phone-mic { display: none; }
 }
-@media (max-width: 760px) and (max-height: 700px) { .phone-fit .phone-mic { display: none; } }
 @media (max-width: 420px) { .phone-fit .phone-callbacks { justify-self: stretch; } .phone-inbound-line { font-size: 11.5px; } }
-.phone-sent { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
-.phone-sent output { min-width: 0; }
-.phone-sent button { display: inline-grid; place-items: center; min-height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--subtle); color: var(--ink); font-size: 12px; font-weight: 600; }
-.phone-sent button:hover { border-color: var(--accent); }
-/* Header rows: the inbound/outbound line and the callbacks button each take their own full row instead of overlapping. */
-.phone > header .phone-inbound-line { grid-column: 1 / -1; order: 9; min-width: 0; margin: 0; font-size: 12px; display: flex; flex-wrap: wrap; gap: 0 14px; overflow-wrap: anywhere; }
-.phone-inbound-line span { min-width: 0; }
-.phone > header .phone-callbacks { grid-column: 1 / -1; justify-self: start; order: 8; flex-basis: auto; }
