@@ -19,7 +19,8 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
   const [state, setState] = useState<BrowserPhoneState>('off')
   const [problem, setProblem] = useState('')
   // A call that is ringing this extension and waits for the member to answer or decline.
-  const [incoming, setIncoming] = useState<{ from: string } | null>(null)
+  // auto: a call the server's auto dialer (or a Take call) hands over; the member does not press Answer for it.
+  const [incoming, setIncoming] = useState<{ from: string; auto: boolean } | null>(null)
   const audioEl = useRef<HTMLAudioElement | null>(null)
   const expectedNumber = useRef<string | null>(null)
   const expectUntil = useRef(0)
@@ -102,7 +103,7 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
                 return
               }
               offered = true
-              setIncoming({ from: invitation.remoteIdentity.uri.user ?? 'Unknown' })
+              setIncoming({ from: invitation.remoteIdentity.uri.user ?? 'Unknown', auto: invitation.remoteIdentity.displayName === 'AutoDial' })
             })
           }
         },
