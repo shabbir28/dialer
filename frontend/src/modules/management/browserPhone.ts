@@ -103,7 +103,7 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
                 return
               }
               offered = true
-              setIncoming({ from: invitation.remoteIdentity.uri.user ?? 'Unknown', auto: invitation.remoteIdentity.displayName === 'AutoDial' })
+              setIncoming({ from: invitation.remoteIdentity.uri.user ?? 'Unknown', auto: invitation.request.getHeader('X-Auto-Dial') === '1' || invitation.remoteIdentity.displayName === 'AutoDial' })
             })
           }
         },
