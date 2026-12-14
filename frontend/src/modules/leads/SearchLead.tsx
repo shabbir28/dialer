@@ -8,6 +8,7 @@ import { useWorkspace } from '../../workspace-context'
 import { apiRequest } from '../../workspace-api'
 import { downloadInventory } from '../inventory-csv'
 import { LeadHopper } from './LeadHopper'
+import { relabel, useDisplaySettings } from '../system/display-settings'
 import './search-lead.css'
 
 const leadFields = {
@@ -38,14 +39,21 @@ type LeadDetails = Result & {
   edits: { actor_id: number | null; recorded_at: string }[] | null
 }
 const contactKeys = Object.keys(leadFields).filter((key): key is keyof Contact => key !== 'lead_id')
+/** Where the system settings' screen labels apply: our field name -> the setting's label name. */
+const labelSetting: Record<keyof typeof leadFields, string> = { phone_number: 'phone_number', alt_phone: 'alt_phone', last_name: 'last_name', email: 'email', lead_id: 'lead_id', first_name: 'first_name', city: 'city', state: 'state', zip: 'postal_code', address: 'address1' }
 const titleOf = (row: Result) => [row.workspace.contact.first_name, row.workspace.contact.last_name].filter(Boolean).join(' ') || row.subject_ref
 const locationOf = (contact: Contact) => [contact.city, contact.state, contact.zip].filter(Boolean).join(', ')
 const dateLabel = (value: string | null) => value ? new Date(value).toLocaleString() : '—'
 const resultHeaders = ['Lead', 'Phone', 'Email', 'Location', 'List', 'Status', 'Calls', 'Updated']
 type Criteria = Record<string, string | number>
+type CallMatch = { source: 'softphone' | 'observed'; id: number; live: boolean; direction: string; number: string; agent: string | null; outcome: string
+  disposition: string | null; duration_seconds: number | null; started_at: string | null }
+type CallSearch = { calls: CallMatch[]; live: number }
+const digitsOf = (value: unknown) => String(value ?? '').replace(/\D/g, '')
 
 export function SearchLead() {
   const { orgId, session } = useWorkspace()
+  const display = useDisplaySettings()
   const base = '/api/v1/organizations/' + orgId
   const [params, setParams] = useSearchParams()
   const [inputs, setInputs] = useState<Record<string, string>>({})
@@ -71,6 +79,16 @@ export function SearchLead() {
     queryFn: ({ signal }) => requestSearch(criteria ?? {}, page, pageSize, signal),
   })
   const rows = matches.data?.data ?? []
+  // A number that was dialed or answered is found here even when it is not a lead; a call still going on is flagged and refreshed.
+  const phoneCriterion = String(criteria?.phone_number ?? criteria?.alt_phone ?? '')
+  const requestCalls = (signal?: AbortSignal) => apiRequest<CallSearch>(base + '/lead-search/calls', { method: 'POST', body: JSON.stringify({ phone_number: phoneCriterion }), signal })
+  const calls = useQuery<Awaited<ReturnType<typeof requestCalls>>>({
+    queryKey: ['lead-search-calls', orgId, digitsOf(phoneCriterion)],
+    enabled: !!orgId && digitsOf(phoneCriterion).length >= 4 && !lead && !hopper,
+    refetchInterval: query => (query.state.data?.data.live ? 10_000 : false),
+    queryFn: ({ signal }) => requestCalls(signal),
+  })
+  const callRows = calls.data?.data.calls ?? []
   const total = matches.data?.meta.total ?? 0
 
   function submit(event: FormEvent) {
@@ -147,7 +165,7 @@ export function SearchLead() {
     <form role="search" aria-labelledby="lead-criteria" className="panel lead-search-form" onSubmit={submit}>
       <header><h2 id="lead-criteria">Search criteria</h2></header>
       <div className="lead-search-fields">
-        {Object.entries(leadFields).map(([key, label]) => <Field key={key} label={label}>
+        {Object.entries(leadFields).map(([key, label]) => <Field key={key} label={relabel(display, labelSetting[key as keyof typeof leadFields], label)}>
           <input value={inputs[key] ?? ''} type={key.endsWith('phone') || key === 'phone_number' ? 'tel' : 'text'}
             inputMode={key === 'lead_id' ? 'numeric' : undefined} autoComplete="off" maxLength={100}
             onChange={event => { setInputs(previous => ({ ...previous, [key]: event.target.value })); setInputError('') }}/>
@@ -168,9 +186,24 @@ export function SearchLead() {
         }}>Clear</Button>}
       </footer>
     </form>
+    {criteria && callRows.length > 0 && <section className="panel" aria-label="Calls with this number">
+      <header className="panel-heading"><h2>Calls with this number</h2>{!!calls.data?.data.live && <Status tone="good">On a call now</Status>}</header>
+      <div className="table-scroll" tabIndex={0} aria-label="Call matches table">
+        <table><thead><tr>{['Number', 'Direction', 'Agent', 'Result', 'Disposition', 'Duration', 'Started'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+          <tbody>{callRows.map(call => <tr key={call.source + call.id}>
+            <td>{call.number}</td><td>{call.direction}</td><td>{call.agent ?? '—'}</td>
+            <td>{call.live ? <Status tone="good">On a call now</Status> : call.outcome}</td>
+            <td>{call.disposition ?? '—'}</td>
+            <td>{call.duration_seconds === null ? '—' : call.duration_seconds + ' s'}</td>
+            <td>{dateLabel(call.started_at)}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+      {rows.length === 0 && total === 0 && <p className="lead-search-note px-4 pb-3">This number is not a lead in your lists, but it was called.</p>}
+    </section>}
     {criteria && (matches.isPending ? <Skeleton label="Searching leads"/> : matches.isError ?
       <ErrorState message={matches.error.message} retry={() => void matches.refetch()}/> :
-      rows.length === 0 && total === 0 ? <EmptyState title="No leads match">Try a different value or remove a filter.</EmptyState> :
+      rows.length === 0 && total === 0 ? (callRows.length ? null : <EmptyState title="No leads match">Try a different value or remove a filter.</EmptyState>) :
       <section className="panel" aria-label="Search results">
         <div className="table-scroll lead-result-table" tabIndex={0} aria-label="Lead result table">
           <table><thead><tr>{resultHeaders.map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
@@ -197,6 +230,7 @@ type DetailTab = 'Overview' | 'Contact details' | 'Custom data' | 'Calls' | 'Not
 const detailTabs: DetailTab[] = ['Overview', 'Contact details', 'Custom data', 'Calls', 'Notes', 'Consent', 'Edit history']
 
 function LeadDetail({ url, back }: { url: string; back: () => void }) {
+  const display = useDisplaySettings()
   const [tab, setTab] = useState<DetailTab>('Overview')
   const listRoot = useLocation().pathname.startsWith('/tools/') ? '/tools/leads' : '/admin/leads'
   const lead = useQuery({ queryKey: ['lead-details', url], queryFn: ({ signal }) => apiRequest<LeadDetails>(url, { signal }) })
@@ -207,7 +241,7 @@ function LeadDetail({ url, back }: { url: string; back: () => void }) {
         ['Lead ID', record.id], ['Subject reference', record.subject_ref], ['List', record.list_name], ['Source', record.provenance],
         ['Status', record.workspace.status ?? '—'], ['Linked calls', record.workspace.calls ?? '—'], ['Last saved', dateLabel(record.workspace.updated_at)],
       ]}/>
-      case 'Contact details': return <Facts items={contactKeys.map(key => [leadFields[key], record.workspace.contact[key] ?? '—'])}/>
+      case 'Contact details': return <Facts items={contactKeys.map(key => [relabel(display, labelSetting[key], leadFields[key]), record.workspace.contact[key] ?? '—'])}/>
       case 'Custom data': return Object.keys(record.custom_data).length ? <Facts items={Object.entries(record.custom_data)}/> : <EmptyState title="No custom data"/>
       case 'Notes': return record.custom_data.notes ? <p className="lead-detail-note">{record.custom_data.notes}</p> : <EmptyState title="No notes on file"/>
       case 'Calls': return record.call_history === null ? <EmptyState title="Call history access required"/> :

@@ -31,6 +31,11 @@
               "agent-scripts",
               "disposition-codes",
               "pause-codes",
+              "music-on-hold",
+              "queue-groups",
+              "status-groups",
+              "cid-groups",
+              "vm-message-groups",
               "custom-fields",
               "lead-filters",
               "blacklist",
@@ -236,6 +241,11 @@
               "agent-scripts",
               "disposition-codes",
               "pause-codes",
+              "music-on-hold",
+              "queue-groups",
+              "status-groups",
+              "cid-groups",
+              "vm-message-groups",
               "custom-fields",
               "lead-filters",
               "blacklist",
@@ -508,9 +518,13 @@
                           "fields": {
                             "type": "object",
                             "additionalProperties": {
-                            "anyOf": [
-                              { "type": "string" },
-                              { "type": "integer" }
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
                               ]
                             }
                           }

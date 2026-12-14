@@ -14,6 +14,7 @@ final class MonitoringRealtimeRequest extends ApiRequest
             'campaign_id' => ['sometimes', 'integer:strict', 'min:1'],
             'team_id' => ['sometimes', 'integer:strict', 'min:1'],
             'hide_paused' => ['sometimes', 'boolean'],
+            'mode' => ['sometimes', 'in:all,auto,manual,inbound'],
         ];
     }
 

@@ -16,7 +16,7 @@ final class ClientSummary
     {
         $user=$request->user();
         $token=$user->currentAccessToken();
-        abort_unless($user->active && $user->hasPermission('integrations.read') && $token instanceof ClientToken && $token->can('integration.summary.read'),403);
+        abort_unless($user->active && $user->suspended_at === null && $user->hasPermission('integrations.read') && $token instanceof ClientToken && $token->can('integration.summary.read'),403);
         abort_unless((int)$token->organization_id===$organization,404);
         DirectoryAccess::scope($user,$organization);
         return ApiResponse::success($request,['organization_id'=>$organization,'source'=>'synthetic',

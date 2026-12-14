@@ -703,11 +703,18 @@
                       "type": "object",
                       "additionalProperties": false,
                       "required": [
-                        "paused"
+                        "paused",
+                        "pause_code"
                       ],
                       "properties": {
                         "paused": {
                           "type": "boolean"
+                        },
+                        "pause_code": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       }
                     },
@@ -748,6 +755,14 @@
                 "properties": {
                   "paused": {
                     "type": "boolean"
+                  },
+                  "pause_code": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^[A-Za-z0-9]{1,6}$",
+                    "description": "One of the member's campaign pause codes; required when a campaign sets Agent Pause Codes Active to FORCE."
                   }
                 },
                 "additionalProperties": false
@@ -906,7 +921,9 @@
                         "required": [
                           "id",
                           "label",
-                          "campaign_name"
+                          "campaign_name",
+                          "shortcut",
+                          "callback"
                         ],
                         "properties": {
                           "id": {
@@ -922,6 +939,18 @@
                               "null"
                             ],
                             "description": "Current campaign name for a campaign-specific choice, or null for All campaigns."
+                          },
+                          "shortcut": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^[1-9]$",
+                            "description": "The campaign hot key (1-9) that picks this disposition during wrap-up, or null."
+                          },
+                          "callback": {
+                            "type": "boolean",
+                            "description": "True for a callback outcome: the softphone offers to schedule the callback."
                           }
                         }
                       }
@@ -2473,6 +2502,1345 @@
           }
         }
       }
+    },
+    "/api/v1/organizations/{organization}/softphone/queue": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "name": "since",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "description": "Only consider calls that started at or after this time."
+        }
+      ],
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "List calls waiting in a queue for an agent",
+        "operationId": "readSoftphoneQueue",
+        "description": "The state is none, ringing (the customer or the next extension has not answered yet), connected (answered: connected_seconds counts from the answer) or ended. The softphone starts its timer only on connected. It reflects events recorded from the call server and never contains phone numbers.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "receives": {
+                          "type": "boolean"
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "calls": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "queue": {
+                                "type": "string"
+                              },
+                              "number": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "waiting_seconds": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "queue",
+                              "number",
+                              "waiting_seconds"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "receives",
+                        "total",
+                        "calls"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/pause-codes": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "List the pause codes of the member's campaigns and whether one is required",
+        "operationId": "listSoftphonePauseCodes",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "codes",
+                        "required"
+                      ],
+                      "properties": {
+                        "codes": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "code",
+                              "name"
+                            ],
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "required": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/campaign-settings": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Read the VICIdial settings of the member's campaign that the softphone follows",
+        "operationId": "readSoftphoneCampaignSettings",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "campaign",
+                        "settings",
+                        "group"
+                      ],
+                      "properties": {
+                        "campaign": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "additionalProperties": false,
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "settings": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "additionalProperties": false,
+                          "required": [
+                            "per_call_notes",
+                            "wrapup_seconds",
+                            "wrapup_message",
+                            "wrapup_bypass",
+                            "disable_dispo_screen",
+                            "disable_dispo_status",
+                            "dispo_max",
+                            "dispo_max_dispo",
+                            "pause_after_each_call",
+                            "scheduled_callbacks",
+                            "agent_pause_codes_active",
+                            "pause_max",
+                            "ready_max_logout",
+                            "manual_dial_filter",
+                            "agent_screen_time_display",
+                            "display_queue_count",
+                            "agent_display_dialable_leads",
+                            "hide_call_log_info",
+                            "hotkeys_active",
+                            "manual_dial_allowed",
+                            "transfers_allowed",
+                            "recording_allowed",
+                            "scheduled_callbacks_alert",
+                            "scheduled_callbacks_count",
+                            "callback_days_limit",
+                            "callback_active_limit",
+                            "callback_display_days",
+                            "my_callback_option",
+                            "show_previous_callback",
+                            "callback_dnc",
+                            "callback_useronly_move_minutes",
+                            "next_dial_my_callbacks",
+                            "agent_only_callbacks_allowed",
+                            "scheduled_callbacks_force_dial",
+                            "scheduled_callbacks_auto_reschedule",
+                            "callback_hours_block",
+                            "callback_list_calltime",
+                            "callback_active_limit_override",
+                            "scheduled_callbacks_timezones_container",
+                            "local_call_time",
+                            "manual_dial_call_time_check",
+                            "daily_limit_manual",
+                            "daily_call_count_limit",
+                            "campaign_recording",
+                            "enable_xfer_presets",
+                            "hide_xfer_number_to_dial",
+                            "xferconf_a_number",
+                            "xferconf_b_number",
+                            "xferconf_c_number",
+                            "xferconf_d_number",
+                            "xferconf_e_number",
+                            "quick_transfer_button",
+                            "campaign_description",
+                            "use_campaign_dnc",
+                            "use_other_campaign_dnc",
+                            "cid_group_id",
+                            "timer_action",
+                            "timer_action_seconds",
+                            "timer_action_message",
+                            "agent_clipboard_copy",
+                            "script_top_dispo",
+                            "crm_popup_login",
+                            "crm_login_address",
+                            "pause_max_exceptions",
+                            "pause_after_next_call",
+                            "comments_dispo_screen",
+                            "manual_dial_override",
+                            "status_display_fields",
+                            "comments_callback_screen",
+                            "comments_all_tabs"
+                          ],
+                          "properties": {
+                            "per_call_notes": {
+                              "type": "string"
+                            },
+                            "wrapup_seconds": {
+                              "type": "string"
+                            },
+                            "wrapup_message": {
+                              "type": "string"
+                            },
+                            "wrapup_bypass": {
+                              "type": "string"
+                            },
+                            "disable_dispo_screen": {
+                              "type": "string"
+                            },
+                            "disable_dispo_status": {
+                              "type": "string"
+                            },
+                            "dispo_max": {
+                              "type": "string"
+                            },
+                            "dispo_max_dispo": {
+                              "type": "string"
+                            },
+                            "pause_after_each_call": {
+                              "type": "string"
+                            },
+                            "scheduled_callbacks": {
+                              "type": "string"
+                            },
+                            "agent_pause_codes_active": {
+                              "type": "string"
+                            },
+                            "pause_max": {
+                              "type": "string"
+                            },
+                            "ready_max_logout": {
+                              "type": "string"
+                            },
+                            "manual_dial_filter": {
+                              "type": "string"
+                            },
+                            "agent_screen_time_display": {
+                              "type": "string"
+                            },
+                            "display_queue_count": {
+                              "type": "string"
+                            },
+                            "agent_display_dialable_leads": {
+                              "type": "string"
+                            },
+                            "hide_call_log_info": {
+                              "type": "string"
+                            },
+                            "hotkeys_active": {
+                              "type": "string",
+                              "enum": [
+                                "Y",
+                                "N"
+                              ]
+                            },
+                            "manual_dial_allowed": {
+                              "type": "string",
+                              "enum": [
+                                "Y",
+                                "N"
+                              ]
+                            },
+                            "transfers_allowed": {
+                              "type": "string",
+                              "enum": [
+                                "Y",
+                                "N"
+                              ]
+                            },
+                            "recording_allowed": {
+                              "type": "string",
+                              "enum": [
+                                "Y",
+                                "N"
+                              ]
+                            },
+                            "scheduled_callbacks_alert": {
+                              "type": "string"
+                            },
+                            "scheduled_callbacks_count": {
+                              "type": "string"
+                            },
+                            "callback_days_limit": {
+                              "type": "string"
+                            },
+                            "callback_active_limit": {
+                              "type": "string"
+                            },
+                            "callback_display_days": {
+                              "type": "string"
+                            },
+                            "my_callback_option": {
+                              "type": "string"
+                            },
+                            "show_previous_callback": {
+                              "type": "string"
+                            },
+                            "callback_dnc": {
+                              "type": "string"
+                            },
+                            "callback_useronly_move_minutes": {
+                              "type": "string"
+                            },
+                            "next_dial_my_callbacks": {
+                              "type": "string"
+                            },
+                            "agent_only_callbacks_allowed": {
+                              "type": "string"
+                            },
+                            "scheduled_callbacks_force_dial": {
+                              "type": "string"
+                            },
+                            "scheduled_callbacks_auto_reschedule": {
+                              "type": "string"
+                            },
+                            "callback_hours_block": {
+                              "type": "string"
+                            },
+                            "callback_list_calltime": {
+                              "type": "string"
+                            },
+                            "callback_active_limit_override": {
+                              "type": "string"
+                            },
+                            "scheduled_callbacks_timezones_container": {
+                              "type": "string"
+                            },
+                            "local_call_time": {
+                              "type": "string"
+                            },
+                            "manual_dial_call_time_check": {
+                              "type": "string"
+                            },
+                            "daily_limit_manual": {
+                              "type": "string"
+                            },
+                            "daily_call_count_limit": {
+                              "type": "string"
+                            },
+                            "campaign_recording": {
+                              "type": "string"
+                            },
+                            "enable_xfer_presets": {
+                              "type": "string"
+                            },
+                            "hide_xfer_number_to_dial": {
+                              "type": "string"
+                            },
+                            "xferconf_a_number": {
+                              "type": "string"
+                            },
+                            "xferconf_b_number": {
+                              "type": "string"
+                            },
+                            "xferconf_c_number": {
+                              "type": "string"
+                            },
+                            "xferconf_d_number": {
+                              "type": "string"
+                            },
+                            "xferconf_e_number": {
+                              "type": "string"
+                            },
+                            "quick_transfer_button": {
+                              "type": "string"
+                            },
+                            "campaign_description": {
+                              "type": "string"
+                            },
+                            "use_campaign_dnc": {
+                              "type": "string"
+                            },
+                            "use_other_campaign_dnc": {
+                              "type": "string"
+                            },
+                            "cid_group_id": {
+                              "type": "string"
+                            },
+                            "timer_action": {
+                              "type": "string"
+                            },
+                            "timer_action_seconds": {
+                              "type": "string"
+                            },
+                            "timer_action_message": {
+                              "type": "string"
+                            },
+                            "agent_clipboard_copy": {
+                              "type": "string"
+                            },
+                            "script_top_dispo": {
+                              "type": "string"
+                            },
+                            "crm_popup_login": {
+                              "type": "string"
+                            },
+                            "crm_login_address": {
+                              "type": "string"
+                            },
+                            "pause_max_exceptions": {
+                              "type": "string"
+                            },
+                            "pause_after_next_call": {
+                              "type": "string"
+                            },
+                            "comments_dispo_screen": {
+                              "type": "string"
+                            },
+                            "manual_dial_override": {
+                              "type": "string"
+                            },
+                            "status_display_fields": {
+                              "type": "string"
+                            },
+                            "comments_callback_screen": {
+                              "type": "string"
+                            },
+                            "comments_all_tabs": {
+                              "type": "string"
+                            }
+                          },
+                          "description": "Null unless the member's campaign was saved on the VICIdial campaign screens or the member has VICIdial user settings."
+                        },
+                        "group": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/agent-stats": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Read the agent screen counters the member's campaign shows",
+        "operationId": "readSoftphoneAgentStats",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "calls_today",
+                        "talk_seconds_today",
+                        "average_talk_seconds",
+                        "queue_count",
+                        "dialable_leads"
+                      ],
+                      "properties": {
+                        "calls_today": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0
+                        },
+                        "talk_seconds_today": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0
+                        },
+                        "average_talk_seconds": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0
+                        },
+                        "queue_count": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0
+                        },
+                        "dialable_leads": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/callbacks": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "List the agent's scheduled callbacks and the rules of the campaign",
+        "operationId": "listSoftphoneCallbacks",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "items",
+                        "due",
+                        "count",
+                        "alert",
+                        "settings"
+                      ],
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "id",
+                              "number",
+                              "name",
+                              "scheduled_at",
+                              "comments",
+                              "user_only",
+                              "mine",
+                              "status",
+                              "due",
+                              "timezone",
+                              "can_dial"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "number": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "scheduled_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "comments": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "user_only": {
+                                "type": "boolean"
+                              },
+                              "mine": {
+                                "type": "boolean"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "ACTIVE",
+                                  "LIVE"
+                                ]
+                              },
+                              "due": {
+                                "type": "boolean"
+                              },
+                              "timezone": {
+                                "type": "string"
+                              },
+                              "can_dial": {
+                                "type": "boolean"
+                              }
+                            }
+                          }
+                        },
+                        "due": {
+                          "type": "integer"
+                        },
+                        "count": {
+                          "type": "integer"
+                        },
+                        "alert": {
+                          "type": "string"
+                        },
+                        "settings": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "allowed",
+                            "agent_only_allowed",
+                            "my_callback_default",
+                            "days_limit",
+                            "force_dial",
+                            "show_previous",
+                            "timezones",
+                            "user_only_open"
+                          ],
+                          "properties": {
+                            "allowed": {
+                              "type": "boolean"
+                            },
+                            "agent_only_allowed": {
+                              "type": "boolean"
+                            },
+                            "my_callback_default": {
+                              "type": "boolean"
+                            },
+                            "days_limit": {
+                              "type": "integer"
+                            },
+                            "force_dial": {
+                              "type": "boolean"
+                            },
+                            "show_previous": {
+                              "type": "boolean"
+                            },
+                            "timezones": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "user_only_open": {
+                              "type": "boolean"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Schedule a callback for a number that has a lead record",
+        "operationId": "scheduleSoftphoneCallback",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "201": {
+            "description": "Created",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "number",
+                        "name",
+                        "scheduled_at",
+                        "comments",
+                        "user_only",
+                        "mine",
+                        "status",
+                        "due",
+                        "timezone",
+                        "can_dial"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "number": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "scheduled_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "comments": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "user_only": {
+                          "type": "boolean"
+                        },
+                        "mine": {
+                          "type": "boolean"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "ACTIVE",
+                            "LIVE"
+                          ]
+                        },
+                        "due": {
+                          "type": "boolean"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        },
+                        "can_dial": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "number",
+                  "scheduled_at",
+                  "comments",
+                  "user_only"
+                ],
+                "properties": {
+                  "number": {
+                    "type": "string",
+                    "pattern": "^\\+?[0-9 ()-]{7,20}$"
+                  },
+                  "scheduled_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "comments": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 255
+                  },
+                  "user_only": {
+                    "type": "boolean"
+                  },
+                  "timezone": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "One of the customer time zones offered when Local Timezones is on."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/callbacks/{callback}": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "name": "callback",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "put": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Start, finish or cancel a callback",
+        "operationId": "moveSoftphoneCallback",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "status"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "status": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "LIVE",
+                      "DONE",
+                      "CANCELLED"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/lead": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "The lead behind a number, with the campaign's screen labels",
+        "operationId": "getSoftphoneLead",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "number",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\+?[0-9 ()-]{7,20}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The lead, or null",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "lead"
+                      ],
+                      "properties": {
+                        "lead": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "required": [
+                            "id",
+                            "list_id",
+                            "list_name",
+                            "fields"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "list_id": {
+                              "type": "integer"
+                            },
+                            "list_name": {
+                              "type": "string"
+                            },
+                            "fields": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "required": [
+                                  "key",
+                                  "label",
+                                  "value"
+                                ],
+                                "properties": {
+                                  "key": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "value": {
+                                    "type": "string"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2661,6 +4029,14 @@
             "type": "integer",
             "minimum": 1,
             "description": "Settings disposition ID for a new wrap-up. Send disposition as null when selecting by ID."
+          },
+          "auto_status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Za-z0-9]{1,6}$",
+            "description": "Dispo Call Max Status or Disable Dispo Status of the agent's campaign, used when no disposition was chosen."
           }
         },
         "if": {

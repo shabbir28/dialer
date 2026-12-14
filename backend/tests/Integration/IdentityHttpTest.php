@@ -133,7 +133,7 @@ final class IdentityHttpTest extends TestCase
         $audit = $this->request($reader, 'GET', 'identity/audit?per_page=100', 200);
         $entry = collect($audit['data'])->firstWhere('request_id', $created['meta']['request_id']);
         self::assertNotNull($entry);
-        self::assertEqualsCanonicalizing(['actor_id','action','scope','resource_id','request_id','created_at','id'], array_keys($entry));
+        self::assertEqualsCanonicalizing(['actor_id','action','scope','resource_id','request_id','created_at','id','details'], array_keys($entry));
         self::assertSame([$admin->id,'identity.user.created','platform',(string) $id], [$entry['actor_id'],$entry['action'],$entry['scope'],$entry['resource_id']]);
         $list = $this->request($client, 'GET', 'identity/users?page=1&per_page=1', 200);
         self::assertCount(1, $list['data']);

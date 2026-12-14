@@ -1,0 +1,60 @@
+{
+ "title": "Settings Containers",
+ "sections": [
+  {
+   "title": "Container",
+   "fields": [
+    {
+     "key": "container_notes",
+     "label": "Container Notes",
+     "type": "text",
+     "default": "",
+     "max": 255
+    },
+    {
+     "key": "container_type",
+     "label": "Container Type",
+     "type": "select",
+     "options": [
+      "2FA_SETTINGS",
+      "AGI",
+      "AMD_AGENT_OPTIONS",
+      "CALL_LIMITS_OVERRIDE",
+      "CALL_QUOTA",
+      "CALLS_IN_QUEUE_COUNT",
+      "CAMPAIGN_LIST",
+      "CM_VIDPROMPT_SPECIAL",
+      "DEMOGRAPHIC_QUOTAS",
+      "DIAL_TIMEOUTS",
+      "DID_RECENT_CALL",
+      "DISPO_FILTER",
+      "EMAIL_TEMPLATE",
+      "INGROUP_LIST",
+      "KHOMP_SETTINGS",
+      "LIST_WEEKDAY_RESETS",
+      "OTHER",
+      "PAUSE_CODES_LIST",
+      "PERL_CLI",
+      "PHONE_DEFAULTS",
+      "PHONE_NUMBERS",
+      "QC_TEMPLATE",
+      "READ_ONLY",
+      "SIP_EVENT_ACTIONS",
+      "STATE_DESCRIPTIONS",
+      "TIMEZONE_LIST",
+      "WEBPHONE_SETTINGS",
+      "WEEKDAY_TIMERANGE_SECONDS"
+     ],
+     "default": "OTHER"
+    },
+    {
+     "key": "container_entry",
+     "label": "Container Entry (do not store passwords here)",
+     "type": "textarea",
+     "default": "",
+     "max": 20000
+    }
+   ]
+  }
+ ]
+}

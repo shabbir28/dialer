@@ -156,6 +156,11 @@
                     "type": "string",
                     "writeOnly": true,
                     "maxLength": 255
+                  },
+                  "code": {
+                    "type": "string",
+                    "maxLength": 32,
+                    "description": "Authenticator or recovery code. Required when the account has two-factor authentication on; otherwise omit."
                   }
                 },
                 "required": [
@@ -327,6 +332,82 @@
           },
           {
             "$ref": "#/components/parameters/PerPage"
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "description": "Matches part of the name or email.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "description": "Platform role.",
+            "schema": {
+              "type": "string",
+              "pattern": "^(super_admin|admin|agent|auditor|custom(:[1-9][0-9]{0,17})?)$"
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "description": "Effective user level.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Account status.",
+            "schema": {
+              "enum": [
+                "active",
+                "suspended",
+                "inactive"
+              ]
+            }
+          },
+          {
+            "name": "two_factor",
+            "in": "query",
+            "required": false,
+            "description": "Whether two-factor authentication is on.",
+            "schema": {
+              "enum": [
+                "yes",
+                "no"
+              ]
+            }
+          },
+          {
+            "name": "organization_id",
+            "in": "query",
+            "required": false,
+            "description": "Only members of this workspace (one the caller belongs to).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "team_id",
+            "in": "query",
+            "required": false,
+            "description": "Only members of this user group.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
           }
         ],
         "responses": {
@@ -491,6 +572,11 @@
                     "type": "integer",
                     "minimum": 1,
                     "description": "Optional group ID in the assigned workspace. This field applies when creating an Agent."
+                  },
+                  "level": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9
                   }
                 },
                 "required": [
@@ -595,6 +681,14 @@
                   },
                   "role": {
                     "$ref": "#/components/schemas/PlatformRoleCode"
+                  },
+                  "level": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9
+                  },
+                  "receives_queue_calls": {
+                    "type": "boolean"
                   }
                 },
                 "required": [],
@@ -684,6 +778,74 @@
           },
           "422": {
             "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      },
+      "get": {
+        "operationId": "showIdentityUser",
+        "summary": "One user with effective permissions",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "user",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/IdentityUserDetail"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -808,6 +970,16 @@
           },
           {
             "$ref": "#/components/parameters/PerPage"
+          },
+          {
+            "name": "resource_id",
+            "in": "query",
+            "required": false,
+            "description": "Only events about this account.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{1,18}$"
+            }
           }
         ],
         "responses": {
@@ -1008,6 +1180,15 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 80
+                  },
+                  "permissions": {
+                    "type": "array",
+                    "maxItems": 80,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Extra permissions from GET /identity/permissions, on top of the Softphone."
                   }
                 },
                 "required": [
@@ -1094,6 +1275,12 @@
           "403": {
             "$ref": "#/components/responses/WorkspaceError403"
           },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
           "419": {
             "$ref": "#/components/responses/WorkspaceError419"
           },
@@ -1102,12 +1289,6 @@
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
-          },
-          "404": {
-            "$ref": "#/components/responses/WorkspaceError404"
-          },
-          "409": {
-            "$ref": "#/components/responses/WorkspaceError409"
           }
         },
         "requestBody": {
@@ -1126,6 +1307,15 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 80
+                  },
+                  "permissions": {
+                    "type": "array",
+                    "maxItems": 80,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Extra permissions from GET /identity/permissions, on top of the Softphone."
                   }
                 },
                 "required": [
@@ -1208,6 +1398,12 @@
           "403": {
             "$ref": "#/components/responses/WorkspaceError403"
           },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
           "419": {
             "$ref": "#/components/responses/WorkspaceError419"
           },
@@ -1216,12 +1412,6 @@
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
-          },
-          "404": {
-            "$ref": "#/components/responses/WorkspaceError404"
-          },
-          "409": {
-            "$ref": "#/components/responses/WorkspaceError409"
           }
         },
         "requestBody": {
@@ -1348,6 +1538,4810 @@
           }
         }
       }
+    },
+    "/api/v1/auth/two-factor": {
+      "get": {
+        "operationId": "showTwoFactor",
+        "summary": "Two-factor status for the signed-in user",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "pending_setup": {
+                          "type": "boolean"
+                        },
+                        "recovery_codes_remaining": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "enabled",
+                        "pending_setup",
+                        "recovery_codes_remaining"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/two-factor/setup": {
+      "post": {
+        "operationId": "setupTwoFactor",
+        "summary": "Start two-factor enrolment",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "description": "Decoded value of the first-party XSRF-TOKEN cookie.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "secret": {
+                          "type": "string"
+                        },
+                        "otpauth_uri": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "secret",
+                        "otpauth_uri"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "429": {
+            "description": "Too many attempts",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityError"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "writeOnly": true,
+                    "maxLength": 255
+                  }
+                },
+                "required": [
+                  "password"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/two-factor/confirm": {
+      "post": {
+        "operationId": "confirmTwoFactor",
+        "summary": "Confirm enrolment and receive recovery codes once",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "description": "Decoded value of the first-party XSRF-TOKEN cookie.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "recovery_codes": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "recovery_codes"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "429": {
+            "description": "Too many attempts",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityError"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "maxLength": 32
+                  }
+                },
+                "required": [
+                  "code"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/two-factor/disable": {
+      "post": {
+        "operationId": "disableTwoFactor",
+        "summary": "Turn two-factor authentication off",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "description": "Decoded value of the first-party XSRF-TOKEN cookie.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "const": false
+                        }
+                      },
+                      "required": [
+                        "enabled"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "429": {
+            "description": "Too many attempts",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityError"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "writeOnly": true,
+                    "maxLength": 255
+                  },
+                  "code": {
+                    "type": "string",
+                    "maxLength": 32
+                  }
+                },
+                "required": [
+                  "password",
+                  "code"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/identity/users/{user}/two-factor/reset": {
+      "post": {
+        "operationId": "resetUserTwoFactor",
+        "summary": "Clear a user's second factor and end their sessions",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "description": "Decoded value of the first-party XSRF-TOKEN cookie.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "user",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "reset": {
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "reset"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/identity/users/{user}/suspend": {
+      "post": {
+        "operationId": "suspendIdentityUser",
+        "summary": "Suspend a user: sign-in and sessions stop until resumed",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "description": "Decoded value of the first-party XSRF-TOKEN cookie.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "user",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/IdentityUser"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/identity/users/{user}/resume": {
+      "post": {
+        "operationId": "resumeIdentityUser",
+        "summary": "Resume a suspended user",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "description": "Decoded value of the first-party XSRF-TOKEN cookie.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "user",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/IdentityUser"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/identity/users/{user}/login-history": {
+      "get": {
+        "operationId": "listUserLoginHistory",
+        "summary": "Sign-in history of a user",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          },
+          {
+            "name": "user",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer"
+                          },
+                          "outcome": {
+                            "enum": [
+                              "success",
+                              "failed",
+                              "code_requested",
+                              "code_failed"
+                            ]
+                          },
+                          "ip": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "user_agent": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "outcome",
+                          "ip",
+                          "user_agent",
+                          "created_at"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login-history": {
+      "get": {
+        "operationId": "listMyLoginHistory",
+        "summary": "Your own sign-in history",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer"
+                          },
+                          "outcome": {
+                            "enum": [
+                              "success",
+                              "failed",
+                              "code_requested",
+                              "code_failed"
+                            ]
+                          },
+                          "ip": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "user_agent": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "outcome",
+                          "ip",
+                          "user_agent",
+                          "created_at"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sessions": {
+      "get": {
+        "operationId": "listMySessions",
+        "summary": "Your own active sessions",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/IdentitySession"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sessions/revoke-others": {
+      "post": {
+        "operationId": "endMyOtherSessions",
+        "summary": "Sign out every other session of your account",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "description": "Decoded value of the first-party XSRF-TOKEN cookie.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "revoked": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "revoked"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sessions/{handle}": {
+      "delete": {
+        "operationId": "endMySession",
+        "summary": "End one of your other sessions",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "handle",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            }
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "description": "Decoded value of the first-party XSRF-TOKEN cookie.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "revoked": {
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "revoked"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/identity/users/{user}/sessions": {
+      "get": {
+        "operationId": "listUserSessions",
+        "summary": "Active sessions of one user",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "user",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/IdentitySession"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/identity/users/{user}/sessions/{handle}": {
+      "delete": {
+        "operationId": "endUserSession",
+        "summary": "End one session of a user",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "user",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "handle",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            }
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "description": "Decoded value of the first-party XSRF-TOKEN cookie.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "revoked": {
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "revoked"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/identity/permissions": {
+      "get": {
+        "operationId": "listGrantablePermissions",
+        "summary": "Permissions a custom role may be given",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/IdentityPermission"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/identity/users/{user}/settings": {
+      "parameters": [
+        {
+          "name": "user",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "operationId": "readPlatformUserSettings",
+        "summary": "Read the VICIdial user screen settings of an account",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "description": "Decoded value of the first-party XSRF-TOKEN cookie.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Revoke all sessions for one account",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "user_level",
+                        "vicidial",
+                        "campaign_ranks"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "user_level": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9
+                        },
+                        "vicidial": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "force_change_password": {
+                              "type": "string",
+                              "enum": [
+                                "Y",
+                                "N"
+                              ]
+                            },
+                            "user_level": {
+                              "type": "string",
+                              "enum": [
+                                "1",
+                                "2",
+                                "3",
+                                "4",
+                                "5",
+                                "6",
+                                "7",
+                                "8",
+                                "9"
+                              ]
+                            },
+                            "phone_login": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 20
+                            },
+                            "voicemail_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 10
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "mobile_number": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 20
+                            },
+                            "user_code": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "user_location": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 255
+                            },
+                            "territory": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "user_nickname": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 50
+                            },
+                            "user_group_two": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 255
+                            },
+                            "agent_choose_ingroups": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "agent_choose_blended": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "hotkeys_active": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "scheduled_callbacks": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "agentonly_callbacks": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "next_dial_my_callbacks": {
+                              "type": "string",
+                              "enum": [
+                                "NOT_ACTIVE",
+                                "ENABLED",
+                                "DISABLED"
+                              ]
+                            },
+                            "agentcall_manual": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1",
+                                "2"
+                              ]
+                            },
+                            "manual_dial_filter": {
+                              "type": "string",
+                              "enum": [
+                                "DISABLED",
+                                "NONE",
+                                "DNC_ONLY",
+                                "CAMPDNC_ONLY",
+                                "INTERNALDNC_ONLY",
+                                "DNC_AND_CAMPDNC",
+                                "CAMPLISTS_ONLY",
+                                "CAMPLISTS_ALL",
+                                "SYSTEM",
+                                "DNC_AND_CAMPLISTS",
+                                "CAMPDNC_ONLY_AND_CAMPLISTS",
+                                "INTERNALDNC_ONLY_AND_CAMPLISTS",
+                                "DNC_AND_CAMPDNC_AND_CAMPLISTS",
+                                "DNC_AND_CAMPLISTS_ALL",
+                                "CAMPDNC_ONLY_AND_CAMPLISTS_ALL",
+                                "INTERNALDNC_ONLY_AND_CAMPLISTS_ALL",
+                                "DNC_AND_CAMPDNC_AND_CAMPLISTS_ALL",
+                                "DNC_AND_SYSTEM",
+                                "CAMPDNC_ONLY_AND_SYSTEM",
+                                "INTERNALDNC_ONLY_AND_SYSTEM",
+                                "DNC_AND_CAMPDNC_AND_SYSTEM",
+                                "NONE_WITH_ALT",
+                                "DNC_ONLY_WITH_ALT",
+                                "CAMPDNC_ONLY_WITH_ALT",
+                                "INTERNALDNC_ONLY_WITH_ALT",
+                                "DNC_AND_CAMPDNC_WITH_ALT",
+                                "CAMPLISTS_ONLY_WITH_ALT",
+                                "CAMPLISTS_ALL_WITH_ALT",
+                                "SYSTEM_WITH_ALT",
+                                "DNC_AND_CAMPLISTS_WITH_ALT",
+                                "CAMPDNC_ONLY_AND_CAMPLISTS_WITH_ALT",
+                                "INTERNALDNC_ONLY_AND_CAMPLISTS_WITH_ALT",
+                                "DNC_AND_CAMPDNC_AND_CAMPLISTS_WITH_ALT",
+                                "DNC_AND_CAMPLISTS_ALL_WITH_ALT",
+                                "CAMPDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT",
+                                "INTERNALDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT",
+                                "DNC_AND_CAMPDNC_AND_CAMPLISTS_ALL_WITH_ALT",
+                                "DNC_AND_SYSTEM_WITH_ALT",
+                                "CAMPDNC_ONLY_AND_SYSTEM_WITH_ALT",
+                                "INTERNALDNC_ONLY_AND_SYSTEM_WITH_ALT",
+                                "DNC_AND_CAMPDNC_AND_SYSTEM_WITH_ALT",
+                                "NONE_WITH_ALT_ADDR3",
+                                "DNC_ONLY_WITH_ALT_ADDR3",
+                                "CAMPDNC_ONLY_WITH_ALT_ADDR3",
+                                "INTERNALDNC_ONLY_WITH_ALT_ADDR3",
+                                "DNC_AND_CAMPDNC_WITH_ALT_ADDR3",
+                                "CAMPLISTS_ONLY_WITH_ALT_ADDR3",
+                                "CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                                "SYSTEM_WITH_ALT_ADDR3",
+                                "DNC_AND_CAMPLISTS_WITH_ALT_ADDR3",
+                                "CAMPDNC_ONLY_AND_CAMPLISTS_WITH_ALT_ADDR3",
+                                "INTERNALDNC_ONLY_AND_CAMPLISTS_WITH_ALT_ADDR3",
+                                "DNC_AND_CAMPDNC_AND_CAMPLISTS_WITH_ALT_ADDR3",
+                                "DNC_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                                "CAMPDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                                "INTERNALDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                                "DNC_AND_CAMPDNC_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                                "DNC_AND_SYSTEM_WITH_ALT_ADDR3",
+                                "CAMPDNC_ONLY_AND_SYSTEM_WITH_ALT_ADDR3",
+                                "INTERNALDNC_ONLY_AND_SYSTEM_WITH_ALT_ADDR3",
+                                "DNC_AND_CAMPDNC_AND_SYSTEM_WITH_ALT_ADDR3",
+                                "CALLBACK",
+                                "DNC_AND_CALLBACK",
+                                "CAMPDNC_ONLY_AND_CALLBACK",
+                                "INTERNALDNC_ONLY_AND_CALLBACK",
+                                "DNC_AND_CAMPDNC_AND_CALLBACK",
+                                "NONE_WITH_ALT_AND_CALLBACK",
+                                "DNC_ONLY_WITH_ALT_AND_CALLBACK",
+                                "CAMPDNC_ONLY_WITH_ALT_AND_CALLBACK",
+                                "INTERNALDNC_ONLY_WITH_ALT_AND_CALLBACK",
+                                "DNC_AND_CAMPDNC_WITH_ALT_AND_CALLBACK",
+                                "NONE_WITH_ALT_ADDR3_AND_CALLBACK",
+                                "DNC_ONLY_WITH_ALT_ADDR3_AND_CALLBACK",
+                                "CAMPDNC_ONLY_WITH_ALT_ADDR3_AND_CALLBACK",
+                                "INTERNALDNC_ONLY_WITH_ALT_ADDR3_AND_CALLBACK",
+                                "DNC_AND_CAMPDNC_WITH_ALT_ADDR3_AND_CALLBACK"
+                              ]
+                            },
+                            "vicidial_recording": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "vicidial_transfers": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "closer_default_blended": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "vicidial_recording_override": {
+                              "type": "string",
+                              "enum": [
+                                "DISABLED",
+                                "NEVER",
+                                "ONDEMAND",
+                                "ALLCALLS",
+                                "ALLFORCE"
+                              ]
+                            },
+                            "alter_custdata_override": {
+                              "type": "string",
+                              "enum": [
+                                "NOT_ACTIVE",
+                                "ALLOW_ALTER"
+                              ]
+                            },
+                            "alter_custphone_override": {
+                              "type": "string",
+                              "enum": [
+                                "NOT_ACTIVE",
+                                "ALLOW_ALTER"
+                              ]
+                            },
+                            "agent_shift_enforcement_override": {
+                              "type": "string",
+                              "enum": [
+                                "DISABLED",
+                                "OFF",
+                                "START",
+                                "ALL"
+                              ]
+                            },
+                            "agent_call_log_view_override": {
+                              "type": "string",
+                              "enum": [
+                                "DISABLED",
+                                "Y",
+                                "N"
+                              ]
+                            },
+                            "hide_call_log_info": {
+                              "type": "string",
+                              "enum": [
+                                "DISABLED",
+                                "Y",
+                                "N",
+                                "SHOW_1",
+                                "SHOW_2",
+                                "SHOW_3",
+                                "SHOW_4",
+                                "SHOW_5",
+                                "SHOW_6",
+                                "SHOW_7",
+                                "SHOW_8",
+                                "SHOW_9",
+                                "SHOW_10"
+                              ]
+                            },
+                            "agent_lead_search": {
+                              "type": "string",
+                              "enum": [
+                                "DISABLED",
+                                "ENABLED",
+                                "LIVE_CALL_INBOUND",
+                                "LIVE_CALL_INBOUND_AND_MANUAL",
+                                "NOT_ACTIVE"
+                              ]
+                            },
+                            "lead_filter_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 255
+                            },
+                            "allow_alerts": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "preset_contact_search": {
+                              "type": "string",
+                              "enum": [
+                                "NOT_ACTIVE",
+                                "DISABLED"
+                              ]
+                            },
+                            "max_inbound_calls": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 5
+                            },
+                            "max_inbound_filter_enabled": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "max_hopper_calls": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 5
+                            },
+                            "max_hopper_calls_hour": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 5
+                            },
+                            "wrapup_seconds_override": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 5
+                            },
+                            "ready_max_logout": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 6
+                            },
+                            "status_group_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 255
+                            },
+                            "custom_one": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "custom_two": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "custom_three": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "custom_four": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "custom_five": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "realtime_block_user_info": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "admin_hide_lead_data": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "admin_hide_phone_data": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1",
+                                "2_DIGITS",
+                                "3_DIGITS",
+                                "4_DIGITS"
+                              ]
+                            },
+                            "ignore_group_on_search": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "view_reports": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "alter_agent_interface_options": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_users": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "change_agent_campaign": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "delete_users": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_usergroups": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "delete_user_groups": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_lists": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "delete_lists": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "load_leads": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_leads": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1",
+                                "2",
+                                "3",
+                                "4",
+                                "5"
+                              ]
+                            },
+                            "export_gdpr_leads": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 255
+                            },
+                            "download_lists": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "export_reports": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "delete_from_dnc": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_campaigns": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "campaign_detail": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_dial_prefix": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "delete_campaigns": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_ingroups": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "delete_ingroups": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_inbound_dids": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "delete_inbound_dids": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_custom_dialplans": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_remoteagents": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "delete_remote_agents": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_scripts": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "delete_scripts": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_filters": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "delete_filters": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "ast_admin_access": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "ast_delete_phones": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_call_times": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "delete_call_times": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_servers": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_shifts": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_phones": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_carriers": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_labels": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_colors": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_statuses": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_voicemail": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_audiostore": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_moh": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_tts": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_contacts": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "callcard_admin": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "add_timeclock_log": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_timeclock_log": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "delete_timeclock_log": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "manager_shift_enforcement_override": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "pause_code_approval": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_ip_lists": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "ignore_ip_list": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "two_factor_override": {
+                              "type": "string",
+                              "enum": [
+                                "NOT_ACTIVE",
+                                "DISABLED"
+                              ]
+                            },
+                            "vdc_agent_api_access": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "api_list_restrict": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "api_only_user": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_same_user_level": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "download_invalid_files": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "alter_admin_interface_options": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            }
+                          }
+                        },
+                        "campaign_ranks": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "integer",
+                            "minimum": -9,
+                            "maximum": 9
+                          },
+                          "description": "Rank per campaign id, -9 to 9."
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      },
+      "put": {
+        "operationId": "updatePlatformUserSettings",
+        "summary": "Save the VICIdial user screen settings; a new user level changes the role as in VICIdial",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "description": "Decoded value of the first-party XSRF-TOKEN cookie.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Revoke all sessions for one account",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "user_level",
+                        "vicidial",
+                        "campaign_ranks"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "user_level": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9
+                        },
+                        "vicidial": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "force_change_password": {
+                              "type": "string",
+                              "enum": [
+                                "Y",
+                                "N"
+                              ]
+                            },
+                            "user_level": {
+                              "type": "string",
+                              "enum": [
+                                "1",
+                                "2",
+                                "3",
+                                "4",
+                                "5",
+                                "6",
+                                "7",
+                                "8",
+                                "9"
+                              ]
+                            },
+                            "phone_login": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 20
+                            },
+                            "voicemail_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 10
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "mobile_number": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 20
+                            },
+                            "user_code": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "user_location": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 255
+                            },
+                            "territory": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "user_nickname": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 50
+                            },
+                            "user_group_two": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 255
+                            },
+                            "agent_choose_ingroups": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "agent_choose_blended": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "hotkeys_active": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "scheduled_callbacks": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "agentonly_callbacks": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "next_dial_my_callbacks": {
+                              "type": "string",
+                              "enum": [
+                                "NOT_ACTIVE",
+                                "ENABLED",
+                                "DISABLED"
+                              ]
+                            },
+                            "agentcall_manual": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1",
+                                "2"
+                              ]
+                            },
+                            "manual_dial_filter": {
+                              "type": "string",
+                              "enum": [
+                                "DISABLED",
+                                "NONE",
+                                "DNC_ONLY",
+                                "CAMPDNC_ONLY",
+                                "INTERNALDNC_ONLY",
+                                "DNC_AND_CAMPDNC",
+                                "CAMPLISTS_ONLY",
+                                "CAMPLISTS_ALL",
+                                "SYSTEM",
+                                "DNC_AND_CAMPLISTS",
+                                "CAMPDNC_ONLY_AND_CAMPLISTS",
+                                "INTERNALDNC_ONLY_AND_CAMPLISTS",
+                                "DNC_AND_CAMPDNC_AND_CAMPLISTS",
+                                "DNC_AND_CAMPLISTS_ALL",
+                                "CAMPDNC_ONLY_AND_CAMPLISTS_ALL",
+                                "INTERNALDNC_ONLY_AND_CAMPLISTS_ALL",
+                                "DNC_AND_CAMPDNC_AND_CAMPLISTS_ALL",
+                                "DNC_AND_SYSTEM",
+                                "CAMPDNC_ONLY_AND_SYSTEM",
+                                "INTERNALDNC_ONLY_AND_SYSTEM",
+                                "DNC_AND_CAMPDNC_AND_SYSTEM",
+                                "NONE_WITH_ALT",
+                                "DNC_ONLY_WITH_ALT",
+                                "CAMPDNC_ONLY_WITH_ALT",
+                                "INTERNALDNC_ONLY_WITH_ALT",
+                                "DNC_AND_CAMPDNC_WITH_ALT",
+                                "CAMPLISTS_ONLY_WITH_ALT",
+                                "CAMPLISTS_ALL_WITH_ALT",
+                                "SYSTEM_WITH_ALT",
+                                "DNC_AND_CAMPLISTS_WITH_ALT",
+                                "CAMPDNC_ONLY_AND_CAMPLISTS_WITH_ALT",
+                                "INTERNALDNC_ONLY_AND_CAMPLISTS_WITH_ALT",
+                                "DNC_AND_CAMPDNC_AND_CAMPLISTS_WITH_ALT",
+                                "DNC_AND_CAMPLISTS_ALL_WITH_ALT",
+                                "CAMPDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT",
+                                "INTERNALDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT",
+                                "DNC_AND_CAMPDNC_AND_CAMPLISTS_ALL_WITH_ALT",
+                                "DNC_AND_SYSTEM_WITH_ALT",
+                                "CAMPDNC_ONLY_AND_SYSTEM_WITH_ALT",
+                                "INTERNALDNC_ONLY_AND_SYSTEM_WITH_ALT",
+                                "DNC_AND_CAMPDNC_AND_SYSTEM_WITH_ALT",
+                                "NONE_WITH_ALT_ADDR3",
+                                "DNC_ONLY_WITH_ALT_ADDR3",
+                                "CAMPDNC_ONLY_WITH_ALT_ADDR3",
+                                "INTERNALDNC_ONLY_WITH_ALT_ADDR3",
+                                "DNC_AND_CAMPDNC_WITH_ALT_ADDR3",
+                                "CAMPLISTS_ONLY_WITH_ALT_ADDR3",
+                                "CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                                "SYSTEM_WITH_ALT_ADDR3",
+                                "DNC_AND_CAMPLISTS_WITH_ALT_ADDR3",
+                                "CAMPDNC_ONLY_AND_CAMPLISTS_WITH_ALT_ADDR3",
+                                "INTERNALDNC_ONLY_AND_CAMPLISTS_WITH_ALT_ADDR3",
+                                "DNC_AND_CAMPDNC_AND_CAMPLISTS_WITH_ALT_ADDR3",
+                                "DNC_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                                "CAMPDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                                "INTERNALDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                                "DNC_AND_CAMPDNC_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                                "DNC_AND_SYSTEM_WITH_ALT_ADDR3",
+                                "CAMPDNC_ONLY_AND_SYSTEM_WITH_ALT_ADDR3",
+                                "INTERNALDNC_ONLY_AND_SYSTEM_WITH_ALT_ADDR3",
+                                "DNC_AND_CAMPDNC_AND_SYSTEM_WITH_ALT_ADDR3",
+                                "CALLBACK",
+                                "DNC_AND_CALLBACK",
+                                "CAMPDNC_ONLY_AND_CALLBACK",
+                                "INTERNALDNC_ONLY_AND_CALLBACK",
+                                "DNC_AND_CAMPDNC_AND_CALLBACK",
+                                "NONE_WITH_ALT_AND_CALLBACK",
+                                "DNC_ONLY_WITH_ALT_AND_CALLBACK",
+                                "CAMPDNC_ONLY_WITH_ALT_AND_CALLBACK",
+                                "INTERNALDNC_ONLY_WITH_ALT_AND_CALLBACK",
+                                "DNC_AND_CAMPDNC_WITH_ALT_AND_CALLBACK",
+                                "NONE_WITH_ALT_ADDR3_AND_CALLBACK",
+                                "DNC_ONLY_WITH_ALT_ADDR3_AND_CALLBACK",
+                                "CAMPDNC_ONLY_WITH_ALT_ADDR3_AND_CALLBACK",
+                                "INTERNALDNC_ONLY_WITH_ALT_ADDR3_AND_CALLBACK",
+                                "DNC_AND_CAMPDNC_WITH_ALT_ADDR3_AND_CALLBACK"
+                              ]
+                            },
+                            "vicidial_recording": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "vicidial_transfers": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "closer_default_blended": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "vicidial_recording_override": {
+                              "type": "string",
+                              "enum": [
+                                "DISABLED",
+                                "NEVER",
+                                "ONDEMAND",
+                                "ALLCALLS",
+                                "ALLFORCE"
+                              ]
+                            },
+                            "alter_custdata_override": {
+                              "type": "string",
+                              "enum": [
+                                "NOT_ACTIVE",
+                                "ALLOW_ALTER"
+                              ]
+                            },
+                            "alter_custphone_override": {
+                              "type": "string",
+                              "enum": [
+                                "NOT_ACTIVE",
+                                "ALLOW_ALTER"
+                              ]
+                            },
+                            "agent_shift_enforcement_override": {
+                              "type": "string",
+                              "enum": [
+                                "DISABLED",
+                                "OFF",
+                                "START",
+                                "ALL"
+                              ]
+                            },
+                            "agent_call_log_view_override": {
+                              "type": "string",
+                              "enum": [
+                                "DISABLED",
+                                "Y",
+                                "N"
+                              ]
+                            },
+                            "hide_call_log_info": {
+                              "type": "string",
+                              "enum": [
+                                "DISABLED",
+                                "Y",
+                                "N",
+                                "SHOW_1",
+                                "SHOW_2",
+                                "SHOW_3",
+                                "SHOW_4",
+                                "SHOW_5",
+                                "SHOW_6",
+                                "SHOW_7",
+                                "SHOW_8",
+                                "SHOW_9",
+                                "SHOW_10"
+                              ]
+                            },
+                            "agent_lead_search": {
+                              "type": "string",
+                              "enum": [
+                                "DISABLED",
+                                "ENABLED",
+                                "LIVE_CALL_INBOUND",
+                                "LIVE_CALL_INBOUND_AND_MANUAL",
+                                "NOT_ACTIVE"
+                              ]
+                            },
+                            "lead_filter_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 255
+                            },
+                            "allow_alerts": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "preset_contact_search": {
+                              "type": "string",
+                              "enum": [
+                                "NOT_ACTIVE",
+                                "DISABLED"
+                              ]
+                            },
+                            "max_inbound_calls": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 5
+                            },
+                            "max_inbound_filter_enabled": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "max_hopper_calls": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 5
+                            },
+                            "max_hopper_calls_hour": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 5
+                            },
+                            "wrapup_seconds_override": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 5
+                            },
+                            "ready_max_logout": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 6
+                            },
+                            "status_group_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 255
+                            },
+                            "custom_one": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "custom_two": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "custom_three": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "custom_four": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "custom_five": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "realtime_block_user_info": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "admin_hide_lead_data": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "admin_hide_phone_data": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1",
+                                "2_DIGITS",
+                                "3_DIGITS",
+                                "4_DIGITS"
+                              ]
+                            },
+                            "ignore_group_on_search": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "view_reports": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "alter_agent_interface_options": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_users": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "change_agent_campaign": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "delete_users": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_usergroups": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "delete_user_groups": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_lists": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "delete_lists": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "load_leads": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_leads": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1",
+                                "2",
+                                "3",
+                                "4",
+                                "5"
+                              ]
+                            },
+                            "export_gdpr_leads": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 255
+                            },
+                            "download_lists": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "export_reports": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "delete_from_dnc": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_campaigns": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "campaign_detail": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_dial_prefix": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "delete_campaigns": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_ingroups": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "delete_ingroups": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_inbound_dids": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "delete_inbound_dids": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_custom_dialplans": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_remoteagents": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "delete_remote_agents": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_scripts": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "delete_scripts": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_filters": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "delete_filters": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "ast_admin_access": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "ast_delete_phones": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_call_times": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "delete_call_times": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_servers": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_shifts": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_phones": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_carriers": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_labels": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_colors": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_statuses": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_voicemail": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_audiostore": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_moh": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_tts": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_contacts": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "callcard_admin": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "add_timeclock_log": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_timeclock_log": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "delete_timeclock_log": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "manager_shift_enforcement_override": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "pause_code_approval": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_ip_lists": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "ignore_ip_list": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "two_factor_override": {
+                              "type": "string",
+                              "enum": [
+                                "NOT_ACTIVE",
+                                "DISABLED"
+                              ]
+                            },
+                            "vdc_agent_api_access": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "api_list_restrict": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "api_only_user": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "modify_same_user_level": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "download_invalid_files": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            },
+                            "alter_admin_interface_options": {
+                              "type": "string",
+                              "enum": [
+                                "0",
+                                "1"
+                              ]
+                            }
+                          }
+                        },
+                        "campaign_ranks": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "integer",
+                            "minimum": -9,
+                            "maximum": 9
+                          },
+                          "description": "Rank per campaign id, -9 to 9."
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "user_level": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9
+                  },
+                  "vicidial": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "force_change_password": {
+                        "type": "string",
+                        "enum": [
+                          "Y",
+                          "N"
+                        ]
+                      },
+                      "user_level": {
+                        "type": "string",
+                        "enum": [
+                          "1",
+                          "2",
+                          "3",
+                          "4",
+                          "5",
+                          "6",
+                          "7",
+                          "8",
+                          "9"
+                        ]
+                      },
+                      "phone_login": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 20
+                      },
+                      "voicemail_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 10
+                      },
+                      "email": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 100
+                      },
+                      "mobile_number": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 20
+                      },
+                      "user_code": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 100
+                      },
+                      "user_location": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 255
+                      },
+                      "territory": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 100
+                      },
+                      "user_nickname": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 50
+                      },
+                      "user_group_two": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 255
+                      },
+                      "agent_choose_ingroups": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "agent_choose_blended": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "hotkeys_active": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "scheduled_callbacks": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "agentonly_callbacks": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "next_dial_my_callbacks": {
+                        "type": "string",
+                        "enum": [
+                          "NOT_ACTIVE",
+                          "ENABLED",
+                          "DISABLED"
+                        ]
+                      },
+                      "agentcall_manual": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1",
+                          "2"
+                        ]
+                      },
+                      "manual_dial_filter": {
+                        "type": "string",
+                        "enum": [
+                          "DISABLED",
+                          "NONE",
+                          "DNC_ONLY",
+                          "CAMPDNC_ONLY",
+                          "INTERNALDNC_ONLY",
+                          "DNC_AND_CAMPDNC",
+                          "CAMPLISTS_ONLY",
+                          "CAMPLISTS_ALL",
+                          "SYSTEM",
+                          "DNC_AND_CAMPLISTS",
+                          "CAMPDNC_ONLY_AND_CAMPLISTS",
+                          "INTERNALDNC_ONLY_AND_CAMPLISTS",
+                          "DNC_AND_CAMPDNC_AND_CAMPLISTS",
+                          "DNC_AND_CAMPLISTS_ALL",
+                          "CAMPDNC_ONLY_AND_CAMPLISTS_ALL",
+                          "INTERNALDNC_ONLY_AND_CAMPLISTS_ALL",
+                          "DNC_AND_CAMPDNC_AND_CAMPLISTS_ALL",
+                          "DNC_AND_SYSTEM",
+                          "CAMPDNC_ONLY_AND_SYSTEM",
+                          "INTERNALDNC_ONLY_AND_SYSTEM",
+                          "DNC_AND_CAMPDNC_AND_SYSTEM",
+                          "NONE_WITH_ALT",
+                          "DNC_ONLY_WITH_ALT",
+                          "CAMPDNC_ONLY_WITH_ALT",
+                          "INTERNALDNC_ONLY_WITH_ALT",
+                          "DNC_AND_CAMPDNC_WITH_ALT",
+                          "CAMPLISTS_ONLY_WITH_ALT",
+                          "CAMPLISTS_ALL_WITH_ALT",
+                          "SYSTEM_WITH_ALT",
+                          "DNC_AND_CAMPLISTS_WITH_ALT",
+                          "CAMPDNC_ONLY_AND_CAMPLISTS_WITH_ALT",
+                          "INTERNALDNC_ONLY_AND_CAMPLISTS_WITH_ALT",
+                          "DNC_AND_CAMPDNC_AND_CAMPLISTS_WITH_ALT",
+                          "DNC_AND_CAMPLISTS_ALL_WITH_ALT",
+                          "CAMPDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT",
+                          "INTERNALDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT",
+                          "DNC_AND_CAMPDNC_AND_CAMPLISTS_ALL_WITH_ALT",
+                          "DNC_AND_SYSTEM_WITH_ALT",
+                          "CAMPDNC_ONLY_AND_SYSTEM_WITH_ALT",
+                          "INTERNALDNC_ONLY_AND_SYSTEM_WITH_ALT",
+                          "DNC_AND_CAMPDNC_AND_SYSTEM_WITH_ALT",
+                          "NONE_WITH_ALT_ADDR3",
+                          "DNC_ONLY_WITH_ALT_ADDR3",
+                          "CAMPDNC_ONLY_WITH_ALT_ADDR3",
+                          "INTERNALDNC_ONLY_WITH_ALT_ADDR3",
+                          "DNC_AND_CAMPDNC_WITH_ALT_ADDR3",
+                          "CAMPLISTS_ONLY_WITH_ALT_ADDR3",
+                          "CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                          "SYSTEM_WITH_ALT_ADDR3",
+                          "DNC_AND_CAMPLISTS_WITH_ALT_ADDR3",
+                          "CAMPDNC_ONLY_AND_CAMPLISTS_WITH_ALT_ADDR3",
+                          "INTERNALDNC_ONLY_AND_CAMPLISTS_WITH_ALT_ADDR3",
+                          "DNC_AND_CAMPDNC_AND_CAMPLISTS_WITH_ALT_ADDR3",
+                          "DNC_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                          "CAMPDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                          "INTERNALDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                          "DNC_AND_CAMPDNC_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                          "DNC_AND_SYSTEM_WITH_ALT_ADDR3",
+                          "CAMPDNC_ONLY_AND_SYSTEM_WITH_ALT_ADDR3",
+                          "INTERNALDNC_ONLY_AND_SYSTEM_WITH_ALT_ADDR3",
+                          "DNC_AND_CAMPDNC_AND_SYSTEM_WITH_ALT_ADDR3",
+                          "CALLBACK",
+                          "DNC_AND_CALLBACK",
+                          "CAMPDNC_ONLY_AND_CALLBACK",
+                          "INTERNALDNC_ONLY_AND_CALLBACK",
+                          "DNC_AND_CAMPDNC_AND_CALLBACK",
+                          "NONE_WITH_ALT_AND_CALLBACK",
+                          "DNC_ONLY_WITH_ALT_AND_CALLBACK",
+                          "CAMPDNC_ONLY_WITH_ALT_AND_CALLBACK",
+                          "INTERNALDNC_ONLY_WITH_ALT_AND_CALLBACK",
+                          "DNC_AND_CAMPDNC_WITH_ALT_AND_CALLBACK",
+                          "NONE_WITH_ALT_ADDR3_AND_CALLBACK",
+                          "DNC_ONLY_WITH_ALT_ADDR3_AND_CALLBACK",
+                          "CAMPDNC_ONLY_WITH_ALT_ADDR3_AND_CALLBACK",
+                          "INTERNALDNC_ONLY_WITH_ALT_ADDR3_AND_CALLBACK",
+                          "DNC_AND_CAMPDNC_WITH_ALT_ADDR3_AND_CALLBACK"
+                        ]
+                      },
+                      "vicidial_recording": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "vicidial_transfers": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "closer_default_blended": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "vicidial_recording_override": {
+                        "type": "string",
+                        "enum": [
+                          "DISABLED",
+                          "NEVER",
+                          "ONDEMAND",
+                          "ALLCALLS",
+                          "ALLFORCE"
+                        ]
+                      },
+                      "alter_custdata_override": {
+                        "type": "string",
+                        "enum": [
+                          "NOT_ACTIVE",
+                          "ALLOW_ALTER"
+                        ]
+                      },
+                      "alter_custphone_override": {
+                        "type": "string",
+                        "enum": [
+                          "NOT_ACTIVE",
+                          "ALLOW_ALTER"
+                        ]
+                      },
+                      "agent_shift_enforcement_override": {
+                        "type": "string",
+                        "enum": [
+                          "DISABLED",
+                          "OFF",
+                          "START",
+                          "ALL"
+                        ]
+                      },
+                      "agent_call_log_view_override": {
+                        "type": "string",
+                        "enum": [
+                          "DISABLED",
+                          "Y",
+                          "N"
+                        ]
+                      },
+                      "hide_call_log_info": {
+                        "type": "string",
+                        "enum": [
+                          "DISABLED",
+                          "Y",
+                          "N",
+                          "SHOW_1",
+                          "SHOW_2",
+                          "SHOW_3",
+                          "SHOW_4",
+                          "SHOW_5",
+                          "SHOW_6",
+                          "SHOW_7",
+                          "SHOW_8",
+                          "SHOW_9",
+                          "SHOW_10"
+                        ]
+                      },
+                      "agent_lead_search": {
+                        "type": "string",
+                        "enum": [
+                          "DISABLED",
+                          "ENABLED",
+                          "LIVE_CALL_INBOUND",
+                          "LIVE_CALL_INBOUND_AND_MANUAL",
+                          "NOT_ACTIVE"
+                        ]
+                      },
+                      "lead_filter_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 255
+                      },
+                      "allow_alerts": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "preset_contact_search": {
+                        "type": "string",
+                        "enum": [
+                          "NOT_ACTIVE",
+                          "DISABLED"
+                        ]
+                      },
+                      "max_inbound_calls": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 5
+                      },
+                      "max_inbound_filter_enabled": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "max_hopper_calls": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 5
+                      },
+                      "max_hopper_calls_hour": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 5
+                      },
+                      "wrapup_seconds_override": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 5
+                      },
+                      "ready_max_logout": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 6
+                      },
+                      "status_group_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 255
+                      },
+                      "custom_one": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 100
+                      },
+                      "custom_two": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 100
+                      },
+                      "custom_three": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 100
+                      },
+                      "custom_four": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 100
+                      },
+                      "custom_five": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 100
+                      },
+                      "realtime_block_user_info": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "admin_hide_lead_data": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "admin_hide_phone_data": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1",
+                          "2_DIGITS",
+                          "3_DIGITS",
+                          "4_DIGITS"
+                        ]
+                      },
+                      "ignore_group_on_search": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "view_reports": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "alter_agent_interface_options": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "modify_users": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "change_agent_campaign": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "delete_users": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "modify_usergroups": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "delete_user_groups": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "modify_lists": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "delete_lists": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "load_leads": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "modify_leads": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1",
+                          "2",
+                          "3",
+                          "4",
+                          "5"
+                        ]
+                      },
+                      "export_gdpr_leads": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 255
+                      },
+                      "download_lists": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "export_reports": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "delete_from_dnc": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "modify_campaigns": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "campaign_detail": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "modify_dial_prefix": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "delete_campaigns": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "modify_ingroups": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "delete_ingroups": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "modify_inbound_dids": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "delete_inbound_dids": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "modify_custom_dialplans": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "modify_remoteagents": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "delete_remote_agents": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "modify_scripts": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "delete_scripts": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "modify_filters": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "delete_filters": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "ast_admin_access": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "ast_delete_phones": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "modify_call_times": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "delete_call_times": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "modify_servers": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "modify_shifts": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "modify_phones": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "modify_carriers": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "modify_labels": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "modify_colors": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "modify_statuses": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "modify_voicemail": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "modify_audiostore": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "modify_moh": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "modify_tts": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "modify_contacts": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "callcard_admin": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "add_timeclock_log": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "modify_timeclock_log": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "delete_timeclock_log": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "manager_shift_enforcement_override": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "pause_code_approval": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "modify_ip_lists": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "ignore_ip_list": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "two_factor_override": {
+                        "type": "string",
+                        "enum": [
+                          "NOT_ACTIVE",
+                          "DISABLED"
+                        ]
+                      },
+                      "vdc_agent_api_access": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "api_list_restrict": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "api_only_user": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "modify_same_user_level": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "download_invalid_files": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      },
+                      "alter_admin_interface_options": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      }
+                    }
+                  },
+                  "campaign_ranks": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "integer",
+                      "minimum": -9,
+                      "maximum": 9
+                    },
+                    "description": "Rank per campaign id, -9 to 9."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/identity/users/{user}/stats": {
+      "parameters": [
+        {
+          "name": "user",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "operationId": "readPlatformUserStats",
+        "summary": "VICIdial User Stats: calls by status, sign-ins and the call list",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "description": "Decoded value of the first-party XSRF-TOKEN cookie.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Revoke all sessions for one account",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "from",
+                        "to",
+                        "total",
+                        "statuses",
+                        "sessions",
+                        "calls"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "from": {
+                          "type": "string"
+                        },
+                        "to": {
+                          "type": "string"
+                        },
+                        "total": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "calls",
+                            "seconds"
+                          ],
+                          "properties": {
+                            "calls": {
+                              "type": "integer"
+                            },
+                            "seconds": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        "statuses": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "status",
+                              "calls",
+                              "seconds"
+                            ],
+                            "properties": {
+                              "status": {
+                                "type": "string"
+                              },
+                              "calls": {
+                                "type": "integer"
+                              },
+                              "seconds": {
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        },
+                        "sessions": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "event",
+                              "at"
+                            ],
+                            "properties": {
+                              "event": {
+                                "type": "string",
+                                "enum": [
+                                  "LOGIN",
+                                  "LOGOUT"
+                                ]
+                              },
+                              "at": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "calls": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "started_at",
+                              "seconds",
+                              "direction",
+                              "number",
+                              "status"
+                            ],
+                            "properties": {
+                              "started_at": {
+                                "type": "string"
+                              },
+                              "seconds": {
+                                "type": "integer"
+                              },
+                              "direction": {
+                                "type": "string"
+                              },
+                              "number": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
+    "/api/v1/identity/users/{user}/status": {
+      "parameters": [
+        {
+          "name": "user",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "operationId": "readPlatformUserStatus",
+        "summary": "VICIdial User Status: signed in, last seen and per-workspace state",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "description": "Decoded value of the first-party XSRF-TOKEN cookie.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Revoke all sessions for one account",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "active",
+                        "signed_in",
+                        "last_seen",
+                        "last_sign_in",
+                        "last_sign_out",
+                        "workspaces"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "active": {
+                          "type": "boolean"
+                        },
+                        "signed_in": {
+                          "type": "boolean"
+                        },
+                        "last_seen": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "last_sign_in": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "last_sign_out": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "workspaces": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "organization_id",
+                              "name",
+                              "paused",
+                              "pause_code",
+                              "call_state"
+                            ],
+                            "properties": {
+                              "organization_id": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "paused": {
+                                "type": "boolean"
+                              },
+                              "pause_code": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "call_state": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/identity/users/{user}/time-sheet": {
+      "parameters": [
+        {
+          "name": "user",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "operationId": "readPlatformUserTimeSheet",
+        "summary": "VICIdial Time Sheet: first sign-in, last activity and logged-in time per day",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "description": "Decoded value of the first-party XSRF-TOKEN cookie.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Revoke all sessions for one account",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "from",
+                        "to",
+                        "days"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "from": {
+                          "type": "string"
+                        },
+                        "to": {
+                          "type": "string"
+                        },
+                        "days": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "date",
+                              "first_sign_in",
+                              "last_activity",
+                              "sign_ins",
+                              "logged_in_seconds",
+                              "calls",
+                              "talk_seconds"
+                            ],
+                            "properties": {
+                              "date": {
+                                "type": "string"
+                              },
+                              "first_sign_in": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "last_activity": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "sign_ins": {
+                                "type": "integer"
+                              },
+                              "logged_in_seconds": {
+                                "type": "integer"
+                              },
+                              "calls": {
+                                "type": "integer"
+                              },
+                              "talk_seconds": {
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1383,55 +6377,106 @@
             "type": "string",
             "maxLength": 80,
             "description": "Display name when the account has a custom Softphone role."
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "email",
-          "role",
-          "active",
-          "restricted_access"
-        ],
-        "additionalProperties": false
-      },
-      "IdentitySession": {
-        "type": "object",
-        "properties": {
-          "id": {
+          },
+          "status": {
+            "enum": [
+              "active",
+              "inactive",
+              "suspended"
+            ]
+          },
+          "level": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 1,
+            "maximum": 9,
+            "description": "VICIdial-style user level. A label and a ceiling for who may change whom; it grants no permissions."
           },
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
+          "level_name": {
+            "type": "string"
           },
-          "email": {
-            "type": "string",
-            "format": "email",
-            "maxLength": 254
-          },
-          "role": {
-            "$ref": "#/components/schemas/PlatformRoleCode"
-          },
-          "active": {
+          "two_factor": {
             "type": "boolean"
           },
-          "restricted_access": {
-            "type": "boolean",
-            "description": "True for an existing account retaining its previous audit access."
+          "last_login_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           },
-          "permissions": {
+          "memberships": {
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "object",
+              "properties": {
+                "organization_id": {
+                  "type": "integer"
+                },
+                "organization": {
+                  "type": "string"
+                },
+                "team_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "team": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "organization_id",
+                "organization",
+                "team_id",
+                "team"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Only workspaces the caller can also see."
+          },
+          "receives_queue_calls": {
+            "type": "boolean"
+          },
+          "dids": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "name": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "string"
+                },
+                "via": {
+                  "enum": [
+                    "group",
+                    "extension"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "number",
+                "via"
+              ],
+              "additionalProperties": false
             }
           },
-          "role_name": {
-            "type": "string",
-            "maxLength": 80,
-            "description": "Display name when the account has a custom Softphone role."
+          "user_level": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9,
+            "description": "VICIdial user level (listings only): 1-6 Agent, 7 Team Lead, 8 Admin, 9 Super Admin."
           }
         },
         "required": [
@@ -1441,7 +6486,41 @@
           "role",
           "active",
           "restricted_access",
-          "permissions"
+          "status",
+          "level",
+          "level_name"
+        ],
+        "additionalProperties": false
+      },
+      "IdentitySession": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "current": {
+            "type": "boolean"
+          },
+          "ip_address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "device": {
+            "type": "string"
+          },
+          "last_active_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "current",
+          "ip_address",
+          "device",
+          "last_active_at"
         ],
         "additionalProperties": false
       },
@@ -1511,6 +6590,16 @@
           "created_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "details": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Allowlisted before/after values (field, from, to, count); never secrets.",
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -1526,7 +6615,7 @@
       },
       "PlatformRoleCode": {
         "type": "string",
-        "pattern": "^(?:admin|super_admin|agent|custom:[1-9][0-9]{0,17})$"
+        "pattern": "^(?:admin|super_admin|agent|team_lead|custom:[1-9][0-9]{0,17})$"
       },
       "CustomPlatformRole": {
         "type": "object",
@@ -1547,13 +6636,198 @@
           "can_delete": {
             "type": "boolean",
             "description": "True for a role manager when no active or inactive account holds the role."
+          },
+          "permissions": {
+            "type": "array",
+            "maxItems": 80,
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            },
+            "description": "Extra permissions from GET /identity/permissions, on top of the Softphone."
           }
         },
         "required": [
           "role",
           "name",
           "active_users",
-          "can_delete"
+          "can_delete",
+          "permissions"
+        ],
+        "additionalProperties": false
+      },
+      "IdentityUserDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254
+          },
+          "role": {
+            "$ref": "#/components/schemas/PlatformRoleCode"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "restricted_access": {
+            "type": "boolean",
+            "description": "True for an existing account retaining its previous audit access."
+          },
+          "role_name": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Display name when the account has a custom Softphone role."
+          },
+          "status": {
+            "enum": [
+              "active",
+              "inactive",
+              "suspended"
+            ]
+          },
+          "level": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9,
+            "description": "VICIdial-style user level. A label and a ceiling for who may change whom; it grants no permissions."
+          },
+          "level_name": {
+            "type": "string"
+          },
+          "two_factor": {
+            "type": "boolean"
+          },
+          "last_login_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "memberships": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "organization_id": {
+                  "type": "integer"
+                },
+                "organization": {
+                  "type": "string"
+                },
+                "team_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "team": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "organization_id",
+                "organization",
+                "team_id",
+                "team"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Only workspaces the caller can also see."
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Effective platform permissions."
+          },
+          "receives_queue_calls": {
+            "type": "boolean"
+          },
+          "dids": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "name": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "string"
+                },
+                "via": {
+                  "enum": [
+                    "group",
+                    "extension"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "number",
+                "via"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "role",
+          "active",
+          "restricted_access",
+          "status",
+          "level",
+          "level_name",
+          "two_factor",
+          "last_login_at",
+          "memberships",
+          "permissions"
+        ],
+        "additionalProperties": false
+      },
+      "IdentityPermission": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "sensitive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "group",
+          "sensitive"
         ],
         "additionalProperties": false
       }

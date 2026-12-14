@@ -9,6 +9,7 @@ import {
   RouterProvider,
   Routes,
   useLocation,
+  useNavigate,
 } from 'react-router-dom'
 import { ReloadOnStaleBuild } from './ReloadOnStaleBuild'
 import {
@@ -33,15 +34,14 @@ import {
   AuthLayout,
   AgentLayout,
   SupervisorLayout,
-  ScriptPreview,
   ConsoleFrame,
 } from './ContactCenterLayouts'
-import { Headset, RadioTower, ScrollText, UserRound } from 'lucide-react'
+import { Headset, RadioTower, UserRound } from 'lucide-react'
 
 import { EmptyState, ErrorState, IconButton, Modal, Skeleton, ThemeButton } from './ui'
 import { WorkspaceProvider } from './WorkspaceProvider'
 import { useWorkspace } from './workspace-context'
-import { isCustomRole, platformRoleLabel, type SessionUser, type WorkspacePage } from './workspace-types'
+import { isCustomRole, platformRoleLabel, teamLeadPages, type SessionUser, type WorkspacePage } from './workspace-types'
 import { managementMenu, menuLabels } from './management-navigation'
 import { Avatar, Indicator } from '@mantine/core'
 import { IconUser } from '@tabler/icons-react'
@@ -54,6 +54,8 @@ import './command-center.css'
 import './workspace-design.css'
 import './reference-theme.css'
 import './topbar.css'
+import './mode-switch.css'
+import { setAppMode, useAppMode } from './app-mode'
 import './sidebar.css'
 import './ref-theme.css'
 import './sign-in.css'
@@ -116,7 +118,7 @@ const AgentPortal = lazy(() => import('./modules/agents/AgentPortal'))
 const ApiReference = lazy(() => import('./ApiReference'))
 const AccessPage = lazy(() => import('./identity').then((module) => ({ default: module.AccessPage })))
 const AuditPage = lazy(() => import('./identity').then((module) => ({ default: module.AuditPage })))
-const UsersPage = lazy(() => import('./identity').then((module) => ({ default: module.UsersPage })))
+const UsersModule = lazy(() => import('./modules/users/UsersModule').then((module) => ({ default: module.UsersModule })))
 const publicPaths = new Set(['/lab', '/sign-in', '/foundation'])
 const foundationPages: WorkspacePage[] = [
   { path: '/', title: 'Overview', group: 'Workspace', icon: LayoutDashboard, Component: Overview },
@@ -143,21 +145,7 @@ const foundationPages: WorkspacePage[] = [
     permission: 'monitoring.read',
     Component: SupervisorLayout,
   },
-  {
-    path: '/scripts',
-    title: 'Agent Scripts (Preview)',
-    group: 'Scripts and forms',
-    icon: ScrollText,
-    permission: 'campaigns.read',
-    requiresOrg: true,
-    Component: () => (
-      <>
-        <h1>Scripts and forms</h1>
-        <p className="mb-4 text-muted">Campaign training material for the simulated agent station.</p>
-        <ScriptPreview />
-      </>
-    ),
-  },
+
   { path: '/sign-in', title: 'Sign in', group: 'Account', icon: LogIn, Component: LoginPage },
   {
     path: '/access',
@@ -173,7 +161,8 @@ const foundationPages: WorkspacePage[] = [
     group: 'Administration',
     icon: Users,
     permission: 'identity.users.read',
-    Component: UsersPage,
+    // The VICIdial user screens: list, add, copy, search and modify.
+    Component: UsersModule,
   },
   {
     path: '/identity/audit',
@@ -218,6 +207,7 @@ function sectionOf(page: WorkspacePage) {
     ?? Object.keys(sections).find((group) => sections[group]?.includes(page.path)) ?? page.group
 }
 function canOpenPage(page: WorkspacePage, session: SessionUser | null) {
+  if (session?.role === 'team_lead' && !teamLeadPages.includes(page.path)) return false
   const settings = sectionOf(page) === 'Settings' && !['/disposition-codes', '/softphone'].includes(page.path)
   return (!page.permission || session?.permissions.includes(page.permission)) &&
     (!settings || session?.permissions.includes('settings.read'))
@@ -279,17 +269,22 @@ function Shielded({ page }: { page: WorkspacePage }) {
   )
 }
 function WorkspaceBoot() {
-  const bar = (key: number, extra = '') => <i key={key} className={'wb-bar ' + extra} />
-  const row = (key: number) => <div key={key} className="wb-row">{[0, 1, 2, 3].map(index => bar(index))}</div>
+  const widths = ['w80', 'w60', 'w70', 'w50', 'w80', 'w60', 'w70', 'w50']
   return (
     <div className="workspace-boot" role="status" aria-busy="true">
       <span className="sr-only">Loading workspace…</span>
-      <aside className="wb-side">{bar(0, 'tall')}{[1, 2, 3, 4, 5, 6].map(index => bar(index))}</aside>
-      <main className="wb-main">
-        {bar(0, 'tall')}
-        <div className="wb-cards">{[0, 1, 2, 3].map(index => <div key={index} className="wb-card">{bar(0, 'w60')}{bar(1, 'w40')}</div>)}</div>
-        <div className="wb-table">{[0, 1, 2, 3].map(row)}</div>
-      </main>
+      <aside className="wb-side">
+        <i className="wb-logo" />
+        {widths.map((width, index) => <div key={index} className="wb-item"><i className="wb-dot" /><i className={'wb-bar ' + width} /></div>)}
+      </aside>
+      <div className="wb-main">
+        <div className="wb-top"><i className="wb-search" /><i className="wb-spacer" /><i className="wb-round" /><i className="wb-round" /><i className="wb-round" /></div>
+        <main className="wb-body">
+          <div className="wb-head"><i className="wb-bar tall" /><i className="wb-bar w40" /></div>
+          <div className="wb-cards">{[0, 1, 2, 3, 4, 5].map(index => <div key={index} className="wb-card"><i className="wb-dot" /><i className="wb-bar w60" /><i className="wb-bar w40" /></div>)}</div>
+          <div className="wb-table">{[0, 1, 2, 3, 4, 5].map(index => <div key={index} className="wb-row"><i className="wb-bar w80" /><i className="wb-bar w60" /><i className="wb-bar w70" /><i className="wb-bar w50" /></div>)}</div>
+        </main>
+      </div>
     </div>
   )
 }
@@ -358,8 +353,10 @@ function ProductLayout(props: Parameters<typeof AdminLayout>[0]) {
     const management = session.permissions.includes('identity.users.read')
     const memberHome = session.permissions.includes('agents.read') ? '/agent' : '/tools'
     const home = management ? '/admin/dashboard' : session.restricted_access ? '/supervisor' : memberHome
-    if (isCustomRole(session.role) && path !== '/tools/softphone') return <Navigate replace to="/tools/softphone" />
-    if (management && !isCustomRole(session.role) && path === '/tools/softphone')
+    // A custom role with extra permissions navigates like everyone else; one with only the Softphone stays on it.
+    const softphoneOnly = session.permissions.every(item => item === 'softphone.read')
+    if (isCustomRole(session.role) && softphoneOnly && path !== '/tools/softphone') return <Navigate replace to="/tools/softphone" />
+    if (management && (!isCustomRole(session.role) || !softphoneOnly) && path === '/tools/softphone')
       return <Navigate replace to={'/admin/softphone' + search} />
     if (path === '/') return <Navigate replace to={home} />
     if (path === '/agent')
@@ -467,6 +464,13 @@ function AdminLayout({
   const visibleGroups = session ? managementMenu.filter(group => group.links.some(([path]) => nav.some(p => p.path === path))).map(g => g.name)
     : Object.keys(sections).filter(group => nav.some(p => sections[group]?.includes(p.path)))
   const title = (session && page && menuLabels.get(page.path)) || page?.title || 'Page unavailable'
+  const mode = useAppMode()
+  const navigate = useNavigate()
+  const vicidialPage = session ? nav.find(p => p.path === '/vicidial') : undefined
+  useEffect(() => {
+    // Opening the app in VICIdial mode lands on the VICIdial frame instead of the dashboard.
+    if (mode === 'vicidial' && vicidialPage && (adminPath === '/' || adminPath === '/lab')) navigate(href(vicidialPage), { replace: true })
+  }, [mode, vicidialPage?.path, adminPath])
   const activeGroup = page ? sectionOf(page) : ''
   const isOpen = (group: string) => groupOverrides[group] ?? (!session || group === activeGroup)
   useEffect(() => {
@@ -626,6 +630,10 @@ function AdminLayout({
               <span>Search workspace</span>
               <kbd>Ctrl K</kbd>
             </button>
+            {vicidialPage && <div className="mode-switch" role="group" aria-label="Interface mode">
+              <button type="button" aria-pressed={mode === 'software'} onClick={() => { setAppMode('software'); if (page?.path === '/vicidial') navigate('/admin/dashboard') }}>Software mode</button>
+              <button type="button" aria-pressed={mode === 'vicidial'} onClick={() => { setAppMode('vicidial'); navigate(href(vicidialPage)) }}>VICIdial mode</button>
+            </div>}
             <ThemeButton />
             <div className="notif-wrap" ref={notifRef}>
               <IconButton label="Notifications" onClick={() => setOverlay(overlay === 'alerts' ? null : 'alerts')}>

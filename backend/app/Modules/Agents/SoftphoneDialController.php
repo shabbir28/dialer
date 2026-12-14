@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Agents;
 
 use App\Modules\CallControl\CallEventBroadcaster;
+use App\Modules\Campaigns\CampaignPolicy;
 use App\Modules\CallControl\OriginateGuard;
 use App\Modules\Foundation\Http\ApiResponse;
 use App\Modules\Organizations\DirectoryAccess;
@@ -32,9 +33,15 @@ final class SoftphoneDialController
         CallProvider $provider,
         WebRtcEndpoints $endpoints,
         CallEventBroadcaster $stream,
+        CampaignPolicy $campaigns,
+        \App\Modules\DialPolicy\AreaCodeCallerId $areaCodes,
     ): JsonResponse {
         DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
-        abort_if($dialer->state($organization, $request->user())['paused'], 409, 'Resume availability before starting a call.');
+        // The member's VICIdial user screen: Agent Call Manual 0 turns manual dialing off.
+        abort_unless(app(\App\Modules\Campaigns\CampaignSettings::class)->allows($request->user(), $organization, 'manual_dial'), 403, 'Manual dialing is turned off for your account.');
+        $state = $dialer->state($organization, $request->user());
+        abort_if($state['paused'], 409, 'Resume availability before starting a call.');
+        $dialer->authorize($state, 'manual_dial');
         $destination = $request->validated('destination');
         $line = $extensions->resolve($organization, $request->user());
         if ($line === null) {
@@ -43,8 +50,18 @@ final class SoftphoneDialController
         $number = $line->fields['number'];
         abort_if($request->has('expected_extension') && $request->validated('expected_extension') !== $number,
             409, 'Your extension changed. Refresh the softphone before dialing.');
+        // The campaign's Manual Dial Filter may limit manual calls to the numbers in its lead lists.
+        $refusal = app(\App\Modules\Campaigns\CampaignSettings::class)->manualDialRefusal($request->user(), $organization, $destination);
+        if ($refusal !== null) {
+            throw ValidationException::withMessages(['destination' => [$refusal]]);
+        }
         $eligibility = $guard->check($organization, $destination);
-        $input = ['extension' => $number, 'destination' => $destination, 'caller_id' => $dids->selected($organization, $request->user(), $line) ?: $extensions->callerId($organization, $number)];
+        // The campaign's CID Group (set on the Admin screens) picks the caller id by the dialed number's area code or the lead's state.
+        $cidGroup = \App\Modules\Agents\CidGroup::pick($organization, (string) (app(\App\Modules\Campaigns\CampaignSettings::class)->effective($request->user(), $organization)['settings']['cid_group_id'] ?? ''), $destination);
+        abort_if($campaigns->forMember($request->user(), $organization)['approved_manual_only'] && ! $eligibility['eligible'],
+            403, 'Your campaign allows manual dialing of approved numbers only.');
+        $input = ['extension' => $number, 'destination' => $destination, 'caller_id' => $cidGroup ?: $dids->picked($organization, $request->user(), $line)
+            ?: ($areaCodes->for($organization, $destination) ?? ($dids->selected($organization, $request->user(), $line) ?: $extensions->callerId($organization, $number)))];
         $endpoint = SoftphoneExtension::browserEndpoint($line, $request->user());
         if ($endpoint !== $number) {
             $input['browser_endpoint'] = $endpoint;

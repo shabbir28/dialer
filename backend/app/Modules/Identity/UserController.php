@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity;
 
+use App\Modules\Foundation\Http\ApiRequest;
 use App\Modules\Foundation\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,11 +19,21 @@ final class UserController
     public function index(Request $request): JsonResponse
     {
         Gate::authorize('viewAny', User::class);
-        [$page, $limit] = IdentityInput::pagination($request);
-        $rows = User::query()->visibleInIdentityDirectory($request->user())->with('customPlatformRole')
-            ->orderBy('id')->paginate($limit, ['*'], 'page', $page);
+        $input = IdentityInput::read($request, UserDirectory::rules());
+        $query = User::query()->visibleInIdentityDirectory($request->user())->with('customPlatformRole');
+        $rows = UserDirectory::apply($query, $request, $request->user(), $input)
+            ->orderBy('users.id')->paginate((int) ($input['per_page'] ?? 25), ['users.*'], 'page', (int) ($input['page'] ?? 1));
+        $decorated = collect(UserDirectory::rows($rows->items(), $request->user()))->keyBy('id');
 
-        return ApiResponse::page($request, $rows, fn (User $user) => $user->summary());
+        return ApiResponse::page($request, $rows, fn (User $user) => $decorated[$user->id]);
+    }
+
+    public function show(Request $request, int $user): JsonResponse
+    {
+        Gate::authorize('viewAny', User::class);
+        $target = User::query()->visibleInIdentityDirectory($request->user())->with('customPlatformRole')->findOrFail($user);
+
+        return ApiResponse::success($request, [...UserDirectory::rows([$target], $request->user())[0], 'permissions' => $target->permissions()]);
     }
 
     public function store(Request $request): JsonResponse
@@ -31,12 +42,13 @@ final class UserController
         $values = IdentityInput::read($request, [
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'string', 'max:254', 'email:rfc', 'ends_with:@goconnectivo.com'],
-            'password' => ['bail', 'required', 'string', 'min:8', function (string $key, string $value, $fail): void {
+            'password' => ['bail', 'required', 'string', 'min:'.max(8, app(\App\Modules\SystemAdmin\PlatformSettings::class)->int('user_password_min_length')), function (string $key, string $value, $fail): void {
                 if (strlen($value) > 72 || str_contains($value, "\0")) {
                     $fail('Use a password of up to 72 bytes without null characters.');
                 }
             }],
             'role' => ['required', 'string', PlatformRole::CODE_PATTERN],
+            'level' => ['sometimes', 'integer:strict', 'between:1,9'],
             'organization_id' => ['sometimes', 'integer:strict', 'min:1'],
             'extension_id' => ['sometimes', 'integer:strict', 'min:1'],
             'team_id' => ['sometimes', 'integer:strict', 'min:1'],
@@ -47,13 +59,47 @@ final class UserController
 
     public function update(Request $request, int $user): JsonResponse
     {
-        Gate::authorize('manage', User::class);
+        abort_unless($request->user()->hasPermission('identity.users.manage') || $request->user()->hasPermission('identity.users.manage_team'), 403);
         $changes = IdentityInput::read($request, [
-            'name' => ['required_without:role', 'string', 'max:100'],
-            'role' => ['required_without:name', 'string', PlatformRole::CODE_PATTERN],
+            'name' => ['required_without_all:role,level,receives_queue_calls', 'string', 'max:100'],
+            'role' => ['required_without_all:name,level,receives_queue_calls', 'string', PlatformRole::CODE_PATTERN],
+            'level' => ['required_without_all:name,role,receives_queue_calls', 'integer:strict', 'between:1,9'],
+            'receives_queue_calls' => ['required_without_all:name,role,level', 'boolean:strict'],
         ]);
 
         return ApiResponse::success($request, $this->admin->change($request, $user, 'update', $changes)->summary());
+    }
+
+    public function suspend(Request $request, int $user): JsonResponse
+    {
+        IdentityInput::read($request, []);
+
+        return ApiResponse::success($request, $this->admin->change($request, $user, 'suspend')->summary());
+    }
+
+    public function resume(Request $request, int $user): JsonResponse
+    {
+        IdentityInput::read($request, []);
+
+        return ApiResponse::success($request, $this->admin->change($request, $user, 'resume')->summary());
+    }
+
+    /** Sign-in history of one visible user. */
+    public function loginHistory(Request $request, int $user): JsonResponse
+    {
+        Gate::authorize('viewAny', User::class);
+        $target = User::query()->visibleInIdentityDirectory($request->user())->findOrFail($user);
+        [$page, $limit] = IdentityInput::pagination($request);
+
+        return ApiResponse::page($request, LoginHistory::rows($target->id, $page, $limit), fn ($row) => [...(array) $row, 'created_at' => Carbon::parse($row->created_at)->toISOString()]);
+    }
+
+    /** The signed-in user's own sign-in history. */
+    public function myLoginHistory(Request $request): JsonResponse
+    {
+        [$page, $limit] = IdentityInput::pagination($request);
+
+        return ApiResponse::page($request, LoginHistory::rows($request->user()->id, $page, $limit), fn ($row) => [...(array) $row, 'created_at' => Carbon::parse($row->created_at)->toISOString()]);
     }
 
     public function deactivate(Request $request, int $user): JsonResponse
@@ -81,10 +127,13 @@ final class UserController
     public function audit(Request $request): JsonResponse
     {
         Gate::authorize('readAudit', User::class);
-        [$page, $limit] = IdentityInput::pagination($request);
+        $input = IdentityInput::read($request, ApiRequest::paginationRules() + ['resource_id' => ['sometimes', 'string', 'regex:/\A[0-9]{1,18}\z/D']]);
+        [$page, $limit] = [(int) ($input['page'] ?? 1), (int) ($input['per_page'] ?? 25)];
         $rows = DB::table('identity_audit_events')->where('scope', 'platform')
-            ->orderByDesc('id')->paginate($limit, ['id', 'actor_id', 'action', 'scope', 'resource_id', 'request_id', 'created_at'], 'page', $page);
+            ->when(isset($input['resource_id']), fn ($q) => $q->where('resource_id', $input['resource_id']))
+            ->orderByDesc('id')->paginate($limit, ['id', 'actor_id', 'action', 'scope', 'resource_id', 'request_id', 'created_at', 'details'], 'page', $page);
 
-        return ApiResponse::page($request, $rows, fn ($row) => [...(array) $row, 'created_at' => Carbon::parse($row->created_at)->toISOString()]);
+        return ApiResponse::page($request, $rows, fn ($row) => [...(array) $row, 'details' => $row->details === null ? null : json_decode($row->details, true),
+            'created_at' => Carbon::parse($row->created_at)->toISOString()]);
     }
 }

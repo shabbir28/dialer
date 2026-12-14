@@ -1,0 +1,124 @@
+{
+ "title": "System Statuses",
+ "sections": [
+  {
+   "title": "Status",
+   "fields": [
+    {
+     "key": "status_name",
+     "label": "Status Description",
+     "type": "text",
+     "default": "",
+     "max": 30
+    },
+    {
+     "key": "selectable",
+     "label": "Selectable",
+     "type": "select",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "Y"
+    },
+    {
+     "key": "human_answered",
+     "label": "Human Answered",
+     "type": "select",
+     "options": [
+      "N",
+      "Y"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "category",
+     "label": "Category",
+     "type": "text",
+     "default": "UNDEFINED",
+     "max": 20
+    },
+    {
+     "key": "sale",
+     "label": "Sale",
+     "type": "select",
+     "options": [
+      "N",
+      "Y"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "dnc",
+     "label": "DNC",
+     "type": "select",
+     "options": [
+      "N",
+      "Y"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "customer_contact",
+     "label": "Customer Contact",
+     "type": "select",
+     "options": [
+      "N",
+      "Y"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "not_interested",
+     "label": "Not Interested",
+     "type": "select",
+     "options": [
+      "N",
+      "Y"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "unworkable",
+     "label": "Unworkable",
+     "type": "select",
+     "options": [
+      "N",
+      "Y"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "scheduled_callback",
+     "label": "Scheduled Callback",
+     "type": "select",
+     "options": [
+      "N",
+      "Y"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "completed",
+     "label": "Completed",
+     "type": "select",
+     "options": [
+      "N",
+      "Y"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "answering_machine",
+     "label": "Answering Machine",
+     "type": "select",
+     "options": [
+      "N",
+      "Y"
+     ],
+     "default": "N"
+    }
+   ]
+  }
+ ]
+}

@@ -20,7 +20,7 @@ final class LeadsRequest extends ApiRequest
 
     public function rules(): array
     {
-        $fields = ['attributes' => ['sometimes', 'array', 'max:12'], 'attributes.*' => ['string', 'max:120']];
+        $fields = ['attributes' => ['sometimes', 'array', 'max:30'], 'attributes.*' => ['string', 'max:120']];
         $name = ['required', 'string', 'max:100'];
         return match ($this->route()->getActionMethod()) {
             'lists' => self::paginationRules() + ($this->routeIs('key.*') ? [] : ['include_archived'=>'sometimes|in:1']),
@@ -34,7 +34,7 @@ final class LeadsRequest extends ApiRequest
             'createList' => [
                 ...($this->routeIs('key.*') ? [] : ['settings' => 'sometimes|array']),
                 'name' => $name,
-                'fields' => ['sometimes', 'array', 'list', 'max:12'],
+                'fields' => ['sometimes', 'array', 'list', 'max:30'],
                 'fields.*' => [
                     'string',
                     'distinct',
@@ -50,7 +50,7 @@ final class LeadsRequest extends ApiRequest
                 ...$fields,
             ],
             'edit' => [
-                'attributes' => ['present', 'array', 'max:12'],
+                'attributes' => ['present', 'array', 'max:30'],
                 'attributes.*' => ['string', 'max:120'],
             ],
             'import' => [
@@ -62,12 +62,18 @@ final class LeadsRequest extends ApiRequest
                 'mode' => ['required', Rule::in(['preview', 'apply'])],
                 'provenance' => ['required', Rule::in(['lab', 'authorized-import'])],
                 'allow_duplicates' => ['sometimes', 'boolean:strict'],
+                'dupcheck' => ['sometimes', Rule::in(['none', 'list', 'system'])],
+                'phone_code' => ['sometimes', 'nullable', 'regex:/^[0-9]{1,4}$/D'],
+                'phone_length' => ['sometimes', 'nullable', 'integer:strict', 'between:6,14'],
+                'usacan_check' => ['sometimes', Rule::in(['none', 'areacode'])],
+                'state_conversion' => ['sometimes', 'boolean:strict'],
                 'rows' => ['required', 'array', 'list', 'min:1', 'max:'.LeadBulkImport::MAX_ROWS],
                 'rows.*' => ['array', 'min:1', 'max:'.LeadBulkImport::MAX_FIELDS],
                 'rows.*.phone_number' => ['required', 'string', 'max:40'],
                 'rows.*.*' => ['nullable', 'string', 'max:120'],
             ],
             'campaign' => ['campaign_id' => ['present', 'nullable', 'integer:strict', 'min:1']],
+            'setVicidial' => ['url' => ['present', 'nullable', 'string', 'max:300', 'regex:~^https?://[^@/\s]+(/[^\s]*)?$~i']],
             'setSource' => ['source' => ['required', Rule::in(['bots', 'lead_files', 'both'])]],
             'activate' => ['active' => ['required', 'boolean:strict']],
             default => [],

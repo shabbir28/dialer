@@ -1927,6 +1927,121 @@
           }
         }
       }
+    },
+    "/api/v1/organizations/{organization}/campaigns/{record}/clone": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "in": "path",
+          "name": "record",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "post": {
+        "operationId": "cloneCampaign",
+        "tags": [
+          "Campaign registry"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Clone a campaign (copies published settings, created paused)",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Local configuration registry result",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CampaignRecord"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "code",
+                  "name"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[A-Z0-9][A-Z0-9_-]{0,47}$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3109,6 +3224,3239 @@
               "type": "integer",
               "minimum": 1
             }
+          },
+          "vicidial": {
+            "type": "object",
+            "description": "VICIdial campaign screen settings (catalog: backend/resources/campaign-vicidial.json).",
+            "properties": {
+              "campaign_description": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "active": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "user_group": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "park_file_name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 100
+              },
+              "web_form_address": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 9999
+              },
+              "web_form_address_two": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 9999
+              },
+              "web_form_target": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "allow_closers": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "campaign_allow_inbound": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "dial_status": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "dial_statuses": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "lead_order": {
+                "type": "string",
+                "enum": [
+                  "RANDOM",
+                  "DOWN",
+                  "UP",
+                  "DOWN PHONE",
+                  "UP PHONE",
+                  "DOWN LAST NAME",
+                  "UP LAST NAME",
+                  "DOWN COUNT",
+                  "UP COUNT",
+                  "DOWN LAST CALL TIME",
+                  "UP LAST CALL TIME",
+                  "DOWN RANK",
+                  "UP RANK",
+                  "DOWN OWNER",
+                  "UP OWNER",
+                  "DOWN TIMEZONE",
+                  "UP TIMEZONE",
+                  "DOWN 2nd NEW",
+                  "DOWN 3rd NEW",
+                  "DOWN 4th NEW",
+                  "DOWN 5th NEW",
+                  "DOWN 6th NEW",
+                  "UP 2nd NEW",
+                  "UP 3rd NEW",
+                  "UP 4th NEW",
+                  "UP 5th NEW",
+                  "UP 6th NEW",
+                  "DOWN PHONE 2nd NEW",
+                  "DOWN PHONE 3rd NEW",
+                  "DOWN PHONE 4th NEW",
+                  "DOWN PHONE 5th NEW",
+                  "DOWN PHONE 6th NEW",
+                  "UP PHONE 2nd NEW",
+                  "UP PHONE 3rd NEW",
+                  "UP PHONE 4th NEW",
+                  "UP PHONE 5th NEW",
+                  "UP PHONE 6th NEW",
+                  "DOWN LAST NAME 2nd NEW",
+                  "DOWN LAST NAME 3rd NEW",
+                  "DOWN LAST NAME 4th NEW",
+                  "DOWN LAST NAME 5th NEW",
+                  "DOWN LAST NAME 6th NEW",
+                  "UP LAST NAME 2nd NEW",
+                  "UP LAST NAME 3rd NEW",
+                  "UP LAST NAME 4th NEW",
+                  "UP LAST NAME 5th NEW",
+                  "UP LAST NAME 6th NEW",
+                  "DOWN COUNT 2nd NEW",
+                  "DOWN COUNT 3rd NEW",
+                  "DOWN COUNT 4th NEW",
+                  "DOWN COUNT 5th NEW",
+                  "DOWN COUNT 6th NEW",
+                  "UP COUNT 2nd NEW",
+                  "UP COUNT 3rd NEW",
+                  "UP COUNT 4th NEW",
+                  "UP COUNT 5th NEW",
+                  "UP COUNT 6th NEW",
+                  "RANDOM 2nd NEW",
+                  "RANDOM 3rd NEW",
+                  "RANDOM 4th NEW",
+                  "RANDOM 5th NEW",
+                  "RANDOM 6th NEW",
+                  "DOWN LAST CALL TIME 2nd NEW",
+                  "DOWN LAST CALL TIME 3rd NEW",
+                  "DOWN LAST CALL TIME 4th NEW",
+                  "DOWN LAST CALL TIME 5th NEW",
+                  "DOWN LAST CALL TIME 6th NEW",
+                  "UP LAST CALL TIME 2nd NEW",
+                  "UP LAST CALL TIME 3rd NEW",
+                  "UP LAST CALL TIME 4th NEW",
+                  "UP LAST CALL TIME 5th NEW",
+                  "UP LAST CALL TIME 6th NEW",
+                  "DOWN RANK 2nd NEW",
+                  "DOWN RANK 3rd NEW",
+                  "DOWN RANK 4th NEW",
+                  "DOWN RANK 5th NEW",
+                  "DOWN RANK 6th NEW",
+                  "UP RANK 2nd NEW",
+                  "UP RANK 3rd NEW",
+                  "UP RANK 4th NEW",
+                  "UP RANK 5th NEW",
+                  "UP RANK 6th NEW",
+                  "DOWN OWNER 2nd NEW",
+                  "DOWN OWNER 3rd NEW",
+                  "DOWN OWNER 4th NEW",
+                  "DOWN OWNER 5th NEW",
+                  "DOWN OWNER 6th NEW",
+                  "UP OWNER 2nd NEW",
+                  "UP OWNER 3rd NEW",
+                  "UP OWNER 4th NEW",
+                  "UP OWNER 5th NEW",
+                  "UP OWNER 6th NEW",
+                  "DOWN TIMEZONE 2nd NEW",
+                  "DOWN TIMEZONE 3rd NEW",
+                  "DOWN TIMEZONE 4th NEW",
+                  "DOWN TIMEZONE 5th NEW",
+                  "DOWN TIMEZONE 6th NEW",
+                  "UP TIMEZONE 2nd NEW",
+                  "UP TIMEZONE 3rd NEW",
+                  "UP TIMEZONE 4th NEW",
+                  "UP TIMEZONE 5th NEW",
+                  "UP TIMEZONE 6th NEW"
+                ]
+              },
+              "lead_order_randomize": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "lead_order_secondary": {
+                "type": "string",
+                "enum": [
+                  "LEAD_ASCEND",
+                  "LEAD_DESCEND",
+                  "CALLTIME_ASCEND",
+                  "CALLTIME_DESCEND",
+                  "VENDOR_ASCEND",
+                  "VENDOR_DESCEND"
+                ]
+              },
+              "list_order_mix": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "lead_filter_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "drop_lockout_time": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 6
+              },
+              "call_count_limit": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 5
+              },
+              "call_count_target": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 5
+              },
+              "daily_call_count_limit": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 5
+              },
+              "daily_limit_manual": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "COUNT_ONLY",
+                  "RESTRICT_ONLY",
+                  "COUNT_AND_RESTRICT"
+                ]
+              },
+              "hopper_level": {
+                "type": "string",
+                "enum": [
+                  "1",
+                  "5",
+                  "10",
+                  "20",
+                  "50",
+                  "100",
+                  "200",
+                  "500",
+                  "700",
+                  "1000",
+                  "2000",
+                  "3000",
+                  "4000",
+                  "5000"
+                ]
+              },
+              "use_auto_hopper": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "auto_hopper_multi": {
+                "type": "string",
+                "enum": [
+                  "0.1",
+                  "0.2",
+                  "0.3",
+                  "0.4",
+                  "0.5",
+                  "0.6",
+                  "0.7",
+                  "0.8",
+                  "0.9",
+                  "1.0",
+                  "1.1",
+                  "1.2",
+                  "1.3",
+                  "1.4",
+                  "1.5",
+                  "1.6",
+                  "1.7",
+                  "1.8",
+                  "1.9",
+                  "2.0",
+                  "2.2",
+                  "2.4",
+                  "2.6",
+                  "2.8",
+                  "3.0",
+                  "3.5",
+                  "4.0"
+                ]
+              },
+              "auto_trim_hopper": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "hopper_vlc_dup_check": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "manual_dial_hopper_check": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "dial_method": {
+                "type": "string",
+                "enum": [
+                  "MANUAL",
+                  "RATIO",
+                  "ADAPT_HARD_LIMIT",
+                  "ADAPT_TAPERED",
+                  "ADAPT_AVERAGE",
+                  "INBOUND_MAN"
+                ]
+              },
+              "auto_dial_level": {
+                "type": "string",
+                "enum": [
+                  "3",
+                  "0",
+                  "1",
+                  "1.1",
+                  "1.2",
+                  "1.3",
+                  "1.4",
+                  "1.5",
+                  "1.6",
+                  "1.7",
+                  "1.8",
+                  "1.9",
+                  "2",
+                  "2.1",
+                  "2.2",
+                  "2.3",
+                  "2.4",
+                  "2.5",
+                  "2.6",
+                  "2.7",
+                  "2.8",
+                  "2.9",
+                  "3.25",
+                  "3.5",
+                  "3.75",
+                  "4",
+                  "4.5",
+                  "5",
+                  "6",
+                  "7",
+                  "8",
+                  "9",
+                  "10",
+                  "11",
+                  "12",
+                  "13",
+                  "14",
+                  "15",
+                  "16",
+                  "17",
+                  "18",
+                  "19",
+                  "20",
+                  "22",
+                  "24",
+                  "26"
+                ]
+              },
+              "dial_level_threshold": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "LOGGED-IN_AGENTS",
+                  "NON-PAUSED_AGENTS",
+                  "WAITING_AGENTS"
+                ]
+              },
+              "available_only_ratio_tally": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "available_only_tally_threshold": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "LOGGED-IN_AGENTS",
+                  "NON-PAUSED_AGENTS",
+                  "WAITING_AGENTS"
+                ]
+              },
+              "incall_tally_threshold_seconds": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 4
+              },
+              "adaptive_dropped_percentage": {
+                "type": "string",
+                "enum": [
+                  "100",
+                  "99",
+                  "98",
+                  "97",
+                  "96",
+                  "95",
+                  "94",
+                  "93",
+                  "92",
+                  "91",
+                  "90",
+                  "89",
+                  "88",
+                  "87",
+                  "86",
+                  "85",
+                  "84",
+                  "83",
+                  "82",
+                  "81",
+                  "80",
+                  "79",
+                  "78",
+                  "77",
+                  "76",
+                  "75",
+                  "74",
+                  "73",
+                  "72",
+                  "71",
+                  "70",
+                  "69",
+                  "68",
+                  "67",
+                  "66",
+                  "65",
+                  "64",
+                  "63",
+                  "62",
+                  "61",
+                  "60",
+                  "59",
+                  "58",
+                  "57",
+                  "56",
+                  "55",
+                  "54",
+                  "53",
+                  "52",
+                  "51",
+                  "50",
+                  "49",
+                  "48",
+                  "47",
+                  "46",
+                  "45",
+                  "44",
+                  "43",
+                  "42",
+                  "41",
+                  "40",
+                  "39",
+                  "38",
+                  "37",
+                  "36",
+                  "35",
+                  "34",
+                  "33",
+                  "32",
+                  "31",
+                  "30",
+                  "29",
+                  "28",
+                  "27",
+                  "26",
+                  "25",
+                  "24",
+                  "23",
+                  "22",
+                  "21",
+                  "20",
+                  "19",
+                  "18",
+                  "17",
+                  "16",
+                  "15",
+                  "14",
+                  "13",
+                  "12",
+                  "11",
+                  "10",
+                  "9",
+                  "8",
+                  "7",
+                  "6",
+                  "5",
+                  "4",
+                  "3",
+                  "2.9",
+                  "2.8",
+                  "2.7",
+                  "2.6",
+                  "2.5",
+                  "2.4",
+                  "2.3",
+                  "2.2",
+                  "2.1",
+                  "2",
+                  "1.9",
+                  "1.8",
+                  "1.7",
+                  "1.6",
+                  "1.5",
+                  "1.4",
+                  "1.3",
+                  "1.2",
+                  "1.1",
+                  "1",
+                  "0.9",
+                  "0.8",
+                  "0.7",
+                  "0.6",
+                  "0.5",
+                  "0.4",
+                  "0.3",
+                  "0.2",
+                  "0.099999999999998"
+                ]
+              },
+              "adaptive_maximum_level": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 6
+              },
+              "adaptive_latest_server_time": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 4
+              },
+              "adaptive_intensity": {
+                "type": "string",
+                "enum": [
+                  "40",
+                  "39",
+                  "38",
+                  "37",
+                  "36",
+                  "35",
+                  "34",
+                  "33",
+                  "32",
+                  "31",
+                  "30",
+                  "29",
+                  "28",
+                  "27",
+                  "26",
+                  "25",
+                  "24",
+                  "23",
+                  "22",
+                  "21",
+                  "20",
+                  "19",
+                  "18",
+                  "17",
+                  "16",
+                  "15",
+                  "14",
+                  "13",
+                  "12",
+                  "11",
+                  "10",
+                  "9",
+                  "8",
+                  "7",
+                  "6",
+                  "5",
+                  "4",
+                  "3",
+                  "2",
+                  "1",
+                  "0",
+                  "-1",
+                  "-2",
+                  "-3",
+                  "-4",
+                  "-5",
+                  "-6",
+                  "-7",
+                  "-8",
+                  "-9",
+                  "-10",
+                  "-11",
+                  "-12",
+                  "-13",
+                  "-14",
+                  "-15",
+                  "-16",
+                  "-17",
+                  "-18",
+                  "-19",
+                  "-20",
+                  "-21",
+                  "-22",
+                  "-23",
+                  "-24",
+                  "-25",
+                  "-26",
+                  "-27",
+                  "-28",
+                  "-29",
+                  "-30",
+                  "-31",
+                  "-32",
+                  "-33",
+                  "-34",
+                  "-35",
+                  "-36",
+                  "-37",
+                  "-38",
+                  "-39",
+                  "-40"
+                ]
+              },
+              "adaptive_dl_diff_target": {
+                "type": "string",
+                "enum": [
+                  "40",
+                  "39",
+                  "38",
+                  "37",
+                  "36",
+                  "35",
+                  "34",
+                  "33",
+                  "32",
+                  "31",
+                  "30",
+                  "29",
+                  "28",
+                  "27",
+                  "26",
+                  "25",
+                  "24",
+                  "23",
+                  "22",
+                  "21",
+                  "20",
+                  "19",
+                  "18",
+                  "17",
+                  "16",
+                  "15",
+                  "14",
+                  "13",
+                  "12",
+                  "11",
+                  "10",
+                  "9",
+                  "8",
+                  "7",
+                  "6",
+                  "5",
+                  "4",
+                  "3",
+                  "2",
+                  "1",
+                  "0",
+                  "-1",
+                  "-2",
+                  "-3",
+                  "-4",
+                  "-5",
+                  "-6",
+                  "-7",
+                  "-8",
+                  "-9",
+                  "-10",
+                  "-11",
+                  "-12",
+                  "-13",
+                  "-14",
+                  "-15",
+                  "-16",
+                  "-17",
+                  "-18",
+                  "-19",
+                  "-20",
+                  "-21",
+                  "-22",
+                  "-23",
+                  "-24",
+                  "-25",
+                  "-26",
+                  "-27",
+                  "-28",
+                  "-29",
+                  "-30",
+                  "-31",
+                  "-32",
+                  "-33",
+                  "-34",
+                  "-35",
+                  "-36",
+                  "-37",
+                  "-38",
+                  "-39",
+                  "-40"
+                ]
+              },
+              "dl_diff_target_method": {
+                "type": "string",
+                "enum": [
+                  "ADAPT_CALC_ONLY",
+                  "CALLS_PLACED"
+                ]
+              },
+              "concurrent_transfers": {
+                "type": "string",
+                "enum": [
+                  "AUTO",
+                  "1",
+                  "2",
+                  "3",
+                  "4",
+                  "5",
+                  "6",
+                  "7",
+                  "8",
+                  "9",
+                  "10",
+                  "15",
+                  "20",
+                  "25",
+                  "30",
+                  "40",
+                  "50",
+                  "60",
+                  "80",
+                  "100",
+                  "1000",
+                  "10000"
+                ]
+              },
+              "queue_priority": {
+                "type": "string",
+                "enum": [
+                  "99",
+                  "98",
+                  "97",
+                  "96",
+                  "95",
+                  "94",
+                  "93",
+                  "92",
+                  "91",
+                  "90",
+                  "89",
+                  "88",
+                  "87",
+                  "86",
+                  "85",
+                  "84",
+                  "83",
+                  "82",
+                  "81",
+                  "80",
+                  "79",
+                  "78",
+                  "77",
+                  "76",
+                  "75",
+                  "74",
+                  "73",
+                  "72",
+                  "71",
+                  "70",
+                  "69",
+                  "68",
+                  "67",
+                  "66",
+                  "65",
+                  "64",
+                  "63",
+                  "62",
+                  "61",
+                  "60",
+                  "59",
+                  "58",
+                  "57",
+                  "56",
+                  "55",
+                  "54",
+                  "53",
+                  "52",
+                  "51",
+                  "50",
+                  "49",
+                  "48",
+                  "47",
+                  "46",
+                  "45",
+                  "44",
+                  "43",
+                  "42",
+                  "41",
+                  "40",
+                  "39",
+                  "38",
+                  "37",
+                  "36",
+                  "35",
+                  "34",
+                  "33",
+                  "32",
+                  "31",
+                  "30",
+                  "29",
+                  "28",
+                  "27",
+                  "26",
+                  "25",
+                  "24",
+                  "23",
+                  "22",
+                  "21",
+                  "20",
+                  "19",
+                  "18",
+                  "17",
+                  "16",
+                  "15",
+                  "14",
+                  "13",
+                  "12",
+                  "11",
+                  "10",
+                  "9",
+                  "8",
+                  "7",
+                  "6",
+                  "5",
+                  "4",
+                  "3",
+                  "2",
+                  "1",
+                  "0",
+                  "-1",
+                  "-2",
+                  "-3",
+                  "-4",
+                  "-5",
+                  "-6",
+                  "-7",
+                  "-8",
+                  "-9",
+                  "-10",
+                  "-11",
+                  "-12",
+                  "-13",
+                  "-14",
+                  "-15",
+                  "-16",
+                  "-17",
+                  "-18",
+                  "-19",
+                  "-20",
+                  "-21",
+                  "-22",
+                  "-23",
+                  "-24",
+                  "-25",
+                  "-26",
+                  "-27",
+                  "-28",
+                  "-29",
+                  "-30",
+                  "-31",
+                  "-32",
+                  "-33",
+                  "-34",
+                  "-35",
+                  "-36",
+                  "-37",
+                  "-38",
+                  "-39",
+                  "-40",
+                  "-41",
+                  "-42",
+                  "-43",
+                  "-44",
+                  "-45",
+                  "-46",
+                  "-47",
+                  "-48",
+                  "-49",
+                  "-50",
+                  "-51",
+                  "-52",
+                  "-53",
+                  "-54",
+                  "-55",
+                  "-56",
+                  "-57",
+                  "-58",
+                  "-59",
+                  "-60",
+                  "-61",
+                  "-62",
+                  "-63",
+                  "-64",
+                  "-65",
+                  "-66",
+                  "-67",
+                  "-68",
+                  "-69",
+                  "-70",
+                  "-71",
+                  "-72",
+                  "-73",
+                  "-74",
+                  "-75",
+                  "-76",
+                  "-77",
+                  "-78",
+                  "-79",
+                  "-80",
+                  "-81",
+                  "-82",
+                  "-83",
+                  "-84",
+                  "-85",
+                  "-86",
+                  "-87",
+                  "-88",
+                  "-89",
+                  "-90",
+                  "-91",
+                  "-92",
+                  "-93",
+                  "-94",
+                  "-95",
+                  "-96",
+                  "-97",
+                  "-98",
+                  "-99"
+                ]
+              },
+              "drop_rate_group": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "inbound_queue_no_dial": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "ENABLED",
+                  "ALL_SERVERS",
+                  "ENABLED_WITH_CHAT",
+                  "ALL_SERVERS_WITH_CHAT"
+                ]
+              },
+              "inbound_no_agents_no_dial_container": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "inbound_no_agents_no_dial_threshold": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 3
+              },
+              "auto_alt_dial": {
+                "type": "string",
+                "enum": [
+                  "NONE",
+                  "ALT_ONLY",
+                  "ADDR3_ONLY",
+                  "ALT_AND_ADDR3",
+                  "ALT_AND_EXTENDED",
+                  "ALT_AND_ADDR3_AND_EXTENDED",
+                  "EXTENDED_ONLY",
+                  "MULTI_LEAD"
+                ]
+              },
+              "next_agent_call": {
+                "type": "string",
+                "enum": [
+                  "random",
+                  "oldest_call_start",
+                  "oldest_call_finish",
+                  "overall_user_level",
+                  "campaign_rank",
+                  "campaign_grade_random",
+                  "fewest_calls",
+                  "longest_wait_time",
+                  "overall_user_level_wait_time",
+                  "campaign_rank_wait_time",
+                  "fewest_calls_wait_time"
+                ]
+              },
+              "local_call_time": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "dial_timeout": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 3
+              },
+              "dial_timeout_lead_container": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "dial_prefix": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 20
+              },
+              "manual_dial_prefix": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 20
+              },
+              "omit_phone_code": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "campaign_cid": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 20
+              },
+              "use_custom_cid": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N",
+                  "AREACODE",
+                  "USER_CUSTOM_1",
+                  "USER_CUSTOM_2",
+                  "USER_CUSTOM_3",
+                  "USER_CUSTOM_4",
+                  "USER_CUSTOM_5"
+                ]
+              },
+              "cid_group_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "cid_group_id_two": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "campaign_vdad_exten": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 20
+              },
+              "campaign_rec_exten": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 10
+              },
+              "campaign_recording": {
+                "type": "string",
+                "enum": [
+                  "NEVER",
+                  "ONDEMAND",
+                  "ALLCALLS",
+                  "ALLFORCE"
+                ]
+              },
+              "campaign_rec_filename": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 50
+              },
+              "allcalls_delay": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 3
+              },
+              "routing_initiated_recordings": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "per_call_notes": {
+                "type": "string",
+                "enum": [
+                  "ENABLED",
+                  "DISABLED"
+                ]
+              },
+              "comments_all_tabs": {
+                "type": "string",
+                "enum": [
+                  "ENABLED",
+                  "DISABLED"
+                ]
+              },
+              "comments_dispo_screen": {
+                "type": "string",
+                "enum": [
+                  "ENABLED",
+                  "DISABLED",
+                  "REPLACE_CALL_NOTES"
+                ]
+              },
+              "comments_callback_screen": {
+                "type": "string",
+                "enum": [
+                  "ENABLED",
+                  "DISABLED",
+                  "REPLACE_CB_NOTES"
+                ]
+              },
+              "qc_comment_history": {
+                "type": "string",
+                "enum": [
+                  "CLICK",
+                  "AUTO_OPEN",
+                  "CLICK_ALLOW_MINIMIZE",
+                  "AUTO_OPEN_ALLOW_MINIMIZE"
+                ]
+              },
+              "hide_call_log_info": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N",
+                  "SHOW_1",
+                  "SHOW_2",
+                  "SHOW_3",
+                  "SHOW_4",
+                  "SHOW_5",
+                  "SHOW_6",
+                  "SHOW_7",
+                  "SHOW_8",
+                  "SHOW_9",
+                  "SHOW_10"
+                ]
+              },
+              "agent_lead_search": {
+                "type": "string",
+                "enum": [
+                  "ENABLED",
+                  "DISABLED",
+                  "LIVE_CALL_INBOUND",
+                  "LIVE_CALL_INBOUND_AND_MANUAL"
+                ]
+              },
+              "agent_lead_search_method": {
+                "type": "string",
+                "enum": [
+                  "SYSTEM",
+                  "CAMPAIGNLISTS",
+                  "CAMPLISTS_ALL",
+                  "LIST",
+                  "USER_CAMPAIGNLISTS",
+                  "USER_CAMPLISTS_ALL",
+                  "USER_LIST",
+                  "GROUP_SYSTEM",
+                  "GROUP_CAMPAIGNLISTS",
+                  "GROUP_CAMPLISTS_ALL",
+                  "GROUP_LIST",
+                  "TERRITORY_SYSTEM",
+                  "TERRITORY_CAMPAIGNLISTS",
+                  "TERRITORY_CAMPLISTS_ALL",
+                  "TERRITORY_LIST"
+                ]
+              },
+              "script_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "clear_script": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "ENABLED"
+                ]
+              },
+              "clear_form": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "ENABLED",
+                  "ACKNOWLEDGE"
+                ]
+              },
+              "get_call_launch": {
+                "type": "string",
+                "enum": [
+                  "NONE",
+                  "SCRIPT",
+                  "PREVIEW_SCRIPT",
+                  "WEBFORM",
+                  "PREVIEW_WEBFORM",
+                  "WEBFORMTWO",
+                  "PREVIEW_WEBFORMTWO"
+                ]
+              },
+              "am_message_exten": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 100
+              },
+              "vmm_daily_limit": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 3
+              },
+              "waitforsilence_options": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 25
+              },
+              "am_message_wildcards": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "amd_type": {
+                "type": "string",
+                "enum": [
+                  "AMD",
+                  "KHOMP",
+                  "CPD"
+                ]
+              },
+              "amd_send_to_vmx": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "amd_agent_route_options": {
+                "type": "string",
+                "enum": [
+                  "ENABLED",
+                  "PENDING",
+                  "DISABLED"
+                ]
+              },
+              "cpd_amd_action": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "DISPO",
+                  "MESSAGE",
+                  "INGROUP",
+                  "CALLMENU"
+                ]
+              },
+              "cpd_unknown_action": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "DISPO",
+                  "MESSAGE",
+                  "INGROUP",
+                  "CALLMENU"
+                ]
+              },
+              "amd_inbound_group": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "amd_callmenu": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "leave_vm_message_group_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "leave_vm_no_dispo": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "ENABLED"
+                ]
+              },
+              "xferconf_a_dtmf": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 50
+              },
+              "xferconf_a_number": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 50
+              },
+              "xferconf_b_dtmf": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 50
+              },
+              "xferconf_b_number": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 50
+              },
+              "xferconf_c_number": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 50
+              },
+              "xferconf_d_number": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 50
+              },
+              "xferconf_e_number": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 50
+              },
+              "enable_xfer_presets": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "ENABLED",
+                  "CONTACTS"
+                ]
+              },
+              "hide_xfer_number_to_dial": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "ENABLED"
+                ]
+              },
+              "prepopulate_transfer_preset": {
+                "type": "string",
+                "enum": [
+                  "N",
+                  "PRESET_1",
+                  "PRESET_2",
+                  "PRESET_3",
+                  "PRESET_4",
+                  "PRESET_5"
+                ]
+              },
+              "quick_transfer_button": {
+                "type": "string",
+                "enum": [
+                  "N",
+                  "IN_GROUP",
+                  "PRESET_1",
+                  "PRESET_2",
+                  "PRESET_3",
+                  "PRESET_4",
+                  "PRESET_5",
+                  "LOCKED_IN_GROUP",
+                  "LOCKED_PRESET_1",
+                  "LOCKED_PRESET_2",
+                  "LOCKED_PRESET_3",
+                  "LOCKED_PRESET_4",
+                  "LOCKED_PRESET_5"
+                ]
+              },
+              "transfer_button_launch": {
+                "type": "string",
+                "enum": [
+                  "NONE",
+                  "SCRIPT",
+                  "WEBFORM",
+                  "WEBFORMTWO"
+                ]
+              },
+              "transfer_no_dispo": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "EXTERNAL_ONLY",
+                  "LOCAL_ONLY",
+                  "LEAVE3WAY_ONLY",
+                  "LOCAL_AND_EXTERNAL",
+                  "LOCAL_AND_LEAVE3WAY",
+                  "LEAVE3WAY_AND_EXTERNAL",
+                  "LOCAL_AND_EXTERNAL_AND_LEAVE3WAY"
+                ]
+              },
+              "custom_3way_button_transfer": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "PRESET_1",
+                  "PRESET_2",
+                  "PRESET_3",
+                  "PRESET_4",
+                  "PRESET_5",
+                  "FIELD_address3",
+                  "FIELD_province",
+                  "FIELD_security_phrase",
+                  "FIELD_vendor_lead_code",
+                  "FIELD_email",
+                  "FIELD_owner",
+                  "PARK_PRESET_1",
+                  "PARK_PRESET_2",
+                  "PARK_PRESET_3",
+                  "PARK_PRESET_4",
+                  "PARK_PRESET_5",
+                  "PARK_FIELD_address3",
+                  "PARK_FIELD_province",
+                  "PARK_FIELD_security_phrase",
+                  "PARK_FIELD_vendor_lead_code",
+                  "PARK_FIELD_email",
+                  "PARK_FIELD_owner",
+                  "VIEW_PRESET",
+                  "VIEW_CONTACTS"
+                ]
+              },
+              "three_way_call_cid": {
+                "type": "string",
+                "enum": [
+                  "CAMPAIGN",
+                  "CUSTOMER",
+                  "AGENT_PHONE",
+                  "AGENT_CHOOSE",
+                  "CUSTOM_CID"
+                ]
+              },
+              "three_way_dial_prefix": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 20
+              },
+              "three_way_volume_buttons": {
+                "type": "string",
+                "enum": [
+                  "ENABLED",
+                  "DISABLED"
+                ]
+              },
+              "customer_3way_hangup_logging": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "ENABLED"
+                ]
+              },
+              "customer_3way_hangup_seconds": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 5
+              },
+              "customer_3way_hangup_action": {
+                "type": "string",
+                "enum": [
+                  "NONE",
+                  "DISPO"
+                ]
+              },
+              "three_way_record_stop": {
+                "type": "string",
+                "enum": [
+                  "N",
+                  "Y"
+                ]
+              },
+              "three_way_record_stop_exception": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "leave_3way_start_recording": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "ALL_CALLS",
+                  "ALL_BUT_EXCEPTIONS",
+                  "ONLY_EXCEPTIONS"
+                ]
+              },
+              "leave_3way_start_recording_exception": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "hangup_xfer_record_start": {
+                "type": "string",
+                "enum": [
+                  "N",
+                  "Y"
+                ]
+              },
+              "ivr_park_call": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "ENABLED",
+                  "ENABLED_PARK_ONLY",
+                  "ENABLED_BUTTON_HIDDEN"
+                ]
+              },
+              "ivr_park_call_agi": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 1000
+              },
+              "timer_action": {
+                "type": "string",
+                "enum": [
+                  "NONE",
+                  "D1_DIAL",
+                  "D2_DIAL",
+                  "D3_DIAL",
+                  "D4_DIAL",
+                  "D5_DIAL",
+                  "D1_DIAL_QUIET",
+                  "D2_DIAL_QUIET",
+                  "D3_DIAL_QUIET",
+                  "D4_DIAL_QUIET",
+                  "D5_DIAL_QUIET",
+                  "MESSAGE_ONLY",
+                  "WEBFORM",
+                  "WEBFORMTWO",
+                  "HANGUP",
+                  "CALLMENU",
+                  "EXTENSION",
+                  "IN_GROUP"
+                ]
+              },
+              "timer_action_message": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "timer_action_seconds": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 10
+              },
+              "timer_action_destination": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 30
+              },
+              "scheduled_callbacks": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "scheduled_callbacks_alert": {
+                "type": "string",
+                "enum": [
+                  "NONE",
+                  "BLINK",
+                  "RED",
+                  "BLINK_RED",
+                  "BLINK_DEFER",
+                  "RED_DEFER",
+                  "BLINK_RED_DEFER"
+                ]
+              },
+              "scheduled_callbacks_email_alert": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "scheduled_callbacks_count": {
+                "type": "string",
+                "enum": [
+                  "LIVE",
+                  "ALL_ACTIVE"
+                ]
+              },
+              "callback_days_limit": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 3
+              },
+              "callback_hours_block": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 2
+              },
+              "callback_list_calltime": {
+                "type": "string",
+                "enum": [
+                  "ENABLED",
+                  "DISABLED"
+                ]
+              },
+              "callback_active_limit": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 5
+              },
+              "callback_active_limit_override": {
+                "type": "string",
+                "enum": [
+                  "N",
+                  "Y"
+                ]
+              },
+              "callback_display_days": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 3
+              },
+              "callback_dnc": {
+                "type": "string",
+                "enum": [
+                  "ENABLED",
+                  "DISABLED"
+                ]
+              },
+              "my_callback_option": {
+                "type": "string",
+                "enum": [
+                  "CHECKED",
+                  "UNCHECKED"
+                ]
+              },
+              "show_previous_callback": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "ENABLED"
+                ]
+              },
+              "callback_useronly_move_minutes": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 5
+              },
+              "next_dial_my_callbacks": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "ENABLED"
+                ]
+              },
+              "scheduled_callbacks_force_dial": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "scheduled_callbacks_timezones_container": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "scheduled_callbacks_auto_reschedule": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "DAY_1",
+                  "DAY_2",
+                  "DAY_3",
+                  "DAY_4",
+                  "DAY_5",
+                  "DAY_6",
+                  "WEEK_1",
+                  "WEEK_2",
+                  "WEEK_3",
+                  "MONTH_1",
+                  "MONTH_2",
+                  "MONTH_3",
+                  "MONTH_4",
+                  "MONTH_5",
+                  "MONTH_6"
+                ]
+              },
+              "drop_call_seconds": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 2
+              },
+              "drop_action": {
+                "type": "string",
+                "enum": [
+                  "AUDIO",
+                  "HANGUP",
+                  "MESSAGE",
+                  "VOICEMAIL",
+                  "VMAIL_NO_INST",
+                  "IN_GROUP",
+                  "CALLMENU"
+                ]
+              },
+              "safe_harbor_exten": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 20
+              },
+              "safe_harbor_audio": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 100
+              },
+              "safe_harbor_audio_field": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "vendor_lead_code",
+                  "source_id",
+                  "list_id",
+                  "phone_code",
+                  "phone_number",
+                  "title",
+                  "first_name",
+                  "middle_initial",
+                  "last_name",
+                  "address1",
+                  "address2",
+                  "address3",
+                  "city",
+                  "state",
+                  "province",
+                  "postal_code",
+                  "country_code",
+                  "gender",
+                  "alt_phone",
+                  "email",
+                  "security_phrase",
+                  "comments",
+                  "rank",
+                  "owner",
+                  "entry_list_id"
+                ]
+              },
+              "safe_harbor_menu_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "voicemail_ext": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 10
+              },
+              "drop_inbound_group": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "disable_dispo_screen": {
+                "type": "string",
+                "enum": [
+                  "DISPO_ENABLED",
+                  "DISPO_DISABLED",
+                  "DISPO_SELECT_DISABLED"
+                ]
+              },
+              "disable_dispo_status": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 6
+              },
+              "script_top_dispo": {
+                "type": "string",
+                "enum": [
+                  "N",
+                  "Y"
+                ]
+              },
+              "wrapup_seconds": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 3
+              },
+              "wrapup_message": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "wrapup_bypass": {
+                "type": "string",
+                "enum": [
+                  "ENABLED",
+                  "DISABLED"
+                ]
+              },
+              "wrapup_after_hotkey": {
+                "type": "string",
+                "enum": [
+                  "ENABLED",
+                  "DISABLED"
+                ]
+              },
+              "dead_trigger_action": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "AUDIO",
+                  "URL",
+                  "AUDIO_AND_URL"
+                ]
+              },
+              "dead_trigger_seconds": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 4
+              },
+              "dead_trigger_repeat": {
+                "type": "string",
+                "enum": [
+                  "NO",
+                  "REPEAT_ALL",
+                  "REPEAT_AUDIO",
+                  "REPEAT_URL"
+                ]
+              },
+              "dead_trigger_filename": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 100
+              },
+              "dead_trigger_url": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 5000
+              },
+              "dead_max": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 4
+              },
+              "dead_max_dispo": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 6
+              },
+              "dead_to_dispo": {
+                "type": "string",
+                "enum": [
+                  "ENABLED",
+                  "DISABLED"
+                ]
+              },
+              "dispo_max": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 4
+              },
+              "dispo_max_dispo": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 6
+              },
+              "pause_max": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 4
+              },
+              "pause_max_dispo": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 6
+              },
+              "pause_max_exceptions": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "ready_max_logout": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 6
+              },
+              "in_man_dial_next_ready_seconds": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 6
+              },
+              "in_man_dial_next_ready_seconds_override": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "customer_gone_seconds": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 4
+              },
+              "use_internal_dnc": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N",
+                  "AREACODE"
+                ]
+              },
+              "use_campaign_dnc": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N",
+                  "AREACODE"
+                ]
+              },
+              "use_other_campaign_dnc": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 8
+              },
+              "agent_pause_codes_active": {
+                "type": "string",
+                "enum": [
+                  "FORCE",
+                  "Y",
+                  "N"
+                ]
+              },
+              "auto_pause_precall": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "auto_resume_precall": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "auto_pause_precall_code": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 6
+              },
+              "campaign_stats_refresh": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "realtime_agent_time_stats": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "WAIT_CUST_ACW",
+                  "WAIT_CUST_ACW_PAUSE",
+                  "CALLS_WAIT_CUST_ACW_PAUSE"
+                ]
+              },
+              "disable_alter_custdata": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "disable_alter_custphone": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N",
+                  "HIDE"
+                ]
+              },
+              "no_hopper_leads_logins": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "no_hopper_dialing": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "agent_dial_owner_only": {
+                "type": "string",
+                "enum": [
+                  "NONE",
+                  "USER",
+                  "TERRITORY",
+                  "USER_GROUP",
+                  "USER_BLANK",
+                  "TERRITORY_BLANK",
+                  "USER_GROUP_BLANK"
+                ]
+              },
+              "owner_populate": {
+                "type": "string",
+                "enum": [
+                  "ENABLED",
+                  "DISABLED"
+                ]
+              },
+              "agent_display_dialable_leads": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "screen_labels": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "allow_required_fields": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "status_display_fields": {
+                "type": "string",
+                "enum": [
+                  "NAME",
+                  "CALLID",
+                  "LEADID",
+                  "LISTID",
+                  "CALLID_LEADID",
+                  "CALLID_LISTID",
+                  "CALLID_LEADID_LISTID",
+                  "NAME_CALLID",
+                  "NAME_CALLID_LEADID",
+                  "NAME_CALLID_LISTID",
+                  "NAME_CALLID_LEADID_LISTID",
+                  "---NONE---"
+                ]
+              },
+              "status_display_ingroup": {
+                "type": "string",
+                "enum": [
+                  "ENABLED",
+                  "DISABLED"
+                ]
+              },
+              "agent_display_fields": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 100
+              },
+              "agent_screen_time_display": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "ENABLED_BASIC",
+                  "ENABLED_FULL",
+                  "ENABLED_BILL_BREAK_LUNCH_COACH",
+                  "ENABLED_BASIC_RANGE",
+                  "ENABLED_FULL_RANGE",
+                  "ENABLED_EXTENDED_RANGE",
+                  "ENABLED_BILL_BREAK_LUNCH_COACH_RANGE"
+                ]
+              },
+              "display_queue_count": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "calls_inqueue_count_one": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "calls_inqueue_count_two": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "view_calls_in_queue": {
+                "type": "string",
+                "enum": [
+                  "NONE",
+                  "ALL",
+                  "1",
+                  "2",
+                  "3",
+                  "4",
+                  "5"
+                ]
+              },
+              "view_calls_in_queue_launch": {
+                "type": "string",
+                "enum": [
+                  "AUTO",
+                  "MANUAL"
+                ]
+              },
+              "calls_waiting_vl_one": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "lead_id",
+                  "entry_date",
+                  "status",
+                  "user",
+                  "vendor_lead_code",
+                  "source_id",
+                  "list_id",
+                  "gmt_offset_now",
+                  "called_since_last_reset",
+                  "phone_code",
+                  "phone_number",
+                  "title",
+                  "first_name",
+                  "middle_initial",
+                  "last_name",
+                  "address1",
+                  "address2",
+                  "address3",
+                  "city",
+                  "state",
+                  "province",
+                  "postal_code",
+                  "country_code",
+                  "gender",
+                  "date_of_birth",
+                  "alt_phone",
+                  "email",
+                  "security_phrase",
+                  "comments",
+                  "called_count",
+                  "last_local_call_time",
+                  "rank",
+                  "owner",
+                  "entry_list_id"
+                ]
+              },
+              "calls_waiting_vl_two": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "lead_id",
+                  "entry_date",
+                  "status",
+                  "user",
+                  "vendor_lead_code",
+                  "source_id",
+                  "list_id",
+                  "gmt_offset_now",
+                  "called_since_last_reset",
+                  "phone_code",
+                  "phone_number",
+                  "title",
+                  "first_name",
+                  "middle_initial",
+                  "last_name",
+                  "address1",
+                  "address2",
+                  "address3",
+                  "city",
+                  "state",
+                  "province",
+                  "postal_code",
+                  "country_code",
+                  "gender",
+                  "date_of_birth",
+                  "alt_phone",
+                  "email",
+                  "security_phrase",
+                  "comments",
+                  "called_count",
+                  "last_local_call_time",
+                  "rank",
+                  "owner",
+                  "entry_list_id"
+                ]
+              },
+              "grab_calls_in_queue": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "call_requeue_button": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "pause_after_each_call": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "pause_after_next_call": {
+                "type": "string",
+                "enum": [
+                  "ENABLED",
+                  "DISABLED"
+                ]
+              },
+              "manual_dial_override": {
+                "type": "string",
+                "enum": [
+                  "NONE",
+                  "ALLOW_ALL",
+                  "DISABLE_ALL"
+                ]
+              },
+              "manual_dial_override_field": {
+                "type": "string",
+                "enum": [
+                  "ENABLED",
+                  "DISABLED"
+                ]
+              },
+              "manual_dial_list_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 19
+              },
+              "manual_dial_filter": {
+                "type": "string",
+                "enum": [
+                  "NONE",
+                  "DNC_ONLY",
+                  "CAMPDNC_ONLY",
+                  "INTERNALDNC_ONLY",
+                  "DNC_AND_CAMPDNC",
+                  "CAMPLISTS_ONLY",
+                  "CAMPLISTS_ALL",
+                  "SYSTEM",
+                  "DNC_AND_CAMPLISTS",
+                  "CAMPDNC_ONLY_AND_CAMPLISTS",
+                  "INTERNALDNC_ONLY_AND_CAMPLISTS",
+                  "DNC_AND_CAMPDNC_AND_CAMPLISTS",
+                  "DNC_AND_CAMPLISTS_ALL",
+                  "CAMPDNC_ONLY_AND_CAMPLISTS_ALL",
+                  "INTERNALDNC_ONLY_AND_CAMPLISTS_ALL",
+                  "DNC_AND_CAMPDNC_AND_CAMPLISTS_ALL",
+                  "DNC_AND_SYSTEM",
+                  "CAMPDNC_ONLY_AND_SYSTEM",
+                  "INTERNALDNC_ONLY_AND_SYSTEM",
+                  "DNC_AND_CAMPDNC_AND_SYSTEM",
+                  "NONE_WITH_ALT",
+                  "DNC_ONLY_WITH_ALT",
+                  "CAMPDNC_ONLY_WITH_ALT",
+                  "INTERNALDNC_ONLY_WITH_ALT",
+                  "DNC_AND_CAMPDNC_WITH_ALT",
+                  "CAMPLISTS_ONLY_WITH_ALT",
+                  "CAMPLISTS_ALL_WITH_ALT",
+                  "SYSTEM_WITH_ALT",
+                  "DNC_AND_CAMPLISTS_WITH_ALT",
+                  "CAMPDNC_ONLY_AND_CAMPLISTS_WITH_ALT",
+                  "INTERNALDNC_ONLY_AND_CAMPLISTS_WITH_ALT",
+                  "DNC_AND_CAMPDNC_AND_CAMPLISTS_WITH_ALT",
+                  "DNC_AND_CAMPLISTS_ALL_WITH_ALT",
+                  "CAMPDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT",
+                  "INTERNALDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT",
+                  "DNC_AND_CAMPDNC_AND_CAMPLISTS_ALL_WITH_ALT",
+                  "DNC_AND_SYSTEM_WITH_ALT",
+                  "CAMPDNC_ONLY_AND_SYSTEM_WITH_ALT",
+                  "INTERNALDNC_ONLY_AND_SYSTEM_WITH_ALT",
+                  "DNC_AND_CAMPDNC_AND_SYSTEM_WITH_ALT",
+                  "NONE_WITH_ALT_ADDR3",
+                  "DNC_ONLY_WITH_ALT_ADDR3",
+                  "CAMPDNC_ONLY_WITH_ALT_ADDR3",
+                  "INTERNALDNC_ONLY_WITH_ALT_ADDR3",
+                  "DNC_AND_CAMPDNC_WITH_ALT_ADDR3",
+                  "CAMPLISTS_ONLY_WITH_ALT_ADDR3",
+                  "CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                  "SYSTEM_WITH_ALT_ADDR3",
+                  "DNC_AND_CAMPLISTS_WITH_ALT_ADDR3",
+                  "CAMPDNC_ONLY_AND_CAMPLISTS_WITH_ALT_ADDR3",
+                  "INTERNALDNC_ONLY_AND_CAMPLISTS_WITH_ALT_ADDR3",
+                  "DNC_AND_CAMPDNC_AND_CAMPLISTS_WITH_ALT_ADDR3",
+                  "DNC_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                  "CAMPDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                  "INTERNALDNC_ONLY_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                  "DNC_AND_CAMPDNC_AND_CAMPLISTS_ALL_WITH_ALT_ADDR3",
+                  "DNC_AND_SYSTEM_WITH_ALT_ADDR3",
+                  "CAMPDNC_ONLY_AND_SYSTEM_WITH_ALT_ADDR3",
+                  "INTERNALDNC_ONLY_AND_SYSTEM_WITH_ALT_ADDR3",
+                  "DNC_AND_CAMPDNC_AND_SYSTEM_WITH_ALT_ADDR3",
+                  "CALLBACK",
+                  "DNC_AND_CALLBACK",
+                  "CAMPDNC_ONLY_AND_CALLBACK",
+                  "INTERNALDNC_ONLY_AND_CALLBACK",
+                  "DNC_AND_CAMPDNC_AND_CALLBACK",
+                  "NONE_WITH_ALT_AND_CALLBACK",
+                  "DNC_ONLY_WITH_ALT_AND_CALLBACK",
+                  "CAMPDNC_ONLY_WITH_ALT_AND_CALLBACK",
+                  "INTERNALDNC_ONLY_WITH_ALT_AND_CALLBACK",
+                  "DNC_AND_CAMPDNC_WITH_ALT_AND_CALLBACK",
+                  "NONE_WITH_ALT_ADDR3_AND_CALLBACK",
+                  "DNC_ONLY_WITH_ALT_ADDR3_AND_CALLBACK",
+                  "CAMPDNC_ONLY_WITH_ALT_ADDR3_AND_CALLBACK",
+                  "INTERNALDNC_ONLY_WITH_ALT_ADDR3_AND_CALLBACK",
+                  "DNC_AND_CAMPDNC_WITH_ALT_ADDR3_AND_CALLBACK"
+                ]
+              },
+              "manual_preview_dial": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "PREVIEW_AND_SKIP",
+                  "PREVIEW_ONLY"
+                ]
+              },
+              "manual_dial_search_checkbox": {
+                "type": "string",
+                "enum": [
+                  "SELECTED",
+                  "SELECTED_RESET",
+                  "SELECTED_LOCK",
+                  "UNSELECTED",
+                  "UNSELECTED_RESET",
+                  "UNSELECTED_LOCK"
+                ]
+              },
+              "manual_dial_search_filter": {
+                "type": "string",
+                "enum": [
+                  "NONE",
+                  "CAMPLISTS_ONLY",
+                  "CAMPLISTS_ALL",
+                  "NONE_WITH_ALT",
+                  "CAMPLISTS_ONLY_WITH_ALT",
+                  "CAMPLISTS_ALL_WITH_ALT",
+                  "NONE_WITH_ALT_ADDR3",
+                  "CAMPLISTS_ONLY_WITH_ALT_ADDR3",
+                  "CAMPLISTS_ALL_WITH_ALT_ADDR3"
+                ]
+              },
+              "manual_dial_lead_id": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "manual_dial_call_time_check": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "ENABLED"
+                ]
+              },
+              "api_manual_dial": {
+                "type": "string",
+                "enum": [
+                  "STANDARD",
+                  "QUEUE",
+                  "QUEUE_AND_AUTOCALL"
+                ]
+              },
+              "manual_dial_cid": {
+                "type": "string",
+                "enum": [
+                  "CAMPAIGN",
+                  "AGENT_PHONE",
+                  "AGENT_PHONE_OVERRIDE"
+                ]
+              },
+              "manual_dial_timeout": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 3
+              },
+              "post_phone_time_diff_alert": {
+                "type": "string",
+                "enum": [
+                  "ENABLED",
+                  "OUTSIDE_CALLTIME_ONLY",
+                  "OUTSIDE_CALLTIME_PHONE",
+                  "OUTSIDE_CALLTIME_POSTAL",
+                  "OUTSIDE_CALLTIME_BOTH",
+                  "DISABLED"
+                ]
+              },
+              "in_group_dial": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "MANUAL_DIAL",
+                  "NO_DIAL",
+                  "BOTH"
+                ]
+              },
+              "in_group_dial_select": {
+                "type": "string",
+                "enum": [
+                  "CAMPAIGN_SELECTED",
+                  "ALL_USER_GROUP"
+                ]
+              },
+              "alt_number_dialing": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N",
+                  "SELECTED",
+                  "SELECTED_TIMER_ALT",
+                  "SELECTED_TIMER_ADDR3",
+                  "UNSELECTED",
+                  "UNSELECTED_TIMER_ALT",
+                  "UNSELECTED_TIMER_ADDR3"
+                ]
+              },
+              "timer_alt_seconds": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 4
+              },
+              "agent_clipboard_copy": {
+                "type": "string",
+                "enum": [
+                  "NONE",
+                  "lead_id",
+                  "list_id",
+                  "title",
+                  "first_name",
+                  "middle_initial",
+                  "last_name",
+                  "phone_code",
+                  "phone_number",
+                  "address1",
+                  "address2",
+                  "address3",
+                  "city",
+                  "state",
+                  "province",
+                  "postal_code",
+                  "country_code",
+                  "alt_phone",
+                  "comments",
+                  "date_of_birth",
+                  "email",
+                  "gender",
+                  "gmt_offset_now",
+                  "security_phrase",
+                  "vendor_lead_code"
+                ]
+              },
+              "agent_allow_group_alias": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "pllb_grouping": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "ONE_SERVER_ONLY",
+                  "CASCADING"
+                ]
+              },
+              "pllb_grouping_limit": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 3
+              },
+              "crm_popup_login": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N"
+                ]
+              },
+              "crm_login_address": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 5000
+              },
+              "start_call_url": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 5000
+              },
+              "dispo_call_url": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 5000
+              },
+              "na_call_url": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 5000
+              },
+              "extension_appended_cidname": {
+                "type": "string",
+                "enum": [
+                  "Y",
+                  "N",
+                  "Y_USER",
+                  "Y_WITH_CAMPAIGN",
+                  "Y_USER_WITH_CAMPAIGN"
+                ]
+              },
+              "blind_monitor_warning": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "ALERT",
+                  "NOTICE",
+                  "AUDIO",
+                  "ALERT_NOTICE",
+                  "ALERT_AUDIO",
+                  "NOTICE_AUDIO",
+                  "ALL"
+                ]
+              },
+              "blind_monitor_message": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "blind_monitor_filename": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 100
+              },
+              "max_inbound_calls": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 4
+              },
+              "max_inbound_calls_outcome": {
+                "type": "string",
+                "enum": [
+                  "DEFAULT",
+                  "ALLOW_AGENTDIRECT",
+                  "ALLOW_MI_PAUSE",
+                  "ALLOW_AGENTDIRECT_AND_MI_PAUSE"
+                ]
+              },
+              "default_xfer_group": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255
+              },
+              "agent_xfer_validation": {
+                "type": "string",
+                "enum": [
+                  "N",
+                  "Y"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "vicidial_tables": {
+            "type": "object",
+            "description": "VICIdial campaign sub-screens (catalog: backend/resources/campaign-vicidial-tables.json).",
+            "properties": {
+              "statuses": {
+                "type": "array",
+                "maxItems": 200,
+                "description": "Custom statuses within this campaign",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "maxLength": 6,
+                      "pattern": "^[A-Za-z0-9]{1,6}$"
+                    },
+                    "status_name": {
+                      "type": "string",
+                      "maxLength": 30
+                    },
+                    "category": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 20
+                    },
+                    "selectable": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "Y",
+                        "N",
+                        null
+                      ]
+                    },
+                    "human_answered": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "Y",
+                        "N",
+                        null
+                      ]
+                    },
+                    "sale": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "Y",
+                        "N",
+                        null
+                      ]
+                    },
+                    "dnc": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "Y",
+                        "N",
+                        null
+                      ]
+                    },
+                    "customer_contact": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "Y",
+                        "N",
+                        null
+                      ]
+                    },
+                    "not_interested": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "Y",
+                        "N",
+                        null
+                      ]
+                    },
+                    "unworkable": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "Y",
+                        "N",
+                        null
+                      ]
+                    },
+                    "scheduled_callback": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "Y",
+                        "N",
+                        null
+                      ]
+                    },
+                    "completed": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "Y",
+                        "N",
+                        null
+                      ]
+                    },
+                    "answering_machine": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "Y",
+                        "N",
+                        null
+                      ]
+                    },
+                    "min_sec": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "max_sec": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "status_name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "hotkeys": {
+                "type": "array",
+                "maxItems": 9,
+                "description": "Hot keys within this campaign",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "hotkey": {
+                      "type": "string",
+                      "enum": [
+                        "1",
+                        "2",
+                        "3",
+                        "4",
+                        "5",
+                        "6",
+                        "7",
+                        "8",
+                        "9"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "maxLength": 6,
+                      "pattern": "^[A-Za-z0-9]{1,6}$"
+                    }
+                  },
+                  "required": [
+                    "hotkey",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "recycle": {
+                "type": "array",
+                "maxItems": 100,
+                "description": "Lead recycling within this campaign",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "maxLength": 6,
+                      "pattern": "^[A-Za-z0-9]{1,6}$"
+                    },
+                    "attempt_delay": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "attempt_maximum": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "1",
+                        "2",
+                        "3",
+                        "4",
+                        "5",
+                        "6",
+                        "7",
+                        "8",
+                        "9",
+                        "10",
+                        null
+                      ]
+                    },
+                    "active": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "Y",
+                        "N",
+                        null
+                      ]
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "auto_alt": {
+                "type": "array",
+                "maxItems": 100,
+                "description": "Alt number dialing statuses for this campaign",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "maxLength": 6,
+                      "pattern": "^[A-Za-z0-9]{1,6}$"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "list_mix": {
+                "type": "array",
+                "maxItems": 40,
+                "description": "List mixes for this campaign",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "vcl_id": {
+                      "type": "string",
+                      "maxLength": 20,
+                      "pattern": "^[A-Za-z0-9_-]{2,20}$"
+                    },
+                    "vcl_name": {
+                      "type": "string",
+                      "maxLength": 50
+                    },
+                    "mix_method": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "EVEN_MIX",
+                        "IN_ORDER",
+                        "RANDOM",
+                        null
+                      ]
+                    },
+                    "status": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "ACTIVE",
+                        "INACTIVE",
+                        null
+                      ]
+                    },
+                    "list_mix_container": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 4000
+                    }
+                  },
+                  "required": [
+                    "vcl_id",
+                    "vcl_name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "pause_codes": {
+                "type": "array",
+                "maxItems": 100,
+                "description": "Pause codes for this campaign",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "pause_code": {
+                      "type": "string",
+                      "maxLength": 6,
+                      "pattern": "^[A-Za-z0-9]{1,6}$"
+                    },
+                    "pause_code_name": {
+                      "type": "string",
+                      "maxLength": 30
+                    },
+                    "billable": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "YES",
+                        "NO",
+                        "HALF",
+                        null
+                      ]
+                    },
+                    "require_mgr_approval": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "YES",
+                        "NO",
+                        null
+                      ]
+                    }
+                  },
+                  "required": [
+                    "pause_code",
+                    "pause_code_name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "presets": {
+                "type": "array",
+                "maxItems": 100,
+                "description": "Transfer presets for this campaign",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "preset_name": {
+                      "type": "string",
+                      "maxLength": 40
+                    },
+                    "preset_number": {
+                      "type": "string",
+                      "maxLength": 50,
+                      "pattern": "^[0-9*#]{1,50}$"
+                    },
+                    "preset_dtmf": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 50
+                    },
+                    "preset_hide_number": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "Y",
+                        "N",
+                        null
+                      ]
+                    }
+                  },
+                  "required": [
+                    "preset_name",
+                    "preset_number"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "ac_cid": {
+                "type": "array",
+                "maxItems": 1000,
+                "description": "Areacode caller IDs for this campaign",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "areacode": {
+                      "type": "string",
+                      "maxLength": 5,
+                      "pattern": "^[0-9]{2,5}$"
+                    },
+                    "outbound_cid": {
+                      "type": "string",
+                      "maxLength": 20,
+                      "pattern": "^[0-9]{4,20}$"
+                    },
+                    "cid_description": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 50
+                    },
+                    "active": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "Y",
+                        "N",
+                        null
+                      ]
+                    }
+                  },
+                  "required": [
+                    "areacode",
+                    "outbound_cid"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "additionalProperties": false
           }
         },
         "additionalProperties": false

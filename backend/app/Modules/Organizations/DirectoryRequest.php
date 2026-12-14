@@ -24,6 +24,11 @@ final class DirectoryRequest extends ApiRequest
             'description' => ['sometimes', 'nullable', 'string', 'max:500'],
             'dialer_restrictions' => ['sometimes', 'array', 'list', 'max:'.count(DialerRestrictions::KEYS)],
             'dialer_restrictions.*' => ['required', 'string', 'distinct:strict', Rule::in(DialerRestrictions::KEYS)],
+            'campaign_id' => ['sometimes', 'nullable', 'integer:strict', 'min:1'],
+            'active' => ['sometimes', 'boolean:strict'],
+            'call_routing' => ['sometimes', Rule::in(array_keys(TeamAssignments::ROUTING))],
+            'did_ids' => ['sometimes', 'array', 'list', 'max:100'],
+            'did_ids.*' => ['integer:strict', 'min:1', 'distinct:strict'],
         ];
         return match ($this->route()->getName()) {
             "organizations.index",
@@ -37,8 +42,8 @@ final class DirectoryRequest extends ApiRequest
             "organizations.store", "organizations.update", "branches.store", "branches.update" => [
                 "name" => $name,
             ],
-            'teams.store' => ['name' => $name, 'branch_id' => ['required', ...$id]] + $group,
-            'teams.update' => ['name' => ['sometimes', ...$name], 'branch_id' => ['sometimes', ...$id]] + $group,
+            'teams.store' => ['name' => $name, 'branch_id' => ['sometimes', 'nullable', ...$id]] + $group,
+            'teams.update' => ['name' => ['sometimes', ...$name], 'branch_id' => ['sometimes', 'nullable', ...$id]] + $group,
             'key.teams.store' => ['name' => $name, 'branch_id' => ['required', ...$id]],
             'key.teams.update' => [
                 "name" => ["required_without:branch_id", "string", "max:100"],

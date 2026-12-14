@@ -6,8 +6,16 @@ use App\Modules\Leads\LeadController;
 use App\Modules\Workspace\ResourcePreferenceController;
 use Illuminate\Support\Facades\Route;
 
+Route::prefix('organizations/{organization}/lead-lists/{list}/vicidial')->whereNumber(['organization', 'list'])->controller(\App\Modules\Leads\ListVicidialController::class)->group(function (): void {
+    Route::get('', 'show');
+    Route::put('', 'update');
+    Route::post('reset', 'reset');
+    Route::get('stats', 'stats');
+});
 Route::get('organizations/{organization}/lead-source', [\App\Modules\Leads\LeadBulkController::class, 'source'])->whereNumber('organization');
 Route::put('organizations/{organization}/lead-source', [\App\Modules\Leads\LeadBulkController::class, 'setSource'])->whereNumber('organization');
+Route::get('organizations/{organization}/vicidial-link', [\App\Modules\Leads\LeadBulkController::class, 'vicidial'])->whereNumber('organization');
+Route::put('organizations/{organization}/vicidial-link', [\App\Modules\Leads\LeadBulkController::class, 'setVicidial'])->whereNumber('organization');
 Route::get('organizations/{organization}/lead-search', [LeadController::class, 'search'])->whereNumber('organization');
 Route::get('organizations/{organization}/lead-search/hopper', \App\Modules\Leads\LeadHopperController::class)->whereNumber('organization');
 Route::prefix('organizations/{organization}/lead-lists/{record}/settings')->whereNumber(['organization','record'])->group(function (): void {
@@ -15,6 +23,7 @@ Route::prefix('organizations/{organization}/lead-lists/{record}/settings')->wher
     Route::put('', ResourcePreferenceController::class)->name('lists.preferences.save');
 });
 Route::post('organizations/{organization}/lead-search', [LeadController::class, 'search'])->whereNumber('organization');
+Route::post('organizations/{organization}/lead-search/calls', \App\Modules\Leads\LeadCallSearchController::class)->whereNumber('organization');
 
 Route::prefix('organizations/{organization}/lead-lists')->whereNumber('organization')->controller(LeadController::class)->group(function (): void {
     Route::get('', 'lists');

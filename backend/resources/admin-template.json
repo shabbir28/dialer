@@ -1,0 +1,24 @@
+{
+ "title": "Conf Templates",
+ "sections": [
+  {
+   "title": "Template",
+   "fields": [
+    {
+     "key": "template_name",
+     "label": "Template Name",
+     "type": "text",
+     "default": "",
+     "max": 50
+    },
+    {
+     "key": "template_contents",
+     "label": "Template Contents",
+     "type": "textarea",
+     "default": "",
+     "max": 8000
+    }
+   ]
+  }
+ ]
+}

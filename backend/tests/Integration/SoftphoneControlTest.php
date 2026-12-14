@@ -205,4 +205,46 @@ final class SoftphoneControlTest extends TestCase
         self::assertStringContainsString('Dial(PJSIP/1001,40)', $inbound);
         array_map('unlink', [$queues, $routes, $endpoints]);
     }
+
+    private function denyByCampaign(array $options): void
+    {
+        // Super administrators are never restricted by campaigns, so act as an ordinary agent.
+        DB::table('users')->where('id', $this->user->id)->update(['platform_role' => 'agent']);
+        $this->user->refresh();
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($this->user, 'web')->withSession(['identity.version' => $this->user->session_version, 'identity.expires_at' => now()->addHour()->timestamp]);
+        $id = DB::table('campaigns')->insertGetId(['organization_id' => $this->org->id, 'code' => 'P'.random_int(100, 999999), 'name' => 'Policy', 'kind' => 'outreach',
+            'current_version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $version = DB::table('campaign_configuration_versions')->insertGetId(['registry_id' => $id, 'version' => 1, 'base_version' => 0, 'desired_state' => 'active',
+            'rollback_plan' => 'none', 'review_state' => 'published', 'author_id' => $this->user->id, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('campaign_version_options')->insert(['version_id' => $version, 'options' => json_encode((object) $options)]);
+        DB::table('campaign_assignments')->insert(['organization_id' => $this->org->id, 'user_id' => $this->user->id, 'campaign_id' => $id, 'created_at' => now()]);
+    }
+
+    public function test_campaign_permit_options_remove_three_way_record_and_transfer(): void
+    {
+        $this->connect();
+        $this->denyByCampaign(['permit_threeway' => 'Deny', 'permit_record' => 'Deny', 'permit_transfer' => 'Deny']);
+        $this->postJson($this->url('warm-transfer'), ['extension' => '1002'])->assertForbidden();
+        $this->postJson($this->url('warm-transfer/merge'))->assertForbidden();
+        $this->postJson($this->url('recording'), ['action' => 'pause'])->assertForbidden();
+        $this->postJson($this->url('queue-transfer'), ['queue' => 'org'.$this->org->id.'support'])->assertForbidden();
+        $this->postJson($this->url('transfer'), ['extension' => '1002'])->assertForbidden();
+        self::assertCount(0, $this->sent);
+        $this->postJson($this->url('warm-transfer/cancel'))->assertStatus(409); // ending something is never blocked
+    }
+
+    public function test_group_restrictions_and_conference_aliases_use_the_same_keys(): void
+    {
+        $this->connect();
+        $branch = DB::table('organization_branches')->insertGetId(['organization_id' => $this->org->id, 'name' => 'Main']);
+        $team = DB::table('organization_teams')->insertGetId(['organization_id' => $this->org->id, 'branch_id' => $branch, 'name' => 'Restricted', 'dialer_restrictions' => json_encode(['record'])]);
+        DB::table('organization_memberships')->where('organization_id', $this->org->id)->where('user_id', $this->user->id)->update(['team_id' => $team]);
+        $this->postJson($this->url('recording'), ['action' => 'pause'])->assertForbidden();
+        $this->postJson($this->url('warm-transfer'), ['extension' => '1002'])->assertOk();
+        DB::table('organization_teams')->where('id', $team)->update(['dialer_restrictions' => '[]']);
+        $this->denyByCampaign(['permit_conference' => 'Deny']);
+        $this->postJson($this->url('warm-transfer/merge'))->assertForbidden();
+        $this->postJson($this->url('recording'), ['action' => 'pause'])->assertOk();
+    }
 }

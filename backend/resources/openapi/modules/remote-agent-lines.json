@@ -1,0 +1,618 @@
+{
+ "paths": {
+  "/api/v1/organizations/{organization}/remote-agent-lines": {
+   "parameters": [
+    {
+     "name": "organization",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "integer",
+      "minimum": 1
+     }
+    }
+   ],
+   "get": {
+    "tags": [
+     "Remote agents"
+    ],
+    "operationId": "listRemoteAgentLines",
+    "summary": "List the remote agents",
+    "security": [
+     {
+      "WorkspaceSession": []
+     }
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/RequestId"
+     },
+     {
+      "$ref": "#/components/parameters/Page"
+     },
+     {
+      "$ref": "#/components/parameters/PerPage"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "List the remote agents",
+      "headers": {
+       "X-Request-ID": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "data",
+          "meta"
+         ],
+         "properties": {
+          "data": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/RemoteAgentLine"
+           }
+          },
+          "meta": {
+           "$ref": "#/components/schemas/PageMeta"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/WorkspaceError401"
+     },
+     "403": {
+      "$ref": "#/components/responses/WorkspaceError403"
+     },
+     "404": {
+      "$ref": "#/components/responses/WorkspaceError404"
+     },
+     "409": {
+      "$ref": "#/components/responses/WorkspaceError409"
+     },
+     "419": {
+      "$ref": "#/components/responses/WorkspaceError419"
+     },
+     "422": {
+      "$ref": "#/components/responses/WorkspaceError422"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "Remote agents"
+    ],
+    "operationId": "createRemoteAgentLine",
+    "summary": "Add remote agents",
+    "security": [
+     {
+      "WorkspaceSession": []
+     }
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/RequestId"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Add",
+      "headers": {
+       "X-Request-ID": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "data",
+          "meta"
+         ],
+         "properties": {
+          "data": {
+           "$ref": "#/components/schemas/RemoteAgentLine"
+          },
+          "meta": {
+           "$ref": "#/components/schemas/Meta"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/WorkspaceError401"
+     },
+     "403": {
+      "$ref": "#/components/responses/WorkspaceError403"
+     },
+     "404": {
+      "$ref": "#/components/responses/WorkspaceError404"
+     },
+     "409": {
+      "$ref": "#/components/responses/WorkspaceError409"
+     },
+     "419": {
+      "$ref": "#/components/responses/WorkspaceError419"
+     },
+     "422": {
+      "$ref": "#/components/responses/WorkspaceError422"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "user_start",
+         "lines",
+         "conf_exten",
+         "status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+         "user_start": {
+          "type": "string",
+          "pattern": "^[0-9]{1,9}$"
+         },
+         "lines": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 999
+         },
+         "server": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "maxLength": 45,
+          "pattern": "^[A-Za-z0-9_.:-]+$"
+         },
+         "conf_exten": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^[A-Za-z0-9_*#+-]+$"
+         },
+         "extension_group": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^[A-Za-z0-9_-]+$"
+         },
+         "status": {
+          "type": "string",
+          "enum": [
+           "ACTIVE",
+           "INACTIVE"
+          ]
+         },
+         "campaign_id": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "minimum": 1
+         },
+         "on_hook_agent": {
+          "type": "string",
+          "enum": [
+           "Y",
+           "N"
+          ]
+         },
+         "on_hook_ring_time": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999
+         },
+         "groups": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9_]{1,20}$"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/organizations/{organization}/remote-agent-lines/{agent}": {
+   "parameters": [
+    {
+     "name": "organization",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "integer",
+      "minimum": 1
+     }
+    },
+    {
+     "name": "agent",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "integer",
+      "minimum": 1
+     }
+    }
+   ],
+   "get": {
+    "tags": [
+     "Remote agents"
+    ],
+    "operationId": "getRemoteAgentLine",
+    "summary": "Show remote agents",
+    "security": [
+     {
+      "WorkspaceSession": []
+     }
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/RequestId"
+     },
+     {
+      "$ref": "#/components/parameters/Page"
+     },
+     {
+      "$ref": "#/components/parameters/PerPage"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Show",
+      "headers": {
+       "X-Request-ID": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "data",
+          "meta"
+         ],
+         "properties": {
+          "data": {
+           "$ref": "#/components/schemas/RemoteAgentLine"
+          },
+          "meta": {
+           "$ref": "#/components/schemas/Meta"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/WorkspaceError401"
+     },
+     "403": {
+      "$ref": "#/components/responses/WorkspaceError403"
+     },
+     "404": {
+      "$ref": "#/components/responses/WorkspaceError404"
+     },
+     "409": {
+      "$ref": "#/components/responses/WorkspaceError409"
+     },
+     "419": {
+      "$ref": "#/components/responses/WorkspaceError419"
+     },
+     "422": {
+      "$ref": "#/components/responses/WorkspaceError422"
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "Remote agents"
+    ],
+    "operationId": "updateRemoteAgentLine",
+    "summary": "Modify remote agents",
+    "security": [
+     {
+      "WorkspaceSession": []
+     }
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/RequestId"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Modify",
+      "headers": {
+       "X-Request-ID": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "data",
+          "meta"
+         ],
+         "properties": {
+          "data": {
+           "$ref": "#/components/schemas/RemoteAgentLine"
+          },
+          "meta": {
+           "$ref": "#/components/schemas/Meta"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/WorkspaceError401"
+     },
+     "403": {
+      "$ref": "#/components/responses/WorkspaceError403"
+     },
+     "404": {
+      "$ref": "#/components/responses/WorkspaceError404"
+     },
+     "409": {
+      "$ref": "#/components/responses/WorkspaceError409"
+     },
+     "419": {
+      "$ref": "#/components/responses/WorkspaceError419"
+     },
+     "422": {
+      "$ref": "#/components/responses/WorkspaceError422"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "expected_revision",
+         "lines",
+         "conf_exten",
+         "status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+         "expected_revision": {
+          "type": "integer",
+          "minimum": 1
+         },
+         "lines": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 999
+         },
+         "server": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "maxLength": 45,
+          "pattern": "^[A-Za-z0-9_.:-]+$"
+         },
+         "conf_exten": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^[A-Za-z0-9_*#+-]+$"
+         },
+         "extension_group": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^[A-Za-z0-9_-]+$"
+         },
+         "status": {
+          "type": "string",
+          "enum": [
+           "ACTIVE",
+           "INACTIVE"
+          ]
+         },
+         "campaign_id": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "minimum": 1
+         },
+         "on_hook_agent": {
+          "type": "string",
+          "enum": [
+           "Y",
+           "N"
+          ]
+         },
+         "on_hook_ring_time": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999
+         },
+         "groups": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9_]{1,20}$"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "Remote agents"
+    ],
+    "operationId": "deleteRemoteAgentLine",
+    "summary": "Delete remote agents",
+    "security": [
+     {
+      "WorkspaceSession": []
+     }
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/RequestId"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Delete",
+      "headers": {
+       "X-Request-ID": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "data",
+          "meta"
+         ],
+         "properties": {
+          "data": {
+           "type": "object",
+           "required": [
+            "id"
+           ],
+           "properties": {
+            "id": {
+             "type": "integer"
+            }
+           }
+          },
+          "meta": {
+           "$ref": "#/components/schemas/Meta"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/WorkspaceError401"
+     },
+     "403": {
+      "$ref": "#/components/responses/WorkspaceError403"
+     },
+     "404": {
+      "$ref": "#/components/responses/WorkspaceError404"
+     },
+     "409": {
+      "$ref": "#/components/responses/WorkspaceError409"
+     },
+     "419": {
+      "$ref": "#/components/responses/WorkspaceError419"
+     },
+     "422": {
+      "$ref": "#/components/responses/WorkspaceError422"
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "RemoteAgentLine": {
+    "type": "object",
+    "required": [
+     "id",
+     "user_start",
+     "user_end",
+     "lines",
+     "conf_exten",
+     "status",
+     "revision"
+    ],
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "user_start": {
+      "type": "string"
+     },
+     "user_end": {
+      "type": "string"
+     },
+     "lines": {
+      "type": "integer"
+     },
+     "server": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "conf_exten": {
+      "type": "string"
+     },
+     "extension_group": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string"
+     },
+     "campaign_id": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "campaign": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "on_hook_agent": {
+      "type": "string"
+     },
+     "on_hook_ring_time": {
+      "type": "integer"
+     },
+     "groups": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "revision": {
+      "type": "integer"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   }
+  }
+ }
+}

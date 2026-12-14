@@ -1,0 +1,34 @@
+{
+ "title": "IP Lists",
+ "sections": [
+  {
+   "title": "IP list",
+   "fields": [
+    {
+     "key": "ip_list_name",
+     "label": "IP List Name",
+     "type": "text",
+     "default": "",
+     "max": 100
+    },
+    {
+     "key": "active",
+     "label": "Active",
+     "type": "select",
+     "options": [
+      "N",
+      "Y"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "ip_address",
+     "label": "IP Addresses (one per line)",
+     "type": "textarea",
+     "default": "",
+     "max": 20000
+    }
+   ]
+  }
+ ]
+}

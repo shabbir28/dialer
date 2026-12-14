@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 final class RegistryController
 {
     public function __construct(private readonly DirectoryAccess $directory, private readonly ProviderRead $provider, private readonly InventoryProfiles $profiles,
-        private readonly CampaignAccess $campaigns) {}
+        private readonly CampaignAccess $campaigns, private readonly CampaignStatusSync $statuses) {}
 
     public function index(RegistryRequest $request, int $organization): JsonResponse
     {
@@ -71,9 +71,40 @@ final class RegistryController
                     ]);
                     $this->storeOptions($id, $request->validated('options'));
                     $this->applyNow($row, $id, 1, $request->user()->id);
+                    $this->statuses->sync($organization, $row->id, [], $request->validated('options'));
                 }
                 return $row->toArray();
             });
+
+        return ApiResponse::success($request, $result, 201);
+    }
+
+    /** A copy of a campaign with its published settings, created paused. Assignments, leads and history are not copied. */
+    public function clone(RegistryRequest $request, int $organization, int $record): JsonResponse
+    {
+        $result = $this->directory->change($request, $organization, 'manage', 'campaigns.cloned', function () use ($request, $organization, $record) {
+            $source = $this->record(RegistryType::Campaign, $organization, $record);
+            abort_if($source->archived_at, 409);
+            abort_if(DB::table('campaigns')->where('organization_id', $organization)->where('code', $request->validated('code'))->exists(), 409, 'That code is already in use.');
+            $version = DB::table('campaign_configuration_versions as v')->leftJoin('campaign_version_options as o', 'o.version_id', '=', 'v.id')
+                ->where('v.registry_id', $source->id)->where('v.version', $source->current_version)->first(['o.options']);
+            $options = json_decode($version->options ?? '{}', true, flags: JSON_THROW_ON_ERROR);
+            $options['requested_status'] = 'Paused';
+            $row = RegistryType::Campaign->model()::create([
+                'organization_id' => $organization, 'code' => $request->validated('code'), 'name' => $request->validated('name'),
+                'kind' => $source->kind, 'provider_key' => null, 'parent_id' => $source->parent_id,
+            ])->refresh();
+            $this->campaigns->grant($request->user(), $organization, $row->id);
+            $id = DB::table('campaign_configuration_versions')->insertGetId([
+                'registry_id' => $row->id, 'version' => 1, 'base_version' => 0, 'desired_state' => 'paused',
+                'rollback_plan' => 'Cloned from campaign '.$source->code.'; keep it unpublished.', 'author_id' => $request->user()->id,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $this->storeOptions($id, $options);
+            $this->applyNow($row, $id, 1, $request->user()->id);
+
+            return $row->toArray();
+        });
 
         return ApiResponse::success($request, $result, 201);
     }
@@ -89,6 +120,8 @@ final class RegistryController
                 $versions = DB::table($type->versionsTable())->where('registry_id', $record);
                 $latest = (int) $versions->max('version');
                 abort_unless($request->integer('expected_revision') === $latest, 409);
+                $before = json_decode((string) DB::table('campaign_version_options')->join($type->versionsTable().' as v', 'v.id', '=', 'campaign_version_options.version_id')
+                    ->where('v.registry_id', $record)->where('v.version', $latest)->value('campaign_version_options.options'), true) ?: [];
                 $id = $versions->insertGetId([
                     'registry_id'=>$record, 'version'=>$latest + 1, 'base_version'=>$row->current_version,
                     'desired_state'=>$request->input('options.requested_status') === 'Active' ? 'active' : 'paused',
@@ -97,6 +130,7 @@ final class RegistryController
                 ]);
                 $this->storeOptions($id, $request->validated('options'));
                 $this->applyNow($row, $id, $latest + 1, $request->user()->id);
+                $this->statuses->sync($organization, $record, $before, $request->validated('options'));
             }
             $row->update($request->safe()->only(['name','provider_key']));
             if ($type === RegistryType::Carrier && $request->has('profile')) {

@@ -33,6 +33,8 @@ final class SoftphoneCallRequest extends ApiRequest
             'started_at' => ['bail', 'required', 'string', self::TIMESTAMP, 'date'],
             'disposition' => ['present', 'nullable', 'in:information_provided,callback_requested,not_interested,wrong_number,voicemail_left'],
             'disposition_id' => ['sometimes', 'required', 'integer:strict', 'min:1', 'prohibits:disposition'],
+            // A status set by the campaign (Dispo Call Max Status or Disable Dispo Status) when the agent did not choose one.
+            'auto_status' => ['sometimes', 'nullable', 'string', 'regex:/^[A-Za-z0-9]{1,6}$/D', 'prohibits:disposition_id'],
             'notes' => ['present', 'nullable', 'string', 'max:500'],
             'transferred_to' => $completed ? ['present', 'nullable', 'string', self::NUMBER] : ['present', 'prohibited'],
         ];

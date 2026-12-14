@@ -11,7 +11,8 @@ use Illuminate\Validation\ValidationException;
 
 final class SoftphoneDispositions
 {
-    public static function available(int $organization, bool $allowCallbacks, bool $includeCampaigns = false): Builder
+    /** @param list<int>|null $campaigns the campaigns whose own dispositions (from their VICIdial statuses) are offered too */
+    public static function available(int $organization, bool $allowCallbacks, bool $includeCampaigns = false, ?array $campaigns = null): Builder
     {
         $query = ConfigurationRecord::where('configuration_records.organization_id', $organization)
             ->where('configuration_records.kind', 'disposition-codes');
@@ -20,6 +21,9 @@ final class SoftphoneDispositions
                 $join->on('campaigns.organization_id', '=', 'configuration_records.organization_id')
                     ->whereRaw("campaigns.id = (configuration_records.fields->>'campaign_id')::bigint");
             })->where(fn (Builder $scope) => $scope->whereNull('fields->campaign_id')->orWhereNotNull('campaigns.id'));
+        } elseif ($campaigns) {
+            $query->where(fn (Builder $scope) => $scope->whereNull('fields->campaign_id')
+                ->orWhereRaw("(configuration_records.fields->>'campaign_id')::bigint in (".implode(',', array_map('intval', $campaigns)).')'));
         } else {
             $query->whereNull('fields->campaign_id');
         }
@@ -30,9 +34,10 @@ final class SoftphoneDispositions
         return $query;
     }
 
-    public static function snapshot(int $organization, bool $allowCallbacks, int $id, bool $includeCampaigns = false): array
+    /** @param list<int>|null $campaigns */
+    public static function snapshot(int $organization, bool $allowCallbacks, int $id, bool $includeCampaigns = false, ?array $campaigns = null): array
     {
-        $record = self::available($organization, $allowCallbacks, $includeCampaigns)
+        $record = self::available($organization, $allowCallbacks, $includeCampaigns, $campaigns)
             ->lock('for share of configuration_records')->find($id, ['configuration_records.*']);
         if ($record === null) {
             throw ValidationException::withMessages(['disposition_id' => ['This disposition is no longer available for this call. Choose again.']]);

@@ -1,0 +1,35 @@
+{
+ "title": "CID Groups",
+ "sections": [
+  {
+   "title": "CID group",
+   "fields": [
+    {
+     "key": "cid_group_notes",
+     "label": "CID Group Notes",
+     "type": "text",
+     "default": "",
+     "max": 255
+    },
+    {
+     "key": "cid_group_type",
+     "label": "CID Group Type",
+     "type": "select",
+     "options": [
+      "AREACODE",
+      "STATE",
+      "NONE"
+     ],
+     "default": "AREACODE"
+    },
+    {
+     "key": "cids",
+     "label": "Outbound CIDs (one per line: AREACODE,CallerID,Description,Active Y/N)",
+     "type": "textarea",
+     "default": "",
+     "max": 8000
+    }
+   ]
+  }
+ ]
+}

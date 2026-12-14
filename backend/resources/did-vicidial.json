@@ -1,0 +1,685 @@
+{
+ "sections": [
+  {
+   "name": "DID",
+   "fields": [
+    {
+     "key": "did_description",
+     "label": "DID Description",
+     "type": "text",
+     "max": 50,
+     "default": "Default DID"
+    },
+    {
+     "key": "did_carrier_description",
+     "label": "DID Carrier Description",
+     "type": "text",
+     "max": 255,
+     "default": ""
+    },
+    {
+     "key": "did_active",
+     "label": "Active",
+     "type": "select",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "Y"
+    },
+    {
+     "key": "did_route",
+     "label": "DID Route",
+     "type": "select",
+     "options": [
+      "AGENT",
+      "EXTEN",
+      "VOICEMAIL",
+      "VMAIL_NO_INST",
+      "PHONE",
+      "IN_GROUP",
+      "CALLMENU"
+     ],
+     "default": "AGENT"
+    },
+    {
+     "key": "record_call",
+     "label": "Record Call",
+     "type": "select",
+     "options": [
+      "N",
+      "Y_QUEUESTOP",
+      "Y"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "inbound_route_answer",
+     "label": "Answer the call on route",
+     "type": "select",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "Y"
+    }
+   ]
+  },
+  {
+   "name": "Route settings",
+   "fields": [
+    {
+     "key": "extension",
+     "label": "Extension",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "exten_context",
+     "label": "Extension Context",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "voicemail_ext",
+     "label": "Voicemail Box",
+     "type": "text",
+     "max": 10,
+     "default": ""
+    },
+    {
+     "key": "phone",
+     "label": "Phone Extension",
+     "type": "text",
+     "max": 100,
+     "default": ""
+    },
+    {
+     "key": "server_ip",
+     "label": "Server IP",
+     "type": "text",
+     "max": 15,
+     "default": ""
+    },
+    {
+     "key": "menu_id",
+     "label": "Call Menu",
+     "type": "text",
+     "max": 64,
+     "default": ""
+    },
+    {
+     "key": "user",
+     "label": "User Agent",
+     "type": "text",
+     "max": 20,
+     "default": ""
+    },
+    {
+     "key": "user_unavailable_action",
+     "label": "User Unavailable Action",
+     "type": "select",
+     "options": [
+      "EXTEN",
+      "VOICEMAIL",
+      "VMAIL_NO_INST",
+      "PHONE",
+      "IN_GROUP"
+     ],
+     "default": "EXTEN"
+    },
+    {
+     "key": "user_route_settings_ingroup",
+     "label": "User Route Settings In-Group",
+     "type": "text",
+     "ref": "ingroup",
+     "max": 20,
+     "default": ""
+    },
+    {
+     "key": "group_id",
+     "label": "In-Group ID",
+     "type": "text",
+     "ref": "ingroup",
+     "max": 20,
+     "default": ""
+    },
+    {
+     "key": "call_handle_method",
+     "label": "In-Group Call Handle Method",
+     "type": "select",
+     "options": [
+      "CID",
+      "CIDLOOKUP",
+      "CIDLOOKUPRL",
+      "CIDLOOKUPRC",
+      "CIDLOOKUPALT",
+      "CIDLOOKUPRLALT",
+      "CIDLOOKUPRCALT",
+      "CIDLOOKUPADDR3",
+      "CIDLOOKUPRLADDR3",
+      "CIDLOOKUPRCADDR3",
+      "CIDLOOKUPALTADDR3",
+      "CIDLOOKUPRLALTADDR3",
+      "CIDLOOKUPRCALTADDR3",
+      "ANI",
+      "ANILOOKUP",
+      "ANILOOKUPRL",
+      "VIDPROMPT",
+      "VIDPROMPTLOOKUP",
+      "VIDPROMPTLOOKUPRL",
+      "VIDPROMPTLOOKUPRC",
+      "VIDPROMPTSPECIALLOOKUP",
+      "VIDPROMPTSPECIALLOOKUPRL",
+      "VIDPROMPTSPECIALLOOKUPRC",
+      "CLOSER",
+      "3DIGITID",
+      "4DIGITID",
+      "5DIGITID",
+      "10DIGITID",
+      "CIDLOOKUPOWNERCUSTOM1",
+      "CIDLOOKUPRLOWNERCUSTOM1",
+      "CIDLOOKUPRCOWNERCUSTOM1",
+      "CIDLOOKUPALTOWNERCUSTOM1",
+      "CIDLOOKUPRLALTOWNERCUSTOM1",
+      "CIDLOOKUPRCALTOWNERCUSTOM1",
+      "CIDLOOKUPADDR3OWNERCUSTOM1",
+      "CIDLOOKUPRLADDR3OWNERCUSTOM1",
+      "CIDLOOKUPRCADDR3OWNERCUSTOM1",
+      "CIDLOOKUPALTADDR3OWNERCUSTOM1",
+      "CIDLOOKUPRLALTADDR3OWNERCUSTOM1",
+      "CIDLOOKUPRCALTADDR3OWNERCUSTOM1",
+      "CIDLOOKUPOWNERCUSTOM2",
+      "CIDLOOKUPRLOWNERCUSTOM2",
+      "CIDLOOKUPRCOWNERCUSTOM2",
+      "CIDLOOKUPALTOWNERCUSTOM2",
+      "CIDLOOKUPRLALTOWNERCUSTOM2",
+      "CIDLOOKUPRCALTOWNERCUSTOM2",
+      "CIDLOOKUPADDR3OWNERCUSTOM2",
+      "CIDLOOKUPRLADDR3OWNERCUSTOM2",
+      "CIDLOOKUPRCADDR3OWNERCUSTOM2",
+      "CIDLOOKUPALTADDR3OWNERCUSTOM2",
+      "CIDLOOKUPRLALTADDR3OWNERCUSTOM2",
+      "CIDLOOKUPRCALTADDR3OWNERCUSTOM2",
+      "CIDLOOKUPOWNERCUSTOM3",
+      "CIDLOOKUPRLOWNERCUSTOM3",
+      "CIDLOOKUPRCOWNERCUSTOM3",
+      "CIDLOOKUPALTOWNERCUSTOM3",
+      "CIDLOOKUPRLALTOWNERCUSTOM3",
+      "CIDLOOKUPRCALTOWNERCUSTOM3",
+      "CIDLOOKUPADDR3OWNERCUSTOM3",
+      "CIDLOOKUPRLADDR3OWNERCUSTOM3",
+      "CIDLOOKUPRCADDR3OWNERCUSTOM3",
+      "CIDLOOKUPALTADDR3OWNERCUSTOM3",
+      "CIDLOOKUPRLALTADDR3OWNERCUSTOM3",
+      "CIDLOOKUPRCALTADDR3OWNERCUSTOM3",
+      "CIDLOOKUPOWNERCUSTOM4",
+      "CIDLOOKUPRLOWNERCUSTOM4",
+      "CIDLOOKUPRCOWNERCUSTOM4",
+      "CIDLOOKUPALTOWNERCUSTOM4",
+      "CIDLOOKUPRLALTOWNERCUSTOM4",
+      "CIDLOOKUPRCALTOWNERCUSTOM4",
+      "CIDLOOKUPADDR3OWNERCUSTOM4",
+      "CIDLOOKUPRLADDR3OWNERCUSTOM4",
+      "CIDLOOKUPRCADDR3OWNERCUSTOM4",
+      "CIDLOOKUPALTADDR3OWNERCUSTOM4",
+      "CIDLOOKUPRLALTADDR3OWNERCUSTOM4",
+      "CIDLOOKUPRCALTADDR3OWNERCUSTOM4",
+      "CIDLOOKUPOWNERCUSTOM5",
+      "CIDLOOKUPRLOWNERCUSTOM5",
+      "CIDLOOKUPRCOWNERCUSTOM5",
+      "CIDLOOKUPALTOWNERCUSTOM5",
+      "CIDLOOKUPRLALTOWNERCUSTOM5",
+      "CIDLOOKUPRCALTOWNERCUSTOM5",
+      "CIDLOOKUPADDR3OWNERCUSTOM5",
+      "CIDLOOKUPRLADDR3OWNERCUSTOM5",
+      "CIDLOOKUPRCADDR3OWNERCUSTOM5",
+      "CIDLOOKUPALTADDR3OWNERCUSTOM5",
+      "CIDLOOKUPRLALTADDR3OWNERCUSTOM5",
+      "CIDLOOKUPRCALTADDR3OWNERCUSTOM5"
+     ],
+     "default": "CID"
+    },
+    {
+     "key": "agent_search_method",
+     "label": "In-Group Agent Search Method",
+     "type": "select",
+     "options": [
+      "LB",
+      "LO",
+      "SO"
+     ],
+     "default": "LB"
+    },
+    {
+     "key": "list_id",
+     "label": "In-Group List ID",
+     "type": "text",
+     "max": 19,
+     "default": "999"
+    },
+    {
+     "key": "campaign_id",
+     "label": "In-Group Campaign ID",
+     "type": "text",
+     "max": 20,
+     "default": "---NONE---"
+    },
+    {
+     "key": "phone_code",
+     "label": "In-Group Phone Code",
+     "type": "text",
+     "max": 14,
+     "default": "1"
+    },
+    {
+     "key": "filter_clean_cid_number",
+     "label": "Clean CID Number",
+     "type": "text",
+     "max": 20,
+     "default": ""
+    }
+   ]
+  },
+  {
+   "name": "No-agent redirect and queue limit",
+   "fields": [
+    {
+     "key": "no_agent_ingroup_redirect",
+     "label": "No-Agent In-Group Redirect",
+     "type": "select",
+     "options": [
+      "DISABLED",
+      "Y",
+      "NO_PAUSED",
+      "READY_ONLY"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "no_agent_ingroup_id",
+     "label": "No-Agent In-Group ID",
+     "type": "text",
+     "ref": "ingroup",
+     "max": 20,
+     "default": ""
+    },
+    {
+     "key": "no_agent_ingroup_extension",
+     "label": "No-Agent In-Group Extension",
+     "type": "text",
+     "max": 50,
+     "default": "9998811112"
+    },
+    {
+     "key": "max_queue_ingroup_calls",
+     "label": "Max Queue In-Group Calls",
+     "type": "text",
+     "max": 4,
+     "default": "0"
+    },
+    {
+     "key": "max_queue_ingroup_id",
+     "label": "Max Queue In-Group ID",
+     "type": "text",
+     "ref": "ingroup",
+     "max": 20,
+     "default": ""
+    },
+    {
+     "key": "max_queue_ingroup_extension",
+     "label": "Max Queue In-Group Extension",
+     "type": "text",
+     "max": 50,
+     "default": "9998811112"
+    }
+   ]
+  },
+  {
+   "name": "Pre-filters and Filter Inbound Number",
+   "fields": [
+    {
+     "key": "pre_filter_phone_group_id",
+     "label": "Pre-Filter Phone Group ID",
+     "type": "text",
+     "default": "",
+     "max": 20
+    },
+    {
+     "key": "pre_filter_extension",
+     "label": "Pre-Filter Phone Group DID",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "pre_filter_recent_call",
+     "label": "Pre-Filter Recent Call",
+     "type": "text",
+     "default": "",
+     "max": 10
+    },
+    {
+     "key": "pre_filter_recent_extension",
+     "label": "Pre-Filter Recent Call DID",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "filter_inbound_number",
+     "label": "Filter Inbound Number",
+     "type": "select",
+     "options": [
+      "DISABLED",
+      "GROUP",
+      "URL",
+      "DNC_INTERNAL",
+      "DNC_CAMPAIGN",
+      "GROUP_AREACODE"
+     ],
+     "default": "DISABLED"
+    },
+    {
+     "key": "filter_phone_group_id",
+     "label": "Filter Phone Group ID",
+     "type": "text",
+     "default": "",
+     "max": 20
+    },
+    {
+     "key": "filter_url",
+     "label": "Filter URL",
+     "type": "text",
+     "max": 1000,
+     "default": ""
+    },
+    {
+     "key": "filter_url_did_redirect",
+     "label": "Filter URL DID Redirect",
+     "type": "select",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "Y"
+    },
+    {
+     "key": "filter_dnc_campaign",
+     "label": "Filter DNC Campaign",
+     "type": "text",
+     "max": 8,
+     "default": ""
+    }
+   ]
+  },
+  {
+   "name": "Filter action route",
+   "fields": [
+    {
+     "key": "filter_action",
+     "label": "Filter Action",
+     "type": "select",
+     "options": [
+      "AGENT",
+      "EXTEN",
+      "VOICEMAIL",
+      "VMAIL_NO_INST",
+      "PHONE",
+      "IN_GROUP",
+      "CALLMENU"
+     ],
+     "default": "AGENT"
+    },
+    {
+     "key": "filter_extension",
+     "label": "Filter Extension",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "filter_exten_context",
+     "label": "Filter Extension Context",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "filter_voicemail_ext",
+     "label": "Filter Voicemail Box",
+     "type": "text",
+     "max": 10,
+     "default": ""
+    },
+    {
+     "key": "filter_phone",
+     "label": "Filter Phone Extension",
+     "type": "text",
+     "max": 100,
+     "default": ""
+    },
+    {
+     "key": "filter_server_ip",
+     "label": "Filter Server IP",
+     "type": "text",
+     "max": 15,
+     "default": ""
+    },
+    {
+     "key": "filter_menu_id",
+     "label": "Filter Call Menu",
+     "type": "text",
+     "max": 64,
+     "default": ""
+    },
+    {
+     "key": "filter_user",
+     "label": "Filter User Agent",
+     "type": "text",
+     "max": 20,
+     "default": ""
+    },
+    {
+     "key": "filter_user_unavailable_action",
+     "label": "Filter User Unavailable Action",
+     "type": "select",
+     "options": [
+      "EXTEN",
+      "VOICEMAIL",
+      "VMAIL_NO_INST",
+      "PHONE",
+      "IN_GROUP"
+     ],
+     "default": "EXTEN"
+    },
+    {
+     "key": "filter_user_route_settings_ingroup",
+     "label": "Filter User Route Settings In-Group",
+     "type": "text",
+     "ref": "ingroup",
+     "max": 20,
+     "default": ""
+    },
+    {
+     "key": "filter_group_id",
+     "label": "Filter In-Group ID",
+     "type": "text",
+     "ref": "ingroup",
+     "max": 20,
+     "default": ""
+    },
+    {
+     "key": "filter_call_handle_method",
+     "label": "Filter In-Group Call Handle Method",
+     "type": "select",
+     "options": [
+      "CID",
+      "CIDLOOKUP",
+      "CIDLOOKUPRL",
+      "CIDLOOKUPRC",
+      "CIDLOOKUPALT",
+      "CIDLOOKUPRLALT",
+      "CIDLOOKUPRCALT",
+      "CIDLOOKUPADDR3",
+      "CIDLOOKUPRLADDR3",
+      "CIDLOOKUPRCADDR3",
+      "CIDLOOKUPALTADDR3",
+      "CIDLOOKUPRLALTADDR3",
+      "CIDLOOKUPRCALTADDR3",
+      "ANI",
+      "ANILOOKUP",
+      "ANILOOKUPRL",
+      "VIDPROMPT",
+      "VIDPROMPTLOOKUP",
+      "VIDPROMPTLOOKUPRL",
+      "VIDPROMPTLOOKUPRC",
+      "VIDPROMPTSPECIALLOOKUP",
+      "VIDPROMPTSPECIALLOOKUPRL",
+      "VIDPROMPTSPECIALLOOKUPRC",
+      "CLOSER",
+      "3DIGITID",
+      "4DIGITID",
+      "5DIGITID",
+      "10DIGITID",
+      "CIDLOOKUPOWNERCUSTOM1",
+      "CIDLOOKUPRLOWNERCUSTOM1",
+      "CIDLOOKUPRCOWNERCUSTOM1",
+      "CIDLOOKUPALTOWNERCUSTOM1",
+      "CIDLOOKUPRLALTOWNERCUSTOM1",
+      "CIDLOOKUPRCALTOWNERCUSTOM1",
+      "CIDLOOKUPADDR3OWNERCUSTOM1",
+      "CIDLOOKUPRLADDR3OWNERCUSTOM1",
+      "CIDLOOKUPRCADDR3OWNERCUSTOM1",
+      "CIDLOOKUPALTADDR3OWNERCUSTOM1",
+      "CIDLOOKUPRLALTADDR3OWNERCUSTOM1",
+      "CIDLOOKUPRCALTADDR3OWNERCUSTOM1",
+      "CIDLOOKUPOWNERCUSTOM2",
+      "CIDLOOKUPRLOWNERCUSTOM2",
+      "CIDLOOKUPRCOWNERCUSTOM2",
+      "CIDLOOKUPALTOWNERCUSTOM2",
+      "CIDLOOKUPRLALTOWNERCUSTOM2",
+      "CIDLOOKUPRCALTOWNERCUSTOM2",
+      "CIDLOOKUPADDR3OWNERCUSTOM2",
+      "CIDLOOKUPRLADDR3OWNERCUSTOM2",
+      "CIDLOOKUPRCADDR3OWNERCUSTOM2",
+      "CIDLOOKUPALTADDR3OWNERCUSTOM2",
+      "CIDLOOKUPRLALTADDR3OWNERCUSTOM2",
+      "CIDLOOKUPRCALTADDR3OWNERCUSTOM2",
+      "CIDLOOKUPOWNERCUSTOM3",
+      "CIDLOOKUPRLOWNERCUSTOM3",
+      "CIDLOOKUPRCOWNERCUSTOM3",
+      "CIDLOOKUPALTOWNERCUSTOM3",
+      "CIDLOOKUPRLALTOWNERCUSTOM3",
+      "CIDLOOKUPRCALTOWNERCUSTOM3",
+      "CIDLOOKUPADDR3OWNERCUSTOM3",
+      "CIDLOOKUPRLADDR3OWNERCUSTOM3",
+      "CIDLOOKUPRCADDR3OWNERCUSTOM3",
+      "CIDLOOKUPALTADDR3OWNERCUSTOM3",
+      "CIDLOOKUPRLALTADDR3OWNERCUSTOM3",
+      "CIDLOOKUPRCALTADDR3OWNERCUSTOM3",
+      "CIDLOOKUPOWNERCUSTOM4",
+      "CIDLOOKUPRLOWNERCUSTOM4",
+      "CIDLOOKUPRCOWNERCUSTOM4",
+      "CIDLOOKUPALTOWNERCUSTOM4",
+      "CIDLOOKUPRLALTOWNERCUSTOM4",
+      "CIDLOOKUPRCALTOWNERCUSTOM4",
+      "CIDLOOKUPADDR3OWNERCUSTOM4",
+      "CIDLOOKUPRLADDR3OWNERCUSTOM4",
+      "CIDLOOKUPRCADDR3OWNERCUSTOM4",
+      "CIDLOOKUPALTADDR3OWNERCUSTOM4",
+      "CIDLOOKUPRLALTADDR3OWNERCUSTOM4",
+      "CIDLOOKUPRCALTADDR3OWNERCUSTOM4",
+      "CIDLOOKUPOWNERCUSTOM5",
+      "CIDLOOKUPRLOWNERCUSTOM5",
+      "CIDLOOKUPRCOWNERCUSTOM5",
+      "CIDLOOKUPALTOWNERCUSTOM5",
+      "CIDLOOKUPRLALTOWNERCUSTOM5",
+      "CIDLOOKUPRCALTOWNERCUSTOM5",
+      "CIDLOOKUPADDR3OWNERCUSTOM5",
+      "CIDLOOKUPRLADDR3OWNERCUSTOM5",
+      "CIDLOOKUPRCADDR3OWNERCUSTOM5",
+      "CIDLOOKUPALTADDR3OWNERCUSTOM5",
+      "CIDLOOKUPRLALTADDR3OWNERCUSTOM5",
+      "CIDLOOKUPRCALTADDR3OWNERCUSTOM5"
+     ],
+     "default": "CID"
+    },
+    {
+     "key": "filter_agent_search_method",
+     "label": "Filter In-Group Agent Search Method",
+     "type": "select",
+     "options": [
+      "LB",
+      "LO",
+      "SO"
+     ],
+     "default": "LB"
+    },
+    {
+     "key": "filter_list_id",
+     "label": "Filter In-Group List ID",
+     "type": "text",
+     "max": 19,
+     "default": "999"
+    },
+    {
+     "key": "filter_campaign_id",
+     "label": "Filter In-Group Campaign ID",
+     "type": "text",
+     "max": 20,
+     "default": "---NONE---"
+    },
+    {
+     "key": "filter_phone_code",
+     "label": "Filter In-Group Phone Code",
+     "type": "text",
+     "max": 14,
+     "default": "1"
+    }
+   ]
+  },
+  {
+   "name": "Custom",
+   "fields": [
+    {
+     "key": "custom_one",
+     "label": "Custom 1",
+     "type": "text",
+     "max": 100,
+     "default": ""
+    },
+    {
+     "key": "custom_two",
+     "label": "Custom 2",
+     "type": "text",
+     "max": 100,
+     "default": ""
+    },
+    {
+     "key": "custom_three",
+     "label": "Custom 3",
+     "type": "text",
+     "max": 100,
+     "default": ""
+    },
+    {
+     "key": "custom_four",
+     "label": "Custom 4",
+     "type": "text",
+     "max": 100,
+     "default": ""
+    },
+    {
+     "key": "custom_five",
+     "label": "Custom 5",
+     "type": "text",
+     "max": 100,
+     "default": ""
+    }
+   ]
+  }
+ ]
+}

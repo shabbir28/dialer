@@ -76,8 +76,13 @@ final class CallbackAndRecordingTest extends WorkspaceTestCase
         $template=$this->postJson($base.'qa-templates',['name'=>'Review','criteria'=>['clarity','accuracy']])->assertCreated()->json('data.id');
         $this->getJson($base.'qa-templates')->assertOk()->assertJsonPath('data.0.id',$template)
             ->assertJsonPath('data.0.criteria',['clarity','accuracy']);
+        $this->postJson($base.'qa-templates',['name'=>'Bad sum','criteria'=>['a','b'],'weights'=>['a'=>60,'b'=>30]])->assertUnprocessable()->assertJsonPath('error.details.weights.0','Weights must add up to 100.');
+        $this->postJson($base.'qa-templates',['name'=>'Bad key','criteria'=>['a','b'],'critical'=>['zzz']])->assertUnprocessable();
+        $this->postJson($base.'qa-templates',['name'=>'Weighted','criteria'=>['a','b'],'weights'=>['a'=>25,'b'=>75],'critical'=>['b']])
+            ->assertCreated()->assertJsonPath('data.critical',['b']);
         $score=['template_id'=>$template,'scores'=>['clarity'=>3,'accuracy'=>4],'base_revision'=>0];
-        $this->postJson($uri.'evaluations',$score)->assertCreated()->assertJsonPath('data.revision',1);
+        $this->postJson($uri.'evaluations',$score)->assertCreated()->assertJsonPath('data.revision',1)
+            ->assertJsonPath('data.weighted_score',70)->assertJsonPath('data.critical_failed',false);
         $this->postJson($uri.'evaluations',$score)->assertConflict();
         $this->postJson($uri.'evaluations',[...$score,'base_revision'=>1])->assertCreated();
         $this->getJson($uri.'evaluations')->assertOk()->assertJsonPath('meta.total',2);

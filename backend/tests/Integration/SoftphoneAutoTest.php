@@ -149,4 +149,25 @@ final class SoftphoneAutoTest extends WorkspaceTestCase
             $this->getJson($this->url())->assertOk()->assertJsonPath('data.lead.id', $shared);
         }
     }
+
+    public function test_a_campaign_saved_on_the_vicidial_screens_orders_the_auto_queue_by_its_lead_order(): void
+    {
+        $campaign = $this->postJson('/api/v1/organizations/'.$this->org->id.'/campaigns', ['code' => 'ORD', 'name' => 'Ordered', 'kind' => 'outreach',
+            'options' => ['vicidial' => ['dial_statuses' => 'NEW -', 'lead_order' => 'UP']]])->assertCreated()->json('data.id');
+        $list = $this->makeList('Ordered list');
+        $this->record('list-preferences', (string) $list, ['campaign_id' => $campaign]);
+        $oldest = $this->add('sub_old', '2025550141', $list);
+        $newest = $this->add('sub_new', '2025550142', $list);
+        $this->grant('sub_old');
+        $this->grant('sub_new');
+        DB::table('campaign_assignments')->updateOrInsert(['organization_id' => $this->org->id, 'user_id' => $this->actor->id, 'campaign_id' => $campaign], ['created_at' => now()]);
+        $this->actor->platform_role = 'auditor';
+        $this->actor->save();
+        $this->asMember($this->actor);
+
+        // UP: the newest lead first, then on to the oldest, then the queue is empty (the cursor is a position, not an id).
+        $this->getJson($this->url())->assertOk()->assertJsonPath('data.lead.id', $newest);
+        $this->getJson($this->url($newest))->assertOk()->assertJsonPath('data.lead.id', $oldest);
+        $this->getJson($this->url($oldest))->assertOk()->assertJsonPath('data.lead', null);
+    }
 }

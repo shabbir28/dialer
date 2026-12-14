@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Agents;
 
+use App\Modules\Campaigns\CampaignPolicy;
 use App\Modules\Identity\User;
 use App\Modules\Organizations\DirectoryAccess;
 use App\Modules\Organizations\DialerRestrictions;
@@ -20,6 +21,20 @@ final class AgentDialerPolicy
             ->where('membership.organization_id', $organization)->where('membership.user_id', $actor->id)
             ->firstOrFail(['membership.agent_paused', 'team.id', 'team.name', 'team.dialer_restrictions']);
         $denied = json_decode($membership->dialer_restrictions ?? '[]', true, flags: JSON_THROW_ON_ERROR);
+        // Published campaign options can only remove abilities from the group's own permissions.
+        // Personal call history is closed for every agent, whatever the group or campaign allows.
+        $denied = array_values(array_unique([...$denied, 'call_history', ...app(CampaignPolicy::class)->forMember($actor, $organization)['denied']]));
+        // A group saved on the VICIdial screen also decides whether its agents see their call log and may transfer at all.
+        $group = \App\Modules\Organizations\GroupVicidial::forMember($organization, $actor->id)['settings'] ?? null;
+        if ($group !== null) {
+            if ($group['agent_call_log_view'] === 'N') {
+                $denied[] = 'call_history';
+            }
+            $transfers = array_filter($group, fn (string $v, string $k): bool => str_starts_with($k, 'agent_xfer_') && $v === 'Y', ARRAY_FILTER_USE_BOTH);
+            if ($transfers === []) {
+                $denied[] = 'transfer';
+            }
+        }
 
         return [
             'mode' => 'simulation',
@@ -29,17 +44,28 @@ final class AgentDialerPolicy
         ];
     }
 
-    public function setPaused(int $organization, User $actor, bool $paused): array
+    public function setPaused(int $organization, User $actor, bool $paused, ?string $pauseCode = null): array
     {
-        return DB::transaction(function () use ($organization, $actor, $paused): array {
+        return DB::transaction(function () use ($organization, $actor, $paused, $pauseCode): array {
             DirectoryAccess::scope($actor, $organization, 'useSoftphone', true);
             $state = $this->state($organization, $actor);
+            $code = null;
             if ($paused) {
                 $this->authorize($state, 'pause');
+                // The campaigns' Pause Codes: a chosen code must be one of them, and FORCE makes choosing one required.
+                $offered = app(\App\Modules\Campaigns\CampaignSettings::class)->pauseCodes($actor, $organization);
+                $match = collect($offered['codes'])->first(fn (array $c): bool => strcasecmp($c['code'], (string) $pauseCode) === 0);
+                if ($pauseCode !== null && $match === null) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['pause_code' => ['Choose one of your campaign pause codes.']]);
+                }
+                if ($offered['required'] && $match === null) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['pause_code' => ['Choose a pause code.']]);
+                }
+                $code = $match['code'] ?? null;
             }
             DB::table('organization_memberships')->where('organization_id', $organization)->where('user_id', $actor->id)
-                ->update(['agent_paused' => $paused, 'agent_status_at' => now()]);
-            return [...$state, 'paused' => $paused];
+                ->update(['agent_paused' => $paused, 'agent_pause_code' => $code, 'agent_status_at' => now()]);
+            return [...$state, 'paused' => $paused, 'pause_code' => $code];
         }, 3);
     }
 

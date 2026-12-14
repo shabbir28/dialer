@@ -1,0 +1,97 @@
+{
+ "title": "Carriers",
+ "sections": [
+  {
+   "title": "Carrier",
+   "fields": [
+    {
+     "key": "carrier_name",
+     "label": "Carrier Name",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "carrier_description",
+     "label": "Carrier Description",
+     "type": "text",
+     "max": 255,
+     "default": ""
+    },
+    {
+     "key": "template_id",
+     "label": "Template ID",
+     "type": "text",
+     "default": "",
+     "max": 100
+    },
+    {
+     "key": "protocol",
+     "label": "Protocol",
+     "type": "select",
+     "options": [
+      "SIP",
+      "PJSIP",
+      "PJSIP_WIZ",
+      "Zap",
+      "IAX2",
+      "EXTERNAL"
+     ],
+     "default": "SIP"
+    },
+    {
+     "key": "server_ip",
+     "label": "Server IP",
+     "type": "text",
+     "default": "",
+     "max": 100
+    },
+    {
+     "key": "active",
+     "label": "Active",
+     "type": "select",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    }
+   ]
+  },
+  {
+   "title": "Registration and entries",
+   "fields": [
+    {
+     "key": "registration_string",
+     "label": "Registration String",
+     "type": "text",
+     "max": 255,
+     "default": "",
+     "secret": true
+    },
+    {
+     "key": "globals_string",
+     "label": "Globals String",
+     "type": "text",
+     "max": 255,
+     "default": ""
+    },
+    {
+     "key": "account_entry",
+     "label": "Account Entry",
+     "type": "textarea",
+     "max": 4000,
+     "default": "",
+     "secret": true
+    },
+    {
+     "key": "dialplan_entry",
+     "label": "Dialplan Entry",
+     "type": "textarea",
+     "max": 4000,
+     "default": ""
+    }
+   ]
+  }
+ ]
+}

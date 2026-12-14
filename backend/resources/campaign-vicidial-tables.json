@@ -1,0 +1,634 @@
+{
+ "source": "VICIdial 2.14 campaign sub-screens (column names and choices only)",
+ "system_statuses": [
+  {
+   "status": "A",
+   "status_name": "Answering Machine"
+  },
+  {
+   "status": "AA",
+   "status_name": "Answering Machine Auto"
+  },
+  {
+   "status": "AB",
+   "status_name": "Busy Auto"
+  },
+  {
+   "status": "ADC",
+   "status_name": "Disconnected Number Auto"
+  },
+  {
+   "status": "ADCT",
+   "status_name": "Disconnected Number Temporary"
+  },
+  {
+   "status": "AFAX",
+   "status_name": "Fax Machine Auto"
+  },
+  {
+   "status": "AFTHRS",
+   "status_name": "Inbound After Hours Drop"
+  },
+  {
+   "status": "AL",
+   "status_name": "Answering Machine Msg Played"
+  },
+  {
+   "status": "AM",
+   "status_name": "Answering Machine SentToMesg"
+  },
+  {
+   "status": "B",
+   "status_name": "Busy"
+  },
+  {
+   "status": "CALLBK",
+   "status_name": "Call Back"
+  },
+  {
+   "status": "CBHOLD",
+   "status_name": "Call Back Hold"
+  },
+  {
+   "status": "DAIR",
+   "status_name": "Dead Air"
+  },
+  {
+   "status": "DC",
+   "status_name": "Disconnected Number"
+  },
+  {
+   "status": "DEC",
+   "status_name": "Declined Sale"
+  },
+  {
+   "status": "DNC",
+   "status_name": "DO NOT CALL"
+  },
+  {
+   "status": "DNCC",
+   "status_name": "DO NOT CALL Hopper Camp Match"
+  },
+  {
+   "status": "DNCL",
+   "status_name": "DO NOT CALL Hopper Sys Match"
+  },
+  {
+   "status": "DROP",
+   "status_name": "Agent Not Available"
+  },
+  {
+   "status": "ERI",
+   "status_name": "Agent Error"
+  },
+  {
+   "status": "INCALL",
+   "status_name": "Lead Being Called"
+  },
+  {
+   "status": "IQNANQ",
+   "status_name": "InQueue No-Agent-No-Queue drop"
+  },
+  {
+   "status": "IVRXFR",
+   "status_name": "Outbound drop to Call Menu"
+  },
+  {
+   "status": "LRERR",
+   "status_name": "Outbound Local Channel Res Err"
+  },
+  {
+   "status": "LSMERG",
+   "status_name": "Agent lead search old lead mrg"
+  },
+  {
+   "status": "MAXCAL",
+   "status_name": "Inbound Max Calls Drop"
+  },
+  {
+   "status": "MLINAT",
+   "status_name": "Multi-Lead auto-alt set inactv"
+  },
+  {
+   "status": "N",
+   "status_name": "No Answer"
+  },
+  {
+   "status": "NA",
+   "status_name": "No Answer AutoDial"
+  },
+  {
+   "status": "NANQUE",
+   "status_name": "Inbound No Agent No Queue Drop"
+  },
+  {
+   "status": "NEW",
+   "status_name": "New Lead"
+  },
+  {
+   "status": "NI",
+   "status_name": "Not Interested"
+  },
+  {
+   "status": "NP",
+   "status_name": "No Pitch No Price"
+  },
+  {
+   "status": "PDROP",
+   "status_name": "Outbound Pre-Routing Drop"
+  },
+  {
+   "status": "PM",
+   "status_name": "Played Message"
+  },
+  {
+   "status": "PU",
+   "status_name": "Call Picked Up"
+  },
+  {
+   "status": "QCFAIL",
+   "status_name": "QC_FAIL_CALLBK"
+  },
+  {
+   "status": "QUEUE",
+   "status_name": "Lead To Be Called"
+  },
+  {
+   "status": "QVMAIL",
+   "status_name": "Queue Abandon Voicemail Left"
+  },
+  {
+   "status": "RQXFER",
+   "status_name": "Re-Queue"
+  },
+  {
+   "status": "SALE",
+   "status_name": "Sale Made"
+  },
+  {
+   "status": "SVYCLM",
+   "status_name": "Survey sent to Call Menu"
+  },
+  {
+   "status": "SVYEXT",
+   "status_name": "Survey sent to Extension"
+  },
+  {
+   "status": "SVYHU",
+   "status_name": "Survey Hungup"
+  },
+  {
+   "status": "SVYREC",
+   "status_name": "Survey sent to Record"
+  },
+  {
+   "status": "SVYVM",
+   "status_name": "Survey sent to Voicemail"
+  },
+  {
+   "status": "TIMEOT",
+   "status_name": "Inbound Queue Timeout Drop"
+  },
+  {
+   "status": "XDROP",
+   "status_name": "Agent Not Available IN"
+  },
+  {
+   "status": "XFER",
+   "status_name": "Call Transferred"
+  }
+ ],
+ "tables": [
+  {
+   "key": "statuses",
+   "label": "Statuses",
+   "title": "Custom statuses within this campaign",
+   "unique": "status",
+   "max_rows": 200,
+   "columns": [
+    {
+     "key": "status",
+     "label": "Status",
+     "type": "code",
+     "pattern": "^[A-Za-z0-9]{1,6}$",
+     "max": 6,
+     "required": true
+    },
+    {
+     "key": "status_name",
+     "label": "Description",
+     "type": "text",
+     "max": 30,
+     "required": true
+    },
+    {
+     "key": "category",
+     "label": "Category",
+     "type": "text",
+     "max": 20,
+     "default": "UNDEFINED"
+    },
+    {
+     "key": "selectable",
+     "label": "Agent selectable",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "Y"
+    },
+    {
+     "key": "human_answered",
+     "label": "Human answer",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "sale",
+     "label": "Sale",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "dnc",
+     "label": "DNC",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "customer_contact",
+     "label": "Customer contact",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "not_interested",
+     "label": "Not interested",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "unworkable",
+     "label": "Unworkable",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "scheduled_callback",
+     "label": "Scheduled callback",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "completed",
+     "label": "Completed",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "answering_machine",
+     "label": "Answering machine",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    },
+    {
+     "key": "min_sec",
+     "label": "Min sec",
+     "type": "number",
+     "min": 0,
+     "max": 99999,
+     "default": "0"
+    },
+    {
+     "key": "max_sec",
+     "label": "Max sec",
+     "type": "number",
+     "min": 0,
+     "max": 99999,
+     "default": "0"
+    }
+   ]
+  },
+  {
+   "key": "hotkeys",
+   "label": "HotKeys",
+   "title": "Hot keys within this campaign",
+   "unique": "hotkey",
+   "max_rows": 9,
+   "columns": [
+    {
+     "key": "hotkey",
+     "label": "Hot key",
+     "type": "choice",
+     "options": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9"
+     ],
+     "required": true
+    },
+    {
+     "key": "status",
+     "label": "Status",
+     "type": "status",
+     "pattern": "^[A-Za-z0-9]{1,6}$",
+     "max": 6,
+     "required": true
+    }
+   ]
+  },
+  {
+   "key": "recycle",
+   "label": "Lead Recycle",
+   "title": "Lead recycling within this campaign",
+   "unique": "status",
+   "max_rows": 100,
+   "columns": [
+    {
+     "key": "status",
+     "label": "Status",
+     "type": "status",
+     "pattern": "^[A-Za-z0-9]{1,6}$",
+     "max": 6,
+     "required": true
+    },
+    {
+     "key": "attempt_delay",
+     "label": "Attempt delay (seconds)",
+     "type": "number",
+     "min": 120,
+     "max": 43199,
+     "default": "1800"
+    },
+    {
+     "key": "attempt_maximum",
+     "label": "Attempt maximum",
+     "type": "choice",
+     "options": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10"
+     ],
+     "default": "2"
+    },
+    {
+     "key": "active",
+     "label": "Active",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "Y"
+    }
+   ]
+  },
+  {
+   "key": "auto_alt",
+   "label": "Auto-Alt Dial",
+   "title": "Alt number dialing statuses for this campaign",
+   "unique": "status",
+   "max_rows": 100,
+   "columns": [
+    {
+     "key": "status",
+     "label": "Status",
+     "type": "status",
+     "pattern": "^[A-Za-z0-9]{1,6}$",
+     "max": 6,
+     "required": true
+    }
+   ]
+  },
+  {
+   "key": "list_mix",
+   "label": "List Mix",
+   "title": "List mixes for this campaign",
+   "unique": "vcl_id",
+   "max_rows": 40,
+   "columns": [
+    {
+     "key": "vcl_id",
+     "label": "Mix ID",
+     "type": "code",
+     "pattern": "^[A-Za-z0-9_-]{2,20}$",
+     "max": 20,
+     "required": true
+    },
+    {
+     "key": "vcl_name",
+     "label": "Mix name",
+     "type": "text",
+     "max": 50,
+     "required": true
+    },
+    {
+     "key": "mix_method",
+     "label": "Mix method",
+     "type": "choice",
+     "options": [
+      "EVEN_MIX",
+      "IN_ORDER",
+      "RANDOM"
+     ],
+     "default": "EVEN_MIX"
+    },
+    {
+     "key": "status",
+     "label": "Status",
+     "type": "choice",
+     "options": [
+      "ACTIVE",
+      "INACTIVE"
+     ],
+     "default": "INACTIVE"
+    },
+    {
+     "key": "list_mix_container",
+     "label": "Lists (list ID|priority|percent|statuses, one per line)",
+     "type": "text",
+     "max": 4000,
+     "default": ""
+    }
+   ]
+  },
+  {
+   "key": "pause_codes",
+   "label": "Pause Codes",
+   "title": "Pause codes for this campaign",
+   "unique": "pause_code",
+   "max_rows": 100,
+   "columns": [
+    {
+     "key": "pause_code",
+     "label": "Pause code",
+     "type": "code",
+     "pattern": "^[A-Za-z0-9]{1,6}$",
+     "max": 6,
+     "required": true
+    },
+    {
+     "key": "pause_code_name",
+     "label": "Name",
+     "type": "text",
+     "max": 30,
+     "required": true
+    },
+    {
+     "key": "billable",
+     "label": "Billable",
+     "type": "choice",
+     "options": [
+      "YES",
+      "NO",
+      "HALF"
+     ],
+     "default": "NO"
+    },
+    {
+     "key": "require_mgr_approval",
+     "label": "Manager approval",
+     "type": "choice",
+     "options": [
+      "YES",
+      "NO"
+     ],
+     "default": "NO"
+    }
+   ]
+  },
+  {
+   "key": "presets",
+   "label": "Presets",
+   "title": "Transfer presets for this campaign",
+   "unique": "preset_name",
+   "max_rows": 100,
+   "columns": [
+    {
+     "key": "preset_name",
+     "label": "Preset name",
+     "type": "text",
+     "max": 40,
+     "required": true
+    },
+    {
+     "key": "preset_number",
+     "label": "Number",
+     "type": "text",
+     "pattern": "^[0-9*#]{1,50}$",
+     "max": 50,
+     "required": true
+    },
+    {
+     "key": "preset_dtmf",
+     "label": "DTMF",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "preset_hide_number",
+     "label": "Hide number",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "N"
+    }
+   ]
+  },
+  {
+   "key": "ac_cid",
+   "label": "AC-CID",
+   "title": "Areacode caller IDs for this campaign",
+   "unique": "areacode",
+   "max_rows": 1000,
+   "columns": [
+    {
+     "key": "areacode",
+     "label": "Areacode",
+     "type": "code",
+     "pattern": "^[0-9]{2,5}$",
+     "max": 5,
+     "required": true
+    },
+    {
+     "key": "outbound_cid",
+     "label": "Outbound CID",
+     "type": "text",
+     "pattern": "^[0-9]{4,20}$",
+     "max": 20,
+     "required": true
+    },
+    {
+     "key": "cid_description",
+     "label": "Description",
+     "type": "text",
+     "max": 50,
+     "default": ""
+    },
+    {
+     "key": "active",
+     "label": "Active",
+     "type": "choice",
+     "options": [
+      "Y",
+      "N"
+     ],
+     "default": "Y"
+    }
+   ]
+  }
+ ]
+}

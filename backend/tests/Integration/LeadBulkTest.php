@@ -47,6 +47,36 @@ final class LeadBulkTest extends WorkspaceTestCase
         $this->postJson($url, ['mode' => 'preview', 'provenance' => 'lab', 'rows' => [['phone_number' => '13527764029', 'Bad Key' => 'x']]])->assertUnprocessable();
     }
 
+    public function test_the_lead_loader_options_check_length_area_code_duplicates_and_state_names(): void
+    {
+        [$actor, $org] = $this->member();
+        $this->asMember($actor);
+        $base = "/api/v1/organizations/{$org->id}/lead-lists";
+        $list = $this->postJson($base, ['name' => 'Loader', 'fields' => []])->assertCreated()->json('data.id');
+        $url = $base.'/'.$list.'/bulk-imports';
+        $options = ['mode' => 'apply', 'provenance' => 'authorized-import', 'phone_length' => 10, 'phone_code' => '1', 'usacan_check' => 'areacode', 'state_conversion' => true, 'dupcheck' => 'list'];
+        $rows = [
+            ['phone_number' => '2145550101', 'state' => 'Texas', 'title' => 'Mr', 'address1' => '1 Main St', 'middle_initial' => 'Q', 'rank' => '5'],
+            ['phone_number' => '2145550101', 'state' => 'TX'],
+            ['phone_number' => '214555010', 'state' => 'TX'],
+            ['phone_number' => '1115550102', 'state' => 'TX'],
+            ['phone_number' => '9115550103', 'state' => 'TX'],
+            ['phone_number' => '12145550104', 'state' => 'North Carolina'],
+        ];
+        $this->postJson($url, [...$options, 'rows' => $rows])->assertOk()->assertJsonPath('data.accepted', 2)->assertJsonPath('data.duplicates', 1)->assertJsonPath('data.quarantined_total', 3);
+        $stored = DB::table('lead_records')->where('list_id', $list)->orderBy('id')->get()->map(fn ($r) => json_decode($r->attributes, true));
+        self::assertSame('12145550101', $stored[0]['phone_number']);
+        self::assertSame('TX', $stored[0]['state']);
+        self::assertSame('NC', $stored[1]['state']);
+        self::assertSame('Mr', $stored[0]['title']);
+        // Checking duplicates in this list only: a second list may hold the same number; "none" loads repeats.
+        $other = $this->postJson($base, ['name' => 'Other', 'fields' => []])->json('data.id');
+        $this->postJson($base.'/'.$other.'/bulk-imports', [...$options, 'rows' => [['phone_number' => '2145550101']]])->assertOk()->assertJsonPath('data.accepted', 1);
+        $this->postJson($base.'/'.$other.'/bulk-imports', [...$options, 'dupcheck' => 'none', 'rows' => [['phone_number' => '2145550101'], ['phone_number' => '2145550101']]])->assertOk()->assertJsonPath('data.accepted', 2);
+        $this->postJson($url, [...$options, 'dupcheck' => 'everywhere', 'rows' => $rows])->assertUnprocessable();
+        $this->postJson($url, [...$options, 'phone_length' => 3, 'rows' => $rows])->assertUnprocessable();
+    }
+
     public function test_lists_are_switched_on_and_off_for_dialing(): void
     {
         [$actor, $org] = $this->member();
@@ -101,5 +131,25 @@ final class LeadBulkTest extends WorkspaceTestCase
         $this->asMember($outsider);
         $this->postJson($base.'/'.$list.'/bulk-imports', ['mode' => 'apply', 'provenance' => 'lab', 'rows' => [['phone_number' => '13527764021']]])->assertNotFound();
         $this->putJson($base.'/'.$list.'/active', ['active' => true])->assertNotFound();
+    }
+
+    public function test_the_vicidial_address_is_validated_kept_per_workspace_and_never_carries_credentials(): void
+    {
+        [$actor, $org] = $this->member();
+        [$outsider, $other] = $this->member();
+        $this->asMember($actor);
+        $url = "/api/v1/organizations/{$org->id}/vicidial-link";
+        $this->getJson($url)->assertOk()->assertJsonPath('data.url', null);
+        foreach (['ftp://dial.example.test', 'https://user:pass@dial.example.test', 'dial.example.test', 'javascript:alert(1)', 'https://'] as $bad) {
+            $this->putJson($url, ['url' => $bad])->assertUnprocessable();
+        }
+        $this->putJson($url, ['url' => 'https://dial.example.test/vicidial/admin.php'])->assertOk()->assertJsonPath('data.url', 'https://dial.example.test/vicidial/admin.php');
+        $this->getJson($url)->assertJsonPath('data.url', 'https://dial.example.test/vicidial/admin.php');
+        $this->putJson($url, ['url' => null])->assertOk();
+        $this->getJson($url)->assertJsonPath('data.url', null);
+        $this->asMember($outsider);
+        $this->getJson("/api/v1/organizations/{$other->id}/vicidial-link")->assertJsonPath('data.url', null);
+        $this->getJson($url)->assertNotFound();
+        $this->putJson($url, ['url' => 'https://dial.example.test'])->assertNotFound();
     }
 }

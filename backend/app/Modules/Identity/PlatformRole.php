@@ -10,11 +10,22 @@ use Illuminate\Validation\ValidationException;
 
 final class PlatformRole extends Model
 {
-    public const CODE_PATTERN = 'regex:/\A(?:admin|super_admin|agent|custom:[1-9][0-9]{0,17})\z/D';
+    public const CODE_PATTERN = 'regex:/\A(?:admin|super_admin|agent|team_lead|custom:[1-9][0-9]{0,17})\z/D';
 
     protected $table = 'identity_platform_roles';
 
     protected $fillable = ['name', 'name_key'];
+
+    protected function casts(): array
+    {
+        return ['permissions' => 'array'];
+    }
+
+    /** Extra permissions on top of the Softphone, always limited to what the catalog allows. */
+    public function extraPermissions(): array
+    {
+        return array_values(array_intersect(PermissionCatalog::keys(), (array) ($this->permissions ?? [])));
+    }
 
     public function code(): string
     {

@@ -32,7 +32,66 @@ final class CampaignOptions
                 if (isset($field['pattern'])) $rules['options.'.$key][] = 'regex:~'.$field['pattern'].'~D';
             }
         }
-        return ['options' => ['sometimes', 'array:'.implode(',', $keys)], ...$rules];
+        return ['options' => ['sometimes', 'array:'.implode(',', [...$keys, 'vicidial', 'vicidial_tables'])], ...$rules, ...self::vicidialRules(), ...self::vicidialTableRules()];
+    }
+
+    /**
+     * The VICIdial campaign screen settings, kept under options.vicidial. Every key comes from the catalog; a choice must
+     * be one of its listed values and text stays within its length.
+     *
+     * @return array<string, list<mixed>>
+     */
+    public static function vicidialRules(): array
+    {
+        $catalog = json_decode(file_get_contents(resource_path('campaign-vicidial.json')), true, flags: JSON_THROW_ON_ERROR);
+        $rules = [];
+        $keys = [];
+        foreach ($catalog['sections'] as $section) {
+            foreach ($section['fields'] as $field) {
+                $keys[] = $field['key'];
+                $rules['options.vicidial.'.$field['key']] = $field['type'] === 'choice'
+                    ? ['sometimes', 'string', Rule::in($field['options'])]
+                    : ['sometimes', 'nullable', 'string', 'max:'.$field['max']];
+            }
+        }
+
+        return ['options.vicidial' => ['sometimes', 'array:'.implode(',', $keys)], ...$rules];
+    }
+
+    /**
+     * The VICIdial campaign sub-screens (statuses, hot keys, lead recycle, ...), kept under options.vicidial_tables as
+     * lists of rows. Each column follows the catalog, and a table's key column is unique within the table.
+     *
+     * @return array<string, list<mixed>>
+     */
+    public static function vicidialTableRules(): array
+    {
+        $catalog = json_decode(file_get_contents(resource_path('campaign-vicidial-tables.json')), true, flags: JSON_THROW_ON_ERROR);
+        $rules = [];
+        $tables = [];
+        foreach ($catalog['tables'] as $table) {
+            $tables[] = $table['key'];
+            $prefix = 'options.vicidial_tables.'.$table['key'];
+            $rules[$prefix] = ['sometimes', 'array', 'list', 'max:'.$table['max_rows']];
+            $rules[$prefix.'.*'] = ['array:'.implode(',', array_column($table['columns'], 'key'))];
+            foreach ($table['columns'] as $column) {
+                $rule = [($column['required'] ?? false) ? 'required' : 'nullable', 'string'];
+                match ($column['type']) {
+                    'choice' => $rule[] = Rule::in($column['options']),
+                    'number' => array_push($rule, 'regex:/^[0-9]{1,6}$/D', 'numeric', 'min:'.$column['min'], 'max:'.$column['max']),
+                    default => $rule[] = 'max:'.$column['max'],
+                };
+                if (isset($column['pattern'])) {
+                    $rule[] = 'regex:~'.$column['pattern'].'~D';
+                }
+                if ($column['key'] === $table['unique']) {
+                    $rule[] = 'distinct:ignore_case';
+                }
+                $rules[$prefix.'.*.'.$column['key']] = $rule;
+            }
+        }
+
+        return ['options.vicidial_tables' => ['sometimes', 'array:'.implode(',', $tables)], ...$rules];
     }
 
     private static function reference(string $source, int $org): object

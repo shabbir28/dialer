@@ -1,0 +1,12 @@
+.lv-form, .lv-stats { display: grid; gap: 1rem; }
+.lv-section { padding: 1rem; }
+.lv-section h2 { margin: 0 0 .75rem; font-size: 1rem; }
+.lv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .75rem 1rem; }
+.lv-field { display: grid; gap: .25rem; font-size: .8rem; }
+.lv-field small { opacity: .65; }
+.lv-actions { display: flex; gap: .75rem; align-items: center; }
+.lv-scroll { overflow: auto; }
+.lv-table { border-collapse: collapse; width: 100%; font-size: .82rem; }
+.lv-table th, .lv-table td { padding: .4rem .6rem; border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent); text-align: left; white-space: nowrap; }
+.lv-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.lv-table tfoot td { font-weight: 600; }

@@ -1,12 +1,29 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Pause, Play, RefreshCw } from 'lucide-react'
+import { LogOut, Pause, Play, RefreshCw } from 'lucide-react'
 import { ConsoleFrame } from '../../ContactCenterLayouts'
 import { Button, ErrorState, PageHeader, Skeleton, Status } from '../../ui'
 import { apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 import { Softphone } from '../management/Softphone'
-import { CallHistory } from '../call-history/workspace'
 import { agentPortalPath, type AgentState } from './agent-permissions'
+import { MyClock } from '../timeclock/workspace'
+import { Mine as MyQaResults } from '../qa/workspace'
+import { TwoFactorPanel } from '../security/TwoFactorPanel'
+import { SessionsPanel } from '../security/SessionsPanel'
+import { LoginHistoryRows } from '../security/LoginHistory'
+
+function MyAccount({ orgId }: { orgId: number }) {
+  const base = '/api/v1/organizations/' + orgId
+  return (
+    <section className="space-y-4" aria-label="My account">
+      <MyClock base={base} />
+      <MyQaResults base={base} />
+      <TwoFactorPanel />
+      <SessionsPanel />
+      <section className="panel p-6"><h2>My sign-in history</h2><LoginHistoryRows path="/api/v1/auth/login-history" /></section>
+    </section>
+  )
+}
 
 export default function AgentPortal() {
   const { orgId } = useWorkspace()
@@ -14,7 +31,9 @@ export default function AgentPortal() {
 }
 
 function AgentDesk({ orgId }: { orgId: number }) {
-  const { session, organizations } = useWorkspace()
+  const { session, organizations, signOut } = useWorkspace()
+  // Level 1 (Outbound Agent) works from the web phone only; everything else on this page is hidden.
+  const phoneOnly = session?.level === 1
   const cache = useQueryClient()
   const key = ['agent-portal', orgId, session?.id]
   const path = agentPortalPath(orgId)
@@ -28,6 +47,13 @@ function AgentDesk({ orgId }: { orgId: number }) {
     onError: () => void portal.refetch(),
   })
   const agent = portal.data?.data
+  if (phoneOnly) return (
+    <div className="page-stack phone-fit">
+      {portal.isPending && <Skeleton label="Loading web phone" />}
+      {portal.isError && <ErrorState message="Could not load your web phone." retry={() => void portal.refetch()} />}
+      {agent && !portal.isError && <Softphone agent={agent} presencePending={presence.isPending} />}
+    </div>
+  )
   return (
     <div className="page-stack">
       <PageHeader title="Agent" description="Your extension and calls in this workspace.">
@@ -50,7 +76,7 @@ function AgentDesk({ orgId }: { orgId: number }) {
             <div><dt className="text-xs text-muted">Call mode</dt><dd className="mt-1">Simulation</dd></div>
           </dl>
           <Softphone agent={agent} presencePending={presence.isPending} />
-          {agent.permissions.includes('call_history') && <CallHistory />}
+          <MyAccount orgId={orgId} />
         </>
       )}
     </div>

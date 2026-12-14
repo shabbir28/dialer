@@ -13,6 +13,7 @@ final class SystemServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(WorkerHeartbeat::class);
+        $this->app->scoped(PlatformSettings::class);
     }
     public function boot(): void
     {

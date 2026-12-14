@@ -11,7 +11,8 @@ import { useWorkspace } from '../../workspace-context'
 import type { WorkspacePage } from '../../workspace-types'
 import { labels, readDirectory, type DirectoryRow, type DirectoryTab } from './directory'
 import { OrganizationSettings } from './settings'
-import { AgentGroupEditor, type UserGroup } from './AgentGroupEditor'
+import { AgentGroupEditor, callRouting, type CampaignChoice, type NumberChoice, type UserGroup } from './AgentGroupEditor'
+import { BulkGroupChange } from './BulkGroupChange'
 
 type Section = 'branches' | 'teams' | 'memberships' | 'settings'
 interface Edit {
@@ -70,7 +71,12 @@ function OrganizationPage() {
 function UserGroups() {
   const {orgId,organizations}=useWorkspace()
   const scope=organizations.find(item=>item.id===orgId)
-  return scope?<Directory key={scope.id} tab="teams" parent={scope.id} role={scope.role} groups/>:
+  const [bulk,setBulk]=useState(false)
+  return scope?<>
+    <Directory key={scope.id} tab="teams" parent={scope.id} role={scope.role} groups/>
+    <div className="mt-4"><Button onClick={()=>setBulk(!bulk)} aria-expanded={bulk}>Bulk Group Change</Button></div>
+    {bulk&&<BulkGroupChange orgId={scope.id} canChange={scope.role==='owner'}/>}
+  </>:
     <EmptyState title="Select an organization">Choose a workspace to see its user groups.</EmptyState>
 }
 
@@ -87,12 +93,18 @@ function Directory({ tab, parent, role, groups=false }: { tab: DirectoryTab; par
   const choicesPath = '/api/v1/organizations/' + parent + '/' + secondary
   const choices = useQuery({
     queryKey: ['directory', choicesPath],
-    enabled: secondary !== null,
+    enabled: secondary !== null && !groups,
     queryFn: ({ signal }) => readDirectory<DirectoryRow>(choicesPath, signal),
   })
   const membersPath='/api/v1/organizations/'+parent+'/memberships'
   const members=useQuery({queryKey:['directory',membersPath],enabled:groups,
     queryFn:({signal})=>readDirectory<DirectoryRow>(membersPath,signal)})
+  const campaignsPath='/api/v1/organizations/'+parent+'/campaigns'
+  const campaigns=useQuery({queryKey:['directory',campaignsPath],enabled:groups&&session?.permissions.includes('campaigns.read')===true,
+    queryFn:({signal})=>readDirectory<CampaignChoice>(campaignsPath,signal)})
+  const numbersPath='/api/v1/organizations/'+parent+'/team-numbers'
+  const numbers=useQuery({queryKey:['directory',numbersPath],enabled:groups,
+    queryFn:({signal})=>apiRequest<NumberChoice[]>(numbersPath,{signal}).then(result=>result.data)})
   const canManage = session?.permissions.includes('organizations.manage') === true
   const canCreate =
     tab === 'organizations'
@@ -103,9 +115,15 @@ function Directory({ tab, parent, role, groups=false }: { tab: DirectoryTab; par
   const activeAgents = members.data?.filter(member => member.is_agent && member.active) ?? []
   if (groups) columns.push(
     { id: 'description', label: 'What it is for', value: row => row.description ?? '—' },
+    { id: 'users', label: 'Users', value: row => members.data ? members.data.filter(member => member.team_id === row.id).length : '—' },
+    { id: 'active', label: 'Active', value: row => members.data ? members.data.filter(member => member.team_id === row.id && member.active).length : '—' },
     { id: 'members', label: 'Agents', value: row => members.data ? activeAgents.filter(member => member.team_id === row.id).length : '—' },
-    { id: 'restrictions', label: 'Restrictions', value: row => row.dialer_restrictions?.length ?? 0,
-      render: row => row.dialer_restrictions?.length ? <Status tone="warn">{row.dialer_restrictions.length} enforced</Status> : <span>None</span> },
+    { id: 'campaign', label: 'Campaign', value: row => campaigns.data?.find(item => item.id === row.campaign_id)?.name ?? (row.campaign_id ? '#' + row.campaign_id : '—') },
+    { id: 'numbers', label: 'Numbers', value: row => (row.dids ?? []).map(item => item.name + ' ' + item.number).join(', ') || '—',
+      render: row => row.dids?.length ? <span>{row.dids.map(item => <span key={item.id} className="block"><strong>{item.name}</strong> <span className="text-muted">{item.number}</span></span>)}</span> : <span>—</span> },
+    { id: 'routing', label: 'Routing', value: row => callRouting.find(([value]) => value === row.call_routing)?.[1] ?? '—' },
+    { id: 'active', label: 'Status', value: row => row.active === false ? 'Inactive' : 'Active',
+      render: row => <Status tone={row.active === false ? 'neutral' : 'good'}>{row.active === false ? 'Inactive' : 'Active'}</Status> },
   )
   if (tab === 'memberships' || tab === 'organizations')
     columns.push({
@@ -114,7 +132,7 @@ function Directory({ tab, parent, role, groups=false }: { tab: DirectoryTab; par
       value: (row) => row.role ?? '',
       render: (row) => <Status>{row.role}</Status>,
     })
-  if (secondary)
+  if (secondary && !groups)
     columns.push({
       id: 'parent',
       label: secondary === 'branches' ? 'Branch' : 'Team',
@@ -139,7 +157,7 @@ function Directory({ tab, parent, role, groups=false }: { tab: DirectoryTab; par
       {groups && list.isSuccess && <RegisterSummary metrics={[
         { label: 'Groups', value: list.data.length },
         { label: 'Agents in a group', value: members.data ? activeAgents.filter(member => member.team_id !== null).length : '—' },
-        { label: 'Groups with restrictions', value: list.data.filter(group => group.dialer_restrictions?.length).length },
+        { label: 'Active groups', value: list.data.filter(group => group.active !== false).length },
       ]} />}
       {!groups&&canCreate && (
         <div className="flex justify-end">
@@ -159,7 +177,7 @@ function Directory({ tab, parent, role, groups=false }: { tab: DirectoryTab; par
           searchPlaceholder={groups?'Search group name or purpose':undefined}
           searchValue={groups ? row => `${row.name} ${row.description ?? ''}` : undefined}
           actionLabel={groups?row=>row.name:undefined}
-          register={groups?{recordName:'group',emptyDescription:'Create a group for an organization branch, then assign users and dialer roles.',
+          register={groups?{recordName:'group',emptyDescription:'Create a group, pick its campaign and numbers, then add its agents.',
             emptyAction:canCreate&&<Button onClick={()=>setEditing({kind:'create'})}>Add the first group</Button>}:undefined}
           rows={list.data ?? []}
           rowId={(row) => row.id}
@@ -168,7 +186,7 @@ function Directory({ tab, parent, role, groups=false }: { tab: DirectoryTab; par
           actions={(row) => (
             <>
               {tab === 'organizations' && <Button onClick={() => selectOrganization(row.id)}>Select</Button>}
-              {(tab==='teams'||tab==='memberships') && role==='owner' && session?.permissions.includes('identity.users.manage') &&
+              {((tab==='teams'&&!groups)||tab==='memberships') && role==='owner' && session?.permissions.includes('identity.users.manage') &&
                 <Link className="btn btn-secondary" to={'/admin/roles?'+(tab==='teams'?'group':'member')+'='+row.id}>Dialer permissions</Link>}
               {groups && !editable(row) && <Button onClick={() => setEditing({ kind: 'edit', row })}>View group</Button>}
               {editable(row) && (
@@ -186,7 +204,7 @@ function Directory({ tab, parent, role, groups=false }: { tab: DirectoryTab; par
       {choices.isError && <ErrorState message={choices.error.message} retry={() => void choices.refetch()} />}
       {groups&&members.isError&&<ErrorState message={members.error.message} retry={()=>void members.refetch()}/>}
       {editing && (groups && editing.kind !== 'delete' ? (
-        <AgentGroupEditor base={base} row={editing.row} branches={choices.data ?? []} members={members.data ?? []}
+        <AgentGroupEditor base={base} row={editing.row} campaigns={session?.permissions.includes('campaigns.read') ? (campaigns.data ?? []) : null} numbers={numbers.data ?? []} members={members.data ?? []}
           membersLoading={members.isPending} membersError={members.error?.message} canManage={!!canCreate}
           close={() => setEditing(null)} saved={saved} />
       ) : (

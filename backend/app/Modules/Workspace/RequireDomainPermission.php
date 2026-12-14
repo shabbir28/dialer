@@ -16,6 +16,8 @@ final class RequireDomainPermission
         $read = $request->isMethodSafe()
             || ($domain === 'leads' && $request->route()->getActionMethod() === 'search')
             || ($domain === 'compliance' && $request->route()->getActionMethod() === 'eligibility')
+            || ($domain === 'campaigns' && $request->routeIs('scripts.preview'))
+            || ($domain === 'leads' && $request->routeIs('filters.preview'))
             || ($domain === 'integrations' && $request->routeIs('integrations.preview'));
         $ability = $domain.'.'.($read ? 'read' : 'manage');
         $actor = $request->user();
@@ -24,6 +26,13 @@ final class RequireDomainPermission
         }
         abort_unless($actor?->hasPermission($ability)
             && (!$actor->currentAccessToken() || $actor->tokenCan($ability)), 403);
+
+        // The user group's IP whitelist: the API list for token calls, the Agent list for agents and the Admin list for everyone else (a Super Admin is never locked out).
+        $organization = $request->route('organization');
+        if ($actor !== null && is_numeric($organization) && ! $actor->isSuperAdmin()) {
+            $kind = $actor->currentAccessToken() ? 'api' : ($actor->isAgent() ? 'agent' : 'admin');
+            abort_unless(\App\Modules\Organizations\IpAccess::allowed((int) $organization, (int) $actor->getKey(), $kind, (string) $request->ip()), 403, 'Your IP address is not allowed for your user group.');
+        }
 
         return $next($request);
     }

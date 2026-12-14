@@ -16,7 +16,7 @@ final class User extends Authenticatable
     use HasApiTokens;
 
     // Persist the original built-in identifiers for existing accounts and audit records.
-    public const ROLES = ['admin' => 'operator', 'super_admin' => 'admin', 'agent' => 'agent'];
+    public const ROLES = ['admin' => 'operator', 'super_admin' => 'admin', 'agent' => 'agent', 'team_lead' => 'team_lead'];
 
     private const STORED_ROLES = ['operator', 'admin', 'auditor'];
 
@@ -24,11 +24,11 @@ final class User extends Authenticatable
         'routing', 'dialing', 'callbacks', 'recordings', 'monitoring', 'reports', 'provider'];
 
     protected $fillable = ['name', 'email', 'password', 'platform_role', 'platform_role_id'];
-    protected $hidden = ['password', 'session_version'];
+    protected $hidden = ['password', 'session_version', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_last_step'];
 
     protected function casts(): array
     {
-        return ['password' => 'hashed', 'active' => 'boolean', 'session_version' => 'integer', 'platform_role_id' => 'integer', 'deleted_at' => 'datetime'];
+        return ['password' => 'hashed', 'active' => 'boolean', 'session_version' => 'integer', 'platform_role_id' => 'integer', 'deleted_at' => 'datetime', 'two_factor_confirmed_at' => 'datetime', 'suspended_at' => 'datetime', 'user_level' => 'integer', 'vicidial' => 'array'];
     }
 
     public function customPlatformRole(): BelongsTo
@@ -51,11 +51,89 @@ final class User extends Authenticatable
         return $this->platform_role === self::ROLES['agent'];
     }
 
+    /**
+     * VICIdial Admin Interface Options for a level 8 Admin: a permission is taken away when every option that grants
+     * it is set to 0. They never add more than the Admin role allows, and never apply to a Super Admin.
+     */
+    public const ADMIN_OPTIONS = [
+        'reports.read' => ['view_reports'],
+        'monitoring.read' => ['view_reports'],
+        'reports.manage' => ['export_reports'],
+        'identity.users.create_custom' => ['modify_users'],
+        'campaigns.manage' => ['modify_campaigns', 'delete_campaigns'],
+        'leads.manage' => ['modify_lists', 'delete_lists', 'load_leads', 'modify_leads'],
+        'compliance.manage' => ['delete_from_dnc'],
+        'inbound.manage' => ['modify_ingroups', 'delete_ingroups', 'modify_inbound_dids', 'delete_inbound_dids'],
+        'carriers.manage' => ['modify_carriers', 'modify_phones'],
+        'organizations.manage' => ['modify_usergroups', 'delete_user_groups'],
+        'agents.manage' => ['modify_remoteagents', 'delete_remote_agents'],
+        'routing.manage' => ['modify_call_times', 'delete_call_times', 'modify_custom_dialplans'],
+        'callbacks.manage' => ['modify_statuses'],
+        'recordings.manage' => ['modify_audiostore', 'modify_moh', 'modify_voicemail'],
+        'integrations.manage' => ['vdc_agent_api_access'],
+    ];
+
+    /** VICIdial user level → this app's role: 1-6 Agent, 7 Team Lead, 8 Admin, 9 Super Admin. */
+    public const LEVEL_ROLES = [1 => 'agent', 2 => 'agent', 3 => 'agent', 4 => 'agent', 5 => 'agent', 6 => 'agent', 7 => 'team_lead', 8 => 'admin', 9 => 'super_admin'];
+
+    /** The VICIdial user level: the saved one while it still matches the role, otherwise the role's own level. */
+    public function userLevel(): int
+    {
+        if ($this->user_level !== null) {
+            return (int) $this->user_level;
+        }
+        $code = array_search($this->platform_role, self::ROLES, true) ?: ($this->isCustomRole() ? 'agent' : 'agent');
+        $saved = (int) ($this->vicidial['user_level'] ?? 0);
+        if ($saved >= 1 && $saved <= 9 && self::LEVEL_ROLES[$saved] === $code) {
+            return $saved;
+        }
+
+        return match ($code) { 'super_admin' => 9, 'admin' => 8, 'team_lead' => 7, default => 1 };
+    }
+
+    /** @param list<string> $permissions @return list<string> */
+    private function withAdminOptions(array $permissions): array
+    {
+        $options = $this->vicidial['settings'] ?? null;
+        if (! is_array($options)) {
+            return $permissions;
+        }
+        $off = fn (string $key): bool => (string) ($options[$key] ?? '1') === '0';
+        $removed = [];
+        foreach (self::ADMIN_OPTIONS as $permission => $keys) {
+            if (array_reduce($keys, fn (bool $all, string $key): bool => $all && $off($key), true)) {
+                $removed[] = $permission;
+            }
+        }
+        if (in_array('reports.read', $removed, true)) {
+            $removed[] = 'reports.manage';
+        }
+
+        return array_values(array_diff($permissions, $removed));
+    }
+
+    public function isTeamLead(): bool
+    {
+        return $this->platform_role === self::ROLES['team_lead'];
+    }
+
     public function scopeVisibleInIdentityDirectory(Builder $query, User $actor): Builder
     {
         $query->whereNull('users.deleted_at');
         if ($actor->isSuperAdmin()) {
             return $query;
+        }
+
+        // The user group's Allowed User Groups: in a workspace where the Admin's own group lists some, only members of those groups are visible.
+        foreach (DB::table('organization_memberships as m')->join('configuration_records as c', function ($join): void {
+            $join->on('c.organization_id', '=', 'm.organization_id')->where('c.kind', 'user-group-vicidial')->whereRaw('c.name = m.team_id::text')->whereNull('c.deleted_at');
+        })->where('m.user_id', $actor->id)->get(['m.organization_id', 'c.fields']) as $row) {
+            $allowed = array_map('intval', json_decode((string) $row->fields, true)['admin_viewable_groups'] ?? []);
+            if ($allowed !== []) {
+                $query->whereNotExists(fn ($hidden) => $hidden->select(DB::raw(1))->from('organization_memberships as v')
+                    ->whereColumn('v.user_id', 'users.id')->where('v.organization_id', $row->organization_id)
+                    ->where(fn ($outside) => $outside->whereNull('v.team_id')->orWhereNotIn('v.team_id', $allowed)));
+            }
         }
 
         // Campaign isolation: an Admin only sees users who share at least one assigned campaign with them
@@ -74,15 +152,17 @@ final class User extends Authenticatable
             return [];
         }
         if ($this->isCustomRole()) {
-            return ['softphone.read'];
+            return array_values(array_unique(['softphone.read', ...($this->customPlatformRole?->extraPermissions() ?? [])]));
         }
 
         $permissions = match ($this->platform_role) {
-            'admin' => ['identity.users.read', 'identity.users.manage', 'identity.sessions.revoke', 'identity.audit.read',
+            'admin' => ['identity.users.read', 'identity.users.manage', 'identity.users.suspend', 'identity.users.reset_two_factor', 'identity.sessions.revoke', 'identity.audit.read',
                 'identity.roles.read', 'identity.roles.manage', 'organizations.create', 'settings.read', 'settings.manage', 'softphone.read'],
             'operator' => ['identity.users.read', 'identity.users.create_custom', 'identity.roles.read'],
             'auditor' => ['identity.audit.read', 'softphone.read'],
             'agent' => ['agent-portal.read', 'softphone.read'],
+            // Reads only, within the campaigns the Team Lead is assigned to: dashboard, live monitoring, users and call history.
+            'team_lead' => ['identity.users.read', 'identity.users.manage_team', 'organizations.read', 'campaigns.read', 'monitoring.read', 'calls.read', 'agents.read', 'softphone.read'],
             default => [],
         };
         if (in_array($this->platform_role, self::STORED_ROLES, true)) {
@@ -93,6 +173,9 @@ final class User extends Authenticatable
                     $permissions[] = $domain.'.manage';
                 }
             }
+        }
+        if ($this->platform_role === self::ROLES['admin']) {
+            $permissions = $this->withAdminOptions($permissions);
         }
         if ($this->isSuperAdmin()) {
             array_push($permissions, 'system.read', 'system.manage', 'security.manage', 'billing.read', 'billing.manage', 'integrations.read', 'integrations.manage');
@@ -132,6 +215,10 @@ final class User extends Authenticatable
                 : (array_search($this->platform_role, self::ROLES, true) ?: 'admin'),
             ...($this->isCustomRole() ? ['role_name' => $this->customPlatformRole->name] : []),
             'active' => $this->active,
+            'status' => UserLevels::status($this),
+            'level' => UserLevels::for($this),
+            'user_level' => UserLevels::for($this),
+            'level_name' => UserLevels::name(UserLevels::for($this)),
             'restricted_access' => $this->platform_role === 'auditor',
         ];
     }
