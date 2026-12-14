@@ -34,6 +34,9 @@ final class AutoDialer
     private const MAX_ATTEMPTS = 3;
     private const CANDIDATES = 25;
 
+    /** @var array<int, array<string, true>> organization => extensions of agents who are ready for a direct call */
+    private array $ready = [];
+
     public function __construct(
         private readonly CallProvider $provider,
         private readonly OriginateGuard $guard,
@@ -47,7 +50,9 @@ final class AutoDialer
             return [];
         }
         $placed = [];
-        foreach ($this->activeLists() as $organization => $campaigns) {
+        $this->ready = [];
+        $lists = $this->activeLists();
+        foreach ($lists as $organization => $campaigns) {
             foreach ($campaigns as $campaign => $lists) {
                 try {
                     $lead = $this->serve($organization, $campaign, $lists);
@@ -58,6 +63,9 @@ final class AutoDialer
                     Log::warning('auto_dial.failed', ['organization' => $organization, 'campaign' => $campaign, 'reason' => class_basename($failure)]);
                 }
             }
+        }
+        foreach (array_keys($lists) as $organization) {
+            $this->syncQueue($organization);
         }
 
         return $placed;
@@ -88,7 +96,11 @@ final class AutoDialer
             return null;
         }
         $agents = $this->agents($organization, $campaign);
-        $this->syncQueue($organization, $agents);
+        foreach ($agents as $agent) {
+            if ($agent['ready'] && $agent['extension'] !== null) {
+                $this->ready[$organization][$agent['extension']] = true;
+            }
+        }
         $ready = count(array_filter($agents, fn (array $a): bool => $a['ready']));
         if ($agents === []) {
             return null;
@@ -126,21 +138,24 @@ final class AutoDialer
         return $out;
     }
 
-    /** Active agents stay in the queue; paused and Manual agents are paused there so the queue does not ring them. */
-    private function syncQueue(int $organization, array $agents): void
+    /**
+     * Only agents who are Active, free and signed in stay in the queue, so only they can be rung. Every other member of the
+     * workspace queue (paused, Manual, on a call, signed out, or not in a dialing campaign) is paused there. Of the ready
+     * agents the queue rings the one who has waited longest (strategy leastrecent).
+     */
+    private function syncQueue(int $organization): void
     {
         if (! $this->provider instanceof AsteriskCallProvider) {
             return;
         }
-        foreach ($agents as $agent) {
-            if ($agent['extension'] === null) {
-                continue;
-            }
-            $paused = ! $agent['ready'];
-            $key = 'autodial:pause:'.$organization.':'.$agent['extension'];
+        $numbers = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'extension-profiles')->where('fields->status', 'Active')
+            ->where('fields->softphone', 'Yes')->get()->map(fn ($r): string => (string) ($r->fields['number'] ?? ''))->filter(fn (string $n): bool => $n !== '')->unique();
+        foreach ($numbers as $number) {
+            $paused = ! isset($this->ready[$organization][$number]);
+            $key = 'autodial:pause:'.$organization.':'.$number;
             if (Cache::get($key) !== $paused) {
                 try {
-                    $this->provider->pauseMember($organization, $agent['extension'], $paused);
+                    $this->provider->pauseMember($organization, $number, $paused);
                     Cache::put($key, $paused, 60);
                 } catch (Throwable) {
                     Log::warning('auto_dial.queue_pause_failed', ['organization' => $organization]);
