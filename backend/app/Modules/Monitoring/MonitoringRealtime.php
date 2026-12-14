@@ -212,9 +212,20 @@ final class MonitoringRealtime
             }
         }
 
+        // When an agent last became free: the later of the call server's last call end on the extension and the last saved
+        // disposition. The Ready and Paused timers never count from before that moment, so any disposition resets them to zero.
+        $lastEnded = DB::table('call_legs')->whereNotNull('ended_at')->where('ended_at', '>=', $now->copy()->subDay())->where('leg_ref', 'like', 'PJSIP/%')
+            ->selectRaw("substring(leg_ref from '^PJSIP/([A-Za-z0-9_-]+)-[0-9a-f]{8}$') as ext, max(ended_at) as last")->groupBy('ext')->pluck('last', 'ext');
+        $lastSaved = DB::table('softphone_calls')->where('organization_id', $organization)->whereIn('user_id', $ids)->where('created_at', '>=', $now->copy()->subDay())
+            ->selectRaw('user_id, max(created_at) as last')->groupBy('user_id')->pluck('last', 'user_id');
+
         $rows = [];
         foreach ($members as $member) {
             $since = $member->agent_status_at ?? null;
+            $free = collect([$lastEnded[($stations[$member->id] ?? '')] ?? null, $lastSaved[$member->id] ?? null])->filter()->map(fn ($t) => Carbon::parse($t))->max();
+            if ($free !== null && ($since === null || $free->gt(Carbon::parse($since)))) {
+                $since = $free;
+            }
             // The softphone reports its call phase with a heartbeat; a silent browser stops counting as in a call.
             $phase = $member->agent_call_state !== null && $member->agent_call_seen_at !== null
                 && Carbon::parse($member->agent_call_seen_at)->gte($now->copy()->subSeconds(self::CALL_HEARTBEAT_SECONDS)) ? $member->agent_call_state : null;
