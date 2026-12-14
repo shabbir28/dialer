@@ -323,6 +323,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   // Live mode: the screen follows the real call through the browser phone instead of the rehearsal timers.
   const [liveMode, setLiveMode] = useState(false)
   const liveRef = useRef(false)
+  // The server says the ring that is being confirmed is a call from the workspace queue.
+  const queueCallRef = useRef(false)
   const webrtc = useQuery({
     queryKey: ['softphone-webrtc', org, session?.id, extension?.number],
     queryFn: ({ signal }) => apiRequest<BrowserPhoneDetails>(base + '/webrtc', { signal }),
@@ -340,7 +342,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     acceptsInvites: () => ready && !pauseRequested.current && !changingControls,
     canOffer: () => offerReady && !pauseRequested.current,
     confirmOffer: async () => {
-      const { data } = await apiRequest<{ paused: boolean; can_receive: boolean; extension: PhoneLine | null }>(base + '/extension')
+      const { data } = await apiRequest<{ paused: boolean; can_receive: boolean; extension: PhoneLine | null; queue_call?: boolean }>(base + '/extension')
+      queueCallRef.current = data.queue_call === true
       return !data.paused && data.can_receive && data.extension?.id === lineId
     },
     onAnswered: () => {
@@ -409,8 +412,14 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     liveRef.current = true; setLiveMode(true)
     start('inbound', incomingFrom, true)
     // A call the auto dialer hands to a ready agent connects at once: no ring screen, no Answer button, the timer starts when it is up.
-    if (incomingAuto) { setAutoConnect(true); browser.answerIncoming() }
+    if (incomingAuto || queueCallRef.current) { setAutoConnect(true); browser.answerIncoming() }
   }, [incomingFrom, offerReady]) // eslint-disable-line react-hooks/exhaustive-deps
+  // If the automatic connect does not complete (for example the microphone is blocked), the ordinary Answer button appears.
+  useEffect(() => {
+    if (!autoConnect || phase !== 'incoming') return
+    const timer = window.setTimeout(() => setAutoConnect(false), 6000)
+    return () => window.clearTimeout(timer)
+  }, [autoConnect, phase])
   const targets = useQuery({
     queryKey: ['softphone-targets', org],
     queryFn: ({ signal }) => apiRequest<{ extensions: { number: string; name: string }[]; queues: { id: string; name: string }[] }>(base + '/transfer-targets', { signal }),

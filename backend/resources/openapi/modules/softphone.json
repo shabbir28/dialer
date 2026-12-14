@@ -46,6 +46,7 @@
                         "can_receive",
                         "rehearsal",
                         "can_pause",
+                        "queue_call",
                         "dids",
                         "caller_id"
                       ],
@@ -91,6 +92,10 @@
                         "rehearsal": {
                           "type": "boolean",
                           "description": "The configured call provider is the local mock."
+                        },
+                        "queue_call": {
+                          "type": "boolean",
+                          "description": "A call from the workspace queue is waiting or ringing: the browser phone connects it without an Answer press."
                         },
                         "can_pause": {
                           "type": "boolean"

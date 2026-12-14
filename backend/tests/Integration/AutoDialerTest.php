@@ -180,4 +180,15 @@ final class AutoDialerTest extends WorkspaceTestCase
         $this->asMember(User::find($this->agent->id));
         $this->postJson($url)->assertForbidden();
     }
+
+    public function test_the_extension_answer_tells_the_browser_when_a_queue_call_is_waiting(): void
+    {
+        $this->asMember($this->agent);
+        $path = '/api/v1/organizations/'.$this->org.'/softphone/extension';
+        $this->getJson($path)->assertOk()->assertJsonPath('data.queue_call', false);
+        app(\App\Modules\CallControl\LiveCallTracker::class)->handle(['Event' => 'QueueCallerJoin', 'Queue' => 'org'.$this->org.'support', 'Linkedid' => '1765000002.1', 'Channel' => 'PJSIP/connectivo-0000002a', 'CallerIDNum' => '12092592594']);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.queue_call', true);
+        DB::table('organization_memberships')->where('organization_id', $this->org)->where('user_id', $this->agent->id)->update(['agent_paused' => true]);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.queue_call', false);
+    }
 }
