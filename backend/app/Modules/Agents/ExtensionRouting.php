@@ -34,13 +34,15 @@ final class ExtensionRouting
             $voice = $this->voiceRoutes();
             $assigned = $this->assignedRoutes();
             $members = [];
+            // Super admins never get queue calls: the line a super admin uses is not a queue member.
+            $superAdmins = DB::table('users')->where('platform_role', 'admin')->pluck('id')->flip();
             foreach ($rows as $row) {
                 $number = (string) ($row->fields['number'] ?? '');
                 $softphone = ($row->fields['softphone'] ?? '') === 'Yes';
                 if ($softphone && $this->endpoints->supports($number)) {
                     $this->endpoints->ensure($number, $number);
                 }
-                if ($softphone && preg_match('/^[0-9]{2,8}$/D', $number) === 1) {
+                if ($softphone && preg_match('/^[0-9]{2,8}$/D', $number) === 1 && ! isset($superAdmins[(int) ($row->fields['assigned_user_id'] ?? 0)])) {
                     $members[(int) $row->organization_id][] = $number;
                 }
                 $did = $this->did((string) ($row->fields['caller_id'] ?? ''));

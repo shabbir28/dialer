@@ -31,7 +31,7 @@ final class SoftphoneController
             'can_pause' => in_array('pause', $state['permissions'], true),
             // A call from the workspace queue (the auto dialer's, or one taken from the Queue list) is waiting or being rung: the
             // browser phone connects the ring that follows without an Answer press.
-            'queue_call' => ! $state['paused'] && DB::table('call_records as c')->where('c.organization_id', $organization)->where('c.direction', 'inbound')->where('c.state', 'active')
+            'queue_call' => ! $state['paused'] && ! $request->user()->isSuperAdmin() && DB::table('call_records as c')->where('c.organization_id', $organization)->where('c.direction', 'inbound')->where('c.state', 'active')
                 ->where('c.queue_code', 'org'.$organization.'support')->where('c.started_at', '>', now()->subSeconds(150))
                 ->whereNotExists(fn ($legs) => $legs->selectRaw('1')->from('call_legs as l')->whereColumn('l.call_id', 'c.id')->whereNotNull('l.answered_at'))->exists(),
         ]);

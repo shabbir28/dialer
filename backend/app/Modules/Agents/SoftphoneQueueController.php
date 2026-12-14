@@ -22,7 +22,8 @@ final class SoftphoneQueueController
     public function __invoke(SoftphoneLiveRequest $request, int $organization): JsonResponse
     {
         DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
-        $receives = (bool) $request->user()->receives_queue_calls;
+        // Super admins never receive queue calls.
+        $receives = (bool) $request->user()->receives_queue_calls && ! $request->user()->isSuperAdmin();
         $calls = [];
         if ($receives) {
             $waiting = DB::table('call_records as c')->where('c.organization_id', $organization)->where('c.direction', 'inbound')
@@ -46,7 +47,7 @@ final class SoftphoneQueueController
     public function take(SoftphoneLiveRequest $request, int $organization, int $call, CallProvider $provider, SoftphoneExtension $extensions, SoftphoneCallLookup $lookup): JsonResponse
     {
         DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
-        abort_unless($request->user()->receives_queue_calls, 403, 'Queue calls are switched off for you.');
+        abort_unless($request->user()->receives_queue_calls && ! $request->user()->isSuperAdmin(), 403, 'Queue calls are switched off for you.');
         $line = $extensions->resolve($organization, $request->user());
         abort_if($line === null, 422, 'No active softphone extension is assigned to you.');
         abort_if($lookup->active($organization, SoftphoneExtension::browserEndpoint($line, $request->user())) !== null, 409, 'Finish your current call first.');

@@ -125,6 +125,7 @@ final class AutoDialer
         $members = DB::table('campaign_assignments as a')
             ->join('organization_memberships as m', fn ($j) => $j->on('m.user_id', '=', 'a.user_id')->on('m.organization_id', '=', 'a.organization_id'))
             ->where('a.organization_id', $organization)->whereIn('a.campaign_id', $ids)
+            ->whereNotIn('a.user_id', DB::table('users')->where('platform_role', 'admin')->select('id'))
             ->whereIn('a.user_id', DB::table('sessions')->where('last_activity', '>', $since)->whereNotNull('user_id')->select('user_id'))
             ->get(['a.user_id', 'm.agent_paused', 'm.agent_call_state', 'm.agent_call_seen_at', 'm.agent_mode', 'm.agent_mode_seen_at'])->unique('user_id');
         $extensions = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'extension-profiles')->where('fields->status', 'Active')
@@ -150,8 +151,9 @@ final class AutoDialer
         if (! $this->provider instanceof AsteriskCallProvider) {
             return;
         }
+        $superAdmins = DB::table('users')->where('platform_role', 'admin')->pluck('id')->flip();
         $numbers = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'extension-profiles')->where('fields->status', 'Active')
-            ->where('fields->softphone', 'Yes')->get()->map(fn ($r): string => (string) ($r->fields['number'] ?? ''))->filter(fn (string $n): bool => $n !== '')->unique();
+            ->where('fields->softphone', 'Yes')->get()->reject(fn ($r): bool => isset($superAdmins[(int) ($r->fields['assigned_user_id'] ?? 0)]))->map(fn ($r): string => (string) ($r->fields['number'] ?? ''))->filter(fn (string $n): bool => $n !== '')->unique();
         foreach ($numbers as $number) {
             $paused = ! isset($this->ready[$organization][$number]);
             $key = 'autodial:pause:'.$organization.':'.$number;

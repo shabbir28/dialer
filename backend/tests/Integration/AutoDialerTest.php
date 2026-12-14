@@ -191,4 +191,16 @@ final class AutoDialerTest extends WorkspaceTestCase
         DB::table('organization_memberships')->where('organization_id', $this->org)->where('user_id', $this->agent->id)->update(['agent_paused' => true]);
         $this->getJson($path)->assertOk()->assertJsonPath('data.queue_call', false);
     }
+
+    public function test_a_super_admin_is_never_offered_a_queue_call(): void
+    {
+        [$super, $org] = $this->member();
+        app(\App\Modules\CallControl\LiveCallTracker::class)->handle(['Event' => 'QueueCallerJoin', 'Queue' => 'org'.$org->id.'support', 'Linkedid' => '1765000003.1', 'Channel' => 'PJSIP/connectivo-0000003a', 'CallerIDNum' => '12092592594']);
+        $call = (int) DB::table('call_records')->where('organization_id', $org->id)->value('id');
+        $this->asMember($super);
+        $base = '/api/v1/organizations/'.$org->id.'/softphone/';
+        $this->getJson($base.'extension')->assertOk()->assertJsonPath('data.queue_call', false);
+        $this->getJson($base.'queue')->assertOk()->assertJsonPath('data.receives', false)->assertJsonCount(0, 'data.calls');
+        $this->postJson($base.'queue/'.$call.'/take')->assertForbidden();
+    }
 }
