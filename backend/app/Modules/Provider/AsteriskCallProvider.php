@@ -19,13 +19,16 @@ final class AsteriskCallProvider implements CallProvider
 
     public function supports(string $operation): bool
     {
-        return in_array($operation, ['click-to-call', 'transfer', 'warm-start', 'warm-merge', 'warm-cancel', 'queue-transfer', 'recording'], true);
+        return in_array($operation, ['click-to-call', 'auto-dial', 'transfer', 'warm-start', 'warm-merge', 'warm-cancel', 'queue-transfer', 'recording'], true);
     }
 
     public function perform(int $organizationId, string $operation, array $parameters): array
     {
         if (! $this->supports($operation)) {
             return $this->simulation->perform($organizationId, $operation, $parameters);
+        }
+        if ($operation === 'auto-dial') {
+            return $this->autoDial($organizationId, $parameters);
         }
         if ($operation !== 'click-to-call') {
             return $this->control($operation, $parameters);
@@ -56,6 +59,47 @@ final class AsteriskCallProvider implements CallProvider
         }
 
         return ['mode' => 'live', 'dispatched' => true, 'provider_ref' => $actionId];
+    }
+
+    /**
+     * Dials a customer through the carrier trunk and, once they answer, puts them in the workspace queue (context dialer-auto).
+     * No agent extension rings first: the queue rings the agent who has waited longest.
+     *
+     * @param array<string, mixed> $parameters
+     * @return array{mode: string, dispatched: bool, provider_ref: string}
+     */
+    private function autoDial(int $organizationId, array $parameters): array
+    {
+        $destination = PhoneNumber::digits((string) ($parameters['destination'] ?? ''));
+        if (! preg_match('/^[0-9]{7,15}$/D', $destination)) {
+            throw new RuntimeException('Auto dial needs a numeric destination.');
+        }
+        $actionId = 'dialer-'.Str::uuid();
+        $response = $this->manager->action('Originate', [
+            'Channel' => 'PJSIP/11256'.$destination.'@connectivo',
+            'Context' => 'dialer-auto',
+            'Exten' => 'org'.$organizationId.'support',
+            'Priority' => '1',
+            'CallerID' => preg_replace('/\D/', '', (string) ($parameters['caller_id'] ?? '')) ?: '4425293660',
+            'Variable' => 'AUTO_DEST='.$destination,
+            'Timeout' => (string) (max(10, min(60, (int) ($parameters['ring_seconds'] ?? 30))) * 1000),
+            'Async' => 'true',
+            'ActionID' => $actionId,
+        ]);
+        if (($response['Response'] ?? '') !== 'Success') {
+            throw new RuntimeException('The call server did not accept the call.');
+        }
+
+        return ['mode' => 'live', 'dispatched' => true, 'provider_ref' => $actionId];
+    }
+
+    /** Pauses or resumes one extension in the workspace queue so a paused agent is not rung. */
+    public function pauseMember(int $organizationId, string $extension, bool $paused): void
+    {
+        if (! preg_match('/^[0-9]{2,8}$/D', $extension)) {
+            return;
+        }
+        $this->manager->action('QueuePause', ['Queue' => 'org'.$organizationId.'support', 'Interface' => 'PJSIP/'.$extension, 'Paused' => $paused ? 'true' : 'false', 'Reason' => 'dialer']);
     }
 
     private const CHANNEL = '/^PJSIP\/[A-Za-z0-9_-]+-[0-9a-f]{8}$/D';

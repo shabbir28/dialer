@@ -127,7 +127,7 @@ final class SoftphoneController
     public function callState(SoftphoneRequest $request, int $organization): JsonResponse
     {
         $phase = $request->validated('phase');
-        $this->dialer->setCallState($organization, $request->user(), $phase);
+        $this->dialer->setCallState($organization, $request->user(), $phase, $request->validated('mode'));
         return ApiResponse::success($request, ['phase' => $phase]);
     }
 }

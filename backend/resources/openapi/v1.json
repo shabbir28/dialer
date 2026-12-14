@@ -52979,6 +52979,14 @@
                       "connected",
                       "wrapup"
                     ]
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "manual"
+                    ],
+                    "description": "Active takes auto-dialed calls directly; Manual and paused agents see them in the Queue list."
                   }
                 },
                 "additionalProperties": false

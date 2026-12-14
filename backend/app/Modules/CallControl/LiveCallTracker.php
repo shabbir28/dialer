@@ -27,6 +27,7 @@ final class LiveCallTracker
     public function handle(array $event): void
     {
         match ($event['Event'] ?? '') {
+            'QueueCallerJoin' => $this->queueJoin($event),
             'DialBegin' => $this->dialBegin($event),
             'DialEnd' => $this->dialEnd($event),
             'Hangup' => $this->hangup($event),
@@ -43,6 +44,30 @@ final class LiveCallTracker
         DB::table('call_legs')->whereNull('ended_at')->whereIn('call_id', DB::table('call_records')->where('last_event_at', '<', $limit)->where('state', 'active')->select('id'))
             ->update(['ended_at' => now(), 'state' => 'completed']);
         DB::table('call_records')->where('state', 'active')->where('last_event_at', '<', $limit)->update(['state' => 'completed', 'ended_at' => now()]);
+    }
+
+    /**
+     * A caller who enters the workspace queue is a waiting call, even before an agent is rung. Only the workspace's own
+     * queue (org<N>support) is followed, and the customer number is kept so the agents' Queue list can show it masked.
+     *
+     * @param array<string, string> $event
+     */
+    private function queueJoin(array $event): void
+    {
+        $linked = (string) ($event['Linkedid'] ?? '');
+        $channel = (string) ($event['Channel'] ?? '');
+        if (preg_match('/^org([1-9][0-9]*)support$/D', (string) ($event['Queue'] ?? ''), $match) !== 1 || $linked === '' || $this->channel($channel) === null) {
+            return;
+        }
+        $organization = (int) $match[1];
+        if (! DB::table('organizations')->where('id', $organization)->exists()) {
+            return;
+        }
+        $call = $this->record($organization, $linked, 'inbound');
+        $digits = preg_replace('/\D/', '', (string) ($event['CallerIDNum'] ?? '')) ?? '';
+        DB::table('call_records')->where('id', $call)->update(['queue_code' => $match[0], 'customer_number' => $digits !== '' ? substr($digits, 0, 16) : null]);
+        $this->leg($call, $channel, false);
+        $this->touch($organization, $call);
     }
 
     /** @param array<string, string> $event */

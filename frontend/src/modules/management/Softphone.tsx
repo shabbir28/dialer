@@ -796,16 +796,18 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       setAutoNotice(message)
     })
 
+  const modeRef = useRef(mode)
+  modeRef.current = mode
   const live = phase === 'dialing' || phase === 'ringing' || phase === 'connected'
   // Tell the server which phase the call is in (with a heartbeat) so Live Monitoring shows this agent in a call.
   const reportedPhase = phase === 'incoming' ? 'ringing' : phase
   useEffect(() => {
-    const send = (value: string, keepalive = false) => { void apiRequest(base + '/call-state', { method: 'PUT', body: JSON.stringify({ phase: value }), keepalive }).catch(() => undefined) }
+    // The mode rides along so the server's auto dialer knows whether this agent takes calls directly (Active) or from the Queue list (Manual or paused).
+    const send = (value: string, keepalive = false) => { void apiRequest(base + '/call-state', { method: 'PUT', body: JSON.stringify({ phase: value, mode: modeRef.current }), keepalive }).catch(() => undefined) }
     send(reportedPhase)
-    if (reportedPhase === 'idle') return
-    const beat = window.setInterval(() => send(reportedPhase), 15000)
+    const beat = window.setInterval(() => send(reportedPhase), reportedPhase === 'idle' ? 30000 : 15000)
     return () => window.clearInterval(beat)
-  }, [base, reportedPhase])
+  }, [base, reportedPhase, mode])
   useEffect(() => () => { void apiRequest(base + '/call-state', { method: 'PUT', body: JSON.stringify({ phase: 'idle' }), keepalive: true }).catch(() => undefined) }, [base])
   const state = {
     idle: paused ? (agent ? 'Unavailable' : 'Paused') : !assignment.isSuccess || !extension ? 'Unavailable' : 'Ready', dialing: 'Dialing…', ringing: 'Ringing…', incoming: 'Incoming call',

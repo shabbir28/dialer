@@ -70,11 +70,15 @@ final class AgentDialerPolicy
     }
 
     /** Record the softphone's call phase. A repeated phase only refreshes the heartbeat; 'idle' clears the call. */
-    public function setCallState(int $organization, User $actor, string $phase): void
+    public function setCallState(int $organization, User $actor, string $phase, ?string $mode = null): void
     {
         DirectoryAccess::scope($actor, $organization, 'useSoftphone', true);
         $membership = DB::table('organization_memberships')->where('organization_id', $organization)->where('user_id', $actor->id);
         $now = now();
+        if ($mode !== null) {
+            // Active or Manual, as chosen on the web phone: the auto dialer only hands calls straight to Active agents.
+            (clone $membership)->update(['agent_mode' => $mode, 'agent_mode_seen_at' => $now]);
+        }
         if ($phase === 'idle') {
             $membership->update(['agent_call_state' => null, 'agent_call_state_at' => null, 'agent_call_seen_at' => null]);
             return;
