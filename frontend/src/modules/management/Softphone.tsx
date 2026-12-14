@@ -359,6 +359,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       if (!liveRef.current) return
       liveRef.current = false; setLiveMode(false)
       const answered = customerAnswered.current
+      // A call from the queue that nobody answered leaves no wrap-up: the phone is Ready at once, so the queue can ring it again.
+      if (!answered && directionRef.current === 'inbound') { reset(); return }
       finish(answered ? 'completed' : directionRef.current === 'inbound' ? 'missed' : 'cancelled', transferRef.current)
     },
   }, noise)
