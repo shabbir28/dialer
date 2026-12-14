@@ -29,7 +29,9 @@ final class AutoDialer
     private const ONLINE_SECONDS = 600;
     private const MODE_SECONDS = 60;
     private const CALL_SECONDS = 45;
-    private const IN_FLIGHT_SECONDS = 45;
+    private const IN_FLIGHT_SECONDS = 60;
+    /** How long the customer's phone may ring before the dialer gives up (carriers can take 30 s or more to ring through). */
+    private const RING_SECONDS = 45;
     private const RETRY_MINUTES = 60;
     private const MAX_ATTEMPTS = 3;
     private const CANDIDATES = 25;
@@ -205,7 +207,7 @@ final class AutoDialer
                     $outcome = 'refused';
                 } else {
                     $ref = $this->provider->perform($organization, 'auto-dial', ['destination' => $number,
-                        'caller_id' => (string) config('dialer.auto_dial.caller_id'), 'ring_seconds' => 30])['provider_ref'];
+                        'caller_id' => (string) config('dialer.auto_dial.caller_id'), 'ring_seconds' => self::RING_SECONDS])['provider_ref'];
                     $outcome = 'placed';
                 }
             } catch (ValidationException) {
