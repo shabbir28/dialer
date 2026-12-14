@@ -80,6 +80,8 @@ final class AgentDialerPolicy
             (clone $membership)->update(['agent_mode' => $mode, 'agent_mode_seen_at' => $now]);
         }
         if ($phase === 'idle') {
+            // Whatever the call or disposition was, the agent who becomes free starts a new Ready timer at zero.
+            (clone $membership)->whereNotNull('agent_call_state')->update(['agent_status_at' => $now]);
             $membership->update(['agent_call_state' => null, 'agent_call_state_at' => null, 'agent_call_seen_at' => null]);
             return;
         }

@@ -124,10 +124,13 @@ final class MonitoringRealtimeTest extends WorkspaceTestCase
         DB::table('organization_memberships')->where('user_id', $agent->id)->update(['agent_call_state' => 'connected', 'agent_call_seen_at' => now()->subSeconds(120)]);
         $this->getJson($path)->assertOk()->assertJsonPath('data.agents.0.status', 'READY')->assertJsonPath('data.live.active_calls', 0);
 
+        // Whatever the disposition was, an agent who becomes free starts a new Ready timer at zero.
+        DB::table('organization_memberships')->where('user_id', $agent->id)->update(['agent_status_at' => now()->subHour()]);
         $this->asMember($agent);
         $this->putJson($state, ['phase' => 'connected'])->assertOk();
         $this->putJson($state, ['phase' => 'idle'])->assertOk();
         $this->asMember($super);
-        $this->getJson($path)->assertOk()->assertJsonPath('data.agents.0.status', 'READY');
+        $row = $this->getJson($path)->assertOk()->assertJsonPath('data.agents.0.status', 'READY')->json('data.agents.0');
+        $this->assertLessThan(10, $row['seconds']);
     }
 }
