@@ -186,3 +186,18 @@
 .phone-number-card strong { font-size: 13px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .phone-number-card em { color: var(--accent); font-size: 11.5px; font-style: normal; }
 @container (max-width: 310px) { .phone-numbers { grid-template-columns: minmax(0, 1fr); } }
+
+/* Compact, no-scroll phone: controls sit in one row of small icon buttons. */
+.phone-controls { display: flex; flex-wrap: nowrap; gap: 4px; }
+.phone-controls button { flex: 1 1 0; min-width: 0; gap: 2px; padding: 5px 2px; border-radius: 8px; font-size: 10.5px; line-height: 1.1; text-align: center; }
+.phone-controls button svg { width: 15px; height: 15px; }
+.phone-active .phone-number { font-size: 22px; }
+.phone-active .phone-direction { font-size: 10.5px; }
+.phone-active .phone-timer { font-size: 13px; }
+.phone-fit .phone-live { margin: 0 8px 4px; padding: 4px 8px; font-size: 12px; }
+.phone-fit .phone-body { gap: 6px; padding: 8px 10px; }
+.phone-fit .phone, .phone-fit .phone-queue, .phone-fit .phone-notes { scrollbar-width: none; }
+.phone-fit .phone::-webkit-scrollbar { display: none; }
+.phone-numbers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.phone-number-card { padding: 4px 8px; }
+.phone-number-card strong { font-size: 12px; }

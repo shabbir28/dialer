@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { CallbackScheduler, CallbacksPanel, callbackError, toUtc, useCallbacks, type CallbackDraft, type CallbackItem } from './Callbacks'
+import { CallbackScheduler, callbackError, toUtc, useCallbacks, type CallbackDraft, type CallbackItem } from './Callbacks'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AudioLines, BellRing, Delete, Grid3x3, Mic, MicOff, Pause, Phone, PhoneForwarded, PhoneIncoming, PhoneOff, CircleDot, Users, Play, RefreshCw, Volume2, VolumeX } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -898,8 +898,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
             <AutoDialMode mode={paused ? 'pause' : mode} onChange={changeMode}
               disabled={!assignment.isSuccess || changingControls || (phase !== 'idle' && !autoCall)}
               activeDisabled={!!autoUnavailable} pauseDisabled={!assignment.data?.data.can_pause && !paused} />
-            {callbacks.data && <CallbacksPanel base={base} data={callbacks.data} busy={phase !== 'idle' || paused === true}
-              onDial={(item) => { setMode('manual'); setNumber(item.number.replace(/\s/g, '')); setActiveCallback(item) }} />}
+            
             {callbacks.data?.settings.show_previous && activeCallback && (activeCallback.comments || activeCallback.name) && (
               <div className="phone-prev-callback" role="note"><b>Callback · {activeCallback.name ?? activeCallback.number}</b>
                 <span>Set for {new Date(activeCallback.scheduled_at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
