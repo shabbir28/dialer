@@ -1182,3 +1182,5 @@ Remaining external work includes real Redis, approved native inventory/licenses,
 - Every number passes `OriginateGuard` (Do Not Call list, revoked consent, calling hours). A number saved with the Do Not Call disposition is on the DNC list and is never dialed again. **Only the numbers in `DIALER_LAB_DESTINATIONS` are dialed** unless `DIALER_AUTO_DIAL_ANY=true`.
 - `LiveCallTracker` now follows `QueueCallerJoin` so a waiting call has a record; the AMI login needs the `agent` class (`apply-call-controls.sh` sets it).
 - Tests: `AutoDialerTest` (6, passing). The real Asterisk path (Originate, QueuePause, queue ring) is not exercised by automated tests; it needs a live call on the lab server.
+
+- Queue list now has a **Take call** button (`POST /softphone/queue/{call}/take`): the waiting customer is redirected out of the queue to the agent's own extension. Only a call still waiting in the workspace queue can be taken, by an agent who receives queue calls and is not on a call. Test: `AutoDialerTest` (7 passing); the real redirect needs a live call.

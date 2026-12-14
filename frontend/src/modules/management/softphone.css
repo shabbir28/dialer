@@ -133,6 +133,8 @@
 .phone-queue-list li span { display: grid; min-width: 0; }
 .phone-queue-list li small { color: var(--quiet); font-size: 12px; overflow-wrap: anywhere; }
 .phone-queue-list time { font-variant-numeric: tabular-nums; font-weight: 700; }
+.phone-queue-take { flex: none; min-height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--accent, #2563eb); color: #fff; font-weight: 700; cursor: pointer; }
+.phone-queue-take:disabled { opacity: .6; cursor: default; }
 .phone { display: flex; flex-direction: column; }
 .phone-incoming { order: -1; border-bottom: 1px solid var(--line); background: var(--selected); }
 .phone-inbound-number { margin: 0; color: var(--quiet); font-size: 13px; }

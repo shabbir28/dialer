@@ -36,7 +36,8 @@ final class AutoDialerTest extends WorkspaceTestCase
         $this->putJson('/api/v1/organizations/'.$this->org.'/campaign-assignments/'.$id, ['campaign_ids' => [$this->campaign]])->assertOk();
         $this->agent = User::find($id);
         DB::table('configuration_records')->insert(['organization_id' => $this->org, 'kind' => 'extension-profiles', 'name' => 'Line 1001', 'version' => 1, 'created_at' => now(), 'updated_at' => now(),
-            'fields' => json_encode(['assigned_user_id' => $id, 'softphone' => 'Yes', 'status' => 'Active', 'number' => '1001'])]);
+            'fields' => json_encode(['assigned_user_id' => $id, 'softphone' => 'Yes', 'status' => 'Active', 'number' => '1001', 'asset_code' => 'EP1001'])]);
+        DB::table('carrier_assets')->insert(['organization_id' => $this->org, 'code' => 'EP1001', 'kind' => 'endpoint', 'name' => 'Line 1001']);
         $this->list = DB::table('lead_lists')->insertGetId(['organization_id' => $this->org, 'name' => 'Upload', 'fields' => '[]']);
         DB::table('configuration_records')->insert(['organization_id' => $this->org, 'kind' => 'list-preferences', 'name' => (string) $this->list, 'version' => 1, 'created_at' => now(), 'updated_at' => now(),
             'fields' => json_encode(['campaign_id' => $this->campaign, 'active' => true])]);
@@ -151,5 +152,32 @@ final class AutoDialerTest extends WorkspaceTestCase
         $this->getJson('/api/v1/organizations/'.$this->org.'/softphone/queue')->assertJsonPath('data.total', 1);
         $tracker->handle(['Event' => 'Hangup', 'Channel' => 'PJSIP/connectivo-0000000e']);
         $this->getJson('/api/v1/organizations/'.$this->org.'/softphone/queue')->assertJsonPath('data.total', 0);
+    }
+
+    public function test_an_agent_takes_a_waiting_call_from_the_queue_list(): void
+    {
+        $tracker = app(\App\Modules\CallControl\LiveCallTracker::class);
+        $tracker->handle(['Event' => 'QueueCallerJoin', 'Queue' => 'org'.$this->org.'support', 'Linkedid' => '1765000001.1', 'Channel' => 'PJSIP/connectivo-0000001a', 'CallerIDNum' => '12092592594']);
+        $call = (int) DB::table('call_records')->where('organization_id', $this->org)->value('id');
+        $moved = [];
+        $this->app->instance(CallProvider::class, new class($moved) implements CallProvider {
+            public function __construct(private array &$moved) {}
+            public function supports(string $operation): bool { return true; }
+            public function perform(int $organizationId, string $operation, array $parameters): array
+            {
+                $this->moved[] = [$operation, $parameters];
+                return ['mode' => 'live', 'dispatched' => true, 'provider_ref' => 'taken'];
+            }
+        });
+        $this->asMember($this->agent);
+        $url = '/api/v1/organizations/'.$this->org.'/softphone/queue/'.$call.'/take';
+        $this->postJson($url)->assertOk()->assertJsonPath('data.dispatched', true);
+        self::assertSame([['transfer', ['channel' => 'PJSIP/connectivo-0000001a', 'extension' => '1001']]], $moved);
+        $this->assertDatabaseHas('identity_audit_events', ['action' => 'softphone.queue.taken', 'resource_id' => (string) $call]);
+        // A call that is not waiting, or belongs to another workspace, cannot be taken.
+        $this->postJson('/api/v1/organizations/'.$this->org.'/softphone/queue/999999999/take')->assertStatus(409);
+        DB::table('users')->where('id', $this->agent->id)->update(['receives_queue_calls' => false]);
+        $this->asMember(User::find($this->agent->id));
+        $this->postJson($url)->assertForbidden();
     }
 }
