@@ -31,7 +31,7 @@ final class AutoDialer
     private const CALL_SECONDS = 45;
     private const IN_FLIGHT_SECONDS = 60;
     /** How long the customer's phone may ring before the dialer gives up (carriers can take 30 s or more to ring through). */
-    private const RING_SECONDS = 45;
+    private const RING_SECONDS = 37;
     private const RETRY_MINUTES = 60;
     private const MAX_ATTEMPTS = 3;
     private const CANDIDATES = 25;
