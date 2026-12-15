@@ -10,6 +10,8 @@ import type { CampaignRow } from '../configuration-review/CampaignWorkspace'
 import { defaultSettings, fieldByKey, readSettings, sections, writeSettings, type CoreOptions, type ViciField } from './vicidial'
 import { TableEditor, TableListing, tables } from './CampaignTables'
 import { usePaging } from '../../usePaging'
+import { RowActions } from '../../DataTable'
+import { CampaignUsersButton } from './CampaignUsers'
 import './campaigns.css'
 
 /** The fields VICIdial asks for on "Add A New Campaign", in its order. */
@@ -92,6 +94,20 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
     onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['registry', base] }); notify('Campaign saved') },
     onError: (error) => notify(errorText(error)),
   })
+  const [renaming, setRenaming] = useState<CampaignRow | null>(null)
+  const [deleting, setDeleting] = useState<CampaignRow | null>(null)
+  const [newName, setNewName] = useState('')
+  const rename = useMutation({
+    mutationFn: (row: CampaignRow) => apiRequest(base + '/' + row.id, { method: 'PATCH', body: JSON.stringify({ name: newName.trim() }) }),
+    onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['registry', base] }); notify('Campaign renamed'); setRenaming(null) },
+  })
+  const remove = useMutation({
+    mutationFn: (row: CampaignRow) => apiRequest(base + '/' + row.id + '/permanent', { method: 'DELETE' }),
+    onSuccess: async () => {
+      await Promise.all([cache.invalidateQueries({ queryKey: ['registry'] }), cache.invalidateQueries({ queryKey: ['campaign-dids'] }), cache.invalidateQueries({ queryKey: ['campaign-assignments'] })])
+      notify('Campaign deleted'); setDeleting(null)
+    },
+  })
   const orgBase = base.replace(/\/campaigns$/, '')
   const dids = useQuery({ queryKey: ['campaign-dids', orgBase], queryFn: ({ signal }) => readDirectory<DidRow>(orgBase + '/campaign-dids', signal) })
   const removeDid = useMutation({
@@ -122,7 +138,7 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
       {shown.length === 0 ? <EmptyState title="No campaigns yet" /> : (
         <div className="vc-scroll">
           <table className="vc-table">
-            <thead><tr><th>Campaign</th><th>Numbers</th><th>Active</th><th>Group</th><th>Dial method</th><th>Level</th><th>Lead order</th><th>Dial statuses</th><th aria-label="Actions" /></tr></thead>
+            <thead><tr><th>Campaign</th><th>Numbers</th><th>Active</th><th>Group</th><th>Dial method</th><th>Level</th><th>Lead order</th><th>Dial statuses</th><th>View users</th><th>Actions</th></tr></thead>
             <tbody>
               {paged.rows.map((r) => {
                 const s = readSettings(optionsOf(r))
@@ -153,7 +169,12 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
                     <td>{s.auto_dial_level}</td>
                     <td>{s.lead_order}</td>
                     <td className="vc-statuses">{s.dial_statuses}</td>
-                    <td><button type="button" className="vc-link" onClick={() => onModify(r.id)}>Modify</button></td>
+                    <td className="vc-users"><CampaignUsersButton row={r} rows={rows} /></td>
+                    <td className="vc-actions"><RowActions name={r.name}>
+                      <Button onClick={() => onModify(r.id)}>Modify</Button>
+                      {canEdit && <Button onClick={() => { setNewName(r.name); setRenaming(r) }}>Edit</Button>}
+                      {canEdit && <Button variant="danger" onClick={() => setDeleting(r)}>Delete</Button>}
+                    </RowActions></td>
                   </tr>
                 )
               })}
@@ -162,6 +183,26 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
         </div>
       )}
       {paged.pager}
+      {renaming && (
+        <Modal title={'Edit ' + renaming.name} onClose={() => { if (!rename.isPending) setRenaming(null) }}>
+          <form className="vc-didform" onSubmit={(e) => { e.preventDefault(); if (newName.trim()) rename.mutate(renaming) }}>
+            <label className="vc-row"><span className="vc-label">Campaign name</span>
+              <input aria-label="Campaign name" required autoFocus maxLength={100} value={newName} onChange={(e) => setNewName(e.target.value)} /></label>
+            <p className="vc-muted">All other settings are on the Modify screen.</p>
+            {rename.isError && <p className="vc-error" role="alert">{errorText(rename.error)}</p>}
+            <div className="actions"><Button type="submit" variant="primary" disabled={rename.isPending || !newName.trim()}>{rename.isPending ? 'Saving…' : 'Save'}</Button><Button type="button" onClick={() => setRenaming(null)} disabled={rename.isPending}>Cancel</Button></div>
+          </form>
+        </Modal>
+      )}
+      {deleting && (
+        <Modal title={'Delete ' + deleting.name + '?'} onClose={() => { if (!remove.isPending) setDeleting(null) }}>
+          <div className="vc-didform">
+            <p>This deletes <b>{deleting.name}</b>{rows.some((x) => x.parent_id === deleting.id) ? ', its groups' : ''}, its numbers, its user assignments and its settings for good. It is not kept under archived and cannot be undone.</p>
+            {remove.isError && <p className="vc-error" role="alert">{errorText(remove.error)}</p>}
+            <div className="actions"><Button type="button" variant="danger" disabled={remove.isPending} onClick={() => remove.mutate(deleting)}>{remove.isPending ? 'Deleting…' : 'Delete permanently'}</Button><Button type="button" onClick={() => setDeleting(null)} disabled={remove.isPending}>Cancel</Button></div>
+          </div>
+        </Modal>
+      )}
       {adding && <AddDid orgBase={orgBase} trunks={trunks} campaign={adding.campaign} initial={adding.scope} onClose={() => setAdding(null)} />}
       {editing && <AddDid orgBase={orgBase} trunks={trunks} edit={editing} initial={editing.scope} onClose={() => setEditing(null)} />}
     </div>
@@ -173,10 +214,14 @@ function AddDid({ orgBase, trunks, campaign, edit, initial, onClose }: { orgBase
   const { notify } = useWorkspace()
   const [scope, setScope] = useState(initial)
   const [number, setNumber] = useState(edit ? showDid(edit.did) : '')
+  const [more, setMore] = useState<string[]>([])                            // extra numbers added in the same form (new numbers only)
   const [kept, setKept] = useState<string[]>(edit ? codesOf(edit) : [])   // IPs already in the inventory that stay allowed for this number
   const [ips, setIps] = useState<string[]>([''])                          // new IP addresses typed in this form
   const typed = ips.map((v) => v.trim()).filter(Boolean)
   const bad = typed.filter((v) => !/^(\d{1,3}\.){3}\d{1,3}$/.test(v) || v.split('.').some((n) => Number(n) > 255))
+  const badNumber = (v: string) => !/^\+?[0-9 ()\-.]{7,24}$/.test(v.trim())
+  const extra = more.map((v) => v.trim()).filter(Boolean)
+  const badMore = extra.filter(badNumber)
   const lineOf = (code: string) => trunkLine(trunks.find((t) => t.code === code)) || code
   const save = useMutation({
     mutationFn: async () => {
@@ -193,18 +238,31 @@ function AddDid({ orgBase, trunks, campaign, edit, initial, onClose }: { orgBase
         codes.push(code)
       }
       if (edit) return apiRequest(orgBase + '/campaign-dids/' + edit.id, { method: 'PATCH', body: JSON.stringify({ did: number.trim(), carrier_codes: codes }) })
-      return apiRequest(orgBase + '/campaign-dids', { method: 'POST', body: JSON.stringify({ did: number.trim(), scope, ...(scope === 'campaign' && campaign ? { campaign_id: campaign.id } : {}), carrier_codes: codes }) })
+      // Every number gets the same type and the same allowed IPs. A number that fails stays in the form; the IPs just saved are kept for the retry.
+      const failed: string[] = []
+      let firstError: unknown = null
+      for (const did of [number.trim(), ...extra]) {
+        try {
+          await apiRequest(orgBase + '/campaign-dids', { method: 'POST', body: JSON.stringify({ did, scope, ...(scope === 'campaign' && campaign ? { campaign_id: campaign.id } : {}), carrier_codes: codes }) })
+        } catch (error) { failed.push(did); firstError ??= error }
+      }
+      if (failed.length > 0) {
+        setKept(codes); setIps(['']); setNumber(failed[0]!); setMore(failed.slice(1))
+        await Promise.all([cache.invalidateQueries({ queryKey: ['campaign-dids', orgBase] }), cache.invalidateQueries({ queryKey: ['did-trunk-assets', orgBase] }), cache.invalidateQueries({ queryKey: ['did-trunk-profiles', orgBase] })])
+        throw new ApiError(0, failed.length + ' number(s) were not added (' + failed.join(', ') + '): ' + errorText(firstError))
+      }
+      return null
     },
     onSuccess: async () => {
       await Promise.all([cache.invalidateQueries({ queryKey: ['campaign-dids', orgBase] }), cache.invalidateQueries({ queryKey: ['did-trunk-assets', orgBase] }), cache.invalidateQueries({ queryKey: ['did-trunk-profiles', orgBase] }),
         cache.invalidateQueries({ queryKey: ['registry'] })])
-      notify(edit ? 'Number saved' : 'Number added'); onClose()
+      notify(edit ? 'Number saved' : extra.length > 0 ? extra.length + 1 + ' numbers added' : 'Number added'); onClose()
     },
   })
   const name = campaign?.name ?? edit?.campaign_name ?? 'every campaign'
   return (
     <Modal title={(edit ? 'Edit DID · ' : 'Add a DID · ') + name} onClose={() => { if (!save.isPending) onClose() }}>
-      <form className="vc-didform" onSubmit={(e) => { e.preventDefault(); if (bad.length === 0) save.mutate() }}>
+      <form className="vc-didform" onSubmit={(e) => { e.preventDefault(); if (bad.length === 0 && badMore.length === 0) save.mutate() }}>
         {!edit && <div className="vc-choice" role="radiogroup" aria-label="Type of number">
           <label className={scope === 'campaign' ? 'on' : ''}><input type="radio" name="scope" checked={scope === 'campaign'} onChange={() => setScope('campaign')} />
             <PhoneCall size={18} aria-hidden="true" /><b>Campaign DID</b><small>Calls to this number reach only {name}'s agents.</small></label>
@@ -214,6 +272,16 @@ function AddDid({ orgBase, trunks, campaign, edit, initial, onClose }: { orgBase
         {edit && <p className="vc-muted">{edit.scope === 'inbound' ? 'Inbound DID: reaches the agents of every campaign.' : 'Campaign DID: reaches only ' + name + "'s agents."}</p>}
         <label className="vc-row"><span className="vc-label">Phone number</span>
           <input aria-label="Phone number" required autoFocus inputMode="tel" maxLength={24} placeholder="e.g. +1 555 010 0100" value={number} onChange={(e) => setNumber(e.target.value)} /></label>
+        {!edit && more.map((value, index) => (
+          <div className="vc-ipin" key={index}>
+            <label className="vc-row"><span className="vc-label">Phone number {index + 2}</span>
+              <input aria-label={'Phone number ' + (index + 2)} inputMode="tel" maxLength={24} placeholder="e.g. +1 555 010 0101" value={value}
+                onChange={(e) => setMore(more.map((v, k) => (k === index ? e.target.value : v)))} /></label>
+            <button type="button" className="vc-ipremove" aria-label={'Remove phone number ' + (index + 2)} onClick={() => setMore(more.filter((_, k) => k !== index))}><X size={14} /></button>
+          </div>
+        ))}
+        {!edit && <Button type="button" onClick={() => setMore([...more, ''])}>+ Add another number</Button>}
+        {badMore.length > 0 && <p className="vc-error" role="alert">Enter each number with 7 to 24 digits, like +1 555 010 0100.</p>}
         <fieldset className="vc-trunk">
           <legend>Allow the carrier's IPs (whitelist)</legend>
           {kept.length > 0 && <ul className="vc-iplist" aria-label="Allowed IPs">
@@ -234,7 +302,7 @@ function AddDid({ orgBase, trunks, campaign, edit, initial, onClose }: { orgBase
         </fieldset>
         <p className="vc-muted">Either way the agent who has been free the longest is rung first. Agents who are paused, on a call or in Manual mode are skipped.</p>
         {save.isError && <p className="vc-error" role="alert">{errorText(save.error)}</p>}
-        <div className="actions"><Button type="submit" variant="primary" disabled={save.isPending || !number.trim() || bad.length > 0}>{save.isPending ? 'Saving…' : edit ? 'Save changes' : 'Add number'}</Button><Button type="button" onClick={onClose} disabled={save.isPending}>Cancel</Button></div>
+        <div className="actions"><Button type="submit" variant="primary" disabled={save.isPending || !number.trim() || bad.length > 0 || badMore.length > 0}>{save.isPending ? 'Saving…' : edit ? 'Save changes' : extra.length > 0 ? 'Add ' + (extra.length + 1) + ' numbers' : 'Add number'}</Button><Button type="button" onClick={onClose} disabled={save.isPending}>Cancel</Button></div>
       </form>
     </Modal>
   )

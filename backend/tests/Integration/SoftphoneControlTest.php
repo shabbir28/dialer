@@ -171,6 +171,37 @@ final class SoftphoneControlTest extends TestCase
         $this->postJson($this->url('warm-transfer'), ['extension' => '1002'])->assertOk()->assertJsonPath('data.connect', 'RINGING');
     }
 
+    public function test_when_the_customer_hangs_up_everyone_left_in_the_transfer_conference_is_hung_up(): void
+    {
+        $hung = new \ArrayObject();
+        $this->app->instance(\App\Modules\CallControl\ConferenceHangup::class, new class($hung) extends \App\Modules\CallControl\ConferenceHangup {
+            public function __construct(private \ArrayObject $hung) {}
+
+            public function channels(array $channels): void
+            {
+                foreach ($channels as $channel) {
+                    $this->hung->append($channel);
+                }
+            }
+        });
+        $room = 'c-0123456789';
+        foreach (['PJSIP/1001-0000000a', 'PJSIP/1002-0000000c', 'PJSIP/connectivo-0000000b'] as $channel) {
+            $this->event(['Event' => 'ConfbridgeJoin', 'Conference' => $room, 'Channel' => $channel]);
+        }
+        // The agent leaving (the transfer completes) leaves the other two talking.
+        $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => $room, 'Channel' => 'PJSIP/1001-0000000a']);
+        self::assertSame([], $hung->getArrayCopy());
+        // The customer hangs up: the person transferred to is hung up too.
+        $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => $room, 'Channel' => 'PJSIP/connectivo-0000000b']);
+        self::assertSame(['PJSIP/1002-0000000c'], $hung->getArrayCopy());
+
+        // The customer waiting alone in the waiting room is not a transfer conference.
+        $this->event(['Event' => 'ConfbridgeJoin', 'Conference' => 'w-0123456789', 'Channel' => 'PJSIP/connectivo-0000000d']);
+        $this->event(['Event' => 'ConfbridgeJoin', 'Conference' => 'w-0123456789', 'Channel' => 'PJSIP/1003-0000000e']);
+        $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => 'w-0123456789', 'Channel' => 'PJSIP/connectivo-0000000d']);
+        self::assertSame(['PJSIP/1002-0000000c'], $hung->getArrayCopy());
+    }
+
     public function test_warm_transfer_needs_a_connected_call_and_a_known_extension(): void
     {
         $this->postJson($this->url('warm-transfer'), ['extension' => '1002'])->assertOk()->assertJsonPath('data.mode', 'simulation')->assertJsonPath('data.dispatched', false);

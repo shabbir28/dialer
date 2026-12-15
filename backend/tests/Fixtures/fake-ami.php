@@ -21,7 +21,7 @@ while (($line = fgets($client)) !== false) {
     $secretOk = ! str_contains(implode('|', $block), 'Secret: wrong');
     if ($action === 'Action: Login') {
         fwrite($client, $secretOk ? "Response: Success\r\nMessage: Authentication accepted\r\n\r\n" : "Response: Error\r\nMessage: Authentication failed\r\n\r\n");
-    } elseif (in_array($action, ['Action: Originate', 'Action: Redirect'], true)) {
+    } elseif (in_array($action, ['Action: Originate', 'Action: Redirect', 'Action: Hangup'], true)) {
         fwrite($client, "Response: Success\r\nMessage: Originate successfully queued\r\n\r\n");
     } elseif ($action === 'Action: Logoff') {
         break;
