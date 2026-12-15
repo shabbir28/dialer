@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { ChevronDown, ChevronRight, PhoneCall, PhoneIncoming, Search, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, Pencil, PhoneCall, PhoneIncoming, Search, X } from 'lucide-react'
 import { Button, EmptyState, ErrorState, Modal, Skeleton } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
 import { ApiError, apiRequest } from '../../workspace-api'
@@ -16,7 +16,8 @@ import './campaigns.css'
 const ADD_FIELDS = ['campaign_description', 'user_group', 'active', 'park_file_name', 'web_form_address', 'allow_closers', 'hopper_level',
   'auto_dial_level', 'next_agent_call', 'local_call_time', 'voicemail_ext', 'script_id', 'get_call_launch']
 
-interface DidRow { id: number; did: string; scope: 'campaign' | 'inbound'; campaign_id: number | null; campaign_name: string | null; carrier_code: string | null }
+interface DidRow { id: number; did: string; scope: 'campaign' | 'inbound'; campaign_id: number | null; campaign_name: string | null; carrier_code: string | null; carrier_codes?: string[] }
+const codesOf = (d: DidRow) => (d.carrier_codes?.length ? d.carrier_codes : d.carrier_code ? [d.carrier_code] : [])
 interface Trunk { code: string; name: string; host: string; port: string; transport: string }
 const profileText = (value: unknown) => (typeof value === 'string' || typeof value === 'number' ? String(value) : '')
 
@@ -102,6 +103,7 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
   const trunks = useTrunks(orgBase)
   const trunkOf = (code: string | null) => trunks.find((t) => t.code === code)
   const [adding, setAdding] = useState<{ campaign: CampaignRow; scope: 'campaign' | 'inbound' } | null>(null)
+  const [editing, setEditing] = useState<DidRow | null>(null)
   const inboundDids = (dids.data ?? []).filter((d) => d.scope === 'inbound')
   const [activeOnly, setActiveOnly] = useState(false)
   const ordered = rows.filter((r) => !r.parent_id).flatMap((parent) => [parent, ...rows.filter((r) => r.parent_id === parent.id)])
@@ -115,7 +117,7 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
       </div>
       {inboundDids.length > 0 && (
         <div className="vc-didbar"><PhoneIncoming size={14} aria-hidden="true" /><b>Inbound numbers (ring every campaign):</b>
-          {inboundDids.map((d) => <span key={d.id} className="vc-chip inbound" title={trunkLine(trunkOf(d.carrier_code))}>{showDid(d.did)}{d.carrier_code && <em>{trunkLine(trunkOf(d.carrier_code)) || d.carrier_code}</em>}{canEdit && <button type="button" aria-label={'Remove ' + d.did} onClick={() => removeDid.mutate(d.id)}><X size={12} /></button>}</span>)}
+          {inboundDids.map((d) => <span key={d.id} className="vc-chip inbound" title={codesOf(d).map((c) => trunkLine(trunkOf(c)) || c).join('\n')}>{showDid(d.did)}{codesOf(d).map((c) => <em key={c}>{trunkLine(trunkOf(c)) || c}</em>)}{canEdit && <button type="button" aria-label={'Edit ' + d.did} onClick={() => setEditing(d)}><Pencil size={11} /></button>}{canEdit && <button type="button" aria-label={'Remove ' + d.did} onClick={() => removeDid.mutate(d.id)}><X size={12} /></button>}</span>)}
         </div>
       )}
       {shown.length === 0 ? <EmptyState title="No campaigns yet" /> : (
@@ -132,7 +134,8 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
                       {(dids.data ?? []).filter((d) => d.scope === 'campaign' && d.campaign_id === r.id).map((d) => (
                         <div key={d.id} className="vc-did">
                           <PhoneCall size={13} aria-hidden="true" /><b>{showDid(d.did)}</b>
-                          {d.carrier_code && <small>{trunkLine(trunkOf(d.carrier_code)) || d.carrier_code}</small>}
+                          {codesOf(d).map((c) => <small key={c}>{trunkLine(trunkOf(c)) || c}</small>)}
+                          {canEdit && <button type="button" className="vc-did-edit" aria-label={'Edit ' + d.did} onClick={() => setEditing(d)}><Pencil size={12} /></button>}
                           {canEdit && <button type="button" aria-label={'Remove ' + d.did} onClick={() => removeDid.mutate(d.id)}><X size={12} /></button>}
                         </div>
                       ))}
@@ -161,69 +164,90 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
       )}
       {paged.pager}
       {adding && <AddDid orgBase={orgBase} trunks={trunks} campaign={adding.campaign} initial={adding.scope} onClose={() => setAdding(null)} />}
+      {editing && <AddDid orgBase={orgBase} trunks={trunks} edit={editing} initial={editing.scope} onClose={() => setEditing(null)} />}
     </div>
   )
 }
 
-function AddDid({ orgBase, trunks, campaign, initial, onClose }: { orgBase: string; trunks: Trunk[]; campaign: CampaignRow; initial: 'campaign' | 'inbound'; onClose: () => void }) {
+function AddDid({ orgBase, trunks, campaign, edit, initial, onClose }: { orgBase: string; trunks: Trunk[]; campaign?: CampaignRow; edit?: DidRow; initial: 'campaign' | 'inbound'; onClose: () => void }) {
   const cache = useQueryClient()
   const { notify } = useWorkspace()
   const [scope, setScope] = useState(initial)
-  const [number, setNumber] = useState('')
-  const [carrier, setCarrier] = useState('')          // '' none, NEW_TRUNK, or a trunk code
+  const [number, setNumber] = useState(edit ? showDid(edit.did) : '')
+  const [chosen, setChosen] = useState<string[]>(edit ? codesOf(edit) : [])     // trunk codes this number is allowed from
+  const [pick, setPick] = useState('')                                          // the trunk being added: '' none, NEW_TRUNK, or a trunk code
   const [fresh, setFresh] = useState({ name: '', host: '', port: '5060', transport: 'UDP' })
-  const add = useMutation({
+  const [created, setCreated] = useState<(Trunk & { code: string })[]>([])      // new IPs, saved to the inventory when the form is saved
+  const known = [...trunks, ...created]
+  const lineOf = (code: string) => trunkLine(known.find((t) => t.code === code)) || code
+  const free = trunks.filter((t) => !chosen.includes(t.code))
+  const freshOk = fresh.name.trim() !== '' && fresh.host.trim() !== '' && Number(fresh.port) >= 1 && Number(fresh.port) <= 65535
+  function addPicked() {
+    if (pick === NEW_TRUNK) {
+      if (!freshOk) return
+      const code = 'TRK-' + crypto.randomUUID().slice(0, 12).toUpperCase()
+      setCreated([...created, { code, name: fresh.name.trim(), host: fresh.host.trim(), port: fresh.port, transport: fresh.transport }])
+      setChosen([...chosen, code]); setFresh({ name: '', host: '', port: '5060', transport: 'UDP' })
+    } else if (pick) setChosen([...chosen, pick])
+    setPick('')
+  }
+  const save = useMutation({
     mutationFn: async () => {
-      let code = carrier === '' || carrier === NEW_TRUNK ? null : carrier
-      if (carrier === NEW_TRUNK) {
-        // The IP goes into the SIP Trunk Inventory (allowed by IP), and the number points at it.
-        code = 'TRK-' + crypto.randomUUID().slice(0, 12).toUpperCase()
-        await apiRequest(orgBase + '/carrier-assets', { method: 'POST', body: JSON.stringify({ name: fresh.name.trim(), code, kind: 'carrier', provider_key: null, profile: {
-          group_id: 1, driver: 'PJSIP', peer: 'Other SIP peer', host: fresh.host.trim(), port: Number(fresh.port), transport: fresh.transport, auth: 'IP allowlist', codec: 'PCMU',
+      // New IPs go into the SIP Trunk Inventory (allowed by IP) first; the number then points at all of its IPs.
+      for (const t of created.filter((c) => chosen.includes(c.code))) {
+        await apiRequest(orgBase + '/carrier-assets', { method: 'POST', body: JSON.stringify({ name: t.name, code: t.code, kind: 'carrier', provider_key: null, profile: {
+          group_id: 1, driver: 'PJSIP', peer: 'Other SIP peer', host: t.host, port: Number(t.port), transport: t.transport, auth: 'IP allowlist', codec: 'PCMU',
           dtmf: 'RFC4733', media: 'RTP', three_way: 'disabled', channel_limit: 1, status: 'ready' } }) })
       }
-      return apiRequest(orgBase + '/campaign-dids', { method: 'POST', body: JSON.stringify({ did: number.trim(), scope, ...(scope === 'campaign' ? { campaign_id: campaign.id } : {}), ...(code ? { carrier_code: code } : {}) }) })
+      if (edit) return apiRequest(orgBase + '/campaign-dids/' + edit.id, { method: 'PATCH', body: JSON.stringify({ did: number.trim(), carrier_codes: chosen }) })
+      return apiRequest(orgBase + '/campaign-dids', { method: 'POST', body: JSON.stringify({ did: number.trim(), scope, ...(scope === 'campaign' && campaign ? { campaign_id: campaign.id } : {}), carrier_codes: chosen }) })
     },
     onSuccess: async () => {
       await Promise.all([cache.invalidateQueries({ queryKey: ['campaign-dids', orgBase] }), cache.invalidateQueries({ queryKey: ['did-trunk-assets', orgBase] }), cache.invalidateQueries({ queryKey: ['did-trunk-profiles', orgBase] }),
         cache.invalidateQueries({ queryKey: ['registry'] })])
-      notify('Number added'); onClose()
+      notify(edit ? 'Number saved' : 'Number added'); onClose()
     },
   })
-  const freshOk = carrier !== NEW_TRUNK || (fresh.name.trim() !== '' && fresh.host.trim() !== '' && Number(fresh.port) >= 1 && Number(fresh.port) <= 65535)
+  const name = campaign?.name ?? edit?.campaign_name ?? 'every campaign'
   return (
-    <Modal title={'Add a DID · ' + campaign.name} onClose={() => { if (!add.isPending) onClose() }}>
-      <form className="vc-didform" onSubmit={(e) => { e.preventDefault(); add.mutate() }}>
-        <div className="vc-choice" role="radiogroup" aria-label="Type of number">
+    <Modal title={(edit ? 'Edit DID · ' : 'Add a DID · ') + name} onClose={() => { if (!save.isPending) onClose() }}>
+      <form className="vc-didform" onSubmit={(e) => { e.preventDefault(); if (pick && (pick !== NEW_TRUNK || freshOk)) addPicked(); else save.mutate() }}>
+        {!edit && <div className="vc-choice" role="radiogroup" aria-label="Type of number">
           <label className={scope === 'campaign' ? 'on' : ''}><input type="radio" name="scope" checked={scope === 'campaign'} onChange={() => setScope('campaign')} />
-            <PhoneCall size={18} aria-hidden="true" /><b>Campaign DID</b><small>Calls to this number reach only {campaign.name}'s agents.</small></label>
+            <PhoneCall size={18} aria-hidden="true" /><b>Campaign DID</b><small>Calls to this number reach only {name}'s agents.</small></label>
           <label className={scope === 'inbound' ? 'on' : ''}><input type="radio" name="scope" checked={scope === 'inbound'} onChange={() => setScope('inbound')} />
             <PhoneIncoming size={18} aria-hidden="true" /><b>Inbound DID</b><small>Calls to this number reach the agents of every campaign.</small></label>
-        </div>
+        </div>}
+        {edit && <p className="vc-muted">{edit.scope === 'inbound' ? 'Inbound DID: reaches the agents of every campaign.' : 'Campaign DID: reaches only ' + name + "'s agents."}</p>}
         <label className="vc-row"><span className="vc-label">Phone number</span>
           <input aria-label="Phone number" required autoFocus inputMode="tel" maxLength={24} placeholder="e.g. +1 555 010 0100" value={number} onChange={(e) => setNumber(e.target.value)} /></label>
         <fieldset className="vc-trunk">
-          <legend>Allow the carrier's IP (whitelist)</legend>
-          <label className="vc-row"><span className="vc-label">SIP trunk</span>
-            <select aria-label="SIP trunk" value={carrier} onChange={(e) => setCarrier(e.target.value)}>
-              <option value="">No IP for now</option>
-              {trunks.map((t) => <option key={t.code} value={t.code}>{trunkLine(t)}</option>)}
+          <legend>Allow the carrier's IPs (whitelist)</legend>
+          {chosen.length > 0 && <ul className="vc-iplist" aria-label="Allowed IPs">
+            {chosen.map((code) => <li key={code}><span>{lineOf(code)}</span>
+              <button type="button" aria-label={'Remove ' + lineOf(code)} onClick={() => { setChosen(chosen.filter((c) => c !== code)); setCreated(created.filter((c) => c.code !== code)) }}><X size={12} /></button></li>)}
+          </ul>}
+          <label className="vc-row"><span className="vc-label">{chosen.length ? 'Add another IP' : 'SIP trunk'}</span>
+            <select aria-label="SIP trunk" value={pick} onChange={(e) => setPick(e.target.value)}>
+              <option value="">{chosen.length ? 'Choose an IP to add' : 'No IP for now'}</option>
+              {free.map((t) => <option key={t.code} value={t.code}>{trunkLine(t)}</option>)}
               <option value={NEW_TRUNK}>+ Add a new IP</option>
             </select></label>
-          {carrier === NEW_TRUNK && <div className="vc-newtrunk">
-            <label className="vc-row"><span className="vc-label">Trunk name</span><input aria-label="Trunk name" required maxLength={100} placeholder="e.g. Connectivo" value={fresh.name} onChange={(e) => setFresh({ ...fresh, name: e.target.value })} /></label>
-            <label className="vc-row"><span className="vc-label">IP address</span><input aria-label="IP address" required maxLength={253} placeholder="e.g. 203.0.113.10" value={fresh.host} onChange={(e) => setFresh({ ...fresh, host: e.target.value })} /></label>
+          {pick === NEW_TRUNK && <div className="vc-newtrunk">
+            <label className="vc-row"><span className="vc-label">Trunk name</span><input aria-label="Trunk name" maxLength={100} placeholder="e.g. Connectivo" value={fresh.name} onChange={(e) => setFresh({ ...fresh, name: e.target.value })} /></label>
+            <label className="vc-row"><span className="vc-label">IP address</span><input aria-label="IP address" maxLength={253} placeholder="e.g. 203.0.113.10" value={fresh.host} onChange={(e) => setFresh({ ...fresh, host: e.target.value })} /></label>
             <div className="vc-two">
-              <label className="vc-row"><span className="vc-label">Port</span><input aria-label="Port" required inputMode="numeric" maxLength={5} value={fresh.port} onChange={(e) => setFresh({ ...fresh, port: e.target.value.replace(/\D/g, '') })} /></label>
+              <label className="vc-row"><span className="vc-label">Port</span><input aria-label="Port" inputMode="numeric" maxLength={5} value={fresh.port} onChange={(e) => setFresh({ ...fresh, port: e.target.value.replace(/\D/g, '') })} /></label>
               <label className="vc-row"><span className="vc-label">Transport</span>
                 <select aria-label="Transport" value={fresh.transport} onChange={(e) => setFresh({ ...fresh, transport: e.target.value })}><option>UDP</option><option>TCP</option><option>TLS</option></select></label>
             </div>
             <small className="vc-muted">Saved in the SIP Trunk Inventory with authentication "IP allowlist".</small>
           </div>}
+          {pick && <Button type="button" onClick={addPicked} disabled={pick === NEW_TRUNK && !freshOk}>Add this IP</Button>}
         </fieldset>
         <p className="vc-muted">Either way the agent who has been free the longest is rung first. Agents who are paused, on a call or in Manual mode are skipped.</p>
-        {add.isError && <p className="vc-error" role="alert">{errorText(add.error)}</p>}
-        <div className="actions"><Button type="submit" variant="primary" disabled={add.isPending || !number.trim() || !freshOk}>{add.isPending ? 'Adding…' : 'Add number'}</Button><Button type="button" onClick={onClose} disabled={add.isPending}>Cancel</Button></div>
+        {save.isError && <p className="vc-error" role="alert">{errorText(save.error)}</p>}
+        <div className="actions"><Button type="submit" variant="primary" disabled={save.isPending || !number.trim() || !!pick} onClick={(e) => { e.preventDefault(); save.mutate() }}>{save.isPending ? 'Saving…' : edit ? 'Save changes' : 'Add number'}</Button><Button type="button" onClick={onClose} disabled={save.isPending}>Cancel</Button></div>
       </form>
     </Modal>
   )

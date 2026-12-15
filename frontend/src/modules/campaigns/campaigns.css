@@ -135,3 +135,11 @@
 .vc-newtrunk { display: grid; gap: 8px; }
 .vc-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .vc-trunk .vc-row { grid-template-columns: minmax(0, 1fr); }
+
+.vc-iplist { display: grid; gap: 6px; margin: 0 0 8px; padding: 0; list-style: none; }
+.vc-iplist li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px 6px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--subtle); font-size: 12.5px; }
+.vc-iplist button { display: grid; place-items: center; width: 20px; height: 20px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+.vc-iplist button:hover { color: var(--error, #d1343b); }
+.vc-did .vc-did-edit:hover { color: var(--accent); }
+.vc-did { align-items: flex-start; }
+.vc-did small { flex-basis: 100%; }
