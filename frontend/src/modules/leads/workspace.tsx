@@ -11,7 +11,6 @@ import { useWorkspace } from '../../workspace-context'
 import { Button, EmptyState, ErrorState, Field, Modal, PageHeader, RegisterSummary, Skeleton, Status, Tabs } from '../../ui'
 import '../call-times/call-times.css'
 import { DataTable } from '../../DataTable'
-import { AddLead } from './AddLead'
 import { LeadLoader } from './LeadLoader'
 import { downloadInventory } from '../inventory-csv'
 import { ListReset, ListSettings, ListStatistics } from './ListVicidialPanels'
@@ -433,6 +432,5 @@ export default [
   },
   { path: '/lists/add', title: 'Add A New List', group: 'Lists', icon: ListPlus, requiresOrg: true, authenticated: true, permission: 'leads.manage' as const,
     Component: () => <Navigate to={(useLocation().pathname.startsWith('/tools/') ? '/tools' : '/admin') + '/leads?action=new-list'} replace /> },
-  { path: '/lists/add-lead', title: 'Add A New Lead', group: 'Lists', icon: FilePlus2, requiresOrg: true, authenticated: true, permission: 'leads.manage' as const, Component: AddLead },
-  { path: '/lists/load-leads', title: 'Load New Leads', group: 'Lists', icon: Upload, requiresOrg: true, authenticated: true, permission: 'leads.manage' as const, Component: LeadLoader },
+  { path: '/lists/load-leads', title: 'Add Lead', group: 'Lists', icon: Upload, requiresOrg: true, authenticated: true, permission: 'leads.manage' as const, Component: LeadLoader },
 ] satisfies WorkspacePage[]
