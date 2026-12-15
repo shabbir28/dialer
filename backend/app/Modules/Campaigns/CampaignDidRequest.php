@@ -20,6 +20,7 @@ final class CampaignDidRequest extends ApiRequest
             'campaign-dids.store' => [
                 'did' => ['required', 'string', 'max:24', 'regex:/\A\+?[0-9 ()\-.]{7,24}\z/'],
                 'scope' => ['required', 'in:campaign,inbound'],
+                'carrier_code' => ['sometimes', 'nullable', 'string', 'regex:/\A[A-Z0-9][A-Z0-9_-]{0,47}\z/'],
                 'campaign_id' => ['required_if:scope,campaign', 'prohibited_if:scope,inbound', 'integer:strict', 'min:1'],
             ],
             default => [],

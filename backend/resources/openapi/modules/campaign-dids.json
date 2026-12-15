@@ -160,6 +160,13 @@
                   "campaign_id": {
                     "type": "integer",
                     "minimum": 1
+                  },
+                  "carrier_code": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^[A-Z0-9][A-Z0-9_-]{0,47}$"
                   }
                 }
               }
@@ -277,7 +284,8 @@
           "did",
           "scope",
           "campaign_id",
-          "campaign_name"
+          "campaign_name",
+          "carrier_code"
         ],
         "properties": {
           "id": {
@@ -304,6 +312,13 @@
               "string",
               "null"
             ]
+          },
+          "carrier_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Code of the SIP trunk (inventory) whose IP is allowed to send this number."
           }
         }
       },

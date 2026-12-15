@@ -83,4 +83,18 @@ final class CampaignDidTest extends WorkspaceTestCase
         $this->actingAs($agent, 'web')->withSession(['identity.version' => $agent->session_version, 'identity.expires_at' => now()->addHour()->timestamp]);
         $this->postJson('/api/v1/organizations/'.$this->org.'/campaign-dids', ['did' => '5550100444', 'scope' => 'inbound'])->assertForbidden();
     }
+
+    public function test_a_number_can_name_the_sip_trunk_whose_ip_is_allowed(): void
+    {
+        [$super, $organization] = $this->member();
+        $this->org = $organization->id;
+        $this->asMember($super);
+        $base = '/api/v1/organizations/'.$this->org;
+        $profile = ['group_id' => 1, 'driver' => 'PJSIP', 'peer' => 'Other SIP peer', 'host' => '203.0.113.10', 'port' => 5080, 'transport' => 'TCP', 'auth' => 'IP allowlist',
+            'codec' => 'PCMU', 'dtmf' => 'RFC4733', 'media' => 'RTP', 'three_way' => 'disabled', 'channel_limit' => 1, 'status' => 'ready'];
+        $this->postJson($base.'/carrier-assets', ['name' => 'Connectivo', 'code' => 'TRK-CONN', 'kind' => 'carrier', 'profile' => $profile])->assertCreated();
+        $this->postJson($base.'/campaign-dids', ['did' => '5550100555', 'scope' => 'inbound', 'carrier_code' => 'TRK-NONE'])->assertUnprocessable();
+        $this->postJson($base.'/campaign-dids', ['did' => '5550100555', 'scope' => 'inbound', 'carrier_code' => 'TRK-CONN'])->assertCreated()->assertJsonPath('data.carrier_code', 'TRK-CONN');
+        $this->getJson($base.'/campaign-dids')->assertOk()->assertJsonPath('data.0.carrier_code', 'TRK-CONN');
+    }
 }

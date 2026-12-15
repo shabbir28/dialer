@@ -25,7 +25,7 @@ final class CampaignDidController
         DirectoryAccess::scope($request->user(), $organization);
         $page = DB::table('campaign_dids as d')->leftJoin('campaigns as c', 'c.id', '=', 'd.campaign_id')
             ->where('d.organization_id', $organization)->orderBy('d.id')
-            ->select('d.id', 'd.did', 'd.scope', 'd.campaign_id', 'c.name as campaign_name')
+            ->select('d.id', 'd.did', 'd.scope', 'd.campaign_id', 'd.carrier_code', 'c.name as campaign_name')
             ->paginate($request->integer('per_page', 100));
 
         return ApiResponse::page($request, $page, fn (object $row): array => self::describe($row));
@@ -49,14 +49,18 @@ final class CampaignDidController
                     throw ValidationException::withMessages(['campaign_id' => ['Choose an active campaign that you can access.']]);
                 }
             }
+            $carrier = $input['carrier_code'] ?? null;
+            if ($carrier !== null && ! DB::table('carrier_assets')->where('organization_id', $organization)->where('kind', 'carrier')->where('code', $carrier)->whereNull('archived_at')->exists()) {
+                throw ValidationException::withMessages(['carrier_code' => ['Choose a SIP trunk from the inventory.']]);
+            }
             if (DB::table('campaign_dids')->where('organization_id', $organization)->where('did', $digits)->exists()) {
                 throw ValidationException::withMessages(['did' => ['This number is already added.']]);
             }
             $id = DB::table('campaign_dids')->insertGetId(['organization_id' => $organization, 'campaign_id' => $campaign?->id, 'did' => $digits,
-                'scope' => $input['scope'], 'created_at' => now(), 'updated_at' => now()]);
+                'scope' => $input['scope'], 'carrier_code' => $carrier, 'created_at' => now(), 'updated_at' => now()]);
             DB::afterCommit(static fn () => app(ExtensionRouting::class)->sync());
 
-            return self::describe((object) ['id' => $id, 'did' => $digits, 'scope' => $input['scope'], 'campaign_id' => $campaign?->id, 'campaign_name' => $campaign?->name]);
+            return self::describe((object) ['id' => $id, 'did' => $digits, 'scope' => $input['scope'], 'campaign_id' => $campaign?->id, 'carrier_code' => $carrier, 'campaign_name' => $campaign?->name]);
         });
 
         return ApiResponse::success($request, $data, 201);
@@ -78,6 +82,7 @@ final class CampaignDidController
     private static function describe(object $row): array
     {
         return ['id' => (int) $row->id, 'did' => $row->did, 'scope' => $row->scope,
-            'campaign_id' => $row->campaign_id === null ? null : (int) $row->campaign_id, 'campaign_name' => $row->campaign_name ?? null];
+            'campaign_id' => $row->campaign_id === null ? null : (int) $row->campaign_id, 'campaign_name' => $row->campaign_name ?? null,
+            'carrier_code' => $row->carrier_code ?? null];
     }
 }

@@ -121,3 +121,17 @@
 .vc-choice small { color: var(--muted); font-size: 11.5px; line-height: 1.35; }
 .vc-didform .vc-row { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 560px) { .vc-choice { grid-template-columns: minmax(0, 1fr); } }
+
+.vc-did { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 0 0 4px; padding: 4px 6px 4px 8px; border: 1px solid var(--line); border-radius: 9px; background: var(--subtle); }
+.vc-did svg { color: var(--accent); }
+.vc-did b { font-variant-numeric: tabular-nums; }
+.vc-did small { color: var(--muted); font-size: 11px; }
+.vc-did button { margin-left: auto; display: grid; place-items: center; width: 18px; height: 18px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+.vc-did button:hover { color: var(--error, #d1343b); }
+.vc-plus { padding: 1px 9px; font-size: 14px; line-height: 1.2; }
+.vc-chip em { font-style: normal; font-weight: 500; opacity: .85; margin-left: 2px; }
+.vc-trunk { display: grid; gap: 8px; margin: 0; padding: 10px 12px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.vc-trunk legend { padding: 0 6px; font-size: 12.5px; font-weight: 650; }
+.vc-newtrunk { display: grid; gap: 8px; }
+.vc-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.vc-trunk .vc-row { grid-template-columns: minmax(0, 1fr); }
