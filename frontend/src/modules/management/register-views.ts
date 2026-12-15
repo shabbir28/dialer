@@ -8,7 +8,6 @@ export const registerViews: Record<string, View> = {
   'transfer-destinations': {search:'Search name or destination',choices:[['Live','active','Yes'],['Off','active','No']],defaults:{active:'Yes'}},
   'remote-agents': {search:'Search by name',choices:[['Taking calls','active','Yes'],['Off','active','No']],defaults:{active:'Yes'}},
   conferences: {search:'Search rooms by name or extension',choices:[['Open','open','Yes'],['Closed','open','No']],defaults:{open:'Yes'}},
-  'dial-patterns': {search:'Search name or pattern',choices:choices('context',['Outbound','Internal','Feature'])},
   'lead-vendors': {search:'Search vendor, contact or email',choices:[['Active','status','active'],['Inactive','status','inactive']],defaults:{status:'active'}},
   'audio-library': {search:'Search by name or notes'},
   soundboards: {search:'Search soundboards'},

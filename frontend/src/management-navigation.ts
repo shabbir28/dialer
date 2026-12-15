@@ -95,7 +95,6 @@ export const managementMenu = [
   {
     name: 'Settings',
     links: [
-      ['/dial-patterns', 'Dial Patterns'],
       ['/audio-library', 'Audio Library'],
       ['/soundboards', 'Soundboards'],
       ['/time-conditions', 'Time Conditions'],

@@ -58,7 +58,7 @@ Groups `frontend/src/management-navigation.ts` se hain (asli naam):
 | Outbound | Caller ID Sources, Transfer Destinations, Remote Agents, SIP Trunks, Extensions, Servers, Provider |
 | Inbound | Numbers, IVR, Queues, Conferences, Voicemail, Routing |
 | Access | Users, Agents, Roles, API Keys, User Groups, Organizations, Org Structure, Time Clock, Security |
-| Settings | Dial Patterns, Audio Library, Soundboards, Time Conditions, Scripts, Dispositions, Pause Codes, Custom Fields, Lead Filters, Softphone, Global Settings |
+| Settings | Audio Library, Soundboards, Time Conditions, Scripts, Dispositions, Pause Codes, Custom Fields, Lead Filters, Softphone, Global Settings |
 | Administration | Billing, Integrations, System |
 
 Dialing, Compliance, Provider, Routing, Organizations, Org Structure, Billing, Integrations aur System pehle maujood the lekin sidebar mein nahi the; ab hain. Gap audit: [SOFTWARE_MODE_AUDIT.md](SOFTWARE_MODE_AUDIT.md).

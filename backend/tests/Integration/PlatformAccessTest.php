@@ -138,7 +138,7 @@ final class PlatformAccessTest extends WorkspaceTestCase
         $this->asMember($admin);
         $this->getJson($base.'/campaigns')->assertOk();
         $this->getJson($base.'/configuration-references/agent-scripts')->assertOk()->assertJsonPath('data.0.fields.wording', 'Synthetic script');
-        foreach (['dial-patterns', 'audio-library', 'soundboards', 'time-conditions', 'agent-scripts', 'pause-codes', 'custom-fields', 'lead-filters', 'global-defaults'] as $kind) {
+        foreach (['audio-library', 'soundboards', 'time-conditions', 'agent-scripts', 'pause-codes', 'custom-fields', 'lead-filters', 'global-defaults'] as $kind) {
             $this->getJson($base.'/configuration/'.$kind)->assertForbidden();
             $this->postJson($base.'/configuration/'.$kind, [])->assertForbidden();
         }
