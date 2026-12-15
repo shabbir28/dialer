@@ -40,6 +40,7 @@ Route::prefix('organizations/{organization}/lead-lists')->whereNumber('organizat
         Route::post('bulk-imports', [\App\Modules\Leads\LeadBulkController::class, 'bulk']);
         Route::put('campaign', [\App\Modules\Leads\LeadBulkController::class, 'campaign']);
         Route::put('active', [\App\Modules\Leads\LeadBulkController::class, 'activate']);
+        Route::put('dial-order', [\App\Modules\Leads\LeadBulkController::class, 'dialOrder']);
         Route::get('comparison', 'comparison');
     });
 });

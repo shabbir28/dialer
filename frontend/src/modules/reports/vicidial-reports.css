@@ -20,3 +20,7 @@
 .vr tfoot td { font-weight: 600; background: color-mix(in srgb, currentColor 6%, transparent); }
 .vr-empty { text-align: center !important; opacity: .6; }
 @media (max-width: 800px) { .vr { grid-template-columns: 1fr; } .vr-menu { position: static; } }
+.vr-form { padding: .75rem 1rem; border: 1px solid color-mix(in srgb, currentColor 15%, transparent); border-radius: 10px; background: color-mix(in srgb, currentColor 3%, transparent); }
+.vr-form select, .vr-form input[type='date'] { min-height: 34px; min-width: 190px; }
+.vr-form input[type='date'] { min-width: 140px; }
+.vr-menu { max-height: calc(100dvh - 140px); overflow-y: auto; padding-right: .25rem; }

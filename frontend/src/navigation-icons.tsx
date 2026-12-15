@@ -103,6 +103,8 @@ const destinations: Record<string, Entry> = {
   '/admin-settings-containers': { icon: IconStack2 },
   '/admin-ip-lists': { icon: IconShieldCheck },
   '/admin-queue-groups': { icon: IconGitFork },
+  '/admin-phone-aliases': { icon: IconPhone },
+  '/admin-group-aliases': { icon: IconGitFork },
   '/softphone': { icon: IconPhone },
   '/platform-settings': { icon: IconAdjustmentsHorizontal },
   '/global-settings': { icon: IconAdjustmentsHorizontal },

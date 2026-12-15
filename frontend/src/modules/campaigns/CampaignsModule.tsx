@@ -57,12 +57,20 @@ function Campaigns({ orgId }: { orgId: number }) {
         : view === 'table' && table && selected ? <TableEditor key={table.key + ':' + selected.id + ':' + selected.configuration.revision} base={base} table={table} row={selected} canEdit={canEdit} />
         : view === 'table' && table ? <TableListing table={table} rows={ordered} onModify={(id) => go({ view: 'table', t: table.key, campaign: String(id) })} />
         : view === 'modify' && selected ? <ModifyCampaign key={selected.id + ':' + selected.configuration.revision} base={base} row={selected} rows={rows} canEdit={canEdit} go={go} />
-        : <CampaignList rows={rows} onModify={(id) => go({ view: 'modify', campaign: String(id) })} />}
+        : <CampaignList base={base} canEdit={canEdit} rows={rows} onModify={(id) => go({ view: 'modify', campaign: String(id) })} />}
     </section>
   )
 }
 
-function CampaignList({ rows, onModify }: { rows: CampaignRow[]; onModify: (id: number) => void }) {
+function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit: boolean; rows: CampaignRow[]; onModify: (id: number) => void }) {
+  const cache = useQueryClient()
+  const { notify } = useWorkspace()
+  const setActive = useMutation({
+    mutationFn: ({ row, value }: { row: CampaignRow; value: string }) => apiRequest(base + '/' + row.id, { method: 'PATCH', body: JSON.stringify({
+      expected_revision: row.configuration.revision, options: writeSettings(optionsOf(row), { ...readSettings(optionsOf(row)), active: value }) }) }),
+    onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['registry', base] }); notify('Campaign saved') },
+    onError: (error) => notify(errorText(error)),
+  })
   const [activeOnly, setActiveOnly] = useState(false)
   const ordered = rows.filter((r) => !r.parent_id).flatMap((parent) => [parent, ...rows.filter((r) => r.parent_id === parent.id)])
   const shown = ordered.filter((r) => !activeOnly || readSettings(optionsOf(r)).active === 'Y')
@@ -83,7 +91,9 @@ function CampaignList({ rows, onModify }: { rows: CampaignRow[]; onModify: (id: 
                   <tr key={r.id}>
                     <td className="vc-code">{r.parent_id ? '↳ ' : ''}{r.code}</td>
                     <td>{r.name}</td>
-                    <td><span className={'vc-yn ' + (s.active === 'Y' ? 'y' : 'n')}>{s.active}</span></td>
+                    <td>{canEdit
+                      ? <select className={'vc-yn-select ' + (s.active === 'Y' ? 'y' : 'n')} aria-label={'Active for ' + r.code} value={s.active} disabled={setActive.isPending} onChange={(e) => setActive.mutate({ row: r, value: e.target.value })}><option value="Y">Y</option><option value="N">N</option></select>
+                      : <span className={'vc-yn ' + (s.active === 'Y' ? 'y' : 'n')}>{s.active}</span>}</td>
                     <td>{s.user_group || '---ALL---'}</td>
                     <td>{s.dial_method}</td>
                     <td>{s.auto_dial_level}</td>

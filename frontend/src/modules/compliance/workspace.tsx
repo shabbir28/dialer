@@ -54,7 +54,7 @@ const consentColumns = [
       r.revoked_at ? 'Revoked' : Date.parse(r.expires_at) <= Date.now() ? 'Expired' : 'Recorded',
   },
 ]
-function CompliancePage() {
+export function CompliancePage() {
   const { orgId, organizations, session, notify } = useWorkspace()
   const cache = useQueryClient()
   const [tab, setTab] = useState('consents')

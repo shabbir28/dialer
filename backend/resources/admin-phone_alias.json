@@ -1,0 +1,24 @@
+{
+ "title": "Phone Aliases",
+ "sections": [
+  {
+   "title": "Phone alias",
+   "fields": [
+    {
+     "key": "alias_name",
+     "label": "Alias Name",
+     "type": "text",
+     "default": "",
+     "max": 100
+    },
+    {
+     "key": "logins_list",
+     "label": "Phone Logins (comma-separated)",
+     "type": "text",
+     "default": "",
+     "max": 1000
+    }
+   ]
+  }
+ ]
+}

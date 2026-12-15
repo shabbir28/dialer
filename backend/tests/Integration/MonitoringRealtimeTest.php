@@ -37,7 +37,7 @@ final class MonitoringRealtimeTest extends WorkspaceTestCase
         $agent('Medicare agent', null, false, $med);
         $agent('Gone agent', null, false, $fe, 3600); // no recent session: not logged in
         DB::table('softphone_calls')->insert(['organization_id' => $org->id, 'user_id' => $ready, 'client_ref' => (string) Str::uuid(), 'direction' => 'outbound',
-            'number' => '1001', 'outcome' => 'completed', 'duration_seconds' => 30, 'started_at' => now(), 'created_at' => now()]);
+            'number' => '1001', 'outcome' => 'completed', 'duration_seconds' => 30, 'started_at' => now(), 'created_at' => now()->subHour()]);
 
         foreach ([['ring', 'outbound', null, 0], ['wait', 'inbound', 'support', 0], ['talk', 'outbound', null, 60]] as [$name, $direction, $queue, $talking]) {
             $id = DB::table('call_records')->insertGetId(['organization_id' => $org->id, 'correlation_id' => $name, 'state' => 'active', 'direction' => $direction,
@@ -112,7 +112,8 @@ final class MonitoringRealtimeTest extends WorkspaceTestCase
         $this->asMember($agent);
         $this->putJson($state, ['phase' => 'dialing'])->assertOk();
         $this->asMember($super);
-        $this->getJson($path)->assertOk()->assertJsonPath('data.live.ringing', 1)->assertJsonPath('data.live.active_calls', 1);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.live.ringing', 1)->assertJsonPath('data.live.active_calls', 1)
+            ->assertJsonPath('data.agents.0.status', 'RINGING');
 
         $this->asMember($agent);
         $this->putJson($state, ['phase' => 'wrapup'])->assertOk();
@@ -123,10 +124,57 @@ final class MonitoringRealtimeTest extends WorkspaceTestCase
         DB::table('organization_memberships')->where('user_id', $agent->id)->update(['agent_call_state' => 'connected', 'agent_call_seen_at' => now()->subSeconds(120)]);
         $this->getJson($path)->assertOk()->assertJsonPath('data.agents.0.status', 'READY')->assertJsonPath('data.live.active_calls', 0);
 
+        // Whatever the disposition was, an agent who becomes free starts a new Ready timer at zero.
+        DB::table('organization_memberships')->where('user_id', $agent->id)->update(['agent_status_at' => now()->subHour()]);
         $this->asMember($agent);
         $this->putJson($state, ['phase' => 'connected'])->assertOk();
         $this->putJson($state, ['phase' => 'idle'])->assertOk();
         $this->asMember($super);
+        $row = $this->getJson($path)->assertOk()->assertJsonPath('data.agents.0.status', 'READY')->json('data.agents.0');
+        $this->assertLessThan(10, $row['seconds']);
+    }
+
+    public function test_an_extension_that_the_call_server_is_ringing_shows_the_agent_as_ringing_without_the_browser(): void
+    {
+        [$super, $org] = $this->member();
+        $agent = User::create(['email' => Str::uuid().'@example.test', 'name' => 'Ringer', 'password' => Str::random(36), 'platform_role' => 'agent'])->refresh();
+        DB::table('organization_memberships')->insert(['organization_id' => $org->id, 'user_id' => $agent->id, 'role' => 'viewer', 'agent_paused' => false, 'agent_status_at' => now()->subHour()]);
+        DB::table('sessions')->insert(['id' => Str::random(40), 'user_id' => $agent->id, 'payload' => '', 'last_activity' => now()->timestamp]);
+        DB::table('configuration_records')->insert(['organization_id' => $org->id, 'kind' => 'extension-profiles', 'name' => 'Line 1001', 'version' => 1, 'created_at' => now(), 'updated_at' => now(),
+            'fields' => json_encode(['assigned_user_id' => $agent->id, 'number' => '1001', 'status' => 'Active', 'softphone' => 'Yes'])]);
+        $this->asMember($super);
+        $path = '/api/v1/organizations/'.$org->id.'/monitoring/realtime';
         $this->getJson($path)->assertOk()->assertJsonPath('data.agents.0.status', 'READY');
+
+        $call = DB::table('call_records')->insertGetId(['organization_id' => $org->id, 'correlation_id' => 'r1', 'state' => 'active', 'direction' => 'inbound', 'started_at' => now()->subSeconds(12),
+            'last_event_at' => now(), 'leg_count' => 1, 'has_gaps' => false]);
+        DB::table('call_legs')->insert(['call_id' => $call, 'leg_ref' => 'PJSIP/1001-0000000a', 'state' => 'active', 'started_at' => now()->subSeconds(12)]);
+        $row = $this->getJson($path)->assertOk()->assertJsonPath('data.agents.0.status', 'RINGING')->json('data.agents.0');
+        $this->assertLessThan(20, $row['seconds']);
+
+        DB::table('call_legs')->where('call_id', $call)->update(['answered_at' => now()]);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.agents.0.status', 'READY');
+    }
+
+    public function test_the_ready_timer_counts_from_the_last_call_end_or_saved_disposition(): void
+    {
+        [$super, $org] = $this->member();
+        $agent = User::create(['email' => Str::uuid().'@example.test', 'name' => 'Free agent', 'password' => Str::random(36), 'platform_role' => 'agent'])->refresh();
+        DB::table('organization_memberships')->insert(['organization_id' => $org->id, 'user_id' => $agent->id, 'role' => 'viewer', 'agent_paused' => false, 'agent_status_at' => now()->subHour()]);
+        DB::table('sessions')->insert(['id' => Str::random(40), 'user_id' => $agent->id, 'payload' => '', 'last_activity' => now()->timestamp]);
+        DB::table('configuration_records')->insert(['organization_id' => $org->id, 'kind' => 'extension-profiles', 'name' => 'Line 1001', 'version' => 1, 'created_at' => now(), 'updated_at' => now(),
+            'fields' => json_encode(['assigned_user_id' => $agent->id, 'number' => '1001', 'status' => 'Active', 'softphone' => 'Yes'])]);
+        $this->asMember($super);
+        $path = '/api/v1/organizations/'.$org->id.'/monitoring/realtime';
+        $this->assertGreaterThan(3500, $this->getJson($path)->assertOk()->json('data.agents.0.seconds'));
+
+        $call = DB::table('call_records')->insertGetId(['organization_id' => $org->id, 'correlation_id' => 'e1', 'state' => 'completed', 'direction' => 'inbound', 'started_at' => now()->subMinutes(5),
+            'last_event_at' => now(), 'leg_count' => 1, 'has_gaps' => false]);
+        DB::table('call_legs')->insert(['call_id' => $call, 'leg_ref' => 'PJSIP/1001-0000000a', 'state' => 'completed', 'started_at' => now()->subMinutes(5), 'answered_at' => now()->subMinutes(4), 'ended_at' => now()->subSeconds(20)]);
+        $this->assertLessThan(40, $this->getJson($path)->assertOk()->json('data.agents.0.seconds'));
+
+        DB::table('softphone_calls')->insert(['organization_id' => $org->id, 'user_id' => $agent->id, 'client_ref' => (string) Str::uuid(), 'direction' => 'inbound', 'number' => '1', 'outcome' => 'completed',
+            'duration_seconds' => 5, 'started_at' => now()->subMinute(), 'created_at' => now()->subSeconds(3)]);
+        $this->assertLessThan(10, $this->getJson($path)->assertOk()->json('data.agents.0.seconds'));
     }
 }

@@ -9,7 +9,7 @@ foreach ([
     'phones' => 'phone', 'carriers' => 'carrier', 'servers' => 'server', 'shifts' => 'shift', 'conf-templates' => 'template', 'conferences' => 'conference',
     'screen-labels' => 'screen_label', 'screen-colors' => 'screen_color', 'system-statuses' => 'system_status', 'status-groups' => 'status_group',
     'cid-groups' => 'cid_group', 'voicemail' => 'voicemail', 'music-on-hold' => 'moh', 'vm-message-groups' => 'vm_group',
-    'settings-containers' => 'setting_container', 'ip-lists' => 'ip_list', 'queue-groups' => 'queue_group',
+    'settings-containers' => 'setting_container', 'ip-lists' => 'ip_list', 'queue-groups' => 'queue_group', 'phone-aliases' => 'phone_alias', 'group-aliases' => 'group_alias',
 ] as $path => $kind) {
     Route::prefix('organizations/{organization}/admin/'.$path)->whereNumber('organization')->controller(AdminRecordController::class)->group(function () use ($path, $kind): void {
         Route::get('', 'index')->name('admin.'.$path.'.index')->defaults('kind', $kind);

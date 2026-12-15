@@ -21,7 +21,7 @@ backup /etc/asterisk/queues.conf; ensure_line /etc/asterisk/queues.conf '#includ
 
 # The dialer may start listening to call events, move calls and pause recordings (loopback manager login only)
 backup /etc/asterisk/manager_dialer.conf
-sed -i 's/^read = .*/read = system,call/; s/^write = .*/write = originate,call,system/' /etc/asterisk/manager_dialer.conf
+sed -i 's/^read = .*/read = system,call,agent/; s/^write = .*/write = originate,call,system,agent/' /etc/asterisk/manager_dialer.conf
 
 # Recordings: written by Asterisk, readable by the dialer through the asterisk group
 install -d -m 0750 -o asterisk -g asterisk /var/spool/asterisk/monitor
@@ -35,6 +35,7 @@ voice_language=$(ls /usr/share/asterisk/sounds 2>/dev/null | grep -m1 -E '^en(_|
 # Services
 install -m 0644 "$here/custom-dialer-calls.service" /etc/systemd/system/custom-dialer-calls.service
 install -m 0644 "$here/custom-dialer-voice.service" /etc/systemd/system/custom-dialer-voice.service
+install -m 0644 "$here/custom-dialer-autodial.service" /etc/systemd/system/custom-dialer-autodial.service
 cat > /etc/systemd/system/dialer-asterisk-queues.path <<'U'
 [Unit]
 Description=Watch the dialer queue members file
@@ -54,14 +55,14 @@ Type=oneshot
 ExecStart=/usr/sbin/asterisk -rx "module reload app_queue.so"
 U
 systemctl daemon-reload
-systemctl enable --now dialer-asterisk-queues.path custom-dialer-calls custom-dialer-voice >/dev/null
+systemctl enable --now dialer-asterisk-queues.path custom-dialer-calls custom-dialer-voice custom-dialer-autodial >/dev/null
 
 # Load it all
 asterisk -rx 'manager reload' >/dev/null
 asterisk -rx 'module reload app_confbridge.so' >/dev/null
 asterisk -rx 'module reload app_queue.so' >/dev/null
 asterisk -rx 'dialplan reload' >/dev/null
-systemctl restart php8.4-fpm custom-dialer-calls custom-dialer-voice
+systemctl restart php8.4-fpm custom-dialer-calls custom-dialer-voice custom-dialer-autodial
 # Regenerate the DID routes (now with recording) and the queue members from the extension list
 SYNC=$(mktemp /tmp/dialer-sync.XXXXXX.php)
 cat > "$SYNC" <<'P'

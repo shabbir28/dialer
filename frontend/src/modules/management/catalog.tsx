@@ -28,6 +28,7 @@ import { TrunkConditions, normalizeTrunkConditions } from '../configuration-revi
 import { registerFilter, registerViews } from './register-views'
 import { outboundCatalog, vendorCost, type OutboundRow } from './outbound-register'
 import './outbound.css'
+import './dialplan-compact.css'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { ActionForm, type FormValues, type InputField } from '../RegisterTools'
 import { Button, PageHeader, EmptyState, ErrorState, RegisterSummary, Skeleton, Modal, Status } from '../../ui'
@@ -77,7 +78,7 @@ const compactColumns: Record<string, string[]> = {
   soundboards: ['description', 'layout', 'campaign_ids'],
   'time-conditions': ['zone', 'schedule', 'open_destination', 'closed_destination'],
   'agent-scripts': ['offered'],
-  'disposition-codes': ['code', 'category', 'position', 'shortcut', 'campaign_id'],
+  'disposition-codes': ['code', 'category', 'position', 'shortcut', 'campaign_id', 'campaign_ids'],
   'pause-codes': ['code', 'position', 'campaign_id', 'billable', 'approval', 'time_limit'],
   'custom-fields': ['key', 'type', 'position', 'required', 'read_only'],
   'lead-filters': ['description', 'rules', 'campaign_ids', 'active'],
@@ -86,6 +87,19 @@ const compactColumns: Record<string, string[]> = {
   'status-groups': ['statuses'],
   'cid-groups': ['sources', 'strategy', 'active'],
   'vm-message-groups': ['messages', 'rotation', 'active'],
+}
+
+/** The line a VICIdial carrier's Dialplan Entry would hold for this pattern (display only; nothing is published). */
+export function dialplanEntry(f: Record<string, unknown>): string {
+  const pattern = String(f.pattern ?? '').trim()
+  if (!pattern) return '—'
+  const exten = /^[_0-9*#]/.test(pattern) ? pattern : '_' + pattern
+  const strip = Number(f.strip ?? 0)
+  const digits = '${EXTEN' + (strip > 0 ? ':' + strip : '') + '}'
+  const action = String(f.action ?? 'Route')
+  if (action === 'Reject') return 'exten => ' + exten + ',1,Hangup()'
+  const trunk = String(f.trunk_code ?? '').trim()
+  return 'exten => ' + exten + ',1,Dial(' + (trunk ? 'SIP/' + trunk + '/' : 'Local/') + String(f.prepend ?? '') + digits + ',,tTo)'
 }
 
 function configurationMetrics(kind: string, rows: Row[], total: number) {
@@ -304,7 +318,7 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
         f.key==='rules'?JSON.stringify(savedFields.rules??legacyCondition(savedFields)):
         f.key==='schedule'?JSON.stringify(savedFields.schedule??legacyHours(savedFields)):
         f.key==='routing_conditions'?JSON.stringify(savedFields.routing_conditions??[]):
-        f.key==='campaign_ids'?JSON.stringify(savedFields.campaign_ids??(savedFields.campaign_id?[savedFields.campaign_id]:[])):
+        f.key==='campaign_ids'?JSON.stringify(savedFields.campaign_ids??(kind!=='disposition-codes'&&savedFields.campaign_id?[savedFields.campaign_id]:[])):
         savedFields[f.key] != null ? String(savedFields[f.key]) : f.key==='columns' ? '4' : f.initial,
       render: f.key==='rules'&&orgId?control=><LeadConditions {...control} orgId={orgId}/>
         : f.key==='schedule'?control=><ScheduleRules {...control}/>
@@ -437,7 +451,7 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
       ...(uploading ? {audio:z.string().min(1,'Choose a PCM WAV file.')} : {})})}
     onClose={() => setEditor(null)} onSave={save} />
   return (
-    <div className={outbound||inbox||compactColumns[kind]?'outbound-register':'page-stack'}>
+    <div className={(outbound||inbox||compactColumns[kind]?'outbound-register':'page-stack')+(kind==='dialplan-entries'||kind==='dial-patterns'?' dp-compact':'')}>
       <PageHeader title={defaults ? 'Global Settings' : d.title} description={outbound?.description(outboundRows)??d.description}>
         {kind === 'cid-apis' && <Link className="btn btn-secondary" to={prefix+'/caller-id-sources'}>Caller ID sources</Link>}
         {kind === 'dial-patterns' && <Link className="btn btn-secondary" to={prefix + '/dialplan-entries'}>Custom dialplans</Link>}
@@ -591,6 +605,7 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
               value: (r: Row) => {
                 if (f.key === 'schedule') return (Array.isArray(r.fields.schedule) ? r.fields.schedule : legacyHours(r.fields)).length + ' rules'
                 if (f.key === 'rules') return (Array.isArray(r.fields.rules) ? r.fields.rules : legacyCondition(r.fields)).length + ' conditions'
+                if (f.key === 'campaign_ids' && kind === 'disposition-codes') return (Array.isArray(r.fields.campaign_ids) ? r.fields.campaign_ids : []).map(id => campaigns.data?.find(c => c.id === id)?.name ?? 'Campaign #' + id).join(', ') || '—'
                 if (f.key === 'campaign_ids') return Array.isArray(r.fields.campaign_ids) ? r.fields.campaign_ids.length : (r.fields.campaign_id ? 1 : 0)
                 if (f.key === 'campaign_id') return campaigns.data?.find(c=>c.id===r.fields.campaign_id)?.name ?? (r.fields.campaign_id?'Campaign #'+r.fields.campaign_id:'All campaigns')
                 const value = r.fields[f.key] ?? f.initial ?? (f.key === 'used_channels' ? 'Unknown' : '—')
@@ -600,6 +615,7 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
             ...(kind === 'load-balancing' ? [{ id: 'headroom', label: 'Available in scenario', value: (r: Row) =>
               r.fields.status !== 'ready' ? 0 : r.fields.used_channels == null ? 'Unknown'
               : Math.max(0, Number(r.fields.channel_limit) - Number(r.fields.used_channels) - Number(r.fields.reserve)) }] : []),
+            ...(kind === 'dial-patterns' ? [{ id: 'dialplan', label: 'Dialplan entry', value: (r: Row) => dialplanEntry(r.fields) }] : []),
             { id: 'revision', label: 'Revision', value: (r) => r.version },
           ]}
           actions={

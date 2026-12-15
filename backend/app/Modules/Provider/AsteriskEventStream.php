@@ -34,7 +34,7 @@ final class AsteriskEventStream
         try {
             stream_set_timeout($socket, 5);
             fgets($socket); // greeting line
-            fwrite($socket, "Action: Login\r\nUsername: ".$this->username."\r\nSecret: ".$this->secret."\r\nEvents: call\r\n\r\n");
+            fwrite($socket, "Action: Login\r\nUsername: ".$this->username."\r\nSecret: ".$this->secret."\r\nEvents: call,agent\r\n\r\n");
             $first = $this->block($socket);
             if (($first['Response'] ?? '') !== 'Success') {
                 throw new RuntimeException('The call server refused the login.');

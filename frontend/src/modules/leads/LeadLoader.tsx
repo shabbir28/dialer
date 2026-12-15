@@ -28,11 +28,13 @@ export function LeadLoader() {
   const lists = useQuery({ queryKey: ['loader-lists', orgId], enabled: !!orgId, queryFn: ({ signal }) => readDirectory<ListRow>(base, signal) })
   const [sheet, setSheet] = useState<ParsedSheet | null>(null)
   const [fileName, setFileName] = useState('')
-  const [listId, setListId] = useState('')
+  const NEW_LIST = '__new'
+  const [listId, setListId] = useState(NEW_LIST)
+  const [newName, setNewName] = useState('')
   const [phoneCode, setPhoneCode] = useState('')
   const [layout, setLayout] = useState<'standard' | 'custom'>('standard')
   const [targets, setTargets] = useState<Target[]>([])
-  const [dupcheck, setDupcheck] = useState<'none' | 'list' | 'system'>('system')
+  const [dupcheck, setDupcheck] = useState<'none' | 'list' | 'system'>('list')
   const [usacan, setUsacan] = useState<'none' | 'areacode'>('none')
   const [stateConv, setStateConv] = useState(false)
   const [length, setLength] = useState('10')
@@ -57,7 +59,7 @@ export function LeadLoader() {
     try {
       const { data } = await apiRequest<TemplateFull>(tplBase + '/' + code)
       const t = data.settings
-      setListId(t.list_id ?? ''); setPhoneCode(t.phone_code ?? ''); setLayout(t.layout === 'custom' ? 'custom' : 'standard')
+      setListId(t.list_id || NEW_LIST); setPhoneCode(t.phone_code ?? ''); setLayout(t.layout === 'custom' ? 'custom' : 'standard')
       setDupcheck((['none', 'list', 'system'].includes(t.dupcheck ?? '') ? t.dupcheck : 'system') as typeof dupcheck)
       setUsacan(t.usacan_check === 'areacode' ? 'areacode' : 'none'); setStateConv(t.state_conversion === 'on'); setLength(t.phone_length || '10')
       const map: Record<string, string> = {}
@@ -114,10 +116,16 @@ export function LeadLoader() {
     const sum = { accepted: 0, duplicates: 0, rejected: 0, reasons: {} as Record<string, number> }
     try {
       const open = lists.data.filter((l) => !l.summary?.archived)
+      let targetList = listId
+      if (listId === NEW_LIST) {   // a brand-new list: nothing already loaded is touched
+        const name = (newName.trim() || fileName.replace(/\.[^.]+$/, '') || 'New list').slice(0, 120)
+        const { data: created } = await apiRequest<ListRow>(base, { method: 'POST', body: JSON.stringify({ name }) })
+        open.push(created); targetList = String(created.id)
+      }
       const groups = new Map<string, Record<string, string>[]>()
       const columnOfList = layout === 'standard' ? STANDARD_LIST_COLUMN : -1
       allRows.forEach((row, i) => {
-        const target = listId !== '' ? listId : (row[columnOfList] ?? '').trim()
+        const target = targetList !== '' ? targetList : (row[columnOfList] ?? '').trim()
         if (!open.some((l) => String(l.id) === target)) { sum.rejected++; sum.reasons.unknown_list = (sum.reasons.unknown_list ?? 0) + 1; return }
         groups.set(target, [...(groups.get(target) ?? []), mapped[i]!])
       })
@@ -160,12 +168,16 @@ export function LeadLoader() {
               {templates.data?.map((t) => <option key={t.code} value={t.code}>{t.code} - {t.name}</option>)}
             </select></label>
           <label><span>Load leads from this file</span><input type="file" accept=".csv,.xlsx,.txt" disabled={!canEdit || busy} onChange={(e) => void choose(e.target.files?.[0])} /></label>
-          <label><span>List ID Override</span>
+          <label><span>Destination list</span>
             <select value={listId} onChange={(e) => setListId(e.target.value)} disabled={!canEdit || busy}>
+              <option value={NEW_LIST}>+ Create a new list (recommended)</option>
               {layout === 'standard' && <option value="">Load from Lead File</option>}
               {layout === 'custom' && <option value="">Choose a list</option>}
               {open.map((l) => <option key={l.id} value={l.id}>{l.id} - {l.name}</option>)}
             </select></label>
+          {listId === NEW_LIST && <label><span>New list name</span>
+            <input value={newName} maxLength={120} placeholder={fileName ? fileName.replace(/\.[^.]+$/, '') : 'e.g. December leads'} onChange={(e) => setNewName(e.target.value)} disabled={!canEdit || busy} /></label>}
+          {listId !== NEW_LIST && listId !== '' && <p className="muted">Leads will be added to the existing list {listId}. Pick “Create a new list” to keep older lists untouched.</p>}
           <label><span>Phone Code Override</span>
             <select value={phoneCode} onChange={(e) => setPhoneCode(e.target.value)} disabled={!canEdit || busy}>
               <option value="">Load from Lead File</option>

@@ -21,5 +21,7 @@ export default [
   { ...base, path: '/admin-settings-containers', title: 'Settings Containers', icon: Boxes, permission: 'carriers.read', Component: () => <AdminList kind="settings-containers" /> },
   { ...base, path: '/admin-ip-lists', title: 'IP Lists', icon: Globe, permission: 'carriers.read', Component: () => <AdminList kind="ip-lists" /> },
   { ...base, path: '/admin-queue-groups', title: 'Queue Groups', icon: Tag, permission: 'carriers.read', Component: () => <AdminList kind="queue-groups" /> },
+  { ...base, path: '/admin-phone-aliases', title: 'Phone Aliases', icon: Tag, permission: 'carriers.read', Component: () => <AdminList kind="phone-aliases" /> },
+  { ...base, path: '/admin-group-aliases', title: 'Group Aliases', icon: Tag, permission: 'carriers.read', Component: () => <AdminList kind="group-aliases" /> },
   { ...base, path: '/admin-system-settings', title: 'System Settings', icon: SlidersHorizontal, permission: 'system.read', Component: SystemSettings },
 ] satisfies WorkspacePage[]

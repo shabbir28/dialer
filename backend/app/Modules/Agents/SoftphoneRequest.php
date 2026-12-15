@@ -43,7 +43,7 @@ final class SoftphoneRequest extends ApiRequest
             ],
             'softphone.caller-id' => ['number' => ['required', 'string', 'regex:/^\+?[0-9 ]{7,16}$/D']],
             'softphone.presence' => ['paused' => ['required', 'boolean:strict'], 'pause_code' => ['sometimes', 'nullable', 'string', 'regex:/^[A-Za-z0-9]{1,6}$/D']],
-            'softphone.call-state' => ['phase' => ['required', 'string', 'in:idle,dialing,ringing,connected,wrapup']],
+            'softphone.call-state' => ['phase' => ['required', 'string', 'in:idle,dialing,ringing,connected,wrapup'], 'mode' => ['sometimes', 'string', 'in:active,manual']],
             default => [],
         };
     }

@@ -86,6 +86,7 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
     Route::controller(\App\Modules\Agents\SoftphoneLiveController::class)->group(function (): void {
         Route::get('organizations/{organization}/softphone/live', 'state')->whereNumber('organization')->name('softphone.live');
         Route::get('organizations/{organization}/softphone/queue', \App\Modules\Agents\SoftphoneQueueController::class)->whereNumber('organization')->name('softphone.queue');
+        Route::post('organizations/{organization}/softphone/queue/{call}/take', [\App\Modules\Agents\SoftphoneQueueController::class, 'take'])->whereNumber('organization')->whereNumber('call')->name('softphone.queue.take');
         Route::get('organizations/{organization}/softphone/transfer-targets', 'targets')->whereNumber('organization')->name('softphone.transfer-targets');
         Route::post('organizations/{organization}/softphone/transfer', 'transfer')->whereNumber('organization')->name('softphone.transfer');
     });

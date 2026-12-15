@@ -21,12 +21,13 @@ const hms = (seconds: number) => `${pad(Math.floor(seconds / 3600))}:${pad(Math.
 function tone(status: AgentStatus, seconds: number) {
   if (status === 'INCALL') return seconds > 300 ? 'call-5' : seconds > 60 ? 'call-1' : seconds > 10 ? 'call-10' : 'call'
   if (status === 'PAUSED') return seconds > 300 ? 'paused-5' : seconds > 60 ? 'paused-1' : 'paused'
+  if (status === 'RINGING') return 'ringing'
   if (status === 'DISPO') return 'dispo'
   return seconds > 300 ? 'ready-5' : seconds > 60 ? 'ready-1' : 'ready'
 }
 const LEGEND: [string, string][] = [
   ['chat', 'Agent chatting'], ['ready', 'Agent waiting for call'], ['ready-5', 'Agent waiting for call > 5 minutes'],
-  ['dispo', 'Agent in disposition (wrap-up)'], ['call-1', 'Agent on call > 1 minute'], ['paused', 'Agent Paused'],
+  ['ringing', 'Agent phone ringing / dialing'], ['dispo', 'Agent in disposition (wrap-up)'], ['call-1', 'Agent on call > 1 minute'], ['paused', 'Agent Paused'],
   ['paused-5', 'Agent Paused > 5 minutes'], ['email', 'Agent in email'], ['ready-1', 'Agent waiting for call > 1 minute'],
   ['call-10', 'Agent on call > 10 seconds'], ['notready', 'Agent phone not ready'], ['call-5', 'Agent on call > 5 minutes'],
   ['paused-1', 'Agent Paused > 1 minute'], ['threeway', 'Agent in 3-WAY > 10 seconds'], ['dead', 'Agent on a dead call'],

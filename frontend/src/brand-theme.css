@@ -461,3 +461,5 @@
 :root body .station > .station-head { position: sticky; top: 0; z-index: 30; margin: 0; padding: 4px 20px; gap: 8px 16px; background: var(--surface); border-radius: 0; }
 :root body .station-head .dialvora-brand .dialvora-full { width: 72px; margin: -8px 0 -10px; }
 :root body .station > main { padding: 12px 20px 16px; }
+/* Keep the logo inside the navbar: nothing spills below the header line. */
+:root body .station > .station-head { overflow: clip; }

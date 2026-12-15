@@ -106,6 +106,10 @@ final class SoftphoneCallController
             );
         }, 3);
 
+        if ($call->wasRecentlyCreated) {
+            $this->suppressWhenDoNotCall($request, $organization, $call);
+        }
+
         if ($call->wasRecentlyCreated && $call->direction === 'outbound') {
             // Handling the lead ends the callback this agent had started on it.
             // An answered call by a human ends it; otherwise an ANYONE callback may be set again (Auto Reschedule).
@@ -117,5 +121,25 @@ final class SoftphoneCallController
         }
 
         return ApiResponse::success($request, $call->summary(), $call->wasRecentlyCreated ? 201 : 200);
+    }
+
+    /**
+     * A call saved with a "Do not call" disposition puts its number on the internal DNC list, so it is never dialed again
+     * (manual dial, Active mode and callbacks all check that list). The call itself stays in call history with its disposition.
+     */
+    private function suppressWhenDoNotCall(SoftphoneCallRequest $request, int $organization, SoftphoneCall $call): void
+    {
+        $id = $call->disposition_snapshot['id'] ?? null;
+        if ($id === null || DB::table('configuration_records')->where('id', $id)->where('organization_id', $organization)->value(DB::raw("fields->>'category'")) !== 'Do not call') {
+            return;
+        }
+        $phone = \App\Modules\Compliance\DncNumbers::normalize((string) $call->number);
+        if ($phone === null) {
+            return;
+        }
+        $added = DB::table('dnc_numbers')->insertOrIgnore(['organization_id' => $organization, 'campaign_id' => null, 'phone' => $phone, 'added_by' => $request->user()->getKey(), 'created_at' => now()]);
+        if ($added > 0) {
+            \App\Modules\Identity\AuditTrail::record($request, 'compliance.dnc.added_by_disposition', 'organization:'.$organization, $call->id);
+        }
     }
 }
