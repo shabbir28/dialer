@@ -15,44 +15,26 @@ type Result = { report: string; title: string; notes: string[]; window: { from: 
 
 // The Reports menu of VICIdial, in its own order. "live" entries open the screen of this app that does the same job.
 const MENU: { group: string; items: { key: string; label: string; help: string; live?: string }[] }[] = [
-  { group: 'Real-Time Reports', items: [
+  { group: 'Live', items: [
     { key: 'live-main', label: 'Real-Time Main Report', help: 'Agents on the phone, paused or waiting right now.', live: '/monitoring' },
-    { key: 'live-summary', label: 'Real-Time Campaign Summary', help: 'Every campaign with its dial settings and live numbers.', live: '/monitoring/campaign-summary' },
-    { key: 'live-whiteboard', label: 'Real-Time Whiteboard Report', help: "Today's disposition, agent and team totals and rates.", live: '/monitoring/whiteboard' },
   ] },
-  { group: 'Inbound Reports', items: [
+  { group: 'Call Reports', items: [
     { key: 'inbound-calling', label: 'Inbound Report', help: 'Inbound calls by status, length and hour.' },
-    { key: 'inbound-daily', label: 'Inbound Daily Report', help: 'Inbound calls per day: answered, missed, talk time.' },
-    { key: 'inbound-agents', label: 'Inbound Agent Report', help: 'Inbound calls handled per agent.' },
-    { key: 'inbound-callers', label: 'Inbound Caller Report', help: 'Callers ranked by number of calls.' },
-    { key: 'inbound-setup', label: 'In-Group and DID Overview', help: 'In-groups, DIDs and call menus as configured.' },
-    { key: 'inbound-hourly', label: 'Inbound Summary Hourly Report', help: 'Inbound calls for each hour of the day.' },
-  ] },
-  { group: 'Outbound Reports', items: [
     { key: 'outbound-calling', label: 'Outbound Calling Report', help: 'Outbound calls by status, length and hour.' },
-    { key: 'outbound-interval', label: 'Outbound Summary Interval Report', help: 'Outbound calls in 30 minute intervals.' },
   ] },
   { group: 'Agent Reports', items: [
     { key: 'agent-time', label: 'Agent Time Detail', help: 'Logins, time signed in, calls and talk time per agent.' },
     { key: 'agent-status', label: 'Agent Status Detail', help: 'Calls per agent split by the status they were saved with.' },
     { key: 'agent-performance', label: 'Agent Performance Detail', help: 'Calls, answered calls, talk time and transfers per agent.' },
     { key: 'agent-daily', label: 'Single Agent Daily', help: 'Day by day totals for each selected agent.' },
-    { key: 'team-performance', label: 'Team Performance Detail', help: 'Calls, answered calls and talk time for each user group.' },
-    { key: 'performance-comparison', label: 'Performance Comparison Report', help: 'Each agent this period against the period before it.' },
-    { key: 'agent-days-time', label: 'Single Agent Daily Time', help: 'Sign-in time, calls and talk for each agent and day.' },
   ] },
   { group: 'User Reports', items: [
     { key: 'user-login', label: 'User Group Login Report', help: 'Every login and logout with the session length.' },
-    { key: 'user-group-hourly', label: 'User Group Hourly Report', help: 'Calls per hour, split by user group.' },
     { key: 'time-sheet', label: 'User Time Sheet', help: 'First sign-in, last sign-out and time signed in per agent and day.' },
   ] },
-  { group: 'Export / Lists', items: [
+  { group: 'Exports', items: [
     { key: 'export-calls', label: 'Export Calls Report', help: 'Every call in the period, ready to download as CSV.' },
     { key: 'lists-overview', label: 'Lists Pass Report', help: 'Lead lists and how many leads each holds.' },
-    { key: 'list-statuses', label: 'Lists Campaign Statuses Report', help: 'How many leads of each list are in each status.' },
-    { key: 'called-counts', label: 'Called Counts List IDs Report', help: 'How many times the leads of each list have been called.' },
-    { key: 'campaign-statuses', label: 'Campaign Status List Report', help: 'Lead statuses for each campaign.' },
-    { key: 'lead-source', label: 'Outbound Lead Source Report', help: 'Lead statuses by source ID and vendor lead code.' },
   ] },
 ]
 
