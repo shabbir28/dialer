@@ -37,6 +37,8 @@ const KINDS = {
   'settings-containers': { title: 'Settings Containers', one: 'settings container', ...id('Container ID', '[A-Za-z0-9_\\-]{1,40}', 40), columns: [['code', 'Container ID'], ['container_notes', 'Notes'], ['container_type', 'Type']] },
   'ip-lists': { title: 'IP Lists', one: 'IP list', ...id('IP list ID', '[A-Za-z0-9_\\-]{1,30}', 30), columns: [['code', 'IP list ID'], ['ip_list_name', 'Name'], ['active', 'Active']] },
   'queue-groups': { title: 'Queue Groups', one: 'queue group', ...id('Queue group ID', '[A-Za-z0-9_\\-]{1,20}', 20), columns: [['code', 'Queue group'], ['queue_group_name', 'Name'], ['active', 'Active']] },
+  'phone-aliases': { title: 'Phone Aliases', one: 'phone alias', ...id('Phone alias ID', '[A-Za-z0-9_\\-]{1,20}', 20), columns: [['code', 'Alias ID'], ['alias_name', 'Name'], ['logins_list', 'Phone logins']] },
+  'group-aliases': { title: 'Group Aliases', one: 'group alias', ...id('Group alias ID', '[A-Za-z0-9_\\-]{1,30}', 30), columns: [['code', 'Group alias ID'], ['group_alias_name', 'Name'], ['caller_id_number', 'Caller ID'], ['user_group', 'User group']] },
 } as const
 export type AdminKind = keyof typeof KINDS
 

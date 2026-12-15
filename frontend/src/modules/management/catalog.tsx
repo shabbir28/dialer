@@ -88,6 +88,19 @@ const compactColumns: Record<string, string[]> = {
   'vm-message-groups': ['messages', 'rotation', 'active'],
 }
 
+/** The line a VICIdial carrier's Dialplan Entry would hold for this pattern (display only; nothing is published). */
+export function dialplanEntry(f: Record<string, unknown>): string {
+  const pattern = String(f.pattern ?? '').trim()
+  if (!pattern) return '—'
+  const exten = /^[_0-9*#]/.test(pattern) ? pattern : '_' + pattern
+  const strip = Number(f.strip ?? 0)
+  const digits = '${EXTEN' + (strip > 0 ? ':' + strip : '') + '}'
+  const action = String(f.action ?? 'Route')
+  if (action === 'Reject') return 'exten => ' + exten + ',1,Hangup()'
+  const trunk = String(f.trunk_code ?? '').trim()
+  return 'exten => ' + exten + ',1,Dial(' + (trunk ? 'SIP/' + trunk + '/' : 'Local/') + String(f.prepend ?? '') + digits + ',,tTo)'
+}
+
 function configurationMetrics(kind: string, rows: Row[], total: number) {
   const sum = (key: string) => rows.reduce((n, row) => n + Number(row.fields[key]), 0)
   const distinct = (key: string) => new Set(rows.map((row) => row.fields[key])).size
@@ -600,6 +613,7 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
             ...(kind === 'load-balancing' ? [{ id: 'headroom', label: 'Available in scenario', value: (r: Row) =>
               r.fields.status !== 'ready' ? 0 : r.fields.used_channels == null ? 'Unknown'
               : Math.max(0, Number(r.fields.channel_limit) - Number(r.fields.used_channels) - Number(r.fields.reserve)) }] : []),
+            ...(kind === 'dial-patterns' ? [{ id: 'dialplan', label: 'Dialplan entry', value: (r: Row) => dialplanEntry(r.fields) }] : []),
             { id: 'revision', label: 'Revision', value: (r) => r.version },
           ]}
           actions={
