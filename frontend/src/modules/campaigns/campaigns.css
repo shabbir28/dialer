@@ -146,3 +146,8 @@
 
 .vc-ipbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 .vc-ipbtns .btn { width: 100%; justify-content: center; }
+
+.vc-ipin { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 6px; margin-bottom: 8px; }
+.vc-ipremove { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--control-line, var(--line)); border-radius: 8px; background: var(--surface); color: var(--muted); cursor: pointer; }
+.vc-ipremove:hover { color: var(--error, #d1343b); }
+.vc-trunk > .btn { margin: 2px 0 8px; }

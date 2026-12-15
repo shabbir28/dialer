@@ -36,7 +36,6 @@ const trunkLine = (t?: Trunk) => (t ? t.name + (t.host ? ' · ' + t.host + (t.po
 
 const showDid = (digits: string) => (digits.length === 10 ? '(' + digits.slice(0, 3) + ') ' + digits.slice(3, 6) + '-' + digits.slice(6) : digits)
 
-const NEW_TRUNK = '__new'
 const optionsOf = (row: CampaignRow) => row.configuration.options as CoreOptions
 const errorText = (error: unknown) => error instanceof ApiError ? (Object.values(error.fields)[0] ?? error.message) : 'The change could not be saved.'
 
@@ -174,43 +173,27 @@ function AddDid({ orgBase, trunks, campaign, edit, initial, onClose }: { orgBase
   const { notify } = useWorkspace()
   const [scope, setScope] = useState(initial)
   const [number, setNumber] = useState(edit ? showDid(edit.did) : '')
-  const [chosen, setChosen] = useState<string[]>(edit ? codesOf(edit) : [])     // trunk codes this number is allowed from
-  const [pick, setPick] = useState('')                                          // the trunk being added: '' none, NEW_TRUNK, or a trunk code
-  const [fresh, setFresh] = useState({ name: '', host: '', port: '5060', transport: 'UDP' })
-  const [created, setCreated] = useState<(Trunk & { code: string })[]>([])      // new IPs, saved to the inventory when the form is saved
-  const known = [...trunks, ...created]
-  const lineOf = (code: string) => trunkLine(known.find((t) => t.code === code)) || code
-  const free = trunks.filter((t) => !chosen.includes(t.code))
-  const freshOk = fresh.name.trim() !== '' && fresh.host.trim() !== '' && Number(fresh.port) >= 1 && Number(fresh.port) <= 65535
-  const [busy, setBusy] = useState(false)
-  const [problem, setProblem] = useState('')
-  const publicIp = /^(?!10\.|127\.|0\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/.test(fresh.host.trim())
-  /** Adds the picked IP to this number. A new IP is saved to the SIP Trunk Inventory at once, which also opens it on the call server. */
-  async function addPicked(another: boolean) {
-    setProblem('')
-    if (pick === NEW_TRUNK) {
-      if (!freshOk || busy) return
-      const code = 'TRK-' + crypto.randomUUID().slice(0, 12).toUpperCase()
-      setBusy(true)
-      try {
-        await apiRequest(orgBase + '/carrier-assets', { method: 'POST', body: JSON.stringify({ name: fresh.name.trim(), code, kind: 'carrier', provider_key: null, profile: {
-          group_id: 1, driver: 'PJSIP', peer: 'Other SIP peer', host: fresh.host.trim(), port: Number(fresh.port), transport: fresh.transport, auth: 'IP allowlist', codec: 'PCMU',
-          dtmf: 'RFC4733', media: 'RTP', three_way: 'disabled', channel_limit: 1, status: 'ready' } }) })
-      } catch (failure) {
-        setProblem(errorText(failure)); setBusy(false); return
-      }
-      setCreated([...created, { code, name: fresh.name.trim(), host: fresh.host.trim(), port: fresh.port, transport: fresh.transport }])
-      setChosen([...chosen, code]); setFresh({ name: '', host: '', port: '5060', transport: 'UDP' })
-      await Promise.all([cache.invalidateQueries({ queryKey: ['did-trunk-assets', orgBase] }), cache.invalidateQueries({ queryKey: ['did-trunk-profiles', orgBase] })])
-      setBusy(false)
-      notify('IP saved and allowed on the call server')
-    } else if (pick) setChosen([...chosen, pick])
-    setPick(another ? NEW_TRUNK : '')
-  }
+  const [kept, setKept] = useState<string[]>(edit ? codesOf(edit) : [])   // IPs already in the inventory that stay allowed for this number
+  const [ips, setIps] = useState<string[]>([''])                          // new IP addresses typed in this form
+  const typed = ips.map((v) => v.trim()).filter(Boolean)
+  const bad = typed.filter((v) => !/^(\d{1,3}\.){3}\d{1,3}$/.test(v) || v.split('.').some((n) => Number(n) > 255))
+  const lineOf = (code: string) => trunkLine(trunks.find((t) => t.code === code)) || code
   const save = useMutation({
     mutationFn: async () => {
-      if (edit) return apiRequest(orgBase + '/campaign-dids/' + edit.id, { method: 'PATCH', body: JSON.stringify({ did: number.trim(), carrier_codes: chosen }) })
-      return apiRequest(orgBase + '/campaign-dids', { method: 'POST', body: JSON.stringify({ did: number.trim(), scope, ...(scope === 'campaign' && campaign ? { campaign_id: campaign.id } : {}), carrier_codes: chosen }) })
+      // Every new IP goes into the SIP Trunk Inventory (allowed by IP), which opens it on the call server too.
+      const codes = [...kept]
+      const digits = number.replace(/\D/g, '')
+      for (const ip of [...new Set(typed)]) {
+        const known = trunks.find((t) => t.host === ip)
+        if (known) { if (!codes.includes(known.code)) codes.push(known.code); continue }
+        const code = 'TRK-' + crypto.randomUUID().slice(0, 12).toUpperCase()
+        await apiRequest(orgBase + '/carrier-assets', { method: 'POST', body: JSON.stringify({ name: (digits ? digits + ' · ' : '') + ip, code, kind: 'carrier', provider_key: null, profile: {
+          group_id: 1, driver: 'PJSIP', peer: 'Other SIP peer', host: ip, port: 5060, transport: 'UDP', auth: 'IP allowlist', codec: 'PCMU',
+          dtmf: 'RFC4733', media: 'RTP', three_way: 'disabled', channel_limit: 1, status: 'ready' } }) })
+        codes.push(code)
+      }
+      if (edit) return apiRequest(orgBase + '/campaign-dids/' + edit.id, { method: 'PATCH', body: JSON.stringify({ did: number.trim(), carrier_codes: codes }) })
+      return apiRequest(orgBase + '/campaign-dids', { method: 'POST', body: JSON.stringify({ did: number.trim(), scope, ...(scope === 'campaign' && campaign ? { campaign_id: campaign.id } : {}), carrier_codes: codes }) })
     },
     onSuccess: async () => {
       await Promise.all([cache.invalidateQueries({ queryKey: ['campaign-dids', orgBase] }), cache.invalidateQueries({ queryKey: ['did-trunk-assets', orgBase] }), cache.invalidateQueries({ queryKey: ['did-trunk-profiles', orgBase] }),
@@ -221,7 +204,7 @@ function AddDid({ orgBase, trunks, campaign, edit, initial, onClose }: { orgBase
   const name = campaign?.name ?? edit?.campaign_name ?? 'every campaign'
   return (
     <Modal title={(edit ? 'Edit DID · ' : 'Add a DID · ') + name} onClose={() => { if (!save.isPending) onClose() }}>
-      <form className="vc-didform" onSubmit={(e) => { e.preventDefault(); if (pick) { if (pick !== NEW_TRUNK || freshOk) void addPicked(false) } else save.mutate() }}>
+      <form className="vc-didform" onSubmit={(e) => { e.preventDefault(); if (bad.length === 0) save.mutate() }}>
         {!edit && <div className="vc-choice" role="radiogroup" aria-label="Type of number">
           <label className={scope === 'campaign' ? 'on' : ''}><input type="radio" name="scope" checked={scope === 'campaign'} onChange={() => setScope('campaign')} />
             <PhoneCall size={18} aria-hidden="true" /><b>Campaign DID</b><small>Calls to this number reach only {name}'s agents.</small></label>
@@ -233,35 +216,25 @@ function AddDid({ orgBase, trunks, campaign, edit, initial, onClose }: { orgBase
           <input aria-label="Phone number" required autoFocus inputMode="tel" maxLength={24} placeholder="e.g. +1 555 010 0100" value={number} onChange={(e) => setNumber(e.target.value)} /></label>
         <fieldset className="vc-trunk">
           <legend>Allow the carrier's IPs (whitelist)</legend>
-          {chosen.length > 0 && <ul className="vc-iplist" aria-label="Allowed IPs">
-            {chosen.map((code) => <li key={code}><span>{lineOf(code)}</span>
-              <button type="button" aria-label={'Remove ' + lineOf(code)} onClick={() => setChosen(chosen.filter((c) => c !== code))}><X size={12} /></button></li>)}
+          {kept.length > 0 && <ul className="vc-iplist" aria-label="Allowed IPs">
+            {kept.map((code) => <li key={code}><span>{lineOf(code)}</span>
+              <button type="button" aria-label={'Remove ' + lineOf(code)} onClick={() => setKept(kept.filter((c) => c !== code))}><X size={12} /></button></li>)}
           </ul>}
-          <label className="vc-row"><span className="vc-label">{chosen.length ? 'Add another IP' : 'SIP trunk'}</span>
-            <select aria-label="SIP trunk" value={pick} onChange={(e) => setPick(e.target.value)}>
-              <option value="">{chosen.length ? 'Choose an IP to add' : 'No IP for now'}</option>
-              {free.map((t) => <option key={t.code} value={t.code}>{trunkLine(t)}</option>)}
-              <option value={NEW_TRUNK}>+ Add a new IP</option>
-            </select></label>
-          {pick === NEW_TRUNK && <div className="vc-newtrunk">
-            <label className="vc-row"><span className="vc-label">Trunk name</span><input aria-label="Trunk name" maxLength={100} placeholder="e.g. Connectivo" value={fresh.name} onChange={(e) => setFresh({ ...fresh, name: e.target.value })} /></label>
-            <label className="vc-row"><span className="vc-label">IP address</span><input aria-label="IP address" maxLength={253} placeholder="e.g. 203.0.113.10" value={fresh.host} onChange={(e) => setFresh({ ...fresh, host: e.target.value })} /></label>
-            <div className="vc-two">
-              <label className="vc-row"><span className="vc-label">Port</span><input aria-label="Port" inputMode="numeric" maxLength={5} value={fresh.port} onChange={(e) => setFresh({ ...fresh, port: e.target.value.replace(/\D/g, '') })} /></label>
-              <label className="vc-row"><span className="vc-label">Transport</span>
-                <select aria-label="Transport" value={fresh.transport} onChange={(e) => setFresh({ ...fresh, transport: e.target.value })}><option>UDP</option><option>TCP</option><option>TLS</option></select></label>
+          {ips.map((value, index) => (
+            <div className="vc-ipin" key={index}>
+              <label className="vc-row"><span className="vc-label">IP address{ips.length > 1 ? ' ' + (index + 1) : ''}</span>
+                <input aria-label={'IP address ' + (index + 1)} maxLength={15} inputMode="decimal" placeholder="e.g. 203.0.113.10" value={value}
+                  onChange={(e) => setIps(ips.map((v, k) => (k === index ? e.target.value.replace(/[^0-9.]/g, '') : v)))} /></label>
+              {ips.length > 1 && <button type="button" className="vc-ipremove" aria-label={'Remove IP address ' + (index + 1)} onClick={() => setIps(ips.filter((_, k) => k !== index))}><X size={14} /></button>}
             </div>
-            <small className="vc-muted">{fresh.host.trim() && !publicIp ? 'Only a public IPv4 address is opened on the call server firewall.' : 'Saved in the SIP Trunk Inventory (authentication "IP allowlist") and allowed on the call server.'}</small>
-          </div>}
-          {problem && <p className="vc-error" role="alert">{problem}</p>}
-          {pick && <div className="vc-ipbtns">
-            <Button type="button" variant="primary" onClick={() => void addPicked(false)} disabled={busy || (pick === NEW_TRUNK && !freshOk)}>{busy ? 'Saving IP…' : 'Add this IP'}</Button>
-            <Button type="button" onClick={() => void addPicked(true)} disabled={busy || (pick === NEW_TRUNK && !freshOk)}>Add &amp; add another IP</Button>
-          </div>}
+          ))}
+          <Button type="button" onClick={() => setIps([...ips, ''])}>+ Add another IP</Button>
+          {bad.length > 0 && <p className="vc-error" role="alert">Enter each IP as four numbers up to 255, like 203.0.113.10.</p>}
+          <small className="vc-muted">Each IP is saved in the SIP Trunk Inventory (port 5060, UDP, "IP allowlist") and allowed on the call server. A number can have as many IPs as you need.</small>
         </fieldset>
         <p className="vc-muted">Either way the agent who has been free the longest is rung first. Agents who are paused, on a call or in Manual mode are skipped.</p>
         {save.isError && <p className="vc-error" role="alert">{errorText(save.error)}</p>}
-        <div className="actions"><Button type="submit" variant="primary" disabled={save.isPending || busy || !number.trim() || !!pick} onClick={(e) => { e.preventDefault(); save.mutate() }}>{save.isPending ? 'Saving…' : edit ? 'Save changes' : 'Add number'}</Button><Button type="button" onClick={onClose} disabled={save.isPending}>Cancel</Button></div>
+        <div className="actions"><Button type="submit" variant="primary" disabled={save.isPending || !number.trim() || bad.length > 0}>{save.isPending ? 'Saving…' : edit ? 'Save changes' : 'Add number'}</Button><Button type="button" onClick={onClose} disabled={save.isPending}>Cancel</Button></div>
       </form>
     </Modal>
   )
