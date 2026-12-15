@@ -196,17 +196,18 @@ export function OutboundInventory({kind}:{kind:Kind}){
             {trunk?<Button onClick={()=>edit('duplicate',row)}>Duplicate</Button>:
               row.profile&&<Button onClick={()=>void setEnabled(row)}>{configuredStatus(row)==='Enabled'?'Disable':'Enable'}</Button>}
             {trunk&&row.profile&&<Button onClick={()=>setLifecycle(row)}>Lifecycle</Button>}
-            <Button variant="danger" onClick={()=>setArchive(row)}>Delete</Button>
+            <Button variant="danger" onClick={()=>setArchive(row)}>{trunk?'Delete':'Archive'}</Button>
           </>}
           {trunk&&<><Link className="btn btn-quiet" to={prefix+'/carriers/settings?record='+row.id}>Carrier Settings</Link>
             <Link className="btn btn-quiet" to={prefix+'/load-balancing'}>Load balancing</Link></>}
         </>}/>
       {trunk&&<TrunkHealthPanel health={health}/>}
     </>}
-    {archive&&<ActionForm title={'Are you sure you want to delete '+archive.name+'? It is removed from the active list and kept under Archived.'} fields={[]} schema={z.object({})} submitLabel="Delete"
+    {archive&&<ActionForm title={trunk?'Delete '+archive.name+' permanently? This removes the trunk and its settings and cannot be undone.':'Archive '+archive.name+'?'} fields={[]} schema={z.object({})} submitLabel={trunk?'Delete permanently':'Archive'}
       onClose={()=>setArchive(null)} onSave={async()=>{
-        await apiRequest(assetUrl+'/'+archive.id,{method:'DELETE'})
-        await saved('Inventory record deleted')
+        try{await apiRequest(assetUrl+'/'+archive.id+(trunk?'/permanent':''),{method:'DELETE'})}
+        catch(error){if(error instanceof ApiError&&error.fields.trunk)throw new ApiError(error.status,error.fields.trunk,error.requestId,error.fields);throw error}
+        await saved(trunk?'SIP trunk deleted':'Inventory record archived')
       }}/>}
     {importing&&<ExtensionImport base={assetUrl} close={()=>setImporting(false)} saved={saved}/>}
     {rehearsal&&<TrunkRehearsal name={rehearsal.name} url={assetUrl+'/'+rehearsal.id+'/preview'} close={()=>setRehearsal(null)}/>}

@@ -161,6 +161,38 @@ final class RegistryController
         return ApiResponse::success($request, $result);
     }
 
+    /**
+     * Removes a SIP trunk for good: its settings, its reviews and the inventory row itself. A trunk that a number, a routing
+     * policy or a billing record still uses is kept (409), so nothing is left pointing at a missing trunk.
+     */
+    public function destroy(RegistryRequest $request, int $organization, int $record): JsonResponse
+    {
+        $type = RegistryType::for($request);
+        abort_unless($type === RegistryType::Carrier, 404);
+        $result = $this->directory->change($request, $organization, 'manage', 'carriers.deleted', function () use ($organization, $record) {
+            $row = $this->record(RegistryType::Carrier, $organization, $record, true);
+            abort_unless($row->kind === 'carrier', 422, 'Only a SIP trunk can be deleted for good.');
+            $numbers = DB::table('campaign_dids')->where('organization_id', $organization)->whereRaw('carrier_codes @> ?::jsonb', [json_encode([$row->code])])->count();
+            if ($numbers > 0) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['trunk' => ['This trunk is still allowed on '.$numbers.' number(s). Remove it from those numbers first.']]);
+            }
+            $used = DB::table('routing_policy_versions')->where('carrier_asset_id', $row->id)->exists()
+                || DB::table('billing_rates')->where('carrier_id', $row->id)->exists()
+                || DB::table('billing_reconciliations')->where('carrier_id', $row->id)->exists();
+            if ($used) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['trunk' => ['This trunk is used by routing or billing records, so it cannot be deleted.']]);
+            }
+            DB::table('configuration_records')->where('organization_id', $organization)->where('kind', 'sip-profiles')->where('fields->asset_code', $row->code)->delete();
+            DB::table('carrier_configuration_versions')->where('registry_id', $row->id)->delete();
+            $id = $row->id;
+            $row->delete();
+
+            return ['id' => $id, 'deleted' => true];
+        });
+
+        return ApiResponse::success($request, $result);
+    }
+
     public function versions(RegistryRequest $request, int $organization, int $record): JsonResponse
     {
         DirectoryAccess::scope($request->user(), $organization);
