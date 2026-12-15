@@ -77,19 +77,5 @@ export function openingHours(fields: SettingsFields, instant: Date) {
   return { open, target, localTime: date + ' ' + time + ' ' + zone }
 }
 
-export function dialPatternPreview(fields: SettingsFields, digits: string) {
-  if (fields.status === 'Disabled' || fields.status === 'Inactive') return 'This pattern is disabled.'
-  // Compile a small digit alphabet. Arbitrary provider regex is retained in saved drafts.
-  const pattern = String(fields.pattern ?? '').replace(/^\^|\$$/g, '')
-    .replace(/\\d|\[0-9\]/g, 'X').replace(/\.\+$/, '.')
-  if (!/^_?[0-9XZN*#]{1,32}\.?$/.test(pattern)) return 'This expression needs a provider dialplan review.'
-  const source = pattern.replace(/^_/, '').replace(/[XZN*.]/g,
-    token => ({ X:'[0-9]', Z:'[1-9]', N:'[2-9]', '*':'\\*', '.':'[0-9]+' })[token]!)
-  if (!new RegExp('^' + source + '$').test(digits)) return 'No match.'
-  if (fields.action === 'Reject') return 'Matched · Reject.'
-  const transformed = String(fields.prepend ?? '') + digits.slice(Number(fields.strip ?? 0))
-  if (!/^[+0-9*#]{1,64}$/.test(transformed)) return 'Matched, but the digit changes yield no valid destination number.'
-  return [String(fields.action ?? 'Route'), transformed, fields.trunk_code ?? fields.extension ?? fields.transfer].filter(Boolean).join(' · ')
-}
 import type { TrunkCondition } from '../configuration-review/TrunkTools'
 

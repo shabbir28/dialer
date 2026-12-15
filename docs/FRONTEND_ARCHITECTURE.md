@@ -68,7 +68,7 @@ The authenticated sidebar follows the module names and ordering observed in the 
 | Outbound | Caller ID Sources, Transfer Destinations, Remote Agents, SIP Trunks, Extensions |
 | Inbound | Numbers, IVR, Queues, Conferences, Voicemail |
 | Access | Users, Roles, API Keys, User Groups |
-| Settings | Dial Patterns, Audio Library, Soundboards, Time Conditions, Scripts, Dispositions, Pause Codes, Custom Fields, Lead Filters, Softphone, Global Settings |
+| Settings | Audio Library, Soundboards, Time Conditions, Scripts, Dispositions, Pause Codes, Custom Fields, Lead Filters, Softphone, Global Settings |
 
 Five entries link directly to their screens and five expand into groups. The desktop sidebar and mobile navigation use the same menu and permission checks. Workspace search includes all locally authorized destinations. The profile menu opens the full directory at `/tools`, including the existing administration, health, audit, billing and simulation tools.
 

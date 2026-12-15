@@ -11,7 +11,7 @@ use Illuminate\Validation\Rule;
 final class ConfigurationRequest extends ApiRequest
 {
     private const SETTINGS_KINDS = [
-        'dial-patterns', 'audio-library', 'soundboards', 'time-conditions', 'agent-scripts',
+        'audio-library', 'soundboards', 'time-conditions', 'agent-scripts',
         'pause-codes', 'custom-fields', 'lead-filters', 'global-defaults',
     ];
 

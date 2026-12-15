@@ -97,7 +97,6 @@ final class OverviewController
                 'extensions' => $assetCounts === null ? null : (int) $assetCounts->get('endpoint', 0),
                 'sip_trunks' => $assetCounts === null ? null : (int) $assetCounts->get('carrier', 0),
                 'numbers' => $actor->hasPermission('inbound.read') ? DB::table('inbound_destinations')->where('organization_id', $organization)->where('kind', 'did')->count() : null,
-                'dial_patterns' => $actor->hasPermission('routing.read') ? DB::table('configuration_records')->where('organization_id', $organization)->where('kind', 'dial-patterns')->whereNull('deleted_at')->count() : null,
                 'calls_today' => $callsToday,
                 'calls_this_month' => $callsThisMonth,
                 'average_talk_seconds' => $averageTalk,
