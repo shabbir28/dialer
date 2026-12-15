@@ -200,7 +200,9 @@ final class SoftphoneLiveTest extends TestCase
         $routes = (string) file_get_contents($file);
         self::assertStringContainsString("exten => 2092592594,1,NoOp", $routes);
         self::assertStringContainsString('Dial(PJSIP/1004,40)', $routes);
-        self::assertStringContainsString('exten => 4425293660,1,', $routes, 'an existing extension keeps its number');
+        self::assertStringContainsString('GotoIf($["${DIALSTATUS}" = "BUSY"]?wait)', $routes, 'a busy extension sends the caller to the queue');
+        self::assertMatchesRegularExpression('/\(wait\),Queue\(org\d+support,,,,120\)/', $routes);
+        self::assertStringContainsString('exten => 4425293660,1,',$routes, 'an existing extension keeps its number');
         self::assertStringContainsString('Dial(PJSIP/1001,40)', $routes);
         self::assertStringContainsString('exten => +12092592594,1,Goto(2092592594,1)', $routes);
         self::assertStringContainsString('[1004]', (string) file_get_contents($endpoints), 'the browser phone endpoint exists as well');

@@ -56,7 +56,13 @@ final class ExtensionRouting
                 }
             }
             [$queueDids, $campaignQueues] = $this->campaignRoutes($extensionOf);
-            $this->write(array_diff_key($assigned, $voice) + $routes, $voice, $queueDids);
+            $waiting = [];
+            foreach ($members as $organization => $numbers) {
+                foreach ($numbers as $number) {
+                    $waiting[$number] = 'org'.$organization.'support';
+                }
+            }
+            $this->write(array_diff_key($assigned, $voice) + $routes, $voice, $queueDids, $waiting);
             $this->writeQueues($members, $campaignQueues);
         } catch (Throwable) {
             Log::warning('extension_routing.sync_failed');
@@ -152,8 +158,9 @@ final class ExtensionRouting
 
     /** @param array<string, string> $routes DID => extension number
      *  @param array<string, true> $voice DIDs that are handed to programmable voice
-     *  @param array<string, string> $queueDids DID => queue name: the call waits in that queue for the agent free the longest */
-    private function write(array $routes, array $voice = [], array $queueDids = []): void
+     *  @param array<string, string> $queueDids DID => queue name: the call waits in that queue for the agent free the longest
+     *  @param array<string, string> $waiting extension number => queue its caller waits in when that extension is busy */
+    private function write(array $routes, array $voice = [], array $queueDids = [], array $waiting = []): void
     {
         if ($this->routesFile === '') {
             return;
@@ -173,7 +180,14 @@ final class ExtensionRouting
             // The carrier side is recorded from the moment the call arrives, so ringing is kept as well.
             $record = $this->recordingsDirectory === '' ? '' : ' same => n,MixMonitor('.$this->recordingsDirectory.'/rec-${CHANNEL(linkedid)}.wav)'."\n";
             $text .= 'exten => '.$did.',1,NoOp(DID '.$did.' from ${CALLERID(num)})'."\n".$record
-                .' same => n,Dial(PJSIP/'.$number.",40)\n same => n,Hangup()\n";
+                .' same => n,Dial(PJSIP/'.$number.",40)\n";
+            if (isset($waiting[$number])) {
+                // The extension is on another call: the caller waits in the queue (music) and the agent gets the call when free.
+                $text .= ' same => n,GotoIf($["${DIALSTATUS}" = "BUSY"]?wait)'."\n".' same => n,GotoIf($["${DIALSTATUS}" = "CONGESTION"]?wait)'."\n same => n,Hangup()\n"
+                    .' same => n(wait),Queue('.$waiting[$number].',,,,120)'."\n same => n,Hangup()\n";
+            } else {
+                $text .= " same => n,Hangup()\n";
+            }
             foreach (['1', '+1'] as $prefix) {
                 $text .= 'exten => '.$prefix.$did.',1,Goto('.$did.",1)\n";
             }
