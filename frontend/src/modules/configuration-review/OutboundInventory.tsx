@@ -198,6 +198,7 @@ export function OutboundInventory({kind}:{kind:Kind}){
             {trunk&&row.profile&&<Button onClick={()=>setLifecycle(row)}>Lifecycle</Button>}
             <Button variant="danger" onClick={()=>setArchive(row)}>{trunk?'Delete':'Archive'}</Button>
           </>}
+          {canWrite&&trunk&&row.archived_at&&<Button variant="danger" onClick={()=>setArchive(row)}>Delete</Button>}
           {trunk&&<><Link className="btn btn-quiet" to={prefix+'/carriers/settings?record='+row.id}>Carrier Settings</Link>
             <Link className="btn btn-quiet" to={prefix+'/load-balancing'}>Load balancing</Link></>}
         </>}/>

@@ -2312,7 +2312,111 @@
             "$ref": "#/components/responses/InternalError"
           }
         },
-        "description": "Removes the trunk, its profile and its reviews. Refused with 422 while a number, routing policy or billing record uses it, and for anything but a SIP trunk."
+        "description": "Removes the trunk for good: its profile and reviews go, and it is taken off the numbers, routing and billing that used it. Only a SIP trunk (kind carrier) can be deleted this way (422 otherwise)."
+      }
+    },
+    "/api/v1/organizations/{organization}/campaigns/{record}/permanent": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "in": "path",
+          "name": "record",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "delete": {
+        "operationId": "deleteCampaignPermanently",
+        "tags": [
+          "Campaign registry"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Delete a campaign permanently",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Local configuration registry result",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "deleted"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "deleted": {
+                          "type": "boolean"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "description": "Removes the campaign and its groups for good, with its numbers, assignments, DNC list and settings. Links to it elsewhere (lists, teams, callbacks, Dial Settings groups) are cleared."
       }
     }
   },

@@ -12,6 +12,7 @@ Route::prefix('organizations/{organization}/campaigns')->whereNumber('organizati
     Route::prefix('{record}')->whereNumber('record')->group(function (): void {
         Route::patch('', 'update')->name('update');
         Route::delete('', 'archive')->name('archive');
+        Route::delete('permanent', 'destroy')->name('destroy');
         Route::post('clone', 'clone')->name('clone');
         Route::get('comparison', 'comparison')->name('comparison');
         Route::get('versions', 'versions')->name('versions');

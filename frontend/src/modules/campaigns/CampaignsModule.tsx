@@ -10,6 +10,7 @@ import type { CampaignRow } from '../configuration-review/CampaignWorkspace'
 import { defaultSettings, fieldByKey, readSettings, sections, writeSettings, type CoreOptions, type ViciField } from './vicidial'
 import { TableEditor, TableListing, tables } from './CampaignTables'
 import { usePaging } from '../../usePaging'
+import { RowActions } from '../../DataTable'
 import { CampaignUsersButton } from './CampaignUsers'
 import './campaigns.css'
 
@@ -93,6 +94,20 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
     onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['registry', base] }); notify('Campaign saved') },
     onError: (error) => notify(errorText(error)),
   })
+  const [renaming, setRenaming] = useState<CampaignRow | null>(null)
+  const [deleting, setDeleting] = useState<CampaignRow | null>(null)
+  const [newName, setNewName] = useState('')
+  const rename = useMutation({
+    mutationFn: (row: CampaignRow) => apiRequest(base + '/' + row.id, { method: 'PATCH', body: JSON.stringify({ name: newName.trim() }) }),
+    onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['registry', base] }); notify('Campaign renamed'); setRenaming(null) },
+  })
+  const remove = useMutation({
+    mutationFn: (row: CampaignRow) => apiRequest(base + '/' + row.id + '/permanent', { method: 'DELETE' }),
+    onSuccess: async () => {
+      await Promise.all([cache.invalidateQueries({ queryKey: ['registry'] }), cache.invalidateQueries({ queryKey: ['campaign-dids'] }), cache.invalidateQueries({ queryKey: ['campaign-assignments'] })])
+      notify('Campaign deleted'); setDeleting(null)
+    },
+  })
   const orgBase = base.replace(/\/campaigns$/, '')
   const dids = useQuery({ queryKey: ['campaign-dids', orgBase], queryFn: ({ signal }) => readDirectory<DidRow>(orgBase + '/campaign-dids', signal) })
   const removeDid = useMutation({
@@ -123,14 +138,13 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
       {shown.length === 0 ? <EmptyState title="No campaigns yet" /> : (
         <div className="vc-scroll">
           <table className="vc-table">
-            <thead><tr><th>Campaign</th><th>View users</th><th>Numbers</th><th>Active</th><th>Group</th><th>Dial method</th><th>Level</th><th>Lead order</th><th>Dial statuses</th><th aria-label="Actions" /></tr></thead>
+            <thead><tr><th>Campaign</th><th>Numbers</th><th>Active</th><th>Group</th><th>Dial method</th><th>Level</th><th>Lead order</th><th>Dial statuses</th><th>View users</th><th>Actions</th></tr></thead>
             <tbody>
               {paged.rows.map((r) => {
                 const s = readSettings(optionsOf(r))
                 return (
                   <tr key={r.id}>
                     <td className="vc-name">{r.parent_id ? '↳ ' : ''}<b>{r.name}</b><small>{r.code}</small></td>
-                    <td className="vc-users"><CampaignUsersButton row={r} rows={rows} /></td>
                     <td className="vc-dids">
                       {(dids.data ?? []).filter((d) => d.scope === 'campaign' && d.campaign_id === r.id).map((d) => (
                         <div key={d.id} className="vc-did">
@@ -155,7 +169,12 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
                     <td>{s.auto_dial_level}</td>
                     <td>{s.lead_order}</td>
                     <td className="vc-statuses">{s.dial_statuses}</td>
-                    <td><button type="button" className="vc-link" onClick={() => onModify(r.id)}>Modify</button></td>
+                    <td className="vc-users"><CampaignUsersButton row={r} rows={rows} /></td>
+                    <td className="vc-actions"><RowActions name={r.name}>
+                      <Button onClick={() => onModify(r.id)}>Modify</Button>
+                      {canEdit && <Button onClick={() => { setNewName(r.name); setRenaming(r) }}>Edit</Button>}
+                      {canEdit && <Button variant="danger" onClick={() => setDeleting(r)}>Delete</Button>}
+                    </RowActions></td>
                   </tr>
                 )
               })}
@@ -164,6 +183,26 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
         </div>
       )}
       {paged.pager}
+      {renaming && (
+        <Modal title={'Edit ' + renaming.name} onClose={() => { if (!rename.isPending) setRenaming(null) }}>
+          <form className="vc-didform" onSubmit={(e) => { e.preventDefault(); if (newName.trim()) rename.mutate(renaming) }}>
+            <label className="vc-row"><span className="vc-label">Campaign name</span>
+              <input aria-label="Campaign name" required autoFocus maxLength={100} value={newName} onChange={(e) => setNewName(e.target.value)} /></label>
+            <p className="vc-muted">All other settings are on the Modify screen.</p>
+            {rename.isError && <p className="vc-error" role="alert">{errorText(rename.error)}</p>}
+            <div className="actions"><Button type="submit" variant="primary" disabled={rename.isPending || !newName.trim()}>{rename.isPending ? 'Saving…' : 'Save'}</Button><Button type="button" onClick={() => setRenaming(null)} disabled={rename.isPending}>Cancel</Button></div>
+          </form>
+        </Modal>
+      )}
+      {deleting && (
+        <Modal title={'Delete ' + deleting.name + '?'} onClose={() => { if (!remove.isPending) setDeleting(null) }}>
+          <div className="vc-didform">
+            <p>This deletes <b>{deleting.name}</b>{rows.some((x) => x.parent_id === deleting.id) ? ', its groups' : ''}, its numbers, its user assignments and its settings for good. It is not kept under archived and cannot be undone.</p>
+            {remove.isError && <p className="vc-error" role="alert">{errorText(remove.error)}</p>}
+            <div className="actions"><Button type="button" variant="danger" disabled={remove.isPending} onClick={() => remove.mutate(deleting)}>{remove.isPending ? 'Deleting…' : 'Delete permanently'}</Button><Button type="button" onClick={() => setDeleting(null)} disabled={remove.isPending}>Cancel</Button></div>
+          </div>
+        </Modal>
+      )}
       {adding && <AddDid orgBase={orgBase} trunks={trunks} campaign={adding.campaign} initial={adding.scope} onClose={() => setAdding(null)} />}
       {editing && <AddDid orgBase={orgBase} trunks={trunks} edit={editing} initial={editing.scope} onClose={() => setEditing(null)} />}
     </div>
