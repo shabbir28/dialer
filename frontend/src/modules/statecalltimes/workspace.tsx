@@ -7,6 +7,7 @@ import { useWorkspace } from '../../workspace-context'
 import type { WorkspacePage } from '../../workspace-types'
 import { readDirectory } from '../organizations/directory'
 import './state-call-times.css'
+import { usePaging } from '../../usePaging'
 
 interface Rule { id: number; state: string; name: string; zone: string; opens: string; closes: string; days: number[]; active: boolean }
 const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -35,6 +36,7 @@ function StateCallTimes() {
     mutationFn: (id: number) => apiRequest(base + '/' + id, { method: 'DELETE' }),
     onSuccess: async () => { notify('State call time removed.'); await refresh() },
   })
+  const paged = usePaging(rules.data ?? [], 8, 'rules')
   if (!orgId) return <EmptyState title="Select an organization" />
   const activeCount = rules.data?.filter(rule => rule.active).length ?? 0
   return <div className="sct">
@@ -48,7 +50,7 @@ function StateCallTimes() {
       <section className="sct-card" aria-labelledby="rules-title">
         <div className="sct-card-head"><h2 id="rules-title">Rules</h2></div>
         {rules.isError ? <ErrorState message={rules.error.message} retry={() => void rules.refetch()} /> : !rules.data ? <Skeleton /> : rules.data.length ? <ul className="sct-rules">
-          {rules.data.map(rule => <li key={rule.id} className={'sct-rule' + (rule.active ? '' : ' off')}>
+          {paged.rows.map(rule => <li key={rule.id} className={'sct-rule' + (rule.active ? '' : ' off')}>
             <div className="sct-badge" aria-hidden="true">{rule.state.slice(0, 3).toUpperCase()}</div>
             <div className="sct-main">
               <div className="sct-title"><b>{rule.name}</b><Status tone={rule.active ? 'good' : 'neutral'}>{rule.active ? 'Enforced' : 'Off'}</Status></div>
@@ -62,6 +64,7 @@ function StateCallTimes() {
             </div>}
           </li>)}
         </ul> : <EmptyState title="No state call times yet">{manage ? 'Add the first rule on the right.' : 'An administrator can add rules.'}</EmptyState>}
+        {paged.pager}
         {(toggle.isError || remove.isError) && <ErrorState message={(toggle.error ?? remove.error)!.message} />}
       </section>
       {manage && <section className="sct-card sct-new" aria-labelledby="new-title">

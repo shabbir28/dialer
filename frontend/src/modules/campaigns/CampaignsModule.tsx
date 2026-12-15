@@ -9,6 +9,7 @@ import { readDirectory } from '../organizations/directory'
 import type { CampaignRow } from '../configuration-review/CampaignWorkspace'
 import { defaultSettings, fieldByKey, readSettings, sections, writeSettings, type CoreOptions, type ViciField } from './vicidial'
 import { TableEditor, TableListing, tables } from './CampaignTables'
+import { usePaging } from '../../usePaging'
 import './campaigns.css'
 
 /** The fields VICIdial asks for on "Add A New Campaign", in its order. */
@@ -105,6 +106,7 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
   const [activeOnly, setActiveOnly] = useState(false)
   const ordered = rows.filter((r) => !r.parent_id).flatMap((parent) => [parent, ...rows.filter((r) => r.parent_id === parent.id)])
   const shown = ordered.filter((r) => !activeOnly || readSettings(optionsOf(r)).active === 'Y')
+  const paged = usePaging(shown, 10, 'campaigns')
   return (
     <div className="vc-card">
       <div className="vc-card-head">
@@ -121,7 +123,7 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
           <table className="vc-table">
             <thead><tr><th>Campaign</th><th>Numbers</th><th>Active</th><th>Group</th><th>Dial method</th><th>Level</th><th>Lead order</th><th>Dial statuses</th><th aria-label="Actions" /></tr></thead>
             <tbody>
-              {shown.map((r) => {
+              {paged.rows.map((r) => {
                 const s = readSettings(optionsOf(r))
                 return (
                   <tr key={r.id}>
@@ -157,6 +159,7 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
           </table>
         </div>
       )}
+      {paged.pager}
       {adding && <AddDid orgBase={orgBase} trunks={trunks} campaign={adding.campaign} initial={adding.scope} onClose={() => setAdding(null)} />}
     </div>
   )

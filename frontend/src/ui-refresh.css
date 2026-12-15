@@ -1,0 +1,89 @@
+/*
+ * UI refresh. Imported last. Same colours as before; this file only changes layout (fixed, wider sidebar), the page background
+ * (soft gradients that sit behind the tables), dark-mode contrast and one look for every dropdown.
+ */
+
+/* ---------- Sidebar: fixed on the left, wide enough for one-line labels, Log out always on screen ---------- */
+@media (min-width: 1001px) {
+  :root .shell { --sidebar: 252px; transition: grid-template-columns .18s ease; }
+  :root .shell.is-collapsed { --sidebar: 64px; }
+  :root .shell > .sidebar {
+    position: fixed; top: 0; left: 8px; bottom: 0; height: 100dvh; max-height: 100dvh; width: var(--sidebar); z-index: 30;
+    overflow: hidden; align-self: auto; transition: width .18s ease;
+  }
+  :root .shell > .workspace-body { grid-column: 2; }
+}
+@media (min-width: 1561px) { :root .shell:not(.is-collapsed) { --sidebar: 268px; } }
+:root .shell .sidebar > nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-bottom: 8px; }
+:root .shell .sidebar .rail-foot { flex: none; position: sticky; bottom: 0; background: inherit; }
+:root .shell .sidebar :is(.nav-link, .group-switch) > span:not(.nav-tile) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+:root .shell .sidebar .nav-link { min-width: 0; }
+
+/* ---------- Page background: gradients behind the content, tables and cards keep solid surfaces ---------- */
+:root .workspace-body {
+  background:
+    radial-gradient(900px 460px at 92% -6%, rgba(52, 157, 175, .16), transparent 62%),
+    radial-gradient(760px 520px at -4% 104%, rgba(31, 116, 144, .12), transparent 60%),
+    linear-gradient(180deg, transparent 0, rgba(52, 157, 175, .05) 100%);
+  background-attachment: fixed;
+}
+:root[data-theme='dark'] .workspace-body {
+  background:
+    radial-gradient(900px 460px at 92% -6%, rgba(52, 157, 175, .20), transparent 62%),
+    radial-gradient(760px 520px at -4% 104%, rgba(31, 116, 144, .18), transparent 60%),
+    linear-gradient(180deg, transparent 0, rgba(52, 157, 175, .06) 100%);
+  background-attachment: fixed;
+}
+:root :is(.panel, .vc-card, .vr-section, .vr-head, .vr-form, .sct-card, .qa-cards div, .data-table, .table-card) { background-color: var(--surface); }
+
+/* ---------- Dark mode: clearer text, borders and fields ---------- */
+:root[data-theme='dark'] {
+  --ink: #edf1f4;
+  --muted: #cdd3da;
+  --quiet: #aab2bc;
+  --line: #36404a;
+  --control-line: #4a5663;
+  --surface: #131c22;
+  --subtle: #1a252d;
+  --canvas: #0e151a;
+  --rail-line: #2c3640;
+  --rail-text: #d5dbe1;
+}
+:root[data-theme='dark'] :is(input, select, textarea) { background-color: #19232b; border-color: var(--control-line); color: var(--ink); }
+:root[data-theme='dark'] :is(input, textarea)::placeholder { color: #8a96a3; opacity: 1; }
+:root[data-theme='dark'] :is(th, .vc-table th, .vr th) { color: #c4ccd4; }
+:root[data-theme='dark'] :is(td, .vc-table td, .vr td) { border-bottom-color: #2a343d; }
+:root[data-theme='dark'] a { color: #6cc4d3; }
+:root[data-theme='dark'] button:disabled, :root[data-theme='dark'] select:disabled { opacity: .55; }
+
+/* ---------- Light mode: slightly firmer borders on fields ---------- */
+:root { --control-line: #c9d0da; }
+:root:not([data-theme='dark']) :is(input, select, textarea) { border-color: var(--control-line); }
+
+/* ---------- One dropdown everywhere ---------- */
+:root select:not([multiple]):not(.vc-yn-select):not(.vc-yn-select *) {
+  -webkit-appearance: none; appearance: none;
+  min-height: 34px; padding: 0 32px 0 11px; border: 1px solid var(--control-line); border-radius: 8px;
+  background-color: var(--surface); color: var(--ink); font: inherit; font-size: 13.5px; line-height: 1.2;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%238a96a3' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center; background-size: 14px;
+  text-overflow: ellipsis; max-width: 100%;
+}
+:root[data-theme='dark'] select:not([multiple]):not(.vc-yn-select) { background-color: #19232b; }
+:root select:not([multiple]):hover:not(:disabled) { border-color: var(--accent); }
+:root select:not([multiple]):focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 1px; border-color: var(--accent); }
+:root .vc-edit select, :root .pager-size select { min-height: 30px; padding-right: 28px; }
+:root .vc-yn-select { -webkit-appearance: menulist; appearance: auto; }
+:root select option, :root select optgroup { background-color: var(--surface); color: var(--ink); }
+
+/* ---------- Tables: roomy rows, never wider than the screen (they scroll inside their card) ---------- */
+:root .table-scroll, :root .vc-scroll, :root .vr-scroll { max-width: 100%; overflow-x: auto; }
+:root .pager { flex-wrap: wrap; gap: 8px 14px; }
+
+/* ---------- Small screens ---------- */
+@media (max-width: 700px) {
+  :root .main-area { padding-inline: 12px; }
+  :root .page-header, :root .vc-head { flex-wrap: wrap; }
+  :root .vc-nav { max-width: 100%; overflow-x: auto; }
+  :root .sct-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

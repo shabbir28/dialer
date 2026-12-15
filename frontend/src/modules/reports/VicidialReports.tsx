@@ -7,6 +7,7 @@ import { Button, EmptyState, ErrorState, Skeleton } from '../../ui'
 import { readDirectory } from '../organizations/directory'
 import { downloadInventory } from '../inventory-csv'
 import { todayIn } from './ReportLayout'
+import { usePaging } from '../../usePaging'
 import './vicidial-reports.css'
 
 type Column = { key: string; label: string; type: 'text' | 'number' | 'datetime' }
@@ -37,6 +38,25 @@ const MENU: { group: string; items: { key: string; label: string; help: string; 
     { key: 'lists-overview', label: 'Lists Pass Report', help: 'Lead lists and how many leads each holds.' },
   ] },
 ]
+
+function ReportSection({ section: s, onCsv }: { section: Section; onCsv: (s: Section) => void }) {
+  const paged = usePaging(s.rows, 25, 'rows')
+  return (
+    <div className="vr-section">
+      <div className="vr-section-head"><h3>{s.title}</h3>
+        {s.rows.length > 0 && <Button onClick={() => onCsv(s)}><Download size={14} aria-hidden="true" /> CSV</Button>}</div>
+      <div className="vr-scroll"><table>
+        <thead><tr>{s.columns.map((c) => <th key={c.key} className={c.type === 'number' ? 'num' : ''}>{c.label}</th>)}</tr></thead>
+        <tbody>
+          {s.rows.length === 0 && <tr><td colSpan={s.columns.length} className="vr-empty">No records in this period</td></tr>}
+          {paged.rows.map((r, i) => <tr key={i}>{s.columns.map((c) => <td key={c.key} className={c.type === 'number' ? 'num' : ''}>{String(r[c.key] ?? '')}</td>)}</tr>)}
+        </tbody>
+        {s.totals && s.rows.length > 0 && <tfoot><tr>{s.columns.map((c) => <td key={c.key} className={c.type === 'number' ? 'num' : ''}>{String(s.totals?.[c.key] ?? '')}</td>)}</tr></tfoot>}
+      </table></div>
+      {paged.pager}
+    </div>
+  )
+}
 
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 
@@ -111,20 +131,7 @@ export function VicidialReports() {
           <p className="vr-window">{run.data.title} · {from} to {to} · {run.data.window.timezone}</p>
           {run.data.notes.map((n) => <p key={n} className="vr-note">{n}</p>)}
           {run.data.sections.length === 0 && <EmptyState title="No data for these filters" />}
-          {run.data.sections.map((s) => (
-            <div key={s.title} className="vr-section">
-              <div className="vr-section-head"><h3>{s.title}</h3>
-                {s.rows.length > 0 && <Button onClick={() => csv(s)}><Download size={14} aria-hidden="true" /> CSV</Button>}</div>
-              <div className="vr-scroll"><table>
-                <thead><tr>{s.columns.map((c) => <th key={c.key} className={c.type === 'number' ? 'num' : ''}>{c.label}</th>)}</tr></thead>
-                <tbody>
-                  {s.rows.length === 0 && <tr><td colSpan={s.columns.length} className="vr-empty">No records in this period</td></tr>}
-                  {s.rows.map((r, i) => <tr key={i}>{s.columns.map((c) => <td key={c.key} className={c.type === 'number' ? 'num' : ''}>{String(r[c.key] ?? '')}</td>)}</tr>)}
-                </tbody>
-                {s.totals && s.rows.length > 0 && <tfoot><tr>{s.columns.map((c) => <td key={c.key} className={c.type === 'number' ? 'num' : ''}>{String(s.totals?.[c.key] ?? '')}</td>)}</tr></tfoot>}
-              </table></div>
-            </div>
-          ))}
+          {run.data.sections.map((s) => <ReportSection key={s.title} section={s} onCsv={csv} />)}
         </>}
       </section>
     </div>

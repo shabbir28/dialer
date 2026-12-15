@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { usePaging } from '../../usePaging'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
 import { Button, EmptyState } from '../../ui'
@@ -19,6 +20,7 @@ const blank = (table: Table): TableRow => Object.fromEntries(table.columns.map((
 
 /** One line per campaign, like VICIdial's sub-screen listings. */
 export function TableListing({ table, rows, onModify }: { table: Table; rows: CampaignRow[]; onModify: (id: number) => void }) {
+  const paged = usePaging(rows, 10, 'campaigns')
   return (
     <div className="vc-card">
       <div className="vc-card-head"><h2>{table.label} listings</h2></div>
@@ -27,7 +29,7 @@ export function TableListing({ table, rows, onModify }: { table: Table; rows: Ca
           <table className="vc-table">
             <thead><tr><th>Campaign</th><th>{table.label}</th><th aria-label="Actions" /></tr></thead>
             <tbody>
-              {rows.map((r) => {
+              {paged.rows.map((r) => {
                 const entries = tablesOf(r)[table.key] ?? []
                 return (
                   <tr key={r.id}>
@@ -41,6 +43,7 @@ export function TableListing({ table, rows, onModify }: { table: Table; rows: Ca
           </table>
         </div>
       )}
+      {paged.pager}
     </div>
   )
 }
