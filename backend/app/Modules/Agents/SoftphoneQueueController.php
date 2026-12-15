@@ -52,7 +52,7 @@ final class SoftphoneQueueController
         abort_if($line === null, 422, 'No active softphone extension is assigned to you.');
         abort_if($lookup->active($organization, SoftphoneExtension::browserEndpoint($line, $request->user())) !== null, 409, 'Finish your current call first.');
         $waiting = DB::table('call_records as c')->where('c.organization_id', $organization)->where('c.id', $call)->where('c.direction', 'inbound')->where('c.state', 'active')
-            ->where('c.queue_code', 'org'.$organization.'support')
+            ->where(fn ($queue) => $queue->where('c.queue_code', 'org'.$organization.'support')->orWhere('c.queue_code', 'like', 'org'.$organization.'c%'))
             ->whereNotExists(fn ($legs) => $legs->selectRaw('1')->from('call_legs as l')->whereColumn('l.call_id', 'c.id')->whereNotNull('l.answered_at'))->exists();
         abort_unless($waiting, 409, 'That call is no longer waiting.');
         $channel = DB::table('call_legs')->where('call_id', $call)->whereNull('ended_at')->pluck('leg_ref')

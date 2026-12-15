@@ -32,6 +32,12 @@ final class FoundationServiceProvider extends ServiceProvider
             return new \App\Modules\Provider\AsteriskCallProvider(
                 new \App\Modules\Provider\AsteriskManager($ami['host'], $ami['port'], $ami['username'], $ami['secret']), $mock, $ami['context']);
         });
+        $this->app->bind(\App\Modules\CallControl\ConferenceHangup::class, function () {
+            $ami = config('dialer.asterisk');
+
+            return new \App\Modules\CallControl\ConferenceHangup(config('dialer.call_provider') === 'asterisk'
+                ? new \App\Modules\Provider\AsteriskManager($ami['host'], $ami['port'], $ami['username'], $ami['secret']) : null);
+        });
         $this->app->bind(\App\Modules\Chat\ChatModel::class, \App\Modules\Chat\OpenAiChatModel::class);
         $this->app->bind(\App\Modules\Agents\WebRtcEndpoints::class, fn () => new \App\Modules\Agents\WebRtcEndpoints(
             (string) config('dialer.softphone.secret'), (string) config('dialer.softphone.endpoints_file'), (array) config('dialer.softphone.reserved')));

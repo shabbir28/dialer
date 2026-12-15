@@ -154,6 +154,14 @@ final class AutoDialerTest extends WorkspaceTestCase
         $this->getJson('/api/v1/organizations/'.$this->org.'/softphone/queue')->assertJsonPath('data.total', 0);
     }
 
+    public function test_a_caller_waiting_in_a_campaign_queue_shows_in_the_queue_list(): void
+    {
+        app(\App\Modules\CallControl\LiveCallTracker::class)->handle(['Event' => 'QueueCallerJoin', 'Queue' => 'org'.$this->org.'c3', 'Linkedid' => '1765000009.1', 'Channel' => 'PJSIP/connectivo-0000009a', 'CallerIDNum' => '12092592594']);
+        app(\App\Modules\CallControl\LiveCallTracker::class)->handle(['Event' => 'QueueCallerJoin', 'Queue' => 'org'.$this->org.'0c3', 'Linkedid' => '1765000009.2', 'Channel' => 'PJSIP/connectivo-0000009b', 'CallerIDNum' => '12092592594']);
+        $this->asMember($this->agent);
+        $this->getJson('/api/v1/organizations/'.$this->org.'/softphone/queue')->assertOk()->assertJsonPath('data.total', 1)->assertJsonPath('data.calls.0.queue', 'org'.$this->org.'c3');
+    }
+
     public function test_an_agent_takes_a_waiting_call_from_the_queue_list(): void
     {
         $tracker = app(\App\Modules\CallControl\LiveCallTracker::class);

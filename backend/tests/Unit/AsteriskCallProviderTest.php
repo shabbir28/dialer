@@ -66,6 +66,18 @@ final class AsteriskCallProviderTest extends TestCase
         }
     }
 
+    public function test_conference_hangup_sends_a_hangup_for_each_valid_channel_only(): void
+    {
+        $port = $this->server();
+        $hangup = new \App\Modules\CallControl\ConferenceHangup(new AsteriskManager('127.0.0.1', $port, 'dialer', 'a-long-lab-secret'));
+        $hangup->channels(['PJSIP/1004-0000007e', 'not a channel', 'Local/1@ctx-0000007f;1']);
+        usleep(200000);
+        $sent = (string) file_get_contents($this->log);
+        self::assertStringContainsString('Action: Hangup|Channel: PJSIP/1004-0000007e|Cause: 16', $sent);
+        self::assertSame(1, substr_count($sent, 'Action: Hangup'));
+        (new \App\Modules\CallControl\ConferenceHangup(null))->channels(['PJSIP/1004-0000007e']);
+    }
+
     public function test_click_to_call_rings_the_extension_first_and_hands_the_destination_to_the_dialplan(): void
     {
         $port = $this->server();
