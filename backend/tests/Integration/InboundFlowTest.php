@@ -83,6 +83,10 @@ final class InboundFlowTest extends WorkspaceTestCase
         $id = $this->postJson($url,$body)->assertCreated()->assertJsonPath('data.status','draft')->json('data.id');
         $this->getJson($url.'/'.$id.'/settings')->assertOk()->assertJsonPath('data.settings.capture_headers.0.header','X-Source');
         $this->postJson($url.'/'.$id.'/approval')->assertOk();
+        // An approved number can be taken back to a draft, and a draft can be approved again.
+        $this->deleteJson($url.'/'.$id.'/approval')->assertOk()->assertJsonPath('data.status','draft');
+        $this->getJson($url.'?with_settings=1')->assertOk()->assertJsonPath('data.0.status','draft');
+        $this->postJson($url.'/'.$id.'/approval')->assertOk()->assertJsonPath('data.status','approved');
         $update = ['expected_version'=>1,'settings'=>[...$fields,'active'=>false]];
         $this->putJson($url.'/'.$id.'/settings',$update)->assertOk()->assertJsonPath('data.settings.active',false);
         $this->putJson($url.'/'.$id.'/settings',$update)->assertConflict();
