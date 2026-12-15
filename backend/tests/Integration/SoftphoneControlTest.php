@@ -34,7 +34,7 @@ final class SoftphoneControlTest extends TestCase
         $this->org->members()->attach($this->user, ['role' => 'owner']);
         $this->app['auth']->forgetGuards();
         $this->actingAs($this->user, 'web')->withSession(['identity.version' => $this->user->session_version, 'identity.expires_at' => now()->addHour()->timestamp]);
-        foreach ([['1001', $this->user->id], ['1002', null]] as [$number, $user]) {
+        foreach ([['1001', $this->user->id], ['1002', $this->signedInPerson()]] as [$number, $user]) {
             DB::table('carrier_assets')->insert(['organization_id' => $this->org->id, 'code' => 'EP'.$number, 'kind' => 'endpoint', 'name' => 'Phone '.$number]);
             ConfigurationRecord::forceCreate(['organization_id' => $this->org->id, 'kind' => 'extension-profiles', 'name' => 'Phone '.$number, 'version' => 1,
                 'fields' => array_filter(['assigned_user_id' => $user, 'softphone' => 'Yes', 'status' => 'Active', 'number' => $number, 'asset_code' => 'EP'.$number, 'caller_id' => $number === '1001' ? '4425293660' : ''])]);
@@ -55,6 +55,16 @@ final class SoftphoneControlTest extends TestCase
                 return ['mode' => 'live', 'dispatched' => true, 'provider_ref' => 'test'];
             }
         });
+    }
+
+    /** A second member signed in on this extension, so a transfer to it is allowed (it is online and free). */
+    private function signedInPerson(): int
+    {
+        $person = User::create(['name' => 'Colleague '.Str::random(4), 'email' => Str::uuid().'@example.test', 'password' => Str::random(40), 'platform_role' => 'agent'])->refresh();
+        $this->org->members()->attach($person, ['role' => 'viewer']);
+        DB::table('sessions')->insert(['id' => Str::random(40), 'user_id' => $person->id, 'payload' => '', 'last_activity' => now()->timestamp]);
+
+        return (int) $person->id;
     }
 
     private function url(string $path): string
@@ -130,6 +140,8 @@ final class SoftphoneControlTest extends TestCase
         // The synthetic member is a regular (non super admin) agent working one campaign; 1002 belongs to the senior.
         DB::table('users')->where('id', $this->user->id)->update(['platform_role' => 'agent']);
         ConfigurationRecord::where('organization_id', $this->org->id)->where('fields->number', '1002')->each(fn ($r) => $r->forceFill(['fields' => [...$r->fields, 'assigned_user_id' => $boss->id]])->save());
+        // The senior is signed in, so the consult target counts as available.
+        DB::table('sessions')->insert(['id' => Str::random(40), 'user_id' => $boss->id, 'payload' => '', 'last_activity' => time()]);
         $campaign = DB::table('campaigns')->insertGetId(['organization_id' => $this->org->id, 'code' => 'SALES', 'name' => 'Sales', 'kind' => 'service', 'provider_key' => 'agents', 'current_version' => 0]);
         DB::table('campaign_assignments')->insert(['organization_id' => $this->org->id, 'user_id' => $this->user->id, 'campaign_id' => $campaign, 'created_at' => now()]);
         $group = fn (array $settings) => DB::table('admin_records')->updateOrInsert(['organization_id' => $this->org->id, 'kind' => 'campaign_group', 'code' => 'G1'],

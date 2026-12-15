@@ -8,5 +8,6 @@ use Illuminate\Support\Facades\Route;
 Route::controller(CampaignDidController::class)->prefix('organizations/{organization}/campaign-dids')->whereNumber('organization')->group(function (): void {
     Route::get('', 'index')->name('campaign-dids.index');
     Route::post('', 'store')->name('campaign-dids.store');
+    Route::patch('{did}', 'update')->whereNumber('did')->name('campaign-dids.update');
     Route::delete('{did}', 'destroy')->whereNumber('did')->name('campaign-dids.destroy');
 });

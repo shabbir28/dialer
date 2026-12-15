@@ -216,3 +216,16 @@
 .dispo-card:hover:not(:disabled) { border-color: var(--accent, #1c7a90); }
 .dispo-card.is-selected { border-color: var(--accent, #1c7a90); background: color-mix(in srgb, var(--accent, #1c7a90) 14%, var(--surface, #fff)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #1c7a90) 35%, transparent); }
 .dispo-modal { width: min(560px, 100%); }
+
+.phone-picker li button.phone-target { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; width: 100%; text-align: left; }
+.phone-target-dot { width: 9px; height: 9px; border-radius: 50%; background: #1f9d55; }
+.phone-target em { font-style: normal; font-size: 11px; font-weight: 700; opacity: .85; }
+.phone-target.is-on_call .phone-target-dot { background: #d97706; }
+.phone-target.is-paused .phone-target-dot { background: #b8860b; }
+.phone-target.is-offline .phone-target-dot { background: #94a3b8; }
+.phone-target:disabled { opacity: .55; cursor: not-allowed; }
+
+/* Steady layout while a call arrives: the card keeps its scrollbar space and does not re-anchor when its content changes. */
+.phone-fit .phone, .phone-fit .phone-queue, .phone-fit .phone-notes { scrollbar-gutter: stable; overflow-anchor: none; }
+.phone-wait { min-height: 3.2em; }
+.phone-live { min-height: 1.4em; }
