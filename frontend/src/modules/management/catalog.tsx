@@ -73,7 +73,6 @@ interface Row {
 type Editor = { mode: 'create'; copy?: Row; upload?: boolean } | { mode: 'edit' | 'archive'; row: Row }
 
 const compactColumns: Record<string, string[]> = {
-  'dial-patterns': ['context', 'pattern', 'priority', 'status', 'action'],
   'audio-library': ['purpose', 'notes'],
   soundboards: ['description', 'layout', 'campaign_ids'],
   'time-conditions': ['zone', 'schedule', 'open_destination', 'closed_destination'],
@@ -87,19 +86,6 @@ const compactColumns: Record<string, string[]> = {
   'status-groups': ['statuses'],
   'cid-groups': ['sources', 'strategy', 'active'],
   'vm-message-groups': ['messages', 'rotation', 'active'],
-}
-
-/** The line a VICIdial carrier's Dialplan Entry would hold for this pattern (display only; nothing is published). */
-export function dialplanEntry(f: Record<string, unknown>): string {
-  const pattern = String(f.pattern ?? '').trim()
-  if (!pattern) return '—'
-  const exten = /^[_0-9*#]/.test(pattern) ? pattern : '_' + pattern
-  const strip = Number(f.strip ?? 0)
-  const digits = '${EXTEN' + (strip > 0 ? ':' + strip : '') + '}'
-  const action = String(f.action ?? 'Route')
-  if (action === 'Reject') return 'exten => ' + exten + ',1,Hangup()'
-  const trunk = String(f.trunk_code ?? '').trim()
-  return 'exten => ' + exten + ',1,Dial(' + (trunk ? 'SIP/' + trunk + '/' : 'Local/') + String(f.prepend ?? '') + digits + ',,tTo)'
 }
 
 function configurationMetrics(kind: string, rows: Row[], total: number) {
@@ -119,7 +105,6 @@ function configurationMetrics(kind: string, rows: Row[], total: number) {
     'custom-fields': () => ['Field types', distinct('type')],
     'lead-filters': () => ['Active filters', rows.filter(row => row.fields.active !== 'No').length],
     'disposition-codes': () => ['Outcome categories', distinct('category')],
-    'dial-patterns': () => ['Routing contexts', distinct('context')],
     'sip-profiles': () => ['Ready trunks', rows.filter(row => row.fields.status === 'ready').length],
     'load-balancing': () => ['Configured channels', sum('channel_limit')],
     'dialplan-entries': () => ['Enabled entries', rows.filter(row => row.fields.status === 'enabled').length],
@@ -269,7 +254,7 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
   const row = editor && editor.mode !== 'create' ? editor.row : undefined
   const initial = editor?.mode === 'create' ? editor.copy : row
   const savedFields = initial?.fields ?? {}
-  const isRoutingPreview = kind === 'dial-patterns' || kind === 'time-conditions'
+  const isRoutingPreview = kind === 'time-conditions'
   const outbound = outboundCatalog[kind]
   const opened = inbox ? collection.data?.find(item=>item.id===message) : undefined
   const vendor = kind === 'lead-vendors'
@@ -300,10 +285,8 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
         : f.reference==='cid-api' ? {field:'strategy',equals:'CID API'}
         : kind==='transfer-destinations'&&f.key==='fixed_number'?{field:'caller_id',equals:'Fixed number'}
         : kind==='custom-fields'&&f.key==='choices'?{field:'type',equals:'Choice'}
-        : kind==='dial-patterns'&&f.key==='extension'?{field:'action',equals:'To an extension'}
-        : kind==='dial-patterns'&&f.key==='transfer'?{field:'action',equals:'To a transfer destination'}:undefined,
+        : undefined,
       show: kind==='time-conditions'&&f.key.endsWith('_destination') ? values=>values[f.key.replace('_destination','_type')]!=='None'
-        : kind==='dial-patterns'&&f.key==='trunk_code'?values=>['','Route','Out a trunk'].includes(values.action??'')
         : undefined,
       options: f.reference === 'member' ? [{value:'',label:'Unassigned'}, ...(members.data ?? []).map(m=>({value:String(m.id),label:m.name}))]
         : f.reference === 'cid-api' ? [{value:'',label:'No CID API'}, ...(cidMappings.data ?? []).map(m=>({value:String(m.id),label:m.name}))]
@@ -398,7 +381,6 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
                 if (legacyFields.includes(f.key) || (kind==='custom-fields'&&f.key==='choices'&&values.type!=='Choice')) return false
                 const field = fields.find(item => item.name === f.key)
                 if (field?.show && !field.show(values)) return false
-                if (kind==='dial-patterns' && field?.visibleWhen && values[field.visibleWhen.field]!==field.visibleWhen.equals) return false
                 return !f.optional || values[f.key]?.trim()
               })
               .map((f) => [f.key, vendor&&f.key==='cost'?Math.round(Number(values[f.key])*100):
@@ -451,10 +433,9 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
       ...(uploading ? {audio:z.string().min(1,'Choose a PCM WAV file.')} : {})})}
     onClose={() => setEditor(null)} onSave={save} />
   return (
-    <div className={(outbound||inbox||compactColumns[kind]?'outbound-register':'page-stack')+(kind==='dialplan-entries'||kind==='dial-patterns'?' dp-compact':'')}>
+    <div className={(outbound||inbox||compactColumns[kind]?'outbound-register':'page-stack')+(kind==='dialplan-entries'?' dp-compact':'')}>
       <PageHeader title={defaults ? 'Global Settings' : d.title} description={outbound?.description(outboundRows)??d.description}>
         {kind === 'cid-apis' && <Link className="btn btn-secondary" to={prefix+'/caller-id-sources'}>Caller ID sources</Link>}
-        {kind === 'dial-patterns' && <Link className="btn btn-secondary" to={prefix + '/dialplan-entries'}>Custom dialplans</Link>}
         <Button disabled={collection.isFetching} onClick={() => {void collection.refetch();if(kind==='caller-id-sources')void cidMappings.refetch()}}>{collection.isFetching ? 'Refreshing…' : 'Refresh'}</Button>
         {kind==='transfer-destinations'&&session?.permissions.includes('carriers.read')&&<Link className="btn btn-secondary" to={prefix+'/sip-profiles'}>SIP profile</Link>}
         {kind==='caller-id-sources'&&writable&&<Link className="btn btn-secondary" to={prefix+'/cid-apis?new=1'}>New CID API</Link>}
@@ -590,8 +571,8 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
           empty={'No ' + d.title.toLowerCase() + ' yet'}
           searchPlaceholder={registerViews[kind]?.search ?? 'Search ' + d.title.toLowerCase()}
           searchValue={compactColumns[kind] ? r => [r.name, ...Object.values(r.fields).filter(value => !Array.isArray(value))].join(' ') : undefined}
-          initialSort={['dial-patterns','disposition-codes','pause-codes','custom-fields'].includes(kind)
-            ? {id:kind==='dial-patterns'?'priority':'position',direction:'asc'} : undefined}
+          initialSort={['disposition-codes','pause-codes','custom-fields'].includes(kind)
+            ? {id:'position',direction:'asc'} : undefined}
           filter={registerFilter(kind) ?? (() => {
             const field = d.fields.find(f => f.key === 'status') ?? d.fields.find(f => f.options && !f.control)
             return field?.options ? {label: 'All ' + field.label.toLowerCase(), options: field.options.map(v => ({value:v,label:v})),
@@ -615,7 +596,6 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
             ...(kind === 'load-balancing' ? [{ id: 'headroom', label: 'Available in scenario', value: (r: Row) =>
               r.fields.status !== 'ready' ? 0 : r.fields.used_channels == null ? 'Unknown'
               : Math.max(0, Number(r.fields.channel_limit) - Number(r.fields.used_channels) - Number(r.fields.reserve)) }] : []),
-            ...(kind === 'dial-patterns' ? [{ id: 'dialplan', label: 'Dialplan entry', value: (r: Row) => dialplanEntry(r.fields) }] : []),
             { id: 'revision', label: 'Revision', value: (r) => r.version },
           ]}
           actions={
