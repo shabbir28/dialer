@@ -205,3 +205,14 @@
 /* Disposition pop-up: shown after every call until a disposition is chosen and the call is saved. */
 .dispo-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px; background: rgba(8, 15, 20, .55); backdrop-filter: blur(2px); }
 .dispo-modal { width: min(440px, 100%); max-height: calc(100dvh - 32px); overflow: auto; background: var(--surface, #fff); color: var(--ink, #1b2430); border: 1px solid var(--line, #dfe5ec); border-radius: 14px; box-shadow: 0 24px 60px rgba(0, 0, 0, .35); padding: 18px; }
+
+.dispo-field { display: grid; gap: 8px; }
+.dispo-label { font-size: 13px; font-weight: 700; }
+.dispo-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; max-height: 46dvh; overflow: auto; padding: 2px; }
+.dispo-card { position: relative; display: grid; gap: 2px; align-content: center; min-height: 52px; padding: 8px 10px; text-align: left; border: 1px solid var(--control-line, #c9d0da); border-radius: 10px; background: var(--surface, #fff); color: inherit; cursor: pointer; }
+.dispo-card strong { font-size: 13px; line-height: 1.25; }
+.dispo-card small { font-size: 11px; opacity: .7; }
+.dispo-card kbd { position: absolute; top: 4px; right: 6px; font-size: 10px; opacity: .6; }
+.dispo-card:hover:not(:disabled) { border-color: var(--accent, #1c7a90); }
+.dispo-card.is-selected { border-color: var(--accent, #1c7a90); background: color-mix(in srgb, var(--accent, #1c7a90) 14%, var(--surface, #fff)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #1c7a90) 35%, transparent); }
+.dispo-modal { width: min(560px, 100%); }

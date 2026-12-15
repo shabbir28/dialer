@@ -725,7 +725,7 @@ try {
       await agent.getByLabel('Number to call').fill('2025550116')
       await agent.getByRole('button', { name: 'Call', exact: true }).click()
       await agent.getByRole('button', { name: 'Hang up', exact: true }).click()
-      await agent.getByLabel('Disposition').selectOption({ label: 'Training contact' })
+      await agent.getByRole('radio', { name: /Training contact/ }).click()
       await agent.getByRole('button', { name: 'Save call', exact: true }).click()
       await agent.getByRole('row').filter({ hasText: '2025550116' }).waitFor()
       assert.equal(livePhoneRequests, 0)
