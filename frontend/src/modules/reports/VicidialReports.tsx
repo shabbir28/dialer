@@ -81,10 +81,11 @@ export function VicidialReports() {
         ))}
       </nav>
       <section className="vr-main">
-        <h2>{item.label}</h2>
-        <p className="vr-help">{item.help}</p>
+        <header className="vr-head"><h2>{item.label}</h2>
+          <p className="vr-help">{item.help}</p></header>
         <form className="vr-form" onSubmit={(e) => { e.preventDefault(); run.mutate() }}>
-          <label>Dates<span><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} required /> to <input type="date" value={to} onChange={(e) => setTo(e.target.value)} required /></span></label>
+          <label>From date<input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} required /></label>
+          <label>To date<input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} required /></label>
           {!['lists-overview', 'list-statuses', 'called-counts', 'campaign-statuses', 'lead-source'].includes(report) && <>
             <label>Campaigns
               <select aria-label="Campaigns" value={campaigns[0] ?? ''} onChange={(e) => setCampaigns(e.target.value ? [e.target.value] : [])}>
@@ -102,7 +103,7 @@ export function VicidialReports() {
                 {agentList.data?.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
               </select></label>
           </>}
-          <div><Button type="submit" variant="primary" disabled={run.isPending}><Play size={14} aria-hidden="true" /> SUBMIT</Button></div>
+          <div className="vr-submit"><Button type="submit" variant="primary" disabled={run.isPending}><Play size={14} aria-hidden="true" /> SUBMIT</Button></div>
         </form>
         {run.isPending && <Skeleton />}
         {run.isError && <ErrorState message={run.error.message} retry={() => run.mutate()} />}
