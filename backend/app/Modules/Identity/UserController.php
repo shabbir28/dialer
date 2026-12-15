@@ -51,6 +51,7 @@ final class UserController
             'level' => ['sometimes', 'integer:strict', 'between:1,9'],
             'organization_id' => ['sometimes', 'integer:strict', 'min:1'],
             'extension_id' => ['sometimes', 'integer:strict', 'min:1'],
+            'did' => ['sometimes', 'string', 'regex:/\A[0-9]{7,15}\z/'],
             'team_id' => ['sometimes', 'integer:strict', 'min:1'],
         ]);
 

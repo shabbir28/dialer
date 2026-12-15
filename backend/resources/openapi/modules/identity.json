@@ -568,6 +568,11 @@
                     "minimum": 1,
                     "description": "Optional ID of an active, unassigned extension profile in the specified workspace. Requires carrier management access. Account creation, workspace membership, and extension assignment are committed together."
                   },
+                  "did": {
+                    "type": "string",
+                    "pattern": "^[0-9]{7,15}$",
+                    "description": "Optional unassigned number from the DID inventory: it becomes the caller ID of the user's extension and rings it."
+                  },
                   "team_id": {
                     "type": "integer",
                     "minimum": 1,

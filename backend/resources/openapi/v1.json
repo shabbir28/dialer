@@ -19208,6 +19208,82 @@
         }
       }
     },
+    "/api/v1/organizations/{organization}/unassigned-dids": {
+      "get": {
+        "tags": [
+          "Campaigns"
+        ],
+        "operationId": "listUnassignedDids",
+        "summary": "List numbers that no extension, route or campaign uses yet",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/UnassignedDid"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ]
+    },
     "/api/v1/organizations/{organization}/chat/conversations": {
       "parameters": [
         {
@@ -29893,6 +29969,11 @@
                     "type": "integer",
                     "minimum": 1,
                     "description": "Optional ID of an active, unassigned extension profile in the specified workspace. Requires carrier management access. Account creation, workspace membership, and extension assignment are committed together."
+                  },
+                  "did": {
+                    "type": "string",
+                    "pattern": "^[0-9]{7,15}$",
+                    "description": "Optional unassigned number from the DID inventory: it becomes the caller ID of the user's extension and rings it."
                   },
                   "team_id": {
                     "type": "integer",
@@ -70451,6 +70532,30 @@
           "id"
         ],
         "additionalProperties": false
+      },
+      "UnassignedDid": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "number",
+          "display",
+          "label",
+          "destination_id"
+        ],
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "display": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "destination_id": {
+            "type": "integer"
+          }
+        }
       },
       "ConsentRecord": {
         "type": "object",

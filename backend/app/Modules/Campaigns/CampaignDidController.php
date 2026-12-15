@@ -31,6 +31,14 @@ final class CampaignDidController
         return ApiResponse::page($request, $page, fn (object $row): array => self::describe($row));
     }
 
+    /** Numbers of the DID inventory that no extension, route or campaign uses yet. */
+    public function unassigned(CampaignDidRequest $request, int $organization, UnassignedDids $pool): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization);
+
+        return ApiResponse::success($request, $pool->list($organization));
+    }
+
     public function store(CampaignDidRequest $request, int $organization): JsonResponse
     {
         $data = $this->access->change($request, $organization, 'manage', 'campaign.did.added', function () use ($request, $organization): array {
