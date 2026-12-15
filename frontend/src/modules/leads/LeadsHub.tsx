@@ -6,7 +6,6 @@ import { Records } from '../callbacks/workspace'
 import { CompliancePage } from '../compliance/workspace'
 import { SuppressionRegister } from '../compliance/SuppressionRegister'
 import { DncNumbers } from '../dnc/DncModule'
-import { AddLead } from './AddLead'
 import { LeadLoader } from './LeadLoader'
 import { SearchLead } from './SearchLead'
 import { Leads } from './workspace'
@@ -19,8 +18,7 @@ const MENU: { group: string; items: { key: string; label: string; permission: Pe
     { key: 'lists', label: 'Lists', permission: 'leads.read', view: () => <Leads /> },
   ] },
   { group: 'Add leads', items: [
-    { key: 'add', label: 'Add A New Lead', permission: 'leads.manage', view: () => <AddLead /> },
-    { key: 'load', label: 'Load New Leads', permission: 'leads.manage', view: () => <LeadLoader /> },
+    { key: 'load', label: 'Add Lead', permission: 'leads.manage', view: () => <LeadLoader /> },
   ] },
   { group: 'Follow up', items: [
     { key: 'callbacks', label: 'Callbacks', permission: null, view: () => <Records kind="callbacks" /> },

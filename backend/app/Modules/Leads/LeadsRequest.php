@@ -32,7 +32,7 @@ final class LeadsRequest extends ApiRequest
                 ...array_fill_keys(self::SEARCH_ATTRIBUTES, ['sometimes','string','min:1','max:100']), ...self::paginationRules(),
             ],
             'createList' => [
-                ...($this->routeIs('key.*') ? [] : ['settings' => 'sometimes|array']),
+                ...($this->routeIs('key.*') ? [] : ['settings' => 'sometimes|array', 'list_id' => ['sometimes', 'integer', 'min:1001', 'max:2147483647', 'unique:lead_lists,id']]),
                 'name' => $name,
                 'fields' => ['sometimes', 'array', 'list', 'max:30'],
                 'fields.*' => [
