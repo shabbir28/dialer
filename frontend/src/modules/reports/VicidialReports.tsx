@@ -105,18 +105,18 @@ export function VicidialReports() {
           <label>Dates<span><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} required /> to <input type="date" value={to} onChange={(e) => setTo(e.target.value)} required /></span></label>
           {!['lists-overview', 'list-statuses', 'called-counts', 'campaign-statuses', 'lead-source'].includes(report) && <>
             <label>Campaigns
-              <select multiple size={5} aria-label="Campaigns" value={campaigns} onChange={pick(setCampaigns)}>
-                <option value="">-- ALL CAMPAIGNS --</option>
+              <select aria-label="Campaigns" value={campaigns[0] ?? ''} onChange={(e) => setCampaigns(e.target.value ? [e.target.value] : [])}>
+                <option value="">All campaigns</option>
                 {campaignList.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select></label>
             <label>User Groups
-              <select multiple size={5} aria-label="User Groups" value={groups} onChange={pick(setGroups)}>
-                <option value="">-- ALL USER GROUPS --</option>
+              <select aria-label="User Groups" value={groups[0] ?? ''} onChange={(e) => setGroups(e.target.value ? [e.target.value] : [])}>
+                <option value="">All user groups</option>
                 {groupList.data?.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
               </select></label>
             <label>Users
-              <select multiple size={5} aria-label="Users" value={agents} onChange={pick(setAgents)}>
-                <option value="">-- ALL USERS --</option>
+              <select aria-label="Users" value={agents[0] ?? ''} onChange={(e) => setAgents(e.target.value ? [e.target.value] : [])}>
+                <option value="">All users</option>
                 {agentList.data?.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
               </select></label>
           </>}

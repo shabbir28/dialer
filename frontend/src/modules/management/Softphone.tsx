@@ -23,7 +23,7 @@ type PhoneNumber = { number: string; display: string; label: string; kind: 'inbo
 type PhoneLine = { id: number; name: string; number: string }
 type ActiveCall = {
   ref: string; direction: Direction; number: string; startedAt: string; answeredAt: number | null
-  outcome: Outcome | null; duration: number; transferredTo: string | null
+  outcome: Outcome | null; duration: number; transferredTo: string | null; hangupParty?: 'agent' | 'customer'
 }
 const NUMBER = /^(\+?[0-9*#]{1,24}|ext_[A-Za-z0-9_]{1,32})$/
 const keys: [string, string][] = [['1', ''], ['2', 'ABC'], ['3', 'DEF'], ['4', 'GHI'], ['5', 'JKL'], ['6', 'MNO'], ['7', 'PQRS'], ['8', 'TUV'], ['9', 'WXYZ'], ['*', ''], ['0', '+'], ['#', '']]
@@ -206,6 +206,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const [pausePicking, setPausePicking] = useState(false)
   const [pauseCode, setPauseCode] = useState('')
   const [activePauseCode, setActivePauseCode] = useState('')   // the reason of the current pause (Agent Pause Max Exceptions)
+  const endedByAgent = useRef(false)                            // the agent pressed End: the report shows who hung up
   const pauseAfterThis = useRef(false)                          // Agent Pause After Next Call Link
   const [pauseNext, setPauseNext] = useState(false)
   const controls = useMutation({
@@ -356,6 +357,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
         pendingAuto.current = null
         reset()
         directionRef.current = 'inbound'; customerAnswered.current = true
+        endedByAgent.current = false
         setCall({ ref: crypto.randomUUID(), direction: 'inbound', number: from, startedAt: stamp(), answeredAt: Date.now(), outcome: null, duration: 0, transferredTo: null })
         setSeconds(0); setPhase('connected'); setLiveNote('')
         return
@@ -447,12 +449,14 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     reset()
     directionRef.current = direction; customerAnswered.current = false; transferRef.current = null
     if (!live) { liveRef.current = false; setLiveMode(false) }
+    endedByAgent.current = false
     setCall({ ref: crypto.randomUUID(), direction, number: target, startedAt: stamp(), answeredAt: null, outcome: null, duration: 0, transferredTo: null })
     setPhase(direction === 'outbound' ? 'dialing' : 'incoming')
   }
   function finish(outcome: Outcome, transferredTo: string | null = null) {
     setCall((current) => current && {
       ...current, outcome, transferredTo,
+      ...(outcome === 'completed' ? { hangupParty: (endedByAgent.current ? 'agent' : 'customer') as 'agent' | 'customer' } : {}),
       duration: outcome === 'completed' && current.answeredAt ? Math.round((Date.now() - current.answeredAt) / 1000) : 0,
     })
     setPhase('wrapup'); setPanel('none')
@@ -673,6 +677,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
           duration_seconds: call.duration, started_at: call.startedAt, disposition: null,
           ...(disposition && dispoMode === 'DISPO_ENABLED' ? { disposition_id: Number(disposition) } : fallback ? { auto_status: fallback } : {}),
           notes: notesOn ? notes.trim() || null : null, transferred_to: call.transferredTo,
+          ...(call.hangupParty ? { hangup_party: call.hangupParty } : {}),
         }),
       })
       reset(); setNotes(''); setNumber(''); setLiveNote(''); setDraft({ at: '', comments: '', userOnly: false, zone: '' }); setActiveCallback(null)
@@ -1005,7 +1010,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
               {phase === 'incoming' && (
                 <div className="phone-pair">
                   <button type="button" className="phone-call" onClick={answer}><Phone size={18} />Answer</button>
-                  {allows('hangup') && <button type="button" className="phone-hangup" disabled={requestingAction} onClick={() => void authorized('hangup', () => { if (liveRef.current) { liveRef.current = false; setLiveMode(false); browser.declineIncoming() } finish('declined') })}><PhoneOff size={18} />Decline</button>}
+                  {allows('hangup') && <button type="button" className="phone-hangup" disabled={requestingAction} onClick={() => void authorized('hangup', () => { endedByAgent.current = true; if (liveRef.current) { liveRef.current = false; setLiveMode(false); browser.declineIncoming() } finish('declined') })}><PhoneOff size={18} />Decline</button>}
                 </div>
               )}
               {(phase === 'connected' || phase === 'dialing') && lead.data && (
@@ -1072,7 +1077,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                 </>
               )}
               {live && allows('hangup') && warm !== 'consulting' && (
-                <button type="button" className="phone-hangup" disabled={requestingAction} onClick={() => void authorized('hangup', () => {
+                <button type="button" className="phone-hangup" disabled={requestingAction} onClick={() => void authorized('hangup', () => { endedByAgent.current = true;
                   if (liveMode) { liveRef.current = false; setLiveMode(false); browser.hangup() }
                   finish(phase === 'connected' ? 'completed' : 'cancelled')
                 })}>

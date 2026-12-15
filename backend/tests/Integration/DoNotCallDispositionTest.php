@@ -37,4 +37,22 @@ final class DoNotCallDispositionTest extends WorkspaceTestCase
         $save('+15550100102', $dnc)->assertCreated(); // saving it again does not duplicate the DNC row
         self::assertSame(1, DB::table('dnc_numbers')->where('organization_id', $org->id)->where('phone', '15550100102')->count());
     }
+
+    public function test_call_history_reports_who_hung_up_for_the_qa_review(): void
+    {
+        [$super, $org] = $this->member();
+        $this->asMember($super);
+        $base = '/api/v1/organizations/'.$org->id;
+        DB::table('carrier_assets')->insert(['organization_id' => $org->id, 'code' => 'EP1', 'kind' => 'endpoint', 'name' => 'Phone']);
+        ConfigurationRecord::forceCreate(['organization_id' => $org->id, 'kind' => 'extension-profiles', 'name' => 'Softphone 1001', 'version' => 1,
+            'fields' => ['assigned_user_id' => $super->id, 'softphone' => 'Yes', 'status' => 'Active', 'number' => '1001', 'asset_code' => 'EP1']]);
+        $body = fn (string $party) => ['client_ref' => (string) Str::uuid(), 'direction' => 'outbound', 'number' => '+15550100301', 'outcome' => 'completed',
+            'duration_seconds' => 42, 'started_at' => '2026-12-15T09:00:00Z', 'disposition' => null, 'notes' => null, 'transferred_to' => null, 'hangup_party' => $party];
+        $this->postJson($base.'/softphone/calls', $body('customer'))->assertCreated()->assertJsonPath('data.hangup_party', 'customer');
+        $this->postJson($base.'/softphone/calls', $body('nobody'))->assertUnprocessable();
+        $this->postJson($base.'/softphone/calls', $body('agent'))->assertCreated();
+
+        $rows = collect($this->getJson($base.'/call-history')->assertOk()->json('data'));
+        $this->assertEqualsCanonicalizing(['agent', 'customer'], $rows->pluck('hangup_party')->all());
+    }
 }

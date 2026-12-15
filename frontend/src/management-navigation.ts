@@ -4,19 +4,9 @@ export const managementMenu = [
   { name: 'AI Assistant', links: [['/assistant', 'AI Assistant']] },
   {
     name: 'Reports',
-    links: [
-      ['/reports', 'Reports'],
-      ['/monitoring', 'Real-Time'],
-      ['/report-system-summary', 'System Summary'],
-      ['/report-user-stats', 'User Stats'],
-      ['/report-calls-by-day', 'Calls by Day'],
-      ['/report-calls-by-hour', 'Calls by Hour'],
-      ['/report-dispositions', 'Dispositions'],
-      ['/recordings', 'Recordings'],
-      ['/qa-reviews', 'QA Reviews'],
-      ['/report-server-health', 'Server Health'],
-    ],
+    links: [['/reports', 'Reports']],
   },
+  { name: 'Real-Time', links: [['/monitoring', 'Real-Time']] },
   { name: 'Call History', links: [['/call-history', 'Call History']] },
   {
     name: 'Campaigns',

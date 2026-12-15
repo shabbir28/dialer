@@ -4028,6 +4028,11 @@
               }
             ]
           },
+          "hangup_party": {
+            "type": ["string", "null"],
+            "enum": ["agent", "customer", null],
+            "description": "Who ended the call, as seen by the browser phone."
+          },
           "transferred_to": {
             "anyOf": [
               {
@@ -4126,6 +4131,11 @@
                 "maxLength": 500
               }
             ]
+          },
+          "hangup_party": {
+            "type": ["string", "null"],
+            "enum": ["agent", "customer", null],
+            "description": "Who ended the call, as seen by the browser phone."
           },
           "transferred_to": {
             "anyOf": [
@@ -4392,6 +4402,11 @@
                 "maxLength": 500
               }
             ]
+          },
+          "hangup_party": {
+            "type": ["string", "null"],
+            "enum": ["agent", "customer", null],
+            "description": "Who ended the call, as seen by the browser phone."
           },
           "transferred_to": {
             "anyOf": [
