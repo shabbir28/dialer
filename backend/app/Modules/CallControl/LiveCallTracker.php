@@ -88,6 +88,10 @@ final class LiveCallTracker
             return;
         }
         $call = $this->record($organization, $linked, $this->isTrunk($from) ? 'inbound' : 'outbound');
+        $caller = preg_replace('/\D/', '', (string) ($event['CallerIDNum'] ?? '')) ?? '';
+        if ($this->isTrunk($from) && $caller !== '') {
+            DB::table('call_records')->where('id', $call)->whereNull('customer_number')->update(['customer_number' => substr($caller, 0, 16)]);
+        }
         $this->leg($call, $event['Channel'], false);
         $this->leg($call, $event['DestChannel'], false);
         $this->touch($organization, $call);

@@ -27,7 +27,9 @@ final class SoftphoneQueueController
         $calls = [];
         if ($receives) {
             $waiting = DB::table('call_records as c')->where('c.organization_id', $organization)->where('c.direction', 'inbound')
-                ->where('c.state', 'active')->whereNotNull('c.queue_code')->whereNotNull('c.started_at')->where('c.started_at', '>=', now()->subHours(2))
+                ->where('c.state', 'active')->whereNotNull('c.started_at')
+                // A call waiting in a queue, or one from outside that is still ringing an extension directly.
+                ->where(fn ($w) => $w->where(fn ($q) => $q->whereNotNull('c.queue_code')->where('c.started_at', '>=', now()->subHours(2)))->orWhere(fn ($q) => $q->whereNull('c.queue_code')->where('c.started_at', '>=', now()->subMinutes(3))->whereExists(fn ($legs) => $legs->selectRaw('1')->from('call_legs as o')->whereColumn('o.call_id', 'c.id')->whereNull('o.ended_at'))))
                 ->whereNotExists(fn ($legs) => $legs->selectRaw('1')->from('call_legs as l')->whereColumn('l.call_id', 'c.id')->whereNotNull('l.answered_at'));
             $total = (clone $waiting)->count();
             foreach ($waiting->orderBy('c.started_at')->orderBy('c.id')->limit(self::LIMIT)->get(['c.id', 'c.queue_code', 'c.customer_number', 'c.started_at']) as $row) {
@@ -52,7 +54,7 @@ final class SoftphoneQueueController
         abort_if($line === null, 422, 'No active softphone extension is assigned to you.');
         abort_if($lookup->active($organization, SoftphoneExtension::browserEndpoint($line, $request->user())) !== null, 409, 'Finish your current call first.');
         $waiting = DB::table('call_records as c')->where('c.organization_id', $organization)->where('c.id', $call)->where('c.direction', 'inbound')->where('c.state', 'active')
-            ->where(fn ($queue) => $queue->where('c.queue_code', 'org'.$organization.'support')->orWhere('c.queue_code', 'like', 'org'.$organization.'c%'))
+            ->where(fn ($queue) => $queue->whereNull('c.queue_code')->orWhere('c.queue_code', 'org'.$organization.'support')->orWhere('c.queue_code', 'like', 'org'.$organization.'c%'))
             ->whereNotExists(fn ($legs) => $legs->selectRaw('1')->from('call_legs as l')->whereColumn('l.call_id', 'c.id')->whereNotNull('l.answered_at'))->exists();
         abort_unless($waiting, 409, 'That call is no longer waiting.');
         $channel = DB::table('call_legs')->where('call_id', $call)->whereNull('ended_at')->pluck('leg_ref')
