@@ -1,0 +1,88 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Campaigns;
+
+use App\Modules\Agents\ExtensionRouting;
+use App\Modules\Foundation\Http\ApiResponse;
+use App\Modules\Organizations\DirectoryAccess;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+/**
+ * Numbers that customers call. A "campaign" number rings only the agents of that campaign; an "inbound" number rings the
+ * agents of every campaign. Either way the agent who has been free the longest is rung first (the queue strategy).
+ */
+final class CampaignDidController
+{
+    public function __construct(private readonly DirectoryAccess $access, private readonly CampaignAccess $campaigns) {}
+
+    public function index(CampaignDidRequest $request, int $organization): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization);
+        $page = DB::table('campaign_dids as d')->leftJoin('campaigns as c', 'c.id', '=', 'd.campaign_id')
+            ->where('d.organization_id', $organization)->orderBy('d.id')
+            ->select('d.id', 'd.did', 'd.scope', 'd.campaign_id', 'd.carrier_code', 'c.name as campaign_name')
+            ->paginate($request->integer('per_page', 100));
+
+        return ApiResponse::page($request, $page, fn (object $row): array => self::describe($row));
+    }
+
+    public function store(CampaignDidRequest $request, int $organization): JsonResponse
+    {
+        $data = $this->access->change($request, $organization, 'manage', 'campaign.did.added', function () use ($request, $organization): array {
+            $input = $request->validated();
+            $digits = preg_replace('/\D/', '', $input['did']) ?? '';
+            if (strlen($digits) === 11 && $digits[0] === '1') {
+                $digits = substr($digits, 1);
+            }
+            if (preg_match('/\A[0-9]{7,15}\z/', $digits) !== 1) {
+                throw ValidationException::withMessages(['did' => ['Enter a valid phone number.']]);
+            }
+            $campaign = null;
+            if ($input['scope'] === 'campaign') {
+                $campaign = DB::table('campaigns')->where('organization_id', $organization)->whereNull('archived_at')->where('id', $input['campaign_id'])->first();
+                if ($campaign === null || ! $this->campaigns->allows($request->user(), $organization, (int) $campaign->id)) {
+                    throw ValidationException::withMessages(['campaign_id' => ['Choose an active campaign that you can access.']]);
+                }
+            }
+            $carrier = $input['carrier_code'] ?? null;
+            if ($carrier !== null && ! DB::table('carrier_assets')->where('organization_id', $organization)->where('kind', 'carrier')->where('code', $carrier)->whereNull('archived_at')->exists()) {
+                throw ValidationException::withMessages(['carrier_code' => ['Choose a SIP trunk from the inventory.']]);
+            }
+            if (DB::table('campaign_dids')->where('organization_id', $organization)->where('did', $digits)->exists()) {
+                throw ValidationException::withMessages(['did' => ['This number is already added.']]);
+            }
+            $id = DB::table('campaign_dids')->insertGetId(['organization_id' => $organization, 'campaign_id' => $campaign?->id, 'did' => $digits,
+                'scope' => $input['scope'], 'carrier_code' => $carrier, 'created_at' => now(), 'updated_at' => now()]);
+            DB::afterCommit(static fn () => app(ExtensionRouting::class)->sync());
+
+            return self::describe((object) ['id' => $id, 'did' => $digits, 'scope' => $input['scope'], 'campaign_id' => $campaign?->id, 'carrier_code' => $carrier, 'campaign_name' => $campaign?->name]);
+        });
+
+        return ApiResponse::success($request, $data, 201);
+    }
+
+    public function destroy(CampaignDidRequest $request, int $organization, int $did): JsonResponse
+    {
+        $data = $this->access->change($request, $organization, 'manage', 'campaign.did.removed', function () use ($organization, $did): array {
+            $row = DB::table('campaign_dids')->where('organization_id', $organization)->where('id', $did)->lockForUpdate()->first() ?? throw new NotFoundHttpException();
+            DB::table('campaign_dids')->where('id', $row->id)->delete();
+            DB::afterCommit(static fn () => app(ExtensionRouting::class)->sync());
+
+            return ['id' => $did];
+        });
+
+        return ApiResponse::success($request, $data);
+    }
+
+    private static function describe(object $row): array
+    {
+        return ['id' => (int) $row->id, 'did' => $row->did, 'scope' => $row->scope,
+            'campaign_id' => $row->campaign_id === null ? null : (int) $row->campaign_id, 'campaign_name' => $row->campaign_name ?? null,
+            'carrier_code' => $row->carrier_code ?? null];
+    }
+}

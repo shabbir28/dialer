@@ -99,7 +99,7 @@ final class AsteriskCallProvider implements CallProvider
         if (! preg_match('/^[0-9]{2,8}$/D', $extension)) {
             return;
         }
-        $this->manager->action('QueuePause', ['Queue' => 'org'.$organizationId.'support', 'Interface' => 'PJSIP/'.$extension, 'Paused' => $paused ? 'true' : 'false', 'Reason' => 'dialer']);
+        $this->manager->action('QueuePause', ['Interface' => 'PJSIP/'.$extension, 'Paused' => $paused ? 'true' : 'false', 'Reason' => 'dialer']);
     }
 
     private const CHANNEL = '/^PJSIP\/[A-Za-z0-9_-]+-[0-9a-f]{8}$/D';

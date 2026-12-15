@@ -4,7 +4,7 @@ import { Button, EmptyState, IconButton, Modal, Select, Tabs } from './ui'
 import { pageRows, projectRows, type Direction } from './table-data'
 import { Pagination } from './Pagination'
 import { DateFilter } from './DateFilter'
-import { allTimeChoice, dayBounds, inBounds, presetNames, todayChoice, type DateChoice } from './date-range'
+import { dayBounds, inBounds, presetNames, todayChoice, type DateChoice } from './date-range'
 
 export interface Column<T> {
   id: string
@@ -63,6 +63,7 @@ export function DataTable<T>({
   register,
   selectRows = true,
   date,
+  initialDate,
   serverDate,
   toolbarSelect,
 }: {
@@ -91,6 +92,8 @@ export function DataTable<T>({
   searchValue?: (row:T)=>string
   /** Reads a row's timestamp and adds a date filter that starts on today. */
   date?: (row: T) => string | null | undefined
+  /** The days shown first; today when not given. */
+  initialDate?: DateChoice
   /** The same control when the server applies the window. */
   serverDate?: { value: DateChoice; change: (value: DateChoice) => void }
   register?: { recordName: string; selectRows?: boolean; emptyDescription: string; emptyAction?: ReactNode }
@@ -107,7 +110,7 @@ export function DataTable<T>({
   const [selected, setSelected] = useState<Set<string | number>>(() => new Set())
   const [settings, setSettings] = useState(false)
   const [inspectSelection, setInspectSelection] = useState(false)
-  const [localDate, setLocalDate] = useState(todayChoice)
+  const [localDate, setLocalDate] = useState(initialDate ?? todayChoice)
   const dateChoice = serverDate?.value ?? (date ? localDate : undefined)
   function changeDate(next: DateChoice) {
     setPage(1)
@@ -154,9 +157,8 @@ export function DataTable<T>({
   const emptyState = outsideDates
     ? <div className="date-empty">
         <EmptyState title={`No records for ${presetNames[dateChoice.preset].toLowerCase()}`}>
-          {serverDate ? 'Older records may be outside this date range.' : `${rows.length} ${recordName}${rows.length === 1 ? ' is' : 's are'} outside this date range.`}
+          {serverDate ? 'Older records may be outside this date range. Choose another range above.' : `${rows.length} ${recordName}${rows.length === 1 ? ' is' : 's are'} outside this date range. Choose another range above.`}
         </EmptyState>
-        <Button onClick={() => changeDate(allTimeChoice)}>Show all time</Button>
       </div>
     : <EmptyState title={filtering ? 'No matching records' : empty}>
         {filtering ? 'Try another search or filter.' : register?.emptyDescription ?? emptyDescription}
