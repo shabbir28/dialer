@@ -192,16 +192,29 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
   const hold = useCallback((on: boolean) => new Promise<boolean>((resolve) => {
     const current = session.current
     if (!current || heldRef.current === on) { resolve(heldRef.current === on); return }
-    const options = current.sessionDescriptionHandlerOptionsReInvite as Record<string, unknown>
-    options.hold = on
-    current.sessionDescriptionHandlerOptionsReInvite = options
+    const setHold = (value: boolean) => {
+      const options: Record<string, unknown> = { ...(current.sessionDescriptionHandlerOptionsReInvite as Record<string, unknown>), hold: value }
+      current.sessionDescriptionHandlerOptionsReInvite = options
+    }
+    let settled = false
+    const finish = (accepted: boolean) => {
+      if (settled) return
+      settled = true
+      window.clearTimeout(timer)
+      if (!accepted) { heldRef.current = !on; setHold(!on) }
+      applyTracks()
+      resolve(accepted)
+    }
+    // The call server never answered the re-INVITE: go back to the state the call was in instead of leaving the buttons locked.
+    const timer = window.setTimeout(() => finish(false), 8000)
+    setHold(on)
     heldRef.current = on
     current.invite({
       requestDelegate: {
-        onAccept: () => { applyTracks(); resolve(true) },
-        onReject: () => { heldRef.current = !on; options.hold = !on; applyTracks(); resolve(false) },
+        onAccept: () => finish(true),
+        onReject: () => finish(false),
       },
-    }).catch(() => { heldRef.current = !on; options.hold = !on; applyTracks(); resolve(false) })
+    }).catch(() => finish(false))
   }), [applyTracks])
 
   return { state, problem, incoming, listen, answerIncoming, declineIncoming, expectCall, hangup, mute, hold, applyNoiseReduction }
