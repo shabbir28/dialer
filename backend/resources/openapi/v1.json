@@ -18824,6 +18824,288 @@
         ]
       }
     },
+    "/api/v1/organizations/{organization}/campaign-dids": {
+      "get": {
+        "tags": [
+          "Campaigns"
+        ],
+        "operationId": "listCampaignDids",
+        "summary": "List campaign and inbound numbers",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CampaignDid"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Campaigns"
+        ],
+        "operationId": "createCampaignDid",
+        "summary": "Add a campaign or inbound number",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created number",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CampaignDid"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "did",
+                  "scope"
+                ],
+                "properties": {
+                  "did": {
+                    "type": "string",
+                    "maxLength": 24,
+                    "pattern": "^\\+?[0-9 ()\\-.]{7,24}$"
+                  },
+                  "scope": {
+                    "type": "string",
+                    "enum": [
+                      "campaign",
+                      "inbound"
+                    ]
+                  },
+                  "campaign_id": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "carrier_code": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^[A-Z0-9][A-Z0-9_-]{0,47}$"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ]
+    },
+    "/api/v1/organizations/{organization}/campaign-dids/{did}": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        },
+        {
+          "name": "did",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "delete": {
+        "tags": [
+          "Campaigns"
+        ],
+        "operationId": "removeCampaignDid",
+        "summary": "Remove a campaign or inbound number",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Archived code",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CampaignDidRemoved"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
     "/api/v1/organizations/{organization}/chat/conversations": {
       "parameters": [
         {
@@ -26274,6 +26556,76 @@
                 "$ref": "#/components/schemas/DialingInput"
               }
             }
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/dialing/attempts": {
+      "get": {
+        "tags": [
+          "Dialing activity"
+        ],
+        "operationId": "listDialingAttempts",
+        "summary": "list Auto-Dialer Attempts",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DialingAttempt"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
           }
         },
         "security": [
@@ -37987,6 +38339,12 @@
                   },
                   "settings": {
                     "$ref": "#/components/schemas/LeadListPreferences"
+                  },
+                  "list_id": {
+                    "type": "integer",
+                    "minimum": 1001,
+                    "maximum": 2147483647,
+                    "description": "The List ID to give the new list (1001 or higher, not used by any list). Omitted: the next free ID from 1001."
                   }
                 },
                 "required": [
@@ -58289,6 +58647,12 @@
                     },
                     "maxItems": 30,
                     "uniqueItems": true
+                  },
+                  "list_id": {
+                    "type": "integer",
+                    "minimum": 1001,
+                    "maximum": 2147483647,
+                    "description": "The List ID to give the new list (1001 or higher, not used by any list). Omitted: the next free ID from 1001."
                   }
                 },
                 "required": [
@@ -69916,6 +70280,64 @@
           }
         }
       },
+      "CampaignDid": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "did",
+          "scope",
+          "campaign_id",
+          "campaign_name",
+          "carrier_code"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "did": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "campaign",
+              "inbound"
+            ]
+          },
+          "campaign_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "campaign_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "carrier_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Code of the SIP trunk (inventory) whose IP is allowed to send this number."
+          }
+        }
+      },
+      "CampaignDidRemoved": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
       "ConsentRecord": {
         "type": "object",
         "properties": {
@@ -76984,6 +77406,41 @@
           "live_activation"
         ],
         "additionalProperties": false
+      },
+      "DialingAttempt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "campaign",
+          "number",
+          "outcome",
+          "placed_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "campaign": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string",
+            "description": "Masked: only the last four digits."
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "placed",
+              "answered",
+              "refused"
+            ]
+          },
+          "placed_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
       },
       "DncNumber": {
         "type": "object",

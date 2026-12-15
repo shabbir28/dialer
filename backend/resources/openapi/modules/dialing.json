@@ -212,6 +212,71 @@
           }
         }
       }
+    },
+    "/api/v1/organizations/{organization}/dialing/attempts": {
+      "get": {
+        "tags": [
+          "Dialing activity"
+        ],
+        "operationId": "listDialingAttempts",
+        "summary": "list Auto-Dialer Attempts",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DialingAttempt"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -363,6 +428,41 @@
           "live_activation"
         ],
         "additionalProperties": false
+      },
+      "DialingAttempt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "campaign",
+          "number",
+          "outcome",
+          "placed_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "campaign": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string",
+            "description": "Masked: only the last four digits."
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "placed",
+              "answered",
+              "refused"
+            ]
+          },
+          "placed_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
       }
     }
   }
