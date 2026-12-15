@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { ChevronDown, ChevronRight, Search } from 'lucide-react'
+import { ChevronDown, ChevronRight, PhoneCall, PhoneIncoming, Search, X } from 'lucide-react'
 import { Button, EmptyState, ErrorState, Modal, Skeleton } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
 import { ApiError, apiRequest } from '../../workspace-api'
@@ -14,6 +14,9 @@ import './campaigns.css'
 /** The fields VICIdial asks for on "Add A New Campaign", in its order. */
 const ADD_FIELDS = ['campaign_description', 'user_group', 'active', 'park_file_name', 'web_form_address', 'allow_closers', 'hopper_level',
   'auto_dial_level', 'next_agent_call', 'local_call_time', 'voicemail_ext', 'script_id', 'get_call_launch']
+
+interface DidRow { id: number; did: string; scope: 'campaign' | 'inbound'; campaign_id: number | null; campaign_name: string | null }
+const showDid = (digits: string) => (digits.length === 10 ? '(' + digits.slice(0, 3) + ') ' + digits.slice(3, 6) + '-' + digits.slice(6) : digits)
 
 const optionsOf = (row: CampaignRow) => row.configuration.options as CoreOptions
 const errorText = (error: unknown) => error instanceof ApiError ? (Object.values(error.fields)[0] ?? error.message) : 'The change could not be saved.'
@@ -71,6 +74,15 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
     onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['registry', base] }); notify('Campaign saved') },
     onError: (error) => notify(errorText(error)),
   })
+  const orgBase = base.replace(/\/campaigns$/, '')
+  const dids = useQuery({ queryKey: ['campaign-dids', orgBase], queryFn: ({ signal }) => readDirectory<DidRow>(orgBase + '/campaign-dids', signal) })
+  const removeDid = useMutation({
+    mutationFn: (id: number) => apiRequest(orgBase + '/campaign-dids/' + id, { method: 'DELETE' }),
+    onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['campaign-dids', orgBase] }); notify('Number removed') },
+    onError: (error) => notify(errorText(error)),
+  })
+  const [adding, setAdding] = useState<{ campaign: CampaignRow; scope: 'campaign' | 'inbound' } | null>(null)
+  const inboundDids = (dids.data ?? []).filter((d) => d.scope === 'inbound')
   const [activeOnly, setActiveOnly] = useState(false)
   const ordered = rows.filter((r) => !r.parent_id).flatMap((parent) => [parent, ...rows.filter((r) => r.parent_id === parent.id)])
   const shown = ordered.filter((r) => !activeOnly || readSettings(optionsOf(r)).active === 'Y')
@@ -80,16 +92,28 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
         <h2>Campaign listings</h2>
         <label className="vc-check"><input type="checkbox" checked={activeOnly} onChange={(e) => setActiveOnly(e.target.checked)} />show only active campaigns</label>
       </div>
+      {inboundDids.length > 0 && (
+        <div className="vc-didbar"><PhoneIncoming size={14} aria-hidden="true" /><b>Inbound numbers (ring every campaign):</b>
+          {inboundDids.map((d) => <span key={d.id} className="vc-chip inbound">{showDid(d.did)}{canEdit && <button type="button" aria-label={'Remove ' + d.did} onClick={() => removeDid.mutate(d.id)}><X size={12} /></button>}</span>)}
+        </div>
+      )}
       {shown.length === 0 ? <EmptyState title="No campaigns yet" /> : (
         <div className="vc-scroll">
           <table className="vc-table">
-            <thead><tr><th>Campaign</th><th>Active</th><th>Group</th><th>Dial method</th><th>Level</th><th>Lead order</th><th>Dial statuses</th><th aria-label="Actions" /></tr></thead>
+            <thead><tr><th>Campaign</th><th>Numbers</th><th>Active</th><th>Group</th><th>Dial method</th><th>Level</th><th>Lead order</th><th>Dial statuses</th><th aria-label="Actions" /></tr></thead>
             <tbody>
               {shown.map((r) => {
                 const s = readSettings(optionsOf(r))
                 return (
                   <tr key={r.id}>
                     <td className="vc-name">{r.parent_id ? '↳ ' : ''}<b>{r.name}</b><small>{r.code}</small></td>
+                    <td className="vc-dids">
+                      {(dids.data ?? []).filter((d) => d.scope === 'campaign' && d.campaign_id === r.id).map((d) => <span key={d.id} className="vc-chip">{showDid(d.did)}{canEdit && <button type="button" aria-label={'Remove ' + d.did} onClick={() => removeDid.mutate(d.id)}><X size={12} /></button>}</span>)}
+                      {canEdit && <span className="vc-didbtns">
+                        <button type="button" className="vc-mini" title="Calls to this number reach only this campaign's agents" onClick={() => setAdding({ campaign: r, scope: 'campaign' })}><PhoneCall size={12} aria-hidden="true" />Campaign DID</button>
+                        <button type="button" className="vc-mini" title="Calls to this number reach the agents of every campaign" onClick={() => setAdding({ campaign: r, scope: 'inbound' })}><PhoneIncoming size={12} aria-hidden="true" />Inbound DID</button>
+                      </span>}
+                    </td>
                     <td>{canEdit
                       ? <select className={'vc-yn-select ' + (s.active === 'Y' ? 'y' : 'n')} aria-label={'Active for ' + r.code} value={s.active} disabled={setActive.isPending} onChange={(e) => setActive.mutate({ row: r, value: e.target.value })}><option value="Y">Y</option><option value="N">N</option></select>
                       : <span className={'vc-yn ' + (s.active === 'Y' ? 'y' : 'n')}>{s.active}</span>}</td>
@@ -106,7 +130,36 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
           </table>
         </div>
       )}
+      {adding && <AddDid orgBase={orgBase} campaign={adding.campaign} initial={adding.scope} onClose={() => setAdding(null)} />}
     </div>
+  )
+}
+
+function AddDid({ orgBase, campaign, initial, onClose }: { orgBase: string; campaign: CampaignRow; initial: 'campaign' | 'inbound'; onClose: () => void }) {
+  const cache = useQueryClient()
+  const { notify } = useWorkspace()
+  const [scope, setScope] = useState(initial)
+  const [number, setNumber] = useState('')
+  const add = useMutation({
+    mutationFn: () => apiRequest(orgBase + '/campaign-dids', { method: 'POST', body: JSON.stringify({ did: number.trim(), scope, ...(scope === 'campaign' ? { campaign_id: campaign.id } : {}) }) }),
+    onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['campaign-dids', orgBase] }); notify('Number added'); onClose() },
+  })
+  return (
+    <Modal title={'Add a DID · ' + campaign.name} onClose={() => { if (!add.isPending) onClose() }}>
+      <form className="vc-didform" onSubmit={(e) => { e.preventDefault(); add.mutate() }}>
+        <div className="vc-choice" role="radiogroup" aria-label="Type of number">
+          <label className={scope === 'campaign' ? 'on' : ''}><input type="radio" name="scope" checked={scope === 'campaign'} onChange={() => setScope('campaign')} />
+            <PhoneCall size={18} aria-hidden="true" /><b>Campaign DID</b><small>Calls to this number reach only {campaign.name}'s agents.</small></label>
+          <label className={scope === 'inbound' ? 'on' : ''}><input type="radio" name="scope" checked={scope === 'inbound'} onChange={() => setScope('inbound')} />
+            <PhoneIncoming size={18} aria-hidden="true" /><b>Inbound DID</b><small>Calls to this number reach the agents of every campaign.</small></label>
+        </div>
+        <label className="vc-row"><span className="vc-label">Phone number</span>
+          <input aria-label="Phone number" required autoFocus inputMode="tel" maxLength={24} placeholder="e.g. +1 555 010 0100" value={number} onChange={(e) => setNumber(e.target.value)} /></label>
+        <p className="vc-muted">Either way the agent who has been free the longest is rung first. Agents who are paused, on a call or in Manual mode are skipped.</p>
+        {add.isError && <p className="vc-error" role="alert">{errorText(add.error)}</p>}
+        <div className="actions"><Button type="submit" variant="primary" disabled={add.isPending || !number.trim()}>{add.isPending ? 'Adding…' : 'Add number'}</Button><Button type="button" onClick={onClose} disabled={add.isPending}>Cancel</Button></div>
+      </form>
+    </Modal>
   )
 }
 

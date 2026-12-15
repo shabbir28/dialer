@@ -158,7 +158,7 @@ final class AutoDialer
         if (! $this->provider instanceof AsteriskCallProvider) {
             return;
         }
-        $superAdmins = DB::table('users')->where('platform_role', 'admin')->pluck('id')->flip();
+        $superAdmins = DB::table('users')->whereIn('platform_role', ['admin', 'team_lead'])->pluck('id')->flip();
         $numbers = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'extension-profiles')->where('fields->status', 'Active')
             ->where('fields->softphone', 'Yes')->get()->reject(fn ($r): bool => isset($superAdmins[(int) ($r->fields['assigned_user_id'] ?? 0)]))->map(fn ($r): string => (string) ($r->fields['number'] ?? ''))->filter(fn (string $n): bool => $n !== '')->unique();
         foreach ($numbers as $number) {

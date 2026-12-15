@@ -102,3 +102,22 @@
 .vc-page select, .vc-page select option, .vc-page select optgroup { background-color: var(--surface); color: var(--ink); }
 .vc-page select { color-scheme: inherit; }
 .vc-page select option:checked { background-color: color-mix(in srgb, var(--accent) 25%, var(--surface)); }
+
+/* Numbers (DIDs) on the campaign list */
+.vc-dids { white-space: normal; min-width: 230px; }
+.vc-chip { display: inline-flex; align-items: center; gap: 4px; margin: 0 4px 4px 0; padding: 2px 4px 2px 8px; border-radius: 999px; font-size: 11.5px; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-weight: 600; }
+.vc-chip.inbound { background: color-mix(in srgb, var(--success, #2f9e6a) 16%, transparent); color: var(--success, #2f9e6a); }
+.vc-chip button { display: grid; place-items: center; width: 16px; height: 16px; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.vc-chip button:hover { background: color-mix(in srgb, currentColor 20%, transparent); }
+.vc-didbtns { display: flex; flex-wrap: wrap; gap: 4px; }
+.vc-mini { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--subtle); color: var(--ink); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+.vc-mini:hover { border-color: var(--accent); color: var(--accent); }
+.vc-didbar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+.vc-didform { display: grid; gap: 12px; min-width: min(460px, 86vw); }
+.vc-choice { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.vc-choice label { position: relative; display: grid; gap: 4px; align-content: start; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--subtle); cursor: pointer; }
+.vc-choice label.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.vc-choice input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.vc-choice small { color: var(--muted); font-size: 11.5px; line-height: 1.35; }
+.vc-didform .vc-row { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 560px) { .vc-choice { grid-template-columns: minmax(0, 1fr); } }
