@@ -47,6 +47,25 @@ final class DialingController
         return ApiResponse::page($r, $rows, $this->view(...));
     }
 
+    /** What the server auto-dialer really did: each number it placed or refused, newest first. Numbers are masked. */
+    public function attempts(DialingRequest $r, int $organization): JsonResponse
+    {
+        DirectoryAccess::scope($r->user(), $organization);
+        $rows = DB::table("auto_dial_attempts as a")
+            ->leftJoin("campaigns as c", "c.id", "=", "a.campaign_id")
+            ->where("a.organization_id", $organization)
+            ->orderByDesc("a.id")
+            ->select("a.id", "a.number", "a.outcome", "a.created_at", "c.name as campaign")
+            ->paginate($r->integer("per_page", 25));
+        return ApiResponse::page($r, $rows, fn(object $row): array => [
+            "id" => (int) $row->id,
+            "campaign" => $row->campaign ?? "Unknown campaign",
+            "number" => "••••" . substr((string) $row->number, -4),
+            "outcome" => $row->outcome,
+            "placed_at" => CarbonImmutable::parse($row->created_at)->utc()->toISOString(),
+        ]);
+    }
+
     public function simulate(DialingRequest $r, int $organization): JsonResponse
     {
         $data = $this->access->change($r, $organization, "manage", "dialing.simulated", function () use (

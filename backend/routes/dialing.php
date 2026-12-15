@@ -10,5 +10,6 @@ Route::prefix("organizations/{organization}/dialing")
     ->group(function (): void {
         Route::get("capabilities", [DialingController::class, "capabilities"])->name("dialing.capabilities");
         Route::get("simulations", [DialingController::class, "history"])->name("dialing.history");
+        Route::get("attempts", [DialingController::class, "attempts"])->name("dialing.attempts");
         Route::post("simulations", [DialingController::class, "simulate"])->name("dialing.simulate");
     });
