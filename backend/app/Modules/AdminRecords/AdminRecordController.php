@@ -154,7 +154,8 @@ final class AdminRecordController
 
                 continue;
             }
-            $settings[$key] = (string) ($incoming[$key] ?? $existing[$key] ?? $default);
+            // A key that was sent (even empty, which arrives as null) replaces the stored value, so a field can be cleared.
+            $settings[$key] = (string) (array_key_exists($key, $incoming) ? $incoming[$key] : ($existing[$key] ?? $default));
         }
         $group = $request->has('user_group_id') ? $request->validated('user_group_id') : ($current->user_group_id ?? null);
         if ($group !== null && ! DB::table('organization_teams')->where('organization_id', $organization)->where('id', $group)->exists()) {
