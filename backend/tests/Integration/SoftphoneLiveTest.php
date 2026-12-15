@@ -31,8 +31,18 @@ final class SoftphoneLiveTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->actingAs($this->user, 'web')->withSession(['identity.version' => $this->user->session_version, 'identity.expires_at' => now()->addHour()->timestamp]);
         $this->extension('1001', 'Mine', $this->user->id, '+1 (442) 529-3660');
-        $this->extension('1002', 'Second agent');
-        $this->extension('1003', 'Third agent');
+        $this->extension('1002', 'Second agent', $this->signedInPerson());
+        $this->extension('1003', 'Third agent', $this->signedInPerson());
+    }
+
+    /** A second member signed in on this extension, so a transfer to it is allowed (it is online and free). */
+    private function signedInPerson(): int
+    {
+        $person = User::create(['name' => 'Colleague '.Str::random(4), 'email' => Str::uuid().'@example.test', 'password' => Str::random(40), 'platform_role' => 'agent'])->refresh();
+        $this->org->members()->attach($person, ['role' => 'viewer']);
+        DB::table('sessions')->insert(['id' => Str::random(40), 'user_id' => $person->id, 'payload' => '', 'last_activity' => now()->timestamp]);
+
+        return (int) $person->id;
     }
 
     private function url(string $path): string
@@ -215,5 +225,22 @@ final class SoftphoneLiveTest extends TestCase
         self::assertFalse($endpoints->ensure('1002', 'sa-1-2-1003'), 'the endpoint name must belong to the extension');
         self::assertStringContainsString('[sa-1-2-1002]', (string) file_get_contents($file));
         unlink($file);
+    }
+
+    public function test_transfer_targets_show_who_is_available_and_offline_or_paused_colleagues_are_refused(): void
+    {
+        $offline = ConfigurationRecord::where('organization_id', $this->org->id)->where('fields->number', '1003')->firstOrFail();
+        DB::table('sessions')->where('user_id', $offline->fields['assigned_user_id'])->delete();
+        $rows = collect($this->getJson($this->url('transfer-targets'))->assertOk()->json('data.extensions'))->keyBy('number');
+        self::assertSame('available', $rows['1002']['status']);
+        self::assertTrue($rows['1002']['available']);
+        self::assertSame('offline', $rows['1003']['status']);
+        self::assertFalse($rows['1003']['available']);
+        $this->postJson($this->url('transfer'), ['extension' => '1003'])->assertUnprocessable();
+        $this->postJson($this->url('warm-transfer'), ['extension' => '1003'])->assertUnprocessable();
+        $second = ConfigurationRecord::where('organization_id', $this->org->id)->where('fields->number', '1002')->firstOrFail();
+        DB::table('organization_memberships')->where('organization_id', $this->org->id)->where('user_id', $second->fields['assigned_user_id'])->update(['agent_paused' => true]);
+        self::assertSame('paused', collect($this->getJson($this->url('transfer-targets'))->json('data.extensions'))->firstWhere('number', '1002')['status']);
+        $this->postJson($this->url('transfer'), ['extension' => '1002'])->assertUnprocessable();
     }
 }

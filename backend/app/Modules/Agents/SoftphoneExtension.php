@@ -86,6 +86,48 @@ final class SoftphoneExtension
         return $number;
     }
 
+    /**
+     * Whether each extension's person can take a transferred call right now.
+     * offline: nobody signed in on it; paused: signed in but paused; on_call: busy on a call; available: ready.
+     *
+     * @param list<string> $numbers
+     * @return array<string, string> extension number => status
+     */
+    public function presence(int $organization, array $numbers): array
+    {
+        $profiles = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'extension-profiles')
+            ->whereIn('fields->number', $numbers)->get(['id', 'fields']);
+        $owners = [];
+        foreach ($profiles as $profile) {
+            $owners[(string) $profile->fields['number']] = array_filter([(int) ($profile->fields['assigned_user_id'] ?? 0)]);
+        }
+        // A workspace administrator who picked an unassigned line is its person while signed in.
+        foreach (DB::table('organization_memberships')->where('organization_id', $organization)->whereIn('softphone_profile_id', $profiles->pluck('id'))->get(['user_id', 'softphone_profile_id']) as $m) {
+            $number = (string) ($profiles->firstWhere('id', $m->softphone_profile_id)?->fields['number'] ?? '');
+            if ($number !== '') {
+                $owners[$number][] = (int) $m->user_id;
+            }
+        }
+        $online = DB::table('sessions')->where('last_activity', '>', now()->subMinutes(5)->timestamp)->whereNotNull('user_id')->pluck('user_id')->map(fn ($id): int => (int) $id)->all();
+        $state = DB::table('organization_memberships')->where('organization_id', $organization)->get(['user_id', 'agent_paused', 'agent_call_state', 'agent_call_seen_at'])->keyBy('user_id');
+        $out = [];
+        foreach ($numbers as $number) {
+            $people = array_values(array_intersect(array_unique($owners[$number] ?? []), $online));
+            if ($people === []) {
+                $out[$number] = 'offline';
+                continue;
+            }
+            $row = $state[$people[0]] ?? null;
+            $inCall = $row !== null && $row->agent_call_state !== null && $row->agent_call_seen_at !== null && now()->diffInSeconds($row->agent_call_seen_at, true) <= 45;
+            $busyLeg = DB::table('call_legs as l')->join('call_records as c', 'c.id', '=', 'l.call_id')
+                ->where('c.organization_id', $organization)->where('c.state', 'active')->where('c.last_event_at', '>', now()->subMinutes(15))
+                ->whereNull('l.ended_at')->where(fn ($q) => $q->where('l.leg_ref', 'like', 'PJSIP/'.$number.'-%')->orWhere('l.leg_ref', 'like', 'PJSIP/sa-'.$organization.'-%-'.$number.'-%'))->exists();
+            $out[$number] = $row?->agent_paused ? 'paused' : ($inCall || $busyLeg ? 'on_call' : 'available');
+        }
+
+        return $out;
+    }
+
     /** The DID shown to the customer on this member's calls, when the extension has one (digits only). */
     public function callerId(int $organization, string $number): string
     {

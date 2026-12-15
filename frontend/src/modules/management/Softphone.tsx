@@ -58,7 +58,10 @@ function useTones(enabled: boolean) {
 }
 
 /** A searchable list of extensions: type a number or a name to narrow it down, then pick one. */
-function ExtensionPicker({ options, value, onChange }: { options: { number: string; name: string }[]; value: string; onChange: (number: string) => void }) {
+type TransferTarget = { number: string; name: string; status?: 'available' | 'on_call' | 'paused' | 'offline'; available?: boolean }
+const targetStatus = { available: 'Available', on_call: 'On a call', paused: 'Paused', offline: 'Offline' } as const
+
+function ExtensionPicker({ options, value, onChange }: { options: TransferTarget[]; value: string; onChange: (number: string) => void }) {
   const [query, setQuery] = useState('')
   const needle = query.trim().toLowerCase()
   const shown = options.filter((option) => (option.number + ' ' + option.name).toLowerCase().includes(needle))
@@ -68,8 +71,10 @@ function ExtensionPicker({ options, value, onChange }: { options: { number: stri
       <ul role="listbox" aria-label="Extensions">
         {shown.map((option) => (
           <li key={option.number} role="option" aria-selected={value === option.number}>
-            <button type="button" aria-pressed={value === option.number} onClick={() => onChange(option.number)}>
-              <b>{option.number}</b> · {option.name}
+            <button type="button" aria-pressed={value === option.number} disabled={option.available === false} className={'phone-target is-' + (option.status ?? 'available')} onClick={() => onChange(option.number)}>
+              <span className="phone-target-dot" aria-hidden="true" />
+              <span><b>{option.number}</b> · {option.name}</span>
+              <em>{targetStatus[option.status ?? 'available']}</em>
             </button>
           </li>
         ))}
@@ -444,9 +449,12 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   }, [incomingFrom, offerReady]) // eslint-disable-line react-hooks/exhaustive-deps
   const targets = useQuery({
     queryKey: ['softphone-targets', org],
-    queryFn: ({ signal }) => apiRequest<{ extensions: { number: string; name: string }[]; queues: { id: string; name: string }[] }>(base + '/transfer-targets', { signal }),
+    queryFn: ({ signal }) => apiRequest<{ extensions: TransferTarget[]; queues: { id: string; name: string }[] }>(base + '/transfer-targets', { signal }),
     enabled: phase === 'connected' && panel === 'transfer' && (canDispatch || canUseBrowserPhone),
+    refetchInterval: 4000,
   })
+  const pickedTarget = targets.data?.data.extensions.find((row) => row.number === transfer)
+  const pickedReady = !targets.data?.data.extensions.length || pickedTarget?.available !== false
   const play = useTones(sound)
 
   function reset() {
@@ -529,7 +537,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     }
   }
   async function submitTransfer() {
-    if (!NUMBER.test(transfer)) return
+    if (!NUMBER.test(transfer) || !pickedReady) return
     const target = transfer
     if (!liveRef.current) { void authorized('transfer', () => finish('completed', target)); return }
     setRequestingAction(true); setError('')
@@ -1081,7 +1089,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                           : <Field label="Transfer to"><input value={transfer} maxLength={36} onChange={(e) => setTransfer(e.target.value.trim())} placeholder={targets.isPending && targets.fetchStatus !== 'idle' ? 'Loading extensions…' : 'Extension or number'} /></Field>}
                       {transferMode === 'queue' && liveMode
                         ? <Button type="submit" variant="primary" disabled={!targets.data?.data.queues[0] || requestingAction}>Transfer to queue</Button>
-                        : <Button type="submit" variant="primary" disabled={!NUMBER.test(transfer) || requestingAction}>{transferMode === 'warm' && liveMode ? 'Start consult' : 'Transfer call'}</Button>}
+                        : <Button type="submit" variant="primary" disabled={!NUMBER.test(transfer) || !pickedReady || (!!targets.data?.data.extensions.length && !pickedTarget) || requestingAction}>{transferMode === 'warm' && liveMode ? 'Start consult' : 'Transfer call'}</Button>}
                     </form>
                   )}
                   <MicrophoneCheck muted={muted || held} live={liveMode} />

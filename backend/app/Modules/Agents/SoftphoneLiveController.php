@@ -47,10 +47,21 @@ final class SoftphoneLiveController
         $everyone = $extensions->directory($organization);
 
         return ApiResponse::success($request, [
-            'extensions' => array_values(array_filter($everyone, fn (array $row): bool => $row['number'] !== $mine)),
+            'extensions' => $this->withPresence($organization, $extensions, array_values(array_filter($everyone, fn (array $row): bool => $row['number'] !== $mine))),
             // One queue per workspace: callers wait in it, with music, until an agent who is not on another call is free.
             'queues' => $everyone === [] ? [] : [['id' => SoftphoneControlController::queueName($organization), 'name' => 'Support queue']],
         ]);
+    }
+
+    /**
+     * @param list<array{number: string, name: string}> $rows
+     * @return list<array{number: string, name: string, status: string, available: bool}>
+     */
+    private function withPresence(int $organization, SoftphoneExtension $extensions, array $rows): array
+    {
+        $status = $extensions->presence($organization, array_column($rows, 'number'));
+
+        return array_map(fn (array $row): array => [...$row, 'status' => $status[$row['number']] ?? 'offline', 'available' => ($status[$row['number']] ?? 'offline') === 'available'], $rows);
     }
 
     public function transfer(SoftphoneTransferRequest $request, int $organization, SoftphoneExtension $extensions, CallProvider $provider, CallEventBroadcaster $stream, SoftphoneCallLookup $calls): JsonResponse
@@ -63,6 +74,12 @@ final class SoftphoneLiveController
         $target = (string) $request->validated('extension');
         $known = collect($extensions->directory($organization))->pluck('number')->all();
         abort_unless(in_array($target, $known, true) && $target !== (string) $line->fields['number'], 422, 'Choose another extension in this workspace.');
+        $status = $extensions->presence($organization, [$target])[$target] ?? 'offline';
+        abort_unless($status === 'available', 422, match ($status) {
+            'on_call' => 'Extension '.$target.' is on another call. Try again when it is free.',
+            'paused' => 'Extension '.$target.' is paused.',
+            default => 'Extension '.$target.' is offline.',
+        });
 
         $call = $calls->active($organization, SoftphoneExtension::browserEndpoint($line, $request->user()));
         $channel = $call === null ? null : $calls->customerChannel((int) $call->id);
