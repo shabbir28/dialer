@@ -25,14 +25,13 @@ export function TableListing({ table, rows, onModify }: { table: Table; rows: Ca
       {rows.length === 0 ? <EmptyState title="No campaigns yet" /> : (
         <div className="vc-scroll">
           <table className="vc-table">
-            <thead><tr><th>Campaign</th><th>Name</th><th>{table.label}</th><th aria-label="Actions" /></tr></thead>
+            <thead><tr><th>Campaign</th><th>{table.label}</th><th aria-label="Actions" /></tr></thead>
             <tbody>
               {rows.map((r) => {
                 const entries = tablesOf(r)[table.key] ?? []
                 return (
                   <tr key={r.id}>
-                    <td className="vc-code">{r.parent_id ? '↳ ' : ''}{r.code}</td>
-                    <td>{r.name}</td>
+                    <td className="vc-name">{r.parent_id ? '↳ ' : ''}<b>{r.name}</b><small>{r.code}</small></td>
                     <td className="vc-statuses">{entries.length ? entries.map((e) => e[table.unique]).join(' ') : 'NONE'}</td>
                     <td><button type="button" className="vc-link" onClick={() => onModify(r.id)}>Modify {table.label.toLowerCase()}</button></td>
                   </tr>

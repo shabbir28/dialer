@@ -85,3 +85,20 @@
   border-color: var(--accent, #38bdf8); outline: 2px solid color-mix(in srgb, var(--accent, #38bdf8) 35%, transparent); outline-offset: 1px;
 }
 .vc-row input:disabled, .vc-row select:disabled, .vc-row textarea:disabled { opacity: .6; }
+
+/* Refreshed tables: soft header, zebra rows, name with its code underneath. */
+.vc-card { box-shadow: 0 1px 2px rgb(0 0 0 / .05); overflow: hidden; }
+.vc-table thead th { background: color-mix(in srgb, var(--ink) 5%, var(--surface)); position: sticky; top: 0; z-index: 1; }
+.vc-table tbody tr:nth-child(even) { background: color-mix(in srgb, var(--ink) 2.5%, transparent); }
+.vc-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.vc-name { display: grid; gap: 1px; white-space: normal; }
+.vc-name b { font-weight: 650; }
+.vc-name small { color: var(--muted); font-family: ui-monospace, Consolas, monospace; font-size: 11px; }
+.vc-nav { box-shadow: 0 1px 2px rgb(0 0 0 / .05); }
+.vc-nav button.on { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
+.vc-scroll { max-height: calc(100dvh - 230px); overflow: auto; }
+
+/* Dropdown lists stay readable in dark mode: solid background and the page text colour. */
+.vc-page select, .vc-page select option, .vc-page select optgroup { background-color: var(--surface); color: var(--ink); }
+.vc-page select { color-scheme: inherit; }
+.vc-page select option:checked { background-color: color-mix(in srgb, var(--accent) 25%, var(--surface)); }

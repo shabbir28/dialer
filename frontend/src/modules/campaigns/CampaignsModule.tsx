@@ -83,14 +83,13 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
       {shown.length === 0 ? <EmptyState title="No campaigns yet" /> : (
         <div className="vc-scroll">
           <table className="vc-table">
-            <thead><tr><th>Campaign ID</th><th>Name</th><th>Active</th><th>Group</th><th>Dial method</th><th>Level</th><th>Lead order</th><th>Dial statuses</th><th aria-label="Actions" /></tr></thead>
+            <thead><tr><th>Campaign</th><th>Active</th><th>Group</th><th>Dial method</th><th>Level</th><th>Lead order</th><th>Dial statuses</th><th aria-label="Actions" /></tr></thead>
             <tbody>
               {shown.map((r) => {
                 const s = readSettings(optionsOf(r))
                 return (
                   <tr key={r.id}>
-                    <td className="vc-code">{r.parent_id ? '↳ ' : ''}{r.code}</td>
-                    <td>{r.name}</td>
+                    <td className="vc-name">{r.parent_id ? '↳ ' : ''}<b>{r.name}</b><small>{r.code}</small></td>
                     <td>{canEdit
                       ? <select className={'vc-yn-select ' + (s.active === 'Y' ? 'y' : 'n')} aria-label={'Active for ' + r.code} value={s.active} disabled={setActive.isPending} onChange={(e) => setActive.mutate({ row: r, value: e.target.value })}><option value="Y">Y</option><option value="N">N</option></select>
                       : <span className={'vc-yn ' + (s.active === 'Y' ? 'y' : 'n')}>{s.active}</span>}</td>
@@ -166,7 +165,7 @@ function AddCampaign({ base, rows, parentId, onDone }: { base: string; rows: Cam
         <label className="vc-row"><span className="vc-label">Group of campaign</span>
           <select aria-label="Group of campaign" value={parent} onChange={(e) => setParent(e.target.value)}>
             <option value="">None (top-level campaign)</option>
-            {rows.filter((r) => !r.parent_id).map((r) => <option key={r.id} value={r.id}>{r.code} - {r.name}</option>)}
+            {rows.filter((r) => !r.parent_id).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
           </select></label>
         {ADD_FIELDS.map((key) => fieldByKey.get(key)).filter((f): f is ViciField => !!f).map((field) => (
           <Row key={field.key} field={field} value={values[field.key] ?? ''} onChange={(v) => setValues((s) => ({ ...s, [field.key]: v }))} />
@@ -198,7 +197,7 @@ function CopyCampaign({ base, rows, onDone }: { base: string; rows: CampaignRow[
         <label className="vc-row"><span className="vc-label">Campaign Name</span><input aria-label="Campaign Name" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} /></label>
         <label className="vc-row"><span className="vc-label">Source Campaign</span>
           <select aria-label="Source Campaign" value={source} onChange={(e) => setSource(e.target.value)}>
-            {rows.map((r) => <option key={r.id} value={r.id}>{r.code} - {r.name}</option>)}
+            {rows.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
           </select></label>
       </div>
       {create.isError && <p className="vc-error" role="alert">{errorText(create.error)}</p>}
