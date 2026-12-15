@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { dialPatternPreview, openingHours, renderScript } from '../src/modules/management/settings-model.ts'
+import { openingHours, renderScript } from '../src/modules/management/settings-model.ts'
 
 test('opening hours honor overnight windows, specific dates and holidays in the configured zone', () => {
   const fields = {
@@ -16,12 +16,6 @@ test('opening hours honor overnight windows, specific dates and holidays in the 
   assert.equal(at('2026-12-07T21:00:00Z').target, 'No destination')
   assert.equal(at('2026-12-09T09:30:00Z').open, true)
   assert.equal(at('2026-12-09T17:01:00Z').open, false)
-})
-
-test('dial-pattern preview transforms supported digits and identifies provider-only expressions', () => {
-  assert.equal(dialPatternPreview({pattern:'^8\\d\\d$', strip:1, prepend:'202'}, '801'), 'Route · 20201')
-  assert.equal(dialPatternPreview({pattern:'_81N', status:'Disabled'}, '814'), 'This pattern is disabled.')
-  assert.equal(dialPatternPreview({pattern:'(1+)+$'}, '111'), 'This expression needs a provider dialplan review.')
 })
 
 test('script variables expand using the rehearsal contact', () => {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { CallbackScheduler, callbackError, toUtc, useCallbacks, type CallbackDraft, type CallbackItem } from './Callbacks'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AudioLines, BellRing, Delete, Grid3x3, Mic, MicOff, Pause, Phone, PhoneForwarded, PhoneIncoming, PhoneOff, CircleDot, Users, Play, RefreshCw, Volume2, VolumeX } from 'lucide-react'
@@ -653,6 +654,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
 
   async function save(autoStatus?: string) {
     if (!call?.outcome || saving) return
+    // A disposition is required whenever the campaign has the disposition screen on and offers choices.
+    if (!autoStatus && dispoMode === 'DISPO_ENABLED' && wrapupChoices.data?.length && !disposition) { setError('Select a disposition to save this call.'); return }
     setSaving(true); setError('')
     // Without a chosen disposition, the campaign may set the status (Disable Dispo Status / Dispo Call Max Status).
     const fallback = autoStatus || (dispoMode !== 'DISPO_ENABLED' ? rules?.disable_dispo_status : '') || ''
@@ -1089,7 +1092,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
           )}
 
           {phase === 'wrapup' && call?.outcome && (
-            <form className="phone-body" onSubmit={(e) => { e.preventDefault(); void save() }}>
+            createPortal(<div className="dispo-backdrop" role="dialog" aria-modal="true" aria-label="Call disposition"><form className="phone-body dispo-modal" onSubmit={(e) => { e.preventDefault(); void save() }}>
               <p className="phone-number">{call.number}</p>
               {rules?.script_top_dispo === 'Y' && script.data && (
                 <details className="phone-script" open>
@@ -1106,7 +1109,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                   onChange={(e) => { setDisposition(e.target.value); setError('') }}>
                   <option value="" hidden>{wrapupChoices.isPending ? 'Loading dispositions…'
                     : wrapupChoices.isError ? 'Dispositions unavailable' : wrapupChoices.data.length
-                      ? 'Select disposition (optional)' : 'No dispositions available'}</option>
+                      ? 'Select disposition' : 'No dispositions available'}</option>
                   {wrapupChoices.data?.map(choice => <option key={choice.id} value={choice.id}>
                     {(choice.shortcut && hotkeysOn ? '[' + choice.shortcut + '] ' : '') + (session?.role === 'super_admin' ? choice.label + ' · ' + (choice.campaign_name ?? 'All campaigns') : choice.label)}
                   </option>)}
@@ -1122,9 +1125,9 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
               {error && <p role="alert">{error}</p>}
               <div className="phone-pair">
                 <Button type="submit" variant="primary" disabled={saving}>{saving ? 'Saving…' : 'Save call'}</Button>
-                <Button disabled={saving} onClick={() => { reset(); setNotes('') }}>Discard</Button>
+                {!(dispoMode === 'DISPO_ENABLED' && wrapupChoices.data?.length) && <Button disabled={saving} onClick={() => { reset(); setNotes('') }}>Discard</Button>}
               </div>
-            </form>
+            </form></div>, document.body)
           )}
         </section>
 

@@ -74,7 +74,6 @@ const destinations: Record<string, Entry> = {
   '/api-keys': { icon: IconKey },
   '/security': { icon: IconLock },
   '/user-groups': { icon: IconUsersGroup },
-  '/dial-patterns': { icon: IconCode },
   '/audio-library': { icon: IconMusic },
   '/soundboards': { icon: IconWaveform },
   '/time-conditions': { icon: IconCalendarTime },

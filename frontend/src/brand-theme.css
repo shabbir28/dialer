@@ -307,7 +307,6 @@
 :root .sidebar a.nav-link[href$='/blacklist'] .nav-tile { color: #e5584f; background: color-mix(in srgb, #e5584f 14%, transparent); }
 :root .sidebar a.nav-link[href$='/bots'] .nav-tile { color: #6366f1; background: color-mix(in srgb, #6366f1 14%, transparent); }
 :root .sidebar a.nav-link[href$='/bot-settings'] .nav-tile { color: #6366f1; background: color-mix(in srgb, #6366f1 14%, transparent); }
-:root .sidebar a.nav-link[href$='/dial-patterns'] .nav-tile { color: #1fb5d4; background: color-mix(in srgb, #1fb5d4 14%, transparent); }
 :root .sidebar a.nav-link[href$='/audio-library'] .nav-tile { color: #8b6cf0; background: color-mix(in srgb, #8b6cf0 14%, transparent); }
 :root .sidebar a.nav-link[href$='/soundboards'] .nav-tile { color: #e5588f; background: color-mix(in srgb, #e5588f 14%, transparent); }
 :root .sidebar a.nav-link[href$='/time-conditions'] .nav-tile { color: #8a9be8; background: color-mix(in srgb, #8a9be8 14%, transparent); }

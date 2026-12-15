@@ -116,13 +116,6 @@
                               ],
                               "minimum": 0
                             },
-                            "dial_patterns": {
-                              "type": [
-                                "integer",
-                                "null"
-                              ],
-                              "minimum": 0
-                            },
                             "calls_today": {
                               "type": [
                                 "integer",
@@ -174,7 +167,6 @@
                             "extensions",
                             "sip_trunks",
                             "numbers",
-                            "dial_patterns",
                             "calls_today",
                             "calls_this_month",
                             "average_talk_seconds",

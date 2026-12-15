@@ -47,7 +47,6 @@ import { Avatar, Indicator } from '@mantine/core'
 import { IconUser } from '@tabler/icons-react'
 import { BrandMark } from './BrandMark'
 import { DestinationIcon, GroupIcon } from './navigation-icons'
-import { AdminHub, SettingsHub } from './modules/settings-hub/SettingsHub'
 import './design-system.css'
 import './styles.css'
 import './operations.css'
@@ -465,9 +464,7 @@ function AdminLayout({
   )
   const visibleGroups = session ? managementMenu.filter(group => sidebarLinks(group).some(([path]) => nav.some(p => p.path === path))).map(g => g.name)
     : Object.keys(sections).filter(group => nav.some(p => sections[group]?.includes(p.path)))
-  const onSettingsHub = !!session && adminPath === '/settings'
-  const onAdminHub = !!session && adminPath === '/administration'
-  const title = onSettingsHub ? 'Settings' : onAdminHub ? 'Admin' : (session && page && menuLabels.get(page.path)) || page?.title || 'Page unavailable'
+  const title = (session && page && menuLabels.get(page.path)) || page?.title || 'Page unavailable'
   const mode = useAppMode()
   const navigate = useNavigate()
   const vicidialPage = session ? nav.find(p => p.path === '/vicidial') : undefined
@@ -475,7 +472,7 @@ function AdminLayout({
     // Opening the app in VICIdial mode lands on the VICIdial frame instead of the dashboard.
     if (mode === 'vicidial' && vicidialPage && (adminPath === '/' || adminPath === '/lab')) navigate(href(vicidialPage), { replace: true })
   }, [mode, vicidialPage?.path, adminPath])
-  const activeGroup = onSettingsHub ? 'Settings' : onAdminHub ? 'Admin' : page ? sectionOf(page) : ''
+  const activeGroup = page ? sectionOf(page) : ''
   const isOpen = (group: string) => groupOverrides[group] ?? (!session || group === activeGroup)
   useEffect(() => {
     setGroupOverrides({})
@@ -520,12 +517,6 @@ function AdminLayout({
             })
             const fallbackIcon = links[0]?.page.icon ?? FolderOpen
             const caption = session && railCaptions[group] ? <div className='rail-caption'>{railCaptions[group]}</div> : null
-            if (session && (group === 'Settings' || group === 'Admin') && links[0]) {
-              return <Fragment key={group}>{caption}<NavLink title={group} to={group === 'Admin' ? '/admin/administration' : '/admin/settings'} onClick={close}
-                className={({isActive}) => 'nav-link primary-destination' + (isActive || activeGroup === group ? ' selected' : '')}>
-                <GroupIcon group={group} fallback={links[0].page.icon}/><span>{group}</span>
-              </NavLink></Fragment>
-            }
             if (session && items.length === 1 && links[0]) {
               const {page: destination, label} = links[0]
               return <Fragment key={group}>{caption}<NavLink end={destination.path!=='/campaigns'} title={label} to={href(destination)} onClick={close}
@@ -692,12 +683,6 @@ function AdminLayout({
             <Route path="/lab" element={<Suspense fallback={<Skeleton label="Loading dashboard" />}><Overview /></Suspense>} />
             {/* Old bookmarks of the dashboard keep working. */}
             <Route path="/admin" element={<Navigate replace to="/admin/dashboard" />} />
-            <Route path="/admin/administration" element={session ? (
-              <AdminHub pages={nav.filter((p) => sectionOf(p) === 'Admin')} labels={menuLabels} href={href} />
-            ) : <Navigate replace to="/lab" />} />
-            <Route path="/admin/settings" element={session ? (
-              <SettingsHub pages={nav.filter((p) => sectionOf(p) === 'Settings')} labels={menuLabels} href={href} />
-            ) : <Navigate replace to="/lab" />} />
             {pages
               .filter((p) => !['/sign-in', '/agent', '/supervisor'].includes(p.path))
               .map((p) => (

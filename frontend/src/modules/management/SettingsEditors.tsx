@@ -5,7 +5,7 @@ import { Button, ErrorState, Field, Modal } from '../../ui'
 import { ApiError, apiRequest } from '../../workspace-api'
 import { readDirectory } from '../organizations/directory'
 import {
-  dialPatternPreview, leadOperators, openingHours, renderScript, scriptSample,
+  leadOperators, openingHours, renderScript, scriptSample,
   type HoursRule, type LeadCondition, type SettingsFields,
 } from './settings-model'
 
@@ -232,7 +232,6 @@ export function RoutingSettingPreview({ name, fields, schedule, close }: {
   return <Modal title={'Preview ' + name} onClose={close}>
     <form className="grid gap-3" onSubmit={event => {
       event.preventDefault()
-      if (!schedule) { setAnswer(dialPatternPreview(fields,input)); return }
       const instant = new Date(input + 'Z')
       const result = openingHours(fields, instant)
       setAnswer((result.open ? 'Within hours' : 'Outside hours') + ' · ' + result.target + ' · ' + result.localTime)
