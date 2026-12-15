@@ -133,10 +133,10 @@ function SearchUsers({ rows, groupOf, teams, onOpen }: { rows: Row[]; groupOf: (
 function useCreateUser(onDone: (id: number) => void) {
   const { orgId } = useWorkspace()
   return useMutation({
-    mutationFn: async ({ name, email, password, level, team, settings, campaigns }: { name: string; email: string; password: string; level: number; team?: string; settings?: Omit<Settings, 'id' | 'user_level'>; campaigns?: number[] }) => {
+    mutationFn: async ({ name, email, password, level, team, settings, campaigns, did }: { name: string; email: string; password: string; level: number; team?: string; settings?: Omit<Settings, 'id' | 'user_level'>; campaigns?: number[]; did?: string }) => {
       const role = levelRole(level)
       const created = (await apiRequest<{ id: number }>('/api/v1/identity/users', { method: 'POST', body: JSON.stringify({
-        name, email, password, role, ...(orgId && (role === 'agent' || role === 'team_lead') ? { organization_id: orgId } : {}), ...(role === 'agent' && team ? { team_id: Number(team) } : {}) }) })).data
+        name, email, password, role, ...(orgId && (role === 'agent' || role === 'team_lead') ? { organization_id: orgId } : {}), ...(role === 'agent' && team ? { team_id: Number(team) } : {}), ...(orgId && did && (role === 'agent' || role === 'team_lead') ? { did } : {}) }) })).data
       // An Admin joins the current workspace as a manager after the account exists.
       if (orgId && role === 'admin') {
         await apiRequest('/api/v1/organizations/' + orgId + '/memberships', { method: 'POST', body: JSON.stringify({ user_id: created.id, role: 'manager' }) })
@@ -159,8 +159,20 @@ function AddUser({ teams, onDone }: { teams: Team[]; onDone: (id: number) => voi
   const [name, setName] = useState('')
   const [level, setLevel] = useState('1')
   const [team, setTeam] = useState('')
+  const [campaign, setCampaign] = useState('')
+  const [did, setDid] = useState('')
+  const { orgId } = useWorkspace()
+  const campaigns = useQuery({ queryKey: ['identity', 'rank-campaigns', orgId], enabled: !!orgId,
+    queryFn: ({ signal }) => readDirectory<Campaign>('/api/v1/organizations/' + orgId + '/campaigns', signal) })
+  // Numbers nobody uses yet: not an extension's caller ID, not routed anywhere, not added to a campaign.
+  const freeDids = useQuery({ queryKey: ['unassigned-dids', orgId], enabled: !!orgId, retry: false,
+    queryFn: async ({ signal }) => (await apiRequest<{ number: string; display: string; label: string }[]>('/api/v1/organizations/' + orgId + '/unassigned-dids', { signal })).data })
   const create = useCreateUser(onDone)
-  const submit = (event: FormEvent) => { event.preventDefault(); create.mutate({ name: name.trim(), email: email.trim(), password, level: Number(level), team }) }
+  const works = levelRole(Number(level)) === 'agent' || levelRole(Number(level)) === 'team_lead'
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    create.mutate({ name: name.trim(), email: email.trim(), password, level: Number(level), team, ...(works && campaign ? { campaigns: [Number(campaign)] } : {}), ...(works && did ? { did } : {}) })
+  }
   return (
     <form className="vc-card vc-form" onSubmit={submit}>
       <div className="vc-card-head"><h2>Add a new user</h2></div>
@@ -171,6 +183,15 @@ function AddUser({ teams, onDone }: { teams: Team[]; onDone: (id: number) => voi
         <label className="vc-row"><span className="vc-label">User Level</span><select aria-label="User Level" value={level} onChange={(e) => setLevel(e.target.value)}>{LEVELS.map((l) => <option key={l} value={l}>{l} - {levelName(Number(l))}</option>)}</select></label>
         {levelRole(Number(level)) === 'agent' && (
           <label className="vc-row"><span className="vc-label">User Group</span><select aria-label="User Group" value={team} onChange={(e) => setTeam(e.target.value)}><option value="">None</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+        )}
+        {works && (
+          <label className="vc-row"><span className="vc-label">Campaign</span><select aria-label="Campaign" value={campaign} onChange={(e) => setCampaign(e.target.value)}>
+            <option value="">None</option>{(campaigns.data ?? []).filter((c) => !c.archived_at).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        )}
+        {works && (
+          <label className="vc-row"><span className="vc-label">DID (inbound + outbound)</span><select aria-label="DID" value={did} onChange={(e) => setDid(e.target.value)}>
+            <option value="">{freeDids.isPending ? 'Loading…' : (freeDids.data ?? []).length ? 'None' : 'No unassigned numbers'}</option>
+            {(freeDids.data ?? []).map((d) => <option key={d.number} value={d.number}>{d.display}{d.label ? ' · ' + d.label : ''}</option>)}</select></label>
         )}
       </div>
       {create.isError && <p className="vc-error" role="alert">{errorText(create.error)}</p>}

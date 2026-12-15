@@ -17,6 +17,7 @@ final class CampaignDidRequest extends ApiRequest
     {
         return match ($this->route()->getName()) {
             'campaign-dids.index' => self::paginationRules(),
+            'campaign-dids.unassigned' => [],
             'campaign-dids.store' => [
                 'did' => ['required', 'string', 'max:24', 'regex:/\A\+?[0-9 ()\-.]{7,24}\z/'],
                 'scope' => ['required', 'in:campaign,inbound'],
