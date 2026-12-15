@@ -78,7 +78,7 @@ const compactColumns: Record<string, string[]> = {
   soundboards: ['description', 'layout', 'campaign_ids'],
   'time-conditions': ['zone', 'schedule', 'open_destination', 'closed_destination'],
   'agent-scripts': ['offered'],
-  'disposition-codes': ['code', 'category', 'position', 'shortcut', 'campaign_id'],
+  'disposition-codes': ['code', 'category', 'position', 'shortcut', 'campaign_id', 'campaign_ids'],
   'pause-codes': ['code', 'position', 'campaign_id', 'billable', 'approval', 'time_limit'],
   'custom-fields': ['key', 'type', 'position', 'required', 'read_only'],
   'lead-filters': ['description', 'rules', 'campaign_ids', 'active'],
@@ -318,7 +318,7 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
         f.key==='rules'?JSON.stringify(savedFields.rules??legacyCondition(savedFields)):
         f.key==='schedule'?JSON.stringify(savedFields.schedule??legacyHours(savedFields)):
         f.key==='routing_conditions'?JSON.stringify(savedFields.routing_conditions??[]):
-        f.key==='campaign_ids'?JSON.stringify(savedFields.campaign_ids??(savedFields.campaign_id?[savedFields.campaign_id]:[])):
+        f.key==='campaign_ids'?JSON.stringify(savedFields.campaign_ids??(kind!=='disposition-codes'&&savedFields.campaign_id?[savedFields.campaign_id]:[])):
         savedFields[f.key] != null ? String(savedFields[f.key]) : f.key==='columns' ? '4' : f.initial,
       render: f.key==='rules'&&orgId?control=><LeadConditions {...control} orgId={orgId}/>
         : f.key==='schedule'?control=><ScheduleRules {...control}/>
@@ -605,6 +605,7 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
               value: (r: Row) => {
                 if (f.key === 'schedule') return (Array.isArray(r.fields.schedule) ? r.fields.schedule : legacyHours(r.fields)).length + ' rules'
                 if (f.key === 'rules') return (Array.isArray(r.fields.rules) ? r.fields.rules : legacyCondition(r.fields)).length + ' conditions'
+                if (f.key === 'campaign_ids' && kind === 'disposition-codes') return (Array.isArray(r.fields.campaign_ids) ? r.fields.campaign_ids : []).map(id => campaigns.data?.find(c => c.id === id)?.name ?? 'Campaign #' + id).join(', ') || '—'
                 if (f.key === 'campaign_ids') return Array.isArray(r.fields.campaign_ids) ? r.fields.campaign_ids.length : (r.fields.campaign_id ? 1 : 0)
                 if (f.key === 'campaign_id') return campaigns.data?.find(c=>c.id===r.fields.campaign_id)?.name ?? (r.fields.campaign_id?'Campaign #'+r.fields.campaign_id:'All campaigns')
                 const value = r.fields[f.key] ?? f.initial ?? (f.key === 'used_channels' ? 'Unknown' : '—')

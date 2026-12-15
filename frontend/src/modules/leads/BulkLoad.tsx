@@ -20,6 +20,8 @@ export function BulkLoad({ kind, base, lists, initialList, onClose, onDone }: {
   const [sheet, setSheet] = useState<ParsedSheet | null>(null)
   const [targets, setTargets] = useState<Target[]>([])
   const [duplicates, setDuplicates] = useState(false)
+  // How the auto dialer works through this list. Asked at upload; an existing list keeps its order unless a choice is made.
+  const [order, setOrder] = useState<'keep' | 'top' | 'random'>(initialList || lists.length ? 'keep' : 'top')
   const [confirmed, setConfirmed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState('')
@@ -68,6 +70,9 @@ export function BulkLoad({ kind, base, lists, initialList, onClose, onDone }: {
           body: JSON.stringify({ mode: 'apply', provenance: 'authorized-import', allow_duplicates: duplicates, rows: rows.slice(from, from + CHUNK) }) })
         sum.accepted += data.accepted; sum.duplicates += data.duplicates; sum.quarantined += data.quarantined_total
       }
+      if (order !== 'keep' || destination === 'new') {
+        await apiRequest(base + '/' + list + '/dial-order', { method: 'PUT', body: JSON.stringify({ order: order === 'keep' ? 'top' : order }) })
+      }
       setTotals(sum)
       onDone(sum)
     } catch (cause) {
@@ -112,6 +117,13 @@ export function BulkLoad({ kind, base, lists, initialList, onClose, onDone }: {
           {!hasPhone && <ErrorState message="Match one column to Phone number." />}
         </>}
       </>}
+      <Field label="How should the numbers be dialed?">
+        <select value={order} disabled={busy} onChange={event => setOrder(event.target.value as 'keep' | 'top' | 'random')}>
+          {destination !== 'new' && <option value="keep">Keep this list's current order</option>}
+          <option value="top">Top to bottom, in the order uploaded</option>
+          <option value="random">Random order</option>
+        </select>
+      </Field>
       <label className="checkbox-row"><input type="checkbox" checked={duplicates} disabled={busy} onChange={event => setDuplicates(event.target.checked)} />
         {' '}Go with duplicate leads: load every number, repeats included. Left off, repeats and numbers already in any list are skipped.</label>
       <label className="checkbox-row"><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => setConfirmed(event.target.checked)} />

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { CallbackScheduler, CallbacksPanel, callbackError, toUtc, useCallbacks, type CallbackDraft, type CallbackItem } from './Callbacks'
+import { CallbackScheduler, callbackError, toUtc, useCallbacks, type CallbackDraft, type CallbackItem } from './Callbacks'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AudioLines, BellRing, Delete, Grid3x3, Mic, MicOff, Pause, Phone, PhoneForwarded, PhoneIncoming, PhoneOff, CircleDot, Users, Play, RefreshCw, Volume2, VolumeX } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -23,7 +23,7 @@ type PhoneNumber = { number: string; display: string; label: string; kind: 'inbo
 type PhoneLine = { id: number; name: string; number: string }
 type ActiveCall = {
   ref: string; direction: Direction; number: string; startedAt: string; answeredAt: number | null
-  outcome: Outcome | null; duration: number; transferredTo: string | null
+  outcome: Outcome | null; duration: number; transferredTo: string | null; hangupParty?: 'agent' | 'customer'
 }
 const NUMBER = /^(\+?[0-9*#]{1,24}|ext_[A-Za-z0-9_]{1,32})$/
 const keys: [string, string][] = [['1', ''], ['2', 'ABC'], ['3', 'DEF'], ['4', 'GHI'], ['5', 'JKL'], ['6', 'MNO'], ['7', 'PQRS'], ['8', 'TUV'], ['9', 'WXYZ'], ['*', ''], ['0', '+'], ['#', '']]
@@ -128,7 +128,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const allows = (permission: DialerPermission) => !agent || agent.permissions.includes(permission)
   const canReadHistory = allows('call_history')
   const phoneOnly = !agent && session?.role.startsWith('custom:') === true && session.permissions.every(item => item === 'softphone.read')
-  const canDispatch = !agent && (session?.permissions.includes('agents.read') === true || session?.role.startsWith('custom:') === true)
+  const canDispatch = !!agent || session?.role === 'agent' || session?.permissions.includes('agents.read') === true || session?.role.startsWith('custom:') === true
   const [wanted, setMode] = useState<'active' | 'manual'>('active')
   const [autoCall, setAutoCall] = useState(false)
   const [autoNotice, setAutoNotice] = useState('')
@@ -159,7 +159,9 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     !allows('manual_dial') ? 'Dialing is disabled for your group.' : ''
   // Active is the default; it falls back to Manual while Active is unavailable or the member is paused.
   const mode: 'active' | 'manual' = autoUnavailable || paused ? 'manual' : wanted
-  const canUseBrowserPhone = mode === 'manual' && !autoCall && !agent && session?.role !== 'agent'
+  // Agents keep the browser phone registered in Active mode too, so customer calls can ring it; others register in Manual only.
+  const isAgentRole = !!agent || session?.role === 'agent'
+  const canUseBrowserPhone = (mode === 'manual' || isAgentRole) && !autoCall
   const pauseCodes = useQuery({
     queryKey: ['softphone-pause-codes', org, session?.id],
     enabled: assignment.isSuccess,
@@ -204,6 +206,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const [pausePicking, setPausePicking] = useState(false)
   const [pauseCode, setPauseCode] = useState('')
   const [activePauseCode, setActivePauseCode] = useState('')   // the reason of the current pause (Agent Pause Max Exceptions)
+  const endedByAgent = useRef(false)                            // the agent pressed End: the report shows who hung up
   const pauseAfterThis = useRef(false)                          // Agent Pause After Next Call Link
   const [pauseNext, setPauseNext] = useState(false)
   const controls = useMutation({
@@ -321,6 +324,10 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   // Live mode: the screen follows the real call through the browser phone instead of the rehearsal timers.
   const [liveMode, setLiveMode] = useState(false)
   const liveRef = useRef(false)
+  // The server says the ring that is being confirmed is a call from the workspace queue.
+  const queueCallRef = useRef(false)
+  // The number of a queue call that is being connected. The screen stays as it was: nothing about ringing or answering is shown.
+  const pendingAuto = useRef<string | null>(null)
   const webrtc = useQuery({
     queryKey: ['softphone-webrtc', org, session?.id, extension?.number],
     queryFn: ({ signal }) => apiRequest<BrowserPhoneDetails>(base + '/webrtc', { signal }),
@@ -338,11 +345,23 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     acceptsInvites: () => ready && !pauseRequested.current && !changingControls,
     canOffer: () => offerReady && !pauseRequested.current,
     confirmOffer: async () => {
-      const { data } = await apiRequest<{ paused: boolean; can_receive: boolean; extension: PhoneLine | null }>(base + '/extension')
+      const { data } = await apiRequest<{ paused: boolean; can_receive: boolean; extension: PhoneLine | null; queue_call?: boolean }>(base + '/extension')
+      queueCallRef.current = data.queue_call === true
       return !data.paused && data.can_receive && data.extension?.id === lineId
     },
     onAnswered: () => {
       if (!liveRef.current) return
+      if (pendingAuto.current !== null) {
+        // The queue call is up: show it now, already connected and timing.
+        const from = pendingAuto.current
+        pendingAuto.current = null
+        reset()
+        directionRef.current = 'inbound'; customerAnswered.current = true
+        endedByAgent.current = false
+        setCall({ ref: crypto.randomUUID(), direction: 'inbound', number: from, startedAt: stamp(), answeredAt: Date.now(), outcome: null, duration: 0, transferredTo: null })
+        setSeconds(0); setPhase('connected'); setLiveNote('')
+        return
+      }
       if (directionRef.current === 'inbound') {
         customerAnswered.current = true
         setCall((current) => current && { ...current, answeredAt: Date.now() })
@@ -355,8 +374,11 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     },
     onEnded: () => {
       if (!liveRef.current) return
+      pendingAuto.current = null
       liveRef.current = false; setLiveMode(false)
       const answered = customerAnswered.current
+      // A call from the queue that nobody answered leaves no wrap-up: the phone is Ready at once, so the queue can ring it again.
+      if (!answered && directionRef.current === 'inbound') { reset(); return }
       finish(answered ? 'completed' : directionRef.current === 'inbound' ? 'missed' : 'cancelled', transferRef.current)
     },
   }, noise)
@@ -398,9 +420,17 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   }, [progress.data, progress.dataUpdatedAt, progress.isError, liveMode, phase]) // eslint-disable-line react-hooks/exhaustive-deps
   // A call that rings this extension (a customer on our number, or a transfer) is offered for answer or decline.
   const incomingFrom = browser.incoming?.from
+  const incomingAuto = browser.incoming?.auto ?? false
   useEffect(() => {
     if (!incomingFrom || !offerReady || pauseRequested.current) return
     liveRef.current = true; setLiveMode(true)
+    if (incomingAuto || queueCallRef.current) {
+      // A call the auto dialer hands to a ready agent connects by itself. No ring screen, no sound, no Answer button:
+      // the call appears, with its timer, only once it is connected.
+      pendingAuto.current = incomingFrom; directionRef.current = 'inbound'; customerAnswered.current = false; transferRef.current = null
+      browser.answerIncoming()
+      return
+    }
     start('inbound', incomingFrom, true)
   }, [incomingFrom, offerReady]) // eslint-disable-line react-hooks/exhaustive-deps
   const targets = useQuery({
@@ -419,12 +449,14 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     reset()
     directionRef.current = direction; customerAnswered.current = false; transferRef.current = null
     if (!live) { liveRef.current = false; setLiveMode(false) }
+    endedByAgent.current = false
     setCall({ ref: crypto.randomUUID(), direction, number: target, startedAt: stamp(), answeredAt: null, outcome: null, duration: 0, transferredTo: null })
     setPhase(direction === 'outbound' ? 'dialing' : 'incoming')
   }
   function finish(outcome: Outcome, transferredTo: string | null = null) {
     setCall((current) => current && {
       ...current, outcome, transferredTo,
+      ...(outcome === 'completed' ? { hangupParty: (endedByAgent.current ? 'agent' : 'customer') as 'agent' | 'customer' } : {}),
       duration: outcome === 'completed' && current.answeredAt ? Math.round((Date.now() - current.answeredAt) / 1000) : 0,
     })
     setPhase('wrapup'); setPanel('none')
@@ -645,6 +677,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
           duration_seconds: call.duration, started_at: call.startedAt, disposition: null,
           ...(disposition && dispoMode === 'DISPO_ENABLED' ? { disposition_id: Number(disposition) } : fallback ? { auto_status: fallback } : {}),
           notes: notesOn ? notes.trim() || null : null, transferred_to: call.transferredTo,
+          ...(call.hangupParty ? { hangup_party: call.hangupParty } : {}),
         }),
       })
       reset(); setNotes(''); setNumber(''); setLiveNote(''); setDraft({ at: '', comments: '', userOnly: false, zone: '' }); setActiveCallback(null)
@@ -706,10 +739,10 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     if (value) void navigator.clipboard?.writeText(value).catch(() => undefined)
   }, [rules?.agent_clipboard_copy, phase, call?.ref, lead.data]) // eslint-disable-line react-hooks/exhaustive-deps
   const leadComments = lead.data?.fields.find((f) => f.key === 'comments')?.value ?? ''
-  // Status Display Fields: which of the lead's name, call id, lead id and list id the status line shows.
+  // Status Display Fields: which of the lead's name, lead id and list id the status line shows (the call id is never shown).
   const statusParts = (rules?.status_display_fields ?? 'CALLID') === '---NONE---' ? [] : (rules?.status_display_fields ?? 'CALLID').split('_')
   const leadName = [lead.data?.fields.find((f) => f.key === 'first_name')?.value, lead.data?.fields.find((f) => f.key === 'last_name')?.value].filter(Boolean).join(' ')
-  const statusLine = [statusParts.includes('NAME') && leadName ? leadName : '', statusParts.includes('CALLID') && call ? 'Call ' + call.ref : '',
+  const statusLine = [statusParts.includes('NAME') && leadName ? leadName : '',
     statusParts.includes('LEADID') && lead.data ? 'Lead ' + lead.data.id : '', statusParts.includes('LISTID') && lead.data?.list_id ? 'List ' + lead.data.list_id : ''].filter(Boolean).join(' · ')
   // Comments Callback Screen REPLACE_CB_NOTES: the lead's comments start the callback comments.
   useEffect(() => {
@@ -781,7 +814,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     }
   }
 
-  useAutoLead(base, extension?.id, mode === 'active' && !nextInbound && ready && !autoUnavailable && !changingControls &&
+  useAutoLead(base, extension?.id, mode === 'active' && !(isAgentRole && phoneDetails?.available) && !nextInbound && ready && !autoUnavailable && !changingControls &&
     !saving && phase === 'idle', target => {
       liveRef.current = false
       setLiveMode(false)
@@ -794,16 +827,18 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       setAutoNotice(message)
     })
 
+  const modeRef = useRef(mode)
+  modeRef.current = mode
   const live = phase === 'dialing' || phase === 'ringing' || phase === 'connected'
   // Tell the server which phase the call is in (with a heartbeat) so Live Monitoring shows this agent in a call.
   const reportedPhase = phase === 'incoming' ? 'ringing' : phase
   useEffect(() => {
-    const send = (value: string, keepalive = false) => { void apiRequest(base + '/call-state', { method: 'PUT', body: JSON.stringify({ phase: value }), keepalive }).catch(() => undefined) }
+    // The mode rides along so the server's auto dialer knows whether this agent takes calls directly (Active) or from the Queue list (Manual or paused).
+    const send = (value: string, keepalive = false) => { void apiRequest(base + '/call-state', { method: 'PUT', body: JSON.stringify({ phase: value, mode: modeRef.current }), keepalive }).catch(() => undefined) }
     send(reportedPhase)
-    if (reportedPhase === 'idle') return
-    const beat = window.setInterval(() => send(reportedPhase), 15000)
+    const beat = window.setInterval(() => send(reportedPhase), reportedPhase === 'idle' ? 30000 : 15000)
     return () => window.clearInterval(beat)
-  }, [base, reportedPhase])
+  }, [base, reportedPhase, mode])
   useEffect(() => () => { void apiRequest(base + '/call-state', { method: 'PUT', body: JSON.stringify({ phase: 'idle' }), keepalive: true }).catch(() => undefined) }, [base])
   const state = {
     idle: paused ? (agent ? 'Unavailable' : 'Paused') : !assignment.isSuccess || !extension ? 'Unavailable' : 'Ready', dialing: 'Dialing…', ringing: 'Ringing…', incoming: 'Incoming call',
@@ -868,8 +903,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
             <AutoDialMode mode={paused ? 'pause' : mode} onChange={changeMode}
               disabled={!assignment.isSuccess || changingControls || (phase !== 'idle' && !autoCall)}
               activeDisabled={!!autoUnavailable} pauseDisabled={!assignment.data?.data.can_pause && !paused} />
-            {callbacks.data && <CallbacksPanel base={base} data={callbacks.data} busy={phase !== 'idle' || paused === true}
-              onDial={(item) => { setMode('manual'); setNumber(item.number.replace(/\s/g, '')); setActiveCallback(item) }} />}
+            
             {callbacks.data?.settings.show_previous && activeCallback && (activeCallback.comments || activeCallback.name) && (
               <div className="phone-prev-callback" role="note"><b>Callback · {activeCallback.name ?? activeCallback.number}</b>
                 <span>Set for {new Date(activeCallback.scheduled_at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
@@ -907,7 +941,10 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
             <span className="phone-availability">
               <Status tone={state === 'Ready' ? 'good' : 'warn'}>{state}</Status>
             </span>
-            {extension && assignment.isSuccess && <p className="phone-inbound-line">Inbound number: <strong>{inboundNumbers.length ? inboundNumbers.map(item => item.display || item.number).join(', ') : 'not assigned'}</strong> <span>→ ext {extension.number}</span> · Outbound number: <strong>{outbound || 'not set'}</strong></p>}
+            {extension && assignment.isSuccess && <div className="phone-numbers">
+              <div className="phone-number-card"><small>Inbound number</small><strong>{inboundNumbers.length ? inboundNumbers.map(item => item.display || item.number).join(', ') : 'not assigned'}</strong><em>→ ext {extension.number}</em></div>
+              <div className="phone-number-card"><small>Outbound number</small><strong>{outbound || 'not set'}</strong></div>
+            </div>}
             {!extension && assignment.isSuccess && (session?.permissions.includes('carriers.read')
               ? <Link className="phone-line-help" to="/admin/phones">Assign one in Extensions</Link>
               : agent && <small className="phone-line-help">Ask an administrator to assign your extension.</small>)}
@@ -973,7 +1010,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
               {phase === 'incoming' && (
                 <div className="phone-pair">
                   <button type="button" className="phone-call" onClick={answer}><Phone size={18} />Answer</button>
-                  {allows('hangup') && <button type="button" className="phone-hangup" disabled={requestingAction} onClick={() => void authorized('hangup', () => { if (liveRef.current) { liveRef.current = false; setLiveMode(false); browser.declineIncoming() } finish('declined') })}><PhoneOff size={18} />Decline</button>}
+                  {allows('hangup') && <button type="button" className="phone-hangup" disabled={requestingAction} onClick={() => void authorized('hangup', () => { endedByAgent.current = true; if (liveRef.current) { liveRef.current = false; setLiveMode(false); browser.declineIncoming() } finish('declined') })}><PhoneOff size={18} />Decline</button>}
                 </div>
               )}
               {(phase === 'connected' || phase === 'dialing') && lead.data && (
@@ -1040,7 +1077,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                 </>
               )}
               {live && allows('hangup') && warm !== 'consulting' && (
-                <button type="button" className="phone-hangup" disabled={requestingAction} onClick={() => void authorized('hangup', () => {
+                <button type="button" className="phone-hangup" disabled={requestingAction} onClick={() => void authorized('hangup', () => { endedByAgent.current = true;
                   if (liveMode) { liveRef.current = false; setLiveMode(false); browser.hangup() }
                   finish(phase === 'connected' ? 'completed' : 'cancelled')
                 })}>

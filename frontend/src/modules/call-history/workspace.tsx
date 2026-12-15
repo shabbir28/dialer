@@ -11,14 +11,14 @@ import { readDirectory } from '../organizations/directory'
 import type { WorkspacePage } from '../../workspace-types'
 import './call-history.css'
 
-interface Entry {
+export interface Entry {
   id: number; direction: 'inbound' | 'outbound'; number: string; extension: string | null; outcome: string; duration_seconds: number
   disposition_label: string | null; notes: string | null; transferred_to: string | null; started_at: string
-  agent: string; relation: 'own' | 'agent' | 'transferred_in'
+  agent: string; relation: 'own' | 'agent' | 'transferred_in'; hangup_party?: 'agent' | 'customer' | null
   recording: { label: string; playable: boolean } | null
 }
-const outcomes: Record<string, string> = { completed: 'Completed', missed: 'Missed', declined: 'Declined', cancelled: 'Cancelled', busy: 'Busy', no_answer: 'No answer' }
-const clock = (seconds: number) => String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0')
+export const outcomes: Record<string, string> = { completed: 'Completed', missed: 'Missed', declined: 'Declined', cancelled: 'Cancelled', busy: 'Busy', no_answer: 'No answer' }
+export const clock = (seconds: number) => String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0')
 
 /** What happened to the call after it was answered: handed to another extension, or received from another agent. */
 export function transferText(row: Pick<Entry, 'relation' | 'transferred_to' | 'agent'>) {
@@ -28,7 +28,7 @@ export function transferText(row: Pick<Entry, 'relation' | 'transferred_to' | 'a
 
 const recordingUrl = (org: number | null, id: number) => '/api/v1/organizations/' + org + '/call-history/' + id + '/recording'
 
-function Player({ org, entry }: { org: number | null; entry: Entry }) {
+export function Player({ org, entry }: { org: number | null; entry: Entry }) {
   if (!entry.recording) return <span className="text-muted">No recording</span>
   if (!entry.recording.playable) return <span className="text-muted">Admin or agent only</span>
   return <audio className="call-audio" controls preload="none" src={recordingUrl(org, entry.id)} aria-label={'Recording of ' + entry.number} />

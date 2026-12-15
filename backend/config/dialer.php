@@ -19,12 +19,21 @@ return [
         // The sound folder language installed on the call server (for example en_US_f_Allison).
         'language' => env('DIALER_VOICE_LANGUAGE', ''),
     ],
+    // Server-side progressive dialer. It only dials numbers listed in DIALER_LAB_DESTINATIONS unless DIALER_AUTO_DIAL_ANY is true.
+    'auto_dial' => [
+        'enabled' => filter_var(env('DIALER_AUTO_DIAL', false), FILTER_VALIDATE_BOOLEAN),
+        'any_number' => filter_var(env('DIALER_AUTO_DIAL_ANY', false), FILTER_VALIDATE_BOOLEAN),
+        'caller_id' => env('DIALER_AUTO_CALLER_ID', '4425293660'),
+        'agent_ring_seconds' => 37,
+    ],
     'asterisk' => [
         'host' => env('ASTERISK_AMI_HOST', '127.0.0.1'),
         'port' => (int) env('ASTERISK_AMI_PORT', 5038),
         'username' => env('ASTERISK_AMI_USER', ''),
         'secret' => env('ASTERISK_AMI_SECRET', ''),
         'context' => env('ASTERISK_ORIGINATE_CONTEXT', 'dialer-out'),
+        // The call server's call detail log, read only to list calls that did not connect on the trunks. Empty turns the list off.
+        'cdr_file' => env('ASTERISK_CDR_FILE', ''),
     ],
     // AI assistant. The key is only ever read from the environment; it is never sent to the browser.
     'assistant' => [

@@ -12,7 +12,7 @@ final class SoftphoneCall extends Model
 
     protected $fillable = [
         'organization_id', 'user_id', 'client_ref', 'direction', 'number', 'extension', 'outcome',
-        'duration_seconds', 'disposition', 'disposition_snapshot', 'notes', 'transferred_to', 'started_at',
+        'duration_seconds', 'disposition', 'disposition_snapshot', 'notes', 'transferred_to', 'started_at', 'hangup_party',
     ];
 
     protected function casts(): array
@@ -27,7 +27,7 @@ final class SoftphoneCall extends Model
             'extension' => $this->extension, 'outcome' => $this->outcome, 'duration_seconds' => $this->duration_seconds,
             'disposition' => $this->disposition_snapshot['code'] ?? $this->disposition,
             'disposition_label' => $this->disposition_snapshot['label'] ?? ($this->disposition === null ? null : ucfirst(str_replace('_', ' ', $this->disposition))),
-            'notes' => $this->notes, 'transferred_to' => $this->transferred_to,
+            'notes' => $this->notes, 'transferred_to' => $this->transferred_to, 'hangup_party' => $this->hangup_party,
             'started_at' => $this->started_at->utc()->format('Y-m-d\TH:i:s\Z'),
         ];
     }

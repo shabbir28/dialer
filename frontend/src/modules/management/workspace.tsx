@@ -1,3 +1,4 @@
+import { LeadsHub } from '../leads/LeadsHub'
 import { lazy, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -8,7 +9,6 @@ import { ApiError, apiRequest, initializeCsrf } from '../../workspace-api'
 import { DataTable } from '../../DataTable'
 import { readDirectory } from '../organizations/directory'
 import { catalogPages, CallDefaults } from './catalog'
-import { SearchLead } from '../leads/SearchLead'
 import { OrganizationSettings } from '../organizations/settings'
 import { PermissionPicker } from './PermissionPicker'
 import PlatformSettings from '../system/PlatformSettings'
@@ -170,12 +170,12 @@ export default [
   ...catalogPages,
   {
     path: '/search-lead',
-    title: 'Search Lead',
+    title: 'Leads',
     group: 'Lists',
     icon: Search,
     permission: 'leads.read',
     requiresOrg: true,
-    Component: SearchLead,
+    Component: LeadsHub,
   },
   {
     path: '/roles',

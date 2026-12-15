@@ -35,6 +35,7 @@ final class SoftphoneCallRequest extends ApiRequest
             'disposition_id' => ['sometimes', 'required', 'integer:strict', 'min:1', 'prohibits:disposition'],
             // A status set by the campaign (Dispo Call Max Status or Disable Dispo Status) when the agent did not choose one.
             'auto_status' => ['sometimes', 'nullable', 'string', 'regex:/^[A-Za-z0-9]{1,6}$/D', 'prohibits:disposition_id'],
+            'hangup_party' => ['sometimes', 'nullable', 'in:agent,customer'],
             'notes' => ['present', 'nullable', 'string', 'max:500'],
             'transferred_to' => $completed ? ['present', 'nullable', 'string', self::NUMBER] : ['present', 'prohibited'],
         ];

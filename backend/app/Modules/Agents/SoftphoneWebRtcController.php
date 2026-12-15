@@ -16,7 +16,6 @@ final class SoftphoneWebRtcController
 {
     public function __invoke(SoftphoneRequest $request, int $organization, SoftphoneExtension $extensions, WebRtcEndpoints $endpoints, AgentDialerPolicy $dialer): JsonResponse
     {
-        abort_if($request->user()->isAgent(), 403);
         DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
         $line = $extensions->resolve($organization, $request->user());
         $number = $line?->fields['number'] ?? '';

@@ -4,19 +4,9 @@ export const managementMenu = [
   { name: 'AI Assistant', links: [['/assistant', 'AI Assistant']] },
   {
     name: 'Reports',
-    links: [
-      ['/reports', 'Reports'],
-      ['/monitoring', 'Real-Time'],
-      ['/report-system-summary', 'System Summary'],
-      ['/report-user-stats', 'User Stats'],
-      ['/report-calls-by-day', 'Calls by Day'],
-      ['/report-calls-by-hour', 'Calls by Hour'],
-      ['/report-dispositions', 'Dispositions'],
-      ['/recordings', 'Recordings'],
-      ['/qa-reviews', 'QA Reviews'],
-      ['/report-server-health', 'Server Health'],
-    ],
+    links: [['/reports', 'Reports']],
   },
+  { name: 'Real-Time', links: [['/monitoring', 'Real-Time']] },
   { name: 'Call History', links: [['/call-history', 'Call History']] },
   {
     name: 'Campaigns',
@@ -27,20 +17,7 @@ export const managementMenu = [
       ['/dialing-aids', 'Dialing aids'],
     ],
   },
-  {
-    name: 'Lists',
-    links: [
-      ['/leads', 'Show Lists'],
-      ['/lists/add', 'Add A New List'],
-      ['/search-lead', 'Search For A Lead'],
-      ['/lists/add-lead', 'Add A New Lead'],
-      ['/dnc', 'Add DNC Number'],
-      ['/lists/load-leads', 'Load New Leads'],
-      ['/blacklist', 'Blacklist'],
-      ['/callbacks', 'Callbacks'],
-      ['/compliance', 'Compliance'],
-    ],
-  },
+  { name: 'Leads', links: [['/search-lead', 'Leads']] },
   {
     name: 'Bots',
     links: [

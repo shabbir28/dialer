@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { VdReport } from '../vicidial/VdReport'
 import { ReportDirectory } from './report-directory'
 import { VicidialReports } from './VicidialReports'
+import { QaReview } from './QaReview'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import { ActionForm, Register } from '../RegisterTools'
@@ -93,11 +94,11 @@ function Reports() {
   const directoryHeader = (
     <>
       <PageHeader
-        title={tab === 'daily' ? 'Daily report' : tab === 'exports' ? 'My exports' : 'Reports'}
+        title={tab === 'daily' ? 'Daily report' : tab === 'exports' ? 'My exports' : tab === 'qa' ? 'QA Review' : 'Reports'}
         description={
           tab === 'daily'
               ? 'Daily call totals and quality reviews for the selected period.'
-              : undefined
+              : tab === 'qa' ? 'Agent calls with disposition, call duration, who hung up and the recording.' : undefined
         }
       >
         {tab === 'daily' && <PeriodSelect range={range} onCustom={() => setEdit(true)} />}
@@ -114,6 +115,7 @@ function Reports() {
         onChange={setTab}
         tabs={[
           { id: 'vicidial', label: 'Reports' },
+          { id: 'qa', label: 'QA Review' },
           { id: 'catalog', label: 'Report directory' },
           { id: 'daily', label: 'Daily report' },
           { id: 'exports', label: 'My exports' },
@@ -128,6 +130,8 @@ function Reports() {
       {tab !== 'catalog' && failure && <ErrorState message={failure} />}
       {tab === 'vicidial' ? (
         <VicidialReports />
+      ) : tab === 'qa' ? (
+        <QaReview />
       ) : tab === 'catalog' ? (
         <ReportDirectory range={range} editRange={() => setEdit(true)} directoryHeader={directoryHeader} />
       ) : tab === 'exports' ? (

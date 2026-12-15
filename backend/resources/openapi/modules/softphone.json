@@ -46,6 +46,7 @@
                         "can_receive",
                         "rehearsal",
                         "can_pause",
+                        "queue_call",
                         "dids",
                         "caller_id"
                       ],
@@ -91,6 +92,10 @@
                         "rehearsal": {
                           "type": "boolean",
                           "description": "The configured call provider is the local mock."
+                        },
+                        "queue_call": {
+                          "type": "boolean",
+                          "description": "A call from the workspace queue is waiting or ringing: the browser phone connects it without an Answer press."
                         },
                         "can_pause": {
                           "type": "boolean"
@@ -1821,6 +1826,106 @@
         }
       }
     },
+    "/api/v1/organizations/{organization}/softphone/queue/{call}/take": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "name": "call",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Take a call that is waiting in the queue",
+        "operationId": "takeSoftphoneQueueCall",
+        "description": "The waiting customer is moved out of the queue and rings the signed-in agent's own extension. Only a call still waiting in this workspace's queue can be taken, by an agent who receives queue calls and is not on another call.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "call_id",
+                        "mode",
+                        "dispatched"
+                      ],
+                      "properties": {
+                        "call_id": {
+                          "type": "integer"
+                        },
+                        "mode": {
+                          "type": "string"
+                        },
+                        "dispatched": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
     "/api/v1/organizations/{organization}/softphone/recording": {
       "parameters": [
         {
@@ -2262,6 +2367,14 @@
                       "connected",
                       "wrapup"
                     ]
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "manual"
+                    ],
+                    "description": "Active takes auto-dialed calls directly; Manual and paused agents see them in the Queue list."
                   }
                 },
                 "additionalProperties": false
@@ -3923,6 +4036,11 @@
               }
             ]
           },
+          "hangup_party": {
+            "type": ["string", "null"],
+            "enum": ["agent", "customer", null],
+            "description": "Who ended the call, as seen by the browser phone."
+          },
           "transferred_to": {
             "anyOf": [
               {
@@ -4021,6 +4139,11 @@
                 "maxLength": 500
               }
             ]
+          },
+          "hangup_party": {
+            "type": ["string", "null"],
+            "enum": ["agent", "customer", null],
+            "description": "Who ended the call, as seen by the browser phone."
           },
           "transferred_to": {
             "anyOf": [
@@ -4287,6 +4410,11 @@
                 "maxLength": 500
               }
             ]
+          },
+          "hangup_party": {
+            "type": ["string", "null"],
+            "enum": ["agent", "customer", null],
+            "description": "Who ended the call, as seen by the browser phone."
           },
           "transferred_to": {
             "anyOf": [

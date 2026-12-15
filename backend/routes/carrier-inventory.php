@@ -8,6 +8,8 @@ use App\Modules\Carriers\ExtensionImportController;
 
 Route::post('organizations/{organization}/carrier-assets/extensions/import',ExtensionImportController::class)->whereNumber('organization');
 
+Route::get('organizations/{organization}/carrier-assets/health', \App\Modules\Carriers\TrunkHealthController::class)->whereNumber('organization')->name('carriers.health');
+
 Route::prefix('organizations/{organization}/carrier-assets')->whereNumber('organization')->name('carriers.')->controller(RegistryController::class)->group(function (): void {
     Route::get('', 'index')->name('index');
     Route::post('', 'store')->name('store');

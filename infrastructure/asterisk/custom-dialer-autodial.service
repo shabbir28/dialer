@@ -1,0 +1,14 @@
+[Unit]
+Description=Custom Dialer auto dialer (calls the lists of active campaigns one number at a time and hands answered calls to the agents)
+After=network.target asterisk.service postgresql.service
+
+[Service]
+User=www-data
+Group=www-data
+WorkingDirectory=/srv/custom-dialer/backend
+ExecStart=/usr/bin/php8.4 artisan dialer:auto-dial --no-interaction
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

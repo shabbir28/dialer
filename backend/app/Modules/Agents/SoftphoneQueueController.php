@@ -7,6 +7,7 @@ namespace App\Modules\Agents;
 use App\Modules\Foundation\Http\ApiResponse;
 use App\Modules\Monitoring\MonitoringReport;
 use App\Modules\Organizations\DirectoryAccess;
+use App\Modules\Provider\CallProvider;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 
@@ -21,7 +22,8 @@ final class SoftphoneQueueController
     public function __invoke(SoftphoneLiveRequest $request, int $organization): JsonResponse
     {
         DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
-        $receives = (bool) $request->user()->receives_queue_calls;
+        // Super admins never receive queue calls.
+        $receives = (bool) $request->user()->receives_queue_calls && ! $request->user()->isSuperAdmin();
         $calls = [];
         if ($receives) {
             $waiting = DB::table('call_records as c')->where('c.organization_id', $organization)->where('c.direction', 'inbound')
@@ -35,5 +37,36 @@ final class SoftphoneQueueController
         }
 
         return ApiResponse::success($request, ['receives' => $receives, 'total' => $total ?? 0, 'calls' => $calls])->header('Cache-Control', 'no-store');
+    }
+
+    /**
+     * The signed-in agent takes one waiting call from the Queue list: the customer is moved out of the queue and rings the
+     * agent's own extension. Only a call that is still waiting in this workspace's queue can be taken, and only by an agent
+     * who receives queue calls, has an extension and is not already on a call.
+     */
+    public function take(SoftphoneLiveRequest $request, int $organization, int $call, CallProvider $provider, SoftphoneExtension $extensions, SoftphoneCallLookup $lookup): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
+        abort_unless($request->user()->receives_queue_calls && ! $request->user()->isSuperAdmin(), 403, 'Queue calls are switched off for you.');
+        $line = $extensions->resolve($organization, $request->user());
+        abort_if($line === null, 422, 'No active softphone extension is assigned to you.');
+        abort_if($lookup->active($organization, SoftphoneExtension::browserEndpoint($line, $request->user())) !== null, 409, 'Finish your current call first.');
+        $waiting = DB::table('call_records as c')->where('c.organization_id', $organization)->where('c.id', $call)->where('c.direction', 'inbound')->where('c.state', 'active')
+            ->where('c.queue_code', 'org'.$organization.'support')
+            ->whereNotExists(fn ($legs) => $legs->selectRaw('1')->from('call_legs as l')->whereColumn('l.call_id', 'c.id')->whereNotNull('l.answered_at'))->exists();
+        abort_unless($waiting, 409, 'That call is no longer waiting.');
+        $channel = DB::table('call_legs')->where('call_id', $call)->whereNull('ended_at')->pluck('leg_ref')
+            ->first(fn (string $leg): bool => preg_match('/^PJSIP\/([A-Za-z0-9_-]+)-[0-9a-f]{8}$/D', $leg, $m) === 1 && ! ctype_digit($m[1]) && ! str_starts_with($m[1], 'sa-'));
+        abort_if($channel === null, 409, 'That call is no longer waiting.');
+        try {
+            $outcome = $provider->supports('transfer')
+                ? $provider->perform($organization, 'transfer', ['channel' => $channel, 'extension' => (string) $line->fields['number']])
+                : ['mode' => 'simulation', 'dispatched' => false, 'provider_ref' => 'simulation'];
+        } catch (\RuntimeException) {
+            abort(409, 'The call server did not accept the request.');
+        }
+        \App\Modules\Identity\AuditTrail::record($request, 'softphone.queue.taken', 'organization:'.$organization, (string) $call);
+
+        return ApiResponse::success($request, ['call_id' => $call, 'mode' => $outcome['mode'], 'dispatched' => $outcome['dispatched']]);
     }
 }

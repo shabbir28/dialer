@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { PhoneIncoming } from 'lucide-react'
 import { apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
@@ -14,6 +14,12 @@ export function SoftphoneQueue({ org }: { org: number }) {
   const queue = useQuery({
     queryKey: ['softphone-queue', org, session?.id], refetchInterval: 5000,
     queryFn: ({ signal }) => apiRequest<QueueState>('/api/v1/organizations/' + org + '/softphone/queue', { signal }).then(result => result.data),
+  })
+  const client = useQueryClient()
+  // Taking a call moves the customer out of the queue and rings this agent's own extension.
+  const take = useMutation({
+    mutationFn: (id: number) => apiRequest('/api/v1/organizations/' + org + '/softphone/queue/' + id + '/take', { method: 'POST' }),
+    onSettled: () => { void client.invalidateQueries({ queryKey: ['softphone-queue', org] }) },
   })
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -38,8 +44,10 @@ export function SoftphoneQueue({ org }: { org: number }) {
           {data.calls.map(call => <li key={call.id}>
             <span><strong>{call.queue}</strong><small>{call.number ?? 'Number hidden'}</small></span>
             <time aria-label={'Waiting ' + waited(call) + ' seconds'}>{clock(waited(call))}</time>
+            <button type="button" className="phone-queue-take" disabled={take.isPending} onClick={() => take.mutate(call.id)}>Take call</button>
           </li>)}
         </ol>}
+      {take.isError && <small className="phone-queue-note" role="alert">{take.error instanceof Error ? take.error.message : 'The call could not be taken.'}</small>}
       {data?.receives && data.total > data.calls.length && <small className="phone-queue-note">Showing the first {data.calls.length} of {data.total}.</small>}
     </aside>
   )

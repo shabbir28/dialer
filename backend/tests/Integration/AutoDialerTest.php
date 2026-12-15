@@ -1,0 +1,230 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration;
+
+use App\Modules\CallControl\OriginateGuard;
+use App\Modules\Campaigns\CampaignSettings;
+use App\Modules\Dialing\AutoDialer;
+use App\Modules\Identity\User;
+use App\Modules\Provider\CallProvider;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+final class AutoDialerTest extends WorkspaceTestCase
+{
+    private const LAB = '+12092592594';
+
+    private int $org;
+    private int $campaign;
+    private int $list;
+    private User $agent;
+    /** @var list<array<string, mixed>> */
+    private array $dialed = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['dialer.auto_dial.enabled' => true, 'dialer.auto_dial.any_number' => false, 'dialer.call_provider' => 'asterisk', 'dialer.lab_destinations' => [self::LAB]]);
+        [$super, $organization] = $this->member();
+        $this->org = $organization->id;
+        $this->asMember($super);
+        $this->campaign = $this->postJson('/api/v1/organizations/'.$this->org.'/campaigns', ['code' => 'A'.Str::upper(Str::random(5)), 'name' => 'Auto', 'kind' => 'outreach'])->assertCreated()->json('data.id');
+        $id = $this->postJson('/api/v1/identity/users', ['name' => 'Dialer agent', 'email' => 'auto.'.Str::lower(Str::random(6)).'@goconnectivo.com', 'password' => 'Agent-12345678',
+            'role' => 'agent', 'organization_id' => $this->org])->assertCreated()->json('data.id');
+        $this->putJson('/api/v1/organizations/'.$this->org.'/campaign-assignments/'.$id, ['campaign_ids' => [$this->campaign]])->assertOk();
+        $this->agent = User::find($id);
+        DB::table('configuration_records')->insert(['organization_id' => $this->org, 'kind' => 'extension-profiles', 'name' => 'Line 1001', 'version' => 1, 'created_at' => now(), 'updated_at' => now(),
+            'fields' => json_encode(['assigned_user_id' => $id, 'softphone' => 'Yes', 'status' => 'Active', 'number' => '1001', 'asset_code' => 'EP1001'])]);
+        DB::table('carrier_assets')->insert(['organization_id' => $this->org, 'code' => 'EP1001', 'kind' => 'endpoint', 'name' => 'Line 1001']);
+        $this->list = DB::table('lead_lists')->insertGetId(['organization_id' => $this->org, 'name' => 'Upload', 'fields' => '[]']);
+        DB::table('configuration_records')->insert(['organization_id' => $this->org, 'kind' => 'list-preferences', 'name' => (string) $this->list, 'version' => 1, 'created_at' => now(), 'updated_at' => now(),
+            'fields' => json_encode(['campaign_id' => $this->campaign, 'active' => true])]);
+    }
+
+    private function online(string $mode, bool $paused = false): void
+    {
+        DB::table('sessions')->insert(['id' => Str::random(40), 'user_id' => $this->agent->id, 'payload' => '', 'last_activity' => now()->timestamp]);
+        DB::table('organization_memberships')->where('organization_id', $this->org)->where('user_id', $this->agent->id)
+            ->update(['agent_mode' => $mode, 'agent_mode_seen_at' => now(), 'agent_paused' => $paused]);
+    }
+
+    private function lead(string $phone): int
+    {
+        $subject = 'sub_'.Str::lower(Str::random(8));
+        $id = DB::table('lead_records')->insertGetId(['organization_id' => $this->org, 'list_id' => $this->list, 'subject_ref' => $subject,
+            'attributes' => json_encode(['phone_number' => $phone]), 'provenance' => 'lab']);
+        DB::table('consent_records')->insert(['organization_id' => $this->org, 'subject_ref' => $subject, 'scope' => 'outbound', 'source' => 'lab', 'evidence_ref' => 'ev_'.Str::random(6),
+            'granted_at' => now()->subHour(), 'expires_at' => now()->addDay(), 'retention_review_at' => now()->addDay()]);
+
+        return $id;
+    }
+
+    private function dialer(): AutoDialer
+    {
+        $calls = &$this->dialed;
+        $provider = new class($calls) implements CallProvider {
+            public function __construct(private array &$calls) {}
+            public function supports(string $operation): bool { return true; }
+            public function perform(int $organizationId, string $operation, array $parameters): array
+            {
+                $this->calls[] = ['organization' => $organizationId, 'operation' => $operation] + $parameters;
+                return ['mode' => 'live', 'dispatched' => true, 'provider_ref' => 'dialer-test-'.count($this->calls)];
+            }
+        };
+
+        return new AutoDialer($provider, app(OriginateGuard::class), app(CampaignSettings::class));
+    }
+
+    public function test_an_active_agent_gets_one_call_at_a_time_and_only_lab_numbers_are_dialed(): void
+    {
+        $this->online('active');
+        $this->lead('+14155550100');
+        $lead = $this->lead(self::LAB);
+        $dialer = $this->dialer();
+
+        self::assertCount(1, $dialer->tick());
+        self::assertSame('auto-dial', $this->dialed[0]['operation']);
+        self::assertSame('12092592594', $this->dialed[0]['destination']);
+        $this->assertDatabaseHas('auto_dial_attempts', ['lead_record_id' => $lead, 'outcome' => 'placed']);
+        // One agent, one call in flight: nothing more is dialed until it is picked up or gives up.
+        self::assertCount(0, $dialer->tick());
+        self::assertCount(1, $this->dialed);
+        // A lead is not called again within the hour.
+        DB::table('auto_dial_attempts')->update(['created_at' => now()->subMinutes(5)]);
+        self::assertCount(0, $dialer->tick());
+    }
+
+    public function test_a_manual_or_paused_agent_still_gets_one_waiting_call_and_nobody_online_gets_none(): void
+    {
+        $this->lead(self::LAB);
+        self::assertCount(0, $this->dialer()->tick(), 'no agent is signed in');
+        $this->online('manual', true);
+        self::assertCount(1, $this->dialer()->tick());
+    }
+
+    public function test_a_number_on_the_do_not_call_list_is_never_dialed(): void
+    {
+        $this->online('active');
+        $lead = $this->lead(self::LAB);
+        DB::table('dnc_numbers')->insert(['organization_id' => $this->org, 'campaign_id' => null, 'phone' => '12092592594', 'added_by' => $this->agent->id, 'created_at' => now()]);
+
+        self::assertCount(0, $this->dialer()->tick());
+        self::assertSame([], $this->dialed);
+        $this->assertDatabaseHas('auto_dial_attempts', ['lead_record_id' => $lead, 'outcome' => 'refused']);
+    }
+
+    public function test_switched_off_lists_and_the_global_switch_stop_dialing(): void
+    {
+        $this->online('active');
+        $this->lead(self::LAB);
+        DB::table('configuration_records')->where('organization_id', $this->org)->where('kind', 'list-preferences')->update(['fields' => json_encode(['campaign_id' => $this->campaign, 'active' => false])]);
+        self::assertCount(0, $this->dialer()->tick());
+        DB::table('configuration_records')->where('organization_id', $this->org)->where('kind', 'list-preferences')->update(['fields' => json_encode(['campaign_id' => $this->campaign, 'active' => true])]);
+        config(['dialer.auto_dial.enabled' => false]);
+        self::assertCount(0, $this->dialer()->tick());
+    }
+
+    public function test_the_web_phone_reports_its_mode_with_the_heartbeat(): void
+    {
+        $this->asMember($this->agent);
+        $this->putJson('/api/v1/organizations/'.$this->org.'/softphone/call-state', ['phase' => 'idle', 'mode' => 'active'])->assertOk();
+        $this->assertDatabaseHas('organization_memberships', ['organization_id' => $this->org, 'user_id' => $this->agent->id, 'agent_mode' => 'active']);
+        $this->putJson('/api/v1/organizations/'.$this->org.'/softphone/call-state', ['phase' => 'idle', 'mode' => 'sideways'])->assertUnprocessable();
+    }
+
+    public function test_an_answered_auto_call_waits_in_the_queue_list_until_an_agent_takes_it_or_the_customer_leaves(): void
+    {
+        $tracker = app(\App\Modules\CallControl\LiveCallTracker::class);
+        $join = ['Event' => 'QueueCallerJoin', 'Queue' => 'org'.$this->org.'support', 'Linkedid' => '1765000000.1', 'Channel' => 'PJSIP/connectivo-0000000b', 'CallerIDNum' => '12092592594'];
+        $tracker->handle($join);
+        $tracker->handle(['Event' => 'QueueCallerJoin', 'Queue' => 'org999999support', 'Linkedid' => '1765000000.2', 'Channel' => 'PJSIP/connectivo-0000000c', 'CallerIDNum' => '1']);
+        $this->asMember($this->agent);
+        $queue = $this->getJson('/api/v1/organizations/'.$this->org.'/softphone/queue')->assertOk()->assertJsonPath('data.total', 1);
+        self::assertStringNotContainsString('2092592594', $queue->getContent());
+        // The queue rings the agent and the agent answers: the call leaves the waiting list.
+        $tracker->handle(['Event' => 'DialBegin', 'Channel' => 'PJSIP/connectivo-0000000b', 'DestChannel' => 'PJSIP/1001-0000000d', 'Linkedid' => '1765000000.1']);
+        $tracker->handle(['Event' => 'DialEnd', 'DestChannel' => 'PJSIP/1001-0000000d', 'Channel' => 'PJSIP/connectivo-0000000b', 'DialStatus' => 'ANSWER', 'Linkedid' => '1765000000.1']);
+        $this->getJson('/api/v1/organizations/'.$this->org.'/softphone/queue')->assertJsonPath('data.total', 0);
+        // A customer who hangs up while waiting is not left in the list.
+        $tracker->handle(['Event' => 'QueueCallerJoin', 'Queue' => 'org'.$this->org.'support', 'Linkedid' => '1765000000.3', 'Channel' => 'PJSIP/connectivo-0000000e', 'CallerIDNum' => '12092592594']);
+        $this->getJson('/api/v1/organizations/'.$this->org.'/softphone/queue')->assertJsonPath('data.total', 1);
+        $tracker->handle(['Event' => 'Hangup', 'Channel' => 'PJSIP/connectivo-0000000e']);
+        $this->getJson('/api/v1/organizations/'.$this->org.'/softphone/queue')->assertJsonPath('data.total', 0);
+    }
+
+    public function test_an_agent_takes_a_waiting_call_from_the_queue_list(): void
+    {
+        $tracker = app(\App\Modules\CallControl\LiveCallTracker::class);
+        $tracker->handle(['Event' => 'QueueCallerJoin', 'Queue' => 'org'.$this->org.'support', 'Linkedid' => '1765000001.1', 'Channel' => 'PJSIP/connectivo-0000001a', 'CallerIDNum' => '12092592594']);
+        $call = (int) DB::table('call_records')->where('organization_id', $this->org)->value('id');
+        $moved = [];
+        $this->app->instance(CallProvider::class, new class($moved) implements CallProvider {
+            public function __construct(private array &$moved) {}
+            public function supports(string $operation): bool { return true; }
+            public function perform(int $organizationId, string $operation, array $parameters): array
+            {
+                $this->moved[] = [$operation, $parameters];
+                return ['mode' => 'live', 'dispatched' => true, 'provider_ref' => 'taken'];
+            }
+        });
+        $this->asMember($this->agent);
+        $url = '/api/v1/organizations/'.$this->org.'/softphone/queue/'.$call.'/take';
+        $this->postJson($url)->assertOk()->assertJsonPath('data.dispatched', true);
+        self::assertSame([['transfer', ['channel' => 'PJSIP/connectivo-0000001a', 'extension' => '1001']]], $moved);
+        $this->assertDatabaseHas('identity_audit_events', ['action' => 'softphone.queue.taken', 'resource_id' => (string) $call]);
+        // A call that is not waiting, or belongs to another workspace, cannot be taken.
+        $this->postJson('/api/v1/organizations/'.$this->org.'/softphone/queue/999999999/take')->assertStatus(409);
+        DB::table('users')->where('id', $this->agent->id)->update(['receives_queue_calls' => false]);
+        $this->asMember(User::find($this->agent->id));
+        $this->postJson($url)->assertForbidden();
+    }
+
+    public function test_the_extension_answer_tells_the_browser_when_a_queue_call_is_waiting(): void
+    {
+        $this->asMember($this->agent);
+        $path = '/api/v1/organizations/'.$this->org.'/softphone/extension';
+        $this->getJson($path)->assertOk()->assertJsonPath('data.queue_call', false);
+        app(\App\Modules\CallControl\LiveCallTracker::class)->handle(['Event' => 'QueueCallerJoin', 'Queue' => 'org'.$this->org.'support', 'Linkedid' => '1765000002.1', 'Channel' => 'PJSIP/connectivo-0000002a', 'CallerIDNum' => '12092592594']);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.queue_call', true);
+        DB::table('organization_memberships')->where('organization_id', $this->org)->where('user_id', $this->agent->id)->update(['agent_paused' => true]);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.queue_call', false);
+    }
+
+    public function test_a_super_admin_is_never_offered_a_queue_call(): void
+    {
+        [$super, $org] = $this->member();
+        app(\App\Modules\CallControl\LiveCallTracker::class)->handle(['Event' => 'QueueCallerJoin', 'Queue' => 'org'.$org->id.'support', 'Linkedid' => '1765000003.1', 'Channel' => 'PJSIP/connectivo-0000003a', 'CallerIDNum' => '12092592594']);
+        $call = (int) DB::table('call_records')->where('organization_id', $org->id)->value('id');
+        $this->asMember($super);
+        $base = '/api/v1/organizations/'.$org->id.'/softphone/';
+        $this->getJson($base.'extension')->assertOk()->assertJsonPath('data.queue_call', false);
+        $this->getJson($base.'queue')->assertOk()->assertJsonPath('data.receives', false)->assertJsonCount(0, 'data.calls');
+        $this->postJson($base.'queue/'.$call.'/take')->assertForbidden();
+    }
+
+    public function test_a_list_is_dialed_from_the_top_or_in_random_order_as_chosen(): void
+    {
+        $numbers = array_map(fn (int $n): string => '+14155550'.$n, range(101, 110));
+        config(['dialer.lab_destinations' => $numbers]);
+        $this->online('active');
+        $first = $this->lead($numbers[0]);
+        foreach (array_slice($numbers, 1) as $number) {
+            $this->lead($number);
+        }
+        // Top to bottom is the default: the first uploaded lead is called first.
+        self::assertSame([$this->org => [$this->campaign => $first]], [$this->org => [$this->campaign => $this->dialer()->tick()[0]['lead']]]);
+
+        $this->asMember(User::find(DB::table('organization_memberships')->where('organization_id', $this->org)->where('role', 'owner')->value('user_id')));
+        $url = '/api/v1/organizations/'.$this->org.'/lead-lists/'.$this->list.'/dial-order';
+        $this->putJson($url, ['order' => 'sideways'])->assertUnprocessable();
+        $this->putJson($url, ['order' => 'random'])->assertOk()->assertJsonPath('data.order', 'random');
+        $summary = collect($this->getJson('/api/v1/organizations/'.$this->org.'/lead-lists')->assertOk()->json('data'))->firstWhere('id', $this->list);
+        self::assertSame('random', $summary['summary']['dial_order']);
+        // Random order still dials one eligible lead at a time.
+        DB::table('auto_dial_attempts')->delete();
+        self::assertCount(1, $this->dialer()->tick());
+        $this->putJson($url, ['order' => 'top'])->assertOk();
+    }
+}

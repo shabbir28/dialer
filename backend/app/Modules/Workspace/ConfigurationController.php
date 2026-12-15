@@ -107,6 +107,17 @@ final class ConfigurationController
                     if ($kind === 'remote-agents') {
                         $fields['endpoint'] = RemoteAnswerTarget::resolve($request->user(), $organization, $fields);
                     }
+                    if ($kind === 'disposition-codes') {
+                        // One disposition can serve several campaigns: campaign_id is the main one, campaign_ids the others.
+                        $all = array_values(array_unique(array_map('intval', array_filter([$fields['campaign_id'] ?? null, ...($fields['campaign_ids'] ?? [])]))));
+                        unset($fields['campaign_id'], $fields['campaign_ids']);
+                        if ($all !== []) {
+                            $fields['campaign_id'] = $all[0];
+                            if (count($all) > 1) {
+                                $fields['campaign_ids'] = array_slice($all, 1);
+                            }
+                        }
+                    }
                     if (isset($fields['campaign_id']) && !DB::table('campaigns')->where('organization_id', $organization)
                         ->where('id', $fields['campaign_id'])->whereNull('archived_at')->exists()) {
                         throw ValidationException::withMessages(['fields.campaign_id' => ['Choose an active campaign in this organization.']]);

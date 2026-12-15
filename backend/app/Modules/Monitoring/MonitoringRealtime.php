@@ -202,18 +202,44 @@ final class MonitoringRealtime
             ->whereIn('user_id', $ids)->selectRaw('user_id, count(*) as total')->groupBy('user_id')->pluck('total', 'user_id');
         $lastSeen = DB::table('sessions')->whereIn('user_id', $ids)->selectRaw('user_id, max(last_activity) as seen')->groupBy('user_id')->pluck('seen', 'user_id');
 
+        // The call server decides when an extension rings: a leg to the agent's extension that is open and unanswered means the
+        // agent is ringing now (an auto-dialed or inbound call from the queue), whatever the browser reports.
+        $ringing = [];
+        foreach (DB::table('call_legs')->whereNull('ended_at')->whereNull('answered_at')->where('started_at', '>=', $now->copy()->subSeconds(90))
+            ->where('leg_ref', 'like', 'PJSIP/%')->orderBy('started_at')->get(['leg_ref', 'started_at']) as $leg) {
+            if (preg_match('/^PJSIP\/([A-Za-z0-9_-]+)-[0-9a-f]{8}$/D', $leg->leg_ref, $m) === 1) {
+                $ringing[$m[1]] ??= $leg->started_at;
+            }
+        }
+
+        // When an agent last became free: the later of the call server's last call end on the extension and the last saved
+        // disposition. The Ready and Paused timers never count from before that moment, so any disposition resets them to zero.
+        $lastEnded = DB::table('call_legs')->whereNotNull('ended_at')->where('ended_at', '>=', $now->copy()->subDay())->where('leg_ref', 'like', 'PJSIP/%')
+            ->selectRaw("substring(leg_ref from '^PJSIP/([A-Za-z0-9_-]+)-[0-9a-f]{8}$') as ext, max(ended_at) as last")->groupBy('ext')->pluck('last', 'ext');
+        $lastSaved = DB::table('softphone_calls')->where('organization_id', $organization)->whereIn('user_id', $ids)->where('created_at', '>=', $now->copy()->subDay())
+            ->selectRaw('user_id, max(created_at) as last')->groupBy('user_id')->pluck('last', 'user_id');
+
         $rows = [];
         foreach ($members as $member) {
             $since = $member->agent_status_at ?? null;
+            $free = collect([$lastEnded[($stations[$member->id] ?? '')] ?? null, $lastSaved[$member->id] ?? null])->filter()->map(fn ($t) => Carbon::parse($t))->max();
+            if ($free !== null && ($since === null || $free->gt(Carbon::parse($since)))) {
+                $since = $free;
+            }
             // The softphone reports its call phase with a heartbeat; a silent browser stops counting as in a call.
             $phase = $member->agent_call_state !== null && $member->agent_call_seen_at !== null
                 && Carbon::parse($member->agent_call_seen_at)->gte($now->copy()->subSeconds(self::CALL_HEARTBEAT_SECONDS)) ? $member->agent_call_state : null;
             if ($phase !== null) {
                 $since = $member->agent_call_state_at;
             }
+            $station = ($stations[$member->id] ?? '') ?: null;
+            if ($phase === null && $station !== null && isset($ringing[$station])) {
+                $phase = 'ringing';
+                $since = $ringing[$station];
+            }
             $rows[] = [
                 'id' => 'user:'.$member->id, 'station' => ($stations[$member->id] ?? '') ?: null, 'user' => $member->name, 'team' => $member->team,
-                'status' => $phase === 'wrapup' ? 'DISPO' : ($phase !== null ? 'INCALL' : ($member->agent_paused ? 'PAUSED' : 'READY')), 'phase' => $phase,
+                'status' => match (true) { $phase === 'wrapup' => 'DISPO', in_array($phase, ['dialing', 'ringing'], true) => 'RINGING', $phase !== null => 'INCALL', default => $member->agent_paused ? 'PAUSED' : 'READY' }, 'phase' => $phase,
                 'seconds' => max(0, (int) ($since !== null ? Carbon::parse($since)->diffInSeconds($now) : $now->timestamp - (int) ($lastSeen[$member->id] ?? $now->timestamp))),
                 'campaign' => ($assigned->get($member->id)?->pluck('name')->first()), 'calls' => (int) ($today[$member->id] ?? 0),
                 'customer' => null, 'bot' => null, 'in_groups' => null, 'source' => 'session',

@@ -56,7 +56,7 @@ final class AgentPortalTest extends WorkspaceTestCase
         }
         $this->patchJson($base.'/memberships/'.$agent.'/agent-group', ['team_id' => null])->assertForbidden();
         $this->postJson($base.'/softphone/dial', ['destination' => '+12025550109'])->assertForbidden();
-        $this->getJson($base.'/softphone/webrtc')->assertForbidden();
+        $this->getJson($base.'/softphone/webrtc')->assertOk()->assertJsonPath('data.available', false)->assertJsonPath('data.password', null); // live calling is off in tests
         foreach (['manual_dial', 'transfer', 'hangup'] as $action) {
             $this->postJson($portal.'/actions', ['action' => $action])->assertForbidden();
         }
@@ -84,6 +84,8 @@ final class AgentPortalTest extends WorkspaceTestCase
         self::assertNotNull($saved);
         $this->getJson($base.'/softphone/dispositions')->assertOk()->assertJsonCount(2, 'data');
         $this->putJson($portal.'/presence', ['paused' => true])->assertForbidden();
+        // With manual dial allowed the agent passes authorization; only the missing extension stops the call.
+        $this->postJson($base.'/softphone/dial', ['destination' => '+12025550109'])->assertUnprocessable();
 
         $this->asMember($admin);
         $this->patchJson($base.'/memberships/'.$agent.'/agent-group', ['team_id' => null])
