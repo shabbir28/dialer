@@ -35,6 +35,19 @@ Description=Open the firewall and PJSIP for the dialer's IP allowlist trunks
 Type=oneshot
 ExecStart=/usr/local/sbin/dialer-trunk-allow
 U
+# Safety net: the helper also runs every two minutes, so a missed change on the list is corrected by itself.
+cat > /etc/systemd/system/dialer-trunk-allow.timer <<'U'
+[Unit]
+Description=Re-check the dialer trunk firewall rules
+
+[Timer]
+OnBootSec=60
+OnUnitActiveSec=120
+Unit=dialer-trunk-allow.service
+
+[Install]
+WantedBy=timers.target
+U
 systemctl daemon-reload
-systemctl enable --now dialer-trunk-allow.path >/dev/null
+systemctl enable --now dialer-trunk-allow.path dialer-trunk-allow.timer >/dev/null
 echo 'Installed. Now run: cd /srv/custom-dialer/backend && sudo -u www-data php artisan config:clear && sudo -u www-data php artisan dialer:sync-trunks'
