@@ -100,6 +100,31 @@ final class InboundController
         return ApiResponse::success($r, $output);
     }
 
+    /** Takes an approved destination back to a draft: it stops being routed until it is approved again. */
+    public function revoke(InboundRequest $r, int $organization, int $destination): JsonResponse
+    {
+        $output = $this->access->change(
+            $r,
+            $organization,
+            "own",
+            "inbound.destination_reverted",
+            function () use ($organization, $destination): array {
+                $row = DB::table("inbound_destinations")
+                    ->where("organization_id", $organization)
+                    ->where("id", $destination);
+                $row->firstOrFail();
+                $row->where("status", "approved")->update(["status" => "draft", "approved_by" => null]);
+                if (config('dialer.softphone.did_routes_file') !== '') {
+                    DB::afterCommit(static fn () => app(\App\Modules\Agents\ExtensionRouting::class)->sync());
+                }
+                return (array) DB::table("inbound_destinations")
+                    ->where("id", $destination)
+                    ->first(self::DESTINATION);
+            },
+        );
+        return ApiResponse::success($r, $output);
+    }
+
     public function flows(InboundRequest $r, int $organization): JsonResponse
     {
         DirectoryAccess::scope($r->user(), $organization);

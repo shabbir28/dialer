@@ -87,3 +87,12 @@
   :root .vc-nav { max-width: 100%; overflow-x: auto; }
   :root .sct-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* Status dropdown inside a table row (for example an inbound number: Active, Inactive, Draft). */
+select.status-select { min-width: 112px; height: 30px; font-weight: 700; font-size: 12.5px; border-radius: 999px; padding-left: 12px; }
+select.status-select.is-active { color: #1f7a4c; background-color: color-mix(in srgb, #2f9e6a 14%, var(--surface)); border-color: color-mix(in srgb, #2f9e6a 45%, var(--line)); }
+select.status-select.is-inactive { color: #9a5b00; background-color: color-mix(in srgb, #d98a00 14%, var(--surface)); border-color: color-mix(in srgb, #d98a00 45%, var(--line)); }
+select.status-select.is-draft { color: var(--muted); background-color: var(--subtle); }
+:root[data-theme='dark'] select.status-select.is-active { color: #6fd3a0; }
+:root[data-theme='dark'] select.status-select.is-inactive { color: #f0b45a; }
+select.status-select:disabled { opacity: .65; cursor: not-allowed; }

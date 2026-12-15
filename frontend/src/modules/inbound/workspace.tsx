@@ -97,6 +97,16 @@ function InboundPage({ view }: { view?: 'Numbers' | 'IVR' | 'Queues' }) {
       expected_version:data.version,settings:{...data.settings,active:enabled},
     })})
   },onSuccess:()=>saved('Number status saved')})
+  // The Status dropdown of a number: Active and Inactive switch an approved number; Draft takes it back to a draft; a draft is approved to become Active.
+  const setStatus=useMutation({mutationFn:async({row,to}:{row:Destination;to:'Active'|'Inactive'|'Draft'})=>{
+    const approval=base+'/destinations/'+row.id+'/approval'
+    if(to==='Draft'){if(row.status==='approved')await apiRequest(approval,{method:'DELETE'});return}
+    if(row.status!=='approved')await apiRequest(approval,{method:'POST',body:'{}'})
+    const url=base+'/destinations/'+row.id+'/settings'
+    const {data}=await apiRequest<{version:number;settings:Preferences}>(url)
+    const enabled=to==='Active'
+    if((data.settings.active!==false)!==enabled)await apiRequest(url,{method:'PUT',body:JSON.stringify({expected_version:data.version,settings:{...data.settings,active:enabled}})})
+  },onSuccess:()=>saved('Number status saved'),onError:error=>notify(error instanceof Error?error.message:'The status could not be changed.')})
   if(editor?.kind==='duplicate'&&editor.row)return <ResourceSettingsEditor kind="did"
     duplicateId={editor.row.id} name={editor.row.name} writable={!!writable}
     close={()=>setEditor(null)} saved={()=>saved('Duplicate saved as a draft')}/>
@@ -184,7 +194,15 @@ function InboundPage({ view }: { view?: 'Numbers' | 'IVR' | 'Queues' }) {
               id: 'status',
               label: 'Status',
               value: active,
-              render: (r) => <Status tone={r.status === 'approved'&&r.settings?.active!==false ? 'good' : 'neutral'}>{active(r)}</Status>,
+              render: (r) => view==='Numbers'&&writable
+                ? <select className={'status-select '+(active(r)==='Active'?'is-active':active(r)==='Inactive'?'is-inactive':'is-draft')} aria-label={'Status of '+number(r)} value={active(r)}
+                    disabled={setStatus.isPending||(r.status!=='approved'&&role!=='owner')}
+                    onChange={e=>setStatus.mutate({row:r,to:e.target.value as 'Active'|'Inactive'|'Draft'})}>
+                    <option value="Active" disabled={r.status!=='approved'&&role!=='owner'}>Active</option>
+                    <option value="Inactive" disabled={r.status!=='approved'}>Inactive</option>
+                    <option value="Draft" disabled={role!=='owner'}>Draft</option>
+                  </select>
+                : <Status tone={r.status === 'approved'&&r.settings?.active!==false ? 'good' : 'neutral'}>{active(r)}</Status>,
             },
           ]}
           actions={
