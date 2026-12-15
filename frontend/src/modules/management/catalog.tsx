@@ -28,6 +28,7 @@ import { TrunkConditions, normalizeTrunkConditions } from '../configuration-revi
 import { registerFilter, registerViews } from './register-views'
 import { outboundCatalog, vendorCost, type OutboundRow } from './outbound-register'
 import './outbound.css'
+import './dialplan-compact.css'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { ActionForm, type FormValues, type InputField } from '../RegisterTools'
 import { Button, PageHeader, EmptyState, ErrorState, RegisterSummary, Skeleton, Modal, Status } from '../../ui'
@@ -450,7 +451,7 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
       ...(uploading ? {audio:z.string().min(1,'Choose a PCM WAV file.')} : {})})}
     onClose={() => setEditor(null)} onSave={save} />
   return (
-    <div className={outbound||inbox||compactColumns[kind]?'outbound-register':'page-stack'}>
+    <div className={(outbound||inbox||compactColumns[kind]?'outbound-register':'page-stack')+(kind==='dialplan-entries'||kind==='dial-patterns'?' dp-compact':'')}>
       <PageHeader title={defaults ? 'Global Settings' : d.title} description={outbound?.description(outboundRows)??d.description}>
         {kind === 'cid-apis' && <Link className="btn btn-secondary" to={prefix+'/caller-id-sources'}>Caller ID sources</Link>}
         {kind === 'dial-patterns' && <Link className="btn btn-secondary" to={prefix + '/dialplan-entries'}>Custom dialplans</Link>}
