@@ -31,7 +31,7 @@ interface Outcome {
   effect: string
   recorded_at: string
 }
-function Records({ kind }: { kind: 'callbacks' | 'dispositions' }) {
+export function Records({ kind }: { kind: 'callbacks' | 'dispositions' }) {
   const display = useDisplaySettings()
   const { orgId, session, organizations, notify } = useWorkspace(),
     cache = useQueryClient()

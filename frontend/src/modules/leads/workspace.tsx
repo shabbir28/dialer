@@ -48,7 +48,7 @@ function listStatus(list: List) {
 const subject = z
   .string()
   .regex(/^sub_[a-z0-9][a-z0-9_-]{0,74}$/, 'Enter a valid synthetic subject reference')
-function Leads() {
+export function Leads() {
   const { orgId, organizations, session, notify } = useWorkspace()
   const base = '/api/v1/organizations/' + orgId + '/lead-lists'
   const [params, setParams] = useSearchParams()

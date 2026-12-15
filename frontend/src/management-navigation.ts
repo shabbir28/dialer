@@ -17,18 +17,7 @@ export const managementMenu = [
       ['/dialing-aids', 'Dialing aids'],
     ],
   },
-  {
-    name: 'Lists',
-    links: [
-      ['/search-lead', 'Search For A Lead'],
-      ['/lists/add-lead', 'Add A New Lead'],
-      ['/dnc', 'Add DNC Number'],
-      ['/lists/load-leads', 'Load New Leads'],
-      ['/blacklist', 'Blacklist'],
-      ['/callbacks', 'Callbacks'],
-      ['/compliance', 'Compliance'],
-    ],
-  },
+  { name: 'Leads', links: [['/search-lead', 'Leads']] },
   {
     name: 'Bots',
     links: [
