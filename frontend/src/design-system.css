@@ -609,3 +609,6 @@ tbody tr:hover {
     }
   }
 }
+
+/* Native dropdown lists follow the theme (readable in dark mode). */
+select option, select optgroup { background-color: var(--surface); color: var(--ink); }

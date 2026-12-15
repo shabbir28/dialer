@@ -24,3 +24,19 @@
 .vr-form select, .vr-form input[type='date'] { min-height: 34px; min-width: 190px; }
 .vr-form input[type='date'] { min-width: 140px; }
 .vr-menu { max-height: calc(100dvh - 140px); overflow-y: auto; padding-right: .25rem; }
+
+/* Card layout: menu, heading, filters and every result are cards. */
+.vr { grid-template-columns: 240px minmax(0, 1fr); gap: 16px; }
+.vr-menu { padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface, #fff); box-shadow: 0 1px 2px rgb(0 0 0 / .04); }
+.vr-main { display: grid; gap: 14px; min-width: 0; }
+.vr-head { padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface, #fff); }
+.vr-head h2 { margin: 0; font-size: 18px; }
+.vr-head .vr-help { margin: 2px 0 0; }
+.vr-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 14px; align-items: end; margin: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface, #fff); box-shadow: 0 1px 2px rgb(0 0 0 / .04); }
+.vr-form label { font-weight: 600; font-size: 12px; color: var(--quiet); }
+.vr-form select, .vr-form input[type='date'] { width: 100%; min-width: 0; font-weight: 400; color: var(--ink); }
+.vr-submit { display: flex; align-items: end; }
+.vr-window, .vr-note { margin: 0; }
+.vr-section { margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface, #fff); box-shadow: 0 1px 2px rgb(0 0 0 / .04); }
+.vr-section-head h3 { font-size: 15px; }
+@media (max-width: 800px) { .vr { grid-template-columns: minmax(0, 1fr); } }

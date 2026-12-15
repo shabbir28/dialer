@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { ChevronDown, ChevronRight, Search } from 'lucide-react'
+import { ChevronDown, ChevronRight, PhoneCall, PhoneIncoming, Search, X } from 'lucide-react'
 import { Button, EmptyState, ErrorState, Modal, Skeleton } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
 import { ApiError, apiRequest } from '../../workspace-api'
@@ -9,12 +9,33 @@ import { readDirectory } from '../organizations/directory'
 import type { CampaignRow } from '../configuration-review/CampaignWorkspace'
 import { defaultSettings, fieldByKey, readSettings, sections, writeSettings, type CoreOptions, type ViciField } from './vicidial'
 import { TableEditor, TableListing, tables } from './CampaignTables'
+import { usePaging } from '../../usePaging'
 import './campaigns.css'
 
 /** The fields VICIdial asks for on "Add A New Campaign", in its order. */
 const ADD_FIELDS = ['campaign_description', 'user_group', 'active', 'park_file_name', 'web_form_address', 'allow_closers', 'hopper_level',
   'auto_dial_level', 'next_agent_call', 'local_call_time', 'voicemail_ext', 'script_id', 'get_call_launch']
 
+interface DidRow { id: number; did: string; scope: 'campaign' | 'inbound'; campaign_id: number | null; campaign_name: string | null; carrier_code: string | null }
+interface Trunk { code: string; name: string; host: string; port: string; transport: string }
+const profileText = (value: unknown) => (typeof value === 'string' || typeof value === 'number' ? String(value) : '')
+
+/** The SIP trunks of the inventory (name, address, port, transport). The list is empty for someone who may not read carriers. */
+function useTrunks(orgBase: string) {
+  const assets = useQuery({ queryKey: ['did-trunk-assets', orgBase], retry: false, queryFn: ({ signal }) => readDirectory<{ code: string; name: string; kind: string; archived_at?: string | null }>(orgBase + '/carrier-assets', signal) })
+  const profiles = useQuery({ queryKey: ['did-trunk-profiles', orgBase], retry: false, queryFn: ({ signal }) => readDirectory<{ fields: Record<string, unknown> }>(orgBase + '/configuration/sip-profiles', signal) })
+  const byCode = new Map((profiles.data ?? []).map((p) => [profileText(p.fields.asset_code), p.fields]))
+  const trunks: Trunk[] = (assets.data ?? []).filter((a) => a.kind === 'carrier' && !a.archived_at).map((a) => {
+    const f = byCode.get(a.code) ?? {}
+    return { code: a.code, name: a.name, host: profileText(f.host), port: profileText(f.port), transport: profileText(f.transport) }
+  })
+  return trunks
+}
+const trunkLine = (t?: Trunk) => (t ? t.name + (t.host ? ' · ' + t.host + (t.port ? ':' + t.port : '') : '') + (t.transport ? ' · ' + t.transport : '') : '')
+
+const showDid = (digits: string) => (digits.length === 10 ? '(' + digits.slice(0, 3) + ') ' + digits.slice(3, 6) + '-' + digits.slice(6) : digits)
+
+const NEW_TRUNK = '__new'
 const optionsOf = (row: CampaignRow) => row.configuration.options as CoreOptions
 const errorText = (error: unknown) => error instanceof ApiError ? (Object.values(error.fields)[0] ?? error.message) : 'The change could not be saved.'
 
@@ -71,26 +92,57 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
     onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['registry', base] }); notify('Campaign saved') },
     onError: (error) => notify(errorText(error)),
   })
+  const orgBase = base.replace(/\/campaigns$/, '')
+  const dids = useQuery({ queryKey: ['campaign-dids', orgBase], queryFn: ({ signal }) => readDirectory<DidRow>(orgBase + '/campaign-dids', signal) })
+  const removeDid = useMutation({
+    mutationFn: (id: number) => apiRequest(orgBase + '/campaign-dids/' + id, { method: 'DELETE' }),
+    onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['campaign-dids', orgBase] }); notify('Number removed') },
+    onError: (error) => notify(errorText(error)),
+  })
+  const trunks = useTrunks(orgBase)
+  const trunkOf = (code: string | null) => trunks.find((t) => t.code === code)
+  const [adding, setAdding] = useState<{ campaign: CampaignRow; scope: 'campaign' | 'inbound' } | null>(null)
+  const inboundDids = (dids.data ?? []).filter((d) => d.scope === 'inbound')
   const [activeOnly, setActiveOnly] = useState(false)
   const ordered = rows.filter((r) => !r.parent_id).flatMap((parent) => [parent, ...rows.filter((r) => r.parent_id === parent.id)])
   const shown = ordered.filter((r) => !activeOnly || readSettings(optionsOf(r)).active === 'Y')
+  const paged = usePaging(shown, 10, 'campaigns')
   return (
     <div className="vc-card">
       <div className="vc-card-head">
         <h2>Campaign listings</h2>
         <label className="vc-check"><input type="checkbox" checked={activeOnly} onChange={(e) => setActiveOnly(e.target.checked)} />show only active campaigns</label>
       </div>
+      {inboundDids.length > 0 && (
+        <div className="vc-didbar"><PhoneIncoming size={14} aria-hidden="true" /><b>Inbound numbers (ring every campaign):</b>
+          {inboundDids.map((d) => <span key={d.id} className="vc-chip inbound" title={trunkLine(trunkOf(d.carrier_code))}>{showDid(d.did)}{d.carrier_code && <em>{trunkLine(trunkOf(d.carrier_code)) || d.carrier_code}</em>}{canEdit && <button type="button" aria-label={'Remove ' + d.did} onClick={() => removeDid.mutate(d.id)}><X size={12} /></button>}</span>)}
+        </div>
+      )}
       {shown.length === 0 ? <EmptyState title="No campaigns yet" /> : (
         <div className="vc-scroll">
           <table className="vc-table">
-            <thead><tr><th>Campaign ID</th><th>Name</th><th>Active</th><th>Group</th><th>Dial method</th><th>Level</th><th>Lead order</th><th>Dial statuses</th><th aria-label="Actions" /></tr></thead>
+            <thead><tr><th>Campaign</th><th>Numbers</th><th>Active</th><th>Group</th><th>Dial method</th><th>Level</th><th>Lead order</th><th>Dial statuses</th><th aria-label="Actions" /></tr></thead>
             <tbody>
-              {shown.map((r) => {
+              {paged.rows.map((r) => {
                 const s = readSettings(optionsOf(r))
                 return (
                   <tr key={r.id}>
-                    <td className="vc-code">{r.parent_id ? '↳ ' : ''}{r.code}</td>
-                    <td>{r.name}</td>
+                    <td className="vc-name">{r.parent_id ? '↳ ' : ''}<b>{r.name}</b><small>{r.code}</small></td>
+                    <td className="vc-dids">
+                      {(dids.data ?? []).filter((d) => d.scope === 'campaign' && d.campaign_id === r.id).map((d) => (
+                        <div key={d.id} className="vc-did">
+                          <PhoneCall size={13} aria-hidden="true" /><b>{showDid(d.did)}</b>
+                          {d.carrier_code && <small>{trunkLine(trunkOf(d.carrier_code)) || d.carrier_code}</small>}
+                          {canEdit && <button type="button" aria-label={'Remove ' + d.did} onClick={() => removeDid.mutate(d.id)}><X size={12} /></button>}
+                        </div>
+                      ))}
+                      {canEdit && ((dids.data ?? []).some((d) => d.scope === 'campaign' && d.campaign_id === r.id)
+                        ? <button type="button" className="vc-mini vc-plus" aria-label={'Add another number to ' + r.name} title="Add another number" onClick={() => setAdding({ campaign: r, scope: 'campaign' })}>+</button>
+                        : <span className="vc-didbtns">
+                          <button type="button" className="vc-mini" title="Calls to this number reach only this campaign's agents" onClick={() => setAdding({ campaign: r, scope: 'campaign' })}><PhoneCall size={12} aria-hidden="true" />Campaign DID</button>
+                          <button type="button" className="vc-mini" title="Calls to this number reach the agents of every campaign" onClick={() => setAdding({ campaign: r, scope: 'inbound' })}><PhoneIncoming size={12} aria-hidden="true" />Inbound DID</button>
+                        </span>)}
+                    </td>
                     <td>{canEdit
                       ? <select className={'vc-yn-select ' + (s.active === 'Y' ? 'y' : 'n')} aria-label={'Active for ' + r.code} value={s.active} disabled={setActive.isPending} onChange={(e) => setActive.mutate({ row: r, value: e.target.value })}><option value="Y">Y</option><option value="N">N</option></select>
                       : <span className={'vc-yn ' + (s.active === 'Y' ? 'y' : 'n')}>{s.active}</span>}</td>
@@ -107,7 +159,73 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
           </table>
         </div>
       )}
+      {paged.pager}
+      {adding && <AddDid orgBase={orgBase} trunks={trunks} campaign={adding.campaign} initial={adding.scope} onClose={() => setAdding(null)} />}
     </div>
+  )
+}
+
+function AddDid({ orgBase, trunks, campaign, initial, onClose }: { orgBase: string; trunks: Trunk[]; campaign: CampaignRow; initial: 'campaign' | 'inbound'; onClose: () => void }) {
+  const cache = useQueryClient()
+  const { notify } = useWorkspace()
+  const [scope, setScope] = useState(initial)
+  const [number, setNumber] = useState('')
+  const [carrier, setCarrier] = useState('')          // '' none, NEW_TRUNK, or a trunk code
+  const [fresh, setFresh] = useState({ name: '', host: '', port: '5060', transport: 'UDP' })
+  const add = useMutation({
+    mutationFn: async () => {
+      let code = carrier === '' || carrier === NEW_TRUNK ? null : carrier
+      if (carrier === NEW_TRUNK) {
+        // The IP goes into the SIP Trunk Inventory (allowed by IP), and the number points at it.
+        code = 'TRK-' + crypto.randomUUID().slice(0, 12).toUpperCase()
+        await apiRequest(orgBase + '/carrier-assets', { method: 'POST', body: JSON.stringify({ name: fresh.name.trim(), code, kind: 'carrier', provider_key: null, profile: {
+          group_id: 1, driver: 'PJSIP', peer: 'Other SIP peer', host: fresh.host.trim(), port: Number(fresh.port), transport: fresh.transport, auth: 'IP allowlist', codec: 'PCMU',
+          dtmf: 'RFC4733', media: 'RTP', three_way: 'disabled', channel_limit: 1, status: 'ready' } }) })
+      }
+      return apiRequest(orgBase + '/campaign-dids', { method: 'POST', body: JSON.stringify({ did: number.trim(), scope, ...(scope === 'campaign' ? { campaign_id: campaign.id } : {}), ...(code ? { carrier_code: code } : {}) }) })
+    },
+    onSuccess: async () => {
+      await Promise.all([cache.invalidateQueries({ queryKey: ['campaign-dids', orgBase] }), cache.invalidateQueries({ queryKey: ['did-trunk-assets', orgBase] }), cache.invalidateQueries({ queryKey: ['did-trunk-profiles', orgBase] }),
+        cache.invalidateQueries({ queryKey: ['registry'] })])
+      notify('Number added'); onClose()
+    },
+  })
+  const freshOk = carrier !== NEW_TRUNK || (fresh.name.trim() !== '' && fresh.host.trim() !== '' && Number(fresh.port) >= 1 && Number(fresh.port) <= 65535)
+  return (
+    <Modal title={'Add a DID · ' + campaign.name} onClose={() => { if (!add.isPending) onClose() }}>
+      <form className="vc-didform" onSubmit={(e) => { e.preventDefault(); add.mutate() }}>
+        <div className="vc-choice" role="radiogroup" aria-label="Type of number">
+          <label className={scope === 'campaign' ? 'on' : ''}><input type="radio" name="scope" checked={scope === 'campaign'} onChange={() => setScope('campaign')} />
+            <PhoneCall size={18} aria-hidden="true" /><b>Campaign DID</b><small>Calls to this number reach only {campaign.name}'s agents.</small></label>
+          <label className={scope === 'inbound' ? 'on' : ''}><input type="radio" name="scope" checked={scope === 'inbound'} onChange={() => setScope('inbound')} />
+            <PhoneIncoming size={18} aria-hidden="true" /><b>Inbound DID</b><small>Calls to this number reach the agents of every campaign.</small></label>
+        </div>
+        <label className="vc-row"><span className="vc-label">Phone number</span>
+          <input aria-label="Phone number" required autoFocus inputMode="tel" maxLength={24} placeholder="e.g. +1 555 010 0100" value={number} onChange={(e) => setNumber(e.target.value)} /></label>
+        <fieldset className="vc-trunk">
+          <legend>Allow the carrier's IP (whitelist)</legend>
+          <label className="vc-row"><span className="vc-label">SIP trunk</span>
+            <select aria-label="SIP trunk" value={carrier} onChange={(e) => setCarrier(e.target.value)}>
+              <option value="">No IP for now</option>
+              {trunks.map((t) => <option key={t.code} value={t.code}>{trunkLine(t)}</option>)}
+              <option value={NEW_TRUNK}>+ Add a new IP</option>
+            </select></label>
+          {carrier === NEW_TRUNK && <div className="vc-newtrunk">
+            <label className="vc-row"><span className="vc-label">Trunk name</span><input aria-label="Trunk name" required maxLength={100} placeholder="e.g. Connectivo" value={fresh.name} onChange={(e) => setFresh({ ...fresh, name: e.target.value })} /></label>
+            <label className="vc-row"><span className="vc-label">IP address</span><input aria-label="IP address" required maxLength={253} placeholder="e.g. 203.0.113.10" value={fresh.host} onChange={(e) => setFresh({ ...fresh, host: e.target.value })} /></label>
+            <div className="vc-two">
+              <label className="vc-row"><span className="vc-label">Port</span><input aria-label="Port" required inputMode="numeric" maxLength={5} value={fresh.port} onChange={(e) => setFresh({ ...fresh, port: e.target.value.replace(/\D/g, '') })} /></label>
+              <label className="vc-row"><span className="vc-label">Transport</span>
+                <select aria-label="Transport" value={fresh.transport} onChange={(e) => setFresh({ ...fresh, transport: e.target.value })}><option>UDP</option><option>TCP</option><option>TLS</option></select></label>
+            </div>
+            <small className="vc-muted">Saved in the SIP Trunk Inventory with authentication "IP allowlist".</small>
+          </div>}
+        </fieldset>
+        <p className="vc-muted">Either way the agent who has been free the longest is rung first. Agents who are paused, on a call or in Manual mode are skipped.</p>
+        {add.isError && <p className="vc-error" role="alert">{errorText(add.error)}</p>}
+        <div className="actions"><Button type="submit" variant="primary" disabled={add.isPending || !number.trim() || !freshOk}>{add.isPending ? 'Adding…' : 'Add number'}</Button><Button type="button" onClick={onClose} disabled={add.isPending}>Cancel</Button></div>
+      </form>
+    </Modal>
   )
 }
 
@@ -166,7 +284,7 @@ function AddCampaign({ base, rows, parentId, onDone }: { base: string; rows: Cam
         <label className="vc-row"><span className="vc-label">Group of campaign</span>
           <select aria-label="Group of campaign" value={parent} onChange={(e) => setParent(e.target.value)}>
             <option value="">None (top-level campaign)</option>
-            {rows.filter((r) => !r.parent_id).map((r) => <option key={r.id} value={r.id}>{r.code} - {r.name}</option>)}
+            {rows.filter((r) => !r.parent_id).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
           </select></label>
         {ADD_FIELDS.map((key) => fieldByKey.get(key)).filter((f): f is ViciField => !!f).map((field) => (
           <Row key={field.key} field={field} value={values[field.key] ?? ''} onChange={(v) => setValues((s) => ({ ...s, [field.key]: v }))} />
@@ -198,7 +316,7 @@ function CopyCampaign({ base, rows, onDone }: { base: string; rows: CampaignRow[
         <label className="vc-row"><span className="vc-label">Campaign Name</span><input aria-label="Campaign Name" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} /></label>
         <label className="vc-row"><span className="vc-label">Source Campaign</span>
           <select aria-label="Source Campaign" value={source} onChange={(e) => setSource(e.target.value)}>
-            {rows.map((r) => <option key={r.id} value={r.id}>{r.code} - {r.name}</option>)}
+            {rows.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
           </select></label>
       </div>
       {create.isError && <p className="vc-error" role="alert">{errorText(create.error)}</p>}

@@ -1,0 +1,100 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration;
+
+use App\Modules\Agents\ExtensionRouting;
+use App\Modules\Identity\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+final class CampaignDidTest extends WorkspaceTestCase
+{
+    private int $org;
+    /** @var array<string, int> */
+    private array $campaign = [];
+
+    private function agent(string $role, string $extension, ?int $campaign): int
+    {
+        $id = $this->postJson('/api/v1/identity/users', ['name' => 'User '.$extension, 'email' => 'did.'.Str::lower(Str::random(6)).'@goconnectivo.com', 'password' => 'Agent-12345678',
+            'role' => $role, 'organization_id' => $this->org])->assertCreated()->json('data.id');
+        if ($campaign !== null) {
+            $this->putJson('/api/v1/organizations/'.$this->org.'/campaign-assignments/'.$id, ['campaign_ids' => [$campaign]])->assertOk();
+        }
+        DB::table('carrier_assets')->insert(['organization_id' => $this->org, 'code' => 'EP'.$extension, 'kind' => 'endpoint', 'name' => 'Line '.$extension]);
+        DB::table('configuration_records')->insert(['organization_id' => $this->org, 'kind' => 'extension-profiles', 'name' => 'Line '.$extension, 'version' => 1, 'created_at' => now(), 'updated_at' => now(),
+            'fields' => json_encode(['assigned_user_id' => $id, 'softphone' => 'Yes', 'status' => 'Active', 'number' => $extension, 'asset_code' => 'EP'.$extension])]);
+
+        return $id;
+    }
+
+    public function test_a_campaign_number_rings_only_its_agents_and_an_inbound_number_rings_every_campaign_longest_free_first(): void
+    {
+        [$super, $organization] = $this->member();
+        $this->org = $organization->id;
+        $this->asMember($super);
+        $base = '/api/v1/organizations/'.$this->org;
+        foreach (['alpha', 'beta'] as $name) {
+            $this->campaign[$name] = $this->postJson($base.'/campaigns', ['code' => 'D'.Str::upper(Str::random(5)), 'name' => $name, 'kind' => 'outreach'])->assertCreated()->json('data.id');
+        }
+        $this->agent('agent', '2001', $this->campaign['alpha']);
+        $this->agent('agent', '2002', $this->campaign['beta']);
+        $this->agent('team_lead', '2003', $this->campaign['alpha']);
+        $queues = tempnam(sys_get_temp_dir(), 'q');
+        $routes = tempnam(sys_get_temp_dir(), 'r');
+        config(['dialer.softphone.secret' => 'synthetic-secret', 'dialer.softphone.endpoints_file' => tempnam(sys_get_temp_dir(), 'e'), 'dialer.softphone.did_routes_file' => $routes,
+            'dialer.softphone.queues_file' => $queues, 'dialer.recordings.directory' => '/rec']);
+
+        $this->postJson($base.'/campaign-dids', ['did' => '+1 (555) 010-0111', 'scope' => 'campaign', 'campaign_id' => $this->campaign['alpha']])->assertCreated()
+            ->assertJsonPath('data.did', '5550100111')->assertJsonPath('data.campaign_name', 'alpha');
+        $inbound = $this->postJson($base.'/campaign-dids', ['did' => '5550100222', 'scope' => 'inbound'])->assertCreated()->json('data.id');
+        $this->postJson($base.'/campaign-dids', ['did' => '5550100222', 'scope' => 'inbound'])->assertUnprocessable();
+        $this->postJson($base.'/campaign-dids', ['did' => '5550100333', 'scope' => 'campaign'])->assertUnprocessable();
+        $this->postJson($base.'/campaign-dids', ['did' => '5550100333', 'scope' => 'inbound', 'campaign_id' => $this->campaign['alpha']])->assertUnprocessable();
+        $this->getJson($base.'/campaign-dids')->assertOk()->assertJsonCount(2, 'data');
+
+        $plan = (string) file_get_contents($routes);
+        $queue = 'org'.$this->org.'c'.$this->campaign['alpha'];
+        self::assertStringContainsString('exten => 5550100111,1', $plan);
+        self::assertStringContainsString('Queue('.$queue.',,,,120)', $plan);
+        self::assertStringContainsString('Queue(org'.$this->org.'support,,,,120)', $plan);
+        $members = (string) file_get_contents($queues);
+        [, $campaignPart] = explode('['.$queue.']', $members);
+        self::assertStringContainsString('strategy=leastrecent', $campaignPart);
+        self::assertStringContainsString('member => PJSIP/2001', $campaignPart);
+        self::assertStringNotContainsString('PJSIP/2002', $campaignPart);   // another campaign
+        self::assertStringNotContainsString('PJSIP/2003', $members);        // a team lead is never in a queue
+        [$workspacePart] = explode('['.$queue.']', $members);
+        self::assertStringContainsString('PJSIP/2002', $workspacePart);     // the inbound number reaches every campaign
+
+        $this->deleteJson($base.'/campaign-dids/'.$inbound)->assertOk();
+        self::assertStringNotContainsString('exten => 5550100222,1', (string) file_get_contents($routes));
+        array_map('unlink', [$queues, $routes]);
+    }
+
+    public function test_only_a_campaign_manager_can_add_numbers(): void
+    {
+        [$super, $organization] = $this->member();
+        $this->org = $organization->id;
+        $this->asMember($super);
+        $agent = User::find($this->agent('agent', '2101', null));
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($agent, 'web')->withSession(['identity.version' => $agent->session_version, 'identity.expires_at' => now()->addHour()->timestamp]);
+        $this->postJson('/api/v1/organizations/'.$this->org.'/campaign-dids', ['did' => '5550100444', 'scope' => 'inbound'])->assertForbidden();
+    }
+
+    public function test_a_number_can_name_the_sip_trunk_whose_ip_is_allowed(): void
+    {
+        [$super, $organization] = $this->member();
+        $this->org = $organization->id;
+        $this->asMember($super);
+        $base = '/api/v1/organizations/'.$this->org;
+        $profile = ['group_id' => 1, 'driver' => 'PJSIP', 'peer' => 'Other SIP peer', 'host' => '203.0.113.10', 'port' => 5080, 'transport' => 'TCP', 'auth' => 'IP allowlist',
+            'codec' => 'PCMU', 'dtmf' => 'RFC4733', 'media' => 'RTP', 'three_way' => 'disabled', 'channel_limit' => 1, 'status' => 'ready'];
+        $this->postJson($base.'/carrier-assets', ['name' => 'Connectivo', 'code' => 'TRK-CONN', 'kind' => 'carrier', 'profile' => $profile])->assertCreated();
+        $this->postJson($base.'/campaign-dids', ['did' => '5550100555', 'scope' => 'inbound', 'carrier_code' => 'TRK-NONE'])->assertUnprocessable();
+        $this->postJson($base.'/campaign-dids', ['did' => '5550100555', 'scope' => 'inbound', 'carrier_code' => 'TRK-CONN'])->assertCreated()->assertJsonPath('data.carrier_code', 'TRK-CONN');
+        $this->getJson($base.'/campaign-dids')->assertOk()->assertJsonPath('data.0.carrier_code', 'TRK-CONN');
+    }
+}

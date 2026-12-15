@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import { Workflow } from 'lucide-react'
 import { Button, Field, ErrorState, PageHeader, Modal, Skeleton, Status } from '../../ui'
 import { DataTable } from '../../DataTable'
+import { allTimeChoice } from '../../date-range'
 import { useWorkspace } from '../../workspace-context'
 import { apiRequest } from '../../workspace-api'
 import { readDirectory } from '../organizations/directory'
@@ -17,6 +18,14 @@ interface Trace {
   steps: string[]
   evaluated_at: string
 }
+interface Attempt {
+  id: number
+  campaign: string
+  number: string
+  outcome: 'placed' | 'answered' | 'refused'
+  placed_at: string
+}
+const attemptLabel = { placed: 'Ringing / no answer', answered: 'Answered', refused: 'Not allowed to call' } as const
 interface Cap {
   provider_owner: string
   call_control_owner: string
@@ -45,6 +54,11 @@ function Dialing() {
   const rows = useQuery({
     queryKey: ['dialing', orgId],
     queryFn: ({ signal }) => readDirectory<Trace>(base + '/simulations', signal),
+  })
+  const attempts = useQuery({
+    queryKey: ['dialing-attempts', orgId],
+    refetchInterval: 10000,
+    queryFn: ({ signal }) => readDirectory<Attempt>(base + '/attempts', signal),
   })
   const writable =
     session?.permissions.includes('dialing.manage') &&
@@ -81,7 +95,7 @@ function Dialing() {
         <ErrorState message={rows.error.message} retry={() => void rows.refetch()} />
       ) : (
         <DataTable
-          title="Synthetic lifecycle history" date={(r) => r.evaluated_at}
+          title="Simulation history (test runs)" date={(r) => r.evaluated_at} initialDate={allTimeChoice}
           rows={rows.data ?? []}
           rowId={(r) => r.id}
           columns={[
@@ -96,6 +110,24 @@ function Dialing() {
             { id: 'time', label: 'Evaluated at', value: (r) => r.evaluated_at },
           ]}
           actions={(r) => <Button onClick={() => setTrace(r)}>View trace</Button>}
+        />
+      )}
+      {attempts.isLoading ? (
+        <Skeleton />
+      ) : attempts.isError ? (
+        <ErrorState message={attempts.error.message} retry={() => void attempts.refetch()} />
+      ) : (
+        <DataTable
+          title="Auto-dialer activity" date={(r) => r.placed_at} initialDate={allTimeChoice}
+          rows={attempts.data ?? []} rowId={(r) => r.id} empty="The auto-dialer has not dialed yet"
+          searchPlaceholder="Search campaign or number"
+          searchValue={(r) => r.campaign + ' ' + r.number}
+          columns={[
+            { id: 'time', label: 'Dialed at', value: (r) => r.placed_at, render: (r) => new Date(r.placed_at).toLocaleString() },
+            { id: 'campaign', label: 'Campaign', value: (r) => r.campaign },
+            { id: 'number', label: 'Number', value: (r) => r.number },
+            { id: 'outcome', label: 'Result', value: (r) => attemptLabel[r.outcome] ?? r.outcome, render: (r) => <Status tone={r.outcome === 'answered' ? 'good' : r.outcome === 'refused' ? 'warn' : 'neutral'}>{attemptLabel[r.outcome] ?? r.outcome}</Status> },
+          ]}
         />
       )}
       {open && (
