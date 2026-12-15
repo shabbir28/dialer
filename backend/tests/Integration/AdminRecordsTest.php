@@ -98,6 +98,7 @@ final class AdminRecordsTest extends WorkspaceTestCase
             'queue-groups' => ['QG1', ['queue_group_name' => 'Queue', 'active' => 'Y']],
             'phone-aliases' => ['PA1', ['alias_name' => 'Floor', 'logins_list' => '8001,8002']],
             'group-aliases' => ['GA1', ['group_alias_name' => 'Main', 'caller_id_number' => '5551230000']],
+            'campaign-groups' => ['CGRP1', ['campaign_group_name' => 'Sales', 'campaigns' => '1,2', 'transfer_connect' => 'DIRECT']],
         ];
         foreach ($cases as $path => [$code, $settings]) {
             $this->getJson($this->url($path.'/schema'))->assertOk()->assertJsonStructure(['data' => ['sections' => [['fields']]]]);

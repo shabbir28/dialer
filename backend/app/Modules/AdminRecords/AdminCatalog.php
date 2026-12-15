@@ -26,6 +26,7 @@ final class AdminCatalog
         'setting_container' => ['Settings container', '/^[A-Za-z0-9_-]{1,40}$/D', 'container_notes', ['container_notes', 'container_type']],
         'ip_list' => ['IP list', '/^[A-Za-z0-9_-]{1,30}$/D', 'ip_list_name', ['ip_list_name', 'active']],
         'queue_group' => ['Queue group', '/^[A-Za-z0-9_-]{1,20}$/D', 'queue_group_name', ['queue_group_name', 'active']],
+        'campaign_group' => ['Campaign group', '/^[A-Za-z0-9_-]{1,20}$/D', 'campaign_group_name', ['campaign_group_name', 'active', 'campaigns', 'junior_groups', 'senior_groups', 'transfer_connect', 'campaign_modes']],
         'phone_alias' => ['Phone alias', '/^[A-Za-z0-9_-]{1,20}$/D', 'alias_name', ['alias_name', 'logins_list']],
         'group_alias' => ['Group alias', '/^[A-Za-z0-9_-]{1,30}$/D', 'group_alias_name', ['group_alias_name', 'caller_id_number', 'user_group']],
         'loader_template' => ['Loader template', '/^[A-Za-z0-9_-]{1,30}$/D', 'template_name', ['template_name', 'list_id', 'layout']],

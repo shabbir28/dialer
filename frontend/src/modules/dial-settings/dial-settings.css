@@ -1,0 +1,30 @@
+.ds{display:grid;gap:16px}
+.ds-card{padding:14px 16px;border-radius:12px;border:1px solid color-mix(in srgb,currentColor 18%,transparent);background:color-mix(in srgb,currentColor 4%,transparent)}
+.ds-card h2{font-size:15px;margin:0 0 10px}
+.ds-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.ds-head h2{margin:0}
+.ds-scroll{overflow:auto}
+.ds-table{width:100%;border-collapse:collapse;font-size:13px}
+.ds-table th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;opacity:.7;padding:6px 8px}
+.ds-table td{padding:6px 8px;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.ds-table small{opacity:.55}
+.ds select,.ds-add input{height:32px;padding:0 8px;border-radius:8px;border:1px solid color-mix(in srgb,currentColor 38%,transparent);background:color-mix(in srgb,currentColor 9%,transparent);font-size:13px;min-width:170px}
+.ds-pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.ds-pill.direct{background:color-mix(in srgb,#22c55e 25%,transparent)}
+.ds-pill.ring{background:color-mix(in srgb,#f59e0b 25%,transparent)}
+.ds-muted{opacity:.65;font-size:12px}
+.ds-empty{text-align:center;opacity:.65;padding:14px}
+.ds-error{color:#ef4444;margin:0;font-size:13px}
+.ds-add{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.ds-groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px}
+.ds-group{padding:12px;border-radius:10px;border:1px solid color-mix(in srgb,currentColor 15%,transparent);display:grid;gap:10px}
+.ds-group header{display:flex;gap:10px;align-items:baseline}
+.ds-group header .sc-link{margin-left:auto}
+.ds-row{display:flex;gap:12px;flex-wrap:wrap}
+.ds-row label{display:grid;gap:3px;font-size:12px;font-weight:600}
+.ds-teams{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ds-teams fieldset{border:1px solid color-mix(in srgb,currentColor 14%,transparent);border-radius:8px;padding:6px 10px;display:grid;gap:4px;align-content:start;min-width:0}
+.ds-teams legend{font-size:11px;font-weight:600;padding:0 4px}
+.ds-teams label{display:flex;gap:6px;align-items:center;font-size:13px}
+.ds-hint{margin:0;font-size:12px;opacity:.7}
+@media (max-width:640px){.ds-teams{grid-template-columns:1fr}}

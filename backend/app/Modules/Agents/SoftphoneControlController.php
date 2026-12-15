@@ -38,15 +38,16 @@ final class SoftphoneControlController
         abort_unless(in_array($target, $known, true) && $target !== (string) $line->fields['number'], 422, 'Choose another extension in this workspace.');
         abort_if($call !== null && Cache::has($this->key($organization, (int) $call->id)), 409, 'A warm transfer is already in progress.');
         $this->requireAvailable($organization, $target);
+        $connect = app(TransferConnect::class)->modeFor($request->user(), $organization, $target);
         $room = 'c-'.bin2hex(random_bytes(5));
         $outcome = $this->perform($organization, 'warm-start', $customer, [
-            'extension' => $target, 'room' => $room, 'agent_channel' => (string) ($call->agent_channel ?? ''), 'from' => (string) $line->fields['number'],
+            'extension' => $target, 'room' => $room, 'agent_channel' => (string) ($call->agent_channel ?? ''), 'from' => (string) $line->fields['number'], 'connect' => $connect,
         ]);
         if ($outcome['dispatched'] && $call !== null) {
             Cache::put($this->key($organization, (int) $call->id), ['room' => $room, 'extension' => $target, 'merged' => false], 7200);
         }
 
-        return $this->answer($request, $organization, 'warm-start', ['extension' => $target], $outcome, ['state' => $outcome['dispatched'] ? 'consulting' : 'none']);
+        return $this->answer($request, $organization, 'warm-start', ['extension' => $target], $outcome, ['state' => $outcome['dispatched'] ? 'consulting' : 'none', 'connect' => $connect]);
     }
 
     /** A call goes only to an extension whose person is signed in, not paused and not on another call. */

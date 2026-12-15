@@ -1,0 +1,17 @@
+{
+ "title": "Campaign Groups",
+ "sections": [
+  {
+   "title": "Campaign group",
+   "fields": [
+    {"key": "campaign_group_name", "label": "Campaign Group Name", "type": "text", "default": "", "max": 100},
+    {"key": "active", "label": "Active", "type": "select", "options": ["N", "Y"], "default": "Y"},
+    {"key": "campaigns", "label": "Campaign IDs (comma separated)", "type": "text", "default": "", "max": 1000},
+    {"key": "junior_groups", "label": "Junior User Group IDs (comma separated)", "type": "text", "default": "", "max": 500},
+    {"key": "senior_groups", "label": "Senior User Group IDs (comma separated)", "type": "text", "default": "", "max": 500},
+    {"key": "transfer_connect", "label": "Transfer Connect (group default)", "type": "select", "options": ["RINGING", "DIRECT"], "default": "RINGING", "note": "DIRECT: the senior's softphone answers by itself. RINGING: it rings first."},
+    {"key": "campaign_modes", "label": "Campaign Overrides (campaignId=RINGING|DIRECT, comma separated)", "type": "text", "default": "", "max": 1000}
+   ]
+  }
+ ]
+}
