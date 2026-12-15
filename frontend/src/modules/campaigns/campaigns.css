@@ -71,3 +71,17 @@
 .vc-yn-select { width: 56px; padding: 2px 6px; font-weight: 700; font-size: 12px; border-radius: 6px; }
 .vc-yn-select.y { color: var(--success, #2f9e6a); }
 .vc-yn-select.n { color: var(--muted); }
+
+/* Inputs on the VICIdial screens need a visible edge and a lifted fill so they read as fields. */
+.vc-row input, .vc-row select, .vc-row textarea, .vc-edit input, .vc-edit select, .vc-edit textarea {
+  border: 1px solid color-mix(in srgb, currentColor 38%, transparent);
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  border-radius: 6px;
+}
+.vc-row input:hover, .vc-row select:hover, .vc-row textarea:hover, .vc-edit input:hover, .vc-edit select:hover, .vc-edit textarea:hover {
+  border-color: color-mix(in srgb, currentColor 60%, transparent);
+}
+.vc-row input:focus-visible, .vc-row select:focus-visible, .vc-row textarea:focus-visible, .vc-edit input:focus-visible, .vc-edit select:focus-visible, .vc-edit textarea:focus-visible {
+  border-color: var(--accent, #38bdf8); outline: 2px solid color-mix(in srgb, var(--accent, #38bdf8) 35%, transparent); outline-offset: 1px;
+}
+.vc-row input:disabled, .vc-row select:disabled, .vc-row textarea:disabled { opacity: .6; }

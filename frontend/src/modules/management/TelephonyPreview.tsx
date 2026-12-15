@@ -68,9 +68,9 @@ export function TelephonyPreview({ orgId }: { orgId: number }) {
   })
   const result = dirty ? undefined : preview.data
   const error = dirty ? undefined : preview.error
-  return <section className="panel grid gap-3 p-4" aria-label="Route simulation">
-    <div><h2>Route simulation</h2><p>Test an extension against your saved entries and channel budgets.</p></div>
-    <form className="grid gap-3" onChange={() => setDirty(true)} onSubmit={event => {
+  return <section className="panel dp-sim" aria-label="Route simulation">
+    <div className="dp-sim-head"><h2>Route simulation</h2><p>Test an extension against your saved entries and channel budgets.</p></div>
+    <form className="dp-sim-form" onChange={() => setDirty(true)} onSubmit={event => {
       event.preventDefault()
       const values = new FormData(event.currentTarget)
       const sample = String(values.get('sample') ?? '').trim()
@@ -82,11 +82,13 @@ export function TelephonyPreview({ orgId }: { orgId: number }) {
         ...(sample ? { opensips_sample: sample } : {}), ...(Object.keys(offer).length ? { peer_offer: offer } : {}),
         ...(Object.keys(lead).length ? {lead} : {}) })
     }}>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="dp-sim-row">
         <Field label="Dialplan context"><input name="context" required pattern="[a-z][a-z0-9_\-]{0,47}" placeholder="office" /></Field>
         <Field label="Test extension"><input name="extension" required inputMode="numeric" pattern="[0-9]{1,32}" placeholder="820" /></Field>
         <Field label="Rotation sequence"><input name="sequence" required type="number" min={0} max={1000000} defaultValue={0} /></Field>
+        <Button type="submit" disabled={preview.isPending}>{preview.isPending ? 'Checking…' : 'Preview route'}</Button>
       </div>
+      <div className="dp-sim-more">
       {allowed && <details onToggle={event=>setShowCampaign(event.currentTarget.open)}>
         <summary className="cursor-pointer">Campaign trunk preference</summary>
         <div className="grid gap-2 py-2 sm:grid-cols-2">
@@ -115,7 +117,7 @@ export function TelephonyPreview({ orgId }: { orgId: number }) {
         <Field label="OpenSIPS 3.6 lb_list text (optional)"><textarea rows={3} name="sample" maxLength={16384}
           placeholder={'Destination:: sip:node.example.test:5060 id=1 enabled=yes auto-re=on\nResource:: dialogs max=40 load=8'} /></Field>
       </details>
-      <div><Button type="submit" disabled={preview.isPending}>{preview.isPending ? 'Checking route…' : 'Preview route'}</Button></div>
+      </div>
     </form>
     {error && <p role="alert">{error instanceof ApiError ? Object.values(error.fields)[0] ?? error.message : error.message}</p>}
     {result && <div role="status" className="grid gap-2">

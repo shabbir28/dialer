@@ -2984,7 +2984,9 @@
                             "manual_dial_override",
                             "status_display_fields",
                             "comments_callback_screen",
-                            "comments_all_tabs"
+                            "comments_all_tabs",
+                            "dial_prefix",
+                            "manual_dial_prefix"
                           ],
                           "properties": {
                             "per_call_notes": {
@@ -3211,6 +3213,12 @@
                               "type": "string"
                             },
                             "comments_all_tabs": {
+                              "type": "string"
+                            },
+                            "dial_prefix": {
+                              "type": "string"
+                            },
+                            "manual_dial_prefix": {
                               "type": "string"
                             }
                           },

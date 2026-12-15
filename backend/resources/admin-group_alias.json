@@ -1,0 +1,38 @@
+{
+ "title": "Group Aliases",
+ "sections": [
+  {
+   "title": "Group alias",
+   "fields": [
+    {
+     "key": "group_alias_name",
+     "label": "Group Alias Name",
+     "type": "text",
+     "default": "",
+     "max": 100
+    },
+    {
+     "key": "caller_id_number",
+     "label": "Caller ID Number",
+     "type": "text",
+     "default": "",
+     "max": 20
+    },
+    {
+     "key": "caller_id_name",
+     "label": "Caller ID Name",
+     "type": "text",
+     "default": "",
+     "max": 20
+    },
+    {
+     "key": "user_group",
+     "label": "User Group",
+     "type": "text",
+     "default": "",
+     "max": 20
+    }
+   ]
+  }
+ ]
+}

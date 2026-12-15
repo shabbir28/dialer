@@ -1,0 +1,20 @@
+/* Custom Dialplans / Dial Patterns: a tighter register and a one-row route simulation. */
+.dp-compact .register-summary{display:flex;flex-wrap:wrap;gap:6px 8px;margin:0 0 8px}
+.dp-compact .register-summary>div{display:inline-flex;align-items:baseline;gap:8px;padding:4px 10px;border-radius:999px;min-width:0;background:color-mix(in srgb,var(--muted,#8aa) 12%,transparent);border:1px solid color-mix(in srgb,var(--muted,#8aa) 22%,transparent)}
+.dp-compact .register-summary dt{font-size:12px;opacity:.75;margin:0}
+.dp-compact .register-summary dd{font-size:13px;font-weight:700;margin:0}
+.dp-compact .data-table td,.dp-compact .data-table th,.dp-compact table td,.dp-compact table th{padding-block:6px}
+.dp-compact td:has(code),.dp-compact td{font-size:13px}
+.dp-sim{display:grid;gap:8px;padding:12px 14px}
+.dp-sim-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.dp-sim-head h2{font-size:15px;margin:0}
+.dp-sim-head p{font-size:12px;opacity:.7;margin:0}
+.dp-sim-form{display:grid;gap:6px}
+.dp-sim-row{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr)) auto;align-items:end}
+.dp-sim-row input{height:34px}
+.dp-sim-row .btn,.dp-sim-row button{height:34px;white-space:nowrap}
+.dp-sim-more{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:flex-start}
+.dp-sim-more>details{font-size:13px;flex:0 1 auto}
+.dp-sim-more>details[open]{flex:1 1 100%}
+.dp-sim-more summary{padding:2px 0;opacity:.85}
+@media (max-width:720px){.dp-sim-row{grid-template-columns:1fr}}

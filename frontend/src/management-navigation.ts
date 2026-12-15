@@ -88,6 +88,8 @@ export const managementMenu = [
       ['/admin-settings-containers', 'Settings Containers'],
       ['/admin-ip-lists', 'IP Lists'],
       ['/admin-queue-groups', 'Queue Groups'],
+      ['/admin-phone-aliases', 'Phone Aliases'],
+      ['/admin-group-aliases', 'Group Aliases'],
     ],
   },
   {

@@ -28,6 +28,7 @@ import { TrunkConditions, normalizeTrunkConditions } from '../configuration-revi
 import { registerFilter, registerViews } from './register-views'
 import { outboundCatalog, vendorCost, type OutboundRow } from './outbound-register'
 import './outbound.css'
+import './dialplan-compact.css'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { ActionForm, type FormValues, type InputField } from '../RegisterTools'
 import { Button, PageHeader, EmptyState, ErrorState, RegisterSummary, Skeleton, Modal, Status } from '../../ui'
@@ -86,6 +87,19 @@ const compactColumns: Record<string, string[]> = {
   'status-groups': ['statuses'],
   'cid-groups': ['sources', 'strategy', 'active'],
   'vm-message-groups': ['messages', 'rotation', 'active'],
+}
+
+/** The line a VICIdial carrier's Dialplan Entry would hold for this pattern (display only; nothing is published). */
+export function dialplanEntry(f: Record<string, unknown>): string {
+  const pattern = String(f.pattern ?? '').trim()
+  if (!pattern) return '—'
+  const exten = /^[_0-9*#]/.test(pattern) ? pattern : '_' + pattern
+  const strip = Number(f.strip ?? 0)
+  const digits = '${EXTEN' + (strip > 0 ? ':' + strip : '') + '}'
+  const action = String(f.action ?? 'Route')
+  if (action === 'Reject') return 'exten => ' + exten + ',1,Hangup()'
+  const trunk = String(f.trunk_code ?? '').trim()
+  return 'exten => ' + exten + ',1,Dial(' + (trunk ? 'SIP/' + trunk + '/' : 'Local/') + String(f.prepend ?? '') + digits + ',,tTo)'
 }
 
 function configurationMetrics(kind: string, rows: Row[], total: number) {
@@ -437,7 +451,7 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
       ...(uploading ? {audio:z.string().min(1,'Choose a PCM WAV file.')} : {})})}
     onClose={() => setEditor(null)} onSave={save} />
   return (
-    <div className={outbound||inbox||compactColumns[kind]?'outbound-register':'page-stack'}>
+    <div className={(outbound||inbox||compactColumns[kind]?'outbound-register':'page-stack')+(kind==='dialplan-entries'||kind==='dial-patterns'?' dp-compact':'')}>
       <PageHeader title={defaults ? 'Global Settings' : d.title} description={outbound?.description(outboundRows)??d.description}>
         {kind === 'cid-apis' && <Link className="btn btn-secondary" to={prefix+'/caller-id-sources'}>Caller ID sources</Link>}
         {kind === 'dial-patterns' && <Link className="btn btn-secondary" to={prefix + '/dialplan-entries'}>Custom dialplans</Link>}
@@ -601,6 +615,7 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
             ...(kind === 'load-balancing' ? [{ id: 'headroom', label: 'Available in scenario', value: (r: Row) =>
               r.fields.status !== 'ready' ? 0 : r.fields.used_channels == null ? 'Unknown'
               : Math.max(0, Number(r.fields.channel_limit) - Number(r.fields.used_channels) - Number(r.fields.reserve)) }] : []),
+            ...(kind === 'dial-patterns' ? [{ id: 'dialplan', label: 'Dialplan entry', value: (r: Row) => dialplanEntry(r.fields) }] : []),
             { id: 'revision', label: 'Revision', value: (r) => r.version },
           ]}
           actions={

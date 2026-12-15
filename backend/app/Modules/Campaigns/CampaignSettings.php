@@ -19,7 +19,7 @@ final class CampaignSettings
         'next_dial_my_callbacks', 'scheduled_callbacks_force_dial', 'scheduled_callbacks_auto_reschedule', 'callback_hours_block', 'callback_list_calltime',
         'callback_active_limit_override', 'scheduled_callbacks_timezones_container', 'local_call_time',
         'manual_dial_call_time_check', 'daily_limit_manual', 'daily_call_count_limit', 'campaign_recording', 'enable_xfer_presets', 'hide_xfer_number_to_dial',
-        'xferconf_a_number', 'xferconf_b_number', 'xferconf_c_number', 'xferconf_d_number', 'xferconf_e_number', 'quick_transfer_button', 'campaign_description', 'use_campaign_dnc', 'use_other_campaign_dnc', 'cid_group_id', 'screen_labels', 'disable_alter_custphone', 'timer_action', 'timer_action_seconds', 'timer_action_message', 'agent_clipboard_copy', 'script_top_dispo', 'crm_popup_login', 'crm_login_address', 'pause_max_exceptions', 'pause_after_next_call', 'comments_dispo_screen', 'manual_dial_override', 'status_display_fields', 'comments_callback_screen', 'comments_all_tabs'];
+        'xferconf_a_number', 'xferconf_b_number', 'xferconf_c_number', 'xferconf_d_number', 'xferconf_e_number', 'quick_transfer_button', 'campaign_description', 'use_campaign_dnc', 'use_other_campaign_dnc', 'cid_group_id', 'screen_labels', 'disable_alter_custphone', 'timer_action', 'timer_action_seconds', 'timer_action_message', 'agent_clipboard_copy', 'script_top_dispo', 'crm_popup_login', 'crm_login_address', 'pause_max_exceptions', 'pause_after_next_call', 'comments_dispo_screen', 'manual_dial_override', 'status_display_fields', 'comments_callback_screen', 'comments_all_tabs', 'dial_prefix', 'manual_dial_prefix'];
 
     /** What the softphone does when no campaign is set up on the VICIdial screens (today's behaviour). */
     private const NEUTRAL = ['per_call_notes' => 'ENABLED', 'wrapup_seconds' => '0', 'wrapup_message' => '', 'wrapup_bypass' => 'ENABLED',
@@ -34,7 +34,7 @@ final class CampaignSettings
         'callback_active_limit_override' => 'N', 'scheduled_callbacks_timezones_container' => '', 'local_call_time' => '24hours',
         'manual_dial_call_time_check' => 'DISABLED', 'daily_limit_manual' => 'DISABLED', 'daily_call_count_limit' => '0', 'campaign_recording' => 'ONDEMAND',
         'enable_xfer_presets' => 'DISABLED', 'hide_xfer_number_to_dial' => 'DISABLED', 'xferconf_a_number' => '', 'xferconf_b_number' => '', 'xferconf_c_number' => '', 'xferconf_d_number' => '',
-        'xferconf_e_number' => '', 'quick_transfer_button' => 'N', 'campaign_description' => '', 'use_campaign_dnc' => 'N', 'use_other_campaign_dnc' => '', 'cid_group_id' => '', 'screen_labels' => '', 'disable_alter_custphone' => 'N', 'timer_action' => 'NONE', 'timer_action_seconds' => '1', 'timer_action_message' => '', 'agent_clipboard_copy' => 'NONE', 'script_top_dispo' => 'N', 'crm_popup_login' => 'N', 'crm_login_address' => '', 'pause_max_exceptions' => '', 'pause_after_next_call' => 'DISABLED', 'comments_dispo_screen' => 'DISABLED', 'manual_dial_override' => 'NONE', 'status_display_fields' => 'CALLID', 'comments_callback_screen' => 'DISABLED', 'comments_all_tabs' => 'DISABLED'];
+        'xferconf_e_number' => '', 'quick_transfer_button' => 'N', 'campaign_description' => '', 'use_campaign_dnc' => 'N', 'use_other_campaign_dnc' => '', 'cid_group_id' => '', 'screen_labels' => '', 'disable_alter_custphone' => 'N', 'timer_action' => 'NONE', 'timer_action_seconds' => '1', 'timer_action_message' => '', 'agent_clipboard_copy' => 'NONE', 'script_top_dispo' => 'N', 'crm_popup_login' => 'N', 'crm_login_address' => '', 'pause_max_exceptions' => '', 'pause_after_next_call' => 'DISABLED', 'comments_dispo_screen' => 'DISABLED', 'manual_dial_override' => 'NONE', 'status_display_fields' => 'CALLID', 'comments_callback_screen' => 'DISABLED', 'comments_all_tabs' => 'DISABLED', 'dial_prefix' => '', 'manual_dial_prefix' => ''];
 
     public function __construct(private readonly CampaignAccess $access) {}
 
@@ -238,6 +238,23 @@ final class CampaignSettings
         $settings += ['hotkeys_active' => 'Y', 'manual_dial_allowed' => 'Y', 'transfers_allowed' => 'Y', 'recording_allowed' => $settings['campaign_recording'] === 'NEVER' ? 'N' : 'Y', 'agent_only_callbacks_allowed' => 'N'];
 
         return ['campaign' => $campaign, 'settings' => $settings];
+    }
+
+    /**
+     * The digits VICIdial puts in front of a manual call: the Manual Dial Prefix, else the campaign's Dial Prefix.
+     * "9" is the screen's untouched default, not a choice, so it adds nothing (existing campaigns keep dialing as before).
+     *
+     * @param array<string, string> $settings the effective settings
+     */
+    public static function dialPrefix(array $settings): string
+    {
+        $manual = preg_replace('/[^0-9*#]/', '', (string) ($settings['manual_dial_prefix'] ?? '')) ?? '';
+        if ($manual !== '') {
+            return $manual;
+        }
+        $prefix = preg_replace('/[^0-9*#]/', '', (string) ($settings['dial_prefix'] ?? '')) ?? '';
+
+        return $prefix === '9' ? '' : $prefix;
     }
 
     /** @return list<array<string, mixed>> the published options of each live campaign the member can use */

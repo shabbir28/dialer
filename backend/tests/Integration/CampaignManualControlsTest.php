@@ -73,6 +73,21 @@ final class CampaignManualControlsTest extends WorkspaceTestCase
         $this->assertNull(app(\App\Modules\Campaigns\CampaignSettings::class)->manualDialRefusal($open, $org2, '2145550001'));
     }
 
+    public function test_manual_dial_prefix_wins_over_the_campaign_dial_prefix_and_the_untouched_9_adds_nothing(): void
+    {
+        $prefix = \App\Modules\Campaigns\CampaignSettings::dialPrefix(...);
+        $this->assertSame('', $prefix(['dial_prefix' => '9', 'manual_dial_prefix' => '']), 'the default 9 is not a choice');
+        $this->assertSame('', $prefix([]));
+        $this->assertSame('011', $prefix(['dial_prefix' => '011', 'manual_dial_prefix' => '']));
+        $this->assertSame('8', $prefix(['dial_prefix' => '011', 'manual_dial_prefix' => '8']));
+        $this->assertSame('9', $prefix(['dial_prefix' => '1', 'manual_dial_prefix' => '9']), 'an explicit manual prefix is kept');
+        $this->assertSame('81', $prefix(['dial_prefix' => '', 'manual_dial_prefix' => '8 (1)x']), 'only dialable characters survive');
+
+        [, $agent, , $base] = $this->agent(['dial_prefix' => '011', 'manual_dial_prefix' => '']);
+        $this->asMember($agent);
+        $this->getJson($base.'/softphone/campaign-settings')->assertOk()->assertJsonPath('data.settings.dial_prefix', '011')->assertJsonPath('data.settings.manual_dial_prefix', '');
+    }
+
     public function test_recording_and_transfer_presets_follow_the_campaign(): void
     {
         [, $never, , $base] = $this->agent(['campaign_recording' => 'NEVER']);
