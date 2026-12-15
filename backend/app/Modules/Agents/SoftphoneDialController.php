@@ -60,7 +60,8 @@ final class SoftphoneDialController
         $cidGroup = \App\Modules\Agents\CidGroup::pick($organization, (string) (app(\App\Modules\Campaigns\CampaignSettings::class)->effective($request->user(), $organization)['settings']['cid_group_id'] ?? ''), $destination);
         abort_if($campaigns->forMember($request->user(), $organization)['approved_manual_only'] && ! $eligibility['eligible'],
             403, 'Your campaign allows manual dialing of approved numbers only.');
-        $input = ['extension' => $number, 'destination' => $destination, 'caller_id' => $cidGroup ?: $dids->picked($organization, $request->user(), $line)
+        $prefix = \App\Modules\Campaigns\CampaignSettings::dialPrefix(app(\App\Modules\Campaigns\CampaignSettings::class)->effective($request->user(), $organization)['settings'] ?? []);
+        $input = ['extension' => $number, 'destination' => $prefix.$destination, 'caller_id' => $cidGroup ?: $dids->picked($organization, $request->user(), $line)
             ?: ($areaCodes->for($organization, $destination) ?? ($dids->selected($organization, $request->user(), $line) ?: $extensions->callerId($organization, $number)))];
         $endpoint = SoftphoneExtension::browserEndpoint($line, $request->user());
         if ($endpoint !== $number) {
