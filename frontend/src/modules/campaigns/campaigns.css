@@ -143,3 +143,6 @@
 .vc-did .vc-did-edit:hover { color: var(--accent); }
 .vc-did { align-items: flex-start; }
 .vc-did small { flex-basis: 100%; }
+
+.vc-ipbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.vc-ipbtns .btn { width: 100%; justify-content: center; }

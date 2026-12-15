@@ -182,23 +182,33 @@ function AddDid({ orgBase, trunks, campaign, edit, initial, onClose }: { orgBase
   const lineOf = (code: string) => trunkLine(known.find((t) => t.code === code)) || code
   const free = trunks.filter((t) => !chosen.includes(t.code))
   const freshOk = fresh.name.trim() !== '' && fresh.host.trim() !== '' && Number(fresh.port) >= 1 && Number(fresh.port) <= 65535
-  function addPicked() {
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState('')
+  const publicIp = /^(?!10\.|127\.|0\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/.test(fresh.host.trim())
+  /** Adds the picked IP to this number. A new IP is saved to the SIP Trunk Inventory at once, which also opens it on the call server. */
+  async function addPicked(another: boolean) {
+    setProblem('')
     if (pick === NEW_TRUNK) {
-      if (!freshOk) return
+      if (!freshOk || busy) return
       const code = 'TRK-' + crypto.randomUUID().slice(0, 12).toUpperCase()
+      setBusy(true)
+      try {
+        await apiRequest(orgBase + '/carrier-assets', { method: 'POST', body: JSON.stringify({ name: fresh.name.trim(), code, kind: 'carrier', provider_key: null, profile: {
+          group_id: 1, driver: 'PJSIP', peer: 'Other SIP peer', host: fresh.host.trim(), port: Number(fresh.port), transport: fresh.transport, auth: 'IP allowlist', codec: 'PCMU',
+          dtmf: 'RFC4733', media: 'RTP', three_way: 'disabled', channel_limit: 1, status: 'ready' } }) })
+      } catch (failure) {
+        setProblem(errorText(failure)); setBusy(false); return
+      }
       setCreated([...created, { code, name: fresh.name.trim(), host: fresh.host.trim(), port: fresh.port, transport: fresh.transport }])
       setChosen([...chosen, code]); setFresh({ name: '', host: '', port: '5060', transport: 'UDP' })
+      await Promise.all([cache.invalidateQueries({ queryKey: ['did-trunk-assets', orgBase] }), cache.invalidateQueries({ queryKey: ['did-trunk-profiles', orgBase] })])
+      setBusy(false)
+      notify('IP saved and allowed on the call server')
     } else if (pick) setChosen([...chosen, pick])
-    setPick('')
+    setPick(another ? NEW_TRUNK : '')
   }
   const save = useMutation({
     mutationFn: async () => {
-      // New IPs go into the SIP Trunk Inventory (allowed by IP) first; the number then points at all of its IPs.
-      for (const t of created.filter((c) => chosen.includes(c.code))) {
-        await apiRequest(orgBase + '/carrier-assets', { method: 'POST', body: JSON.stringify({ name: t.name, code: t.code, kind: 'carrier', provider_key: null, profile: {
-          group_id: 1, driver: 'PJSIP', peer: 'Other SIP peer', host: t.host, port: Number(t.port), transport: t.transport, auth: 'IP allowlist', codec: 'PCMU',
-          dtmf: 'RFC4733', media: 'RTP', three_way: 'disabled', channel_limit: 1, status: 'ready' } }) })
-      }
       if (edit) return apiRequest(orgBase + '/campaign-dids/' + edit.id, { method: 'PATCH', body: JSON.stringify({ did: number.trim(), carrier_codes: chosen }) })
       return apiRequest(orgBase + '/campaign-dids', { method: 'POST', body: JSON.stringify({ did: number.trim(), scope, ...(scope === 'campaign' && campaign ? { campaign_id: campaign.id } : {}), carrier_codes: chosen }) })
     },
@@ -211,7 +221,7 @@ function AddDid({ orgBase, trunks, campaign, edit, initial, onClose }: { orgBase
   const name = campaign?.name ?? edit?.campaign_name ?? 'every campaign'
   return (
     <Modal title={(edit ? 'Edit DID · ' : 'Add a DID · ') + name} onClose={() => { if (!save.isPending) onClose() }}>
-      <form className="vc-didform" onSubmit={(e) => { e.preventDefault(); if (pick && (pick !== NEW_TRUNK || freshOk)) addPicked(); else save.mutate() }}>
+      <form className="vc-didform" onSubmit={(e) => { e.preventDefault(); if (pick) { if (pick !== NEW_TRUNK || freshOk) void addPicked(false) } else save.mutate() }}>
         {!edit && <div className="vc-choice" role="radiogroup" aria-label="Type of number">
           <label className={scope === 'campaign' ? 'on' : ''}><input type="radio" name="scope" checked={scope === 'campaign'} onChange={() => setScope('campaign')} />
             <PhoneCall size={18} aria-hidden="true" /><b>Campaign DID</b><small>Calls to this number reach only {name}'s agents.</small></label>
@@ -225,7 +235,7 @@ function AddDid({ orgBase, trunks, campaign, edit, initial, onClose }: { orgBase
           <legend>Allow the carrier's IPs (whitelist)</legend>
           {chosen.length > 0 && <ul className="vc-iplist" aria-label="Allowed IPs">
             {chosen.map((code) => <li key={code}><span>{lineOf(code)}</span>
-              <button type="button" aria-label={'Remove ' + lineOf(code)} onClick={() => { setChosen(chosen.filter((c) => c !== code)); setCreated(created.filter((c) => c.code !== code)) }}><X size={12} /></button></li>)}
+              <button type="button" aria-label={'Remove ' + lineOf(code)} onClick={() => setChosen(chosen.filter((c) => c !== code))}><X size={12} /></button></li>)}
           </ul>}
           <label className="vc-row"><span className="vc-label">{chosen.length ? 'Add another IP' : 'SIP trunk'}</span>
             <select aria-label="SIP trunk" value={pick} onChange={(e) => setPick(e.target.value)}>
@@ -241,13 +251,17 @@ function AddDid({ orgBase, trunks, campaign, edit, initial, onClose }: { orgBase
               <label className="vc-row"><span className="vc-label">Transport</span>
                 <select aria-label="Transport" value={fresh.transport} onChange={(e) => setFresh({ ...fresh, transport: e.target.value })}><option>UDP</option><option>TCP</option><option>TLS</option></select></label>
             </div>
-            <small className="vc-muted">Saved in the SIP Trunk Inventory with authentication "IP allowlist".</small>
+            <small className="vc-muted">{fresh.host.trim() && !publicIp ? 'Only a public IPv4 address is opened on the call server firewall.' : 'Saved in the SIP Trunk Inventory (authentication "IP allowlist") and allowed on the call server.'}</small>
           </div>}
-          {pick && <Button type="button" onClick={addPicked} disabled={pick === NEW_TRUNK && !freshOk}>Add this IP</Button>}
+          {problem && <p className="vc-error" role="alert">{problem}</p>}
+          {pick && <div className="vc-ipbtns">
+            <Button type="button" variant="primary" onClick={() => void addPicked(false)} disabled={busy || (pick === NEW_TRUNK && !freshOk)}>{busy ? 'Saving IP…' : 'Add this IP'}</Button>
+            <Button type="button" onClick={() => void addPicked(true)} disabled={busy || (pick === NEW_TRUNK && !freshOk)}>Add &amp; add another IP</Button>
+          </div>}
         </fieldset>
         <p className="vc-muted">Either way the agent who has been free the longest is rung first. Agents who are paused, on a call or in Manual mode are skipped.</p>
         {save.isError && <p className="vc-error" role="alert">{errorText(save.error)}</p>}
-        <div className="actions"><Button type="submit" variant="primary" disabled={save.isPending || !number.trim() || !!pick} onClick={(e) => { e.preventDefault(); save.mutate() }}>{save.isPending ? 'Saving…' : edit ? 'Save changes' : 'Add number'}</Button><Button type="button" onClick={onClose} disabled={save.isPending}>Cancel</Button></div>
+        <div className="actions"><Button type="submit" variant="primary" disabled={save.isPending || busy || !number.trim() || !!pick} onClick={(e) => { e.preventDefault(); save.mutate() }}>{save.isPending ? 'Saving…' : edit ? 'Save changes' : 'Add number'}</Button><Button type="button" onClick={onClose} disabled={save.isPending}>Cancel</Button></div>
       </form>
     </Modal>
   )
