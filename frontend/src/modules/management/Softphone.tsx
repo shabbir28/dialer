@@ -67,11 +67,11 @@ function ExtensionPicker({ options, value, onChange }: { options: TransferTarget
   const shown = options.filter((option) => (option.number + ' ' + option.name).toLowerCase().includes(needle))
   return (
     <div className="phone-picker">
-      <input role="searchbox" aria-label="Search extensions" placeholder="Search extension or name" value={query} onChange={(e) => setQuery(e.target.value)} />
+      <input role="searchbox" aria-label="Search extensions" placeholder="Search extension or name" value={query} onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault() }} onChange={(e) => setQuery(e.target.value)} />
       <ul role="listbox" aria-label="Extensions">
         {shown.map((option) => (
           <li key={option.number} role="option" aria-selected={value === option.number}>
-            <button type="button" aria-pressed={value === option.number} disabled={option.available === false} className={'phone-target is-' + (option.status ?? 'available')} onClick={() => onChange(option.number)}>
+            <button type="button" aria-pressed={value === option.number} disabled={option.available === false && option.status !== 'on_call'} className={'phone-target is-' + (option.status ?? 'available')} onClick={() => onChange(option.number)}>
               <span className="phone-target-dot" aria-hidden="true" />
               <span><b>{option.number}</b> · {option.name}</span>
               <em>{targetStatus[option.status ?? 'available']}</em>
@@ -454,6 +454,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     refetchInterval: 4000,
   })
   const pickedTarget = targets.data?.data.extensions.find((row) => row.number === transfer)
+  const pickedBusy = liveMode && transferMode !== 'queue' && pickedTarget?.status === 'on_call' && !!targets.data?.data.queues[0]
   const pickedReady = !targets.data?.data.extensions.length || pickedTarget?.available !== false
   const play = useTones(sound)
 
@@ -1067,7 +1068,13 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                   )}
                   {warm === 'conference' && <p role="status" className="phone-live"><Users size={14} /> Three-way call with {warmWith}. When you leave, they and the customer stay connected.</p>}
                   {panel === 'transfer' && canTransfer && warm === 'none' && (
-                    <form className="phone-transfer" onSubmit={(e) => { e.preventDefault(); if (transferMode === 'queue') void submitQueue(); else void submitTransfer() }}>
+                    <form className="phone-transfer" onSubmit={(e) => {
+                      e.preventDefault()
+                      // Only the confirm button transfers: pressing Enter in the search box or choosing an extension never does.
+                      const by = (e.nativeEvent as SubmitEvent).submitter as HTMLElement | null
+                      if (!by || by.dataset.confirmTransfer !== 'yes') return
+                      if (transferMode === 'queue' || pickedBusy) void submitQueue(); else void submitTransfer()
+                    }}>
                       {liveMode && (
                         <div className="phone-pair" role="group" aria-label="Transfer type">
                           {blindAllowed && <Button aria-pressed={transferMode === 'blind'} onClick={() => setTransferMode('blind')}>Transfer</Button>}
@@ -1088,8 +1095,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                           ? <Field label="Transfer to"><ExtensionPicker options={targets.data.data.extensions} value={transfer} onChange={setTransfer} /></Field>
                           : <Field label="Transfer to"><input value={transfer} maxLength={36} onChange={(e) => setTransfer(e.target.value.trim())} placeholder={targets.isPending && targets.fetchStatus !== 'idle' ? 'Loading extensions…' : 'Extension or number'} /></Field>}
                       {transferMode === 'queue' && liveMode
-                        ? <Button type="submit" variant="primary" disabled={!targets.data?.data.queues[0] || requestingAction}>Transfer to queue</Button>
-                        : <Button type="submit" variant="primary" disabled={!NUMBER.test(transfer) || !pickedReady || (!!targets.data?.data.extensions.length && !pickedTarget) || requestingAction}>{transferMode === 'warm' && liveMode ? 'Start consult' : 'Transfer call'}</Button>}
+                        ? <Button type="submit" data-confirm-transfer="yes" variant="primary" disabled={!targets.data?.data.queues[0] || requestingAction}>Transfer to queue</Button>
+                        : <Button type="submit" data-confirm-transfer="yes" variant="primary" disabled={!NUMBER.test(transfer) || (!pickedReady && !pickedBusy) || (!!targets.data?.data.extensions.length && !pickedTarget) || requestingAction}>{pickedBusy ? 'Send to queue (' + transfer + ' is on a call)' : transferMode === 'warm' && liveMode ? 'Start consult' : 'Transfer call'}</Button>}
                     </form>
                   )}
                   <MicrophoneCheck muted={muted || held} live={liveMode} />
