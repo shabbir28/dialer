@@ -4,6 +4,7 @@
 .ll-field{display:grid;grid-template-columns:110px minmax(0,1fr);align-items:center;gap:10px;margin-bottom:12px}
 .ll-field>span{font-size:13px;font-weight:600;opacity:.85}
 .ll-field input{width:100%;height:36px;padding:0 10px;border-radius:8px;border:1px solid color-mix(in srgb,currentColor 38%,transparent);background:color-mix(in srgb,currentColor 9%,transparent);font-size:13px}
+.ll-field select{width:100%;height:36px;padding:0 10px;border-radius:8px;border:1px solid color-mix(in srgb,currentColor 38%,transparent);background:color-mix(in srgb,currentColor 9%,transparent);font-size:13px}
 .ll-field input[type=file]{padding:4px 6px;height:auto;min-height:36px;cursor:pointer}
 .ll-field input[type=file]::file-selector-button{margin-right:10px;padding:5px 12px;border:0;border-radius:6px;background:var(--accent,#38bdf8);color:#06202b;font-weight:600;cursor:pointer}
 .ll-field input:focus-visible{outline:2px solid color-mix(in srgb,var(--accent,#38bdf8) 40%,transparent);border-color:var(--accent,#38bdf8)}

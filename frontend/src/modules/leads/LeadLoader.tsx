@@ -1,8 +1,9 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, EmptyState, PageHeader } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
 import { apiRequest } from '../../workspace-api'
+import { readDirectory } from '../organizations/directory'
 import { CHUNK, guessTarget, mapRows, normalisePhone, readSheetFile, type ParsedSheet, type Target } from './bulk-load'
 import './lead-loader.css'
 
@@ -25,6 +26,13 @@ export function LeadLoader() {
   const [sheet, setSheet] = useState<ParsedSheet | null>(null)
   const [fileName, setFileName] = useState('')
   const [name, setName] = useState('')
+  const [campaignId, setCampaignId] = useState('')
+  const [listId, setListId] = useState<number | null>(null)
+  const canPickCampaign = !!session?.permissions.includes('campaigns.read')
+  const campaigns = useQuery({ queryKey: ['loader-campaigns', orgId], enabled: !!orgId && canPickCampaign,
+    queryFn: ({ signal }) => readDirectory<{ id: number; name: string; parent_id?: number | null; archived_at?: string | null }>('/api/v1/organizations/' + orgId + '/campaigns', signal) })
+  const liveCampaigns = (campaigns.data ?? []).filter((c) => !c.archived_at).sort((a, b) => a.name.localeCompare(b.name))
+  const [dupcheck, setDupcheck] = useState<'none' | 'list' | 'system'>('system')
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState('')
   const [error, setError] = useState('')
@@ -61,10 +69,12 @@ export function LeadLoader() {
     try {
       const listName = (name.trim() || fileName.replace(/\.[^.]+$/, '') || 'New list').slice(0, 120)
       const { data: created } = await apiRequest<ListRow>(base, { method: 'POST', body: JSON.stringify({ name: listName }) })
+      setListId(created.id)
+      if (campaignId) await apiRequest(base + '/' + created.id + '/campaign', { method: 'PUT', body: JSON.stringify({ campaign_id: Number(campaignId) }) })
       for (let from = 0; from < mapped.length; from += CHUNK) {
         setProgress('Loading ' + Math.min(from + CHUNK, mapped.length).toLocaleString() + ' of ' + mapped.length.toLocaleString() + '…')
         const { data } = await apiRequest<BulkResult>(base + '/' + created.id + '/bulk-imports', { method: 'POST', body: JSON.stringify({
-          mode: 'apply', provenance: 'authorized-import', dupcheck: 'list', usacan_check: 'none', state_conversion: false, phone_length: null, phone_code: null,
+          mode: 'apply', provenance: 'authorized-import', dupcheck, usacan_check: 'none', state_conversion: false, phone_length: null, phone_code: null,
           rows: mapped.slice(from, from + CHUNK) }) })
         sum.accepted += data.accepted; sum.duplicates += data.duplicates; sum.rejected += data.quarantined_total
         for (const q of data.quarantined) sum.reasons[q.reason] = (sum.reasons[q.reason] ?? 0) + 1
@@ -83,21 +93,34 @@ export function LeadLoader() {
       <div className="ll-card">
         {done ? (
           <>
-            <h2>Leads added</h2>
+            <h2>Leads added{listId !== null && ' to list ' + listId}</h2>
             <div className="ll-stats" role="status">
               <div><b>{done.accepted.toLocaleString()}</b><span>added</span></div>
               <div><b>{done.duplicates.toLocaleString()}</b><span>duplicates skipped</span></div>
               <div><b>{done.rejected.toLocaleString()}</b><span>rejected</span></div>
             </div>
             {Object.keys(done.reasons).length > 0 && <p className="ll-hint">Rejected: {Object.entries(done.reasons).map(([k, n]) => n + ' ' + (REASON_LABEL[k] ?? k)).join(', ')}.</p>}
-            <div className="ll-actions"><Button onClick={() => { setDone(null); setSheet(null); setFileName(''); setName('') }}>Add another file</Button></div>
+            <div className="ll-actions"><Button onClick={() => { setDone(null); setSheet(null); setFileName(''); setName(''); setListId(null) }}>Add another file</Button></div>
           </>
         ) : (
           <form onSubmit={(e) => void load(e)}>
+            <label className="ll-field"><span>List ID</span>
+              <input value="Assigned automatically" readOnly disabled /></label>
             <label className="ll-field"><span>Name</span>
               <input value={name} maxLength={120} placeholder={fileName ? fileName.replace(/\.[^.]+$/, '') : 'e.g. December leads'} onChange={(e) => setName(e.target.value)} disabled={!canEdit || busy} /></label>
+            {canPickCampaign && <label className="ll-field"><span>Campaign</span>
+              <select value={campaignId} onChange={(e) => setCampaignId(e.target.value)} disabled={!canEdit || busy}>
+                <option value="">No campaign</option>
+                {liveCampaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select></label>}
             <label className="ll-field"><span>Choose file</span>
               <input type="file" accept=".csv,.xlsx,.txt" disabled={!canEdit || busy} onChange={(e) => void choose(e.target.files?.[0])} /></label>
+            <label className="ll-field"><span>Duplicate check</span>
+              <select value={dupcheck} onChange={(e) => setDupcheck(e.target.value as typeof dupcheck)} disabled={!canEdit || busy}>
+                <option value="system">Skip numbers already in any list</option>
+                <option value="list">Skip repeats inside this file only</option>
+                <option value="none">No duplicate check</option>
+              </select></label>
             {sheet && <p className="ll-hint">{allRows.length.toLocaleString()} rows found in {fileName} · {hasHeader ? 'columns matched by their headings' : 'read as the standard VICIdial layout'}.</p>}
             {sheet && !targets.includes('phone_number') && <p className="sc-error" role="alert">No phone number column was found in this file.</p>}
             {error && <p className="sc-error" role="alert">{error}</p>}
