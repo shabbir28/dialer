@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, EmptyState, PageHeader } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
-import { apiRequest } from '../../workspace-api'
+import { ApiError, apiRequest } from '../../workspace-api'
 import { readDirectory } from '../organizations/directory'
 import { CHUNK, guessTarget, mapRows, normalisePhone, readSheetFile, type ParsedSheet, type Target } from './bulk-load'
 import './lead-loader.css'
@@ -10,7 +10,7 @@ import './lead-loader.css'
 /** VICIdial's standard file format: the columns in this order (used when the file has no header row). */
 const STANDARD: Target[] = ['vendor_lead_code', 'source_id', 'ignore', 'phone_code', 'phone_number', 'title', 'first_name', 'middle_initial', 'last_name', 'address', 'address2', 'address3',
   'city', 'state', 'province', 'zip', 'country_code', 'ignore', 'date_of_birth', 'alt_phone', 'email', 'ignore', 'comments', 'rank', 'owner']
-interface ListRow { id: number }
+interface ListRow { id: number; archived_at?: string | null }
 interface BulkResult { accepted: number; duplicates: number; quarantined_total: number; quarantined: { reason: string }[] }
 const REASON_LABEL: Record<string, string> = { invalid_phone: 'bad phone number', suppressed: 'suppressed', invalid_area_code: 'invalid area code' }
 
@@ -27,7 +27,15 @@ export function LeadLoader() {
   const [fileName, setFileName] = useState('')
   const [name, setName] = useState('')
   const [campaignId, setCampaignId] = useState('')
-  const [listId, setListId] = useState<number | null>(null)
+  const [listId, setListId] = useState<number | null>(null)   // the list that was just created
+  const [idText, setIdText] = useState('')
+  const [idEdited, setIdEdited] = useState(false)
+  const base0 = '/api/v1/organizations/' + orgId + '/lead-lists'
+  const existing = useQuery({ queryKey: ['loader-list-ids', orgId], enabled: !!orgId,
+    queryFn: ({ signal }) => readDirectory<ListRow>(base0 + '?include_archived=1', signal) })
+  // List IDs run on from 1001: the next one after the highest in use (the server has the last word).
+  const nextId = Math.max(1000, ...(existing.data ?? []).map((l) => l.id)) + 1
+  const idValue = idEdited ? idText : String(nextId)
   const canPickCampaign = !!session?.permissions.includes('campaigns.read')
   const campaigns = useQuery({ queryKey: ['loader-campaigns', orgId], enabled: !!orgId && canPickCampaign,
     queryFn: ({ signal }) => readDirectory<{ id: number; name: string; parent_id?: number | null; archived_at?: string | null }>('/api/v1/organizations/' + orgId + '/campaigns', signal) })
@@ -68,7 +76,20 @@ export function LeadLoader() {
     const sum = { accepted: 0, duplicates: 0, rejected: 0, reasons: {} as Record<string, number> }
     try {
       const listName = (name.trim() || fileName.replace(/\.[^.]+$/, '') || 'New list').slice(0, 120)
-      const { data: created } = await apiRequest<ListRow>(base, { method: 'POST', body: JSON.stringify({ name: listName }) })
+      const wanted = Number(idValue)
+      if (!Number.isInteger(wanted) || wanted < 1001) throw new Error('List ID must be a whole number from 1001.')
+      let created: ListRow | null = null
+      // An ID the person typed must be free; one we suggested moves on to the next free ID if another list took it meanwhile.
+      for (let attempt = 0; created === null; attempt++) {
+        try {
+          created = (await apiRequest<ListRow>(base, { method: 'POST', body: JSON.stringify({ name: listName, list_id: wanted + attempt }) })).data
+        } catch (cause) {
+          const clash = cause instanceof ApiError && cause.status === 422 && 'list_id' in cause.fields
+          if (!clash) throw cause
+          if (idEdited) throw new Error('List ID ' + wanted + ' is already used by another list.')
+          if (attempt >= 20) throw cause
+        }
+      }
       setListId(created.id)
       if (campaignId) await apiRequest(base + '/' + created.id + '/campaign', { method: 'PUT', body: JSON.stringify({ campaign_id: Number(campaignId) }) })
       for (let from = 0; from < mapped.length; from += CHUNK) {
@@ -80,7 +101,7 @@ export function LeadLoader() {
         for (const q of data.quarantined) sum.reasons[q.reason] = (sum.reasons[q.reason] ?? 0) + 1
       }
       setDone(sum)
-      await cache.invalidateQueries({ queryKey: ['register'] })
+      await cache.invalidateQueries({ queryKey: ['register'] }); await cache.invalidateQueries({ queryKey: ['loader-list-ids'] })
     } catch (cause) {
       setError((cause instanceof Error ? cause.message : 'Could not load the leads.') + (sum.accepted ? ' ' + sum.accepted.toLocaleString() + ' leads were already loaded.' : ''))
     } finally { setBusy(false); setProgress('') }
@@ -100,12 +121,13 @@ export function LeadLoader() {
               <div><b>{done.rejected.toLocaleString()}</b><span>rejected</span></div>
             </div>
             {Object.keys(done.reasons).length > 0 && <p className="ll-hint">Rejected: {Object.entries(done.reasons).map(([k, n]) => n + ' ' + (REASON_LABEL[k] ?? k)).join(', ')}.</p>}
-            <div className="ll-actions"><Button onClick={() => { setDone(null); setSheet(null); setFileName(''); setName(''); setListId(null) }}>Add another file</Button></div>
+            <div className="ll-actions"><Button onClick={() => { setDone(null); setSheet(null); setFileName(''); setName(''); setListId(null); setIdEdited(false); setIdText('') }}>Add another file</Button></div>
           </>
         ) : (
           <form onSubmit={(e) => void load(e)}>
             <label className="ll-field"><span>List ID</span>
-              <input value="Assigned automatically" readOnly disabled /></label>
+              <input type="number" min={1001} step={1} inputMode="numeric" value={idValue} disabled={!canEdit || busy}
+                onChange={(e) => { setIdText(e.target.value); setIdEdited(true) }} /></label>
             <label className="ll-field"><span>Name</span>
               <input value={name} maxLength={120} placeholder={fileName ? fileName.replace(/\.[^.]+$/, '') : 'e.g. December leads'} onChange={(e) => setName(e.target.value)} disabled={!canEdit || busy} /></label>
             {canPickCampaign && <label className="ll-field"><span>Campaign</span>

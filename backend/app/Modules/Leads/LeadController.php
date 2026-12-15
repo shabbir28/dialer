@@ -96,7 +96,15 @@ final class LeadController
                     'fields' => $request->validated('fields', []),
                 ]);
                 $list->organization_id = $organization;
+                if (! $request->routeIs('key.*')) {
+                    // Lists made on the screens carry VICIdial-style List IDs: the one asked for, else the next free ID from 1001.
+                    DB::statement('select pg_advisory_xact_lock(1001)');
+                    $list->id = $request->validated('list_id') ?? max(1000, (int) DB::table('lead_lists')->max('id')) + 1;
+                }
                 $list->save();
+                if (! $request->routeIs('key.*')) {
+                    DB::statement("select setval(pg_get_serial_sequence('lead_lists', 'id'), greatest((select max(id) from lead_lists), (select last_value from lead_lists_id_seq)))");
+                }
                 if ($request->has('settings')) {
                     $this->preferences->save($request->user(), $organization, 'list', $list->id, 0, $request->validated('settings'));
                 }
