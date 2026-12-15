@@ -112,3 +112,20 @@ export const managementMenu = [
 ] satisfies { name: string; links: [string, string][] }[]
 
 export const menuLabels = new Map(managementMenu.flatMap((group) => group.links))
+
+/**
+ * Screens that are not needed in the daily sidebar (duplicates of another screen, or VICIdial-only extras). They stay reachable by
+ * address and from the search (Ctrl K); the sidebar simply does not list them.
+ */
+export const sidebarHidden = new Set([
+  '/bots', '/bot-settings', '/vicidial',
+  '/remote-agent-lines', '/servers',
+  '/queues', '/filter-phone-groups',
+  '/api-keys', '/organization-structure',
+  '/admin-phones', '/admin-carriers', '/admin-servers', '/admin-shifts', '/admin-conf-templates', '/admin-conferences', '/admin-screen-labels',
+  '/admin-screen-colors', '/admin-system-statuses', '/admin-status-groups', '/admin-cid-groups', '/admin-voicemail', '/admin-music-on-hold',
+  '/admin-vm-message-groups', '/admin-settings-containers', '/admin-queue-groups', '/admin-phone-aliases', '/admin-group-aliases',
+  '/soundboards', '/global-settings',
+])
+export const sidebarLinks = (group: { links: [string, string][] }) => group.links.filter(([path]) => !sidebarHidden.has(path))
+

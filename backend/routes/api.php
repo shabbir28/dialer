@@ -153,6 +153,7 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         'timeclock' => 'agents',
         'quality-control' => 'recordings',
         'state-call-times' => 'campaigns',
+        'campaign-dids' => 'campaigns',
         'dial-policy' => 'campaigns',
     ];
     foreach ($modules as $file => $domain) {

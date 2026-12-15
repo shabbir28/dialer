@@ -135,6 +135,12 @@
                   },
                   "settings": {
                     "$ref": "#/components/schemas/LeadListPreferences"
+                  },
+                  "list_id": {
+                    "type": "integer",
+                    "minimum": 1001,
+                    "maximum": 2147483647,
+                    "description": "The List ID to give the new list (1001 or higher, not used by any list). Omitted: the next free ID from 1001."
                   }
                 },
                 "required": [

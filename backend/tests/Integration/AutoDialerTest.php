@@ -227,4 +227,15 @@ final class AutoDialerTest extends WorkspaceTestCase
         self::assertCount(1, $this->dialer()->tick());
         $this->putJson($url, ['order' => 'top'])->assertOk();
     }
+
+    public function test_the_dialing_screen_lists_what_the_auto_dialer_did_with_masked_numbers(): void
+    {
+        $lead = DB::table('lead_records')->insertGetId(['organization_id' => $this->org, 'list_id' => $this->list, 'subject_ref' => 'fixture:att', 'attributes' => json_encode(['phone_number' => '+15550100777']), 'provenance' => 'authorized-import']);
+        DB::table('auto_dial_attempts')->insert(['organization_id' => $this->org, 'campaign_id' => $this->campaign, 'lead_record_id' => $lead, 'number' => '15550100777', 'provider_ref' => 'x', 'outcome' => 'answered', 'created_at' => now()]);
+        $rows = $this->getJson('/api/v1/organizations/'.$this->org.'/dialing/attempts')->assertOk()->json('data');
+        $this->assertCount(1, $rows);
+        $this->assertSame('••••0777', $rows[0]['number']);
+        $this->assertSame('answered', $rows[0]['outcome']);
+        $this->assertSame('Auto', $rows[0]['campaign']);
+    }
 }

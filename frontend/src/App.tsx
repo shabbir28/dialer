@@ -42,7 +42,7 @@ import { EmptyState, ErrorState, IconButton, Modal, Skeleton, ThemeButton } from
 import { WorkspaceProvider } from './WorkspaceProvider'
 import { useWorkspace } from './workspace-context'
 import { isCustomRole, platformRoleLabel, teamLeadPages, type SessionUser, type WorkspacePage } from './workspace-types'
-import { managementMenu, menuLabels } from './management-navigation'
+import { managementMenu, menuLabels, sidebarLinks } from './management-navigation'
 import { Avatar, Indicator } from '@mantine/core'
 import { IconUser } from '@tabler/icons-react'
 import { BrandMark } from './BrandMark'
@@ -60,6 +60,7 @@ import './sidebar.css'
 import './ref-theme.css'
 import './sign-in.css'
 import './brand-theme.css'
+import './ui-refresh.css'
 
 const PermittedModules = lazy(async () => {
   const { modulePages } = await import('./workspace-pages')
@@ -461,7 +462,7 @@ function AdminLayout({
       ((!p.authenticated && !p.permission && !p.requiresOrg) ||
         (session && canOpenPage(p, session))),
   )
-  const visibleGroups = session ? managementMenu.filter(group => group.links.some(([path]) => nav.some(p => p.path === path))).map(g => g.name)
+  const visibleGroups = session ? managementMenu.filter(group => sidebarLinks(group).some(([path]) => nav.some(p => p.path === path))).map(g => g.name)
     : Object.keys(sections).filter(group => nav.some(p => sections[group]?.includes(p.path)))
   const title = (session && page && menuLabels.get(page.path)) || page?.title || 'Page unavailable'
   const mode = useAppMode()
@@ -508,7 +509,7 @@ function AdminLayout({
         </Link>
         <nav aria-label={isMobile ? 'Mobile workspace navigation' : 'Workspace navigation'}>
           {visibleGroups.map((group) => {
-            const items = session ? managementMenu.find(g => g.name === group)!.links
+            const items = session ? sidebarLinks(managementMenu.find(g => g.name === group)!)
               : (sections[group] ?? []).map(path => [path, nav.find(p => p.path === path)?.title ?? ''] as const)
             const links = items.flatMap(([path, label]) => {
               const match = nav.find(p => p.path === path)

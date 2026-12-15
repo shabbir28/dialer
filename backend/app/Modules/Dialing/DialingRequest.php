@@ -15,7 +15,7 @@ final class DialingRequest extends ApiRequest
     public function rules(): array
     {
         return match ($this->route()->getName()) {
-            "dialing.history" => self::paginationRules(),
+            "dialing.history", "dialing.attempts" => self::paginationRules(),
             "dialing.simulate" => [
                 "campaign_id" => "required|integer|min:1",
                 "mode" => "required|in:eligibility_dry_run,history_replay",
