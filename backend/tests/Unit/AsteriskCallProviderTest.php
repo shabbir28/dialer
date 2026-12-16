@@ -48,6 +48,36 @@ final class AsteriskCallProviderTest extends TestCase
         self::assertSame('442071234567', PhoneNumber::digits('+44 20 7123 4567'));
     }
 
+    public function test_a_direct_consult_leg_is_marked_auto_dial_so_the_softphone_answers_by_itself(): void
+    {
+        foreach (['DIRECT' => 'CallerID: AutoDial <1001>', 'RINGING' => 'CallerID: Warm transfer <1001>'] as $connect => $expected) {
+            $port = $this->server();
+            $provider = new AsteriskCallProvider(new AsteriskManager('127.0.0.1', $port, 'dialer', 'a-long-lab-secret'), new MockCallProvider(), 'dialer-out');
+            $result = $provider->perform(7, 'warm-start', ['channel' => 'PJSIP/carrier-0000000b', 'agent_channel' => 'PJSIP/1001-0000000a', 'room' => 'c-0123456789', 'extension' => '1002', 'from' => '1001', 'connect' => $connect]);
+            self::assertTrue($result['dispatched']);
+            usleep(200000);
+            $sent = (string) file_get_contents($this->log);
+            self::assertStringContainsString($expected, $sent);
+            self::assertStringNotContainsString($connect === 'DIRECT' ? 'Warm transfer <' : 'AutoDial <', $sent);
+            proc_terminate($this->process);
+            proc_close($this->process);
+            $this->process = null;
+            file_put_contents($this->log, '');
+        }
+    }
+
+    public function test_conference_hangup_sends_a_hangup_for_each_valid_channel_only(): void
+    {
+        $port = $this->server();
+        $hangup = new \App\Modules\CallControl\ConferenceHangup(new AsteriskManager('127.0.0.1', $port, 'dialer', 'a-long-lab-secret'));
+        $hangup->channels(['PJSIP/1004-0000007e', 'not a channel', 'Local/1@ctx-0000007f;1']);
+        usleep(200000);
+        $sent = (string) file_get_contents($this->log);
+        self::assertStringContainsString('Action: Hangup|Channel: PJSIP/1004-0000007e|Cause: 16', $sent);
+        self::assertSame(1, substr_count($sent, 'Action: Hangup'));
+        (new \App\Modules\CallControl\ConferenceHangup(null))->channels(['PJSIP/1004-0000007e']);
+    }
+
     public function test_click_to_call_rings_the_extension_first_and_hands_the_destination_to_the_dialplan(): void
     {
         $port = $this->server();

@@ -1,0 +1,18 @@
+.cu-eye { display: inline-grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--line); border-radius: 8px; background: var(--subtle); color: var(--ink); cursor: pointer; }
+.cu-eye:hover { border-color: var(--accent); color: var(--accent); }
+.cu-none { opacity: .4; }
+.cu { display: grid; gap: 10px; min-width: min(420px, 80vw); }
+.cu-sub { margin: 0; display: flex; align-items: center; justify-content: space-between; font-size: 12px; opacity: .8; }
+.cu-count { padding: 2px 10px; border-radius: 999px; background: color-mix(in srgb, var(--accent, #38bdf8) 18%, transparent); font-weight: 700; opacity: 1; }
+.cu-block h3 { margin: 0 0 6px; display: flex; align-items: center; justify-content: space-between; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; opacity: .75; }
+.cu-block h3 span { font-weight: 700; }
+.cu-block ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; max-height: 280px; overflow: auto; }
+.cu-block li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--subtle); }
+.cu-block li.off { opacity: .55; }
+.cu-block li i { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: color-mix(in srgb, var(--accent, #38bdf8) 25%, transparent); font-style: normal; font-size: 11px; font-weight: 700; }
+.cu-who { display: grid; min-width: 0; }
+.cu-who b { font-size: 13px; }
+.cu-who small { font-size: 11px; opacity: .65; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cu-block li em { font-style: normal; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); }
+.cu-empty { margin: 0; font-size: 12.5px; opacity: .7; padding: 6px 2px; }
+.cu-note { margin: 0; font-size: 11.5px; opacity: .65; }

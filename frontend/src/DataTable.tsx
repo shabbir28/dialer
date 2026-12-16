@@ -13,7 +13,7 @@ export interface Column<T> {
   render?: (item: T) => ReactNode
 }
 
-function RowActions({name,children}:{name:string;children:ReactNode}) {
+export function RowActions({name,children}:{name:string;children:ReactNode}) {
   const id=useId()
   const menu=useRef<HTMLDivElement>(null)
   return <>

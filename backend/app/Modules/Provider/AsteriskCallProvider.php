@@ -144,7 +144,7 @@ final class AsteriskCallProvider implements CallProvider
                 ]));
                 $this->ok($this->manager->action('Originate', [
                     'Channel' => 'PJSIP/'.$extension, 'Context' => 'dialer-conf', 'Exten' => 'c-'.substr($room, 2), 'Priority' => '1',
-                    'CallerID' => 'Warm transfer <'.preg_replace('/\D/', '', (string) ($parameters['from'] ?? '')).'>', 'Timeout' => '30000', 'Async' => 'true',
+                    'CallerID' => (($parameters['connect'] ?? '') === 'DIRECT' ? 'AutoDial' : 'Warm transfer').' <'.preg_replace('/\D/', '', (string) ($parameters['from'] ?? '')).'>', 'Timeout' => '30000', 'Async' => 'true',
                     'ActionID' => 'dialer-'.Str::uuid(),
                 ]));
                 break;

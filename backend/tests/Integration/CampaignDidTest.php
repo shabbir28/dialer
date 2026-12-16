@@ -97,4 +97,60 @@ final class CampaignDidTest extends WorkspaceTestCase
         $this->postJson($base.'/campaign-dids', ['did' => '5550100555', 'scope' => 'inbound', 'carrier_code' => 'TRK-CONN'])->assertCreated()->assertJsonPath('data.carrier_code', 'TRK-CONN');
         $this->getJson($base.'/campaign-dids')->assertOk()->assertJsonPath('data.0.carrier_code', 'TRK-CONN');
     }
+
+    public function test_a_number_can_be_allowed_from_several_ips_and_edited_later(): void
+    {
+        [$super, $organization] = $this->member();
+        $this->org = $organization->id;
+        $this->asMember($super);
+        $base = '/api/v1/organizations/'.$this->org;
+        $profile = ['group_id' => 1, 'driver' => 'PJSIP', 'peer' => 'Other SIP peer', 'port' => 5060, 'transport' => 'UDP', 'auth' => 'IP allowlist',
+            'codec' => 'PCMU', 'dtmf' => 'RFC4733', 'media' => 'RTP', 'three_way' => 'disabled', 'channel_limit' => 1, 'status' => 'ready'];
+        foreach (['TRK-A' => '203.0.113.10', 'TRK-B' => '203.0.113.11', 'TRK-C' => '203.0.113.12'] as $code => $host) {
+            $this->postJson($base.'/carrier-assets', ['name' => $code, 'code' => $code, 'kind' => 'carrier', 'profile' => $profile + ['host' => $host]])->assertCreated();
+        }
+        $id = $this->postJson($base.'/campaign-dids', ['did' => '5550100777', 'scope' => 'inbound', 'carrier_codes' => ['TRK-A', 'TRK-B']])
+            ->assertCreated()->assertJsonPath('data.carrier_codes', ['TRK-A', 'TRK-B'])->assertJsonPath('data.carrier_code', 'TRK-A')->json('data.id');
+        $this->patchJson($base.'/campaign-dids/'.$id, ['carrier_codes' => ['TRK-B', 'TRK-C', 'TRK-NONE']])->assertUnprocessable();
+        $this->patchJson($base.'/campaign-dids/'.$id, ['carrier_codes' => ['TRK-B', 'TRK-C'], 'did' => '(555) 010-0888'])->assertOk()
+            ->assertJsonPath('data.carrier_codes', ['TRK-B', 'TRK-C'])->assertJsonPath('data.did', '5550100888');
+        $this->getJson($base.'/campaign-dids')->assertOk()->assertJsonPath('data.0.carrier_codes', ['TRK-B', 'TRK-C']);
+        $this->patchJson($base.'/campaign-dids/'.$id, ['carrier_codes' => []])->assertOk()->assertJsonPath('data.carrier_codes', [])->assertJsonPath('data.carrier_code', null);
+        $other = $this->postJson($base.'/campaign-dids', ['did' => '5550100999', 'scope' => 'inbound'])->assertCreated()->json('data.id');
+        $this->patchJson($base.'/campaign-dids/'.$other, ['did' => '5550100888'])->assertUnprocessable();
+        $this->patchJson($base.'/campaign-dids/999999', ['did' => '5550100123'])->assertNotFound();
+    }
+
+    public function test_a_new_user_can_be_given_an_unassigned_number_and_it_leaves_the_list(): void
+    {
+        [$super, $organization] = $this->member();
+        $this->org = $organization->id;
+        $this->asMember($super);
+        $base = '/api/v1/organizations/'.$this->org;
+        foreach (['5550100901', '5550100902', '5550100903'] as $number) {
+            DB::table('inbound_destinations')->insert(['organization_id' => $this->org, 'kind' => 'did', 'code' => 'did_'.$number, 'name' => '+'.$number, 'status' => 'approved']);
+        }
+        // 5550100902 is the caller ID of an extension, 5550100903 belongs to a campaign: neither is free.
+        $this->agent('agent', '2101', null);
+        DB::table('configuration_records')->where('organization_id', $this->org)->where('kind', 'extension-profiles')->update(['fields' => DB::raw("fields::jsonb || '{\"caller_id\": \"5550100902\"}'::jsonb")]);
+        $this->postJson($base.'/campaign-dids', ['did' => '5550100903', 'scope' => 'inbound'])->assertCreated();
+        $this->getJson($base.'/unassigned-dids')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.number', '5550100901');
+
+        // A free extension for the new user.
+        DB::table('carrier_assets')->insert(['organization_id' => $this->org, 'code' => 'EP2102', 'kind' => 'endpoint', 'name' => 'Line 2102']);
+        DB::table('configuration_records')->insert(['organization_id' => $this->org, 'kind' => 'extension-profiles', 'name' => 'Line 2102', 'version' => 1, 'created_at' => now(), 'updated_at' => now(),
+            'fields' => json_encode(['softphone' => 'Yes', 'status' => 'Active', 'number' => '2102', 'asset_code' => 'EP2102'])]);
+        $user = ['name' => 'New Agent', 'email' => 'did.'.Str::lower(Str::random(6)).'@goconnectivo.com', 'password' => 'Agent-12345678', 'role' => 'agent', 'organization_id' => $this->org];
+        $this->postJson('/api/v1/identity/users', $user + ['did' => '5550100902'])->assertUnprocessable()->assertJsonValidationErrors('did', 'error.details');
+        $created = $this->postJson('/api/v1/identity/users', $user + ['did' => '5550100901'])->assertCreated()->json('data.id');
+        $line = DB::table('configuration_records')->where('organization_id', $this->org)->where('kind', 'extension-profiles')->where('fields->number', '2102')->first();
+        $fields = json_decode($line->fields, true);
+        self::assertSame($created, $fields['assigned_user_id']);
+        self::assertSame('5550100901', $fields['caller_id']);
+        $route = DB::table('configuration_records')->where('organization_id', $this->org)->where('kind', 'did-preferences')->first();
+        self::assertSame(['extension', $line->id], [json_decode($route->fields, true)['route_type'], json_decode($route->fields, true)['route_id']]);
+        $this->getJson($base.'/unassigned-dids')->assertOk()->assertJsonCount(0, 'data');
+        $again = ['email' => 'did.'.Str::lower(Str::random(6)).'@goconnectivo.com'] + $user;
+        $this->postJson('/api/v1/identity/users', $again + ['did' => '5550100901'])->assertUnprocessable();
+    }
 }

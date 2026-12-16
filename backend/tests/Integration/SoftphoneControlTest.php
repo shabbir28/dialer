@@ -34,7 +34,7 @@ final class SoftphoneControlTest extends TestCase
         $this->org->members()->attach($this->user, ['role' => 'owner']);
         $this->app['auth']->forgetGuards();
         $this->actingAs($this->user, 'web')->withSession(['identity.version' => $this->user->session_version, 'identity.expires_at' => now()->addHour()->timestamp]);
-        foreach ([['1001', $this->user->id], ['1002', null]] as [$number, $user]) {
+        foreach ([['1001', $this->user->id], ['1002', $this->signedInPerson()]] as [$number, $user]) {
             DB::table('carrier_assets')->insert(['organization_id' => $this->org->id, 'code' => 'EP'.$number, 'kind' => 'endpoint', 'name' => 'Phone '.$number]);
             ConfigurationRecord::forceCreate(['organization_id' => $this->org->id, 'kind' => 'extension-profiles', 'name' => 'Phone '.$number, 'version' => 1,
                 'fields' => array_filter(['assigned_user_id' => $user, 'softphone' => 'Yes', 'status' => 'Active', 'number' => $number, 'asset_code' => 'EP'.$number, 'caller_id' => $number === '1001' ? '4425293660' : ''])]);
@@ -55,6 +55,16 @@ final class SoftphoneControlTest extends TestCase
                 return ['mode' => 'live', 'dispatched' => true, 'provider_ref' => 'test'];
             }
         });
+    }
+
+    /** A second member signed in on this extension, so a transfer to it is allowed (it is online and free). */
+    private function signedInPerson(): int
+    {
+        $person = User::create(['name' => 'Colleague '.Str::random(4), 'email' => Str::uuid().'@example.test', 'password' => Str::random(40), 'platform_role' => 'agent'])->refresh();
+        $this->org->members()->attach($person, ['role' => 'viewer']);
+        DB::table('sessions')->insert(['id' => Str::random(40), 'user_id' => $person->id, 'payload' => '', 'last_activity' => now()->timestamp]);
+
+        return (int) $person->id;
     }
 
     private function url(string $path): string
@@ -116,6 +126,80 @@ final class SoftphoneControlTest extends TestCase
         $this->getJson($this->url('warm-transfer'))->assertJsonPath('data.state', 'none');
         $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => $room, 'Channel' => 'PJSIP/1002-0000000c']);
         self::assertSame([], Cache::get('confbridge:'.$room));
+    }
+
+    public function test_dial_settings_decide_whether_a_junior_to_senior_transfer_rings_or_connects_directly(): void
+    {
+        $branch = DB::table('organization_branches')->insertGetId(['organization_id' => $this->org->id, 'name' => 'Main']);
+        $junior = DB::table('organization_teams')->insertGetId(['organization_id' => $this->org->id, 'branch_id' => $branch, 'name' => 'Juniors']);
+        $senior = DB::table('organization_teams')->insertGetId(['organization_id' => $this->org->id, 'branch_id' => $branch, 'name' => 'Seniors']);
+        $boss = User::create(['name' => 'Senior', 'email' => Str::uuid().'@example.test', 'password' => Str::random(40), 'platform_role' => 'operator'])->refresh();
+        $this->org->members()->attach($boss, ['role' => 'viewer']);
+        DB::table('organization_memberships')->where('organization_id', $this->org->id)->where('user_id', $this->user->id)->update(['team_id' => $junior]);
+        DB::table('organization_memberships')->where('organization_id', $this->org->id)->where('user_id', $boss->id)->update(['team_id' => $senior]);
+        // The synthetic member is a regular (non super admin) agent working one campaign; 1002 belongs to the senior.
+        DB::table('users')->where('id', $this->user->id)->update(['platform_role' => 'agent']);
+        ConfigurationRecord::where('organization_id', $this->org->id)->where('fields->number', '1002')->each(fn ($r) => $r->forceFill(['fields' => [...$r->fields, 'assigned_user_id' => $boss->id]])->save());
+        // The senior is signed in, so the consult target counts as available.
+        DB::table('sessions')->insert(['id' => Str::random(40), 'user_id' => $boss->id, 'payload' => '', 'last_activity' => time()]);
+        $campaign = DB::table('campaigns')->insertGetId(['organization_id' => $this->org->id, 'code' => 'SALES', 'name' => 'Sales', 'kind' => 'service', 'provider_key' => 'agents', 'current_version' => 0]);
+        DB::table('campaign_assignments')->insert(['organization_id' => $this->org->id, 'user_id' => $this->user->id, 'campaign_id' => $campaign, 'created_at' => now()]);
+        $group = fn (array $settings) => DB::table('admin_records')->updateOrInsert(['organization_id' => $this->org->id, 'kind' => 'campaign_group', 'code' => 'G1'],
+            ['name' => 'G', 'settings' => json_encode($settings + ['active' => 'Y', 'campaigns' => (string) $campaign, 'junior_groups' => (string) $junior, 'senior_groups' => (string) $senior]), 'revision' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $this->app['auth']->forgetGuards();
+        $this->actingAs(User::find($this->user->id), 'web')->withSession(['identity.version' => User::find($this->user->id)->session_version, 'identity.expires_at' => now()->addHour()->timestamp]);
+
+        // No group yet: the consult rings, as it always did.
+        $this->connect();
+        $this->postJson($this->url('warm-transfer'), ['extension' => '1002'])->assertOk()->assertJsonPath('data.connect', 'RINGING');
+        self::assertSame('RINGING', $this->sent[0][1]['connect']);
+        $this->postJson($this->url('warm-transfer/cancel'))->assertOk();
+
+        // Direct for the group: the junior's transfer to the senior connects by itself.
+        $group(['transfer_connect' => 'DIRECT']);
+        $this->postJson($this->url('warm-transfer'), ['extension' => '1002'])->assertOk()->assertJsonPath('data.connect', 'DIRECT');
+        self::assertSame('DIRECT', $this->sent[2][1]['connect']);
+        $this->postJson($this->url('warm-transfer/cancel'))->assertOk();
+
+        // The campaign's own choice wins over the group default.
+        $group(['transfer_connect' => 'DIRECT', 'campaign_modes' => $campaign.'=RINGING']);
+        $this->postJson($this->url('warm-transfer'), ['extension' => '1002'])->assertOk()->assertJsonPath('data.connect', 'RINGING');
+        $this->postJson($this->url('warm-transfer/cancel'))->assertOk();
+
+        // A transfer to someone who is not in a senior group is not covered by the rule.
+        $group(['transfer_connect' => 'DIRECT', 'senior_groups' => (string) $junior]);
+        $this->postJson($this->url('warm-transfer'), ['extension' => '1002'])->assertOk()->assertJsonPath('data.connect', 'RINGING');
+    }
+
+    public function test_when_the_customer_hangs_up_everyone_left_in_the_transfer_conference_is_hung_up(): void
+    {
+        $hung = new \ArrayObject();
+        $this->app->instance(\App\Modules\CallControl\ConferenceHangup::class, new class($hung) extends \App\Modules\CallControl\ConferenceHangup {
+            public function __construct(private \ArrayObject $hung) {}
+
+            public function channels(array $channels): void
+            {
+                foreach ($channels as $channel) {
+                    $this->hung->append($channel);
+                }
+            }
+        });
+        $room = 'c-0123456789';
+        foreach (['PJSIP/1001-0000000a', 'PJSIP/1002-0000000c', 'PJSIP/connectivo-0000000b'] as $channel) {
+            $this->event(['Event' => 'ConfbridgeJoin', 'Conference' => $room, 'Channel' => $channel]);
+        }
+        // The agent leaving (the transfer completes) leaves the other two talking.
+        $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => $room, 'Channel' => 'PJSIP/1001-0000000a']);
+        self::assertSame([], $hung->getArrayCopy());
+        // The customer hangs up: the person transferred to is hung up too.
+        $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => $room, 'Channel' => 'PJSIP/connectivo-0000000b']);
+        self::assertSame(['PJSIP/1002-0000000c'], $hung->getArrayCopy());
+
+        // The customer waiting alone in the waiting room is not a transfer conference.
+        $this->event(['Event' => 'ConfbridgeJoin', 'Conference' => 'w-0123456789', 'Channel' => 'PJSIP/connectivo-0000000d']);
+        $this->event(['Event' => 'ConfbridgeJoin', 'Conference' => 'w-0123456789', 'Channel' => 'PJSIP/1003-0000000e']);
+        $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => 'w-0123456789', 'Channel' => 'PJSIP/connectivo-0000000d']);
+        self::assertSame(['PJSIP/1002-0000000c'], $hung->getArrayCopy());
     }
 
     public function test_warm_transfer_needs_a_connected_call_and_a_known_extension(): void

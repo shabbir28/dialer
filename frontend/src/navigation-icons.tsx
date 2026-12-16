@@ -104,6 +104,7 @@ const destinations: Record<string, Entry> = {
   '/admin-queue-groups': { icon: IconGitFork },
   '/admin-phone-aliases': { icon: IconPhone },
   '/admin-group-aliases': { icon: IconGitFork },
+  '/dial-settings': { icon: IconAdjustmentsHorizontal },
   '/softphone': { icon: IconPhone },
   '/platform-settings': { icon: IconAdjustmentsHorizontal },
   '/global-settings': { icon: IconAdjustmentsHorizontal },

@@ -37,24 +37,28 @@ final class SoftphoneControlController
         $known = collect($this->extensions->directory($organization))->pluck('number')->all();
         abort_unless(in_array($target, $known, true) && $target !== (string) $line->fields['number'], 422, 'Choose another extension in this workspace.');
         abort_if($call !== null && Cache::has($this->key($organization, (int) $call->id)), 409, 'A warm transfer is already in progress.');
-        abort_if($this->onCall($organization, $target), 422, 'Extension '.$target.' is on another call. Try again when it is free.');
+        $this->requireAvailable($organization, $target);
+        $connect = app(TransferConnect::class)->modeFor($request->user(), $organization, $target);
         $room = 'c-'.bin2hex(random_bytes(5));
         $outcome = $this->perform($organization, 'warm-start', $customer, [
-            'extension' => $target, 'room' => $room, 'agent_channel' => (string) ($call->agent_channel ?? ''), 'from' => (string) $line->fields['number'],
+            'extension' => $target, 'room' => $room, 'agent_channel' => (string) ($call->agent_channel ?? ''), 'from' => (string) $line->fields['number'], 'connect' => $connect,
         ]);
         if ($outcome['dispatched'] && $call !== null) {
             Cache::put($this->key($organization, (int) $call->id), ['room' => $room, 'extension' => $target, 'merged' => false], 7200);
         }
 
-        return $this->answer($request, $organization, 'warm-start', ['extension' => $target], $outcome, ['state' => $outcome['dispatched'] ? 'consulting' : 'none']);
+        return $this->answer($request, $organization, 'warm-start', ['extension' => $target], $outcome, ['state' => $outcome['dispatched'] ? 'consulting' : 'none', 'connect' => $connect]);
     }
 
-    /** True while the extension has an unfinished leg on a recently active call (it would only hear busy). */
-    private function onCall(int $organization, string $extension): bool
+    /** A call goes only to an extension whose person is signed in, not paused and not on another call. */
+    private function requireAvailable(int $organization, string $target): void
     {
-        return \Illuminate\Support\Facades\DB::table('call_legs as l')->join('call_records as c', 'c.id', '=', 'l.call_id')
-            ->where('c.organization_id', $organization)->where('c.state', 'active')->where('c.last_event_at', '>', now()->subMinutes(15))
-            ->whereNull('l.ended_at')->where('l.leg_ref', 'like', 'PJSIP/'.$extension.'-%')->exists();
+        $status = $this->extensions->presence($organization, [$target])[$target] ?? 'offline';
+        abort_unless($status === 'available', 422, match ($status) {
+            'on_call' => 'Extension '.$target.' is on another call. Try again when it is free.',
+            'paused' => 'Extension '.$target.' is paused.',
+            default => 'Extension '.$target.' is offline.',
+        });
     }
 
     public function warmState(SoftphoneControlRequest $request, int $organization): JsonResponse

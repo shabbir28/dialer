@@ -1,4 +1,5 @@
 import type { UseQueryResult } from '@tanstack/react-query'
+import { RefreshCw } from 'lucide-react'
 import { Button, ErrorState, Status } from '../../ui'
 
 export type TrunkHealthData = {
@@ -29,14 +30,19 @@ export function TrunkHealthPanel({ health }: { health: UseQueryResult<{ data: Tr
       {data && <>
         <table className="data-table">
           <caption className="sr-only">Trunk latency</caption>
-          <thead><tr><th>Trunk</th><th>Address</th><th>Latency</th><th>Status</th></tr></thead>
+          <thead><tr><th>Trunk</th><th>Address</th><th>Latency</th><th>Status</th><th><span className="sr-only">Refresh</span></th></tr></thead>
           <tbody>
-            {data.trunks.length === 0 && <tr><td colSpan={4}>No trunks configured.</td></tr>}
+            {data.trunks.length === 0 && <tr><td colSpan={5}>No trunks configured.</td></tr>}
             {data.trunks.map(trunk => <tr key={trunk.name}>
               <td>{trunk.name}</td>
               <td>{trunk.host ? trunk.host + ':' + trunk.port : '—'}</td>
               <td>{trunk.reachable === null ? 'Not measured (UDP only)' : trunk.reachable && trunk.latency_ms !== null ? trunk.latency_ms + ' ms' : 'No answer'}</td>
               <td>{trunk.reachable === null ? '—' : <Status tone={trunk.reachable ? 'good' : 'warn'}>{trunk.reachable ? 'Reachable' : 'Not answering'}</Status>}</td>
+              <td>
+                <button type="button" className="btn btn-secondary" aria-label={'Refresh ' + trunk.name} title="Check this trunk again" disabled={health.isFetching} onClick={() => void health.refetch()}>
+                  <RefreshCw size={14} className={health.isFetching ? 'refresh-spin' : ''} aria-hidden="true" />
+                </button>
+              </td>
             </tr>)}
           </tbody>
         </table>

@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { ChevronDown, ChevronRight, PhoneCall, PhoneIncoming, Search, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, Pencil, PhoneCall, PhoneIncoming, Search, X } from 'lucide-react'
 import { Button, EmptyState, ErrorState, Modal, Skeleton } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
 import { ApiError, apiRequest } from '../../workspace-api'
@@ -10,13 +10,16 @@ import type { CampaignRow } from '../configuration-review/CampaignWorkspace'
 import { defaultSettings, fieldByKey, readSettings, sections, writeSettings, type CoreOptions, type ViciField } from './vicidial'
 import { TableEditor, TableListing, tables } from './CampaignTables'
 import { usePaging } from '../../usePaging'
+import { RowActions } from '../../DataTable'
+import { CampaignUsersButton } from './CampaignUsers'
 import './campaigns.css'
 
 /** The fields VICIdial asks for on "Add A New Campaign", in its order. */
 const ADD_FIELDS = ['campaign_description', 'user_group', 'active', 'park_file_name', 'web_form_address', 'allow_closers', 'hopper_level',
   'auto_dial_level', 'next_agent_call', 'local_call_time', 'voicemail_ext', 'script_id', 'get_call_launch']
 
-interface DidRow { id: number; did: string; scope: 'campaign' | 'inbound'; campaign_id: number | null; campaign_name: string | null; carrier_code: string | null }
+interface DidRow { id: number; did: string; scope: 'campaign' | 'inbound'; campaign_id: number | null; campaign_name: string | null; carrier_code: string | null; carrier_codes?: string[] }
+const codesOf = (d: DidRow) => (d.carrier_codes?.length ? d.carrier_codes : d.carrier_code ? [d.carrier_code] : [])
 interface Trunk { code: string; name: string; host: string; port: string; transport: string }
 const profileText = (value: unknown) => (typeof value === 'string' || typeof value === 'number' ? String(value) : '')
 
@@ -35,7 +38,6 @@ const trunkLine = (t?: Trunk) => (t ? t.name + (t.host ? ' · ' + t.host + (t.po
 
 const showDid = (digits: string) => (digits.length === 10 ? '(' + digits.slice(0, 3) + ') ' + digits.slice(3, 6) + '-' + digits.slice(6) : digits)
 
-const NEW_TRUNK = '__new'
 const optionsOf = (row: CampaignRow) => row.configuration.options as CoreOptions
 const errorText = (error: unknown) => error instanceof ApiError ? (Object.values(error.fields)[0] ?? error.message) : 'The change could not be saved.'
 
@@ -92,6 +94,20 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
     onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['registry', base] }); notify('Campaign saved') },
     onError: (error) => notify(errorText(error)),
   })
+  const [renaming, setRenaming] = useState<CampaignRow | null>(null)
+  const [deleting, setDeleting] = useState<CampaignRow | null>(null)
+  const [newName, setNewName] = useState('')
+  const rename = useMutation({
+    mutationFn: (row: CampaignRow) => apiRequest(base + '/' + row.id, { method: 'PATCH', body: JSON.stringify({ name: newName.trim() }) }),
+    onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['registry', base] }); notify('Campaign renamed'); setRenaming(null) },
+  })
+  const remove = useMutation({
+    mutationFn: (row: CampaignRow) => apiRequest(base + '/' + row.id + '/permanent', { method: 'DELETE' }),
+    onSuccess: async () => {
+      await Promise.all([cache.invalidateQueries({ queryKey: ['registry'] }), cache.invalidateQueries({ queryKey: ['campaign-dids'] }), cache.invalidateQueries({ queryKey: ['campaign-assignments'] })])
+      notify('Campaign deleted'); setDeleting(null)
+    },
+  })
   const orgBase = base.replace(/\/campaigns$/, '')
   const dids = useQuery({ queryKey: ['campaign-dids', orgBase], queryFn: ({ signal }) => readDirectory<DidRow>(orgBase + '/campaign-dids', signal) })
   const removeDid = useMutation({
@@ -102,6 +118,7 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
   const trunks = useTrunks(orgBase)
   const trunkOf = (code: string | null) => trunks.find((t) => t.code === code)
   const [adding, setAdding] = useState<{ campaign: CampaignRow; scope: 'campaign' | 'inbound' } | null>(null)
+  const [editing, setEditing] = useState<DidRow | null>(null)
   const inboundDids = (dids.data ?? []).filter((d) => d.scope === 'inbound')
   const [activeOnly, setActiveOnly] = useState(false)
   const ordered = rows.filter((r) => !r.parent_id).flatMap((parent) => [parent, ...rows.filter((r) => r.parent_id === parent.id)])
@@ -115,13 +132,13 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
       </div>
       {inboundDids.length > 0 && (
         <div className="vc-didbar"><PhoneIncoming size={14} aria-hidden="true" /><b>Inbound numbers (ring every campaign):</b>
-          {inboundDids.map((d) => <span key={d.id} className="vc-chip inbound" title={trunkLine(trunkOf(d.carrier_code))}>{showDid(d.did)}{d.carrier_code && <em>{trunkLine(trunkOf(d.carrier_code)) || d.carrier_code}</em>}{canEdit && <button type="button" aria-label={'Remove ' + d.did} onClick={() => removeDid.mutate(d.id)}><X size={12} /></button>}</span>)}
+          {inboundDids.map((d) => <span key={d.id} className="vc-chip inbound" title={codesOf(d).map((c) => trunkLine(trunkOf(c)) || c).join('\n')}>{showDid(d.did)}{codesOf(d).map((c) => <em key={c}>{trunkLine(trunkOf(c)) || c}</em>)}{canEdit && <button type="button" aria-label={'Edit ' + d.did} onClick={() => setEditing(d)}><Pencil size={11} /></button>}{canEdit && <button type="button" aria-label={'Remove ' + d.did} onClick={() => removeDid.mutate(d.id)}><X size={12} /></button>}</span>)}
         </div>
       )}
       {shown.length === 0 ? <EmptyState title="No campaigns yet" /> : (
         <div className="vc-scroll">
           <table className="vc-table">
-            <thead><tr><th>Campaign</th><th>Numbers</th><th>Active</th><th>Group</th><th>Dial method</th><th>Level</th><th>Lead order</th><th>Dial statuses</th><th aria-label="Actions" /></tr></thead>
+            <thead><tr><th>Campaign</th><th>Numbers</th><th>Active</th><th>Group</th><th>Dial method</th><th>Level</th><th>Lead order</th><th>Dial statuses</th><th>View users</th><th>Actions</th></tr></thead>
             <tbody>
               {paged.rows.map((r) => {
                 const s = readSettings(optionsOf(r))
@@ -132,7 +149,8 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
                       {(dids.data ?? []).filter((d) => d.scope === 'campaign' && d.campaign_id === r.id).map((d) => (
                         <div key={d.id} className="vc-did">
                           <PhoneCall size={13} aria-hidden="true" /><b>{showDid(d.did)}</b>
-                          {d.carrier_code && <small>{trunkLine(trunkOf(d.carrier_code)) || d.carrier_code}</small>}
+                          {codesOf(d).map((c) => <small key={c}>{trunkLine(trunkOf(c)) || c}</small>)}
+                          {canEdit && <button type="button" className="vc-did-edit" aria-label={'Edit ' + d.did} onClick={() => setEditing(d)}><Pencil size={12} /></button>}
                           {canEdit && <button type="button" aria-label={'Remove ' + d.did} onClick={() => removeDid.mutate(d.id)}><X size={12} /></button>}
                         </div>
                       ))}
@@ -151,7 +169,12 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
                     <td>{s.auto_dial_level}</td>
                     <td>{s.lead_order}</td>
                     <td className="vc-statuses">{s.dial_statuses}</td>
-                    <td><button type="button" className="vc-link" onClick={() => onModify(r.id)}>Modify</button></td>
+                    <td className="vc-users"><CampaignUsersButton row={r} rows={rows} /></td>
+                    <td className="vc-actions"><RowActions name={r.name}>
+                      <Button onClick={() => onModify(r.id)}>Modify</Button>
+                      {canEdit && <Button onClick={() => { setNewName(r.name); setRenaming(r) }}>Edit</Button>}
+                      {canEdit && <Button variant="danger" onClick={() => setDeleting(r)}>Delete</Button>}
+                    </RowActions></td>
                   </tr>
                 )
               })}
@@ -160,70 +183,126 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
         </div>
       )}
       {paged.pager}
+      {renaming && (
+        <Modal title={'Edit ' + renaming.name} onClose={() => { if (!rename.isPending) setRenaming(null) }}>
+          <form className="vc-didform" onSubmit={(e) => { e.preventDefault(); if (newName.trim()) rename.mutate(renaming) }}>
+            <label className="vc-row"><span className="vc-label">Campaign name</span>
+              <input aria-label="Campaign name" required autoFocus maxLength={100} value={newName} onChange={(e) => setNewName(e.target.value)} /></label>
+            <p className="vc-muted">All other settings are on the Modify screen.</p>
+            {rename.isError && <p className="vc-error" role="alert">{errorText(rename.error)}</p>}
+            <div className="actions"><Button type="submit" variant="primary" disabled={rename.isPending || !newName.trim()}>{rename.isPending ? 'Saving…' : 'Save'}</Button><Button type="button" onClick={() => setRenaming(null)} disabled={rename.isPending}>Cancel</Button></div>
+          </form>
+        </Modal>
+      )}
+      {deleting && (
+        <Modal title={'Delete ' + deleting.name + '?'} onClose={() => { if (!remove.isPending) setDeleting(null) }}>
+          <div className="vc-didform">
+            <p>This deletes <b>{deleting.name}</b>{rows.some((x) => x.parent_id === deleting.id) ? ', its groups' : ''}, its numbers, its user assignments and its settings for good. It is not kept under archived and cannot be undone.</p>
+            {remove.isError && <p className="vc-error" role="alert">{errorText(remove.error)}</p>}
+            <div className="actions"><Button type="button" variant="danger" disabled={remove.isPending} onClick={() => remove.mutate(deleting)}>{remove.isPending ? 'Deleting…' : 'Delete permanently'}</Button><Button type="button" onClick={() => setDeleting(null)} disabled={remove.isPending}>Cancel</Button></div>
+          </div>
+        </Modal>
+      )}
       {adding && <AddDid orgBase={orgBase} trunks={trunks} campaign={adding.campaign} initial={adding.scope} onClose={() => setAdding(null)} />}
+      {editing && <AddDid orgBase={orgBase} trunks={trunks} edit={editing} initial={editing.scope} onClose={() => setEditing(null)} />}
     </div>
   )
 }
 
-function AddDid({ orgBase, trunks, campaign, initial, onClose }: { orgBase: string; trunks: Trunk[]; campaign: CampaignRow; initial: 'campaign' | 'inbound'; onClose: () => void }) {
+function AddDid({ orgBase, trunks, campaign, edit, initial, onClose }: { orgBase: string; trunks: Trunk[]; campaign?: CampaignRow; edit?: DidRow; initial: 'campaign' | 'inbound'; onClose: () => void }) {
   const cache = useQueryClient()
   const { notify } = useWorkspace()
   const [scope, setScope] = useState(initial)
-  const [number, setNumber] = useState('')
-  const [carrier, setCarrier] = useState('')          // '' none, NEW_TRUNK, or a trunk code
-  const [fresh, setFresh] = useState({ name: '', host: '', port: '5060', transport: 'UDP' })
-  const add = useMutation({
+  const [number, setNumber] = useState(edit ? showDid(edit.did) : '')
+  const [more, setMore] = useState<string[]>([])                            // extra numbers added in the same form (new numbers only)
+  const [kept, setKept] = useState<string[]>(edit ? codesOf(edit) : [])   // IPs already in the inventory that stay allowed for this number
+  const [ips, setIps] = useState<string[]>([''])                          // new IP addresses typed in this form
+  const typed = ips.map((v) => v.trim()).filter(Boolean)
+  const bad = typed.filter((v) => !/^(\d{1,3}\.){3}\d{1,3}$/.test(v) || v.split('.').some((n) => Number(n) > 255))
+  const badNumber = (v: string) => !/^\+?[0-9 ()\-.]{7,24}$/.test(v.trim())
+  const extra = more.map((v) => v.trim()).filter(Boolean)
+  const badMore = extra.filter(badNumber)
+  const lineOf = (code: string) => trunkLine(trunks.find((t) => t.code === code)) || code
+  const save = useMutation({
     mutationFn: async () => {
-      let code = carrier === '' || carrier === NEW_TRUNK ? null : carrier
-      if (carrier === NEW_TRUNK) {
-        // The IP goes into the SIP Trunk Inventory (allowed by IP), and the number points at it.
-        code = 'TRK-' + crypto.randomUUID().slice(0, 12).toUpperCase()
-        await apiRequest(orgBase + '/carrier-assets', { method: 'POST', body: JSON.stringify({ name: fresh.name.trim(), code, kind: 'carrier', provider_key: null, profile: {
-          group_id: 1, driver: 'PJSIP', peer: 'Other SIP peer', host: fresh.host.trim(), port: Number(fresh.port), transport: fresh.transport, auth: 'IP allowlist', codec: 'PCMU',
+      // Every new IP goes into the SIP Trunk Inventory (allowed by IP), which opens it on the call server too.
+      const codes = [...kept]
+      const digits = number.replace(/\D/g, '')
+      for (const ip of [...new Set(typed)]) {
+        const known = trunks.find((t) => t.host === ip)
+        if (known) { if (!codes.includes(known.code)) codes.push(known.code); continue }
+        const code = 'TRK-' + crypto.randomUUID().slice(0, 12).toUpperCase()
+        await apiRequest(orgBase + '/carrier-assets', { method: 'POST', body: JSON.stringify({ name: (digits ? digits + ' · ' : '') + ip, code, kind: 'carrier', provider_key: null, profile: {
+          group_id: 1, driver: 'PJSIP', peer: 'Other SIP peer', host: ip, port: 5060, transport: 'UDP', auth: 'IP allowlist', codec: 'PCMU',
           dtmf: 'RFC4733', media: 'RTP', three_way: 'disabled', channel_limit: 1, status: 'ready' } }) })
+        codes.push(code)
       }
-      return apiRequest(orgBase + '/campaign-dids', { method: 'POST', body: JSON.stringify({ did: number.trim(), scope, ...(scope === 'campaign' ? { campaign_id: campaign.id } : {}), ...(code ? { carrier_code: code } : {}) }) })
+      if (edit) return apiRequest(orgBase + '/campaign-dids/' + edit.id, { method: 'PATCH', body: JSON.stringify({ did: number.trim(), carrier_codes: codes }) })
+      // Every number gets the same type and the same allowed IPs. A number that fails stays in the form; the IPs just saved are kept for the retry.
+      const failed: string[] = []
+      let firstError: unknown = null
+      for (const did of [number.trim(), ...extra]) {
+        try {
+          await apiRequest(orgBase + '/campaign-dids', { method: 'POST', body: JSON.stringify({ did, scope, ...(scope === 'campaign' && campaign ? { campaign_id: campaign.id } : {}), carrier_codes: codes }) })
+        } catch (error) { failed.push(did); firstError ??= error }
+      }
+      if (failed.length > 0) {
+        setKept(codes); setIps(['']); setNumber(failed[0]!); setMore(failed.slice(1))
+        await Promise.all([cache.invalidateQueries({ queryKey: ['campaign-dids', orgBase] }), cache.invalidateQueries({ queryKey: ['did-trunk-assets', orgBase] }), cache.invalidateQueries({ queryKey: ['did-trunk-profiles', orgBase] })])
+        throw new ApiError(0, failed.length + ' number(s) were not added (' + failed.join(', ') + '): ' + errorText(firstError))
+      }
+      return null
     },
     onSuccess: async () => {
       await Promise.all([cache.invalidateQueries({ queryKey: ['campaign-dids', orgBase] }), cache.invalidateQueries({ queryKey: ['did-trunk-assets', orgBase] }), cache.invalidateQueries({ queryKey: ['did-trunk-profiles', orgBase] }),
         cache.invalidateQueries({ queryKey: ['registry'] })])
-      notify('Number added'); onClose()
+      notify(edit ? 'Number saved' : extra.length > 0 ? extra.length + 1 + ' numbers added' : 'Number added'); onClose()
     },
   })
-  const freshOk = carrier !== NEW_TRUNK || (fresh.name.trim() !== '' && fresh.host.trim() !== '' && Number(fresh.port) >= 1 && Number(fresh.port) <= 65535)
+  const name = campaign?.name ?? edit?.campaign_name ?? 'every campaign'
   return (
-    <Modal title={'Add a DID · ' + campaign.name} onClose={() => { if (!add.isPending) onClose() }}>
-      <form className="vc-didform" onSubmit={(e) => { e.preventDefault(); add.mutate() }}>
-        <div className="vc-choice" role="radiogroup" aria-label="Type of number">
+    <Modal title={(edit ? 'Edit DID · ' : 'Add a DID · ') + name} onClose={() => { if (!save.isPending) onClose() }}>
+      <form className="vc-didform" onSubmit={(e) => { e.preventDefault(); if (bad.length === 0 && badMore.length === 0) save.mutate() }}>
+        {!edit && <div className="vc-choice" role="radiogroup" aria-label="Type of number">
           <label className={scope === 'campaign' ? 'on' : ''}><input type="radio" name="scope" checked={scope === 'campaign'} onChange={() => setScope('campaign')} />
-            <PhoneCall size={18} aria-hidden="true" /><b>Campaign DID</b><small>Calls to this number reach only {campaign.name}'s agents.</small></label>
+            <PhoneCall size={18} aria-hidden="true" /><b>Campaign DID</b><small>Calls to this number reach only {name}'s agents.</small></label>
           <label className={scope === 'inbound' ? 'on' : ''}><input type="radio" name="scope" checked={scope === 'inbound'} onChange={() => setScope('inbound')} />
             <PhoneIncoming size={18} aria-hidden="true" /><b>Inbound DID</b><small>Calls to this number reach the agents of every campaign.</small></label>
-        </div>
+        </div>}
+        {edit && <p className="vc-muted">{edit.scope === 'inbound' ? 'Inbound DID: reaches the agents of every campaign.' : 'Campaign DID: reaches only ' + name + "'s agents."}</p>}
         <label className="vc-row"><span className="vc-label">Phone number</span>
           <input aria-label="Phone number" required autoFocus inputMode="tel" maxLength={24} placeholder="e.g. +1 555 010 0100" value={number} onChange={(e) => setNumber(e.target.value)} /></label>
+        {!edit && more.map((value, index) => (
+          <div className="vc-ipin" key={index}>
+            <label className="vc-row"><span className="vc-label">Phone number {index + 2}</span>
+              <input aria-label={'Phone number ' + (index + 2)} inputMode="tel" maxLength={24} placeholder="e.g. +1 555 010 0101" value={value}
+                onChange={(e) => setMore(more.map((v, k) => (k === index ? e.target.value : v)))} /></label>
+            <button type="button" className="vc-ipremove" aria-label={'Remove phone number ' + (index + 2)} onClick={() => setMore(more.filter((_, k) => k !== index))}><X size={14} /></button>
+          </div>
+        ))}
+        {!edit && <Button type="button" onClick={() => setMore([...more, ''])}>+ Add another number</Button>}
+        {badMore.length > 0 && <p className="vc-error" role="alert">Enter each number with 7 to 24 digits, like +1 555 010 0100.</p>}
         <fieldset className="vc-trunk">
-          <legend>Allow the carrier's IP (whitelist)</legend>
-          <label className="vc-row"><span className="vc-label">SIP trunk</span>
-            <select aria-label="SIP trunk" value={carrier} onChange={(e) => setCarrier(e.target.value)}>
-              <option value="">No IP for now</option>
-              {trunks.map((t) => <option key={t.code} value={t.code}>{trunkLine(t)}</option>)}
-              <option value={NEW_TRUNK}>+ Add a new IP</option>
-            </select></label>
-          {carrier === NEW_TRUNK && <div className="vc-newtrunk">
-            <label className="vc-row"><span className="vc-label">Trunk name</span><input aria-label="Trunk name" required maxLength={100} placeholder="e.g. Connectivo" value={fresh.name} onChange={(e) => setFresh({ ...fresh, name: e.target.value })} /></label>
-            <label className="vc-row"><span className="vc-label">IP address</span><input aria-label="IP address" required maxLength={253} placeholder="e.g. 203.0.113.10" value={fresh.host} onChange={(e) => setFresh({ ...fresh, host: e.target.value })} /></label>
-            <div className="vc-two">
-              <label className="vc-row"><span className="vc-label">Port</span><input aria-label="Port" required inputMode="numeric" maxLength={5} value={fresh.port} onChange={(e) => setFresh({ ...fresh, port: e.target.value.replace(/\D/g, '') })} /></label>
-              <label className="vc-row"><span className="vc-label">Transport</span>
-                <select aria-label="Transport" value={fresh.transport} onChange={(e) => setFresh({ ...fresh, transport: e.target.value })}><option>UDP</option><option>TCP</option><option>TLS</option></select></label>
+          <legend>Allow the carrier's IPs (whitelist)</legend>
+          {kept.length > 0 && <ul className="vc-iplist" aria-label="Allowed IPs">
+            {kept.map((code) => <li key={code}><span>{lineOf(code)}</span>
+              <button type="button" aria-label={'Remove ' + lineOf(code)} onClick={() => setKept(kept.filter((c) => c !== code))}><X size={12} /></button></li>)}
+          </ul>}
+          {ips.map((value, index) => (
+            <div className="vc-ipin" key={index}>
+              <label className="vc-row"><span className="vc-label">IP address{ips.length > 1 ? ' ' + (index + 1) : ''}</span>
+                <input aria-label={'IP address ' + (index + 1)} maxLength={15} inputMode="decimal" placeholder="e.g. 203.0.113.10" value={value}
+                  onChange={(e) => setIps(ips.map((v, k) => (k === index ? e.target.value.replace(/[^0-9.]/g, '') : v)))} /></label>
+              {ips.length > 1 && <button type="button" className="vc-ipremove" aria-label={'Remove IP address ' + (index + 1)} onClick={() => setIps(ips.filter((_, k) => k !== index))}><X size={14} /></button>}
             </div>
-            <small className="vc-muted">Saved in the SIP Trunk Inventory with authentication "IP allowlist".</small>
-          </div>}
+          ))}
+          <Button type="button" onClick={() => setIps([...ips, ''])}>+ Add another IP</Button>
+          {bad.length > 0 && <p className="vc-error" role="alert">Enter each IP as four numbers up to 255, like 203.0.113.10.</p>}
+          <small className="vc-muted">Each IP is saved in the SIP Trunk Inventory (port 5060, UDP, "IP allowlist") and allowed on the call server. A number can have as many IPs as you need.</small>
         </fieldset>
         <p className="vc-muted">Either way the agent who has been free the longest is rung first. Agents who are paused, on a call or in Manual mode are skipped.</p>
-        {add.isError && <p className="vc-error" role="alert">{errorText(add.error)}</p>}
-        <div className="actions"><Button type="submit" variant="primary" disabled={add.isPending || !number.trim() || !freshOk}>{add.isPending ? 'Adding…' : 'Add number'}</Button><Button type="button" onClick={onClose} disabled={add.isPending}>Cancel</Button></div>
+        {save.isError && <p className="vc-error" role="alert">{errorText(save.error)}</p>}
+        <div className="actions"><Button type="submit" variant="primary" disabled={save.isPending || !number.trim() || bad.length > 0 || badMore.length > 0}>{save.isPending ? 'Saving…' : edit ? 'Save changes' : extra.length > 0 ? 'Add ' + (extra.length + 1) + ' numbers' : 'Add number'}</Button><Button type="button" onClick={onClose} disabled={save.isPending}>Cancel</Button></div>
       </form>
     </Modal>
   )

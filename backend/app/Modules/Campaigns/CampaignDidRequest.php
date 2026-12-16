@@ -17,11 +17,19 @@ final class CampaignDidRequest extends ApiRequest
     {
         return match ($this->route()->getName()) {
             'campaign-dids.index' => self::paginationRules(),
+            'campaign-dids.unassigned' => [],
             'campaign-dids.store' => [
                 'did' => ['required', 'string', 'max:24', 'regex:/\A\+?[0-9 ()\-.]{7,24}\z/'],
                 'scope' => ['required', 'in:campaign,inbound'],
                 'carrier_code' => ['sometimes', 'nullable', 'string', 'regex:/\A[A-Z0-9][A-Z0-9_-]{0,47}\z/'],
+                'carrier_codes' => ['sometimes', 'array', 'max:10'],
+                'carrier_codes.*' => ['string', 'regex:/\A[A-Z0-9][A-Z0-9_-]{0,47}\z/'],
                 'campaign_id' => ['required_if:scope,campaign', 'prohibited_if:scope,inbound', 'integer:strict', 'min:1'],
+            ],
+            'campaign-dids.update' => [
+                'did' => ['sometimes', 'string', 'max:24', 'regex:/\A\+?[0-9 ()\-.]{7,24}\z/'],
+                'carrier_codes' => ['sometimes', 'array', 'max:10'],
+                'carrier_codes.*' => ['string', 'regex:/\A[A-Z0-9][A-Z0-9_-]{0,47}\z/'],
             ],
             default => [],
         };

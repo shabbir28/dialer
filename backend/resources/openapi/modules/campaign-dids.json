@@ -167,6 +167,14 @@
                       "null"
                     ],
                     "pattern": "^[A-Z0-9][A-Z0-9_-]{0,47}$"
+                  },
+                  "carrier_codes": {
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Z0-9][A-Z0-9_-]{0,47}$"
+                    }
                   }
                 }
               }
@@ -271,7 +279,173 @@
             "$ref": "#/components/responses/WorkspaceError422"
           }
         }
+      },
+      "patch": {
+        "tags": [
+          "Campaigns"
+        ],
+        "operationId": "updateCampaignDid",
+        "summary": "Change a number or the carrier addresses it is allowed from",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "did": {
+                    "type": "string",
+                    "maxLength": 24,
+                    "pattern": "^\\+?[0-9 ()\\-.]{7,24}$"
+                  },
+                  "carrier_codes": {
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Z0-9][A-Z0-9_-]{0,47}$"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Changed number",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CampaignDid"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
       }
+    },
+    "/api/v1/organizations/{organization}/unassigned-dids": {
+      "get": {
+        "tags": [
+          "Campaigns"
+        ],
+        "operationId": "listUnassignedDids",
+        "summary": "List numbers that no extension, route or campaign uses yet",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/UnassignedDid"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ]
     }
   },
   "components": {
@@ -285,7 +459,8 @@
           "scope",
           "campaign_id",
           "campaign_name",
-          "carrier_code"
+          "carrier_code",
+          "carrier_codes"
         ],
         "properties": {
           "id": {
@@ -319,6 +494,13 @@
               "null"
             ],
             "description": "Code of the SIP trunk (inventory) whose IP is allowed to send this number."
+          },
+          "carrier_codes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Z0-9][A-Z0-9_-]{0,47}$"
+            }
           }
         }
       },
@@ -333,6 +515,30 @@
           "id"
         ],
         "additionalProperties": false
+      },
+      "UnassignedDid": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "number",
+          "display",
+          "label",
+          "destination_id"
+        ],
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "display": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "destination_id": {
+            "type": "integer"
+          }
+        }
       }
     }
   }

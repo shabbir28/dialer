@@ -177,7 +177,7 @@ const foundationPages: WorkspacePage[] = [
 const sections: Record<string, string[]> = {
   Dashboard: ['/'],
   'Live Monitoring': ['/monitoring', '/supervisor'],
-  Campaigns: ['/campaigns', '/campaigns/settings', '/dialing', '/dispositions'],
+  Campaigns: ['/campaigns', '/campaigns/settings', '/dialing', '/dial-settings', '/dispositions'],
   Agents: ['/agents', '/agent', '/callbacks'],
   Users: ['/identity/users'],
   'User Groups': ['/organizations', '/organization-structure'],

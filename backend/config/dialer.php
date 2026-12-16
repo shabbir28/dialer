@@ -54,4 +54,10 @@ return [
         // Generated queue members (one queue per workspace) for transfers to the queue.
         'queues_file' => env('ASTERISK_QUEUES_FILE', ''),
     ],
+    // IP allowlist trunks from the SIP Trunk Inventory: generated PJSIP endpoints and the firewall address list.
+    'trunks' => [
+        'pjsip_file' => env('ASTERISK_TRUNKS_PJSIP_FILE', ''),
+        'allow_file' => env('ASTERISK_TRUNKS_ALLOW_FILE', ''),
+        'reserved' => array_values(array_filter(array_map('trim', explode(',', (string) env('ASTERISK_TRUNKS_RESERVED', '108.61.203.154'))))),
+    ],
 ];

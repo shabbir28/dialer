@@ -161,6 +161,78 @@ final class RegistryController
         return ApiResponse::success($request, $result);
     }
 
+    /**
+     * Deletes a SIP trunk or a campaign for good, with everything that hangs on it (nothing is archived and nothing is
+     * left pointing at it): a trunk is taken off the numbers that allowed it and out of routing and billing; a campaign
+     * takes its groups, numbers, assignments, DNC list and settings with it, and campaign links elsewhere are cleared.
+     */
+    public function destroy(RegistryRequest $request, int $organization, int $record): JsonResponse
+    {
+        $type = RegistryType::for($request);
+        $result = $this->directory->change($request, $organization, 'manage', $type->value.'.deleted', function () use ($organization, $record, $type) {
+            $row = $this->record($type, $organization, $record, true);
+            $id = (int) $row->id;
+            if ($type === RegistryType::Carrier) {
+                abort_unless($row->kind === 'carrier', 422, 'Only a SIP trunk can be deleted for good.');
+                $this->removeTrunk($organization, $row);
+            } else {
+                $this->removeCampaign($organization, $row);
+            }
+            DB::afterCommit(static fn () => app(\App\Modules\Agents\ExtensionRouting::class)->sync());
+
+            return ['id' => $id, 'deleted' => true];
+        });
+
+        return ApiResponse::success($request, $result);
+    }
+
+    private function removeTrunk(int $organization, RegistryRecord $row): void
+    {
+        foreach (DB::table('campaign_dids')->where('organization_id', $organization)->whereRaw('carrier_codes @> ?::jsonb', [json_encode([$row->code])])->get(['id', 'carrier_codes']) as $did) {
+            $codes = array_values(array_filter((array) json_decode((string) $did->carrier_codes, true), fn ($c): bool => $c !== $row->code));
+            DB::table('campaign_dids')->where('id', $did->id)->update(['carrier_codes' => json_encode($codes), 'carrier_code' => $codes[0] ?? null, 'updated_at' => now()]);
+        }
+        DB::table('campaign_dids')->where('organization_id', $organization)->where('carrier_code', $row->code)->update(['carrier_code' => null]);
+        DB::table('routing_policy_versions')->where('carrier_asset_id', $row->id)->update(['carrier_asset_id' => null]);
+        DB::table('billing_rates')->where('carrier_id', $row->id)->delete();
+        DB::table('billing_reconciliations')->where('carrier_id', $row->id)->delete();
+        DB::table('configuration_records')->where('organization_id', $organization)->where('kind', 'sip-profiles')->where('fields->asset_code', $row->code)->delete();
+        DB::table('carrier_configuration_versions')->where('registry_id', $row->id)->delete();
+        $row->delete();
+    }
+
+    private function removeCampaign(int $organization, RegistryRecord $row): void
+    {
+        // The campaign and its groups (a group has no groups of its own).
+        $ids = DB::table('campaigns')->where('organization_id', $organization)->where(fn ($q) => $q->where('id', $row->id)->orWhere('parent_id', $row->id))->pluck('id')->map(fn ($v): int => (int) $v)->all();
+        foreach (['campaign_assignments', 'dialing_simulations', 'auto_dial_attempts', 'dnc_numbers', 'campaign_dids'] as $table) {
+            DB::table($table)->whereIn('campaign_id', $ids)->delete();
+        }
+        foreach (['organization_teams', 'remote_agents', 'requested_callbacks'] as $table) {
+            DB::table($table)->whereIn('campaign_id', $ids)->update(['campaign_id' => null]);
+        }
+        // Lists linked to the campaign stay, unlinked; campaign groups of Dial Settings forget it.
+        foreach (\App\Modules\Workspace\ConfigurationRecord::where('organization_id', $organization)->where('kind', 'list-preferences')->get() as $pref) {
+            if (in_array((int) ($pref->fields['campaign_id'] ?? 0), $ids, true)) {
+                $pref->fields = [...$pref->fields, 'campaign_id' => null];
+                $pref->save();
+            }
+        }
+        foreach (DB::table('admin_records')->where('organization_id', $organization)->where('kind', 'campaign_group')->get(['id', 'settings']) as $group) {
+            $settings = json_decode((string) $group->settings, true) ?: [];
+            $keep = fn (string $list): string => implode(',', array_diff(\App\Modules\Agents\TransferConnect::ids($list), $ids));
+            $modes = array_filter(\App\Modules\Agents\TransferConnect::overrides((string) ($settings['campaign_modes'] ?? '')), fn ($mode, $campaign): bool => ! in_array($campaign, $ids, true), ARRAY_FILTER_USE_BOTH);
+            $settings['campaigns'] = $keep((string) ($settings['campaigns'] ?? ''));
+            $settings['campaign_modes'] = implode(',', array_map(fn ($mode, $campaign): string => $campaign.'='.$mode, $modes, array_keys($modes)));
+            DB::table('admin_records')->where('id', $group->id)->update(['settings' => json_encode($settings, JSON_THROW_ON_ERROR)]);
+        }
+        $versions = DB::table('campaign_configuration_versions')->whereIn('registry_id', $ids)->pluck('id')->all();
+        DB::table('campaign_version_options')->whereIn('version_id', $versions)->delete();
+        DB::table('campaign_configuration_versions')->whereIn('registry_id', $ids)->delete();
+        DB::table('campaigns')->whereIn('id', array_diff($ids, [(int) $row->id]))->delete();
+        $row->delete();
+    }
+
     public function versions(RegistryRequest $request, int $organization, int $record): JsonResponse
     {
         DirectoryAccess::scope($request->user(), $organization);

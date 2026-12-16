@@ -13,6 +13,7 @@ export const managementMenu = [
     links: [
       ['/campaigns', 'Campaigns'],
       ['/dialing', 'Dialing'],
+      ['/dial-settings', 'Dial Settings'],
       ['/state-call-times', 'State Call Times'],
       ['/dialing-aids', 'Dialing aids'],
     ],

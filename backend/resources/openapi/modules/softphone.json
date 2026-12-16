@@ -1158,7 +1158,9 @@
                             "additionalProperties": false,
                             "required": [
                               "number",
-                              "name"
+                              "name",
+                              "status",
+                              "available"
                             ],
                             "properties": {
                               "number": {
@@ -1166,6 +1168,18 @@
                               },
                               "name": {
                                 "type": "string"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "available",
+                                  "on_call",
+                                  "paused",
+                                  "offline"
+                                ]
+                              },
+                              "available": {
+                                "type": "boolean"
                               }
                             }
                           }

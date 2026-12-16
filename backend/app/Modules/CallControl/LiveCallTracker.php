@@ -21,7 +21,7 @@ final class LiveCallTracker
     /** @var array<string, int|null> extension number => organization id */
     private array $owners = [];
 
-    public function __construct(private readonly CallEventBroadcaster $stream) {}
+    public function __construct(private readonly CallEventBroadcaster $stream, private readonly ?ConferenceHangup $conference = null) {}
 
     /** @param array<string, string> $event */
     public function handle(array $event): void
@@ -48,7 +48,7 @@ final class LiveCallTracker
 
     /**
      * A caller who enters the workspace queue is a waiting call, even before an agent is rung. Only the workspace's own
-     * queue (org<N>support) is followed, and the customer number is kept so the agents' Queue list can show it masked.
+     * queues (org<N>support and the campaign queues org<N>c<id>) are followed, and the customer number is kept so the agents' Queue list can show it masked.
      *
      * @param array<string, string> $event
      */
@@ -56,7 +56,7 @@ final class LiveCallTracker
     {
         $linked = (string) ($event['Linkedid'] ?? '');
         $channel = (string) ($event['Channel'] ?? '');
-        if (preg_match('/^org([1-9][0-9]*)support$/D', (string) ($event['Queue'] ?? ''), $match) !== 1 || $linked === '' || $this->channel($channel) === null) {
+        if (preg_match('/^org([1-9][0-9]*)(?:support|c[1-9][0-9]*)$/D', (string) ($event['Queue'] ?? ''), $match) !== 1 || $linked === '' || $this->channel($channel) === null) {
             return;
         }
         $organization = (int) $match[1];
@@ -179,6 +179,10 @@ final class LiveCallTracker
             $members[] = $channel;
         }
         Cache::put('confbridge:'.$room, $members, 7200);
+        // The customer (a carrier leg) has left the transfer conference: whoever is still in it is on an empty call.
+        if (! $joined && str_starts_with($room, 'c-') && $members !== [] && $this->isTrunk((string) $this->channel($channel))) {
+            $this->conference?->channels($members);
+        }
     }
 
     private function channel(string $name): ?string
