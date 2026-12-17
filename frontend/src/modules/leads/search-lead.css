@@ -34,3 +34,6 @@
   .lead-search-workspace>.tabs{flex-wrap:wrap}
 }
 @media(max-width:350px){.lead-search-fields{grid-template-columns:minmax(0,1fr)}}
+.lead-search-log { grid-column: 1 / -1; border: 1px solid var(--line, #2a3a4a); border-radius: 8px; padding: 8px 12px 12px; margin: 4px 0 0; }
+.lead-search-log legend { padding: 0 6px; font-size: 13px; font-weight: 600; }
+.lead-search-log label { max-width: 360px; }

@@ -507,7 +507,7 @@
   },
   {
    "name": "Admin interface options",
-   "min_level": 8,
+   "min_level": 7,
    "fields": [
     {
      "key": "realtime_block_user_info",

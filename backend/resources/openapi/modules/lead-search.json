@@ -335,6 +335,33 @@
                     "enum": [
                       "workspace"
                     ]
+                  },
+                  "vendor_lead_code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "owner": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "status": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "user": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "list_id": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "alt_phone_search": {
+                    "type": "boolean"
                   }
                 },
                 "anyOf": [
@@ -391,6 +418,31 @@
                   {
                     "required": [
                       "address"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "vendor_lead_code"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "owner"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "status"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "user"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "list_id"
                     ]
                   }
                 ],

@@ -28,12 +28,13 @@ final class UserLevelsTest extends WorkspaceTestCase
         [$super] = $this->person('admin');
         [$operator] = $this->person('operator');
         [$agent] = $this->person('agent');
-        self::assertSame([9, 8, 1], [UserLevels::for($super), UserLevels::for($operator), UserLevels::for($agent)]);
+        self::assertSame([8, 7, 1], [UserLevels::for($super), UserLevels::for($operator), UserLevels::for($agent)]);
         $this->asMember($super);
-        $this->patchJson('/api/v1/identity/users/'.$agent->id, ['level' => 3])->assertOk()->assertJsonPath('data.level', 3)->assertJsonPath('data.level_name', 'Closer / Verifier');
+        $this->patchJson('/api/v1/identity/users/'.$agent->id, ['level' => 3])->assertOk()->assertJsonPath('data.level', 3)->assertJsonPath('data.level_name', 'Team Lead');
+        $this->patchJson('/api/v1/identity/users/'.$agent->id, ['level' => 9])->assertUnprocessable();   // the scale ends at 8
         $this->patchJson('/api/v1/identity/users/'.$agent->id, ['level' => 10])->assertUnprocessable();
         $this->patchJson('/api/v1/identity/users/'.$agent->id, ['level' => 0])->assertUnprocessable();
-        $this->patchJson('/api/v1/identity/users/'.$super->id, ['level' => 5])->assertUnprocessable(); // Super Admin is fixed at 9
+        $this->patchJson('/api/v1/identity/users/'.$super->id, ['level' => 5])->assertUnprocessable(); // Super Admin is fixed at 8
         self::assertSame(1, DB::table('identity_audit_events')->where('action', 'identity.user.level.changed')->where('resource_id', (string) $agent->id)->count());
     }
 

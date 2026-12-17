@@ -18,7 +18,7 @@ final class UserDirectory
         return ApiRequest::paginationRules() + [
             'search' => ['sometimes', 'string', 'max:100'],
             'role' => ['sometimes', 'string', 'regex:/\A(?:super_admin|admin|agent|auditor|custom(?::[1-9][0-9]{0,17})?)\z/D'],
-            'level' => ['sometimes', 'integer', 'between:1,9'],
+            'level' => ['sometimes', 'integer', 'between:1,8'],
             'status' => ['sometimes', 'in:active,suspended,inactive'],
             'two_factor' => ['sometimes', 'in:yes,no'],
             'organization_id' => ['sometimes', 'integer', 'min:1'],

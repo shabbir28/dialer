@@ -355,7 +355,8 @@ function ProductLayout(props: Parameters<typeof AdminLayout>[0]) {
       ) : <Navigate replace to="/agent" />
     }
     const management = session.permissions.includes('identity.users.read')
-    const memberHome = session.permissions.includes('agents.read') ? '/agent' : '/tools'
+    // A reviewer (QA) works in the tools area; the Agent screen is only a practice console.
+    const memberHome = session.permissions.includes('agents.read') && !session.permissions.includes('qa.review') ? '/agent' : '/tools'
     const home = management ? '/admin/dashboard' : session.restricted_access ? '/supervisor' : memberHome
     // A custom role with extra permissions navigates like everyone else; one with only the Softphone stays on it.
     const softphoneOnly = session.permissions.every(item => item === 'softphone.read')

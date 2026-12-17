@@ -170,11 +170,19 @@ final class LeadController
         if ($request->has('lead_id')) {
             $rows->where('lead_records.id', $request->integer('lead_id'));
         }
-        foreach (LeadsRequest::SEARCH_ATTRIBUTES as $key) {
+        if ($request->has('list_id')) {
+            $rows->where('lead_records.list_id', $request->integer('list_id'));
+        }
+        $alsoAlternate = $request->boolean('alt_phone_search');
+        foreach ([...LeadsRequest::SEARCH_ATTRIBUTES, ...LeadsRequest::EXTRA_SEARCH] as $key) {
             if (!$request->has($key)) continue;
             $value = $request->validated($key);
             if (in_array($key,['phone_number','alt_phone'],true)) {
                 $number = preg_replace('/[^0-9]/','',$value);
+                if ($number !== '' && $key === 'phone_number' && $alsoAlternate) {   // VICIdial "Alt. Phone search": the number may be the alternate or address-3 phone too
+                    $rows->whereRaw("(strpos(regexp_replace(lead_records.attributes ->> 'phone_number', '[^0-9]', '', 'g'), ?) > 0 or strpos(regexp_replace(lead_records.attributes ->> 'alt_phone', '[^0-9]', '', 'g'), ?) > 0)",[$number,$number]);
+                    continue;
+                }
                 if ($number !== '') {
                     $rows->whereRaw("strpos(regexp_replace(lead_records.attributes ->> ?, '[^0-9]', '', 'g'), ?) > 0",[$key,$number]);
                     continue;

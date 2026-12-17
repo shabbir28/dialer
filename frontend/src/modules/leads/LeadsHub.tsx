@@ -10,27 +10,28 @@ import { LeadLoader } from './LeadLoader'
 import { SearchLead } from './SearchLead'
 import { Leads } from './workspace'
 import '../reports/vicidial-reports.css'
+import './lists-ui.css'
 
 type Permission = 'leads.read' | 'leads.manage' | 'compliance.read' | null
-const MENU: { group: string; items: { key: string; label: string; permission: Permission; view: () => ReactNode }[] }[] = [
-  { group: 'Find', items: [
+type Item = { key: string; label: string; permission: Permission; action?: string; view: () => ReactNode }
+/** The same Lists menu as VICIdial, in the same order. The few extra screens that VICIdial keeps elsewhere come after it. */
+const MENU: { group: string; items: Item[] }[] = [
+  { group: 'Lists', items: [
+    { key: 'lists', label: 'Show Lists', permission: 'leads.read', view: () => <Leads /> },
+    { key: 'add-list', label: 'Add A New List', permission: 'leads.manage', action: 'new-list', view: () => <Leads /> },
     { key: 'search', label: 'Search For A Lead', permission: 'leads.read', view: () => <SearchLead /> },
-    { key: 'lists', label: 'Lists', permission: 'leads.read', view: () => <Leads /> },
+    { key: 'add-lead', label: 'Add A New Lead', permission: 'leads.manage', action: 'new-lead', view: () => <Leads /> },
+    { key: 'dnc', label: 'Add-Delete DNC Number', permission: 'compliance.read', view: () => <DncNumbers /> },
+    { key: 'load', label: 'Load New Leads', permission: 'leads.manage', view: () => <LeadLoader /> },
   ] },
-  { group: 'Add leads', items: [
-    { key: 'load', label: 'Add Lead', permission: 'leads.manage', view: () => <LeadLoader /> },
-  ] },
-  { group: 'Follow up', items: [
+  { group: 'More', items: [
     { key: 'callbacks', label: 'Callbacks', permission: null, view: () => <Records kind="callbacks" /> },
-  ] },
-  { group: 'Compliance', items: [
-    { key: 'dnc', label: 'Add DNC Number', permission: 'compliance.read', view: () => <DncNumbers /> },
     { key: 'blacklist', label: 'Blacklist', permission: 'compliance.read', view: () => <SuppressionRegister blacklist /> },
     { key: 'compliance', label: 'Compliance', permission: 'compliance.read', view: () => <CompliancePage /> },
   ] },
 ]
 
-/** One Leads module: the menu on the left, the chosen screen on the right (the same layout as Reports). */
+/** One Lists module: the menu on the left, the chosen screen on the right (the same layout as Reports). */
 export function LeadsHub() {
   const { session } = useWorkspace()
   const [params, setParams] = useSearchParams()
@@ -38,14 +39,14 @@ export function LeadsHub() {
   const menu = useMemo(() => MENU.map((g) => ({ ...g, items: g.items.filter((i) => !i.permission || session?.permissions.includes(i.permission)) })).filter((g) => g.items.length > 0), [session])
   const visible = menu.flatMap((g) => g.items)
   const item = visible.find((i) => i.key === chosen) ?? visible[0]
-  if (!item) return <EmptyState title="You have no lead screens to open" />
+  if (!item) return <EmptyState title="You have no list screens to open" />
   return (
     <div className="vr leads-hub">
-      <nav className="vr-menu" aria-label="Leads">
+      <nav className="vr-menu" aria-label="Lists">
         {menu.map((g) => (
           <div key={g.group}>
             <h3>{g.group}</h3>
-            {g.items.map((i) => <button key={i.key} type="button" className={i.key === item.key ? 'on' : ''} onClick={() => { setChosen(i.key); setParams({}) }}>{i.label}</button>)}
+            {g.items.map((i) => <button key={i.key} type="button" className={i.key === item.key ? 'on' : ''} onClick={() => { setChosen(i.key); setParams(i.action ? { action: i.action } : {}) }}>{i.label}</button>)}
           </div>
         ))}
       </nav>

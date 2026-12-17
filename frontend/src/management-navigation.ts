@@ -18,7 +18,7 @@ export const managementMenu = [
       ['/dialing-aids', 'Dialing aids'],
     ],
   },
-  { name: 'Leads', links: [['/search-lead', 'Leads']] },
+  { name: 'Lists', links: [['/search-lead', 'Lists']] },
   {
     name: 'Bots',
     links: [

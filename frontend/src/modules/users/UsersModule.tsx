@@ -1,3 +1,4 @@
+import { usePlatformRoles } from '../management/platform-roles'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
@@ -20,10 +21,17 @@ type Member = { id: number; team_id: number | null }
 type Campaign = { id: number; code: string; name: string; parent_id?: number | null; archived_at?: string | null }
 
 const sections = (catalog as { sections: Section[] }).sections
-const LEVELS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
-/** As in VICIdial, the level decides what the account may do here: 1-6 Agent, 7 Team Lead, 8 Admin, 9 Super Admin. */
-const levelRole = (level: number) => (level >= 9 ? 'super_admin' : level === 8 ? 'admin' : level === 7 ? 'team_lead' : 'agent')
-const levelName = (level: number) => (level >= 9 ? 'Super Admin' : level === 8 ? 'Admin' : level === 7 ? 'Team Lead' : 'Agent')
+const LEVELS = ['1', '2', '3', '4', '5', '6', '7', '8']
+/** The level decides what the account may do: 1 Agent, 2-3 Team Lead, 4 QA, 5 Campaign Admin, 6 Operations Admin, 7 Admin, 8 Super Admin. */
+const BUILT_IN_ROLE: Record<number, string> = { 1: 'agent', 2: 'team_lead', 3: 'team_lead', 7: 'admin', 8: 'super_admin' }
+/** Levels 4-6 are custom roles, found by their name. */
+const NAMED_ROLE: Record<number, string> = { 4: 'qa', 5: 'campaign admin', 6: 'operations admin' }
+const BUILT_IN_LEVEL: Record<string, number> = { agent: 1, team_lead: 2, admin: 7, super_admin: 8 }
+const LEVEL_NAMES = ['Agent', 'Team Lead', 'Team Lead', 'QA', 'Campaign Admin', 'Operations Admin', 'Admin', 'Super Admin']
+const levelRole = (level: number) => BUILT_IN_ROLE[level] ?? ''
+const levelName = (level: number) => LEVEL_NAMES[level - 1] ?? 'Agent'
+/** The level a custom role stands for, from its name (QA, Campaign Admin, Operations Admin); undefined for any other role. */
+const customLevel = (name: string) => Number(Object.entries(NAMED_ROLE).find(([, key]) => key === name.trim().toLowerCase())?.[0]) || undefined
 const errorText = (error: unknown) => error instanceof ApiError ? (Object.values(error.fields)[0] ?? error.message) : 'The change could not be saved.'
 
 export function UsersModule() {
@@ -133,16 +141,18 @@ function SearchUsers({ rows, groupOf, teams, onOpen }: { rows: Row[]; groupOf: (
 function useCreateUser(onDone: (id: number) => void) {
   const { orgId } = useWorkspace()
   return useMutation({
-    mutationFn: async ({ name, email, password, level, team, settings, campaigns, did }: { name: string; email: string; password: string; level: number; team?: string; settings?: Omit<Settings, 'id' | 'user_level'>; campaigns?: number[]; did?: string }) => {
-      const role = levelRole(level)
+    mutationFn: async ({ name, email, password, level, team, settings, campaigns, did, customRole, sendLevel }: { customRole?: string; sendLevel?: boolean; name: string; email: string; password: string; level: number; team?: string; settings?: Omit<Settings, 'id' | 'user_level'>; campaigns?: number[]; did?: string }) => {
+      // A custom role (Campaign Admin, QA, ...) is chosen by name; otherwise the User Level decides.
+      const role = customRole || levelRole(level)
+      if (!role) throw new Error('The ' + levelName(level) + ' role does not exist yet. Create it under Roles first.')
       const created = (await apiRequest<{ id: number }>('/api/v1/identity/users', { method: 'POST', body: JSON.stringify({
-        name, email, password, role, ...(orgId && (role === 'agent' || role === 'team_lead') ? { organization_id: orgId } : {}), ...(role === 'agent' && team ? { team_id: Number(team) } : {}), ...(orgId && did && (role === 'agent' || role === 'team_lead') ? { did } : {}) }) })).data
+        name, email, password, role, ...(orgId && (role === 'agent' || role === 'team_lead' || customRole) ? { organization_id: orgId } : {}), ...(role === 'agent' && team ? { team_id: Number(team) } : {}), ...(orgId && did && (role === 'agent' || role === 'team_lead') ? { did } : {}) }) })).data
       // An Admin joins the current workspace as a manager after the account exists.
       if (orgId && role === 'admin') {
         await apiRequest('/api/v1/organizations/' + orgId + '/memberships', { method: 'POST', body: JSON.stringify({ user_id: created.id, role: 'manager' }) })
       }
       const { user_level: _ignored, ...vicidial } = settings?.vicidial ?? {}
-      await apiRequest('/api/v1/identity/users/' + created.id + '/settings', { method: 'PUT', body: JSON.stringify({ user_level: level,
+      await apiRequest('/api/v1/identity/users/' + created.id + '/settings', { method: 'PUT', body: JSON.stringify({ ...(sendLevel === false ? {} : { user_level: level }),
         ...(settings ? { vicidial, campaign_ranks: settings.campaign_ranks } : {}) }) })
       if (orgId && campaigns?.length && role !== 'super_admin') {
         await apiRequest('/api/v1/organizations/' + orgId + '/campaign-assignments/' + created.id, { method: 'PUT', body: JSON.stringify({ campaign_ids: campaigns }) })
@@ -161,17 +171,27 @@ function AddUser({ teams, onDone }: { teams: Team[]; onDone: (id: number) => voi
   const [team, setTeam] = useState('')
   const [campaign, setCampaign] = useState('')
   const [did, setDid] = useState('')
-  const { orgId } = useWorkspace()
+  const [customRole, setCustomRole] = useState('')
+  const customRoles = usePlatformRoles()
+  const { orgId, session } = useWorkspace()
   const campaigns = useQuery({ queryKey: ['identity', 'rank-campaigns', orgId], enabled: !!orgId,
     queryFn: ({ signal }) => readDirectory<Campaign>('/api/v1/organizations/' + orgId + '/campaigns', signal) })
   // Numbers nobody uses yet: not an extension's caller ID, not routed anywhere, not added to a campaign.
   const freeDids = useQuery({ queryKey: ['unassigned-dids', orgId], enabled: !!orgId, retry: false,
     queryFn: async ({ signal }) => (await apiRequest<{ number: string; display: string; label: string }[]>('/api/v1/organizations/' + orgId + '/unassigned-dids', { signal })).data })
   const create = useCreateUser(onDone)
-  const works = levelRole(Number(level)) === 'agent' || levelRole(Number(level)) === 'team_lead'
+  const roleName = (code: string) => customRoles.data?.find((r) => r.role === code)?.name ?? ''
+  const ownLevel = customRole ? customLevel(roleName(customRole)) : Number(level)   // undefined: a role made by hand, which has no level of its own
+  const works = !customRole && (levelRole(Number(level)) === 'agent' || levelRole(Number(level)) === 'team_lead')
+  const roleForLevel = (value: number) => levelRole(value) ? '' : (customRoles.data ?? []).find((r) => customLevel(r.name) === value)?.role ?? ''
+  const pickLevel = (value: string) => { setLevel(value); setCustomRole(roleForLevel(Number(value))) }
+  const pickRole = (value: string) => {
+    if (value.startsWith('custom:')) { setCustomRole(value); const own = customLevel(roleName(value)); if (own) setLevel(String(own)); return }
+    setCustomRole(''); setLevel(String(BUILT_IN_LEVEL[value] ?? 1))
+  }
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    create.mutate({ name: name.trim(), email: email.trim(), password, level: Number(level), team, ...(works && campaign ? { campaigns: [Number(campaign)] } : {}), ...(works && did ? { did } : {}) })
+    create.mutate({ name: name.trim(), email: email.trim(), password, level: Number(level), team, ...(customRole ? { customRole, sendLevel: ownLevel !== undefined } : {}), ...(works && campaign ? { campaigns: [Number(campaign)] } : {}), ...(works && did ? { did } : {}) })
   }
   return (
     <form className="vc-card vc-form" onSubmit={submit}>
@@ -180,8 +200,17 @@ function AddUser({ teams, onDone }: { teams: Team[]; onDone: (id: number) => voi
         <label className="vc-row"><span className="vc-label">User (sign-in email)</span><input aria-label="User (sign-in email)" type="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} /></label>
         <label className="vc-row"><span className="vc-label">Password</span><input aria-label="Password" type="password" autoComplete="new-password" required minLength={8} maxLength={72} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
         <label className="vc-row"><span className="vc-label">Full Name</span><input aria-label="Full Name" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} /></label>
-        <label className="vc-row"><span className="vc-label">User Level</span><select aria-label="User Level" value={level} onChange={(e) => setLevel(e.target.value)}>{LEVELS.map((l) => <option key={l} value={l}>{l} - {levelName(Number(l))}</option>)}</select></label>
-        {levelRole(Number(level)) === 'agent' && (
+        <label className="vc-row"><span className="vc-label">User Level</span><select aria-label="User Level" value={level} disabled={!!customRole && ownLevel === undefined} onChange={(e) => pickLevel(e.target.value)}>{LEVELS.filter((l) => l !== '8' || session?.role === 'super_admin').map((l) => <option key={l} value={l}>{l} - {levelName(Number(l))}</option>)}</select></label>
+        <label className="vc-row"><span className="vc-label">Role</span>
+          <select aria-label="Role" value={customRole || levelRole(Number(level))} onChange={(e) => pickRole(e.target.value)}>
+            <option value="agent">Agent</option><option value="team_lead">Team Lead</option>
+            {(customRoles.data ?? []).filter((r) => customLevel(r.name) !== undefined).sort((x, y) => (customLevel(x.name) ?? 0) - (customLevel(y.name) ?? 0)).map((r) => <option key={r.role} value={r.role}>{r.name}</option>)}
+            <option value="admin">Admin</option>
+            {session?.role === 'super_admin' && <option value="super_admin">Super Admin</option>}
+            {(customRoles.data ?? []).filter((r) => customLevel(r.name) === undefined).map((r) => <option key={r.role} value={r.role}>{r.name}</option>)}</select>
+          {customRole && ownLevel === undefined && <small>This role decides what the account may do; the User Level is not used.</small>}
+          {!customRole && !levelRole(Number(level)) && <small>The {levelName(Number(level))} role does not exist yet. Create it under Roles first.</small>}</label>
+        {!customRole && levelRole(Number(level)) === 'agent' && (
           <label className="vc-row"><span className="vc-label">User Group</span><select aria-label="User Group" value={team} onChange={(e) => setTeam(e.target.value)}><option value="">None</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
         )}
         {works && (

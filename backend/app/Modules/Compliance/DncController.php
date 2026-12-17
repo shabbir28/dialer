@@ -44,7 +44,8 @@ final class DncController
     {
         $result = $this->access->change($request, $organization, 'manage', 'dnc.numbers_changed', function () use ($request, $organization): array {
             $mode = $request->validated('mode');
-            $campaign = $this->campaign($request, $organization);
+            // One list, or one of VICIdial's "all campaigns" choices that applies the same change to several campaign lists at once.
+            $targets = $request->filled('list') ? $this->campaignsFor($request, $organization, (string) $request->validated('list')) : [$this->campaign($request, $organization)];
             $valid = [];
             $invalid = 0;
             foreach ($request->validated('numbers') as $raw) {
@@ -52,21 +53,63 @@ final class DncController
                 $digits === null ? $invalid++ : $valid[] = $digits;
             }
             $unique = array_values(array_unique($valid));
-            $have = $this->list($organization, $campaign)->whereIn('phone', $unique)->pluck('phone')->all();
-            if ($mode === 'add') {
-                $new = array_values(array_diff($unique, $have));
-                foreach (array_chunk($new, 500) as $chunk) {
-                    DB::table('dnc_numbers')->insert(array_map(fn (string $p): array => ['organization_id' => $organization, 'campaign_id' => $campaign, 'phone' => $p, 'added_by' => $request->user()->id, 'created_at' => now()], $chunk));
+            $changed = 0;
+            $untouched = 0;
+            foreach ($targets as $campaign) {
+                $have = $this->list($organization, $campaign)->whereIn('phone', $unique)->pluck('phone')->all();
+                if ($mode === 'add') {
+                    $new = array_values(array_diff($unique, $have));
+                    foreach (array_chunk($new, 500) as $chunk) {
+                        DB::table('dnc_numbers')->insert(array_map(fn (string $p): array => ['organization_id' => $organization, 'campaign_id' => $campaign, 'phone' => $p, 'added_by' => $request->user()->id, 'created_at' => now()], $chunk));
+                    }
+                    $changed += count($new);
+                    $untouched += count($valid) - count($new);
+                } else {
+                    $this->list($organization, $campaign)->whereIn('phone', $have)->delete();
+                    $changed += count($have);
+                    $untouched += count($unique) - count($have);
                 }
-
-                return ['mode' => 'add', 'added' => count($new), 'already_listed' => count($valid) - count($new), 'invalid' => $invalid];
             }
-            $this->list($organization, $campaign)->whereIn('phone', $have)->delete();
 
-            return ['mode' => 'delete', 'deleted' => count($have), 'not_listed' => count($unique) - count($have), 'invalid' => $invalid];
+            return $mode === 'add'
+                ? ['mode' => 'add', 'added' => $changed, 'already_listed' => $untouched, 'invalid' => $invalid, 'lists' => count($targets)]
+                : ['mode' => 'delete', 'deleted' => $changed, 'not_listed' => $untouched, 'invalid' => $invalid, 'lists' => count($targets)];
         });
 
         return ApiResponse::success($request, $result);
+    }
+
+    /**
+     * VICIdial's list choices that stand for several campaign DNC lists: all campaigns, only the active ones (campaign setting Active = Y),
+     * only the ones that use their own DNC list (Use Campaign DNC), or both. Only campaigns the member may use are touched.
+     *
+     * @return list<int>
+     */
+    private function campaignsFor(DncRequest $request, int $organization, string $choice): array
+    {
+        $settings = app(\App\Modules\Campaigns\CampaignSettings::class);
+        $access = app(\App\Modules\Campaigns\CampaignAccess::class);
+        $ids = [];
+        foreach (DB::table('campaigns')->where('organization_id', $organization)->whereNull('archived_at')->orderBy('id')->pluck('id') as $id) {
+            $id = (int) $id;
+            if (! $access->allows($request->user(), $organization, $id)) {
+                continue;
+            }
+            $values = $settings->forCampaign($organization, $id);
+            $active = ($values['active'] ?? 'Y') === 'Y';
+            $dnc = in_array($values['use_campaign_dnc'] ?? 'N', ['Y', 'AREACODE'], true);
+            if (match ($choice) {
+                'ALL_CAMPAIGNS' => true,
+                'ALL_ACTIVE_CAMPAIGNS' => $active,
+                'ALL_DNC_CAMPAIGNS' => $dnc,
+                'ALL_ACTIVE_DNC_CAMPAIGNS' => $active && $dnc,
+                default => false,
+            }) {
+                $ids[] = $id;
+            }
+        }
+
+        return $ids;
     }
 
     /** The campaign whose DNC list is meant (null: the internal list); a campaign outside the organization or the member's campaigns is not found. */
