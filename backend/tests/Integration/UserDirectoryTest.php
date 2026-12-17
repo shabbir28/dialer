@@ -44,7 +44,8 @@ final class UserDirectoryTest extends WorkspaceTestCase
 
         self::assertSame([$tag.'agent', $tag.'cust', $tag.'lead', $tag.'susp'], $this->emails('search='.$tag));
         self::assertSame([$tag.'agent', $tag.'lead', $tag.'susp'], $this->emails('search='.$tag.'&role=agent'));
-        self::assertSame([$tag.'cust', $tag.'lead'], $this->emails('search='.$tag.'&level=4')); // a custom role defaults to 4
+        self::assertSame([$tag.'cust'], $this->emails('search='.$tag.'&level=2')); // a custom role defaults to 2
+        self::assertSame([$tag.'lead'], $this->emails('search='.$tag.'&level=4'));
         self::assertSame([$tag.'agent', $tag.'susp'], $this->emails('search='.$tag.'&level=1'));
         self::assertSame([$tag.'susp'], $this->emails('search='.$tag.'&status=suspended'));
         self::assertSame([$tag.'agent', $tag.'cust', $tag.'lead'], $this->emails('search='.$tag.'&status=active'));

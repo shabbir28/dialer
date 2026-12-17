@@ -1,0 +1,98 @@
+/* Lists module: one compact look for every screen inside the hub (menu, headers, forms, buttons). Scoped to .leads-hub. */
+.leads-hub { --lh-r: 10px; --lh-h: 32px; grid-template-columns: 200px minmax(0, 1fr); gap: 14px; font-size: 13px; }
+.leads-hub .vr-main { gap: 12px; }
+
+/* Menu: slim list with an accent bar on the open item. */
+.leads-hub .vr-menu { padding: 8px; gap: 10px; border-radius: var(--lh-r); box-shadow: none; }
+.leads-hub .vr-menu h3 { margin: 2px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: .02em; text-transform: none; color: var(--quiet); opacity: 1; }
+.leads-hub .vr-menu button { position: relative; padding: 6px 10px; border-radius: 7px; font-size: 13px; color: var(--ink); opacity: .85; }
+.leads-hub .vr-menu button:hover { background: var(--accent-tint, color-mix(in srgb, currentColor 8%, transparent)); opacity: 1; }
+.leads-hub .vr-menu button.on { background: var(--accent-tint, color-mix(in srgb, currentColor 10%, transparent)); opacity: 1; font-weight: 600; }
+.leads-hub .vr-menu button.on::before { content: ''; position: absolute; left: 0; top: 7px; bottom: 7px; width: 3px; border-radius: 3px; background: var(--accent); }
+
+/* Page header: small title, one quiet line. */
+.leads-hub .page-intro { margin: 0; padding: 0 2px 2px; border: 0; }
+.leads-hub .page-intro h1 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -.01em; line-height: 1.25; }
+.leads-hub .page-intro p { margin: 2px 0 0; font-size: 12.5px; color: var(--quiet); max-width: 70ch; }
+.leads-hub .page-intro::after, .leads-hub .page-intro h1::after { display: none; }
+
+/* Fields: label above, 32px controls, 13px text. */
+.leads-hub :is(input:not([type=checkbox],[type=radio],[type=file]), select) { height: var(--lh-h); padding: 0 10px; border-radius: 8px; font-size: 13px; }
+.leads-hub textarea { padding: 8px 10px; border-radius: 8px; font-size: 13px; line-height: 1.45; }
+.leads-hub :is(input, select, textarea):focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent); outline-offset: 0; border-color: var(--accent); }
+.leads-hub .field, .leads-hub .sc-form label, .leads-hub .ll-field { gap: 4px; font-size: 12px; font-weight: 600; color: var(--quiet); }
+.leads-hub .field :is(input, select, textarea), .leads-hub .sc-form :is(input, select, textarea) { font-weight: 400; color: var(--ink); }
+.leads-hub .field small { font-size: 11.5px; font-weight: 400; }
+
+/* Buttons */
+.leads-hub .btn, .leads-hub button.btn, .leads-hub .sc-actions button, .leads-hub .ll-actions button { min-height: var(--lh-h); padding: 0 14px; font-size: 13px; border-radius: 8px; }
+
+/* Panels: one shared card for forms. */
+.leads-hub :is(.sc-form, .ll-card, .lead-search-form) { max-width: none; padding: 0; gap: 0; border: 1px solid var(--line); border-radius: var(--lh-r); background: var(--surface); box-shadow: none; overflow: hidden; }
+.leads-hub .panel-head, .leads-hub .lead-search-form header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.leads-hub .panel-head h2, .leads-hub .lead-search-form h2, .leads-hub .ll-card h2, .leads-hub .sc-form h2 { margin: 0; font-size: 13.5px; font-weight: 650; }
+.leads-hub .panel-head span { font-size: 12px; color: var(--quiet); }
+.leads-hub .panel-body { display: grid; gap: 12px; padding: 14px; }
+.leads-hub .panel-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-top: 1px solid var(--line); background: var(--subtle, transparent); }
+.leads-hub .panel-foot .msg { margin-left: auto; font-size: 12.5px; }
+.leads-hub .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+.leads-hub .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 14px; }
+.leads-hub .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 14px; }
+.leads-hub .span-all { grid-column: 1 / -1; }
+.leads-hub .sc-error { margin: 0; font-size: 12.5px; }
+.leads-hub [role=status] { margin: 0; font-size: 12.5px; }
+
+/* Segmented control (Add / Delete). */
+.leads-hub .seg { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--line); border-radius: 9px; background: var(--subtle, transparent); width: max-content; }
+.leads-hub .seg label { display: block; margin: 0; }
+.leads-hub .seg input { position: absolute; opacity: 0; pointer-events: none; }
+.leads-hub .seg span { display: block; padding: 4px 14px; border-radius: 7px; font-size: 12.5px; font-weight: 600; color: var(--quiet); cursor: pointer; }
+.leads-hub .seg input:checked + span { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgb(0 0 0 / .12); }
+.leads-hub .seg input:focus-visible + span { outline: 2px solid var(--accent); }
+.leads-hub .seg input:disabled + span { opacity: .5; cursor: not-allowed; }
+
+/* DNC: change list on the left, lookups on the right. */
+.leads-hub .dnc-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); gap: 12px; align-items: start; }
+.leads-hub .dnc-side { display: grid; gap: 12px; }
+.leads-hub .dnc-numbers { font-family: var(--mono, ui-monospace, 'Geist Mono', Consolas, monospace); font-size: 12.5px; resize: vertical; min-height: 130px; }
+.leads-hub .dnc-note { margin: 0; font-size: 12.5px; color: var(--quiet); }
+.leads-hub .dnc-inline { display: flex; gap: 8px; }
+.leads-hub .dnc-inline input { flex: 1; min-width: 0; }
+
+/* Load leads: drop zone + two columns. */
+.leads-hub .ll { max-width: 760px; }
+.leads-hub .ll-card form { display: grid; gap: 0; }
+.leads-hub .ll-field { display: grid; grid-template-columns: 1fr; margin: 0; }
+.leads-hub .ll-drop { display: grid; place-items: center; gap: 2px; padding: 16px; border: 1.5px dashed var(--line); border-radius: 10px; text-align: center; cursor: pointer; background: var(--subtle, transparent); color: var(--quiet); font-weight: 400; transition: border-color .15s, background .15s; }
+.leads-hub .ll-drop:hover, .leads-hub .ll-drop:focus-within { border-color: var(--accent); background: var(--accent-tint, transparent); }
+.leads-hub .ll-drop b { color: var(--ink); font-size: 13px; font-weight: 600; }
+.leads-hub .ll-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.leads-hub .ll-stats { margin: 0; padding: 14px; }
+.leads-hub .ll-hint { margin: 0; font-size: 12.5px; }
+
+/* Search form tightens into four columns. */
+.leads-hub .lead-search-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 14px; padding: 14px; }
+.leads-hub .lead-search-form footer { padding: 10px 14px; border-top: 1px solid var(--line); background: var(--subtle, transparent); display: flex; gap: 8px; align-items: center; }
+.leads-hub .lead-search-log { border-radius: 8px; padding: 6px 12px 10px; }
+.leads-hub .lead-search-log legend { font-size: 12px; font-weight: 600; color: var(--quiet); }
+.leads-hub .lead-search-log label { max-width: 260px; }
+.leads-hub .lead-result-table :is(th, td) { padding: 7px 12px; }
+
+/* Tables inside the hub */
+.leads-hub table { font-size: 12.5px; }
+.leads-hub table th { font-size: 11.5px; font-weight: 600; color: var(--quiet); }
+
+@media (max-width: 1100px) { .leads-hub .lead-search-fields, .leads-hub .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .leads-hub .dnc-layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 800px) { .leads-hub { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .leads-hub .grid-2, .leads-hub .grid-3, .leads-hub .lead-search-fields { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .leads-hub * { transition: none !important; } }
+
+/* Polish: win over the generic .field rules so every control is the same 32px height. */
+.leads-hub .field :is(input:not([type=checkbox],[type=radio]), select), .leads-hub .sc-form :is(input:not([type=checkbox],[type=radio]), select), .leads-hub .ll-field :is(input, select) { height: var(--lh-h); min-height: 0; padding-top: 0; padding-bottom: 0; }
+.leads-hub .field textarea { min-height: 72px; }
+.leads-hub textarea, .leads-hub .dnc-numbers { width: 100%; box-sizing: border-box; }
+.leads-hub .panel { border-radius: var(--lh-r); }
+.leads-hub .panel > :is(header, .panel-heading) { padding: 9px 14px; }
+.leads-hub .field { margin: 0; }
+.leads-hub .panel-body > *, .leads-hub .panel-body label { min-width: 0; }
+.leads-hub .panel-body { grid-template-columns: minmax(0, 1fr); }

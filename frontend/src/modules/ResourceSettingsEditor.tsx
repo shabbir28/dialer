@@ -59,6 +59,7 @@ function SettingsForm({kind,id,duplicateId,name,code:storedCode,writable,close,s
   const [tab,setTab]=useState(first)
   const [recordName,setName]=useState(name??'')
   const [code,setCode]=useState(storedCode??'')
+  const [newListId,setNewListId]=useState('')
   const [number,setNumber]=useState(storedCode?.match(/^did_([1-9][0-9]{6,14})$/)?.[1]??'')
   const [custom,setCustom]=useState('')
   const [prefs,setPrefs]=useState<Settings>(()=>kind==='did'?{
@@ -118,8 +119,12 @@ function SettingsForm({kind,id,duplicateId,name,code:storedCode,writable,close,s
       if(kind==='list'&&ownWindow&&(!prefs.opens||!prefs.closes||!prefs.timezone)) {
         setTab('Calling window');setError('Choose a time zone, start time and end time.');return
       }
+      const wantedId=newListId.trim()
+      if(kind==='list'&&!id&&wantedId&&(!/^\d+$/.test(wantedId)||Number(wantedId)<1001)){
+        setTab(first);setError('A List ID is a whole number from 1001 up. Leave it empty to get the next free one.');return
+      }
       const body=id?{expected_version:version,settings:prefs,name:trimmedName}:kind==='list'
-        ?{name:trimmedName,fields:custom.split(',').map(s=>s.trim()).filter(Boolean),settings:prefs}
+        ?{...(wantedId?{list_id:Number(wantedId)}:{}),name:trimmedName,fields:custom.split(',').map(s=>s.trim()).filter(Boolean),settings:prefs}
         :{name:trimmedName,code:newCode,kind,settings:prefs}
       if(id){
         const url=base+'/'+id+'/settings'
@@ -159,6 +164,7 @@ function SettingsForm({kind,id,duplicateId,name,code:storedCode,writable,close,s
     'voice_url','voice_method','voice_fallback_url','voice_secret','voice_secret_set','voice_timeout_ms']
   const currentFields=Object.entries(properties).filter(([key,property])=>
     property['x-section']===tab&&(kind!=='did'||!numberOwned.includes(key)))
+  const listIdInput=kind==='list'&&!id?<Field label="List ID"><input inputMode="numeric" placeholder="Next free number" maxLength={10} value={newListId} onChange={event=>setNewListId(event.target.value)}/></Field>:null
   const nameInput=<Field label={kind==='list'?'List name':'Name'}><input required maxLength={100} value={recordName} onChange={event=>setName(event.target.value)}/></Field>
   const ownWindowInput=<Field label="Calling window"><select aria-label="Calling window" value={ownWindow?'own':'campaign'} onChange={event=>{
     const own=event.target.value==='own'
@@ -169,7 +175,7 @@ function SettingsForm({kind,id,duplicateId,name,code:storedCode,writable,close,s
     <Tabs label="Settings sections" tabs={sections.map(id=>({id,label:id}))} value={tab} onChange={setTab}/>
     {kind==='list' ? (tab==='Overview' ? <div className="list-detail-panels">
       <fieldset disabled={busy||!writable} onChange={()=>setDirty(true)} className="panel list-detail-panel list-editor-section">
-        <h2>Identity</h2>{nameInput}
+        <h2>Identity</h2>{listIdInput}{nameInput}
         {currentFields.filter(([key])=>['description','active'].includes(key)).map(renderField)}
         {!id&&<Field label="Custom field names"><input placeholder="region, language" value={custom} onChange={event=>setCustom(event.target.value)}/></Field>}
       </fieldset>

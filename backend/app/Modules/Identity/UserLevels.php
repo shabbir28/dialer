@@ -10,21 +10,27 @@ namespace App\Modules\Identity;
  */
 final class UserLevels
 {
+    /** The highest level: the Super Admin. */
+    public const SUPER = 8;
+
+    /** One level per working role: 1 Agent, 2-3 Team Lead, 4 QA, 5 Campaign Admin, 6 Operations Admin, 7 Admin, 8 Super Admin. */
     public const NAMES = [
-        1 => 'Outbound Agent', 2 => 'Inbound Agent', 3 => 'Closer / Verifier', 4 => 'Team Leader', 5 => 'Supervisor',
-        6 => 'Campaign Manager', 7 => 'Operations Manager', 8 => 'Administrator', 9 => 'Super Admin',
+        1 => 'Agent', 2 => 'Team Lead', 3 => 'Team Lead', 4 => 'QA', 5 => 'Campaign Admin', 6 => 'Operations Admin', 7 => 'Admin', 8 => 'Super Admin',
     ];
+
+    /** Levels whose role is a custom role, found by name (its key): QA, Campaign Admin and Operations Admin. */
+    public const NAMED_ROLES = [4 => 'qa', 5 => 'campaign admin', 6 => 'operations admin'];
 
     /** SQL for the level a user has when none was stored, from the stored platform role. */
     public static function defaultSql(string $alias = 'users'): string
     {
-        return "CASE {$alias}.platform_role WHEN 'admin' THEN 9 WHEN 'operator' THEN 8 WHEN 'auditor' THEN 7 WHEN 'agent' THEN 1 ELSE 4 END";
+        return "CASE {$alias}.platform_role WHEN 'admin' THEN 8 WHEN 'operator' THEN 7 WHEN 'auditor' THEN 4 WHEN 'agent' THEN 1 ELSE 2 END";
     }
 
     public static function for(User $user): int
     {
         if ($user->isSuperAdmin()) {
-            return 9;
+            return self::SUPER;
         }
 
         if ($user->user_level === null && ($user->isTeamLead() || $user->isAgent())) {
@@ -33,10 +39,10 @@ final class UserLevels
         }
 
         return $user->user_level ?? match (true) {
-            $user->platform_role === 'operator' => 8,
-            $user->platform_role === 'auditor' => 7,
+            $user->platform_role === 'operator' => 7,
+            $user->platform_role === 'auditor' => 4,
             $user->isAgent() => 1,
-            default => 4,
+            default => 2,
         };
     }
 

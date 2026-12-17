@@ -110,7 +110,7 @@ export function LeadLoader() {
   if (!orgId) return <EmptyState title="Select an organization" />
   return (
     <div className="ll">
-      <PageHeader title="Add Lead" description="Add leads from a .csv or .xlsx file into a new list. Numbers on the DNC list or suppressed are never loaded." />
+      <PageHeader title="Load new leads" description="Load a .csv or .xlsx file into a new list. Numbers on the DNC list or suppressed are never loaded." />
       <div className="ll-card">
         {done ? (
           <>
@@ -125,29 +125,36 @@ export function LeadLoader() {
           </>
         ) : (
           <form onSubmit={(e) => void load(e)}>
-            <label className="ll-field"><span>List ID</span>
-              <input type="number" min={1001} step={1} inputMode="numeric" value={idValue} disabled={!canEdit || busy}
-                onChange={(e) => { setIdText(e.target.value); setIdEdited(true) }} /></label>
-            <label className="ll-field"><span>Name</span>
-              <input value={name} maxLength={120} placeholder={fileName ? fileName.replace(/\.[^.]+$/, '') : 'e.g. December leads'} onChange={(e) => setName(e.target.value)} disabled={!canEdit || busy} /></label>
-            {canPickCampaign && <label className="ll-field"><span>Campaign</span>
-              <select value={campaignId} onChange={(e) => setCampaignId(e.target.value)} disabled={!canEdit || busy}>
-                <option value="">No campaign</option>
-                {liveCampaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select></label>}
-            <label className="ll-field"><span>Choose file</span>
-              <input type="file" accept=".csv,.xlsx,.txt" disabled={!canEdit || busy} onChange={(e) => void choose(e.target.files?.[0])} /></label>
-            <label className="ll-field"><span>Duplicate check</span>
-              <select value={dupcheck} onChange={(e) => setDupcheck(e.target.value as typeof dupcheck)} disabled={!canEdit || busy}>
-                <option value="system">Skip numbers already in any list</option>
-                <option value="list">Skip repeats inside this file only</option>
-                <option value="none">No duplicate check</option>
-              </select></label>
-            {sheet && <p className="ll-hint">{allRows.length.toLocaleString()} rows found in {fileName} · {hasHeader ? 'columns matched by their headings' : 'read as the standard VICIdial layout'}.</p>}
-            {sheet && !targets.includes('phone_number') && <p className="sc-error" role="alert">No phone number column was found in this file.</p>}
-            {error && <p className="sc-error" role="alert">{error}</p>}
-            {progress && <p role="status" className="ll-hint">{progress}</p>}
-            {canEdit && <div className="ll-actions"><Button type="submit" variant="primary" disabled={!ready}>{busy ? 'Adding…' : 'Add leads'}</Button></div>}
+            <div className="panel-body">
+              <label className="ll-drop">
+                <b>{fileName || 'Choose a .csv or .xlsx file'}</b>
+                <span>{fileName ? 'Click to pick a different file' : 'Columns are matched by their headings, or read as the standard VICIdial layout'}</span>
+                <input type="file" accept=".csv,.xlsx,.txt" disabled={!canEdit || busy} onChange={(e) => void choose(e.target.files?.[0])} />
+              </label>
+              <div className="grid-2">
+                <label className="ll-field"><span>List ID</span>
+                  <input type="number" min={1001} step={1} inputMode="numeric" value={idValue} disabled={!canEdit || busy}
+                    onChange={(e) => { setIdText(e.target.value); setIdEdited(true) }} /></label>
+                <label className="ll-field"><span>List name</span>
+                  <input value={name} maxLength={120} placeholder={fileName ? fileName.replace(/\.[^.]+$/, '') : 'e.g. December leads'} onChange={(e) => setName(e.target.value)} disabled={!canEdit || busy} /></label>
+                {canPickCampaign && <label className="ll-field"><span>Campaign</span>
+                  <select value={campaignId} onChange={(e) => setCampaignId(e.target.value)} disabled={!canEdit || busy}>
+                    <option value="">No campaign</option>
+                    {liveCampaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select></label>}
+                <label className="ll-field"><span>Duplicate check</span>
+                  <select value={dupcheck} onChange={(e) => setDupcheck(e.target.value as typeof dupcheck)} disabled={!canEdit || busy}>
+                    <option value="system">Skip numbers already in any list</option>
+                    <option value="list">Skip repeats inside this file only</option>
+                    <option value="none">No duplicate check</option>
+                  </select></label>
+              </div>
+              {sheet && <p className="ll-hint">{allRows.length.toLocaleString()} rows found in {fileName} · {hasHeader ? 'columns matched by their headings' : 'read as the standard VICIdial layout'}.</p>}
+              {sheet && !targets.includes('phone_number') && <p className="sc-error" role="alert">No phone number column was found in this file.</p>}
+              {error && <p className="sc-error" role="alert">{error}</p>}
+              {progress && <p role="status" className="ll-hint">{progress}</p>}
+            </div>
+            {canEdit && <div className="panel-foot"><Button type="submit" variant="primary" disabled={!ready}>{busy ? 'Loading…' : 'Load leads'}</Button></div>}
           </form>
         )}
       </div>

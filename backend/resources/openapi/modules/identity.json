@@ -581,7 +581,7 @@
                   "level": {
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 9
+                    "maximum": 8
                   }
                 },
                 "required": [
@@ -690,7 +690,7 @@
                   "level": {
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 9
+                    "maximum": 8
                   },
                   "receives_queue_calls": {
                     "type": "boolean"
@@ -3000,7 +3000,7 @@
                         "user_level": {
                           "type": "integer",
                           "minimum": 1,
-                          "maximum": 9
+                          "maximum": 8
                         },
                         "vicidial": {
                           "type": "object",
@@ -3973,7 +3973,7 @@
                         "user_level": {
                           "type": "integer",
                           "minimum": 1,
-                          "maximum": 9
+                          "maximum": 8
                         },
                         "vicidial": {
                           "type": "object",
@@ -4908,7 +4908,7 @@
                   "user_level": {
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 9
+                    "maximum": 8
                   },
                   "vicidial": {
                     "type": "object",
@@ -6393,7 +6393,7 @@
           "level": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 9,
+            "maximum": 8,
             "description": "VICIdial-style user level. A label and a ceiling for who may change whom; it grants no permissions."
           },
           "level_name": {
@@ -6480,8 +6480,8 @@
           "user_level": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 9,
-            "description": "VICIdial user level (listings only): 1-6 Agent, 7 Team Lead, 8 Admin, 9 Super Admin."
+            "maximum": 8,
+            "description": "User level (listings only): 1 Agent, 2-3 Team Lead, 4 QA, 5 Campaign Admin, 6 Operations Admin, 7 Admin, 8 Super Admin."
           }
         },
         "required": [
@@ -6703,7 +6703,7 @@
           "level": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 9,
+            "maximum": 8,
             "description": "VICIdial-style user level. A label and a ceiling for who may change whom; it grants no permissions."
           },
           "level_name": {

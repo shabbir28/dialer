@@ -38,6 +38,8 @@ type LeadDetails = Result & {
   consents: { scope: string; source: string; expires_at: string; revoked_at: string | null }[] | null
   edits: { actor_id: number | null; recorded_at: string }[] | null
 }
+/** The boxes VICIdial's Lead Search has besides the contact card, in its order. alt_phone_search and log_phone are not lead fields. */
+const vicidialFields: Record<string, string> = { vendor_lead_code: 'Vendor ID (vendor lead code)', status: 'Status', list_id: 'List ID', user: 'User', owner: 'Owner' }
 const contactKeys = Object.keys(leadFields).filter((key): key is keyof Contact => key !== 'lead_id')
 /** Where the system settings' screen labels apply: our field name -> the setting's label name. */
 const labelSetting: Record<keyof typeof leadFields, string> = { phone_number: 'phone_number', alt_phone: 'alt_phone', last_name: 'last_name', email: 'email', lead_id: 'lead_id', first_name: 'first_name', city: 'city', state: 'state', zip: 'postal_code', address: 'address1' }
@@ -45,12 +47,15 @@ const titleOf = (row: Result) => [row.workspace.contact.first_name, row.workspac
 const locationOf = (contact: Contact) => [contact.city, contact.state, contact.zip].filter(Boolean).join(', ')
 const dateLabel = (value: string | null) => value ? new Date(value).toLocaleString() : '—'
 const resultHeaders = ['Lead', 'Phone', 'Email', 'Location', 'List', 'Status', 'Calls', 'Updated']
-type Criteria = Record<string, string | number>
+type Criteria = Record<string, string | number | boolean>
 type CallMatch = { source: 'softphone' | 'observed'; id: number; live: boolean; direction: string; number: string; agent: string | null; outcome: string
   disposition: string | null; duration_seconds: number | null; started_at: string | null }
 type CallSearch = { calls: CallMatch[]; live: number }
 const digitsOf = (value: unknown) => String(value ?? '').replace(/\D/g, '')
 
+/** VICIdial's Lead Search box order. */
+const formOrder = ['vendor_lead_code', 'phone_number', 'alt_phone_search', 'lead_id', 'status', 'list_id', 'user', 'owner', 'first_name', 'last_name', 'email', 'alt_phone', 'city', 'state', 'zip', 'address']
+const withoutLog = ({ log_phone: _log, ...rest }: Criteria) => rest
 export function SearchLead() {
   const { orgId, session } = useWorkspace()
   const display = useDisplaySettings()
@@ -67,20 +72,20 @@ export function SearchLead() {
   const lead = params.get('lead')
   const hopper = params.get('view') === 'hopper'
   const canReadHopper = ['campaigns.read', 'monitoring.read'].every(permission => session?.permissions.includes(permission))
-  const searchable = Object.values(inputs).some(value => value.trim())
+  const searchable = Object.entries(inputs).some(([key, value]) => key !== 'alt_phone_search' && value.trim())
   const requestSearch = (fields: Criteria, target: number, size: number, signal?: AbortSignal) => apiRequest<Result[]>(base + '/lead-search', {
-    method: 'POST', body: JSON.stringify({ ...fields, view: 'workspace', page: target, per_page: size }), signal,
+    method: 'POST', body: JSON.stringify({ ...withoutLog(fields), view: 'workspace', page: target, per_page: size }), signal,
   })
   const matches = useQuery<Awaited<ReturnType<typeof requestSearch>>>({
     queryKey: ['lead-search', orgId, criteria, page, pageSize],
     // Keep the current results on screen while another page of the same search loads.
     placeholderData: (previous, query) => (query?.queryKey[1] === orgId && query.queryKey[2] === criteria ? previous : undefined),
-    enabled: !!orgId && !!criteria && !lead && !hopper,
+    enabled: !!orgId && !!criteria && Object.keys(withoutLog(criteria)).length > 0 && !lead && !hopper,
     queryFn: ({ signal }) => requestSearch(criteria ?? {}, page, pageSize, signal),
   })
   const rows = matches.data?.data ?? []
   // A number that was dialed or answered is found here even when it is not a lead; a call still going on is flagged and refreshed.
-  const phoneCriterion = String(criteria?.phone_number ?? criteria?.alt_phone ?? '')
+  const phoneCriterion = String(criteria?.log_phone ?? criteria?.phone_number ?? criteria?.alt_phone ?? '')
   const requestCalls = (signal?: AbortSignal) => apiRequest<CallSearch>(base + '/lead-search/calls', { method: 'POST', body: JSON.stringify({ phone_number: phoneCriterion }), signal })
   const calls = useQuery<Awaited<ReturnType<typeof requestCalls>>>({
     queryKey: ['lead-search-calls', orgId, digitsOf(phoneCriterion)],
@@ -98,13 +103,15 @@ export function SearchLead() {
     for (const [key, raw] of Object.entries(inputs)) {
       const value = raw.trim()
       if (!value) continue
-      if (key === 'lead_id') {
+      if (key === 'lead_id' || key === 'list_id') {
         const id = Number(value)
         if (!/^\d+$/.test(value) || !Number.isSafeInteger(id) || id < 1) {
-          setInputError('Enter a valid positive Lead ID.')
+          setInputError(key === 'lead_id' ? 'Enter a valid positive Lead ID.' : 'Enter a valid List ID.')
           return
         }
         fields[key] = id
+      } else if (key === 'alt_phone_search') {
+        if (value === 'Yes') fields.alt_phone_search = true
       } else {
         fields[key] = value
       }
@@ -165,11 +172,22 @@ export function SearchLead() {
     <form role="search" aria-labelledby="lead-criteria" className="panel lead-search-form" onSubmit={submit}>
       <header><h2 id="lead-criteria">Search criteria</h2></header>
       <div className="lead-search-fields">
-        {Object.entries(leadFields).map(([key, label]) => <Field key={key} label={relabel(display, labelSetting[key as keyof typeof leadFields], label)}>
-          <input value={inputs[key] ?? ''} type={key.endsWith('phone') || key === 'phone_number' ? 'tel' : 'text'}
-            inputMode={key === 'lead_id' ? 'numeric' : undefined} autoComplete="off" maxLength={100}
-            onChange={event => { setInputs(previous => ({ ...previous, [key]: event.target.value })); setInputError('') }}/>
-        </Field>)}
+        {formOrder.map(key => key === 'alt_phone_search' ?
+          <Field key={key} label="Alt. phone search">
+            <select value={inputs[key] ?? 'No'} onChange={event => setInputs(previous => ({ ...previous, [key]: event.target.value }))}>
+              <option>No</option><option>Yes</option>
+            </select>
+          </Field> :
+          <Field key={key} label={key in leadFields ? relabel(display, labelSetting[key as keyof typeof leadFields], leadFields[key as keyof typeof leadFields]) : (vicidialFields[key] ?? key)}>
+            <input value={inputs[key] ?? ''} type={key.endsWith('phone') || key === 'phone_number' ? 'tel' : 'text'}
+              inputMode={key === 'lead_id' || key === 'list_id' ? 'numeric' : undefined} autoComplete="off" maxLength={100}
+              onChange={event => { setInputs(previous => ({ ...previous, [key]: event.target.value })); setInputError('') }}/>
+          </Field>)}
+        <fieldset className="lead-search-log">
+          <legend>Log search options</legend>
+          <Field label="Phone dialed"><input value={inputs.log_phone ?? ''} type="tel" autoComplete="off" maxLength={40}
+            onChange={event => { setInputs(previous => ({ ...previous, log_phone: event.target.value })); setInputError('') }}/></Field>
+        </fieldset>
         <details className="lead-search-reference">
           <summary>Search by subject reference or list name</summary>
           <Field label="Subject reference or list name"><input value={inputs.q ?? ''} minLength={2} maxLength={100}

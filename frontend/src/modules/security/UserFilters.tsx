@@ -16,7 +16,7 @@ export function filterQuery(filters: UserFilters) {
 
 const any = (label: string) => ({ value: '', label })
 const roles = [any('Any role'), { value: 'super_admin', label: 'Super Admin' }, { value: 'admin', label: 'Admin' }, { value: 'auditor', label: 'Auditor' }, { value: 'agent', label: 'Agent' }, { value: 'custom', label: 'Custom role' }]
-const levels = [any('Any level'), ...Array.from({ length: 9 }, (_, index) => ({ value: String(index + 1), label: 'Level ' + (index + 1) }))]
+const levels = [any('Any level'), ...Array.from({ length: 8 }, (_, index) => ({ value: String(index + 1), label: 'Level ' + (index + 1) }))]
 const statuses = [any('Any status'), { value: 'active', label: 'Active' }, { value: 'suspended', label: 'Suspended' }, { value: 'inactive', label: 'Not active' }]
 const factors = [any('Any two-factor'), { value: 'yes', label: 'Two-factor on' }, { value: 'no', label: 'Two-factor off' }]
 

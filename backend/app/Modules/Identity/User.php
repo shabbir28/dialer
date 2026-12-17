@@ -73,8 +73,20 @@ final class User extends Authenticatable
         'integrations.manage' => ['vdc_agent_api_access'],
     ];
 
-    /** VICIdial user level → this app's role: 1-6 Agent, 7 Team Lead, 8 Admin, 9 Super Admin. */
-    public const LEVEL_ROLES = [1 => 'agent', 2 => 'agent', 3 => 'agent', 4 => 'agent', 5 => 'agent', 6 => 'agent', 7 => 'team_lead', 8 => 'admin', 9 => 'super_admin'];
+    /** The built-in roles of the user levels: 1 Agent, 2-3 Team Lead, 7 Admin, 8 Super Admin. Levels 4-6 are custom roles (see roleForLevel). */
+    public const LEVEL_ROLES = [1 => 'agent', 2 => 'team_lead', 3 => 'team_lead', 7 => 'admin', 8 => 'super_admin'];
+
+    /** The role code a level stands for; QA, Campaign Admin and Operations Admin are looked up by name. Null when that role does not exist. */
+    public static function roleForLevel(int $level): ?string
+    {
+        if (isset(self::LEVEL_ROLES[$level])) {
+            return self::LEVEL_ROLES[$level];
+        }
+        $name = UserLevels::NAMED_ROLES[$level] ?? null;
+        $id = $name === null ? null : PlatformRole::query()->where('name_key', $name)->value('id');
+
+        return $id === null ? null : 'custom:'.$id;
+    }
 
     /** The VICIdial user level: the saved one while it still matches the role, otherwise the role's own level. */
     public function userLevel(): int
@@ -82,13 +94,13 @@ final class User extends Authenticatable
         if ($this->user_level !== null) {
             return (int) $this->user_level;
         }
-        $code = array_search($this->platform_role, self::ROLES, true) ?: ($this->isCustomRole() ? 'agent' : 'agent');
+        $code = array_search($this->platform_role, self::ROLES, true) ?: ($this->isCustomRole() ? 'custom:'.$this->platform_role_id : 'agent');
         $saved = (int) ($this->vicidial['user_level'] ?? 0);
-        if ($saved >= 1 && $saved <= 9 && self::LEVEL_ROLES[$saved] === $code) {
+        if ($saved >= 1 && $saved <= UserLevels::SUPER && self::roleForLevel($saved) === $code) {
             return $saved;
         }
 
-        return match ($code) { 'super_admin' => 9, 'admin' => 8, 'team_lead' => 7, default => 1 };
+        return match ($code) { 'super_admin' => 8, 'admin' => 7, 'team_lead' => 2, default => str_starts_with($code, 'custom:') ? 2 : 1 };
     }
 
     /** @param list<string> $permissions @return list<string> */
