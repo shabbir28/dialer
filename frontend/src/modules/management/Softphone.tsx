@@ -237,7 +237,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   // The numbers shown on the phone: an agent sees what is assigned to their extension, a super admin every inbound number.
   const numbers = assignment.data?.data.dids ?? []
   const outbound = assignment.data?.data.caller_id ?? ''
-  const inboundNumbers = numbers.filter(item => item.kind === 'inbound')
+  // One inbound number is shown, even when several are assigned.
+  const inboundNumbers = numbers.filter(item => item.kind === 'inbound').slice(0, 1)
   const pickNumber = useMutation({
     mutationFn: (number: string) => apiRequest(base + '/caller-id', { method: 'PUT', body: JSON.stringify({ number }) }),
     onSuccess: () => notify('Outbound number updated'),

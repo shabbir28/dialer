@@ -48,6 +48,7 @@ const destinations: Record<string, Entry> = {
   '/dialing-aids': { icon: IconPhoneCall },
   '/search-lead': { icon: IconUserSearch },
   '/lead-vendors': { icon: IconHeartHandshake },
+  '/dialer-settings': { icon: IconAdjustmentsHorizontal },
   '/leads': { icon: IconAddressBook },
   '/dnc': { icon: IconPhoneOff },
   '/blacklist': { icon: IconBan },
