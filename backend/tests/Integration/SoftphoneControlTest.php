@@ -200,6 +200,26 @@ final class SoftphoneControlTest extends TestCase
         $this->event(['Event' => 'ConfbridgeJoin', 'Conference' => 'w-0123456789', 'Channel' => 'PJSIP/1003-0000000e']);
         $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => 'w-0123456789', 'Channel' => 'PJSIP/connectivo-0000000d']);
         self::assertSame(['PJSIP/1002-0000000c'], $hung->getArrayCopy());
+
+        // The customer hangs up while waiting on hold during a consult: the agent and the consulted person are hung up.
+        $hung->exchangeArray([]);
+        foreach ([['c-aaaaaaaaaa', 'PJSIP/1001-00000011'], ['c-aaaaaaaaaa', 'PJSIP/1002-00000012'], ['w-aaaaaaaaaa', 'PJSIP/connectivo-00000013']] as [$conference, $channel]) {
+            $this->event(['Event' => 'ConfbridgeJoin', 'Conference' => $conference, 'Channel' => $channel]);
+        }
+        $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => 'w-aaaaaaaaaa', 'Channel' => 'PJSIP/connectivo-00000013']);
+        $this->event(['Event' => 'Hangup', 'Channel' => 'PJSIP/connectivo-00000013']);
+        self::assertSame(['PJSIP/1001-00000011', 'PJSIP/1002-00000012'], $hung->getArrayCopy());
+
+        // Completing the transfer moves the customer into the consult room: that is not a hang-up.
+        $hung->exchangeArray([]);
+        foreach ([['c-bbbbbbbbbb', 'PJSIP/1002-00000022'], ['w-bbbbbbbbbb', 'PJSIP/connectivo-00000023']] as [$conference, $channel]) {
+            $this->event(['Event' => 'ConfbridgeJoin', 'Conference' => $conference, 'Channel' => $channel]);
+        }
+        $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => 'w-bbbbbbbbbb', 'Channel' => 'PJSIP/connectivo-00000023']);
+        $this->event(['Event' => 'ConfbridgeJoin', 'Conference' => 'c-bbbbbbbbbb', 'Channel' => 'PJSIP/connectivo-00000023']);
+        $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => 'c-bbbbbbbbbb', 'Channel' => 'PJSIP/connectivo-00000023']);
+        $this->event(['Event' => 'Hangup', 'Channel' => 'PJSIP/connectivo-00000023']);
+        self::assertSame(['PJSIP/1002-00000022'], $hung->getArrayCopy(), 'only the customer leaving the consult room hangs up the others, once');
     }
 
     public function test_warm_transfer_needs_a_connected_call_and_a_known_extension(): void
