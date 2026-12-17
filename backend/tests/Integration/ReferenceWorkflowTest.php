@@ -61,6 +61,26 @@ final class ReferenceWorkflowTest extends WorkspaceTestCase
         $this->postJson($url,$request)->assertNotFound();
     }
 
+    public function test_lead_search_finds_by_vendor_code_owner_list_and_the_alternate_phone(): void
+    {
+        [$actor,$org] = $this->member();
+        $this->asMember($actor);
+        $base = '/api/v1/organizations/'.$org->id;
+        $fields = ['phone_number','alt_phone','vendor_lead_code','owner'];
+        $one = $this->postJson($base.'/lead-lists', ['name'=>'Search list one','fields'=>$fields])->assertCreated()->json('data.id');
+        $two = $this->postJson($base.'/lead-lists', ['name'=>'Search list two','fields'=>$fields])->assertCreated()->json('data.id');
+        $this->postJson($base.'/lead-lists/'.$one.'/records',['subject_ref'=>'sub_one','provenance'=>'lab','attributes'=>['phone_number'=>'12025550101','alt_phone'=>'12025550199','vendor_lead_code'=>'V-100','owner'=>'agent7']])->assertCreated();
+        $this->postJson($base.'/lead-lists/'.$two.'/records',['subject_ref'=>'sub_two','provenance'=>'lab','attributes'=>['phone_number'=>'12025550102','vendor_lead_code'=>'V-200','owner'=>'agent8']])->assertCreated();
+        $this->postJson($base.'/lead-search',['vendor_lead_code'=>'v-100'])->assertOk()->assertJsonCount(1,'data')->assertJsonPath('data.0.subject_ref','sub_one');
+        $this->postJson($base.'/lead-search',['owner'=>'agent8'])->assertOk()->assertJsonCount(1,'data')->assertJsonPath('data.0.subject_ref','sub_two');
+        $this->postJson($base.'/lead-search',['list_id'=>$two])->assertOk()->assertJsonCount(1,'data')->assertJsonPath('data.0.subject_ref','sub_two');
+        $this->postJson($base.'/lead-search',['list_id'=>$one,'owner'=>'agent8'])->assertOk()->assertJsonCount(0,'data');
+        $this->postJson($base.'/lead-search',['phone_number'=>'5550199'])->assertOk()->assertJsonCount(0,'data');
+        $this->postJson($base.'/lead-search',['phone_number'=>'5550199','alt_phone_search'=>true])->assertOk()->assertJsonCount(1,'data')->assertJsonPath('data.0.subject_ref','sub_one');
+        $this->postJson($base.'/lead-search',['list_id'=>0])->assertUnprocessable();
+        $this->postJson($base.'/lead-search',['alt_phone_search'=>true])->assertUnprocessable();
+    }
+
     public function test_lead_search_combines_private_filters_and_vendor_fields_are_optional(): void
     {
         [$actor,$org] = $this->member();

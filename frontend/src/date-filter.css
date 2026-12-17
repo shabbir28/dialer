@@ -12,7 +12,7 @@
   color: var(--ink);
   font-size: 13px;
 }
-:root .date-filter .date-filter-select select { padding-left: 32px; }
+:root:root .date-filter .date-filter-select select:not([multiple]):not(.vc-yn-select):not(.vc-yn-select *) { padding-left: 34px; }
 @media (max-width: 640px) {
   .date-filter, .date-filter-select, :root .date-filter .date-filter-select select { width: 100%; }
 }

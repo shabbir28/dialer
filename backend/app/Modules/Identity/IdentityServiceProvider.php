@@ -63,7 +63,7 @@ final class IdentityServiceProvider extends ServiceProvider
             ];
         });
         if ($this->app->runningInConsole()) {
-            $this->commands([CreateLabUser::class]);
+            $this->commands([CreateLabUser::class, ProvisionTeamAccounts::class]);
         }
     }
 }

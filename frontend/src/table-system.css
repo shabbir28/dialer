@@ -1,0 +1,48 @@
+/* Table system, loaded last: every table gets the same readable header, row dividers, zebra rows, spacing and alignment
+   in both themes, and its scroll box gets a clear edge. */
+:root {
+  --tbl-line: #c9d5dc;
+  --tbl-head: #e3f0f4;
+  --tbl-head-ink: #0b1f27;
+  --tbl-zebra: rgba(35, 128, 143, .06);
+  --tbl-hover: rgba(35, 128, 143, .13);
+}
+:root[data-theme='dark'] {
+  --tbl-line: rgba(255, 255, 255, .16);
+  --tbl-head: #17323d;
+  --tbl-head-ink: #f2f8fb;
+  --tbl-zebra: rgba(255, 255, 255, .035);
+  --tbl-hover: rgba(70, 191, 209, .14);
+}
+
+:root:root table:not(.rt-page table):not(.wb-table) { border-collapse: collapse; width: 100%; }
+:root:root table:not(.rt-page table):not(.wb-table) :is(th, td) { vertical-align: middle; border-bottom: 1px solid var(--tbl-line); }
+:root:root table:not(.rt-page table):not(.wb-table) thead th {
+  background: var(--tbl-head); color: var(--tbl-head-ink); font-weight: 700; border-bottom: 2px solid color-mix(in srgb, var(--tbl-line) 100%, var(--accent, #23808f) 40%);
+}
+:root:root table:not(.rt-page table):not(.wb-table) tbody tr:nth-child(even) > :is(td, th) { background-color: var(--tbl-zebra); }
+:root:root table:not(.rt-page table):not(.wb-table) tbody tr:hover > :is(td, th) { background-color: var(--tbl-hover); }
+:root:root table:not(.rt-page table):not(.wb-table) tbody tr:last-child > td { border-bottom: 0; }
+
+/* Cells that were turned into grids broke the row (the campaign name sat above the rest of the row and lost its divider). */
+:root:root td.vc-name { display: table-cell; white-space: normal; min-width: 150px; }
+:root:root td.vc-name b { display: inline; }
+:root:root td.vc-name small { display: block; margin-top: 2px; }
+:root:root td.vc-dids, :root:root td.vc-users, :root:root td.vc-actions { vertical-align: middle; }
+
+/* The box around a table. */
+:root:root :is(.table-scroll, .vc-scroll, .sc-scroll, .lv-scroll, .data-table-wrap) { border: 1px solid var(--tbl-line); border-radius: 10px; }
+:root:root :is(.vc-card, .sc-card, .panel) :is(.table-scroll, .vc-scroll, .sc-scroll) { border-radius: 8px; }
+
+/* Panels that hold tables and notes directly: keep the content off the edge. */
+:root:root .trunk-health { padding: 0 0 12px; overflow: hidden; }
+:root:root .trunk-health > .panel-heading { padding: 14px 16px 10px; }
+:root:root .trunk-health :is(h2, h3) { margin: 0; padding: 14px 16px 8px; }
+:root:root .trunk-health > :is(p, .text-muted) { padding: 10px 16px 0; margin: 0; }
+:root:root .trunk-health > .panel-heading :is(h2, h3) { padding: 0; }
+:root:root .state-box { padding: 18px 24px; }
+:root:root .state-box p { margin: 6px 0 0; }
+
+/* Small, quiet text inside cells stays readable. */
+:root:root td small, :root:root td .vc-sub, :root:root td .text-muted { color: color-mix(in srgb, var(--ink, #1c2236) 70%, transparent); }
+:root:root td :is(.vc-yn-select) { min-width: 56px; }

@@ -56,7 +56,7 @@ final class LiveCallTracker
     {
         $linked = (string) ($event['Linkedid'] ?? '');
         $channel = (string) ($event['Channel'] ?? '');
-        if (preg_match('/^org([1-9][0-9]*)(?:support|c[1-9][0-9]*)$/D', (string) ($event['Queue'] ?? ''), $match) !== 1 || $linked === '' || $this->channel($channel) === null) {
+        if (preg_match('/^org([1-9][0-9]*)(?:support|in|c[1-9][0-9]*)$/D', (string) ($event['Queue'] ?? ''), $match) !== 1 || $linked === '' || $this->channel($channel) === null) {
             return;
         }
         $organization = (int) $match[1];
@@ -88,6 +88,10 @@ final class LiveCallTracker
             return;
         }
         $call = $this->record($organization, $linked, $this->isTrunk($from) ? 'inbound' : 'outbound');
+        $caller = preg_replace('/\D/', '', (string) ($event['CallerIDNum'] ?? '')) ?? '';
+        if ($this->isTrunk($from) && $caller !== '') {
+            DB::table('call_records')->where('id', $call)->whereNull('customer_number')->update(['customer_number' => substr($caller, 0, 16)]);
+        }
         $this->leg($call, $event['Channel'], false);
         $this->leg($call, $event['DestChannel'], false);
         $this->touch($organization, $call);
@@ -117,6 +121,7 @@ final class LiveCallTracker
         if ($this->channel($channel) === null) {
             return;
         }
+        $this->customerLeftWhileWaiting($channel);
         $leg = DB::table('call_legs')->where('leg_ref', $channel)->whereNull('ended_at')->orderByDesc('call_id')->first();
         if ($leg === null) {
             return;
@@ -127,6 +132,24 @@ final class LiveCallTracker
         }
         $this->touchById((int) $leg->call_id);
         $this->listFinishedRecording((int) $leg->call_id);
+    }
+
+    /**
+     * The customer hung up while waiting on hold in the waiting room during a consult: the agent and the person being consulted
+     * are alone in the consult room, so they are hung up too. (Moving the customer into the consult room when the transfer is
+     * completed is not a hang-up: the customer then belongs to the consult room and this does nothing.)
+     */
+    private function customerLeftWhileWaiting(string $channel): void
+    {
+        $name = $this->channel($channel);
+        if ($name === null || ! $this->isTrunk($name)) {
+            return;
+        }
+        $room = Cache::pull('confroom:'.$channel);
+        if (! is_string($room) || ! str_starts_with($room, 'w-')) {
+            return;
+        }
+        $this->conference?->channels(array_values((array) Cache::get('confbridge:c-'.substr($room, 2), [])));
     }
 
     /** A call that never connected (ringing, no answer) still has the file the dialplan started at the beginning; list it too. */
@@ -179,6 +202,9 @@ final class LiveCallTracker
             $members[] = $channel;
         }
         Cache::put('confbridge:'.$room, $members, 7200);
+        if ($joined && $this->isTrunk((string) $this->channel($channel))) {
+            Cache::put('confroom:'.$channel, $room, 7200);
+        }
         // The customer (a carrier leg) has left the transfer conference: whoever is still in it is on an empty call.
         if (! $joined && str_starts_with($room, 'c-') && $members !== [] && $this->isTrunk((string) $this->channel($channel))) {
             $this->conference?->channels($members);

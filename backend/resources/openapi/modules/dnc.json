@@ -162,6 +162,10 @@
                         },
                         "invalid": {
                           "type": "integer"
+                        },
+                        "lists": {
+                          "type": "integer",
+                          "minimum": 0
                         }
                       }
                     },
@@ -226,6 +230,15 @@
                       "null"
                     ],
                     "minimum": 1
+                  },
+                  "list": {
+                    "type": "string",
+                    "enum": [
+                      "ALL_CAMPAIGNS",
+                      "ALL_ACTIVE_CAMPAIGNS",
+                      "ALL_DNC_CAMPAIGNS",
+                      "ALL_ACTIVE_DNC_CAMPAIGNS"
+                    ]
                   }
                 }
               }

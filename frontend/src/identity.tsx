@@ -57,14 +57,14 @@ const newUser = z.object({
   organization_id: z.number().int().positive().optional(),
   extension_id: z.number().int().positive().optional(),
   team_id: z.number().int().positive().optional(),
-  level: z.number().int().min(1).max(9).optional(),
+  level: z.number().int().min(1).max(8).optional(),
 })
 
 function needsWorkspace(role: string) {
   return role === 'agent' || role === 'team_lead' || isCustomRole(role)
 }
 export type PlatformUser = Omit<SessionUser, 'permissions'> & { active: boolean; two_factor?: boolean; receives_queue_calls?: boolean; dids?: { id: number; name: string; number: string; via: 'group' | 'extension' }[]; last_login_at?: string | null; memberships?: { organization_id: number; organization: string; team_id: number | null; team: string | null }[] }
-const levelNames = ['Outbound Agent', 'Inbound Agent', 'Closer / Verifier', 'Team Leader', 'Supervisor', 'Campaign Manager', 'Operations Manager', 'Administrator', 'Super Admin']
+const levelNames = ['Agent', 'Team Lead', 'Team Lead', 'QA', 'Campaign Admin', 'Operations Admin', 'Admin', 'Super Admin']
 const statusOf = (user: PlatformUser) => user.status ?? (user.active ? 'active' : 'inactive')
 type Audit = {
   id: number
@@ -443,7 +443,7 @@ export function UserEditor({
               </select>
             </Field>
             {canAssignBuiltIns && (
-              <Field label="User level (1 to 9)">
+              <Field label="User level (1 to 8)">
                 <select value={levelValue ?? user?.level ?? ''} onChange={event => setValue('level', event.target.value ? Number(event.target.value) : undefined, { shouldDirty: true })}>
                   <option value="">{user ? 'Keep current' : 'Default for the role'}</option>
                   {levelNames.map((name, index) => <option key={name} value={index + 1}>{index + 1} · {name}</option>)}
@@ -558,7 +558,7 @@ export function UsersPage() {
     onError: error => { notify(errorText(error)); void cache.invalidateQueries({ queryKey: ['identity'] }) },
   })
   // Only levels below the actor's own can be handed out, and only to people below the actor's level; the server enforces the same.
-  const ceiling = session?.role === 'super_admin' ? 8 : (session?.level ?? 1) - 1
+  const ceiling = session?.role === 'super_admin' ? 7 : (session?.level ?? 1) - 1
   const levelEditable = (r: PlatformUser) => canManage && r.active && r.id !== session?.id && r.role !== 'super_admin' && !!r.level && r.level <= ceiling
   if (detail !== null) return <UserDetail id={detail} onBack={() => setDetail(null)} />
   return (

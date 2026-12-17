@@ -48,7 +48,7 @@ final class UserController
                 }
             }],
             'role' => ['required', 'string', PlatformRole::CODE_PATTERN],
-            'level' => ['sometimes', 'integer:strict', 'between:1,9'],
+            'level' => ['sometimes', 'integer:strict', 'between:1,8'],
             'organization_id' => ['sometimes', 'integer:strict', 'min:1'],
             'extension_id' => ['sometimes', 'integer:strict', 'min:1'],
             'did' => ['sometimes', 'string', 'regex:/\A[0-9]{7,15}\z/'],
@@ -64,7 +64,7 @@ final class UserController
         $changes = IdentityInput::read($request, [
             'name' => ['required_without_all:role,level,receives_queue_calls', 'string', 'max:100'],
             'role' => ['required_without_all:name,level,receives_queue_calls', 'string', PlatformRole::CODE_PATTERN],
-            'level' => ['required_without_all:name,role,receives_queue_calls', 'integer:strict', 'between:1,9'],
+            'level' => ['required_without_all:name,role,receives_queue_calls', 'integer:strict', 'between:1,8'],
             'receives_queue_calls' => ['required_without_all:name,role,level', 'boolean:strict'],
         ]);
 

@@ -25,6 +25,27 @@ final class DncNumbersTest extends WorkspaceTestCase
         $this->postJson($url, ['mode' => 'add', 'numbers' => []])->assertStatus(422);
     }
 
+    public function test_the_all_campaigns_choices_change_several_campaign_lists_at_once(): void
+    {
+        [$user, $org] = $this->member();
+        $this->asMember($user);
+        $base = '/api/v1/organizations/'.$org->id;
+        $a = $this->postJson($base.'/campaigns', ['code' => 'ALLA', 'name' => 'A', 'kind' => 'outreach', 'options' => ['vicidial' => ['use_campaign_dnc' => 'Y']]])->assertCreated()->json('data.id');
+        $b = $this->postJson($base.'/campaigns', ['code' => 'ALLB', 'name' => 'B', 'kind' => 'outreach', 'options' => ['vicidial' => ['active' => 'N']]])->assertCreated()->json('data.id');
+        $c = $this->postJson($base.'/campaigns', ['code' => 'ALLC', 'name' => 'C', 'kind' => 'outreach'])->assertCreated()->json('data.id');
+        $count = fn (int $campaign): int => DB::table('dnc_numbers')->where('campaign_id', $campaign)->count();
+        $this->postJson($base.'/dnc-numbers', ['mode' => 'add', 'list' => 'ALL_DNC_CAMPAIGNS', 'numbers' => ['214-555-0001']])->assertOk()->assertJsonPath('data.added', 1)->assertJsonPath('data.lists', 1);
+        self::assertSame([1, 0, 0], [$count($a), $count($b), $count($c)]);
+        $this->postJson($base.'/dnc-numbers', ['mode' => 'add', 'list' => 'ALL_ACTIVE_CAMPAIGNS', 'numbers' => ['214-555-0002']])->assertOk()->assertJsonPath('data.lists', 2);
+        self::assertSame([2, 0, 1], [$count($a), $count($b), $count($c)]);
+        $this->postJson($base.'/dnc-numbers', ['mode' => 'add', 'list' => 'ALL_CAMPAIGNS', 'numbers' => ['214-555-0003']])->assertOk()->assertJsonPath('data.added', 3)->assertJsonPath('data.lists', 3);
+        $this->postJson($base.'/dnc-numbers', ['mode' => 'delete', 'list' => 'ALL_CAMPAIGNS', 'numbers' => ['214-555-0003']])->assertOk()->assertJsonPath('data.deleted', 3);
+        self::assertSame([2, 0, 1], [$count($a), $count($b), $count($c)]);
+        self::assertSame(0, DB::table('dnc_numbers')->whereNull('campaign_id')->count());   // the internal list is never touched by these choices
+        $this->postJson($base.'/dnc-numbers', ['mode' => 'add', 'list' => 'EVERYTHING', 'numbers' => ['2145550009']])->assertStatus(422);
+        $this->postJson($base.'/dnc-numbers', ['mode' => 'add', 'list' => 'ALL_CAMPAIGNS', 'campaign_id' => $a, 'numbers' => ['2145550009']])->assertStatus(422);
+    }
+
     public function test_a_viewer_can_read_but_not_change_and_other_workspaces_are_separate(): void
     {
         [$user, $org] = $this->member();

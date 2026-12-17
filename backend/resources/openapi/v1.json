@@ -28489,6 +28489,10 @@
                         },
                         "invalid": {
                           "type": "integer"
+                        },
+                        "lists": {
+                          "type": "integer",
+                          "minimum": 0
                         }
                       }
                     },
@@ -28553,6 +28557,15 @@
                       "null"
                     ],
                     "minimum": 1
+                  },
+                  "list": {
+                    "type": "string",
+                    "enum": [
+                      "ALL_CAMPAIGNS",
+                      "ALL_ACTIVE_CAMPAIGNS",
+                      "ALL_DNC_CAMPAIGNS",
+                      "ALL_ACTIVE_DNC_CAMPAIGNS"
+                    ]
                   }
                 }
               }
@@ -30745,7 +30758,7 @@
                   "level": {
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 9
+                    "maximum": 8
                   }
                 },
                 "required": [
@@ -30854,7 +30867,7 @@
                   "level": {
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 9
+                    "maximum": 8
                   },
                   "receives_queue_calls": {
                     "type": "boolean"
@@ -33200,7 +33213,7 @@
                         "user_level": {
                           "type": "integer",
                           "minimum": 1,
-                          "maximum": 9
+                          "maximum": 8
                         },
                         "vicidial": {
                           "type": "object",
@@ -34173,7 +34186,7 @@
                         "user_level": {
                           "type": "integer",
                           "minimum": 1,
-                          "maximum": 9
+                          "maximum": 8
                         },
                         "vicidial": {
                           "type": "object",
@@ -35108,7 +35121,7 @@
                   "user_level": {
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 9
+                    "maximum": 8
                   },
                   "vicidial": {
                     "type": "object",
@@ -38815,6 +38828,33 @@
                     "enum": [
                       "workspace"
                     ]
+                  },
+                  "vendor_lead_code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "owner": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "status": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "user": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "list_id": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "alt_phone_search": {
+                    "type": "boolean"
                   }
                 },
                 "anyOf": [
@@ -38871,6 +38911,31 @@
                   {
                     "required": [
                       "address"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "vendor_lead_code"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "owner"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "status"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "user"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "list_id"
                     ]
                   }
                 ],
@@ -57355,6 +57420,116 @@
           },
           "419": {
             "$ref": "#/components/responses/WorkspaceError419"
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/queue/{call}/hangup": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        },
+        {
+          "name": "call",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Hang up a customer who is waiting in the queue",
+        "operationId": "hangUpSoftphoneQueueCall",
+        "description": "The waiting customer is disconnected. Only a call still waiting in this workspace's queue (or still ringing an extension) can be dropped, by an agent who receives queue calls.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "call_id",
+                        "mode",
+                        "dispatched"
+                      ],
+                      "properties": {
+                        "call_id": {
+                          "type": "integer"
+                        },
+                        "mode": {
+                          "type": "string"
+                        },
+                        "dispatched": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
           }
         },
         "security": [
@@ -78677,7 +78852,7 @@
           "level": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 9,
+            "maximum": 8,
             "description": "VICIdial-style user level. A label and a ceiling for who may change whom; it grants no permissions."
           },
           "level_name": {
@@ -78764,8 +78939,8 @@
           "user_level": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 9,
-            "description": "VICIdial user level (listings only): 1-6 Agent, 7 Team Lead, 8 Admin, 9 Super Admin."
+            "maximum": 8,
+            "description": "User level (listings only): 1 Agent, 2-3 Team Lead, 4 QA, 5 Campaign Admin, 6 Operations Admin, 7 Admin, 8 Super Admin."
           }
         },
         "required": [
@@ -78987,7 +79162,7 @@
           "level": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 9,
+            "maximum": 8,
             "description": "VICIdial-style user level. A label and a ceiling for who may change whom; it grants no permissions."
           },
           "level_name": {
@@ -80977,7 +81152,7 @@
           "level": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 9
+            "maximum": 8
           }
         },
         "additionalProperties": false

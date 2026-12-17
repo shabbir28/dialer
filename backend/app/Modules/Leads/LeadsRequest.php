@@ -10,6 +10,8 @@ use Illuminate\Validation\Rule;
 
 final class LeadsRequest extends ApiRequest
 {
+    /** Searchable lead fields that are not part of the contact card (VICIdial's Vendor ID, Status, User and Owner boxes). */
+    public const EXTRA_SEARCH = ['vendor_lead_code','owner','status','user'];
     public const SEARCH_ATTRIBUTES = ['phone_number','alt_phone','last_name','email','first_name','city','state','zip','address'];
 
     public function authorize(): bool
@@ -26,10 +28,12 @@ final class LeadsRequest extends ApiRequest
             'lists' => self::paginationRules() + ($this->routeIs('key.*') ? [] : ['include_archived'=>'sometimes|in:1']),
             'records' => self::paginationRules() + ($this->routeIs('key.*') ? [] : ['include_archived'=>'sometimes|in:1']),
             'search' => $this->isMethod('GET') ? ['q' => 'required|string|min:2|max:100', ...self::paginationRules()] : [
-                'q' => ['required_without_all:lead_id,'.implode(',',self::SEARCH_ATTRIBUTES),'string','min:2','max:100'],
+                'q' => ['required_without_all:lead_id,list_id,'.implode(',',[...self::SEARCH_ATTRIBUTES, ...self::EXTRA_SEARCH]),'string','min:2','max:100'],
                 'lead_id' => ['sometimes','integer','min:1'],
+                'list_id' => ['sometimes','integer','min:1'],
+                'alt_phone_search' => ['sometimes','boolean:strict'],
                 'view' => ['sometimes',Rule::in(['workspace'])],
-                ...array_fill_keys(self::SEARCH_ATTRIBUTES, ['sometimes','string','min:1','max:100']), ...self::paginationRules(),
+                ...array_fill_keys([...self::SEARCH_ATTRIBUTES, ...self::EXTRA_SEARCH], ['sometimes','string','min:1','max:100']), ...self::paginationRules(),
             ],
             'createList' => [
                 ...($this->routeIs('key.*') ? [] : ['settings' => 'sometimes|array', 'list_id' => ['sometimes', 'integer', 'min:1001', 'max:2147483647', 'unique:lead_lists,id']]),

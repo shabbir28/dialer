@@ -18,7 +18,7 @@ export const managementMenu = [
       ['/dialing-aids', 'Dialing aids'],
     ],
   },
-  { name: 'Leads', links: [['/search-lead', 'Leads']] },
+  { name: 'Lists', links: [['/search-lead', 'Lists']] },
   {
     name: 'Bots',
     links: [
@@ -28,6 +28,7 @@ export const managementMenu = [
   },
   { name: 'VICIdial', links: [['/vicidial', 'VICIdial']] },
   { name: 'Lead Vendors', links: [['/lead-vendors', 'Lead Vendors']] },
+  { name: 'Dialer Settings', links: [['/dialer-settings', 'Dialer Settings']] },
   {
     name: 'Outbound',
     links: [

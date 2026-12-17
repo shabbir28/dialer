@@ -200,6 +200,26 @@ final class SoftphoneControlTest extends TestCase
         $this->event(['Event' => 'ConfbridgeJoin', 'Conference' => 'w-0123456789', 'Channel' => 'PJSIP/1003-0000000e']);
         $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => 'w-0123456789', 'Channel' => 'PJSIP/connectivo-0000000d']);
         self::assertSame(['PJSIP/1002-0000000c'], $hung->getArrayCopy());
+
+        // The customer hangs up while waiting on hold during a consult: the agent and the consulted person are hung up.
+        $hung->exchangeArray([]);
+        foreach ([['c-aaaaaaaaaa', 'PJSIP/1001-00000011'], ['c-aaaaaaaaaa', 'PJSIP/1002-00000012'], ['w-aaaaaaaaaa', 'PJSIP/connectivo-00000013']] as [$conference, $channel]) {
+            $this->event(['Event' => 'ConfbridgeJoin', 'Conference' => $conference, 'Channel' => $channel]);
+        }
+        $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => 'w-aaaaaaaaaa', 'Channel' => 'PJSIP/connectivo-00000013']);
+        $this->event(['Event' => 'Hangup', 'Channel' => 'PJSIP/connectivo-00000013']);
+        self::assertSame(['PJSIP/1001-00000011', 'PJSIP/1002-00000012'], $hung->getArrayCopy());
+
+        // Completing the transfer moves the customer into the consult room: that is not a hang-up.
+        $hung->exchangeArray([]);
+        foreach ([['c-bbbbbbbbbb', 'PJSIP/1002-00000022'], ['w-bbbbbbbbbb', 'PJSIP/connectivo-00000023']] as [$conference, $channel]) {
+            $this->event(['Event' => 'ConfbridgeJoin', 'Conference' => $conference, 'Channel' => $channel]);
+        }
+        $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => 'w-bbbbbbbbbb', 'Channel' => 'PJSIP/connectivo-00000023']);
+        $this->event(['Event' => 'ConfbridgeJoin', 'Conference' => 'c-bbbbbbbbbb', 'Channel' => 'PJSIP/connectivo-00000023']);
+        $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => 'c-bbbbbbbbbb', 'Channel' => 'PJSIP/connectivo-00000023']);
+        $this->event(['Event' => 'Hangup', 'Channel' => 'PJSIP/connectivo-00000023']);
+        self::assertSame(['PJSIP/1002-00000022'], $hung->getArrayCopy(), 'only the customer leaving the consult room hangs up the others, once');
     }
 
     public function test_warm_transfer_needs_a_connected_call_and_a_known_extension(): void
@@ -283,11 +303,14 @@ final class SoftphoneControlTest extends TestCase
         self::assertStringContainsString('[org'.$this->org->id.'support]', $queue);
         self::assertStringContainsString('ringinuse=no', $queue);
         // Extension 1001 is the super administrator's line: super admins never get queue calls.
+        // Extension 1001 is the super administrator's line: super admins never get queue calls.
         self::assertStringNotContainsString('member => PJSIP/1001', $queue);
         self::assertStringContainsString('member => PJSIP/1002', $queue);
+        [, $inQueue] = explode('[org'.$this->org->id.'in]', $queue);
+        self::assertStringNotContainsString('member =>', $inQueue, 'calls from outside wait in a queue that rings nobody');
         $inbound = (string) file_get_contents($routes);
         self::assertStringContainsString('MixMonitor(/var/spool/asterisk/monitor/rec-${CHANNEL(linkedid)}.wav)', $inbound);
-        self::assertStringContainsString('Dial(PJSIP/1001,40)', $inbound);
+        self::assertStringContainsString('Dial(PJSIP/1001,40)', $inbound, 'the super administrator line still rings directly');
         array_map('unlink', [$queues, $routes, $endpoints]);
     }
 

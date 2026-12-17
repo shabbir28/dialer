@@ -229,3 +229,25 @@
 .phone-fit .phone, .phone-fit .phone-queue, .phone-fit .phone-notes { scrollbar-gutter: stable; overflow-anchor: none; }
 .phone-wait { min-height: 3.2em; }
 .phone-live { min-height: 1.4em; }
+
+.phone-waiting { margin: 10px 0; padding: 10px 12px; border: 1px solid #f5b84a; background: #fff8e8; border-radius: 12px; }
+.phone-waiting p { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-weight: 600; }
+.phone-waiting-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.phone-waiting-actions button { flex: 1 1 140px; padding: 8px 10px; border-radius: 10px; border: 0; font-weight: 600; cursor: pointer; }
+.phone-accept-waiting { background: #12805c; color: #fff; }
+.phone-reject-waiting { background: #c93a3a; color: #fff; }
+
+.phone-queue-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.phone-queue-actions button { padding: 6px 10px; border: 0; border-radius: 8px; font-weight: 600; font-size: 12px; cursor: pointer; }
+.phone-queue-actions .phone-queue-take { background: #12805c; color: #fff; }
+.phone-queue-actions .phone-queue-swap { background: #b45f06; color: #fff; }
+.phone-queue-actions .phone-queue-drop { background: #c93a3a; color: #fff; }
+.phone-queue-actions button:disabled { opacity: .55; cursor: not-allowed; }
+.phone-queue-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+.phone-queue-list li .phone-queue-actions { grid-column: 1 / -1; display: flex; flex-wrap: nowrap; gap: 6px; justify-content: stretch; }
+.phone-queue-list li .phone-queue-actions button { flex: 1 1 0; min-width: 0; white-space: normal; line-height: 1.2; min-height: 32px; }
+.phone-picker ul { max-height: 8.5rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.phone-picker li button.phone-target { padding-block: 0.4rem; }
+.phone-transfer .phone-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+.phone-transfer .phone-pair .btn { width: 100%; justify-content: center; white-space: normal; text-align: center; }
+.phone-transfer, .phone-picker, .phone-body > * { min-width: 0; }

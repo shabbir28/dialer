@@ -154,12 +154,14 @@ final class AutoDialerTest extends WorkspaceTestCase
         $this->getJson('/api/v1/organizations/'.$this->org.'/softphone/queue')->assertJsonPath('data.total', 0);
     }
 
-    public function test_a_caller_waiting_in_a_campaign_queue_shows_in_the_queue_list(): void
+    public function test_a_caller_waiting_in_a_campaign_queue_shows_in_the_queue_list_of_that_campaigns_agents_only(): void
     {
-        app(\App\Modules\CallControl\LiveCallTracker::class)->handle(['Event' => 'QueueCallerJoin', 'Queue' => 'org'.$this->org.'c3', 'Linkedid' => '1765000009.1', 'Channel' => 'PJSIP/connectivo-0000009a', 'CallerIDNum' => '12092592594']);
-        app(\App\Modules\CallControl\LiveCallTracker::class)->handle(['Event' => 'QueueCallerJoin', 'Queue' => 'org'.$this->org.'0c3', 'Linkedid' => '1765000009.2', 'Channel' => 'PJSIP/connectivo-0000009b', 'CallerIDNum' => '12092592594']);
+        $mine = 'org'.$this->org.'c'.$this->campaign;
+        app(\App\Modules\CallControl\LiveCallTracker::class)->handle(['Event' => 'QueueCallerJoin', 'Queue' => $mine, 'Linkedid' => '1765000009.1', 'Channel' => 'PJSIP/connectivo-0000009a', 'CallerIDNum' => '12092592594']);
+        app(\App\Modules\CallControl\LiveCallTracker::class)->handle(['Event' => 'QueueCallerJoin', 'Queue' => 'org'.$this->org.'c999999', 'Linkedid' => '1765000009.2', 'Channel' => 'PJSIP/connectivo-0000009b', 'CallerIDNum' => '12092592594']);
         $this->asMember($this->agent);
-        $this->getJson('/api/v1/organizations/'.$this->org.'/softphone/queue')->assertOk()->assertJsonPath('data.total', 1)->assertJsonPath('data.calls.0.queue', 'org'.$this->org.'c3');
+        // The agent is assigned to one campaign: the other campaign's caller is not listed.
+        $this->getJson('/api/v1/organizations/'.$this->org.'/softphone/queue')->assertOk()->assertJsonPath('data.total', 1)->assertJsonPath('data.calls.0.queue', $mine);
     }
 
     public function test_an_agent_takes_a_waiting_call_from_the_queue_list(): void
@@ -184,6 +186,31 @@ final class AutoDialerTest extends WorkspaceTestCase
         $this->assertDatabaseHas('identity_audit_events', ['action' => 'softphone.queue.taken', 'resource_id' => (string) $call]);
         // A call that is not waiting, or belongs to another workspace, cannot be taken.
         $this->postJson('/api/v1/organizations/'.$this->org.'/softphone/queue/999999999/take')->assertStatus(409);
+        DB::table('users')->where('id', $this->agent->id)->update(['receives_queue_calls' => false]);
+        $this->asMember(User::find($this->agent->id));
+        $this->postJson($url)->assertForbidden();
+    }
+
+    public function test_an_agent_hangs_up_a_waiting_call_from_the_queue_list(): void
+    {
+        app(\App\Modules\CallControl\LiveCallTracker::class)->handle(['Event' => 'QueueCallerJoin', 'Queue' => 'org'.$this->org.'support', 'Linkedid' => '1765000011.1', 'Channel' => 'PJSIP/connectivo-0000003a', 'CallerIDNum' => '12092592594']);
+        $call = (int) DB::table('call_records')->where('organization_id', $this->org)->value('id');
+        $sent = [];
+        $this->app->instance(CallProvider::class, new class($sent) implements CallProvider {
+            public function __construct(private array &$sent) {}
+            public function supports(string $operation): bool { return true; }
+            public function perform(int $organizationId, string $operation, array $parameters): array
+            {
+                $this->sent[] = [$operation, $parameters];
+                return ['mode' => 'live', 'dispatched' => true, 'provider_ref' => 'dropped'];
+            }
+        });
+        $this->asMember($this->agent);
+        $url = '/api/v1/organizations/'.$this->org.'/softphone/queue/'.$call.'/hangup';
+        $this->postJson($url)->assertOk()->assertJsonPath('data.dispatched', true);
+        self::assertSame([['queue-hangup', ['channel' => 'PJSIP/connectivo-0000003a']]], $sent);
+        $this->assertDatabaseHas('identity_audit_events', ['action' => 'softphone.queue.hung_up', 'resource_id' => (string) $call]);
+        $this->postJson('/api/v1/organizations/'.$this->org.'/softphone/queue/999999999/hangup')->assertStatus(409);
         DB::table('users')->where('id', $this->agent->id)->update(['receives_queue_calls' => false]);
         $this->asMember(User::find($this->agent->id));
         $this->postJson($url)->assertForbidden();

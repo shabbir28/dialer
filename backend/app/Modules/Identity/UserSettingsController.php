@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * The VICIdial user screen for one account: its user level (which sets the role, as in VICIdial), the agent options
@@ -30,7 +31,7 @@ final class UserSettingsController
     public function update(Request $request, int $user): JsonResponse
     {
         $catalog = self::catalog();
-        $rules = ['user_level' => ['sometimes', 'integer:strict', 'between:1,9'], 'vicidial' => ['sometimes', 'array:'.implode(',', array_keys($catalog))],
+        $rules = ['user_level' => ['sometimes', 'integer:strict', 'between:1,8'], 'vicidial' => ['sometimes', 'array:'.implode(',', array_keys($catalog))],
             'campaign_ranks' => ['sometimes', 'array'], 'campaign_ranks.*' => ['integer:strict', 'between:-9,9']];
         foreach ($catalog as $key => $field) {
             $rules['vicidial.'.$key] = $field['type'] === 'choice' ? ['sometimes', 'string', Rule::in($field['options'])] : ['sometimes', 'nullable', 'string', 'max:'.$field['max']];
@@ -49,9 +50,15 @@ final class UserSettingsController
             abort_unless($request->user()->hasPermission('identity.users.manage') && ! $request->user()->is($target), 403, 'Only a Super Admin can change another account\'s admin options.');
         }
         $level = $input['user_level'] ?? null;
-        if ($level !== null && User::LEVEL_ROLES[$level] !== $this->roleCode($target)) {
-            // As in VICIdial, the level decides what the account may do: it changes the role (full user management only).
-            $target = $this->admin->change($request, $user, 'update', ['role' => User::LEVEL_ROLES[$level]]);
+        if ($level !== null) {
+            $wanted = User::roleForLevel($level);
+            if ($wanted === null) {
+                throw ValidationException::withMessages(['user_level' => ['The '.UserLevels::NAMES[$level].' role does not exist yet. Create it under Roles first.']]);
+            }
+            if ($wanted !== $this->roleCode($target)) {
+                // The level decides what the account may do: it changes the role (full user management only).
+                $target = $this->admin->change($request, $user, 'update', ['role' => $wanted]);
+            }
         }
         $stored = $target->vicidial ?? [];
         $settings = array_merge($stored['settings'] ?? [], $input['vicidial'] ?? []);
@@ -95,7 +102,7 @@ final class UserSettingsController
 
     private function roleCode(User $user): string
     {
-        return $user->isCustomRole() ? 'agent' : (array_search($user->platform_role, User::ROLES, true) ?: 'agent');
+        return $user->isCustomRole() ? 'custom:'.$user->platform_role_id : (array_search($user->platform_role, User::ROLES, true) ?: 'agent');
     }
 
     private function view(User $user): array

@@ -4,8 +4,8 @@ import './brand-mark.css'
 export function BrandMark() {
   return (
     <span className="dialvora-brand" role="img" aria-label="Dialvora">
-      <img className="dialvora-full dialvora-full-light" src="/branding/dialvora-logo-light.png" alt="" aria-hidden="true" />
-      <img className="dialvora-full dialvora-full-dark" src="/branding/dialvora-logo-dark.png" alt="" aria-hidden="true" />
+      <img className="dialvora-full dialvora-full-light" src="/branding/dialvora-logo-light.png?v=6" alt="" aria-hidden="true" />
+      <img className="dialvora-full dialvora-full-dark" src="/branding/dialvora-logo-dark.png?v=6" alt="" aria-hidden="true" />
       <img className="dialvora-symbol" src="/branding/dialvora-mark.png" alt="" aria-hidden="true" />
     </span>
   )

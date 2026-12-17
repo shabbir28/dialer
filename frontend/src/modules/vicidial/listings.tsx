@@ -21,8 +21,8 @@ interface LeadList { id: number; name: string; summary?: { leads: number; active
 const base = (org: number | string) => '/api/v1/organizations/' + org
 const yn = (value: unknown) => (value === false || value === 'No' || value === 'no' ? 'N' : 'Y')
 const dash = (value: unknown) => (value === undefined || value === null || value === '' ? '—' : String(value))
-/** VICIdial user levels run 1-9; the app's roles map onto them. */
-const level = (member: Member & { level?: number }) => member.level ?? (member.role === 'owner' ? 9 : member.role === 'manager' ? 7 : member.is_agent ? 1 : 4)
+/** User levels run 1-8 (1 Agent, 2-3 Team Lead, 4 QA, 5 Campaign Admin, 6 Operations Admin, 7 Admin, 8 Super Admin); the app's roles map onto them. */
+const level = (member: Member & { level?: number }) => member.level ?? (member.role === 'owner' ? 7 : member.role === 'manager' ? 6 : member.is_agent ? 1 : 2)
 
 function useRows<T>(key: string, path: string) {
   const { orgId } = useWorkspace()
