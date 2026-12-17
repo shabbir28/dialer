@@ -157,3 +157,13 @@
 .vc-ipremove { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--control-line, var(--line)); border-radius: 8px; background: var(--surface); color: var(--muted); cursor: pointer; }
 .vc-ipremove:hover { color: var(--error, #d1343b); }
 .vc-trunk > .btn { margin: 2px 0 8px; }
+
+/* Campaign table polish: compact so every column fits, short columns centred, status text in the normal font */
+:root:root .vc-table :is(th, td) { padding-left: 8px; padding-right: 8px; }
+:root:root .vc-table th { font-size: 11px; line-height: 1.2; }
+:root:root .vc-table :is(th, td):is(:nth-child(3), :nth-child(6), :nth-child(9), :nth-child(10)) { text-align: center; }
+:root:root .vc-table td.vc-statuses { max-width: 150px; font-family: inherit; font-size: 12.5px; color: var(--ink); }
+:root:root .vc-table td.vc-dids { min-width: 215px; max-width: 280px; white-space: normal; }
+:root:root .vc-table td.vc-dids .vc-did { max-width: 100%; box-sizing: border-box; }
+:root:root .vc-table td.vc-dids .vc-plus { margin: 0 0 2px; }
+:root:root .vc-table td.vc-name { min-width: 130px; }
