@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Inbound;
 
+use App\Modules\Agents\SoftphoneDids;
 use App\Modules\Foundation\Http\ApiResponse;
 use App\Modules\Organizations\DirectoryAccess;
 use App\Modules\Workspace\ConfigurationRecord;
@@ -31,12 +32,17 @@ final class DidVicidialController
         $records = ConfigurationRecord::where('organization_id', $organization)->where('kind', DidVicidial::KIND)
             ->whereIn('name', $page->getCollection()->pluck('id')->map(strval(...))->all())->get()->keyBy('name');
         $teams = DB::table('organization_teams')->where('organization_id', $organization)->pluck('name', 'id');
+        // The name given to a number when it was added to a campaign is its description until one is typed here.
+        $named = [];
+        foreach (DB::table('campaign_dids')->where('organization_id', $organization)->whereNotNull('name')->get(['did', 'name']) as $number) {
+            $named[SoftphoneDids::national((string) $number->did)] = (string) $number->name;
+        }
 
-        return ApiResponse::page($request, $page, function ($row) use ($records, $teams): array {
+        return ApiResponse::page($request, $page, function ($row) use ($records, $teams, $named): array {
             $f = $records->get((string) $row->id)?->fields ?? [];
             $group = isset($f['user_group_id']) ? (int) $f['user_group_id'] : null;
 
-            return $this->summary($row) + ['description' => (string) ($f['did_description'] ?? $row->name), 'carrier' => (string) ($f['did_carrier_description'] ?? ''),
+            return $this->summary($row) + ['description' => (string) (($f['did_description'] ?? '') !== '' ? $f['did_description'] : ($named[SoftphoneDids::national(substr((string) $row->code, 4))] ?? $row->name)), 'carrier' => (string) ($f['did_carrier_description'] ?? ''),
                 'active' => (string) ($f['did_active'] ?? 'Y'), 'user_group' => $group === null ? null : ($teams[$group] ?? null), 'route' => (string) ($f['did_route'] ?? 'AGENT'),
                 'record_call' => (string) ($f['record_call'] ?? 'N')];
         });

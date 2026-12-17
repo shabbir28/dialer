@@ -69,6 +69,27 @@ final class CampaignDidTest extends WorkspaceTestCase
         array_map('unlink', [$queues, $routes]);
     }
 
+    public function test_a_number_keeps_the_name_it_was_given_and_the_dids_list_uses_it_as_description(): void
+    {
+        [$super, $organization] = $this->member();
+        $this->org = $organization->id;
+        $this->asMember($super);
+        $base = '/api/v1/organizations/'.$this->org;
+        $id = $this->postJson($base.'/campaign-dids', ['did' => '5550100601', 'name' => '  Medicare main line ', 'scope' => 'inbound'])->assertCreated()
+            ->assertJsonPath('data.name', 'Medicare main line')->json('data.id');
+        $this->postJson($base.'/campaign-dids', ['did' => '5550100602', 'scope' => 'inbound'])->assertCreated()->assertJsonPath('data.name', null);
+        $this->postJson($base.'/campaign-dids', ['did' => '5550100603', 'name' => str_repeat('x', 81), 'scope' => 'inbound'])->assertUnprocessable();
+        $this->getJson($base.'/campaign-dids')->assertOk()->assertJsonPath('data.0.name', 'Medicare main line')->assertJsonPath('data.1.name', null);
+        $this->patchJson($base.'/campaign-dids/'.$id, ['name' => 'Renamed line'])->assertOk()->assertJsonPath('data.name', 'Renamed line');
+        $this->patchJson($base.'/campaign-dids/'.$id, ['carrier_codes' => []])->assertOk()->assertJsonPath('data.name', 'Renamed line');
+        $this->patchJson($base.'/campaign-dids/'.$id, ['name' => ''])->assertOk()->assertJsonPath('data.name', null);
+        $this->patchJson($base.'/campaign-dids/'.$id, ['name' => 'Back again'])->assertOk();
+
+        $destination = DB::table('inbound_destinations')->insertGetId(['organization_id' => $this->org, 'kind' => 'did', 'code' => 'did_5550100601', 'name' => '+15550100601', 'status' => 'approved']);
+        $row = collect($this->getJson($base.'/inbound/dids?per_page=100')->assertOk()->json('data'))->firstWhere('id', $destination);
+        $this->assertSame('Back again', $row['description']);
+    }
+
     public function test_only_a_campaign_manager_can_add_numbers(): void
     {
         [$super, $organization] = $this->member();

@@ -18,7 +18,7 @@ import './campaigns.css'
 const ADD_FIELDS = ['campaign_description', 'user_group', 'active', 'park_file_name', 'web_form_address', 'allow_closers', 'hopper_level',
   'auto_dial_level', 'next_agent_call', 'local_call_time', 'voicemail_ext', 'script_id', 'get_call_launch']
 
-interface DidRow { id: number; did: string; scope: 'campaign' | 'inbound'; campaign_id: number | null; campaign_name: string | null; carrier_code: string | null; carrier_codes?: string[] }
+interface DidRow { id: number; did: string; name?: string | null; scope: 'campaign' | 'inbound'; campaign_id: number | null; campaign_name: string | null; carrier_code: string | null; carrier_codes?: string[] }
 const codesOf = (d: DidRow) => (d.carrier_codes?.length ? d.carrier_codes : d.carrier_code ? [d.carrier_code] : [])
 interface Trunk { code: string; name: string; host: string; port: string; transport: string }
 const profileText = (value: unknown) => (typeof value === 'string' || typeof value === 'number' ? String(value) : '')
@@ -148,7 +148,7 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
                     <td className="vc-dids">
                       {(dids.data ?? []).filter((d) => d.scope === 'campaign' && d.campaign_id === r.id).map((d) => (
                         <div key={d.id} className="vc-did">
-                          <PhoneCall size={13} aria-hidden="true" /><b>{showDid(d.did)}</b>
+                          <PhoneCall size={13} aria-hidden="true" /><b>{d.name || showDid(d.did)}</b>{d.name && <span className="vc-did-num">{showDid(d.did)}</span>}
                           {codesOf(d).map((c) => <small key={c}>{trunkLine(trunkOf(c)) || c}</small>)}
                           {canEdit && <button type="button" className="vc-did-edit" aria-label={'Edit ' + d.did} onClick={() => setEditing(d)}><Pencil size={12} /></button>}
                           {canEdit && <button type="button" aria-label={'Remove ' + d.did} onClick={() => removeDid.mutate(d.id)}><X size={12} /></button>}
@@ -214,14 +214,15 @@ function AddDid({ orgBase, trunks, campaign, edit, initial, onClose }: { orgBase
   const { notify } = useWorkspace()
   const [scope, setScope] = useState(initial)
   const [number, setNumber] = useState(edit ? showDid(edit.did) : '')
-  const [more, setMore] = useState<string[]>([])                            // extra numbers added in the same form (new numbers only)
+  const [dname, setDname] = useState(edit?.name ?? '')
+  const [more, setMore] = useState<{ name: string; number: string }[]>([])                            // extra numbers added in the same form (new numbers only)
   const [kept, setKept] = useState<string[]>(edit ? codesOf(edit) : [])   // IPs already in the inventory that stay allowed for this number
   const [ips, setIps] = useState<string[]>([''])                          // new IP addresses typed in this form
   const typed = ips.map((v) => v.trim()).filter(Boolean)
   const bad = typed.filter((v) => !/^(\d{1,3}\.){3}\d{1,3}$/.test(v) || v.split('.').some((n) => Number(n) > 255))
   const badNumber = (v: string) => !/^\+?[0-9 ()\-.]{7,24}$/.test(v.trim())
-  const extra = more.map((v) => v.trim()).filter(Boolean)
-  const badMore = extra.filter(badNumber)
+  const extra = more.map((m) => ({ name: m.name.trim(), number: m.number.trim() })).filter((m) => m.name || m.number)
+  const badMore = extra.filter((m) => badNumber(m.number) || !m.name)
   const lineOf = (code: string) => trunkLine(trunks.find((t) => t.code === code)) || code
   const save = useMutation({
     mutationFn: async () => {
@@ -232,24 +233,24 @@ function AddDid({ orgBase, trunks, campaign, edit, initial, onClose }: { orgBase
         const known = trunks.find((t) => t.host === ip)
         if (known) { if (!codes.includes(known.code)) codes.push(known.code); continue }
         const code = 'TRK-' + crypto.randomUUID().slice(0, 12).toUpperCase()
-        await apiRequest(orgBase + '/carrier-assets', { method: 'POST', body: JSON.stringify({ name: (digits ? digits + ' · ' : '') + ip, code, kind: 'carrier', provider_key: null, profile: {
+        await apiRequest(orgBase + '/carrier-assets', { method: 'POST', body: JSON.stringify({ name: (dname.trim() || digits ? (dname.trim() || digits) + ' · ' : '') + ip, code, kind: 'carrier', provider_key: null, profile: {
           group_id: 1, driver: 'PJSIP', peer: 'Other SIP peer', host: ip, port: 5060, transport: 'UDP', auth: 'IP allowlist', codec: 'PCMU',
           dtmf: 'RFC4733', media: 'RTP', three_way: 'disabled', channel_limit: 1, status: 'ready' } }) })
         codes.push(code)
       }
-      if (edit) return apiRequest(orgBase + '/campaign-dids/' + edit.id, { method: 'PATCH', body: JSON.stringify({ did: number.trim(), carrier_codes: codes }) })
+      if (edit) return apiRequest(orgBase + '/campaign-dids/' + edit.id, { method: 'PATCH', body: JSON.stringify({ did: number.trim(), name: dname.trim() || null, carrier_codes: codes }) })
       // Every number gets the same type and the same allowed IPs. A number that fails stays in the form; the IPs just saved are kept for the retry.
-      const failed: string[] = []
+      const failed: { name: string; number: string }[] = []
       let firstError: unknown = null
-      for (const did of [number.trim(), ...extra]) {
+      for (const { name: didName, number: did } of [{ name: dname.trim(), number: number.trim() }, ...extra]) {
         try {
-          await apiRequest(orgBase + '/campaign-dids', { method: 'POST', body: JSON.stringify({ did, scope, ...(scope === 'campaign' && campaign ? { campaign_id: campaign.id } : {}), carrier_codes: codes }) })
-        } catch (error) { failed.push(did); firstError ??= error }
+          await apiRequest(orgBase + '/campaign-dids', { method: 'POST', body: JSON.stringify({ did, ...(didName ? { name: didName } : {}), scope, ...(scope === 'campaign' && campaign ? { campaign_id: campaign.id } : {}), carrier_codes: codes }) })
+        } catch (error) { failed.push({ name: didName, number: did }); firstError ??= error }
       }
       if (failed.length > 0) {
-        setKept(codes); setIps(['']); setNumber(failed[0]!); setMore(failed.slice(1))
+        setKept(codes); setIps(['']); setDname(failed[0]!.name); setNumber(failed[0]!.number); setMore(failed.slice(1))
         await Promise.all([cache.invalidateQueries({ queryKey: ['campaign-dids', orgBase] }), cache.invalidateQueries({ queryKey: ['did-trunk-assets', orgBase] }), cache.invalidateQueries({ queryKey: ['did-trunk-profiles', orgBase] })])
-        throw new ApiError(0, failed.length + ' number(s) were not added (' + failed.join(', ') + '): ' + errorText(firstError))
+        throw new ApiError(0, failed.length + ' number(s) were not added (' + failed.map((x) => x.number).join(', ') + '): ' + errorText(firstError))
       }
       return null
     },
@@ -270,18 +271,25 @@ function AddDid({ orgBase, trunks, campaign, edit, initial, onClose }: { orgBase
             <PhoneIncoming size={18} aria-hidden="true" /><b>Inbound DID</b><small>Calls to this number reach the agents of every campaign.</small></label>
         </div>}
         {edit && <p className="vc-muted">{edit.scope === 'inbound' ? 'Inbound DID: reaches the agents of every campaign.' : 'Campaign DID: reaches only ' + name + "'s agents."}</p>}
+        <label className="vc-row"><span className="vc-label">Name</span>
+          <input aria-label="Name" required autoFocus maxLength={80} placeholder="e.g. Medicare main line" value={dname} onChange={(e) => setDname(e.target.value)} /></label>
         <label className="vc-row"><span className="vc-label">Phone number</span>
-          <input aria-label="Phone number" required autoFocus inputMode="tel" maxLength={24} placeholder="e.g. +1 555 010 0100" value={number} onChange={(e) => setNumber(e.target.value)} /></label>
+          <input aria-label="Phone number" required inputMode="tel" maxLength={24} placeholder="e.g. +1 555 010 0100" value={number} onChange={(e) => setNumber(e.target.value)} /></label>
         {!edit && more.map((value, index) => (
           <div className="vc-ipin" key={index}>
-            <label className="vc-row"><span className="vc-label">Phone number {index + 2}</span>
-              <input aria-label={'Phone number ' + (index + 2)} inputMode="tel" maxLength={24} placeholder="e.g. +1 555 010 0101" value={value}
-                onChange={(e) => setMore(more.map((v, k) => (k === index ? e.target.value : v)))} /></label>
+            <div className="vc-didpair">
+              <label className="vc-row"><span className="vc-label">Name {index + 2}</span>
+                <input aria-label={'Name ' + (index + 2)} maxLength={80} placeholder="e.g. Medicare second line" value={value.name}
+                  onChange={(e) => setMore(more.map((v, k) => (k === index ? { ...v, name: e.target.value } : v)))} /></label>
+              <label className="vc-row"><span className="vc-label">Phone number {index + 2}</span>
+                <input aria-label={'Phone number ' + (index + 2)} inputMode="tel" maxLength={24} placeholder="e.g. +1 555 010 0101" value={value.number}
+                  onChange={(e) => setMore(more.map((v, k) => (k === index ? { ...v, number: e.target.value } : v)))} /></label>
+            </div>
             <button type="button" className="vc-ipremove" aria-label={'Remove phone number ' + (index + 2)} onClick={() => setMore(more.filter((_, k) => k !== index))}><X size={14} /></button>
           </div>
         ))}
-        {!edit && <Button type="button" onClick={() => setMore([...more, ''])}>+ Add another number</Button>}
-        {badMore.length > 0 && <p className="vc-error" role="alert">Enter each number with 7 to 24 digits, like +1 555 010 0100.</p>}
+        {!edit && <Button type="button" onClick={() => setMore([...more, { name: '', number: '' }])}>+ Add another number</Button>}
+        {badMore.length > 0 && <p className="vc-error" role="alert">Give every extra number a name and 7 to 24 digits, like +1 555 010 0100.</p>}
         <fieldset className="vc-trunk">
           <legend>Allow the carrier's IPs (whitelist)</legend>
           {kept.length > 0 && <ul className="vc-iplist" aria-label="Allowed IPs">
