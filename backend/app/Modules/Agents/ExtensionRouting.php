@@ -183,7 +183,11 @@ final class ExtensionRouting
                 .' same => n,Dial(PJSIP/'.$number.",40)\n";
             if (isset($waiting[$number])) {
                 // The extension is on another call: the caller waits in the queue (music) and the agent gets the call when free.
-                $text .= ' same => n,GotoIf($["${DIALSTATUS}" = "BUSY"]?wait)'."\n".' same => n,GotoIf($["${DIALSTATUS}" = "CONGESTION"]?wait)'."\n same => n,Hangup()\n"
+                // Busy, declined, not answered or offline: the caller keeps waiting in the queue for up to two minutes.
+                foreach (['BUSY', 'DECLINE', 'NOANSWER', 'CONGESTION', 'CHANUNAVAIL'] as $status) {
+                    $text .= ' same => n,GotoIf($["${DIALSTATUS}" = "'.$status.'"]?wait)'."\n";
+                }
+                $text .= " same => n,Hangup()\n"
                     .' same => n(wait),Queue('.$waiting[$number].',,,,120)'."\n same => n,Hangup()\n";
             } else {
                 $text .= " same => n,Hangup()\n";

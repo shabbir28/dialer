@@ -21,6 +21,11 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
   // A call that is ringing this extension and waits for the member to answer or decline.
   // auto: a call the server's auto dialer (or a Take call) hands over; the member does not press Answer for it.
   const [incoming, setIncoming] = useState<{ from: string; auto: boolean } | null>(null)
+  // A second call that rings while this one is up: the member can accept it (ending the current call) or reject it.
+  const [waiting, setWaiting] = useState<{ from: string } | null>(null)
+  const waitingInv = useRef<Invitation | null>(null)
+  const promote = useRef(false)
+  const adoptRef = useRef<(invitation: Invitation, expected: boolean, auto: boolean) => void>(() => undefined)
   const audioEl = useRef<HTMLAudioElement | null>(null)
   const expectedNumber = useRef<string | null>(null)
   const expectUntil = useRef(0)
@@ -46,6 +51,59 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
     const constraints = () => ({ audio: { echoCancellation: true, autoGainControl: true, noiseSuppression: noise.current }, video: false })
     const blocked = () => { setProblem('The microphone was blocked, so the call could not be answered. Allow it in the browser and try again.') }
     audioEl.current = audio
+    const adopt = (invitation: Invitation, expected: boolean, forceAuto: boolean) => {
+            session.current = invitation
+            let offered = false
+            let answered = false
+            invitation.stateChange.addListener((next) => {
+              if (stopped || session.current !== invitation) return
+              if (next === SessionState.Established) {
+                answered = true
+                const handler = invitation.sessionDescriptionHandler
+                if (handler instanceof SessionDescriptionHandler) {
+                  const stream = new MediaStream()
+                  handler.peerConnection?.getReceivers().forEach((receiver) => { if (receiver.track) stream.addTrack(receiver.track) })
+                  audio.srcObject = stream
+                  void audio.play().catch(() => undefined)
+                }
+                setIncoming(null)
+                setState('in-call')
+                callbacks.current.onAnswered()
+              } else if (next === SessionState.Terminated) {
+                audio.srcObject = null
+                mutedRef.current = false; heldRef.current = false
+                if (session.current === invitation) session.current = null
+              const next = waitingInv.current
+              if (next && !stopped && next.state === SessionState.Initial) {
+                waitingInv.current = null; setWaiting(null)
+                const wanted = promote.current; promote.current = false
+                window.setTimeout(() => adoptRef.current(next, false, wanted), 0)
+              }
+                setIncoming(null)
+                if (!stopped) setState('ready')
+                if (expected || offered) callbacks.current.onEnded(answered)
+              }
+            })
+            if (expected) {
+              // The ring that follows our own Call press: pick it up at once, but stay silent until the customer answers.
+              expectUntil.current = 0
+              audio.muted = true
+              void invitation.accept({ sessionDescriptionHandlerOptions: { constraints: constraints() } }).catch(blocked)
+            } else {
+              // Any other ring (a call to this extension, or a transfer): let the member choose.
+              audio.muted = false
+              void callbacks.current.confirmOffer().catch(() => false).then(allowed => {
+                if (stopped || session.current !== invitation || invitation.state !== SessionState.Initial) return
+                if (!allowed || !callbacks.current.canOffer() || !callbacks.current.acceptsInvites()) {
+                  void invitation.reject({ statusCode: 486 }).catch(() => undefined)
+                  return
+                }
+                offered = true
+                setIncoming({ from: invitation.remoteIdentity.uri.user ?? 'Unknown', auto: forceAuto || invitation.request.getHeader('X-Auto-Dial') === '1' || invitation.remoteIdentity.displayName === 'AutoDial' })
+              })
+            }
+    }
+    adoptRef.current = adopt
     const agent = new UserAgent({
       uri,
       transportOptions: { server },
@@ -58,54 +116,20 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
       delegate: {
         onInvite: (invitation) => {
           const expected = isOutboundCallback(expectedNumber.current, expectUntil.current, invitation.remoteIdentity.uri.user, invitation.remoteIdentity.displayName, Date.now())
+          if (!stopped && session.current && !expected && !waitingInv.current && session.current.state === SessionState.Established && callbacks.current.acceptsInvites()) {
+            // Call waiting: the member is on a call and another one rings. It is offered, not answered.
+            waitingInv.current = invitation
+            setWaiting({ from: invitation.remoteIdentity.uri.user ?? 'Unknown' })
+            invitation.stateChange.addListener((next) => {
+              if (next === SessionState.Terminated && waitingInv.current === invitation) { waitingInv.current = null; setWaiting(null) }
+            })
+            return
+          }
           if (stopped || session.current || !callbacks.current.acceptsInvites() || (!expected && !callbacks.current.canOffer())) {
             void invitation.reject({ statusCode: 486 })
             return
           }
-          session.current = invitation
-          let offered = false
-          let answered = false
-          invitation.stateChange.addListener((next) => {
-            if (stopped || session.current !== invitation) return
-            if (next === SessionState.Established) {
-              answered = true
-              const handler = invitation.sessionDescriptionHandler
-              if (handler instanceof SessionDescriptionHandler) {
-                const stream = new MediaStream()
-                handler.peerConnection?.getReceivers().forEach((receiver) => { if (receiver.track) stream.addTrack(receiver.track) })
-                audio.srcObject = stream
-                void audio.play().catch(() => undefined)
-              }
-              setIncoming(null)
-              setState('in-call')
-              callbacks.current.onAnswered()
-            } else if (next === SessionState.Terminated) {
-              audio.srcObject = null
-              mutedRef.current = false; heldRef.current = false
-              if (session.current === invitation) session.current = null
-              setIncoming(null)
-              if (!stopped) setState('ready')
-              if (expected || offered) callbacks.current.onEnded(answered)
-            }
-          })
-          if (expected) {
-            // The ring that follows our own Call press: pick it up at once, but stay silent until the customer answers.
-            expectUntil.current = 0
-            audio.muted = true
-            void invitation.accept({ sessionDescriptionHandlerOptions: { constraints: constraints() } }).catch(blocked)
-          } else {
-            // Any other ring (a call to this extension, or a transfer): let the member choose.
-            audio.muted = false
-            void callbacks.current.confirmOffer().catch(() => false).then(allowed => {
-              if (stopped || session.current !== invitation || invitation.state !== SessionState.Initial) return
-              if (!allowed || !callbacks.current.canOffer() || !callbacks.current.acceptsInvites()) {
-                void invitation.reject({ statusCode: 486 }).catch(() => undefined)
-                return
-              }
-              offered = true
-              setIncoming({ from: invitation.remoteIdentity.uri.user ?? 'Unknown', auto: invitation.request.getHeader('X-Auto-Dial') === '1' || invitation.remoteIdentity.displayName === 'AutoDial' })
-            })
-          }
+          adopt(invitation, expected, false)
         },
       },
     })
@@ -130,6 +154,7 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
     return () => {
       stopped = true
       expectUntil.current = 0
+      waitingInv.current = null; setWaiting(null)
       setIncoming(null)
       session.current = null
       void agent.stop().catch(() => undefined)
@@ -155,6 +180,14 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
     const current = session.current
     setIncoming(null)
     if (current) void current.reject({ statusCode: 603 }).catch(() => undefined)
+  }, [])
+  /** Accept the waiting call: the current call ends (the caller's hold is released) and the waiting one connects as soon as the phone is ready. */
+  const acceptWaiting = useCallback(() => { if (waitingInv.current) promote.current = true }, [])
+  /** Reject the waiting call: the call server sends that caller on to the queue. */
+  const rejectWaiting = useCallback(() => {
+    const inv = waitingInv.current
+    waitingInv.current = null; setWaiting(null)
+    if (inv) void inv.reject({ statusCode: 486 }).catch(() => undefined)
   }, [])
   /** Call just before asking the server to place a call, so the ring that follows is accepted. */
   const expectCall = useCallback((target: string) => {
@@ -217,5 +250,5 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
     }).catch(() => finish(false))
   }), [applyTracks])
 
-  return { state, problem, incoming, listen, answerIncoming, declineIncoming, expectCall, hangup, mute, hold, applyNoiseReduction }
+  return { state, problem, incoming, waiting, acceptWaiting, rejectWaiting, listen, answerIncoming, declineIncoming, expectCall, hangup, mute, hold, applyNoiseReduction }
 }
