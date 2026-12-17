@@ -179,18 +179,14 @@ final class ExtensionRouting
         foreach ($routes as $did => $number) {
             // The carrier side is recorded from the moment the call arrives, so ringing is kept as well.
             $record = $this->recordingsDirectory === '' ? '' : ' same => n,MixMonitor('.$this->recordingsDirectory.'/rec-${CHANNEL(linkedid)}.wav)'."\n";
-            $text .= 'exten => '.$did.',1,NoOp(DID '.$did.' from ${CALLERID(num)})'."\n".$record
-                .' same => n,Dial(PJSIP/'.$number.",40)\n";
             if (isset($waiting[$number])) {
-                // The extension is on another call: the caller waits in the queue (music) and the agent gets the call when free.
-                // Busy, declined, not answered or offline: the caller keeps waiting in the queue for up to a minute.
-                foreach (['BUSY', 'DECLINE', 'NOANSWER', 'CONGESTION', 'CHANUNAVAIL'] as $status) {
-                    $text .= ' same => n,GotoIf($["${DIALSTATUS}" = "'.$status.'"]?wait)'."\n";
-                }
-                $text .= " same => n,Hangup()\n"
-                    .' same => n(wait),Queue('.$waiting[$number].',,,,60)'."\n same => n,Hangup()\n";
+                // Every call from outside waits in the workspace queue (with music); nobody's phone rings by itself.
+                // The agent sees it in the Queue list and presses Answer, which connects the caller at once.
+                $text .= 'exten => '.$did.',1,NoOp(DID '.$did.' from ${CALLERID(num)} to queue '.$waiting[$number].')'."\n".$record
+                    .' same => n,Queue('.$waiting[$number].",,,,60)\n same => n,Hangup()\n";
             } else {
-                $text .= " same => n,Hangup()\n";
+                $text .= 'exten => '.$did.',1,NoOp(DID '.$did.' from ${CALLERID(num)})'."\n".$record
+                    .' same => n,Dial(PJSIP/'.$number.",40)\n same => n,Hangup()\n";
             }
             foreach (['1', '+1'] as $prefix) {
                 $text .= 'exten => '.$prefix.$did.',1,Goto('.$did.",1)\n";
@@ -223,16 +219,11 @@ final class ExtensionRouting
             // ringinuse=no: an agent who is on another call is skipped, and the caller waits with music until one is free.
             $text .= '['.'org'.$organization."support]\nstrategy=leastrecent\nringinuse=no\ntimeout=37\nretry=2\nwrapuptime=2\n"
                 ."joinempty=yes\nleavewhenempty=no\nmusicclass=default\n";
-            foreach (array_unique($numbers) as $number) {
-                $text .= 'member => PJSIP/'.$number."\n";
-            }
+            // No members: a waiting call never rings a phone by itself. Agents take it from the Queue list.
         }
         foreach ($campaignQueues as $queue => $numbers) {
             $text .= '['.$queue."]\nstrategy=leastrecent\nringinuse=no\ntimeout=37\nretry=2\nwrapuptime=2\n"
                 ."joinempty=yes\nleavewhenempty=no\nmusicclass=default\n";
-            foreach (array_unique($numbers) as $number) {
-                $text .= 'member => PJSIP/'.$number."\n";
-            }
         }
         $this->replace($this->queuesFile, $text);
     }
