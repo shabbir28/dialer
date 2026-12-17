@@ -1,0 +1,75 @@
+/* Button system, loaded last. Every action button is its own bordered control, in the top-right of the page under the header,
+   with the same colours everywhere: primary = brand teal, secondary = outlined, danger = red outline. */
+:root {
+  --btn-edge: color-mix(in srgb, var(--ink, #1c2236) 32%, transparent);
+  --btn-edge-hover: var(--accent, #23808f);
+  --btn-face: var(--surface, #fff);
+  --btn-primary-1: #3fb0c3;
+  --btn-primary-2: #23808f;
+}
+:root[data-theme='dark'] { --btn-edge: color-mix(in srgb, #ffffff 34%, transparent); --btn-face: #16242e; }
+
+/* Page header: title on the left, every action button on the right, wrapping cleanly on small screens. */
+:root:root .page-intro { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
+:root:root .page-intro .page-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+:root:root .page-actions .btn, :root .page-actions button, :root .page-actions a.btn { margin: 0; }
+
+/* Secondary buttons keep a visible edge in both themes. */
+:root:root :is(.btn-secondary, .btn-quiet, .btn:not(.btn-primary):not(.btn-danger)) { border: 1px solid var(--btn-edge); background: var(--btn-face); color: var(--ink, inherit); }
+:root:root :is(.btn-secondary, .btn-quiet, .btn:not(.btn-primary):not(.btn-danger)):hover:not(:disabled) { border-color: var(--btn-edge-hover); color: var(--btn-edge-hover); }
+:root:root .btn-danger { border: 1px solid #e0565c; color: #e0565c; background: transparent; }
+:root:root .btn-danger:hover:not(:disabled) { background: #e0565c; color: #fff; }
+:root:root .btn-primary { border: 1px solid var(--btn-primary-2); background: linear-gradient(180deg, var(--btn-primary-1), var(--btn-primary-2)); color: #fff; }
+:root:root .btn:disabled, :root .btn-primary:disabled { opacity: .55; cursor: not-allowed; }
+
+/* VICIdial-style screen switchers (Show / Add A New / Copy ...): separate buttons, not one merged bar. */
+:root:root .vc-head { align-items: flex-start; }
+:root:root .vc-head .vc-nav:not(.vc-subnav) { margin-left: auto; justify-content: flex-end; }
+:root:root .vc-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0; border: 0; background: none; box-shadow: none; max-width: 100%; overflow: visible; }
+:root:root .vc-nav button, :root .vc-nav a {
+  border: 1px solid var(--btn-edge); background: var(--btn-face); color: var(--ink, inherit); border-radius: 9px; padding: 7px 14px;
+  font-size: 12.5px; font-weight: 650; box-shadow: 0 1px 2px rgb(0 0 0 / .16); cursor: pointer; text-decoration: none;
+}
+:root:root .vc-nav button:hover, :root .vc-nav a:hover { border-color: var(--btn-edge-hover); color: var(--btn-edge-hover); }
+:root:root .vc-nav button.on, :root .vc-nav a.on {
+  border-color: var(--btn-primary-2); background: linear-gradient(180deg, var(--btn-primary-1), var(--btn-primary-2)); color: #fff; box-shadow: 0 3px 10px rgba(35, 128, 143, .32);
+}
+:root:root .vc-subnav { flex-basis: 100%; justify-content: flex-end; }
+:root:root .vc-subnav button { padding: 5px 11px; font-size: 12px; font-weight: 600; }
+
+/* Row actions inside tables (Select, Edit, Remove, Modify ...): each one a small bordered button with room between them. */
+:root:root :is(td, .row-actions, .actions) :is(.btn, .btn-quiet, .btn-secondary) { border: 1px solid var(--btn-edge); background: var(--btn-face); }
+:root td .btn + .btn, :root .row-actions .btn + .btn { margin-left: 6px; }
+:root td :is(.chip-button, .row-action) { border: 1px solid var(--btn-edge); border-radius: 8px; padding: 3px 10px; margin-right: 6px; }
+
+/* Real-time report: the quick filters and the reload / apply buttons were pale text on a pale panel. */
+:root:root .rt-quick { gap: 8px; margin-left: auto; justify-content: flex-end; }
+:root:root .rt-quick button {
+  border: 1px solid #4b6178; background: #1c2b3a; color: #e8f1f8; border-radius: 8px; padding: 4px 10px; font-size: 10.5px; font-weight: 700; letter-spacing: .03em; text-decoration: none;
+}
+:root:root .rt-quick button:hover { border-color: #7fd0de; color: #fff; text-decoration: none; }
+:root:root .rt-quick button.is-on { background: linear-gradient(180deg, var(--btn-primary-1), var(--btn-primary-2)); border-color: var(--btn-primary-2); color: #fff; text-decoration: none; }
+:root:root .rt-apply, :root .rt-reload { border: 1px solid #4b6178; background: #1c2b3a; color: #e8f1f8; }
+:root:root .rt-apply:not(:disabled) { background: linear-gradient(180deg, var(--btn-primary-1), var(--btn-primary-2)); border-color: var(--btn-primary-2); color: #fff; }
+:root:root .rt-apply:disabled { background: #3a4656; color: #b9c4d0; opacity: 1; }
+
+/* Quick keyboard focus ring for every button, visible on any background. */
+:root:root :is(button, a.btn):focus-visible { outline: 2px solid var(--brand-orange, #f28a1e); outline-offset: 2px; }
+
+/* Real-time report headings sit on a pale teal panel: dark text so the title, scope line and captions can be read. */
+:root:root .rt-back, :root:root .rt-title, :root:root .rt-title span, :root:root .rt-scope, :root:root .rt-scope b, :root:root .rt-dialer, :root:root .rt-count,
+:root:root .rt-inline, :root:root .rt-options { color: #0d2b33; }
+:root:root .rt-back { font-weight: 700; text-decoration: underline; }
+:root:root .rt-dialer i { background: #4a5a66; }
+
+/* Screen switchers used by Call Menus, In-Groups, DIDs, Scripts, Filters, Call Times, Remote Agents ... (.sc-tabs):
+   the same separate, bordered buttons, in the top-right under the page header. */
+:root:root .sc-tabs { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin: 0 0 4px; }
+:root:root .sc-tabs button, :root:root .sc-tabs a, :root:root .sc-tablink {
+  border: 1px solid var(--btn-edge); background: var(--btn-face); color: var(--ink, inherit); border-radius: 9px; padding: 7px 14px;
+  font-size: 12.5px; font-weight: 650; box-shadow: 0 1px 2px rgb(0 0 0 / .16); cursor: pointer; text-decoration: none;
+}
+:root:root .sc-tabs button:hover, :root:root .sc-tabs a:hover, :root:root .sc-tablink:hover { border-color: var(--btn-edge-hover); color: var(--btn-edge-hover); }
+:root:root .sc-tabs button.on, :root:root .sc-tabs a.on {
+  border-color: var(--btn-primary-2); background: linear-gradient(180deg, var(--btn-primary-1), var(--btn-primary-2)); color: #fff; font-weight: 700; box-shadow: 0 3px 10px rgba(35, 128, 143, .32);
+}
