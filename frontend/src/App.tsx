@@ -41,7 +41,7 @@ import { Headset, RadioTower, UserRound } from 'lucide-react'
 import { EmptyState, ErrorState, IconButton, Modal, Skeleton, ThemeButton } from './ui'
 import { WorkspaceProvider } from './WorkspaceProvider'
 import { useWorkspace } from './workspace-context'
-import { isCustomRole, platformRoleLabel, teamLeadPages, type SessionUser, type WorkspacePage } from './workspace-types'
+import { isCustomRole, platformRoleLabel, roleAllowsPage, teamLeadPages, type SessionUser, type WorkspacePage } from './workspace-types'
 import { managementMenu, menuLabels, sidebarLinks } from './management-navigation'
 import { Avatar, Indicator } from '@mantine/core'
 import { IconUser } from '@tabler/icons-react'
@@ -212,6 +212,7 @@ function sectionOf(page: WorkspacePage) {
 }
 function canOpenPage(page: WorkspacePage, session: SessionUser | null) {
   if (session?.role === 'team_lead' && !teamLeadPages.includes(page.path)) return false
+  if (!roleAllowsPage(session, page.path)) return false
   const settings = sectionOf(page) === 'Settings' && !['/disposition-codes', '/softphone'].includes(page.path)
   return (!page.permission || session?.permissions.includes(page.permission)) &&
     (!settings || session?.permissions.includes('settings.read'))

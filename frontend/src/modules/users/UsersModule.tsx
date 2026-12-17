@@ -200,15 +200,14 @@ function AddUser({ teams, onDone }: { teams: Team[]; onDone: (id: number) => voi
         <label className="vc-row"><span className="vc-label">User (sign-in email)</span><input aria-label="User (sign-in email)" type="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} /></label>
         <label className="vc-row"><span className="vc-label">Password</span><input aria-label="Password" type="password" autoComplete="new-password" required minLength={8} maxLength={72} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
         <label className="vc-row"><span className="vc-label">Full Name</span><input aria-label="Full Name" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} /></label>
-        <label className="vc-row"><span className="vc-label">User Level</span><select aria-label="User Level" value={level} disabled={!!customRole && ownLevel === undefined} onChange={(e) => pickLevel(e.target.value)}>{LEVELS.filter((l) => l !== '8' || session?.role === 'super_admin').map((l) => <option key={l} value={l}>{l} - {levelName(Number(l))}</option>)}</select></label>
         <label className="vc-row"><span className="vc-label">Role</span>
           <select aria-label="Role" value={customRole || levelRole(Number(level))} onChange={(e) => pickRole(e.target.value)}>
-            <option value="agent">Agent</option><option value="team_lead">Team Lead</option>
-            {(customRoles.data ?? []).filter((r) => customLevel(r.name) !== undefined).sort((x, y) => (customLevel(x.name) ?? 0) - (customLevel(y.name) ?? 0)).map((r) => <option key={r.role} value={r.role}>{r.name}</option>)}
-            <option value="admin">Admin</option>
-            {session?.role === 'super_admin' && <option value="super_admin">Super Admin</option>}
+            <option value="agent">Agent (level 1)</option><option value="team_lead">Team Lead (level 2)</option>
+            {(customRoles.data ?? []).filter((r) => customLevel(r.name) !== undefined).sort((x, y) => (customLevel(x.name) ?? 0) - (customLevel(y.name) ?? 0)).map((r) => <option key={r.role} value={r.role}>{r.name}{customLevel(r.name) ? ' (level ' + customLevel(r.name) + ')' : ''}</option>)}
+            <option value="admin">Admin (level 7)</option>
+            {session?.role === 'super_admin' && <option value="super_admin">Super Admin (level 8)</option>}
             {(customRoles.data ?? []).filter((r) => customLevel(r.name) === undefined).map((r) => <option key={r.role} value={r.role}>{r.name}</option>)}</select>
-          {customRole && ownLevel === undefined && <small>This role decides what the account may do; the User Level is not used.</small>}
+          {customRole && ownLevel === undefined && <small>This role decides what the account may do; it has no level number.</small>}
           {!customRole && !levelRole(Number(level)) && <small>The {levelName(Number(level))} role does not exist yet. Create it under Roles first.</small>}</label>
         {!customRole && levelRole(Number(level)) === 'agent' && (
           <label className="vc-row"><span className="vc-label">User Group</span><select aria-label="User Group" value={team} onChange={(e) => setTeam(e.target.value)}><option value="">None</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
