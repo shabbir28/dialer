@@ -19,7 +19,7 @@ final class AsteriskCallProvider implements CallProvider
 
     public function supports(string $operation): bool
     {
-        return in_array($operation, ['click-to-call', 'auto-dial', 'transfer', 'warm-start', 'warm-merge', 'warm-cancel', 'queue-transfer', 'recording'], true);
+        return in_array($operation, ['click-to-call', 'auto-dial', 'transfer', 'warm-start', 'warm-merge', 'warm-cancel', 'queue-transfer', 'queue-hangup', 'recording'], true);
     }
 
     public function perform(int $organizationId, string $operation, array $parameters): array
@@ -125,6 +125,12 @@ final class AsteriskCallProvider implements CallProvider
                     throw new RuntimeException('A transfer needs a call channel and a numeric extension.');
                 }
                 $this->ok($this->manager->action('Redirect', ['Channel' => $channel, 'Context' => 'dialer-agent', 'Exten' => $extension, 'Priority' => '1']));
+                break;
+            case 'queue-hangup':
+                if (! $valid($channel)) {
+                    throw new RuntimeException('A hangup needs a call channel.');
+                }
+                $this->ok($this->manager->action('Hangup', ['Channel' => $channel, 'Cause' => '16']));
                 break;
             case 'queue-transfer':
                 if (! $valid($channel) || ! preg_match('/^org[0-9]{1,9}support$/D', (string) ($parameters['queue'] ?? ''))) {

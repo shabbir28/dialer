@@ -78,6 +78,19 @@ final class AsteriskCallProviderTest extends TestCase
         (new \App\Modules\CallControl\ConferenceHangup(null))->channels(['PJSIP/1004-0000007e']);
     }
 
+    public function test_queue_hangup_drops_only_a_valid_channel(): void
+    {
+        $port = $this->server();
+        $provider = new AsteriskCallProvider(new AsteriskManager('127.0.0.1', $port, 'dialer', 'a-long-lab-secret'), new MockCallProvider(), 'dialer-out');
+        self::assertTrue($provider->supports('queue-hangup'));
+        $result = $provider->perform(7, 'queue-hangup', ['channel' => 'PJSIP/trk-1-2-3-4-0000001a']);
+        self::assertSame(['live', true], [$result['mode'], $result['dispatched']]);
+        usleep(200000);
+        self::assertStringContainsString('Action: Hangup|Channel: PJSIP/trk-1-2-3-4-0000001a|Cause: 16', (string) file_get_contents($this->log));
+        $this->expectException(\RuntimeException::class);
+        $provider->perform(7, 'queue-hangup', ['channel' => 'x; Hangup']);
+    }
+
     public function test_click_to_call_rings_the_extension_first_and_hands_the_destination_to_the_dialplan(): void
     {
         $port = $this->server();

@@ -169,7 +169,7 @@ final class ExtensionRouting
         $record = $this->recordingsDirectory === '' ? '' : ' same => n,MixMonitor('.$this->recordingsDirectory.'/rec-${CHANNEL(linkedid)}.wav)'."\n";
         foreach ($queueDids as $did => $queue) {
             $text .= 'exten => '.$did.',1,NoOp(DID '.$did.' from ${CALLERID(num)} to queue '.$queue.')'."\n".$record
-                .' same => n,Queue('.$queue.',,,,120)'."\n same => n,Hangup()\n";
+                .' same => n,Queue('.$queue.',,,,60)'."\n same => n,Hangup()\n";
             foreach (['1', '+1'] as $prefix) {
                 $text .= 'exten => '.$prefix.$did.',1,Goto('.$did.",1)\n";
             }
@@ -183,12 +183,12 @@ final class ExtensionRouting
                 .' same => n,Dial(PJSIP/'.$number.",40)\n";
             if (isset($waiting[$number])) {
                 // The extension is on another call: the caller waits in the queue (music) and the agent gets the call when free.
-                // Busy, declined, not answered or offline: the caller keeps waiting in the queue for up to two minutes.
+                // Busy, declined, not answered or offline: the caller keeps waiting in the queue for up to a minute.
                 foreach (['BUSY', 'DECLINE', 'NOANSWER', 'CONGESTION', 'CHANUNAVAIL'] as $status) {
                     $text .= ' same => n,GotoIf($["${DIALSTATUS}" = "'.$status.'"]?wait)'."\n";
                 }
                 $text .= " same => n,Hangup()\n"
-                    .' same => n(wait),Queue('.$waiting[$number].',,,,120)'."\n same => n,Hangup()\n";
+                    .' same => n(wait),Queue('.$waiting[$number].',,,,60)'."\n same => n,Hangup()\n";
             } else {
                 $text .= " same => n,Hangup()\n";
             }

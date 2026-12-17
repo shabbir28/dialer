@@ -189,6 +189,31 @@ final class AutoDialerTest extends WorkspaceTestCase
         $this->postJson($url)->assertForbidden();
     }
 
+    public function test_an_agent_hangs_up_a_waiting_call_from_the_queue_list(): void
+    {
+        app(\App\Modules\CallControl\LiveCallTracker::class)->handle(['Event' => 'QueueCallerJoin', 'Queue' => 'org'.$this->org.'support', 'Linkedid' => '1765000011.1', 'Channel' => 'PJSIP/connectivo-0000003a', 'CallerIDNum' => '12092592594']);
+        $call = (int) DB::table('call_records')->where('organization_id', $this->org)->value('id');
+        $sent = [];
+        $this->app->instance(CallProvider::class, new class($sent) implements CallProvider {
+            public function __construct(private array &$sent) {}
+            public function supports(string $operation): bool { return true; }
+            public function perform(int $organizationId, string $operation, array $parameters): array
+            {
+                $this->sent[] = [$operation, $parameters];
+                return ['mode' => 'live', 'dispatched' => true, 'provider_ref' => 'dropped'];
+            }
+        });
+        $this->asMember($this->agent);
+        $url = '/api/v1/organizations/'.$this->org.'/softphone/queue/'.$call.'/hangup';
+        $this->postJson($url)->assertOk()->assertJsonPath('data.dispatched', true);
+        self::assertSame([['queue-hangup', ['channel' => 'PJSIP/connectivo-0000003a']]], $sent);
+        $this->assertDatabaseHas('identity_audit_events', ['action' => 'softphone.queue.hung_up', 'resource_id' => (string) $call]);
+        $this->postJson('/api/v1/organizations/'.$this->org.'/softphone/queue/999999999/hangup')->assertStatus(409);
+        DB::table('users')->where('id', $this->agent->id)->update(['receives_queue_calls' => false]);
+        $this->asMember(User::find($this->agent->id));
+        $this->postJson($url)->assertForbidden();
+    }
+
     public function test_the_extension_answer_tells_the_browser_when_a_queue_call_is_waiting(): void
     {
         $this->asMember($this->agent);
