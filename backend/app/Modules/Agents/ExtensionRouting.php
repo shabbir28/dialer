@@ -59,7 +59,7 @@ final class ExtensionRouting
             $waiting = [];
             foreach ($members as $organization => $numbers) {
                 foreach ($numbers as $number) {
-                    $waiting[$number] = 'org'.$organization.'support';
+                    $waiting[$number] = 'org'.$organization.'in';
                 }
             }
             $this->write(array_diff_key($assigned, $voice) + $routes, $voice, $queueDids, $waiting);
@@ -84,7 +84,7 @@ final class ExtensionRouting
                 continue;
             }
             if ($row->scope === 'inbound') {
-                $dids[$row->did] = 'org'.$row->organization_id.'support';
+                $dids[$row->did] = 'org'.$row->organization_id.'in';
                 continue;
             }
             $queue = 'org'.$row->organization_id.'c'.$row->campaign_id;
@@ -219,7 +219,13 @@ final class ExtensionRouting
             // ringinuse=no: an agent who is on another call is skipped, and the caller waits with music until one is free.
             $text .= '['.'org'.$organization."support]\nstrategy=leastrecent\nringinuse=no\ntimeout=37\nretry=2\nwrapuptime=2\n"
                 ."joinempty=yes\nleavewhenempty=no\nmusicclass=default\n";
-            // No members: a waiting call never rings a phone by itself. Agents take it from the Queue list.
+            foreach (array_unique($numbers) as $number) {
+                $text .= 'member => PJSIP/'.$number."\n";
+            }
+            // The queue for calls from outside has no members: a waiting call never rings a phone by itself.
+            // Agents take it from the Queue list. (The support queue above is the one the auto dialer and transfers use.)
+            $text .= '['.'org'.$organization."in]\nstrategy=leastrecent\nringinuse=no\ntimeout=37\nretry=2\nwrapuptime=2\n"
+                ."joinempty=yes\nleavewhenempty=no\nmusicclass=default\n";
         }
         foreach ($campaignQueues as $queue => $numbers) {
             $text .= '['.$queue."]\nstrategy=leastrecent\nringinuse=no\ntimeout=37\nretry=2\nwrapuptime=2\n"

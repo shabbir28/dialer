@@ -58,11 +58,11 @@ final class CampaignDidTest extends WorkspaceTestCase
         $queue = 'org'.$this->org.'c'.$this->campaign['alpha'];
         self::assertStringContainsString('exten => 5550100111,1', $plan);
         self::assertStringContainsString('Queue('.$queue.',,,,60)', $plan);
-        self::assertStringContainsString('Queue(org'.$this->org.'support,,,,60)', $plan);
+        self::assertStringContainsString('Queue(org'.$this->org.'in,,,,60)', $plan);
         $members = (string) file_get_contents($queues);
         [, $campaignPart] = explode('['.$queue.']', $members);
         self::assertStringContainsString('strategy=leastrecent', $campaignPart);
-        self::assertStringNotContainsString('member =>', $members);         // calls wait; agents take them from the Queue list
+        self::assertStringNotContainsString('member =>', $campaignPart);    // calls wait; agents take them from the Queue list
 
         $this->deleteJson($base.'/campaign-dids/'.$inbound)->assertOk();
         self::assertStringNotContainsString('exten => 5550100222,1', (string) file_get_contents($routes));

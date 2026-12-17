@@ -55,7 +55,7 @@ final class SoftphoneQueueController
             // The list shows every queue except the queues of campaigns this agent is not assigned to.
             $queue->orWhere('c.queue_code', 'not like', 'org'.$organization.'c%');
         } else {
-            $queue->orWhere('c.queue_code', 'org'.$organization.'support');
+            $queue->orWhereIn('c.queue_code', ['org'.$organization.'support', 'org'.$organization.'in']);
         }
         if ($ids !== []) {
             $queue->orWhereIn('c.queue_code', array_map(fn ($id): string => 'org'.$organization.'c'.$id, $ids));
