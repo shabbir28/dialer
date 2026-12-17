@@ -5,6 +5,9 @@
 set -euo pipefail
 list=/var/lib/dialer-asterisk/trunk_allow.txt
 [[ -r $list ]] || exit 0
+# One run at a time, and never act on a list that is being rewritten: a complete list ends with "# end".
+exec 9>/run/dialer-trunk-allow.lock; flock 9
+[[ $(grep -v '^[[:space:]]*$' "$list" | tail -n 1) == '# end' ]] || exit 0
 max=20
 declare -A want=()
 count=0

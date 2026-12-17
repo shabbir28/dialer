@@ -32,6 +32,10 @@ const tones: Record<string, [number, number]> = {
   '1': [697, 1209], '2': [697, 1336], '3': [697, 1477], '4': [770, 1209], '5': [770, 1336], '6': [770, 1477],
   '7': [852, 1209], '8': [852, 1336], '9': [852, 1477], '*': [941, 1209], '0': [941, 1336], '#': [941, 1477],
 }
+function maskNumber(value: string) {
+  const digits = value.replace(/\D/g, '')
+  return digits.length >= 10 ? digits.slice(0, digits.length - 7) + ' ••• ' + digits.slice(-4) : value
+}
 const outcomes: Record<Outcome, string> = { completed: 'Completed', missed: 'Missed', declined: 'Declined', cancelled: 'Cancelled', busy: 'Busy', no_answer: 'No answer' }
 const clock = (seconds: number) => String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0')
 const stamp = () => new Date().toISOString().slice(0, 19) + 'Z'
@@ -562,6 +566,16 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       setRequestingAction(false)
     }
   }
+  // The agent chose "End current call and connect" on a waiting call: the current call ends, and once the phone is ready again that waiting call is taken.
+  const [queueNext, setQueueNext] = useState<number | null>(null)
+  function endCurrentForQueue(id: number) {
+    void authorized('hangup', () => {
+      setQueueNext(id)
+      endedByAgent.current = true
+      if (liveMode) { liveRef.current = false; setLiveMode(false); browser.hangup() }
+      finish('completed')
+    })
+  }
   async function toggleHold() {
     const next = !held
     if (!liveRef.current) { setHeld(next); return }
@@ -902,7 +916,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       </PageHeader>}
       {assignment.isError && <ErrorState message={assignment.error.message} retry={() => void assignment.refetch()} />}
       <div className="phone-layout">
-        <SoftphoneQueue org={org} />
+        <SoftphoneQueue org={org} busy={live && phase === 'connected'} onEndCurrent={endCurrentForQueue}
+          takeNow={queueNext !== null && phase === 'idle' && offerReady ? queueNext : null} onTaken={() => setQueueNext(null)} />
         <section className="panel phone" aria-label="Phone">
           <header>
             <div className="phone-line">
@@ -1043,6 +1058,19 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                   <summary>Script · {script.data.name}</summary>
                   <ScriptFrame html={script.data.html} color={script.data.color} />
                 </details>
+              )}
+              {phase === 'connected' && browser.waiting && (
+                <div className="phone-waiting" role="alert">
+                  <p><PhoneIncoming size={16} /> Another call is waiting: <strong>{maskNumber(browser.waiting.from)}</strong></p>
+                  <div className="phone-waiting-actions">
+                    <button type="button" className="phone-accept-waiting" disabled={requestingAction} onClick={() => void authorized('hangup', () => {
+                      browser.acceptWaiting(); endedByAgent.current = true
+                      if (liveMode) { liveRef.current = false; setLiveMode(false); browser.hangup() }
+                      finish('completed')
+                    })}>Accept incoming, end current call</button>
+                    <button type="button" className="phone-reject-waiting" onClick={() => browser.rejectWaiting()}>Reject incoming call</button>
+                  </div>
+                </div>
               )}
               {phase === 'connected' && (
                 <>

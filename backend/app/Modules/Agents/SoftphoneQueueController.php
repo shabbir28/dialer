@@ -27,7 +27,9 @@ final class SoftphoneQueueController
         $calls = [];
         if ($receives) {
             $waiting = DB::table('call_records as c')->where('c.organization_id', $organization)->where('c.direction', 'inbound')
-                ->where('c.state', 'active')->whereNotNull('c.queue_code')->whereNotNull('c.started_at')->where('c.started_at', '>=', now()->subHours(2))
+                ->where('c.state', 'active')->whereNotNull('c.started_at')
+                // A call waiting in a queue, or one from outside that is still ringing an extension directly.
+                ->where(fn ($w) => $w->where(fn ($q) => $q->whereNotNull('c.queue_code')->where('c.started_at', '>=', now()->subHours(2)))->orWhere(fn ($q) => $q->whereNull('c.queue_code')->where('c.started_at', '>=', now()->subMinutes(3))->whereExists(fn ($legs) => $legs->selectRaw('1')->from('call_legs as o')->whereColumn('o.call_id', 'c.id')->whereNull('o.ended_at'))))
                 ->whereNotExists(fn ($legs) => $legs->selectRaw('1')->from('call_legs as l')->whereColumn('l.call_id', 'c.id')->whereNotNull('l.answered_at'));
             $total = (clone $waiting)->count();
             foreach ($waiting->orderBy('c.started_at')->orderBy('c.id')->limit(self::LIMIT)->get(['c.id', 'c.queue_code', 'c.customer_number', 'c.started_at']) as $row) {
@@ -52,7 +54,7 @@ final class SoftphoneQueueController
         abort_if($line === null, 422, 'No active softphone extension is assigned to you.');
         abort_if($lookup->active($organization, SoftphoneExtension::browserEndpoint($line, $request->user())) !== null, 409, 'Finish your current call first.');
         $waiting = DB::table('call_records as c')->where('c.organization_id', $organization)->where('c.id', $call)->where('c.direction', 'inbound')->where('c.state', 'active')
-            ->where(fn ($queue) => $queue->where('c.queue_code', 'org'.$organization.'support')->orWhere('c.queue_code', 'like', 'org'.$organization.'c%'))
+            ->where(fn ($queue) => $queue->whereNull('c.queue_code')->orWhere('c.queue_code', 'org'.$organization.'support')->orWhere('c.queue_code', 'like', 'org'.$organization.'c%'))
             ->whereNotExists(fn ($legs) => $legs->selectRaw('1')->from('call_legs as l')->whereColumn('l.call_id', 'c.id')->whereNotNull('l.answered_at'))->exists();
         abort_unless($waiting, 409, 'That call is no longer waiting.');
         $channel = DB::table('call_legs')->where('call_id', $call)->whereNull('ended_at')->pluck('leg_ref')
@@ -66,6 +68,34 @@ final class SoftphoneQueueController
             abort(409, 'The call server did not accept the request.');
         }
         \App\Modules\Identity\AuditTrail::record($request, 'softphone.queue.taken', 'organization:'.$organization, (string) $call);
+
+        return ApiResponse::success($request, ['call_id' => $call, 'mode' => $outcome['mode'], 'dispatched' => $outcome['dispatched']]);
+    }
+
+    /**
+     * The signed-in agent hangs up a customer who is still waiting in the queue (the Hang up button of the Queue list).
+     * Only a call that is still waiting in this workspace's queue, or still ringing an extension, can be dropped, and only by
+     * an agent who receives queue calls.
+     */
+    public function hangup(SoftphoneLiveRequest $request, int $organization, int $call, CallProvider $provider): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
+        abort_unless($request->user()->receives_queue_calls && ! $request->user()->isSuperAdmin(), 403, 'Queue calls are switched off for you.');
+        $waiting = DB::table('call_records as c')->where('c.organization_id', $organization)->where('c.id', $call)->where('c.direction', 'inbound')->where('c.state', 'active')
+            ->where(fn ($queue) => $queue->whereNull('c.queue_code')->orWhere('c.queue_code', 'org'.$organization.'support')->orWhere('c.queue_code', 'like', 'org'.$organization.'c%'))
+            ->whereNotExists(fn ($legs) => $legs->selectRaw('1')->from('call_legs as l')->whereColumn('l.call_id', 'c.id')->whereNotNull('l.answered_at'))->exists();
+        abort_unless($waiting, 409, 'That call is no longer waiting.');
+        $channel = DB::table('call_legs')->where('call_id', $call)->whereNull('ended_at')->pluck('leg_ref')
+            ->first(fn (string $leg): bool => preg_match('/^PJSIP\/([A-Za-z0-9_-]+)-[0-9a-f]{8}$/D', $leg, $m) === 1 && ! ctype_digit($m[1]) && ! str_starts_with($m[1], 'sa-'));
+        abort_if($channel === null, 409, 'That call is no longer waiting.');
+        try {
+            $outcome = $provider->supports('queue-hangup')
+                ? $provider->perform($organization, 'queue-hangup', ['channel' => $channel])
+                : ['mode' => 'simulation', 'dispatched' => false, 'provider_ref' => 'simulation'];
+        } catch (\RuntimeException) {
+            abort(409, 'The call server did not accept the request.');
+        }
+        \App\Modules\Identity\AuditTrail::record($request, 'softphone.queue.hung_up', 'organization:'.$organization, (string) $call);
 
         return ApiResponse::success($request, ['call_id' => $call, 'mode' => $outcome['mode'], 'dispatched' => $outcome['dispatched']]);
     }

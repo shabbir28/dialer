@@ -40,8 +40,9 @@ final class TrunkAllowlist
                     ."\n[{$name}]\ntype=identify\nendpoint={$name}\nmatch={$ip}\n";
                 $allow .= $ip.' '.$port."\n";
             }
+            // The end marker lets the root helper ignore a file it reads halfway through a rewrite.
             $this->replace($this->pjsipFile, $pjsip);
-            $this->replace($this->allowFile, $allow);
+            $this->replace($this->allowFile, $allow."# end\n");
         } catch (Throwable) {
             Log::warning('trunk_allowlist.sync_failed');
         }
