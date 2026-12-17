@@ -336,6 +336,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const liveRef = useRef(false)
   // The server says the ring that is being confirmed is a call from the workspace queue.
   const queueCallRef = useRef(false)
+  // When the agent pressed Answer in the Queue list. The call that rings right after is that call: it is answered without asking the server again.
+  const takeAt = useRef(0)
   // The number of a queue call that is being connected. The screen stays as it was: nothing about ringing or answering is shown.
   const pendingAuto = useRef<string | null>(null)
   const webrtc = useQuery({
@@ -355,6 +357,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     acceptsInvites: () => ready && !pauseRequested.current && !changingControls,
     canOffer: () => offerReady && !pauseRequested.current,
     confirmOffer: async () => {
+      if (Date.now() - takeAt.current < 20_000) { queueCallRef.current = true; return true }
       const { data } = await apiRequest<{ paused: boolean; can_receive: boolean; extension: PhoneLine | null; queue_call?: boolean }>(base + '/extension')
       queueCallRef.current = data.queue_call === true
       return !data.paused && data.can_receive && data.extension?.id === lineId
@@ -916,7 +919,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       </PageHeader>}
       {assignment.isError && <ErrorState message={assignment.error.message} retry={() => void assignment.refetch()} />}
       <div className="phone-layout">
-        <SoftphoneQueue org={org} busy={live && phase === 'connected'} onEndCurrent={endCurrentForQueue}
+        <SoftphoneQueue org={org} onTake={() => { takeAt.current = Date.now() }} busy={live && phase === 'connected'} onEndCurrent={endCurrentForQueue}
           takeNow={queueNext !== null && phase === 'idle' && offerReady ? queueNext : null} onTaken={() => setQueueNext(null)} />
         <section className="panel phone" aria-label="Phone">
           <header>

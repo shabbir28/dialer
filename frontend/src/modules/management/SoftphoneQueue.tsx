@@ -9,8 +9,10 @@ type QueueState = { receives: boolean; total: number; calls: QueueCall[] }
 const clock = (seconds: number) => Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
 
 /** Calls waiting in a queue, oldest first, beside the phone. Refreshes every few seconds; the wait ticks every second between refreshes. */
-export function SoftphoneQueue({ org, busy = false, onEndCurrent, takeNow = null, onTaken }: {
+export function SoftphoneQueue({ org, busy = false, onEndCurrent, takeNow = null, onTaken, onTake }: {
   org: number
+  /** The agent pressed Answer: the call that rings next is that call. */
+  onTake?: () => void
   /** The agent is on a call right now: a waiting call can then only be taken by ending the current one. */
   busy?: boolean
   onEndCurrent?: (id: number) => void
@@ -20,13 +22,13 @@ export function SoftphoneQueue({ org, busy = false, onEndCurrent, takeNow = null
 }) {
   const { session } = useWorkspace()
   const queue = useQuery({
-    queryKey: ['softphone-queue', org, session?.id], refetchInterval: 5000,
+    queryKey: ['softphone-queue', org, session?.id], refetchInterval: 2000,
     queryFn: ({ signal }) => apiRequest<QueueState>('/api/v1/organizations/' + org + '/softphone/queue', { signal }).then(result => result.data),
   })
   const client = useQueryClient()
   // Taking a call moves the customer out of the queue and rings this agent's own extension.
   const take = useMutation({
-    mutationFn: (id: number) => apiRequest('/api/v1/organizations/' + org + '/softphone/queue/' + id + '/take', { method: 'POST' }),
+    mutationFn: (id: number) => { onTake?.(); return apiRequest('/api/v1/organizations/' + org + '/softphone/queue/' + id + '/take', { method: 'POST' }) },
     onSettled: () => { void client.invalidateQueries({ queryKey: ['softphone-queue', org] }) },
   })
   const hangUp = useMutation({
