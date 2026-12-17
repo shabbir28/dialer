@@ -90,6 +90,35 @@ final class CampaignDidTest extends WorkspaceTestCase
         $this->assertSame('Back again', $row['description']);
     }
 
+    public function test_numbers_added_before_names_existed_get_their_description_or_campaign_name(): void
+    {
+        [$super, $organization] = $this->member();
+        $this->org = $organization->id;
+        $this->asMember($super);
+        $base = '/api/v1/organizations/'.$this->org;
+        $campaign = $this->postJson($base.'/campaigns', ['code' => 'N'.Str::upper(Str::random(5)), 'name' => 'Jr Closer', 'kind' => 'outreach'])->assertCreated()->json('data.id');
+        $make = fn (string $did, string $scope, ?string $name) => DB::table('campaign_dids')->insertGetId(['organization_id' => $this->org, 'campaign_id' => $scope === 'campaign' ? $campaign : null,
+            'did' => $did, 'scope' => $scope, 'name' => $name, 'carrier_codes' => '[]', 'created_at' => now(), 'updated_at' => now()]);
+        $described = $make('5550100701', 'campaign', null);
+        $first = $make('5550100702', 'campaign', null);
+        $second = $make('5550100703', 'campaign', null);
+        $inbound = $make('5550100704', 'inbound', '');
+        $kept = $make('5550100705', 'inbound', 'Kept name');
+        $destination = DB::table('inbound_destinations')->insertGetId(['organization_id' => $this->org, 'kind' => 'did', 'code' => 'did_5550100701', 'name' => '+15550100701', 'status' => 'approved']);
+        DB::table('configuration_records')->insert(['organization_id' => $this->org, 'kind' => 'did-vicidial', 'name' => (string) $destination, 'version' => 1, 'created_at' => now(), 'updated_at' => now(),
+            'fields' => json_encode(['did_description' => 'Medicare main line'])]);
+
+        $this->assertGreaterThanOrEqual(4, (new \App\Modules\Campaigns\CampaignDidNames())->backfill());
+
+        $name = fn (int $id): ?string => DB::table('campaign_dids')->where('id', $id)->value('name');
+        $this->assertSame('Medicare main line', $name($described));
+        $this->assertSame('Jr Closer', $name($first));
+        $this->assertSame('Jr Closer 2', $name($second));
+        $this->assertSame('Inbound', $name($inbound));
+        $this->assertSame('Kept name', $name($kept));
+        $this->assertSame(0, (new \App\Modules\Campaigns\CampaignDidNames())->backfill() > 0 ? 1 : 0, 'a second run changes nothing');
+    }
+
     public function test_only_a_campaign_manager_can_add_numbers(): void
     {
         [$super, $organization] = $this->member();
