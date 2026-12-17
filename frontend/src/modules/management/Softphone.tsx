@@ -237,7 +237,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   // The numbers shown on the phone: an agent sees what is assigned to their extension, a super admin every inbound number.
   const numbers = assignment.data?.data.dids ?? []
   const outbound = assignment.data?.data.caller_id ?? ''
-  const inboundNumbers = numbers.filter(item => item.kind === 'inbound')
+  // One inbound number is shown, even when several are assigned.
+  const inboundNumbers = numbers.filter(item => item.kind === 'inbound').slice(0, 1)
   const pickNumber = useMutation({
     mutationFn: (number: string) => apiRequest(base + '/caller-id', { method: 'PUT', body: JSON.stringify({ number }) }),
     onSuccess: () => notify('Outbound number updated'),
@@ -607,7 +608,10 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       await apiRequest(base + '/warm-transfer/' + step, { method: 'POST', body: '{}' })
       if (step === 'merge') {
         transferRef.current = warmWith
-        setWarm('conference'); setLiveNote('Three-way call. You can leave: ' + warmWith + ' and the customer stay connected.')
+        // The 3-way press joins the customer and the consulted agent, and the agent who transferred leaves at once.
+        setWarm('conference'); endedByAgent.current = true
+        if (liveMode) { liveRef.current = false; setLiveMode(false); browser.hangup() }
+        finish('completed', warmWith)
       } else {
         setWarm('none'); setWarmWith(''); setLiveNote('The consult was cancelled. You are back with the customer.')
       }
@@ -1108,7 +1112,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                     }}>
                       {liveMode && (
                         <div className="phone-pair" role="group" aria-label="Transfer type">
-                          {blindAllowed && <Button aria-pressed={transferMode === 'blind'} onClick={() => setTransferMode('blind')}>Transfer</Button>}
+                          {blindAllowed && <Button aria-pressed={transferMode === 'blind'} onClick={() => setTransferMode('blind')}>Blind transfer</Button>}
                           {warmAllowed && allows('threeway') && <Button aria-pressed={transferMode === 'warm'} onClick={() => setTransferMode('warm')}>Warm transfer</Button>}
                           <Button aria-pressed={transferMode === 'queue'} onClick={() => setTransferMode('queue')}>To queue</Button>
                         </div>
@@ -1127,7 +1131,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                           : <Field label="Transfer to"><input value={transfer} maxLength={36} onChange={(e) => setTransfer(e.target.value.trim())} placeholder={targets.isPending && targets.fetchStatus !== 'idle' ? 'Loading extensions…' : 'Extension or number'} /></Field>}
                       {transferMode === 'queue' && liveMode
                         ? <Button type="submit" data-confirm-transfer="yes" variant="primary" disabled={!targets.data?.data.queues[0] || requestingAction}>Transfer to queue</Button>
-                        : <Button type="submit" data-confirm-transfer="yes" variant="primary" disabled={!NUMBER.test(transfer) || (!pickedReady && !pickedBusy) || (!!targets.data?.data.extensions.length && !pickedTarget) || requestingAction}>{pickedBusy ? 'Send to queue (' + transfer + ' is on a call)' : transferMode === 'warm' && liveMode ? 'Start consult' : 'Transfer call'}</Button>}
+                        : <Button type="submit" data-confirm-transfer="yes" variant="primary" disabled={!NUMBER.test(transfer) || (!pickedReady && !pickedBusy) || (!!targets.data?.data.extensions.length && !pickedTarget) || requestingAction}>{pickedBusy ? 'Send to queue (' + transfer + ' is on a call)' : transferMode === 'warm' && liveMode ? 'Start consult' : transferMode === 'blind' && liveMode ? 'Blind transfer' : 'Transfer call'}</Button>}
                     </form>
                   )}
                   <MicrophoneCheck muted={muted || held} live={liveMode} />

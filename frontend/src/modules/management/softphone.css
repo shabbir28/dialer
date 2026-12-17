@@ -243,4 +243,11 @@
 .phone-queue-actions .phone-queue-swap { background: #b45f06; color: #fff; }
 .phone-queue-actions .phone-queue-drop { background: #c93a3a; color: #fff; }
 .phone-queue-actions button:disabled { opacity: .55; cursor: not-allowed; }
-.phone-queue-list li { flex-wrap: wrap; }
+.phone-queue-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+.phone-queue-list li .phone-queue-actions { grid-column: 1 / -1; display: flex; flex-wrap: nowrap; gap: 6px; justify-content: stretch; }
+.phone-queue-list li .phone-queue-actions button { flex: 1 1 0; min-width: 0; white-space: normal; line-height: 1.2; min-height: 32px; }
+.phone-picker ul { max-height: 8.5rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.phone-picker li button.phone-target { padding-block: 0.4rem; }
+.phone-transfer .phone-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+.phone-transfer .phone-pair .btn { width: 100%; justify-content: center; white-space: normal; text-align: center; }
+.phone-transfer, .phone-picker, .phone-body > * { min-width: 0; }

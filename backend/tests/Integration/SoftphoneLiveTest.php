@@ -199,7 +199,7 @@ final class SoftphoneLiveTest extends TestCase
         // Saving the profile ran the sync through the model event.
         $routes = (string) file_get_contents($file);
         self::assertStringContainsString("exten => 2092592594,1,NoOp", $routes);
-        self::assertMatchesRegularExpression('/exten => 2092592594,1,NoOp.*\n(?: same => n,MixMonitor.*\n)? same => n,Queue\(org\d+support,,,,60\)/', $routes, 'a call waits in the queue instead of ringing the extension');
+        self::assertMatchesRegularExpression('/exten => 2092592594,1,NoOp.*\n(?: same => n,MixMonitor.*\n)? same => n,Queue\(org\d+in,,,,60\)/', $routes, 'a call waits in the queue instead of ringing the extension');
         self::assertStringNotContainsString('Dial(PJSIP/1004', $routes);
         self::assertStringContainsString('exten => 4425293660,1,',$routes, 'an existing extension keeps its number');
         self::assertStringContainsString('Dial(PJSIP/1001,40)', $routes, 'a super administrator line rings directly');

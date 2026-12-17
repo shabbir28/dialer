@@ -28,6 +28,7 @@ export const managementMenu = [
   },
   { name: 'VICIdial', links: [['/vicidial', 'VICIdial']] },
   { name: 'Lead Vendors', links: [['/lead-vendors', 'Lead Vendors']] },
+  { name: 'Dialer Settings', links: [['/dialer-settings', 'Dialer Settings']] },
   {
     name: 'Outbound',
     links: [

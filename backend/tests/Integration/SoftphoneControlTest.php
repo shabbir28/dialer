@@ -303,7 +303,11 @@ final class SoftphoneControlTest extends TestCase
         self::assertStringContainsString('[org'.$this->org->id.'support]', $queue);
         self::assertStringContainsString('ringinuse=no', $queue);
         // Extension 1001 is the super administrator's line: super admins never get queue calls.
-        self::assertStringNotContainsString('member =>', $queue, 'no phone rings by itself: agents take calls from the Queue list');
+        // Extension 1001 is the super administrator's line: super admins never get queue calls.
+        self::assertStringNotContainsString('member => PJSIP/1001', $queue);
+        self::assertStringContainsString('member => PJSIP/1002', $queue);
+        [, $inQueue] = explode('[org'.$this->org->id.'in]', $queue);
+        self::assertStringNotContainsString('member =>', $inQueue, 'calls from outside wait in a queue that rings nobody');
         $inbound = (string) file_get_contents($routes);
         self::assertStringContainsString('MixMonitor(/var/spool/asterisk/monitor/rec-${CHANNEL(linkedid)}.wav)', $inbound);
         self::assertStringContainsString('Dial(PJSIP/1001,40)', $inbound, 'the super administrator line still rings directly');

@@ -138,3 +138,30 @@
   .rt-legend { grid-auto-flow: row; grid-template-columns: 1fr; grid-template-rows: none; }
 }
 .rt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Readability pass: solid panels with a clear border, larger text and stronger contrast, in both themes. */
+:root:root .rt-page { --rt-panel: #ffffff; --rt-line: #b9c2d6; --rt-muted: #3f4963; --rt-ink: #141a2b; }
+:root[data-theme='dark']:root .rt-page { --rt-panel: #1b1f2b; --rt-line: #3a4156; --rt-muted: #c1c8dc; --rt-ink: #f1f3fa; }
+:root:root .rt-bar, :root:root .rt-options, :root:root .rt-stats, :root:root .rt-live, :root:root .rt-table, :root:root .rt-legend {
+  background: var(--rt-panel); border: 1px solid var(--rt-line); backdrop-filter: none; color: var(--rt-ink);
+}
+:root:root .rt-bar { font-size: 13px; padding: 9px 14px; }
+:root:root .rt-title { font-size: 15px; font-weight: 700; color: var(--rt-ink); }
+:root:root .rt-title span, :root:root .rt-caption, :root:root .rt-foot, :root:root .rt-count, :root:root .rt-dialer { color: var(--rt-muted); }
+:root:root .rt-inline { font-size: 12.5px; color: var(--rt-ink); }
+:root:root .rt-page select { height: 30px; font-size: 13px; color: #141a2b; background-color: #fff; border-color: #8f9ab5; }
+:root[data-theme='dark']:root .rt-page select { color: #f1f3fa; background-color: #252a38; border-color: #5a6382; }
+:root:root .rt-back { font-size: 12.5px; color: var(--rt-link); }
+:root:root .rt-options { font-size: 12.5px; color: var(--rt-muted); padding: 8px 14px; }
+:root:root .rt-options b { color: var(--rt-ink); }
+:root:root .rt-stats { padding: 12px 16px; }
+:root:root .rt-stats dl { font-size: 12.5px; gap: 4px; color: var(--rt-ink); }
+:root:root .rt-metric span { font-size: 14px; color: var(--rt-ink); }
+:root:root .rt-metric b { font-size: 30px; font-weight: 600; }
+:root:root .rt-table { padding: 8px 10px; }
+:root:root .rt-table table { font-size: 12.5px; }
+:root:root .rt-table th { font-size: 11px; font-weight: 700; color: var(--rt-ink); padding: 6px 8px; border-bottom: 2px solid var(--rt-line); }
+:root:root .rt-table td { padding: 5px 8px; }
+:root:root .rt-legend { font-size: 12.5px; padding: 12px 16px; color: var(--rt-ink); }
+:root:root .rt-legend i { width: 30px; height: 14px; }
+:root:root .rt-empty { font-size: 13px; color: var(--rt-muted); }
