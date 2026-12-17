@@ -1,0 +1,93 @@
+/* Lists module, compact pass. Loaded after the shared table/button systems, so it uses the same :root:root weight. */
+:root:root .leads-hub { --lh-h: 30px; --lh-r: 8px; grid-template-columns: 172px minmax(0, 1fr); gap: 10px; font-size: 12.5px; }
+:root:root .leads-hub .vr-main { gap: 8px; }
+
+/* Menu */
+:root:root .leads-hub .vr-menu { padding: 6px; gap: 6px; border-radius: var(--lh-r); }
+:root:root .leads-hub .vr-menu h3 { margin: 2px 8px 2px; font-size: 10.5px; }
+:root:root .leads-hub .vr-menu button { padding: 0 8px; min-height: 28px; display: flex; align-items: center; font-size: 12.5px; border-radius: 6px; }
+:root:root .leads-hub .vr-menu button.on::before { top: 6px; bottom: 6px; }
+
+/* Header: one tight row, small action buttons */
+:root:root .leads-hub .page-intro { gap: 8px; padding: 0; margin: 0; align-items: center; }
+:root:root .leads-hub .page-intro h1 { font-size: 16px; line-height: 1.2; }
+:root:root .leads-hub .page-intro p { margin: 1px 0 0; font-size: 12px; }
+:root:root .leads-hub .page-intro > :not(div:first-child) { gap: 6px; }
+
+/* Buttons and controls */
+:root:root .leads-hub .btn, :root:root .leads-hub button.btn { min-height: var(--lh-h); padding: 0 11px; font-size: 12.5px; border-radius: 7px; gap: 5px; }
+:root:root .leads-hub .btn svg { width: 14px; height: 14px; }
+:root:root .leads-hub :is(input:not([type=checkbox],[type=radio],[type=file]), select),
+:root:root .leads-hub .field :is(input:not([type=checkbox],[type=radio]), select),
+:root:root .leads-hub .sc-form :is(input:not([type=checkbox],[type=radio]), select),
+:root:root .leads-hub .ll-field :is(input, select) { height: var(--lh-h); padding: 0 9px; font-size: 12.5px; border-radius: 7px; }
+:root:root .leads-hub textarea { padding: 6px 9px; font-size: 12.5px; border-radius: 7px; }
+:root:root .leads-hub .field, :root:root .leads-hub .sc-form label, :root:root .leads-hub .ll-field { gap: 3px; font-size: 11.5px; }
+
+/* Panels */
+:root:root .leads-hub .panel { border-radius: var(--lh-r); }
+:root:root .leads-hub :is(.panel-head, .lead-search-form header, .panel > .panel-heading) { padding: 7px 12px; }
+:root:root .leads-hub .panel-heading h2, :root:root .leads-hub .panel-head h2, :root:root .leads-hub .lead-search-form h2 { font-size: 13px; }
+:root:root .leads-hub .panel-body { gap: 8px; padding: 10px 12px; }
+:root:root .leads-hub .panel-foot { padding: 7px 12px; gap: 8px; }
+:root:root .leads-hub .grid-2, :root:root .leads-hub .grid-3, :root:root .leads-hub .grid-4 { gap: 8px 10px; }
+:root:root .leads-hub .dnc-layout, :root:root .leads-hub .dnc-side { gap: 8px; }
+:root:root .leads-hub .dnc-numbers { min-height: 96px; }
+
+/* "Agents are working on" banner: one slim row */
+:root:root .leads-hub .list-source { padding: 7px 12px; gap: 10px; flex-wrap: nowrap; }
+:root:root .leads-hub .list-source strong { font-size: 12.5px; }
+:root:root .leads-hub .list-source p { margin: 0; max-width: none; font-size: 11.5px; }
+:root:root .leads-hub .list-source-options { gap: 4px; flex: none; }
+:root:root .leads-hub .list-source-options .btn { min-height: 26px; padding: 0 10px; font-size: 12px; }
+
+/* Summary tiles: a slim strip instead of tall cards */
+:root:root .leads-hub .register-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; }
+:root:root .leads-hub .register-summary > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px 12px; border-radius: var(--lh-r); }
+:root:root .leads-hub .register-summary dt { font-size: 11.5px; text-transform: none; letter-spacing: 0; }
+:root:root .leads-hub .register-summary dd { margin: 0; font-size: 15px; line-height: 1.2; font-weight: 650; }
+
+/* Tables: 32px rows */
+:root:root .leads-hub table { font-size: 12.5px; }
+:root:root .leads-hub table :is(th, td) { padding: 5px 10px; }
+:root:root .leads-hub table thead th { padding-top: 6px; padding-bottom: 6px; font-size: 11.5px; }
+:root:root .leads-hub table td .btn, :root:root .leads-hub table td :is(.chip-button, .row-action) { min-height: 24px; padding: 0 8px; font-size: 12px; margin-right: 4px; }
+:root:root .leads-hub table td select { height: 26px; padding: 0 6px; font-size: 12px; }
+:root:root .leads-hub table input[type=checkbox] { width: 14px; height: 14px; }
+:root:root .leads-hub :is(.table-scroll, .lead-result-table) { border-radius: 7px; }
+:root:root .leads-hub .data-table-toolbar, :root:root .leads-hub .table-toolbar { padding: 8px 12px; gap: 8px; }
+
+/* Search form: five columns, log option inline (no inner box) */
+:root:root .leads-hub .lead-search-fields { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 10px; padding: 10px 12px; }
+:root:root .leads-hub .lead-search-log { display: contents; border: 0; padding: 0; margin: 0; }
+:root:root .leads-hub .lead-search-log legend { display: none; }
+:root:root .leads-hub .lead-search-log label { max-width: none; }
+:root:root .leads-hub .lead-search-reference { grid-column: 1 / -1; }
+:root:root .leads-hub .lead-search-reference summary { font-size: 12px; }
+:root:root .leads-hub .lead-search-form footer { padding: 7px 12px; gap: 6px; }
+
+/* Load leads */
+:root:root .leads-hub .ll { max-width: 680px; }
+:root:root .leads-hub .ll-drop { padding: 10px; border-radius: 8px; }
+:root:root .leads-hub .ll-drop b { font-size: 12.5px; }
+:root:root .leads-hub .ll-drop span { font-size: 11.5px; }
+
+@media (max-width: 1280px) { :root:root .leads-hub .lead-search-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 1100px) { :root:root .leads-hub .lead-search-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } :root:root .leads-hub .list-source { flex-wrap: wrap; } }
+@media (max-width: 800px) { :root:root .leads-hub { grid-template-columns: minmax(0, 1fr); } }
+
+/* Polish */
+:root:root .leads-hub { grid-template-columns: 190px minmax(0, 1fr); }
+:root:root .leads-hub .vr-menu button { white-space: nowrap; }
+:root:root .leads-hub table td :is(select, .btn, button:not(.sc-link)) { height: 26px !important; min-height: 26px !important; padding-top: 0; padding-bottom: 0; font-size: 12px; line-height: 1; }
+:root:root .leads-hub table td { height: 34px; }
+:root:root .leads-hub table td .field { margin: 0; }
+
+/* List editor (Add a new list / modify): tight two-column sections */
+:root:root .leads-hub .list-detail-panels { gap: 8px; }
+:root:root .leads-hub .list-editor-section { display: grid; gap: 8px; padding: 10px 12px; margin: 0; align-content: start; }
+:root:root .leads-hub .list-editor-section > h2 { margin: 0; padding-bottom: 6px; border-bottom: 1px solid var(--line); font-size: 13px; }
+:root:root .leads-hub .list-editor-section .field { margin: 0; }
+:root:root .leads-hub .list-editor-section textarea { min-height: 52px; }
+:root:root .leads-hub .list-workspace > .tabs, :root:root .leads-hub .tabs { margin: 0; }
+:root:root .leads-hub .tabs button, :root:root .leads-hub .tabs [role=tab] { padding: 6px 10px; font-size: 12.5px; }
