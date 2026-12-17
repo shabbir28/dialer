@@ -141,8 +141,14 @@
 .vc-iplist button { display: grid; place-items: center; width: 20px; height: 20px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
 .vc-iplist button:hover { color: var(--error, #d1343b); }
 .vc-did .vc-did-edit:hover { color: var(--accent); }
-.vc-did { align-items: flex-start; }
-.vc-did small { flex-basis: 100%; }
+/* Number card: number + icons on one line, trunk details underneath */
+.vc-did { align-items: center; flex-wrap: wrap; gap: 2px 6px; padding: 6px 8px; margin-bottom: 6px; }
+.vc-did > svg:first-child { flex: none; }
+.vc-did > b { order: 0; font-size: 13px; }
+.vc-did > button { order: 1; flex: none; margin-left: 0; width: 22px; height: 22px; }
+.vc-did > .vc-did-edit { margin-left: auto; }
+.vc-did > small { order: 2; flex: 1 0 100%; margin: 0; padding-left: 19px; line-height: 1.35; overflow-wrap: anywhere; }
+.vc-dids .vc-plus { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 24px; padding: 0 8px; }
 
 .vc-ipbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 .vc-ipbtns .btn { width: 100%; justify-content: center; }
