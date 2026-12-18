@@ -173,3 +173,5 @@
 .vc-did > small { order: 3; }
 .vc-didpair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; flex: 1; min-width: 0; }
 .vc-didform .vc-didpair .vc-row { grid-template-columns: minmax(0, 1fr); }
+.vc-bot-select { min-width: 110px; padding: 2px 6px; font-weight: 600; font-size: 12px; border-radius: 6px; color: var(--muted); }
+.vc-bot-select.on { color: var(--success, #2f9e6a); }

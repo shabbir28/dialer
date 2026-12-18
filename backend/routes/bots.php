@@ -11,4 +11,5 @@ Route::prefix('organizations/{organization}/bots')->whereNumber('organization')-
     Route::put('{bot}', 'update')->whereNumber('bot')->name('bots.update');
     Route::post('{bot}/token', 'token')->whereNumber('bot')->name('bots.token');
     Route::delete('{bot}', 'destroy')->whereNumber('bot')->name('bots.destroy');
+    Route::put('campaigns/{campaign}', 'assign')->whereNumber('campaign')->name('bots.assign');
 });

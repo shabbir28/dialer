@@ -31,6 +31,9 @@ final class VoiceBotController
         return ApiResponse::success($request, [
             'bots' => $bots->map(fn (object $bot): array => $this->present($bot) + ['whitelist' => $this->whitelist((string) $bot->ip)])->values()->all(),
             'campaigns' => $campaigns->map(fn (object $c): array => ['id' => (int) $c->id, 'name' => $c->name])->values()->all(),
+            // The bot chosen for a campaign or group in the campaign listing (bot_id null: no bot there).
+            'assignments' => DB::table('campaign_bots')->where('organization_id', $organization)->get(['campaign_id', 'bot_id'])
+                ->map(fn (object $a): array => ['campaign_id' => (int) $a->campaign_id, 'bot_id' => $a->bot_id === null ? null : (int) $a->bot_id])->values()->all(),
             // Where a bot sends the customer when it wants an agent: the number 8888<N> (N = this workspace, 1-9) or the queue name.
             'handover' => ['extension' => $organization >= 1 && $organization <= 9 ? '8888'.$organization : null, 'queue' => 'org'.$organization.'support',
                 'host' => (string) config('dialer.sip_host'), 'port' => 5060],
@@ -63,6 +66,27 @@ final class VoiceBotController
         $this->letIn();
 
         return ApiResponse::success($request, $data + ['whitelist' => $this->whitelist((string) $data['ip'])]);
+    }
+
+    /** Chooses the bot (or none) that takes the answered calls of one campaign or group. */
+    public function assign(VoiceBotRequest $request, int $organization, int $campaign): JsonResponse
+    {
+        $data = $this->access->change($request, $organization, 'manage', 'bot.assigned', function () use ($request, $organization, $campaign): array {
+            $input = $request->validated();
+            $visible = $this->campaigns->scope(DB::table('campaigns')->where('organization_id', $organization)->whereNull('archived_at')->where('id', $campaign), $request->user(), $organization)->first(['id', 'parent_id']);
+            if ($visible === null) {
+                throw new NotFoundHttpException();
+            }
+            $root = $visible->parent_id === null ? (int) $visible->id : (int) $visible->parent_id;
+            if ($input['bot_id'] !== null && ! DB::table('voice_bots')->where('organization_id', $organization)->where('id', $input['bot_id'])->where('campaign_id', $root)->where('active', true)->exists()) {
+                throw ValidationException::withMessages(['bot_id' => ['Choose an active bot of this campaign.']]);
+            }
+            DB::table('campaign_bots')->upsert([['organization_id' => $organization, 'campaign_id' => $campaign, 'bot_id' => $input['bot_id'], 'created_at' => now(), 'updated_at' => now()]], ['campaign_id'], ['bot_id', 'updated_at']);
+
+            return ['campaign_id' => $campaign, 'bot_id' => $input['bot_id']];
+        });
+
+        return ApiResponse::success($request, $data);
     }
 
     /** A new hand-over token for the bot. It is shown once; the old one stops working. */

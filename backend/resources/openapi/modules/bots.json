@@ -52,7 +52,8 @@
                       "required": [
                         "bots",
                         "campaigns",
-                        "handover"
+                        "handover",
+                        "assignments"
                       ],
                       "properties": {
                         "bots": {
@@ -160,6 +161,28 @@
                             },
                             "port": {
                               "type": "integer"
+                            }
+                          }
+                        },
+                        "assignments": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "campaign_id",
+                              "bot_id"
+                            ],
+                            "properties": {
+                              "campaign_id": {
+                                "type": "integer"
+                              },
+                              "bot_id": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              }
                             }
                           }
                         }
@@ -771,6 +794,126 @@
           },
           "409": {
             "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/bots/campaigns/{campaign}": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "name": "campaign",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "put": {
+        "tags": [
+          "Bots"
+        ],
+        "operationId": "assignCampaignBot",
+        "summary": "Choose the bot (or none) that takes the answered calls of one campaign or group",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "bot_id"
+                ],
+                "properties": {
+                  "bot_id": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Bot chosen",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "campaign_id",
+                        "bot_id"
+                      ],
+                      "properties": {
+                        "campaign_id": {
+                          "type": "integer"
+                        },
+                        "bot_id": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
           },
           "422": {
             "$ref": "#/components/responses/WorkspaceError422"

@@ -61,14 +61,20 @@ final class VoiceBots
     }
 
     /**
-     * The bot that takes a campaign's answered calls first: active, with a number to reach it, linked to the whole campaign.
+     * The bot that takes a campaign's answered calls first: the one chosen for this campaign or group in the campaign listing; with no choice made,
+     * the active bot of the whole campaign. A bot must be active, with a number to reach it and one address to dial.
      *
      * @return array{id: int, name: string, did: string, endpoint: string}|null
      */
     public static function forCampaign(int $organization, int $campaign): ?array
     {
-        $root = CampaignDialerSettings::root($organization, $campaign);
-        $bot = DB::table('voice_bots')->where('organization_id', $organization)->where('campaign_id', $root)->where('active', true)->whereNotNull('did')->orderBy('id')->first(['id', 'name', 'did', 'ip']);
+        $chosen = DB::table('campaign_bots')->where('organization_id', $organization)->where('campaign_id', $campaign)->first(['bot_id']);
+        $query = DB::table('voice_bots')->where('organization_id', $organization)->where('active', true)->whereNotNull('did');
+        if ($chosen !== null) {
+            $bot = $chosen->bot_id === null ? null : $query->where('id', $chosen->bot_id)->first(['id', 'name', 'did', 'ip']);
+        } else {
+            $bot = $query->where('campaign_id', CampaignDialerSettings::root($organization, $campaign))->orderBy('id')->first(['id', 'name', 'did', 'ip']);
+        }
         $endpoint = $bot === null ? null : self::endpointFor((string) $bot->ip);
 
         return $bot === null || $endpoint === null ? null : ['id' => (int) $bot->id, 'name' => (string) $bot->name, 'did' => (string) $bot->did, 'endpoint' => $endpoint];
