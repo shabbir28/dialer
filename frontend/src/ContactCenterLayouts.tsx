@@ -41,10 +41,12 @@ export function ConsoleFrame({
   name,
   children,
   requiresOrg = true,
+  badge,
 }: {
   name: string
   children: ReactNode
   requiresOrg?: boolean
+  badge?: ReactNode
 }) {
   const { session, organizations, orgId, selectOrganization, signOut, directoryState, refreshOrganizations } =
     useWorkspace()
@@ -58,6 +60,7 @@ export function ConsoleFrame({
         <div className="station-identity">
           <Brand />
           <strong>{name}</strong>
+          {badge}
         </div>
         <nav className="station-actions" aria-label="Portal navigation">
           <ThemeButton/>

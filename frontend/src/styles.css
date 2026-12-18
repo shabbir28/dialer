@@ -1121,6 +1121,10 @@
 .station-head { background:var(--rail); color:var(--rail-text); padding:16px 24px; }
 .station-identity, .station-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; }
 .station-identity { min-width:0; }
+.campaign-badge { display:inline-flex; align-items:center; gap:6px; max-width:min(46vw,420px); padding:4px 12px; border:1px solid color-mix(in srgb, #2fb7c9 55%, transparent); border-radius:999px; background:color-mix(in srgb, #2fb7c9 14%, transparent); font-size:.8125rem; line-height:1.3; }
+.campaign-badge strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.campaign-badge-label { opacity:.75; }
+.campaign-badge-none { border-color:color-mix(in srgb, #e0a030 60%, transparent); background:color-mix(in srgb, #e0a030 14%, transparent); }
 .station-actions { margin-inline-start:auto; }
 .station-actions a, .station-actions button { white-space:nowrap; }
 @media (max-width:700px) {

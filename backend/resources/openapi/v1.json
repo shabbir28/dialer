@@ -70313,6 +70313,26 @@
           },
           "permissions": {
             "$ref": "#/components/schemas/DialerRestrictions"
+          },
+          "campaigns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
           }
         },
         "additionalProperties": false

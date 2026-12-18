@@ -17,6 +17,7 @@ export type AgentState = {
   paused: boolean
   group: { id: number; name: string } | null
   permissions: DialerPermission[]
+  campaigns?: { id: number; name: string }[]
 }
 
 export const agentPortalPath = (orgId: number) => `/api/v1/organizations/${orgId}/agent-portal`
