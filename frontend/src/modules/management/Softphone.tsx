@@ -14,6 +14,7 @@ import { agentPortalPath, type AgentAction, type AgentState, type DialerPermissi
 import { AutoDialMode, useAutoLead, type DialMode } from './AutoDialMode'
 import { SoftphoneNotes } from './SoftphoneNotes'
 import { ScriptFrame } from '../scripts/ScriptsModule'
+import { SoftphoneQueue } from './SoftphoneQueue'
 import './softphone.css'
 
 type Outcome = 'completed' | 'missed' | 'declined' | 'cancelled' | 'busy' | 'no_answer'
@@ -921,6 +922,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       </PageHeader>}
       {assignment.isError && <ErrorState message={assignment.error.message} retry={() => void assignment.refetch()} />}
       <div className="phone-layout">
+        <SoftphoneQueue org={org} onTake={() => { takeAt.current = Date.now() }} auto={offerReady && !pauseRequested.current} />
         <section className="panel phone" aria-label="Phone">
           <header>
             <div className="phone-line">
