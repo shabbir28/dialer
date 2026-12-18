@@ -88,7 +88,7 @@ final class AsteriskCallProvider implements CallProvider
             'Priority' => '1',
             'CallerID' => preg_replace('/\D/', '', (string) ($parameters['caller_id'] ?? '')) ?: '4425293660',
             'Variable' => 'AUTO_DEST='.$destination.($botDid === '' ? '' : ',BOT_DID='.$botDid.',BOT_ENDPOINT='.$botEndpoint.',BOT_QUEUE=org'.$organizationId.'support'),
-            'Timeout' => (string) (max(10, min(60, (int) ($parameters['ring_seconds'] ?? 30))) * 1000),
+            'Timeout' => (string) (max(10, min(90, (int) ($parameters['ring_seconds'] ?? 37))) * 1000),
             'Async' => 'true',
             'ActionID' => $actionId,
         ]);

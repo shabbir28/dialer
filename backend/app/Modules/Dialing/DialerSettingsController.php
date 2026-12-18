@@ -81,7 +81,7 @@ final class DialerSettingsController
         $rows = $base()->leftJoin('campaigns as c', 'c.id', '=', 'a.campaign_id')->leftJoin('lead_records as r', 'r.id', '=', 'a.lead_record_id')
             ->where('a.created_at', '>', $now->subMinutes(self::HOPPER_MINUTES))->orderByDesc('a.id')->limit(100)
             ->get(['a.id', 'a.number', 'a.outcome', 'a.ring_seconds', 'a.created_at', 'c.name as campaign', DB::raw("r.attributes->>'state' as state")]);
-        $rungOut = "a.created_at <= now() - ((coalesce(a.ring_seconds, 37) + 10) * interval '1 second')";
+        $rungOut = "a.created_at <= now() - (coalesce(a.ring_seconds, 37) * interval '1 second')";
         $today = $base()->where('a.created_at', '>=', $now->startOfDay())
             ->selectRaw("case when a.outcome = 'placed' and $rungOut then 'no_answer' else a.outcome end as result, count(*) as total")->groupBy('result')->pluck('total', 'result');
         $ringing = $base()->where('a.outcome', 'placed')->whereRaw('not ('.$rungOut.')')->count();
@@ -108,14 +108,14 @@ final class DialerSettingsController
 
     private function ringing(object $row, CarbonImmutable $now): bool
     {
-        return $row->outcome === 'placed' && CarbonImmutable::parse($row->created_at)->gt($now->subSeconds(((int) ($row->ring_seconds ?: 37)) + 10));
+        return $row->outcome === 'placed' && CarbonImmutable::parse($row->created_at)->gt($now->subSeconds(((int) ($row->ring_seconds ?: 37))));
     }
 
     /** @return array<int, int> campaign id => calls ringing now */
     private function ringingByCampaign(int $organization): array
     {
         return DB::table('auto_dial_attempts')->where('organization_id', $organization)->where('outcome', 'placed')
-            ->whereRaw("created_at > now() - ((coalesce(ring_seconds, 37) + 10) * interval '1 second')")->selectRaw('campaign_id, count(*) as total')->groupBy('campaign_id')
+            ->whereRaw("created_at > now() - (coalesce(ring_seconds, 37) * interval '1 second')")->selectRaw('campaign_id, count(*) as total')->groupBy('campaign_id')
             ->pluck('total', 'campaign_id')->map(fn ($n): int => (int) $n)->all();
     }
 }

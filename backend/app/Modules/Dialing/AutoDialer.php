@@ -199,7 +199,7 @@ final class AutoDialer
     private function closeRungOut(): void
     {
         DB::table('auto_dial_attempts')->where('outcome', 'placed')
-            ->whereRaw("created_at < now() - ((coalesce(ring_seconds, ?) + 10) * interval '1 second')", [self::RING_SECONDS])->update(['outcome' => 'no_answer']);
+            ->whereRaw("created_at < now() - (coalesce(ring_seconds, ?) * interval '1 second')", [self::RING_SECONDS])->update(['outcome' => 'no_answer']);
     }
 
     /** Calls ringing at customers (all groups of the campaign) plus answered calls still waiting in the queue for an agent. */
@@ -207,7 +207,7 @@ final class AutoDialer
     {
         $group = CampaignDialerSettings::group($organization, CampaignDialerSettings::root($organization, $campaign));
         $ringing = DB::table('auto_dial_attempts')->where('organization_id', $organization)->whereIn('campaign_id', $group ?: [0])->where('outcome', 'placed')
-            ->whereRaw("created_at > now() - ((coalesce(ring_seconds, ?) + 10) * interval '1 second')", [self::RING_SECONDS])->count();
+            ->whereRaw("created_at > now() - (coalesce(ring_seconds, ?) * interval '1 second')", [self::RING_SECONDS])->count();
 
         return $ringing + $this->waitingInQueue($organization);
     }
