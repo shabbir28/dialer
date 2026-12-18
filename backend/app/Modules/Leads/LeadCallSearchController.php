@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Leads;
 
+use App\Modules\Agents\CallRecordingLookup;
+use App\Modules\Agents\SoftphoneCall;
 use App\Modules\Foundation\Http\ApiResponse;
 use App\Modules\Organizations\DirectoryAccess;
 use Illuminate\Http\JsonResponse;
@@ -16,6 +18,8 @@ use Illuminate\Support\Facades\DB;
 final class LeadCallSearchController
 {
     private const LIMIT = 50;
+
+    public function __construct(private readonly CallRecordingLookup $recordings) {}
 
     public function __invoke(LeadCallSearchRequest $request, int $organization): JsonResponse
     {
@@ -30,11 +34,18 @@ final class LeadCallSearchController
         if (!$user->hasPermission('agents.read', $organization)) {
             $softphone->where('s.user_id', $user->id);
         }
-        foreach ($softphone->orderByDesc('s.started_at')->limit(self::LIMIT)->get(['s.id', 's.direction', 's.number', 's.outcome', 's.disposition',
-            's.duration_seconds', 's.started_at', 'u.name as agent']) as $row) {
+        $ids = $softphone->orderByDesc('s.started_at')->limit(self::LIMIT)->pluck('s.id')->all();
+        $models = SoftphoneCall::query()->whereIn('softphone_calls.id', $ids)->join('users', 'users.id', '=', 'softphone_calls.user_id')
+            ->select('softphone_calls.*', 'users.name as agent_name')->orderByDesc('softphone_calls.started_at')->get();
+        $found = $this->recordings->forCalls($organization, $models);
+        $everyone = !$user->isAgent() && !$user->isCustomRole() && $user->hasPermission('agents.read', $organization);
+        foreach ($models as $row) {
+            $recording = $found[(int) $row->id] ?? null;
             $calls[] = ['source' => 'softphone', 'id' => (int) $row->id, 'live' => false, 'direction' => $row->direction, 'number' => $row->number,
-                'agent' => $row->agent, 'outcome' => $row->outcome, 'disposition' => $row->disposition,
-                'duration_seconds' => (int) $row->duration_seconds, 'started_at' => $row->started_at];
+                'agent' => (string) $row->getAttribute('agent_name'), 'outcome' => $row->outcome, 'disposition' => $row->disposition,
+                'disposition_label' => $row->summary()['disposition_label'], 'duration_seconds' => (int) $row->duration_seconds,
+                'started_at' => $row->started_at->utc()->format('Y-m-d\TH:i:s\Z'),
+                'recording' => $recording === null ? null : ['label' => $recording->label, 'playable' => $everyone || $row->user_id === $user->getKey()]];
         }
 
         if ($user->hasPermission('calls.read', $organization)) {
@@ -43,7 +54,7 @@ final class LeadCallSearchController
             foreach ($observed->orderByRaw('COALESCE(c.started_at, c.last_event_at) DESC')->limit(self::LIMIT)->get(['c.id', 'c.direction', 'c.customer_number',
                 'c.state', 'c.started_at', 'c.ended_at', 'c.last_event_at', 'c.has_gaps']) as $row) {
                 $calls[] = ['source' => 'observed', 'id' => (int) $row->id, 'live' => $row->state === 'active', 'direction' => $row->direction,
-                    'number' => $row->customer_number, 'agent' => null, 'outcome' => $row->state, 'disposition' => null,
+                    'number' => $row->customer_number, 'agent' => null, 'outcome' => $row->state, 'disposition' => null, 'disposition_label' => null, 'recording' => null,
                     'duration_seconds' => $row->started_at && $row->ended_at && !$row->has_gaps
                         ? max(0, (int) (strtotime((string) $row->ended_at) - strtotime((string) $row->started_at))) : null,
                     'started_at' => $row->started_at ?? $row->last_event_at];
