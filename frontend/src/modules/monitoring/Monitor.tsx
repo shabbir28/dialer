@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
+import { Headphones, Square } from 'lucide-react'
 import { apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 import { ErrorState, Skeleton } from '../../ui'
 import { readDirectory } from '../organizations/directory'
 import { useMonitoringStream } from './useMonitoringStream'
+import { useListenPhone } from './useListenPhone'
+import type { BrowserPhoneDetails } from '../management/browserPhone'
 import type { AgentStatus, MainReport } from './types'
 import './realtime.css'
 
@@ -87,6 +90,19 @@ export default function Monitor() {
   const elapsed = Math.max(0, Math.floor((now - query.dataUpdatedAt) / 1000))
 
   const canTune = !!session?.permissions.includes('campaigns.manage')
+  // Live listening: the supervisor's own softphone rings, and this page answers it silently.
+  const canListen = !!session?.permissions.includes('monitoring.listen')
+  const phoneDetails = useQuery({ queryKey: ['listen-phone', orgId, session?.id], enabled: canListen && !!orgId, retry: false,
+    queryFn: ({ signal }) => apiRequest<BrowserPhoneDetails>('/api/v1/organizations/' + orgId + '/softphone/webrtc', { signal }).then((r) => r.data) })
+  const listenPhone = useListenPhone(phoneDetails.data, canListen)
+  const [listenNote, setListenNote] = useState('')
+  const listen = useMutation({
+    mutationFn: (agentId: number) => apiRequest<{ agent: string; dispatched: boolean; message: string }>('/api/v1/organizations/' + orgId + '/monitoring/listen',
+      { method: 'POST', body: JSON.stringify({ agent_id: agentId }) }).then((r) => r.data),
+    onSuccess: (result) => setListenNote(result.message),
+    onError: (error) => setListenNote(error instanceof Error ? error.message : 'Could not start listening.'),
+  })
+  const listenReady = listenPhone.state === 'ready' || listenPhone.state === 'listening'
   const [level, setLevel] = useState('')
   useEffect(() => {
     setLevel(report?.settings.dial_level == null ? '' : String(report.settings.dial_level))
@@ -223,17 +239,32 @@ export default function Monitor() {
       </section>
 
       <section className="rt-table" aria-label="Agents time on calls">
+        {canListen && (listenPhone.state === 'listening' || listenNote || listenPhone.problem || (!listenReady && phoneDetails.isSuccess)) && (
+          <div className={'rt-listen' + (listenPhone.state === 'listening' ? ' on' : '')} role="status">
+            {listenPhone.state === 'listening'
+              ? <><Headphones size={15} aria-hidden /><span>Listening to <b>{listenPhone.agent}</b> (you cannot be heard)</span>
+                  <button type="button" onClick={listenPhone.stop}><Square size={12} aria-hidden />Stop</button></>
+              : <span>{listenPhone.problem || (!listenReady && phoneDetails.data && !phoneDetails.data.available
+                  ? 'Listening needs an extension of your own with live calling on. Ask an administrator to assign one.'
+                  : !listenReady ? 'Connecting your listening phone…' : listenNote)}</span>}
+          </div>
+        )}
         <p className="rt-caption">Agents Time On Calls · {agentsLabel} · {new Date(now).toLocaleString()}</p>
         <table>
-          <thead><tr>{['STATION', 'USER', 'TEAM', 'STATUS', 'MM:SS', 'CAMPAIGN', 'CALLS', 'CUSTOMER', 'BOT', 'IN-GROUPS'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+          <thead><tr>{[...['STATION', 'USER', 'TEAM', 'STATUS', 'MM:SS', 'CAMPAIGN', 'CALLS', 'CUSTOMER', 'BOT', 'IN-GROUPS'], ...(canListen ? ['LISTEN'] : [])].map((h) => <th key={h}>{h}</th>)}</tr></thead>
           <tbody>
-            {report.agents.length === 0 && <tr><td className="rt-empty" colSpan={10}>No agents are logged in.</td></tr>}
+            {report.agents.length === 0 && <tr><td className="rt-empty" colSpan={canListen ? 11 : 10}>No agents are logged in.</td></tr>}
             {report.agents.map((a) => {
               const seconds = a.seconds + elapsed
               return (
                 <tr key={a.id} className={'tone-' + tone(a.status, seconds)}>
                   <td>{a.station ?? '—'}</td><td>{a.user}</td><td>{a.team ?? '—'}</td><td>{a.status}{a.pause_code ? ' · ' + a.pause_code : ''}</td><td>{clock(seconds)}</td>
                   <td>{a.campaign ?? '—'}</td><td>{a.calls}</td><td>{a.customer ?? '—'}</td><td>{a.bot ?? '—'}</td><td>{a.in_groups ?? '—'}</td>
+                  {canListen && <td className="rt-listen-cell">{a.status === 'INCALL' && a.id.startsWith('user:')
+                    ? <button type="button" className="rt-listen-btn" title={'Listen to ' + a.user} aria-label={'Listen to ' + a.user}
+                        disabled={listen.isPending || listenPhone.state === 'listening' || !listenReady}
+                        onClick={() => { setListenNote(''); listen.mutate(Number(a.id.slice(5))) }}><Headphones size={14} aria-hidden /></button>
+                    : null}</td>}
                 </tr>
               )
             })}

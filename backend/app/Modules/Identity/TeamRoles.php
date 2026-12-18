@@ -13,7 +13,7 @@ final class TeamRoles
             'callbacks.read', 'callbacks.manage', 'compliance.read', 'agents.read', 'calls.read', 'monitoring.read', 'reports.read', 'identity.users.read',
             'carriers.read'],   // carriers.read: the campaign screens list the trunks a number can use
         'Operations Admin' => ['organizations.read', 'agents.read', 'agents.manage', 'calls.read', 'calls.manage', 'inbound.read', 'inbound.manage',
-            'routing.read', 'routing.manage', 'monitoring.read', 'monitoring.manage', 'campaigns.read', 'dialing.read', 'callbacks.read', 'reports.read',
+            'routing.read', 'routing.manage', 'monitoring.read', 'monitoring.manage', 'monitoring.listen', 'campaigns.read', 'dialing.read', 'callbacks.read', 'reports.read',
             'recordings.read', 'carriers.read', 'identity.users.read', 'identity.users.suspend', 'identity.sessions.revoke'],
         'QA' => ['organizations.read', 'qa.review', 'recordings.read', 'calls.read', 'agents.read', 'campaigns.read', 'reports.read'],
     ];
