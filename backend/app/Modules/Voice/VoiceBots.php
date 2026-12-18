@@ -25,6 +25,15 @@ final class VoiceBots
         return preg_match('/^[0-9]{1,3}$/D', $parts[1]) === 1 && (int) $parts[1] <= $max;
     }
 
+    /** The address as it is compared with the caller's: IPv6 in its short form, a range keeps its mask. */
+    public static function normalizeAddress(string $value): string
+    {
+        [$base, $bits] = array_pad(explode('/', $value, 2), 2, null);
+        $packed = @inet_pton($base);
+
+        return $packed === false ? $value : inet_ntop($packed).($bits === null ? '' : '/'.$bits);
+    }
+
     /**
      * The bot that takes a campaign's answered calls first: active, with a number to reach it, linked to the whole campaign.
      *

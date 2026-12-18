@@ -16,6 +16,14 @@ final class VoiceBotRequest extends ApiRequest
 
     protected function prepareForValidation(): void
     {
+        if ($this->route()->getName() === 'bots.handover') {
+            $number = $this->input('number');
+            if (is_string($number)) {
+                $this->merge(['number' => preg_replace('/[\s().-]/', '', $number)]);
+            }
+
+            return;
+        }
         $did = $this->input('did');
         if (is_string($did)) {
             $this->merge(['did' => preg_replace('/\D/', '', $did) ?: null]);
@@ -24,6 +32,9 @@ final class VoiceBotRequest extends ApiRequest
 
     public function rules(): array
     {
+        if ($this->route()->getName() === 'bots.handover') {
+            return ['number' => ['required', 'string', 'regex:/^\+?[0-9]{7,15}$/D']];
+        }
         $write = in_array($this->route()->getName(), ['bots.store', 'bots.update'], true);
         if (! $write) {
             return [];

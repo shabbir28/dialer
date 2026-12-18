@@ -66,7 +66,8 @@
                               "did",
                               "campaign_id",
                               "campaign",
-                              "active"
+                              "active",
+                              "has_token"
                             ],
                             "properties": {
                               "id": {
@@ -97,6 +98,9 @@
                                 ]
                               },
                               "active": {
+                                "type": "boolean"
+                              },
+                              "has_token": {
                                 "type": "boolean"
                               }
                             }
@@ -230,7 +234,8 @@
                         "did",
                         "campaign_id",
                         "campaign",
-                        "active"
+                        "active",
+                        "has_token"
                       ],
                       "properties": {
                         "id": {
@@ -261,6 +266,9 @@
                           ]
                         },
                         "active": {
+                          "type": "boolean"
+                        },
+                        "has_token": {
                           "type": "boolean"
                         }
                       }
@@ -397,7 +405,8 @@
                         "did",
                         "campaign_id",
                         "campaign",
-                        "active"
+                        "active",
+                        "has_token"
                       ],
                       "properties": {
                         "id": {
@@ -428,6 +437,9 @@
                           ]
                         },
                         "active": {
+                          "type": "boolean"
+                        },
+                        "has_token": {
                           "type": "boolean"
                         }
                       }
@@ -518,6 +530,203 @@
             "$ref": "#/components/responses/WorkspaceError404"
           }
         }
+      }
+    },
+    "/api/v1/organizations/{organization}/bots/{bot}/token": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "name": "bot",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Bots"
+        ],
+        "operationId": "createVoiceBotToken",
+        "summary": "Make a new hand-over token for a bot. The token is shown once and the old one stops working.",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Token created",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "token"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "token": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          }
+        }
+      }
+    },
+    "/api/v1/bot-handover": {
+      "post": {
+        "tags": [
+          "Bots"
+        ],
+        "operationId": "handOverBotCall",
+        "summary": "A bot says the customer of this number wants an agent: the call moves to the workspace queue. Sent by the bot with its token, from its registered IP address.",
+        "security": [
+          {
+            "BotToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "number"
+                ],
+                "properties": {
+                  "number": {
+                    "type": "string",
+                    "pattern": "^\\+?[0-9 ().-]{7,24}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Call moved to the queue",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "handed_over",
+                        "queue"
+                      ],
+                      "properties": {
+                        "handed_over": {
+                          "type": "boolean"
+                        },
+                        "queue": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "BotToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Hand-over token of one voice bot (Bots screen)."
       }
     }
   }

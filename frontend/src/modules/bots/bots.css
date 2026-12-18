@@ -10,3 +10,4 @@
 .bots-actions { text-align: right; white-space: nowrap; }
 .bots-note { color: var(--muted); font-size: 13px; margin: 0; }
 .bots-problem { color: #b42318; margin: 0; }
+.bots-token { width: 100%; font-family: ui-monospace, Menlo, Consolas, monospace; margin: 8px 0; }

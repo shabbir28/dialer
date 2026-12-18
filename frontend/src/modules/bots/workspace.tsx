@@ -15,6 +15,7 @@ interface VoiceBot {
   campaign_id: number | null
   campaign: string | null
   active: boolean
+  has_token: boolean
 }
 interface BotsResponse {
   bots: VoiceBot[]
@@ -35,7 +36,8 @@ function Bots() {
     client = useQueryClient()
   const url = '/api/v1/organizations/' + orgId + '/bots'
   const [editing, setEditing] = useState<{ id: number | null; draft: Draft } | null>(null),
-    [problem, setProblem] = useState('')
+    [problem, setProblem] = useState(''),
+    [issued, setIssued] = useState<{ name: string; token: string } | null>(null)
   const list = useQuery({
     queryKey: ['voice-bots', orgId],
     enabled: Boolean(orgId),
@@ -60,6 +62,15 @@ function Bots() {
       await client.invalidateQueries({ queryKey: ['voice-bots'] })
     },
     onError: (cause) => setProblem(cause instanceof Error ? cause.message : 'The bot could not be saved'),
+  })
+  // A new hand-over token: the bot sends it with its "customer wants an agent" signal. It is shown once; the old one stops working.
+  const issue = useMutation({
+    mutationFn: (bot: VoiceBot) => apiRequest<{ token: string }>(url + '/' + bot.id + '/token', { method: 'POST' }).then((r) => ({ name: bot.name, token: r.data.token })),
+    onSuccess: async (result) => {
+      setIssued(result)
+      await client.invalidateQueries({ queryKey: ['voice-bots'] })
+    },
+    onError: (cause) => notify(cause instanceof Error ? cause.message : 'The token could not be created'),
   })
   const remove = useMutation({
     mutationFn: (id: number) => apiRequest(url + '/' + id, { method: 'DELETE' }),
@@ -101,7 +112,7 @@ function Bots() {
         <section className="panel">
           <table className="bots-table">
             <thead>
-              <tr>{['Name', 'Allowed IP', 'DID', 'Campaign', 'State', ''].map((h) => <th key={h}>{h}</th>)}</tr>
+              <tr>{['Name', 'Allowed IP', 'DID', 'Campaign', 'State', 'Token', ''].map((h) => <th key={h}>{h}</th>)}</tr>
             </thead>
             <tbody>
               {list.data.bots.map((bot) => (
@@ -111,7 +122,9 @@ function Bots() {
                   <td>{bot.did ?? '—'}</td>
                   <td>{bot.campaign ?? '—'}</td>
                   <td><Status tone={bot.active ? 'good' : 'neutral'}>{bot.active ? 'On' : 'Off'}</Status></td>
+                  <td>{bot.has_token ? 'Set' : 'None'}</td>
                   <td className="bots-actions">
+                    <Button variant="quiet" disabled={issue.isPending} onClick={() => { if (!bot.has_token || window.confirm('A new token stops the old one working. Continue?')) issue.mutate(bot) }}>{bot.has_token ? 'New token' : 'Make token'}</Button>
                     <Button variant="quiet" onClick={() => open(bot)}>Edit</Button>
                     <Button variant="quiet" disabled={remove.isPending} onClick={() => { if (window.confirm('Remove the bot ' + bot.name + '?')) remove.mutate(bot.id) }}>Remove</Button>
                   </td>
@@ -124,6 +137,13 @@ function Bots() {
       <p className="bots-note">
         The call server must accept the bot&apos;s IP address and know its number before a bot is switched on: that is set up on the call server by its operator. A bot that is Off, or has no DID, takes no calls.
       </p>
+      {issued && (
+        <Modal title={'Token for ' + issued.name} onClose={() => setIssued(null)}>
+          <p>Copy it now: it is shown once. The bot sends it as <code>Authorization: Bearer …</code> to <code>POST /api/v1/bot-handover</code> with <code>{'{"number": "<customer number>"}'}</code> when the customer wants an agent. The call must come from the bot&apos;s allowed IP.</p>
+          <input readOnly className="bots-token" value={issued.token} onFocus={(e) => e.currentTarget.select()} aria-label="Hand-over token" />
+          <Button variant="primary" onClick={() => { void navigator.clipboard?.writeText(issued.token); notify('Token copied') }}>Copy</Button>
+        </Modal>
+      )}
       {editing && (
         <Modal title={editing.id === null ? 'Add bot' : 'Edit bot'} onClose={() => { if (!save.isPending) setEditing(null) }}>
           <form className="space-y-4" onSubmit={submit}>

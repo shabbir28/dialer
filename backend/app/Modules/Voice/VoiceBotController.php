@@ -21,7 +21,7 @@ final class VoiceBotController
     {
         DirectoryAccess::scope($request->user(), $organization);
         $bots = DB::table('voice_bots as b')->leftJoin('campaigns as c', 'c.id', '=', 'b.campaign_id')->where('b.organization_id', $organization)->orderBy('b.name')
-            ->get(['b.id', 'b.name', 'b.ip', 'b.did', 'b.campaign_id', 'b.active', 'c.name as campaign']);
+            ->get(['b.id', 'b.name', 'b.ip', 'b.did', 'b.campaign_id', 'b.active', 'b.token_hash', 'c.name as campaign']);
         $campaigns = $this->campaigns->scope(DB::table('campaigns')->where('organization_id', $organization)->whereNull('archived_at')->whereNull('parent_id'), $request->user(), $organization)
             ->orderBy('name')->get(['id', 'name']);
 
@@ -53,6 +53,20 @@ final class VoiceBotController
         });
 
         return ApiResponse::success($request, $data);
+    }
+
+    /** A new hand-over token for the bot. It is shown once; the old one stops working. */
+    public function token(VoiceBotRequest $request, int $organization, int $bot): JsonResponse
+    {
+        $token = 'bot_'.bin2hex(random_bytes(24));
+        $data = $this->access->change($request, $organization, 'manage', 'bot.token_created', function () use ($organization, $bot, $token): array {
+            $this->find($organization, $bot);
+            DB::table('voice_bots')->where('id', $bot)->update(['token_hash' => hash('sha256', $token), 'updated_at' => now()]);
+
+            return ['id' => $bot];
+        });
+
+        return ApiResponse::success($request, $data + ['token' => $token], 201);
     }
 
     public function destroy(VoiceBotRequest $request, int $organization, int $bot): JsonResponse
@@ -104,13 +118,13 @@ final class VoiceBotController
     private function one(int $organization, int $id): array
     {
         return $this->present(DB::table('voice_bots as b')->leftJoin('campaigns as c', 'c.id', '=', 'b.campaign_id')->where('b.organization_id', $organization)->where('b.id', $id)
-            ->first(['b.id', 'b.name', 'b.ip', 'b.did', 'b.campaign_id', 'b.active', 'c.name as campaign']));
+            ->first(['b.id', 'b.name', 'b.ip', 'b.did', 'b.campaign_id', 'b.active', 'b.token_hash', 'c.name as campaign']));
     }
 
     /** @return array<string, mixed> */
     private function present(object $bot): array
     {
         return ['id' => (int) $bot->id, 'name' => $bot->name, 'ip' => $bot->ip, 'did' => $bot->did, 'campaign_id' => $bot->campaign_id === null ? null : (int) $bot->campaign_id,
-            'campaign' => $bot->campaign, 'active' => (bool) $bot->active];
+            'campaign' => $bot->campaign, 'active' => (bool) $bot->active, 'has_token' => $bot->token_hash !== null];
     }
 }
