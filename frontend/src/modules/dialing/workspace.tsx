@@ -22,10 +22,10 @@ interface Attempt {
   id: number
   campaign: string
   number: string
-  outcome: 'placed' | 'answered' | 'refused'
+  outcome: 'placed' | 'answered' | 'refused' | 'no_answer'
   placed_at: string
 }
-const attemptLabel = { placed: 'Ringing / no answer', answered: 'Answered', refused: 'Not allowed to call' } as const
+const attemptLabel = { placed: 'Ringing / no answer', answered: 'Answered', refused: 'Not allowed to call', no_answer: 'No answer' } as const
 interface Campaign {
   id: number
   name: string

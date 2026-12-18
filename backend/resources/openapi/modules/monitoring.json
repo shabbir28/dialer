@@ -1319,6 +1319,12 @@
                   "integer",
                   "null"
                 ]
+              },
+              "hopper_target": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -1327,7 +1333,8 @@
               "auto_dial",
               "dialer",
               "ring_seconds",
-              "max_wait_seconds"
+              "max_wait_seconds",
+              "hopper_target"
             ]
           },
           "leads": {

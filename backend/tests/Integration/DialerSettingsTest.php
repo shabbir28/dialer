@@ -1,0 +1,109 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration;
+
+use App\Modules\Dialing\CampaignDialerSettings;
+use App\Modules\Identity\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+final class DialerSettingsTest extends WorkspaceTestCase
+{
+    private int $org;
+    private User $super;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        [$super, $organization] = $this->member();
+        $this->org = $organization->id;
+        $this->super = $super;
+        $this->asMember($super);
+    }
+
+    private function campaign(?int $parent = null): int
+    {
+        return $this->postJson('/api/v1/organizations/'.$this->org.'/campaigns', ['code' => 'D'.Str::upper(Str::random(5)), 'name' => 'Whole '.Str::random(4), 'kind' => 'outreach']
+            + ($parent === null ? [] : ['parent_id' => $parent]))->assertCreated()->json('data.id');
+    }
+
+    private function url(string $suffix = ''): string
+    {
+        return '/api/v1/organizations/'.$this->org.'/dialer-settings'.$suffix;
+    }
+
+    public function test_the_dial_level_ladder_gives_ten_calls_for_level_one_and_grows_to_level_25(): void
+    {
+        self::assertSame([10, 20, 30, 50, 60, 70, 90, 110], array_map(fn (int $l): int => CampaignDialerSettings::hopperTarget($l), range(1, 8)));
+        self::assertGreaterThan(CampaignDialerSettings::hopperTarget(24), CampaignDialerSettings::hopperTarget(25));
+    }
+
+    public function test_settings_are_listed_saved_validated_and_kept_per_whole_campaign(): void
+    {
+        $campaign = $this->campaign();
+        $this->getJson($this->url())->assertOk()->assertJsonPath('data.campaigns.0.id', $campaign)->assertJsonPath('data.campaigns.0.saved', false)
+            ->assertJsonPath('data.campaigns.0.dial_timeout', 37)->assertJsonPath('data.options.dial_levels.0.calls', 10);
+
+        $body = ['dial_level' => 3, 'dial_timeout' => 30, 'time_zones' => ['central'], 'states' => ['TX', 'OK']];
+        $this->putJson($this->url('/'.$campaign), $body)->assertOk()->assertJsonPath('data.hopper_target', 30)->assertJsonPath('data.states', ['TX', 'OK']);
+        $this->getJson($this->url())->assertJsonPath('data.campaigns.0.saved', true)->assertJsonPath('data.campaigns.0.dial_level', 3);
+        $this->assertDatabaseHas('campaign_dialer_settings', ['campaign_id' => $campaign, 'dial_level' => 3, 'dial_timeout' => 30]);
+
+        foreach ([['dial_level' => 26], ['dial_level' => 0], ['dial_timeout' => 5], ['dial_timeout' => 200], ['time_zones' => ['mars']], ['states' => ['ZZ']]] as $bad) {
+            $this->putJson($this->url('/'.$campaign), $bad + $body)->assertUnprocessable();
+        }
+        $this->putJson($this->url('/'.$campaign), ['dial_level' => 2])->assertUnprocessable();
+    }
+
+    public function test_a_group_has_no_settings_of_its_own_and_other_organizations_are_not_reachable(): void
+    {
+        $whole = $this->campaign();
+        $group = $this->campaign($whole);
+        $body = ['dial_level' => 1, 'dial_timeout' => 37, 'time_zones' => [], 'states' => []];
+        $this->putJson($this->url('/'.$group), $body)->assertNotFound();
+        $this->getJson($this->url())->assertJsonCount(1, 'data.campaigns');
+        [, $other] = $this->member();
+        $this->putJson('/api/v1/organizations/'.$other->id.'/dialer-settings/'.$whole, $body)->assertNotFound();
+    }
+
+    public function test_only_members_with_monitoring_manage_can_open_it(): void
+    {
+        $campaign = $this->campaign();
+        $id = $this->postJson('/api/v1/identity/users', ['name' => 'Plain agent', 'email' => 'ds.'.Str::lower(Str::random(6)).'@goconnectivo.com', 'password' => 'Agent-12345678',
+            'role' => 'agent', 'organization_id' => $this->org])->assertCreated()->json('data.id');
+        $this->asMember(User::findOrFail($id));
+        $this->getJson($this->url())->assertForbidden();
+        $this->getJson($this->url('/hopper'))->assertForbidden();
+        $this->putJson($this->url('/'.$campaign), ['dial_level' => 1, 'dial_timeout' => 37, 'time_zones' => [], 'states' => []])->assertForbidden();
+    }
+
+    public function test_the_hopper_shows_ringing_answered_and_rung_out_calls_with_masked_numbers_and_na_disposition(): void
+    {
+        $campaign = $this->campaign();
+        $list = DB::table('lead_lists')->insertGetId(['organization_id' => $this->org, 'name' => 'L', 'fields' => '[]']);
+        $mk = function (string $number, string $outcome, int $secondsAgo) use ($campaign, $list): void {
+            $lead = DB::table('lead_records')->insertGetId(['organization_id' => $this->org, 'list_id' => $list, 'subject_ref' => 'sub_'.Str::lower(Str::random(8)),
+                'attributes' => json_encode(['phone_number' => $number, 'state' => 'TX']), 'provenance' => 'lab']);
+            DB::table('auto_dial_attempts')->insert(['organization_id' => $this->org, 'campaign_id' => $campaign, 'lead_record_id' => $lead, 'number' => $number, 'outcome' => $outcome,
+                'ring_seconds' => 37, 'created_at' => now()->subSeconds($secondsAgo)]);
+        };
+        $mk('14155550101', 'placed', 5);
+        $mk('14155550102', 'answered', 20);
+        $mk('14155550103', 'placed', 600);
+        $mk('14155550104', 'refused', 10);
+
+        $response = $this->getJson($this->url('/hopper'))->assertOk();
+        $calls = collect($response->json('data.calls'))->keyBy('number');
+        self::assertCount(3, $calls, 'refused attempts are not calls');
+        self::assertSame('ringing', $calls['••••0101']['status']);
+        self::assertNull($calls['••••0101']['disposition']);
+        self::assertSame('TX', $calls['••••0101']['state']);
+        self::assertSame('answered', $calls['••••0102']['status']);
+        self::assertSame('no_answer', $calls['••••0103']['status']);
+        self::assertSame('NA', $calls['••••0103']['disposition']);
+        $response->assertJsonPath('data.summary.ringing', 1)->assertJsonPath('data.summary.answered_today', 1)->assertJsonPath('data.summary.no_answer_today', 1);
+        self::assertStringNotContainsString('14155550101', $response->getContent());
+    }
+}

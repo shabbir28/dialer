@@ -331,4 +331,64 @@ final class AutoDialerTest extends WorkspaceTestCase
         $this->assertSame('answered', $rows[0]['outcome']);
         $this->assertSame('Auto', $rows[0]['campaign']);
     }
+
+    private function settings(array $values): void
+    {
+        DB::table('campaign_dialer_settings')->updateOrInsert(['organization_id' => $this->org, 'campaign_id' => $this->campaign],
+            $values + ['dial_level' => 1, 'dial_timeout' => 37, 'time_zones' => '[]', 'states' => '[]', 'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    private function attest(): void
+    {
+        $this->putJson('/api/v1/organizations/'.$this->org.'/lead-lists/'.$this->list.'/consent', ['attested' => true, 'evidence' => 'Consent file CF-2026-12'])->assertOk();
+    }
+
+    public function test_the_dial_level_sets_how_many_calls_ring_together_and_the_dial_timeout_is_used(): void
+    {
+        config(['dialer.auto_dial.any_number' => true]);
+        $this->attest();
+        $this->online('active');
+        foreach (range(101, 114) as $n) {
+            $this->realLead('41555501'.$n % 100 < 10 ? '415555010'.($n % 100) : '4155550'.$n);
+        }
+        $this->settings(['dial_level' => 1, 'dial_timeout' => 25]);
+        $dialer = $this->dialer();
+        for ($i = 0; $i < 14; $i++) {
+            $dialer->tick();
+        }
+        self::assertCount(10, $this->dialed, 'level 1 rings 10 calls together');
+        self::assertSame(25, $this->dialed[0]['ring_seconds']);
+        $this->assertDatabaseHas('auto_dial_attempts', ['organization_id' => $this->org, 'ring_seconds' => 25, 'outcome' => 'placed']);
+        // A higher level lets more ring together.
+        $this->settings(['dial_level' => 2]);
+        for ($i = 0; $i < 14; $i++) {
+            $dialer->tick();
+        }
+        self::assertCount(14, $this->dialed);
+    }
+
+    public function test_calls_that_ring_out_are_closed_as_no_answer_and_free_the_hopper(): void
+    {
+        $this->online('active');
+        $lead = $this->lead(self::LAB);
+        $this->settings([]);
+        $dialer = $this->dialer();
+        self::assertCount(1, $dialer->tick());
+        DB::table('auto_dial_attempts')->update(['created_at' => now()->subMinutes(5)]);
+        $dialer->tick();
+        $this->assertDatabaseHas('auto_dial_attempts', ['lead_record_id' => $lead, 'outcome' => 'no_answer']);
+    }
+
+    public function test_only_the_chosen_states_and_time_zones_are_dialed(): void
+    {
+        $this->online('active');
+        $lead = $this->lead(self::LAB);
+        DB::table('lead_records')->where('id', $lead)->update(['attributes' => json_encode(['phone_number' => self::LAB, 'state' => 'TX'])]);
+        $this->settings(['states' => json_encode(['CA'])]);
+        self::assertCount(0, $this->dialer()->tick());
+        $this->settings(['states' => '[]', 'time_zones' => json_encode(['pacific'])]);
+        self::assertCount(0, $this->dialer()->tick());
+        $this->settings(['states' => '[]', 'time_zones' => json_encode(['central'])]);
+        self::assertCount(1, $this->dialer()->tick());
+    }
 }

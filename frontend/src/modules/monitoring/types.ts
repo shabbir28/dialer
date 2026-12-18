@@ -43,7 +43,7 @@ export type AgentStatus = 'READY' | 'PAUSED' | 'INCALL' | 'RINGING' | 'DISPO'
 export type MainReport = {
   as_of: string
   scope: { label: string; campaign_id: number | null; team_id: number | null; team: string | null }
-  settings: { dial_level: number | null; dial_method: string | null; auto_dial: boolean; dialer: 'ON' | 'OFF'; ring_seconds: number | null; max_wait_seconds: number | null }
+  settings: { dial_level: number | null; hopper_target: number | null; dial_method: string | null; auto_dial: boolean; dialer: 'ON' | 'OFF'; ring_seconds: number | null; max_wait_seconds: number | null }
   leads: { dialable: number; callbacks: number; active_files: number }
   today: { calls: number; answered: number; dropped: number; talk_seconds: number; drop_percent: number }
   live: { active_calls: number; ringing: number; waiting: number; connecting: number; agents_logged_in: number; agents_in_calls: number; agents_waiting: number; agents_paused: number }

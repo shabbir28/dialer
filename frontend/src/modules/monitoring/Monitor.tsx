@@ -223,6 +223,7 @@ export default function Monitor() {
       <section className="rt-stats" aria-label="Dialer statistics">
         <dl>
           <div><dt>DIAL LEVEL:</dt><dd>{report.settings.dial_level ?? '—'}</dd></div>
+          <div><dt>HOPPER (RINGING / TARGET):</dt><dd>{report.settings.hopper_target == null ? '—' : report.ringing_calls.length + ' / ' + report.settings.hopper_target}</dd></div>
           <div><dt>DIALABLE LEADS:</dt><dd>{report.leads.dialable}</dd></div>
           <div><dt>CALLBACKS:</dt><dd>{report.leads.callbacks}</dd></div>
           <div><dt>ACTIVE FILES:</dt><dd>{report.leads.active_files}</dd></div>

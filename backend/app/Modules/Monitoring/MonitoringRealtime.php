@@ -61,7 +61,7 @@ final class MonitoringRealtime
         return [
             'as_of' => $now->toISOString(),
             'scope' => ['label' => $selected?->name ?? 'ALL-ACTIVE CAMPAIGNS', 'campaign_id' => $selected?->id, 'team_id' => $team?->id, 'team' => $team?->name],
-            'settings' => $this->settings($scope, $options, $this->dialing($organization, $scopeIds)),
+            'settings' => $this->settings($scope, $options, $this->dialing($organization, $scopeIds), $this->hopper($organization, $scope)),
             'leads' => $this->leads($organization, $scope, $selected !== null || $allowed !== null ? $scopeIds : null),
             'today' => $calls['today'],
             'live' => [
@@ -128,7 +128,23 @@ final class MonitoringRealtime
         return false;
     }
 
-    private function settings($scope, array $options, bool $dialing = false): array
+    /**
+     * The dial level and the number of calls that ring together (the hopper) of the campaigns in view, from the Dialer Settings screen.
+     *
+     * @return array{level: int|null, target: int}|null null when none of the campaigns has dialer settings
+     */
+    private function hopper(int $organization, $scope): ?array
+    {
+        $rows = DB::table('campaign_dialer_settings')->where('organization_id', $organization)->whereIn('campaign_id', $scope->pluck('id')->all() ?: [0])->get(['dial_level']);
+        if ($rows->isEmpty()) {
+            return null;
+        }
+        $levels = $rows->pluck('dial_level')->unique();
+
+        return ['level' => $levels->count() === 1 ? (int) $levels->first() : null, 'target' => (int) $rows->sum(fn (object $row): int => \App\Modules\Dialing\CampaignDialerSettings::hopperTarget((int) $row->dial_level))];
+    }
+
+    private function settings($scope, array $options, bool $dialing = false, ?array $hopper = null): array
     {
         $values = fn (string $key): array => array_values(array_unique(array_filter(
             array_map(fn (array $o) => $o['values'][$key] ?? null, $options), fn ($v): bool => $v !== null)));
@@ -140,7 +156,8 @@ final class MonitoringRealtime
         $wait = $values('abandon_wait');
 
         return [
-            'dial_level' => $one('dial_level') === null ? null : (float) $one('dial_level'),
+            'dial_level' => $hopper !== null ? $hopper['level'] : ($one('dial_level') === null ? null : (float) $one('dial_level')),
+            'hopper_target' => $hopper['target'] ?? null,
             'dial_method' => count($modes) === 0 ? null : (count($modes) === 1 ? strtoupper((string) $modes[0]) : 'MIXED'),
             'auto_dial' => $auto || $dialing, 'dialer' => $dialing ? 'ON' : 'OFF',
             'ring_seconds' => $ring === [] ? null : (int) max($ring), 'max_wait_seconds' => $wait === [] ? null : (int) max($wait),

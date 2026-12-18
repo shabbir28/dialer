@@ -58,6 +58,7 @@ final class AutoDialer
         }
         $placed = [];
         $this->ready = [];
+        $this->closeRungOut();
         $lists = $this->activeLists();
         foreach ($lists as $organization => $campaigns) {
             foreach ($campaigns as $campaign => $lists) {
@@ -115,6 +116,14 @@ final class AutoDialer
         $ready = count(array_filter($agents, fn (array $a): bool => $a['ready']));
         if ($agents === []) {
             return null;
+        }
+        // A campaign whose dialer settings were saved (Dialer Settings screen) rings as many calls together as its dial level says
+        // (level 1 is 10 calls, level 2 is 20, ...). With nobody ready one call is placed so that it waits in the Queue list.
+        $saved = CampaignDialerSettings::forCampaign($organization, $campaign);
+        if ($saved !== null) {
+            $allowed = $ready > 0 ? $saved['hopper_target'] : 1;
+
+            return $this->ringingAndWaiting($organization, $campaign) >= $allowed ? null : $this->placeNext($organization, $campaign, $lists, $saved);
         }
         $level = $method === 'MANUAL' ? 1 : max(1, (int) floor((float) ($settings['auto_dial_level'] ?? 1)));
         // Ready agents get a call each; with nobody ready one call at a time is placed so it waits in the Queue list.
@@ -177,6 +186,30 @@ final class AutoDialer
         }
     }
 
+    /** Calls that were placed and have not rung out yet. They are marked as not answered once their ring time is over. */
+    private function closeRungOut(): void
+    {
+        DB::table('auto_dial_attempts')->where('outcome', 'placed')
+            ->whereRaw("created_at < now() - ((coalesce(ring_seconds, ?) + 10) * interval '1 second')", [self::RING_SECONDS])->update(['outcome' => 'no_answer']);
+    }
+
+    /** Calls ringing at customers (all groups of the campaign) plus answered calls still waiting in the queue for an agent. */
+    private function ringingAndWaiting(int $organization, int $campaign): int
+    {
+        $group = CampaignDialerSettings::group($organization, CampaignDialerSettings::root($organization, $campaign));
+        $ringing = DB::table('auto_dial_attempts')->where('organization_id', $organization)->whereIn('campaign_id', $group ?: [0])->where('outcome', 'placed')
+            ->whereRaw("created_at > now() - ((coalesce(ring_seconds, ?) + 10) * interval '1 second')", [self::RING_SECONDS])->count();
+
+        return $ringing + $this->waitingInQueue($organization);
+    }
+
+    private function waitingInQueue(int $organization): int
+    {
+        return DB::table('call_records as c')->where('c.organization_id', $organization)->where('c.direction', 'inbound')->where('c.state', 'active')
+            ->where('c.queue_code', 'org'.$organization.'support')->where('c.started_at', '>', now()->subSeconds(150))
+            ->whereNotExists(fn ($legs) => $legs->selectRaw('1')->from('call_legs as l')->whereColumn('l.call_id', 'c.id')->whereNotNull('l.answered_at'))->count();
+    }
+
     private function inFlight(int $organization, int $campaign): int
     {
         $placed = DB::table('auto_dial_attempts')->where('organization_id', $organization)->where('campaign_id', $campaign)->where('outcome', 'placed')
@@ -189,8 +222,9 @@ final class AutoDialer
     }
 
     /** @param list<int> $lists */
-    private function placeNext(int $organization, int $campaign, array $lists): ?int
+    private function placeNext(int $organization, int $campaign, array $lists, ?array $saved = null): ?int
     {
+        $ring = $saved['dial_timeout'] ?? self::RING_SECONDS;
         $query = DB::table('lead_records as r')->where('r.organization_id', $organization)->whereIn('r.list_id', $lists)->whereNull('r.deleted_at')
             ->whereRaw("(r.attributes->>'phone_number') ~ '^[+]?[0-9][0-9 ().-]*$'")
             ->whereRaw("(select count(*) from auto_dial_attempts a where a.lead_record_id = r.id and a.outcome <> 'refused') < ?", [self::MAX_ATTEMPTS])
@@ -209,6 +243,13 @@ final class AutoDialer
             }
             $query->whereRaw("regexp_replace(r.attributes->>'phone_number', '[^0-9]', '', 'g') in (".implode(',', array_fill(0, count($allowed), '?')).')', $allowed);
         }
+        // Only the states the campaign dials (its chosen states, within its chosen time zones); a lead without a state is not dialed then.
+        if ($saved !== null && ($states = CampaignDialerSettings::allowedStates($saved)) !== null) {
+            if ($states === []) {
+                return null;
+            }
+            $query->whereRaw("upper(r.attributes->>'state') in (".implode(',', array_fill(0, count($states), '?')).')', $states);
+        }
         // A list set to random order is dialed in random order; every other list from the top, as uploaded.
         $randomLists = array_values(array_filter($lists, fn (int $l): bool => isset($this->random[$l])));
         $ordered = $randomLists === [] ? $query->orderBy('r.id') : $query->orderByRaw('(case when r.list_id in ('.implode(',', array_map('intval', $randomLists)).') then random() end), r.id');
@@ -222,7 +263,7 @@ final class AutoDialer
                     $outcome = 'refused';
                 } else {
                     $ref = $this->provider->perform($organization, 'auto-dial', ['destination' => $number,
-                        'caller_id' => (string) config('dialer.auto_dial.caller_id'), 'ring_seconds' => self::RING_SECONDS])['provider_ref'];
+                        'caller_id' => (string) config('dialer.auto_dial.caller_id'), 'ring_seconds' => $ring])['provider_ref'];
                     $outcome = 'placed';
                 }
             } catch (ValidationException) {
@@ -230,7 +271,7 @@ final class AutoDialer
                 $outcome = 'refused';
             }
             DB::table('auto_dial_attempts')->insert(['organization_id' => $organization, 'campaign_id' => $campaign, 'lead_record_id' => $lead->id,
-                'number' => substr($number, 0, 16), 'provider_ref' => $ref, 'outcome' => $outcome, 'created_at' => now()]);
+                'number' => substr($number, 0, 16), 'provider_ref' => $ref, 'outcome' => $outcome, 'ring_seconds' => $ring, 'created_at' => now()]);
             if ($outcome === 'placed') {
                 Log::info('auto_dial.placed', ['organization' => $organization, 'campaign' => $campaign, 'lead' => (int) $lead->id]);
 

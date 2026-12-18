@@ -1,0 +1,16 @@
+.ds-card { padding: 20px; margin-bottom: 16px; display: grid; gap: 16px; }
+.ds-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.ds-head h2 { margin: 0; font-size: 18px; }
+.ds-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.ds-set { border: 1px solid var(--border, #d9dee7); border-radius: 8px; padding: 12px; display: grid; gap: 8px; }
+.ds-set legend { font-weight: 600; padding: 0 6px; }
+.ds-states { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 4px 8px; }
+.ds-check { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; }
+.ds-foot { display: flex; justify-content: flex-end; }
+.ds-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.ds-tiles div { background: var(--surface, #fff); border: 1px solid var(--border, #d9dee7); border-radius: 8px; padding: 14px; display: grid; gap: 4px; }
+.ds-tiles b { font-size: 26px; }
+.ds-tiles span { color: var(--muted, #5b6676); font-size: 13px; }
+.ds-table { width: 100%; border-collapse: collapse; }
+.ds-table th, .ds-table td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border, #e6e9ef); }
+.ds-empty { text-align: center; color: var(--muted, #5b6676); padding: 24px; }
