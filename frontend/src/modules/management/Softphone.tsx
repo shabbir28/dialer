@@ -61,7 +61,7 @@ function useTones(enabled: boolean) {
   }
 }
 
-/** A small dial pad for the transfer panel: the digits narrow the extension list (or fill the number box), so no keyboard is needed. */
+/** A small dial pad for the transfer panel (shown on outbound calls only): the digits narrow the extension list (or fill the number box), so no keyboard is needed. */
 function TransferPad({ onDigit, onBack, onClear }: { onDigit: (digit: string) => void; onBack: () => void; onClear: () => void }) {
   return (
     <div className="xfer-pad" role="group" aria-label="Dial pad for the transfer">
@@ -1161,7 +1161,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                         : targets.data?.data.extensions.length
                           ? <Field label="Transfer to"><ExtensionPicker options={targets.data.data.extensions} value={transfer} onChange={setTransfer} query={transferQuery} onQuery={(text) => { setTransferQuery(text); const exact = targets.data?.data.extensions.find((row) => row.number === text.trim()); if (exact && exact.available !== false) setTransfer(exact.number) }} /></Field>
                           : <Field label="Transfer to"><input value={transfer} maxLength={36} onChange={(e) => setTransfer(e.target.value.trim())} placeholder={targets.isPending && targets.fetchStatus !== 'idle' ? 'Loading extensions…' : 'Extension or number'} /></Field>}
-                      {!(transferMode === 'queue' && liveMode) && (
+                      {call?.direction === 'outbound' && !(transferMode === 'queue' && liveMode) && (
                         <TransferPad
                           onDigit={(digit) => targets.data?.data.extensions.length
                             ? (() => { const next = (transferQuery + digit).slice(0, 12); setTransferQuery(next); const exact = targets.data.data.extensions.find((row) => row.number === next); if (exact && exact.available !== false) setTransfer(exact.number) })()
