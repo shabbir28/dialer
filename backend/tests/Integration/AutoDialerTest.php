@@ -242,6 +242,10 @@ final class AutoDialerTest extends WorkspaceTestCase
         $this->postJson($url)->assertOk()->assertJsonPath('data.dispatched', true);
         self::assertSame([['transfer', ['channel' => 'PJSIP/connectivo-0000001a', 'extension' => '1001']]], $moved);
         $this->assertDatabaseHas('identity_audit_events', ['action' => 'softphone.queue.taken', 'resource_id' => (string) $call]);
+        // Agents who are free together reach for the same call: once another agent has claimed it, it is no longer available.
+        \Illuminate\Support\Facades\Cache::put('softphone-queue-take:'.$call, $this->agent->id + 1000, 20);
+        $this->postJson($url)->assertStatus(409);
+        \Illuminate\Support\Facades\Cache::forget('softphone-queue-take:'.$call);
         // A call that is not waiting, or belongs to another workspace, cannot be taken.
         $this->postJson('/api/v1/organizations/'.$this->org.'/softphone/queue/999999999/take')->assertStatus(409);
         DB::table('users')->where('id', $this->agent->id)->update(['receives_queue_calls' => false]);
