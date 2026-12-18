@@ -12,6 +12,9 @@ Route::get('openapi.json', [OperationsController::class, 'specification'])->name
 // A working voice endpoint for trying programmable voice on a number: use its address as the Voice URL.
 Route::match(['get', 'post'], 'voice/demo', \App\Modules\Voice\DemoVoiceController::class)->middleware('throttle:60,1')->name('voice.demo');
 
+// A voice bot says the customer wants an agent. No session: the bot is known by its token and the address it calls from.
+Route::post('bot-handover', \App\Modules\Voice\BotHandoverController::class)->middleware('throttle:120,1')->name('bots.handover');
+
 require __DIR__.'/identity.php';
 require __DIR__.'/key-operations.php';
 
@@ -159,6 +162,7 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         'campaign-dids' => 'campaigns',
         'dial-policy' => 'campaigns',
         'dialer-settings' => 'monitoring',
+        'bots' => 'campaigns',
     ];
     foreach ($modules as $file => $domain) {
         Route::middleware(\App\Modules\Workspace\RequireDomainPermission::class.':'.$domain)->group(__DIR__.'/'.$file.'.php');

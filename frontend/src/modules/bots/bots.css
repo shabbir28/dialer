@@ -5,3 +5,9 @@
 .bots-plan ul { display: grid; gap: 10px; margin: 0 0 14px; padding: 0; list-style: none; }
 .bots-plan li { display: grid; gap: 2px; }
 .bots-plan li span { color: var(--muted); font-size: 13px; }
+.bots-table { width: 100%; border-collapse: collapse; }
+.bots-table th, .bots-table td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border, #e6e9ef); }
+.bots-actions { text-align: right; white-space: nowrap; }
+.bots-note { color: var(--muted); font-size: 13px; margin: 0; }
+.bots-problem { color: #b42318; margin: 0; }
+.bots-token { width: 100%; font-family: ui-monospace, Menlo, Consolas, monospace; margin: 8px 0; }

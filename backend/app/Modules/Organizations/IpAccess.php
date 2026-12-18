@@ -40,7 +40,7 @@ final class IpAccess
         return false;
     }
 
-    private static function matches(string $entry, string $ip): bool
+    public static function matches(string $entry, string $ip): bool
     {
         if ($entry === $ip) {
             return true;

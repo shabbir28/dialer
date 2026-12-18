@@ -1,4 +1,4 @@
-.phone-layout { display: grid; grid-template-columns: minmax(220px, 280px) minmax(0, 440px) minmax(240px, 340px); justify-content: center; align-items: stretch; gap: 20px; min-height: 560px; }
+.phone-layout { display: grid; grid-template-columns: minmax(0, 440px) minmax(240px, 340px); justify-content: center; align-items: stretch; gap: 20px; min-height: 560px; }
 .phone { overflow: hidden; container-type: inline-size; width: 100%; max-width: 440px; margin-inline: auto; }
 .phone > header { display: grid; grid-template-columns: minmax(0, 1fr) 88px auto; align-items: end; gap: 4px 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
 .phone-line { display: grid; min-width: 0; gap: 3px; }

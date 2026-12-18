@@ -86,11 +86,15 @@ final class SoftphoneQueueController
         $channel = DB::table('call_legs')->where('call_id', $call)->whereNull('ended_at')->pluck('leg_ref')
             ->first(fn (string $leg): bool => preg_match('/^PJSIP\/([A-Za-z0-9_-]+)-[0-9a-f]{8}$/D', $leg, $m) === 1 && ! ctype_digit($m[1]) && ! str_starts_with($m[1], 'sa-'));
         abort_if($channel === null, 409, 'That call is no longer waiting.');
+        // Agents who become free together all reach for the oldest call: only the first one gets it, the others take the next.
+        $claim = 'softphone-queue-take:'.$call;
+        abort_unless(\Illuminate\Support\Facades\Cache::add($claim, (int) $request->user()->id, 20) || (string) \Illuminate\Support\Facades\Cache::get($claim) === (string) $request->user()->id, 409, 'That call is no longer waiting.');
         try {
             $outcome = $provider->supports('transfer')
                 ? $provider->perform($organization, 'transfer', ['channel' => $channel, 'extension' => (string) $line->fields['number']])
                 : ['mode' => 'simulation', 'dispatched' => false, 'provider_ref' => 'simulation'];
         } catch (\RuntimeException) {
+            \Illuminate\Support\Facades\Cache::forget($claim);
             abort(409, 'The call server did not accept the request.');
         }
         \App\Modules\Identity\AuditTrail::record($request, 'softphone.queue.taken', 'organization:'.$organization, (string) $call);

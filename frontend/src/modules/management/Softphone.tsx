@@ -579,16 +579,6 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       setRequestingAction(false)
     }
   }
-  // The agent chose "End current call and connect" on a waiting call: the current call ends, and once the phone is ready again that waiting call is taken.
-  const [queueNext, setQueueNext] = useState<number | null>(null)
-  function endCurrentForQueue(id: number) {
-    void authorized('hangup', () => {
-      setQueueNext(id)
-      endedByAgent.current = true
-      if (liveMode) { liveRef.current = false; setLiveMode(false); browser.hangup() }
-      finish('completed')
-    })
-  }
   async function toggleHold() {
     const next = !held
     if (!liveRef.current) { setHeld(next); return }
@@ -932,8 +922,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       </PageHeader>}
       {assignment.isError && <ErrorState message={assignment.error.message} retry={() => void assignment.refetch()} />}
       <div className="phone-layout">
-        <SoftphoneQueue org={org} onTake={() => { takeAt.current = Date.now() }} busy={live && phase === 'connected'} onEndCurrent={endCurrentForQueue}
-          takeNow={queueNext !== null && phase === 'idle' && offerReady ? queueNext : null} onTaken={() => setQueueNext(null)} />
+        <SoftphoneQueue org={org} onTake={() => { takeAt.current = Date.now() }} auto={offerReady && !pauseRequested.current} />
         <section className="panel phone" aria-label="Phone">
           <header>
             <div className="phone-line">

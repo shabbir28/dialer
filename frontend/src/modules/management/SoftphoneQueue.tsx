@@ -1,24 +1,21 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { PhoneIncoming } from 'lucide-react'
 import { apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 
 type QueueCall = { id: number; queue: string; number: string | null; waiting_seconds: number }
 type QueueState = { receives: boolean; total: number; calls: QueueCall[] }
-const clock = (seconds: number) => Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
 
-/** Calls waiting in a queue, oldest first, beside the phone. Refreshes every few seconds; the wait ticks every second between refreshes. */
-export function SoftphoneQueue({ org, busy = false, onEndCurrent, takeNow = null, onTaken, onTake }: {
+/**
+ * Calls waiting in a queue, oldest first. The agent does not see the list: as soon as the phone is free (the last call is over and
+ * its disposition saved) the oldest waiting call is connected by itself. Refreshes every few seconds.
+ */
+export function SoftphoneQueue({ org, auto = false, onTake }: {
   org: number
-  /** The agent pressed Answer: the call that rings next is that call. */
+  /** The phone is free: not on a call, not in wrap-up, not paused, and able to receive. The oldest waiting call is taken. */
+  auto?: boolean
+  /** A call was just taken: the ring that follows is that call and is connected without an Answer press. */
   onTake?: () => void
-  /** The agent is on a call right now: a waiting call can then only be taken by ending the current one. */
-  busy?: boolean
-  onEndCurrent?: (id: number) => void
-  /** A waiting call the agent chose to connect after ending the current call; the phone is ready for it now. */
-  takeNow?: number | null
-  onTaken?: () => void
 }) {
   const { session } = useWorkspace()
   const queue = useQuery({
@@ -31,48 +28,18 @@ export function SoftphoneQueue({ org, busy = false, onEndCurrent, takeNow = null
     mutationFn: (id: number) => { onTake?.(); return apiRequest('/api/v1/organizations/' + org + '/softphone/queue/' + id + '/take', { method: 'POST' }) },
     onSettled: () => { void client.invalidateQueries({ queryKey: ['softphone-queue', org] }) },
   })
-  const hangUp = useMutation({
-    mutationFn: (id: number) => apiRequest('/api/v1/organizations/' + org + '/softphone/queue/' + id + '/hangup', { method: 'POST' }),
-    onSettled: () => { void client.invalidateQueries({ queryKey: ['softphone-queue', org] }) },
-  })
+  // A call that could not be taken is not tried again for a while, so a refusal never turns into a request every two seconds.
+  const tried = useRef(new Map<number, number>())
+  const next = queue.data?.receives ? queue.data.calls.find(call => (tried.current.get(call.id) ?? 0) < Date.now() - 10_000) : undefined
+  const nextId = next?.id
   useEffect(() => {
-    if (takeNow === null) return
-    take.mutate(takeNow, { onSettled: () => onTaken?.() })
-  }, [takeNow]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [])
-  const fetchedAt = queue.dataUpdatedAt || now
-  const waited = (call: QueueCall) => call.waiting_seconds + Math.max(0, Math.floor((now - fetchedAt) / 1000))
-  const data = queue.data
-  return (
-    <aside className="phone-queue" aria-label="Call queue">
-      <header>
-        <PhoneIncoming aria-hidden="true" size={18} />
-        <h2>Queue</h2>
-        <span className="phone-queue-count" aria-label={(data?.total ?? 0) + ' waiting'}>{data?.total ?? 0}</span>
-      </header>
-      {queue.isPending ? <p className="phone-queue-note">Loading the queue…</p>
-        : queue.isError ? <p className="phone-queue-note" role="alert">Could not load the queue.</p>
-        : !data?.receives ? <p className="phone-queue-note">Queue calls are switched off for you.</p>
-        : data.calls.length === 0 ? <p className="phone-queue-note">No calls are waiting.</p>
-        : <ol className="phone-queue-list">
-          {data.calls.map(call => <li key={call.id}>
-            <span><strong>{call.queue}</strong><small>{call.number ?? 'Number hidden'}</small></span>
-            <time aria-label={'Waiting ' + waited(call) + ' seconds'}>{clock(waited(call))}</time>
-            <div className="phone-queue-actions">
-              {busy
-                ? <button type="button" className="phone-queue-swap" disabled={take.isPending || hangUp.isPending} onClick={() => onEndCurrent?.(call.id)}>End current call and connect</button>
-                : <button type="button" className="phone-queue-take" disabled={take.isPending || hangUp.isPending} onClick={() => take.mutate(call.id)}>Answer</button>}
-              <button type="button" className="phone-queue-drop" disabled={take.isPending || hangUp.isPending} onClick={() => hangUp.mutate(call.id)}>Hang up</button>
-            </div>
-          </li>)}
-        </ol>}
-      {hangUp.isError && <small className="phone-queue-note" role="alert">{hangUp.error instanceof Error ? hangUp.error.message : 'The call could not be hung up.'}</small>}
-      {take.isError && <small className="phone-queue-note" role="alert">{take.error instanceof Error ? take.error.message : 'The call could not be taken.'}</small>}
-      {data?.receives && data.total > data.calls.length && <small className="phone-queue-note">Showing the first {data.calls.length} of {data.total}.</small>}
-    </aside>
-  )
+    if (!auto || nextId === undefined || take.isPending) return
+    // A short, slightly random pause: the last call's wrap-up settles first, and agents who are free together do not all grab the same call.
+    const timer = window.setTimeout(() => {
+      tried.current.set(nextId, Date.now())
+      take.mutate(nextId)
+    }, 1200 + Math.floor(Math.random() * 800))
+    return () => window.clearTimeout(timer)
+  }, [auto, nextId, take.isPending]) // eslint-disable-line react-hooks/exhaustive-deps
+  return null
 }
