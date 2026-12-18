@@ -407,4 +407,74 @@ final class AutoDialerTest extends WorkspaceTestCase
         self::assertCount(10, $this->dialed);
         self::assertSame(10, DB::table('auto_dial_attempts')->where('outcome', 'placed')->count());
     }
+
+    /** @return list<string> the destinations dialed by the next round, with every lead given the state in the same order */
+    private function dialStates(array $states): array
+    {
+        config(['dialer.auto_dial.any_number' => true]);
+        $this->attest();
+        $this->online('active');
+        $n = 0;
+        foreach ($states as $state) {
+            $lead = $this->realLead('41555502'.str_pad((string) $n++, 2, '0', STR_PAD_LEFT));
+            DB::table('lead_records')->where('id', $lead)->update(['attributes' => json_encode(['phone_number' => '41555502'.str_pad((string) ($n - 1), 2, '0', STR_PAD_LEFT), 'state' => $state])]);
+        }
+
+        return [];
+    }
+
+    /** @return list<string> the state of every lead that is ringing now, upper case */
+    private function placedStates(): array
+    {
+        return DB::table('auto_dial_attempts as a')->join('lead_records as r', 'r.id', '=', 'a.lead_record_id')->where('a.outcome', 'placed')
+            ->selectRaw("upper(r.attributes->>'state') as st")->pluck('st')->all();
+    }
+
+    public function test_choosing_texas_dials_only_texas_numbers(): void
+    {
+        $this->dialStates(['TX', 'CA', 'NY', 'TX', 'FL', 'tx']);
+        $this->settings(['dial_level' => 3, 'states' => json_encode(['TX'])]);
+        $this->dialer()->tick();
+        $states = $this->placedStates();
+        sort($states);
+        self::assertSame(['TX', 'TX', 'TX'], $states, 'only the Texas numbers ring');
+        self::assertCount(3, $this->dialed);
+        // Two states: both are dialed, the others are still left alone.
+        DB::table('auto_dial_attempts')->delete();
+        $this->dialed = [];
+        $this->settings(['dial_level' => 3, 'states' => json_encode(['CA', 'NY'])]);
+        $this->dialer()->tick();
+        self::assertCount(2, $this->dialed);
+    }
+
+    public function test_a_time_zone_dials_only_the_states_in_that_zone(): void
+    {
+        $this->dialStates(['TX', 'CA', 'NY', 'FL', 'IL', 'AZ', 'WA']);
+        $this->settings(['dial_level' => 3, 'time_zones' => json_encode(['pacific'])]);
+        $this->dialer()->tick();
+        $got = $this->placedStates();
+        sort($got);
+        self::assertSame(['CA', 'WA'], $got);
+        // Pacific and Central together, narrowed by a state inside them: only that state.
+        DB::table('auto_dial_attempts')->delete();
+        $this->settings(['dial_level' => 3, 'time_zones' => json_encode(['pacific', 'central']), 'states' => json_encode(['TX', 'NY'])]);
+        $this->dialer()->tick();
+        $got = $this->placedStates();
+        self::assertSame(['TX'], $got, 'NY is outside the chosen zones, so it is never dialed');
+    }
+
+    public function test_a_campaign_with_an_active_bot_hands_the_answered_customer_to_the_bot_first(): void
+    {
+        $this->online('active');
+        $this->lead(self::LAB);
+        $dialer = $this->dialer();
+        DB::table('voice_bots')->insert(['organization_id' => $this->org, 'name' => 'Voice bot', 'ip' => '203.0.113.10', 'did' => '4425550100', 'campaign_id' => $this->campaign, 'active' => false, 'created_at' => now(), 'updated_at' => now()]);
+        self::assertCount(1, $dialer->tick());
+        self::assertArrayNotHasKey('bot_did', $this->dialed[0], 'a bot that is switched off takes no calls');
+        DB::table('auto_dial_attempts')->delete();
+        $this->dialed = [];
+        DB::table('voice_bots')->update(['active' => true]);
+        self::assertCount(1, $dialer->tick());
+        self::assertSame('4425550100', $this->dialed[0]['bot_did']);
+    }
 }

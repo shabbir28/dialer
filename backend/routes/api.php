@@ -159,6 +159,7 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         'campaign-dids' => 'campaigns',
         'dial-policy' => 'campaigns',
         'dialer-settings' => 'monitoring',
+        'bots' => 'campaigns',
     ];
     foreach ($modules as $file => $domain) {
         Route::middleware(\App\Modules\Workspace\RequireDomainPermission::class.':'.$domain)->group(__DIR__.'/'.$file.'.php');

@@ -9,6 +9,7 @@ use App\Modules\CallControl\OriginateGuard;
 use App\Modules\CallControl\PhoneNumber;
 use App\Modules\Provider\AsteriskCallProvider;
 use App\Modules\Provider\CallProvider;
+use App\Modules\Voice\VoiceBots;
 use App\Modules\Workspace\ConfigurationRecord;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -222,6 +223,8 @@ final class AutoDialer
     private function placeNext(int $organization, int $campaign, array $lists, array $saved): ?int
     {
         $ring = $saved['dial_timeout'];
+        // An active bot of the campaign takes the answered customer first and hands the call to an agent.
+        $bot = VoiceBots::forCampaign($organization, $campaign);
         $query = DB::table('lead_records as r')->where('r.organization_id', $organization)->whereIn('r.list_id', $lists)->whereNull('r.deleted_at')
             ->whereRaw("(r.attributes->>'phone_number') ~ '^[+]?[0-9][0-9 ().-]*$'")
             ->whereRaw("(select count(*) from auto_dial_attempts a where a.lead_record_id = r.id and a.outcome <> 'refused') < ?", [self::MAX_ATTEMPTS])
@@ -270,7 +273,7 @@ final class AutoDialer
                     $outcome = 'refused';
                 } else {
                     $ref = $this->provider->perform($organization, 'auto-dial', ['destination' => $number,
-                        'caller_id' => (string) config('dialer.auto_dial.caller_id'), 'ring_seconds' => $ring])['provider_ref'];
+                        'caller_id' => (string) config('dialer.auto_dial.caller_id'), 'ring_seconds' => $ring] + ($bot === null ? [] : ['bot_did' => $bot['did']]))['provider_ref'];
                     $outcome = 'placed';
                 }
             } catch (ValidationException) {

@@ -1,32 +1,169 @@
+import { useState, type FormEvent } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bot, Settings2 } from 'lucide-react'
-import { PageHeader, Status } from '../../ui'
+import { Button, EmptyState, ErrorState, Field, Modal, PageHeader, Skeleton, Status } from '../../ui'
+import { useWorkspace } from '../../workspace-context'
+import { apiRequest } from '../../workspace-api'
 import type { WorkspacePage } from '../../workspace-types'
 import './bots.css'
 
-const PLANNED = [
-  { title: 'Bot calls for each campaign', text: 'Choose which campaigns a bot calls for. Different campaigns can use different bots.' },
-  { title: 'Hand over to an agent', text: 'When a bot call connects with a person, it is transferred to an available agent of that campaign.' },
-  { title: 'Lead feed', text: 'Bot calls, lead files or both. The choice is made on the Lead Lists page and is saved already.' },
-]
-
-function Planned({ settings }: { settings: boolean }) {
-  return <div className="bots-page">
-    <PageHeader title={settings ? 'Bot Settings' : 'Bots'} description={settings ? 'Controls for the bot dialer.' : 'Automated outbound calling that hands people over to agents.'}>
-      <Status>Coming soon</Status>
-    </PageHeader>
-    <section className="panel bots-soon" role="status">
-      <h2>Coming soon</h2>
-      <p>Bots are not connected yet. The connection will be added in a few days. Until then every call comes from lead files and nothing is dialed by a bot.</p>
-    </section>
-    <section className="panel bots-plan">
-      <h2>{settings ? 'Settings that will be available' : 'What bots will do'}</h2>
-      <ul>{PLANNED.map(item => <li key={item.title}><strong>{item.title}</strong><span>{item.text}</span></li>)}</ul>
-      <label className="checkbox-row"><input type="checkbox" disabled /> {' '}Bot on: transfer connected calls from bots to agents (available when bots are connected)</label>
-    </section>
-  </div>
+interface VoiceBot {
+  id: number
+  name: string
+  ip: string
+  did: string | null
+  campaign_id: number | null
+  campaign: string | null
+  active: boolean
 }
-const Bots = () => <Planned settings={false} />
-const BotSettings = () => <Planned settings />
+interface BotsResponse {
+  bots: VoiceBot[]
+  campaigns: { id: number; name: string }[]
+}
+interface Draft {
+  name: string
+  ip: string
+  did: string
+  campaign_id: string
+  active: boolean
+}
+const blank: Draft = { name: '', ip: '', did: '', campaign_id: '', active: false }
+
+/** Registers the voice bots: the name, the IP address the call server accepts the bot from, an optional DID and the whole campaign it works for. */
+function Bots() {
+  const { orgId, notify } = useWorkspace(),
+    client = useQueryClient()
+  const url = '/api/v1/organizations/' + orgId + '/bots'
+  const [editing, setEditing] = useState<{ id: number | null; draft: Draft } | null>(null),
+    [problem, setProblem] = useState('')
+  const list = useQuery({
+    queryKey: ['voice-bots', orgId],
+    enabled: Boolean(orgId),
+    queryFn: ({ signal }) => apiRequest<BotsResponse>(url, { signal }).then((r) => r.data),
+  })
+  const save = useMutation({
+    mutationFn: ({ id, draft }: { id: number | null; draft: Draft }) =>
+      apiRequest(id === null ? url : url + '/' + id, {
+        method: id === null ? 'POST' : 'PUT',
+        body: JSON.stringify({
+          name: draft.name.trim(),
+          ip: draft.ip.trim(),
+          did: draft.did.replace(/\D/g, '') || null,
+          campaign_id: draft.campaign_id === '' ? null : Number(draft.campaign_id),
+          active: draft.active,
+        }),
+      }),
+    onSuccess: async () => {
+      setEditing(null)
+      setProblem('')
+      notify('Bot saved')
+      await client.invalidateQueries({ queryKey: ['voice-bots'] })
+    },
+    onError: (cause) => setProblem(cause instanceof Error ? cause.message : 'The bot could not be saved'),
+  })
+  const remove = useMutation({
+    mutationFn: (id: number) => apiRequest(url + '/' + id, { method: 'DELETE' }),
+    onSuccess: async () => {
+      notify('Bot removed')
+      await client.invalidateQueries({ queryKey: ['voice-bots'] })
+    },
+    onError: (cause) => notify(cause instanceof Error ? cause.message : 'The bot could not be removed'),
+  })
+  if (!orgId) return <EmptyState title="Select an organization" />
+  const open = (bot?: VoiceBot) => {
+    setProblem('')
+    setEditing(
+      bot
+        ? { id: bot.id, draft: { name: bot.name, ip: bot.ip, did: bot.did ?? '', campaign_id: bot.campaign_id === null ? '' : String(bot.campaign_id), active: bot.active } }
+        : { id: null, draft: blank },
+    )
+  }
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    if (editing) save.mutate(editing)
+  }
+  const set = (patch: Partial<Draft>) => editing && setEditing({ ...editing, draft: { ...editing.draft, ...patch } })
+  return (
+    <div className="bots-page">
+      <PageHeader title="Bots" description="A voice bot talks to the customer first, then hands the call to a free agent of the campaign.">
+        <Button variant="primary" onClick={() => open()}>Add bot</Button>
+      </PageHeader>
+      {list.isLoading ? (
+        <Skeleton />
+      ) : list.isError || !list.data ? (
+        <ErrorState message="Could not load the bots." retry={() => void list.refetch()} />
+      ) : list.data.bots.length === 0 ? (
+        <section className="panel bots-soon" role="status">
+          <h2>No bots yet</h2>
+          <p>Add a bot with its name and the IP address it calls from. Give it a DID and a campaign, then switch it on, and that campaign&apos;s answered calls go to the bot first.</p>
+        </section>
+      ) : (
+        <section className="panel">
+          <table className="bots-table">
+            <thead>
+              <tr>{['Name', 'Allowed IP', 'DID', 'Campaign', 'State', ''].map((h) => <th key={h}>{h}</th>)}</tr>
+            </thead>
+            <tbody>
+              {list.data.bots.map((bot) => (
+                <tr key={bot.id}>
+                  <td>{bot.name}</td>
+                  <td>{bot.ip}</td>
+                  <td>{bot.did ?? '—'}</td>
+                  <td>{bot.campaign ?? '—'}</td>
+                  <td><Status tone={bot.active ? 'good' : 'neutral'}>{bot.active ? 'On' : 'Off'}</Status></td>
+                  <td className="bots-actions">
+                    <Button variant="quiet" onClick={() => open(bot)}>Edit</Button>
+                    <Button variant="quiet" disabled={remove.isPending} onClick={() => { if (window.confirm('Remove the bot ' + bot.name + '?')) remove.mutate(bot.id) }}>Remove</Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+      <p className="bots-note">
+        The call server must accept the bot&apos;s IP address and know its number before a bot is switched on: that is set up on the call server by its operator. A bot that is Off, or has no DID, takes no calls.
+      </p>
+      {editing && (
+        <Modal title={editing.id === null ? 'Add bot' : 'Edit bot'} onClose={() => { if (!save.isPending) setEditing(null) }}>
+          <form className="space-y-4" onSubmit={submit}>
+            <Field label="Bot name"><input required maxLength={60} value={editing.draft.name} onChange={(e) => set({ name: e.target.value })} /></Field>
+            <Field label="Allowed IP address (or range, e.g. 203.0.113.0/24)"><input required maxLength={64} value={editing.draft.ip} onChange={(e) => set({ ip: e.target.value })} /></Field>
+            <Field label="DID (optional)"><input inputMode="numeric" maxLength={20} value={editing.draft.did} onChange={(e) => set({ did: e.target.value.replace(/[^\d]/g, '') })} /></Field>
+            <Field label="Campaign">
+              <select value={editing.draft.campaign_id} onChange={(e) => set({ campaign_id: e.target.value })}>
+                <option value="">No campaign</option>
+                {list.data?.campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </Field>
+            <label className="checkbox-row">
+              <input type="checkbox" checked={editing.draft.active} onChange={(e) => set({ active: e.target.checked })} /> Bot on: the whole campaign&apos;s answered calls go to the bot first (needs a DID)
+            </label>
+            {problem && <p role="alert" className="bots-problem">{problem}</p>}
+            <Button type="submit" variant="primary" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save'}</Button>
+          </form>
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+/** Bot Settings: what the bot switch does. The per-campaign switch lives on each bot. */
+function BotSettings() {
+  return (
+    <div className="bots-page">
+      <PageHeader title="Bot Settings" description="How bot calls work." />
+      <section className="panel bots-plan">
+        <h2>Flow</h2>
+        <ul>
+          <li><strong>Dialer calls the customer</strong><span>The campaign&apos;s hopper rings the numbers as set in Dialer Settings (level, timeout, time zones, states).</span></li>
+          <li><strong>Bot talks first</strong><span>When the customer answers, the call goes to the campaign&apos;s bot (the bot that is On and has a DID).</span></li>
+          <li><strong>Hand over to an agent</strong><span>When the bot is done, the customer is connected to a free agent of the campaign.</span></li>
+        </ul>
+      </section>
+    </div>
+  )
+}
 
 export default [
   { path: '/bots', title: 'Bots', group: 'Bots', icon: Bot, authenticated: true, permission: 'campaigns.read', requiresOrg: true, Component: Bots },
