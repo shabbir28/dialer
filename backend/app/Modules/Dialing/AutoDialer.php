@@ -273,7 +273,7 @@ final class AutoDialer
                     $outcome = 'refused';
                 } else {
                     $ref = $this->provider->perform($organization, 'auto-dial', ['destination' => $number,
-                        'caller_id' => (string) config('dialer.auto_dial.caller_id'), 'ring_seconds' => $ring] + ($bot === null ? [] : ['bot_did' => $bot['did']]))['provider_ref'];
+                        'caller_id' => (string) config('dialer.auto_dial.caller_id'), 'ring_seconds' => $ring] + ($bot === null ? [] : ['bot_did' => $bot['did'], 'bot_endpoint' => $bot['endpoint']]))['provider_ref'];
                     $outcome = 'placed';
                 }
             } catch (ValidationException) {

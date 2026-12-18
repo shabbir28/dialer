@@ -98,6 +98,9 @@ final class VoiceBotController
         if ($input['active'] === true && $input['did'] === null) {
             $errors['did'] = ['A bot needs its DID before it can be switched on.'];
         }
+        if ($input['active'] === true && VoiceBots::endpointFor($input['ip']) === null) {
+            $errors['ip'] = ['To switch a bot on, give the one IPv4 address it calls from (not a range).'];
+        }
         if ($input['active'] === true && $input['campaign_id'] !== null
             && DB::table('voice_bots')->where('organization_id', $organization)->where('campaign_id', $input['campaign_id'])->where('active', true)->when($self !== null, fn ($q) => $q->where('id', '<>', $self))->exists()) {
             $errors['campaign_id'] = ['This campaign already has an active bot.'];

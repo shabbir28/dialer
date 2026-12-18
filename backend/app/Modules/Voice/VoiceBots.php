@@ -25,6 +25,16 @@ final class VoiceBots
         return preg_match('/^[0-9]{1,3}$/D', $parts[1]) === 1 && (int) $parts[1] <= $max;
     }
 
+    /**
+     * The call server endpoint of a bot that calls from one public IPv4 address: the SIP Trunk Inventory (IP allowlist) makes it as trk-<address>.
+     * A range or an IPv6 address has no single endpoint to dial, so such a bot cannot take the dialer's calls.
+     */
+    public static function endpointFor(string $address): ?string
+    {
+        return preg_match('/^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$/D', $address) === 1 && filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false
+            ? 'trk-'.str_replace('.', '-', $address) : null;
+    }
+
     /** The address as it is compared with the caller's: IPv6 in its short form, a range keeps its mask. */
     public static function normalizeAddress(string $value): string
     {
@@ -37,13 +47,14 @@ final class VoiceBots
     /**
      * The bot that takes a campaign's answered calls first: active, with a number to reach it, linked to the whole campaign.
      *
-     * @return array{id: int, name: string, did: string}|null
+     * @return array{id: int, name: string, did: string, endpoint: string}|null
      */
     public static function forCampaign(int $organization, int $campaign): ?array
     {
         $root = CampaignDialerSettings::root($organization, $campaign);
-        $bot = DB::table('voice_bots')->where('organization_id', $organization)->where('campaign_id', $root)->where('active', true)->whereNotNull('did')->orderBy('id')->first(['id', 'name', 'did']);
+        $bot = DB::table('voice_bots')->where('organization_id', $organization)->where('campaign_id', $root)->where('active', true)->whereNotNull('did')->orderBy('id')->first(['id', 'name', 'did', 'ip']);
+        $endpoint = $bot === null ? null : self::endpointFor((string) $bot->ip);
 
-        return $bot === null ? null : ['id' => (int) $bot->id, 'name' => (string) $bot->name, 'did' => (string) $bot->did];
+        return $bot === null || $endpoint === null ? null : ['id' => (int) $bot->id, 'name' => (string) $bot->name, 'did' => (string) $bot->did, 'endpoint' => $endpoint];
     }
 }

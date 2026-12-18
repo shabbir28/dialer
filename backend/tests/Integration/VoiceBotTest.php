@@ -36,16 +36,20 @@ final class VoiceBotTest extends WorkspaceTestCase
     {
         $id = $this->postJson($this->url(), $this->body(['did' => '(442) 555-0100']))->assertCreated()->assertJsonPath('data.did', '4425550100')->assertJsonPath('data.active', false)->json('data.id');
         $this->getJson($this->url())->assertOk()->assertJsonPath('data.bots.0.name', 'Voice bot')->assertJsonPath('data.bots.0.campaign', 'Bot campaign')->assertJsonPath('data.campaigns.0.id', $this->campaign);
-        $this->putJson($this->url('/'.$id), $this->body(['did' => '4425550100', 'active' => true, 'ip' => '2001:db8::/32']))->assertOk()->assertJsonPath('data.active', true);
-        self::assertSame('Voice bot', VoiceBots::forCampaign($this->org, $this->campaign)['name']);
-        $this->deleteJson($this->url('/'.$id))->assertOk();
+        $this->putJson($this->url('/'.$id), $this->body(['did' => '77777', 'active' => true, 'ip' => '65.108.15.117']))->assertOk()->assertJsonPath('data.active', true)->assertJsonPath('data.did', '77777');
+        self::assertSame(['id' => (int) $id, 'name' => 'Voice bot', 'did' => '77777', 'endpoint' => 'trk-65-108-15-117'], VoiceBots::forCampaign($this->org, $this->campaign));
+        // A range or an IPv6 address has no single address to dial, so such a bot cannot be switched on.
+        $this->putJson($this->url('/'.$id), $this->body(['did' => '77777', 'active' => true, 'ip' => '10.0.0.0/8']))->assertUnprocessable();
+        $this->putJson($this->url('/'.$id), $this->body(['did' => '77777', 'active' => true, 'ip' => '2001:db8::1']))->assertUnprocessable();
+        $this->putJson($this->url('/'.$id), $this->body(['did' => '77777', 'active' => true, 'ip' => '65.108.15.117']))->assertOk();
+                $this->deleteJson($this->url('/'.$id))->assertOk();
         self::assertNull(VoiceBots::forCampaign($this->org, $this->campaign));
         $this->putJson($this->url('/'.$id), $this->body())->assertNotFound();
     }
 
     public function test_the_ip_name_did_and_campaign_are_validated(): void
     {
-        foreach ([['ip' => 'not-an-ip'], ['ip' => '10.0.0.1/40'], ['ip' => '10.0.0.1/24/3'], ['name' => ''], ['name' => 'bad;name'], ['did' => '123'], ['campaign_id' => 99999999]] as $bad) {
+        foreach ([['ip' => 'not-an-ip'], ['ip' => '10.0.0.1/40'], ['ip' => '10.0.0.1/24/3'], ['name' => ''], ['name' => 'bad;name'], ['did' => '12'], ['campaign_id' => 99999999]] as $bad) {
             $this->postJson($this->url(), $this->body($bad))->assertUnprocessable();
         }
         $this->postJson($this->url(), $this->body(['ip' => '10.0.0.0/8']))->assertCreated();

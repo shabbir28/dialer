@@ -480,5 +480,6 @@ final class AutoDialerTest extends WorkspaceTestCase
         DB::table('voice_bots')->update(['active' => true]);
         self::assertCount(1, $dialer->tick());
         self::assertSame('4425550100', $this->dialed[0]['bot_did']);
+        self::assertSame('trk-203-0-113-10', $this->dialed[0]['bot_endpoint']);
     }
 }

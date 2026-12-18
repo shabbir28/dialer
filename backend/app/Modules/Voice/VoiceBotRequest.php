@@ -47,7 +47,7 @@ final class VoiceBotRequest extends ApiRequest
                     $fail('The IP address must be an IPv4 or IPv6 address, or a range such as 203.0.113.0/24.');
                 }
             }],
-            'did' => ['present', 'nullable', 'string', 'regex:/^[0-9]{7,15}$/D'],
+            'did' => ['present', 'nullable', 'string', 'regex:/^[0-9]{3,15}$/D'],
             'campaign_id' => ['present', 'nullable', 'integer:strict', 'min:1'],
             'active' => ['required', 'boolean:strict'],
         ];

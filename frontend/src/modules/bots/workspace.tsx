@@ -148,8 +148,8 @@ function Bots() {
         <Modal title={editing.id === null ? 'Add bot' : 'Edit bot'} onClose={() => { if (!save.isPending) setEditing(null) }}>
           <form className="space-y-4" onSubmit={submit}>
             <Field label="Bot name"><input required maxLength={60} value={editing.draft.name} onChange={(e) => set({ name: e.target.value })} /></Field>
-            <Field label="Allowed IP address (or range, e.g. 203.0.113.0/24)"><input required maxLength={64} value={editing.draft.ip} onChange={(e) => set({ ip: e.target.value })} /></Field>
-            <Field label="DID (optional)"><input inputMode="numeric" maxLength={20} value={editing.draft.did} onChange={(e) => set({ did: e.target.value.replace(/[^\d]/g, '') })} /></Field>
+            <Field label="Allowed IP address (one IPv4 address is needed to switch the bot on)"><input required maxLength={64} value={editing.draft.ip} onChange={(e) => set({ ip: e.target.value })} /></Field>
+            <Field label="DID or extension of the bot (optional, e.g. 77777)"><input inputMode="numeric" maxLength={20} value={editing.draft.did} onChange={(e) => set({ did: e.target.value.replace(/[^\d]/g, '') })} /></Field>
             <Field label="Campaign">
               <select value={editing.draft.campaign_id} onChange={(e) => set({ campaign_id: e.target.value })}>
                 <option value="">No campaign</option>
