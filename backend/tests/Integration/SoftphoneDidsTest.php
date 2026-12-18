@@ -128,6 +128,31 @@ final class SoftphoneDidsTest extends TestCase
         $this->putJson($this->url('numbers'), ['inbound' => '2054600276'])->assertForbidden();
     }
 
+    public function test_a_number_can_be_removed_from_the_inventory_unless_it_is_still_in_use(): void
+    {
+        $base = '/api/v1/organizations/'.$this->org->id.'/inbound/destinations/';
+        $id = fn (string $code): int => (int) DB::table('inbound_destinations')->where('organization_id', $this->org->id)->where('code', $code)->value('id');
+        $this->as($this->admin);
+
+        // Used as the outbound number of extension 1001 and added to a campaign: refused with the reason.
+        $caller = $this->number('did_14425293660', 'Caller ID', []);
+        $this->deleteJson($base.$caller)->assertUnprocessable()->assertJsonFragment(['number' => ['This number cannot be removed yet: it is the outbound number of extension 1001.']]);
+        $campaign = DB::table('campaigns')->insertGetId(['organization_id' => $this->org->id, 'code' => 'RM'.Str::upper(Str::random(5)), 'name' => 'Removal', 'kind' => 'outreach', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('campaign_dids')->insert(['organization_id' => $this->org->id, 'campaign_id' => $campaign, 'did' => '2054600276', 'scope' => 'campaign', 'carrier_codes' => '[]', 'created_at' => now(), 'updated_at' => now()]);
+        $this->deleteJson($base.$id('did_12054600276'))->assertUnprocessable();
+
+        // A free number goes, with its settings; a missing one is 404; an agent cannot remove numbers.
+        $draft = $id('did_12054600277');
+        $this->as($this->manager);
+        $this->deleteJson($base.$draft)->assertForbidden();
+        $this->as($this->admin);
+        $this->deleteJson($base.$draft)->assertOk()->assertJsonPath('data.id', $draft);
+        $this->assertFalse(DB::table('inbound_destinations')->where('id', $draft)->exists());
+        $this->assertFalse(ConfigurationRecord::where('kind', 'did-preferences')->where('name', (string) $draft)->exists());
+        $this->deleteJson($base.$draft)->assertNotFound();
+        $this->assertTrue(DB::table('inbound_destinations')->where('id', $id('did_12054600275'))->exists());
+    }
+
     public function test_the_numbers_are_scoped_to_the_workspace(): void
     {
         $other = Organization::create(['name' => (string) Str::uuid()]);
