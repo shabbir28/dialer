@@ -1,28 +1,73 @@
-.ds-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; align-items: start; }
-.ds-card { padding: 20px; display: grid; gap: 16px; }
-.ds-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.ds-head h2 { margin: 0; font-size: 18px; }
-.ds-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-.ds-set { border: 1px solid var(--border, #d9dee7); border-radius: 8px; padding: 12px; display: grid; gap: 8px; }
-.ds-set legend { font-weight: 600; padding: 0 6px; }
-.ds-states { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 4px 8px; }
-.ds-check { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; }
-.ds-foot { display: flex; justify-content: flex-end; }
-.ds-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
-.ds-tiles div { background: var(--surface, #fff); border: 1px solid var(--border, #d9dee7); border-radius: 8px; padding: 14px; display: grid; gap: 4px; }
-.ds-tiles b { font-size: 26px; }
-.ds-tiles span { color: var(--muted, #5b6676); font-size: 13px; }
-.ds-table { width: 100%; border-collapse: collapse; }
-.ds-table th, .ds-table td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border, #e6e9ef); }
-.ds-empty { text-align: center; color: var(--muted, #5b6676); padding: 24px; }
-.ds-input { width: 100%; max-width: 120px; font-variant-numeric: tabular-nums; }
-.ds-bad { color: #b42318; }
-.ds-box { border: 1px solid var(--border, #d9dee7); border-radius: 10px; background: var(--surface, #fff); overflow: hidden; }
-.ds-box-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border, #e6e9ef); }
-.ds-box-head h2 { margin: 0; font-size: 16px; }
-.ds-box-body { max-height: 520px; overflow: auto; }
-.ds-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #98a2b3; margin-right: 4px; }
-.ds-dot.on { background: #f79009; }
-.ds-dot.on { animation: ds-pulse 1s infinite; }
-.ds-ringing { background: rgba(247, 144, 9, 0.08); }
-@keyframes ds-pulse { 50% { opacity: 0.3; } }
+/* Dialer Settings — one row per campaign; `:root:root` beats the shared label/field rules. */
+:root:root .dset-page { gap: 10px; }
+:root:root .dset-page .sc-tabs { gap: 6px; justify-content: flex-start; margin: 0; }
+:root:root .dset-page .sc-tabs button { padding: 4px 12px; font-size: 12.5px; border-radius: 999px; }
+
+:root:root .dset-wrap { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; }
+:root:root .dset-list { width: 100%; border-collapse: collapse; }
+:root:root .dset-list th { padding: 6px 12px; text-align: left; font-size: 11px; font-weight: 600; color: var(--quiet); border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--ink) 4%, transparent); white-space: nowrap; }
+:root:root .dset-list td { padding: 6px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+:root:root .dset-list tbody tr:last-child td { border-bottom: 0; }
+:root:root .dset-row-main.open td { border-bottom-color: transparent; }
+:root:root .dset-name { display: grid; gap: 1px; min-width: 150px; }
+:root:root .dset-name strong { font-size: 13px; font-weight: 600; }
+:root:root .dset-state { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--quiet); }
+:root:root .dset-state i { width: 6px; height: 6px; border-radius: 50%; background: #98a2b3; }
+:root:root .dset-state.on { color: #f79009; }
+:root:root .dset-state.on i { background: #f79009; animation: dset-pulse 1s infinite; }
+:root:root .dset-select { width: 160px; max-width: 100%; height: 32px; min-height: 32px; padding: 0 26px 0 10px; font-size: 12.5px; font-weight: 500; border: 1px solid color-mix(in srgb, var(--ink) 28%, transparent); border-radius: 8px; background-color: var(--surface); color: var(--ink); cursor: pointer; }
+:root:root .dset-select:hover, :root:root .dset-select:focus-visible { border-color: var(--accent); outline: none; }
+:root:root .dset-timeout { display: inline-flex; align-items: center; gap: 6px; width: 98px; height: 32px; margin: 0; padding: 0 0 0 10px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--ink) 28%, transparent); border-radius: 8px; background: var(--surface); color: var(--ink); cursor: text; }
+:root:root .dset-timeout:focus-within { border-color: var(--accent); }
+:root:root .dset-timeout:has(input[aria-invalid='true']) { border-color: #e5484d; }
+:root:root .dset-timeout input { flex: 1; min-width: 0; width: 100%; height: auto; min-height: 0; padding: 0; border: 0 !important; border-radius: 0; background: transparent !important; box-shadow: none !important; text-align: right; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+:root:root .dset-timeout input:focus { outline: none; }
+:root:root .dset-timeout > span:not(.dset-arrows) { font-size: 11.5px; color: var(--quiet); }
+:root:root .dset-arrows { display: grid; grid-template-rows: 1fr 1fr; align-self: stretch; margin: 0; border-left: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); }
+:root:root .dset-arrows button { display: grid; place-items: center; width: 22px; padding: 0; border: 0; background: transparent; color: var(--quiet); cursor: pointer; }
+:root:root .dset-arrows button:hover { color: var(--ink); background: color-mix(in srgb, var(--accent) 24%, transparent); }
+:root:root .dset-cover { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-width: 220px; max-width: 320px; height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--ink); cursor: pointer; text-align: left; }
+:root:root .dset-cover:hover, :root:root .dset-cover[aria-expanded='true'] { border-color: var(--accent); }
+:root:root .dset-cover span { display: grid; min-width: 0; line-height: 1.25; }
+:root:root .dset-cover b { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root:root .dset-cover small { font-size: 11px; color: var(--quiet); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root:root .dset-cover svg { flex: none; color: var(--quiet); transition: transform 0.15s; }
+:root:root .dset-cover[aria-expanded='true'] svg { transform: rotate(180deg); }
+:root:root .dset-act { text-align: right; width: 1%; white-space: nowrap; }
+:root:root .dset-act .btn { min-height: 28px; padding: 0 14px; font-size: 12.5px; }
+:root:root .dset-row-open td { padding: 0 12px 10px; background: transparent; }
+:root:root .dset-picker { display: grid; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--ink) 3%, transparent); }
+:root:root .dset-picker h3 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 5px; font-size: 12px; font-weight: 600; }
+:root:root .dset-picker h3 em { margin-right: auto; font-style: normal; font-weight: 400; font-size: 11px; color: var(--quiet); }
+:root:root .dset-clear { border: 0; background: none; padding: 0; font-size: 11.5px; color: var(--accent); cursor: pointer; }
+:root:root .dset-clear:hover { text-decoration: underline; }
+:root:root .dset-hint { margin: 0; font-size: 11.5px; color: var(--quiet); }
+:root:root .dset-hint b { color: var(--ink); font-weight: 600; }
+:root:root .dset-hint .dset-bad { color: #e5484d; }
+
+:root:root .dset-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+:root:root .dset-pill { position: relative; display: inline-flex; margin: 0; padding: 0; cursor: pointer; }
+:root:root .dset-pill input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+:root:root .dset-pill span { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 22px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line); font-size: 11.5px; font-weight: 500; color: var(--quiet); transition: background 0.12s, color 0.12s, border-color 0.12s; }
+:root:root .dset-pill:hover span { color: var(--ink); border-color: var(--accent); }
+:root:root .dset-pill input:checked + span { background: color-mix(in srgb, var(--accent) 22%, transparent); border-color: var(--accent); color: var(--ink); }
+:root:root .dset-pill input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Hopper */
+:root:root .dset-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 0 0 10px; }
+:root:root .dset-tiles div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 8px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+:root:root .dset-tiles b { font-size: 18px; font-variant-numeric: tabular-nums; }
+:root:root .dset-tiles span { font-size: 11.5px; color: var(--quiet); }
+:root:root .dset-box { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; }
+:root:root .dset-box-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--quiet); }
+:root:root .dset-box-head h2 { margin: 0; font-size: 13px; color: var(--ink); }
+:root:root .dset-box-body { max-height: 480px; overflow: auto; }
+:root:root .dset-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+:root:root .dset-table th, :root:root .dset-table td { text-align: left; padding: 5px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+:root:root .dset-table th { font-size: 11px; color: var(--quiet); font-weight: 600; }
+:root:root .dset-empty { text-align: center !important; color: var(--quiet); padding: 18px !important; }
+:root:root .dset-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #98a2b3; margin-right: 4px; }
+:root:root .dset-dot.on { background: #f79009; animation: dset-pulse 1s infinite; }
+:root:root .dset-ringing { background: rgba(247, 144, 9, 0.08); }
+@keyframes dset-pulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { :root:root .dset-dot.on, :root:root .dset-state.on i { animation: none; } }
