@@ -237,8 +237,17 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   // The numbers shown on the phone: an agent sees what is assigned to their extension, a super admin every inbound number.
   const numbers = assignment.data?.data.dids ?? []
   const outbound = assignment.data?.data.caller_id ?? ''
+  // A super admin sees every inbound number and can change which one rings this extension and which one calls show;
+  // an agent sees only what is assigned to their extension and cannot change it.
+  const canChangeNumbers = session?.role === 'super_admin'
   // One inbound number is shown, even when several are assigned.
-  const inboundNumbers = numbers.filter(item => item.kind === 'inbound').slice(0, 1)
+  const ringsHere = (item: { kind: string; routes_to: string }) => item.kind === 'inbound' && item.routes_to === 'Extension ' + extension?.number
+  const inboundNumbers = canChangeNumbers ? numbers.filter(ringsHere).slice(0, 1) : numbers.filter(item => item.kind === 'inbound').slice(0, 1)
+  const changeNumbers = useMutation({
+    mutationFn: (change: { inbound?: string; outbound?: string }) => apiRequest(base + '/numbers', { method: 'PUT', body: JSON.stringify(change) }),
+    onSuccess: () => notify('Number updated'),
+    onSettled: () => cache.invalidateQueries({ queryKey: ['softphone', org] }),
+  })
   const pickNumber = useMutation({
     mutationFn: (number: string) => apiRequest(base + '/caller-id', { method: 'PUT', body: JSON.stringify({ number }) }),
     onSuccess: () => notify('Outbound number updated'),
@@ -984,8 +993,21 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
               <Status tone={state === 'Ready' ? 'good' : 'warn'}>{state}</Status>
             </span>
             {extension && assignment.isSuccess && <div className="phone-numbers">
-              <div className="phone-number-card"><small>Inbound number</small><strong>{inboundNumbers.length ? inboundNumbers.map(item => item.display || item.number).join(', ') : 'not assigned'}</strong><em>→ ext {extension.number}</em></div>
-              <div className="phone-number-card"><small>Outbound number</small><strong>{outbound || 'not set'}</strong></div>
+              <div className="phone-number-card"><small>Inbound number</small>
+                {canChangeNumbers
+                  ? <select aria-label="Inbound number" value={inboundNumbers[0]?.number ?? ''} disabled={changeNumbers.isPending} onChange={event => { if (event.target.value) changeNumbers.mutate({ inbound: event.target.value }) }}>
+                    {!inboundNumbers.length && <option value="">Not assigned</option>}
+                    {numbers.filter(item => item.kind === 'inbound').map(item => <option key={item.number} value={item.number}>{item.display || item.number}{item.label ? ' · ' + item.label : ''}</option>)}
+                  </select>
+                  : <strong>{inboundNumbers.length ? inboundNumbers.map(item => item.display || item.number).join(', ') : 'not assigned'}</strong>}
+                <em>→ ext {extension.number}</em></div>
+              <div className="phone-number-card"><small>Outbound number</small>
+                {canChangeNumbers
+                  ? <select aria-label="Outbound number" value={outbound} disabled={changeNumbers.isPending} onChange={event => changeNumbers.mutate({ outbound: event.target.value })}>
+                    {!numbers.some(item => item.number === outbound) && <option value={outbound}>{outbound || 'Not set'}</option>}
+                    {numbers.map(item => <option key={item.number} value={item.number}>{item.display || item.number}{item.label ? ' · ' + item.label : ''}</option>)}
+                  </select>
+                  : <strong>{outbound || 'not set'}</strong>}</div>
             </div>}
             {!extension && assignment.isSuccess && (session?.permissions.includes('carriers.read')
               ? <Link className="phone-line-help" to="/admin/phones">Assign one in Extensions</Link>

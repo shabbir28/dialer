@@ -167,3 +167,9 @@
 :root:root .vc-table td.vc-dids .vc-did { max-width: 100%; box-sizing: border-box; }
 :root:root .vc-table td.vc-dids .vc-plus { margin: 0 0 2px; }
 :root:root .vc-table td.vc-name { min-width: 130px; }
+
+/* Name of a number: name on the first line, the number under it, trunk details last */
+.vc-did > .vc-did-num { order: 2; flex: 1 0 100%; padding-left: 19px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink); }
+.vc-did > small { order: 3; }
+.vc-didpair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; flex: 1; min-width: 0; }
+.vc-didform .vc-didpair .vc-row { grid-template-columns: minmax(0, 1fr); }

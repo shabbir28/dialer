@@ -20,6 +20,7 @@ final class CampaignDidRequest extends ApiRequest
             'campaign-dids.unassigned' => [],
             'campaign-dids.store' => [
                 'did' => ['required', 'string', 'max:24', 'regex:/\A\+?[0-9 ()\-.]{7,24}\z/'],
+                'name' => ['sometimes', 'nullable', 'string', 'max:80'],
                 'scope' => ['required', 'in:campaign,inbound'],
                 'carrier_code' => ['sometimes', 'nullable', 'string', 'regex:/\A[A-Z0-9][A-Z0-9_-]{0,47}\z/'],
                 'carrier_codes' => ['sometimes', 'array', 'max:10'],
@@ -27,6 +28,7 @@ final class CampaignDidRequest extends ApiRequest
                 'campaign_id' => ['required_if:scope,campaign', 'prohibited_if:scope,inbound', 'integer:strict', 'min:1'],
             ],
             'campaign-dids.update' => [
+                'name' => ['sometimes', 'nullable', 'string', 'max:80'],
                 'did' => ['sometimes', 'string', 'max:24', 'regex:/\A\+?[0-9 ()\-.]{7,24}\z/'],
                 'carrier_codes' => ['sometimes', 'array', 'max:10'],
                 'carrier_codes.*' => ['string', 'regex:/\A[A-Z0-9][A-Z0-9_-]{0,47}\z/'],

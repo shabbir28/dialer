@@ -251,3 +251,6 @@
 .phone-transfer .phone-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
 .phone-transfer .phone-pair .btn { width: 100%; justify-content: center; white-space: normal; text-align: center; }
 .phone-transfer, .phone-picker, .phone-body > * { min-width: 0; }
+
+/* Super admin: the number cards are dropdowns */
+.phone-number-card select { width: 100%; min-width: 0; margin: 2px 0; padding: 3px 6px; font-size: 12.5px; font-weight: 650; font-variant-numeric: tabular-nums; text-overflow: ellipsis; }
