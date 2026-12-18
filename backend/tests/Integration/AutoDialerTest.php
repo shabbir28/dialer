@@ -144,12 +144,15 @@ final class AutoDialerTest extends WorkspaceTestCase
         self::assertCount(0, $this->dialer()->tick());
     }
 
-    public function test_a_manual_or_paused_agent_still_gets_one_waiting_call_and_nobody_online_gets_none(): void
+    public function test_calls_are_placed_only_while_an_active_unpaused_agent_is_there_and_a_busy_agent_counts(): void
     {
         $this->lead(self::LAB);
         self::assertCount(0, $this->dialer()->tick(), 'no agent is signed in');
         $this->online('manual', true);
-        self::assertCount(1, $this->dialer()->tick());
+        self::assertCount(0, $this->dialer()->tick(), 'a manual or paused agent works from nothing, so nobody is called');
+        DB::table('organization_memberships')->where('organization_id', $this->org)->where('user_id', $this->agent->id)
+            ->update(['agent_mode' => 'active', 'agent_mode_seen_at' => now(), 'agent_paused' => false, 'agent_call_state' => 'connected', 'agent_call_seen_at' => now()]);
+        self::assertCount(1, $this->dialer()->tick(), 'an agent on a call has the next customer ready for when the call ends');
     }
 
     public function test_a_number_on_the_do_not_call_list_is_never_dialed(): void
