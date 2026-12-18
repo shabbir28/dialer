@@ -181,6 +181,16 @@ final class AutoDialerTest extends WorkspaceTestCase
         });
         $this->asMember($this->agent);
         $url = '/api/v1/organizations/'.$this->org.'/softphone/queue/'.$call.'/take';
+        // The queue is ringing this agent's extension for the very same call: ringing is not busy, so Answer still works.
+        DB::table('call_legs')->insert(['call_id' => $call, 'leg_ref' => 'PJSIP/1001-0000001b', 'state' => 'active', 'started_at' => now(), 'answered_at' => null]);
+        $this->postJson($url)->assertOk()->assertJsonPath('data.dispatched', true);
+        $moved = [];
+        // Another call that the agent has answered and is still on does make the agent busy.
+        $other = DB::table('call_records')->insertGetId(['organization_id' => $this->org, 'correlation_id' => 'busy-1', 'state' => 'active', 'direction' => 'outbound', 'started_at' => now()->subMinute(), 'last_event_at' => now(), 'leg_count' => 1, 'has_gaps' => false]);
+        DB::table('call_legs')->insert(['call_id' => $other, 'leg_ref' => 'PJSIP/1001-0000001c', 'state' => 'active', 'started_at' => now()->subMinute(), 'answered_at' => now()->subMinute()]);
+        $this->postJson($url)->assertStatus(409);
+        DB::table('call_legs')->where('call_id', $other)->delete();
+        DB::table('call_legs')->where('leg_ref', 'PJSIP/1001-0000001b')->delete();
         $this->postJson($url)->assertOk()->assertJsonPath('data.dispatched', true);
         self::assertSame([['transfer', ['channel' => 'PJSIP/connectivo-0000001a', 'extension' => '1001']]], $moved);
         $this->assertDatabaseHas('identity_audit_events', ['action' => 'softphone.queue.taken', 'resource_id' => (string) $call]);
