@@ -60,6 +60,7 @@ final class BotHandoverTest extends WorkspaceTestCase
         self::assertSame('PJSIP/connectivo-0000abcd', $this->sent[0]['channel'], 'the customer leg is moved, never the bot leg');
         self::assertSame('org'.$this->org.'support', $this->sent[0]['queue']);
         $this->getJson('/api/v1/organizations/'.$this->org.'/bots')->assertJsonPath('data.bots.0.has_token', true);
+        $this->assertDatabaseHas('bot_handovers', ['organization_id' => $this->org, 'bot_id' => $this->bot, 'bot_name' => 'Voice bot', 'customer_tail' => '4155550123']);
     }
 
     public function test_the_token_the_address_and_the_bot_switch_are_all_checked(): void
@@ -96,5 +97,26 @@ final class BotHandoverTest extends WorkspaceTestCase
         DB::table('call_legs')->insert(['call_id' => $id, 'leg_ref' => 'PJSIP/connectivo-0000beef', 'state' => 'up', 'started_at' => now(), 'answered_at' => now()]);
         $this->handover()->assertNotFound();
         self::assertSame([], $this->sent);
+    }
+
+    public function test_monitoring_shows_the_customer_and_the_bot_that_sent_the_call_to_the_agent(): void
+    {
+        $this->liveCall('14155550123');
+        $this->handover()->assertOk();
+        $user = \App\Modules\Identity\User::create(['email' => Str::uuid().'@example.test', 'name' => 'Agent One', 'password' => Str::random(36), 'platform_role' => 'agent'])->refresh();
+        DB::table('organization_memberships')->insert(['organization_id' => $this->org, 'user_id' => $user->id, 'role' => 'viewer', 'agent_paused' => false, 'agent_status_at' => now()->subSeconds(30),
+            'agent_call_state' => 'connected', 'agent_call_seen_at' => now(), 'agent_call_state_at' => now()->subSeconds(20)]);
+        DB::table('campaign_assignments')->insert(['organization_id' => $this->org, 'user_id' => $user->id, 'campaign_id' => $this->campaign, 'created_at' => now()]);
+        DB::table('sessions')->insert(['id' => Str::random(40), 'user_id' => $user->id, 'payload' => '', 'last_activity' => now()->timestamp]);
+        DB::table('configuration_records')->insert(['organization_id' => $this->org, 'kind' => 'extension-profiles', 'name' => 'Line 1004', 'version' => 1, 'created_at' => now(), 'updated_at' => now(),
+            'fields' => json_encode(['assigned_user_id' => $user->id, 'softphone' => 'Yes', 'status' => 'Active', 'number' => '1004', 'asset_code' => 'EP1004'])]);
+        // The agent's own leg joins the customer's call.
+        $call = DB::table('call_records')->where('organization_id', $this->org)->value('id');
+        DB::table('call_legs')->insert(['call_id' => $call, 'leg_ref' => 'PJSIP/1004-0000feed', 'state' => 'up', 'started_at' => now(), 'answered_at' => now()]);
+
+        $row = collect($this->getJson('/api/v1/organizations/'.$this->org.'/monitoring/realtime')->assertOk()->json('data.agents'))->firstWhere('user', 'Agent One');
+        self::assertSame('INCALL', $row['status']);
+        self::assertSame('Voice bot', $row['bot']);
+        self::assertSame('••••0123', $row['customer']);
     }
 }
