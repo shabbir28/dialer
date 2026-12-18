@@ -257,21 +257,6 @@ export default function Monitor() {
         </div>
       </section>
 
-      <section className="rt-table rt-ringing" aria-label="Calls ringing">
-        <p className="rt-caption">Calls ringing now · dialer · {report.ringing_calls.length}</p>
-        <table>
-          <thead><tr>{['STATUS', 'CAMPAIGN', 'CUSTOMER', 'RINGING'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
-          <tbody>
-            {report.ringing_calls.length === 0 && <tr><td className="rt-empty" colSpan={4}>No calls are ringing.</td></tr>}
-            {report.ringing_calls.map((call) => (
-              <tr key={call.id} className="tone-ringing">
-                <td>RINGING</td><td>{call.campaign}</td><td>{call.number}</td><td>{clock(call.seconds + elapsed)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-
       <section className="rt-table" aria-label="Agents time on calls">
         {canListen && (listenPhone.state === 'listening' || listenNote || listenPhone.problem || wantListen) && (
           <div className={'rt-listen' + (listenPhone.state === 'listening' ? ' on' : '')} role="status">
