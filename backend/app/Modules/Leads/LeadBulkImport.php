@@ -18,7 +18,6 @@ final class LeadBulkImport
 {
     public const MAX_ROWS = 2000;
     public const MAX_FIELDS = 30;
-    private const STATES = ['ALABAMA' => 'AL', 'ALASKA' => 'AK', 'ARIZONA' => 'AZ', 'ARKANSAS' => 'AR', 'CALIFORNIA' => 'CA', 'COLORADO' => 'CO', 'CONNECTICUT' => 'CT', 'DELAWARE' => 'DE', 'DISTRICT OF COLUMBIA' => 'DC', 'FLORIDA' => 'FL', 'GEORGIA' => 'GA', 'HAWAII' => 'HI', 'IDAHO' => 'ID', 'ILLINOIS' => 'IL', 'INDIANA' => 'IN', 'IOWA' => 'IA', 'KANSAS' => 'KS', 'KENTUCKY' => 'KY', 'LOUISIANA' => 'LA', 'MAINE' => 'ME', 'MARYLAND' => 'MD', 'MASSACHUSETTS' => 'MA', 'MICHIGAN' => 'MI', 'MINNESOTA' => 'MN', 'MISSISSIPPI' => 'MS', 'MISSOURI' => 'MO', 'MONTANA' => 'MT', 'NEBRASKA' => 'NE', 'NEVADA' => 'NV', 'NEW HAMPSHIRE' => 'NH', 'NEW JERSEY' => 'NJ', 'NEW MEXICO' => 'NM', 'NEW YORK' => 'NY', 'NORTH CAROLINA' => 'NC', 'NORTH DAKOTA' => 'ND', 'OHIO' => 'OH', 'OKLAHOMA' => 'OK', 'OREGON' => 'OR', 'PENNSYLVANIA' => 'PA', 'RHODE ISLAND' => 'RI', 'SOUTH CAROLINA' => 'SC', 'SOUTH DAKOTA' => 'SD', 'TENNESSEE' => 'TN', 'TEXAS' => 'TX', 'UTAH' => 'UT', 'VERMONT' => 'VT', 'VIRGINIA' => 'VA', 'WASHINGTON' => 'WA', 'WEST VIRGINIA' => 'WV', 'WISCONSIN' => 'WI', 'WYOMING' => 'WY'];
     private const RESERVED = ['subject_ref', 'organization_id', 'provenance', 'list_id'];
 
     /**
@@ -72,12 +71,17 @@ final class LeadBulkImport
             $attributes = ['phone_number' => $digits];
             foreach ($row as $key => $value) {
                 $value = trim((string) $value);
-                if ($key === 'state' && ($options['state_conversion'] ?? false)) {
-                    $value = self::STATES[strtoupper($value)] ?? $value;
+                // A state is kept only when it is a real one (a full name becomes its code); a heading such as "State" is not a state.
+                if ($key === 'state') {
+                    $value = UsStates::normalise($value) ?? '';
                 }
                 if ($key !== 'phone_number' && $value !== '') {
                     $attributes[$key] = mb_substr($value, 0, 120);
                 }
+            }
+            // No usable state in the file: take it from the number's area code, because the state decides the calling hours.
+            if (! isset($attributes['state']) && ($fromPhone = UsStates::fromPhone($digits)) !== null) {
+                $attributes['state'] = $fromPhone;
             }
             if (!$duplicates && isset($candidates[$digits])) {
                 $repeats++;

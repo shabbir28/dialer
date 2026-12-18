@@ -56,7 +56,8 @@ final class OriginateGuard
             $decision = ['eligible' => true, 'reason' => 'list_attested'] + $decision;
         }
 
-        $window = $this->stateWindow->check($organization, ((array) $lead->attributes)['state'] ?? null);
+        // A state that is not a real one (a heading such as "State" loaded into the file) is replaced by the state of the area code.
+        $window = $this->stateWindow->check($organization, \App\Modules\Leads\UsStates::normalise(((array) $lead->attributes)['state'] ?? null) ?? \App\Modules\Leads\UsStates::fromPhone($destination));
         if (! $window['allowed']) {
             throw ValidationException::withMessages([$field => ['This number cannot be called now: outside the permitted calling hours for '.$window['state'].'.']]);
         }
