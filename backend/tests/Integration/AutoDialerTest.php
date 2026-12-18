@@ -363,7 +363,7 @@ final class AutoDialerTest extends WorkspaceTestCase
         for ($i = 0; $i < 14; $i++) {
             $dialer->tick();
         }
-        self::assertCount(10, $this->dialed, 'level 1 rings 10 calls together');
+        self::assertCount(1, $this->dialed, 'level 1 rings 1 call');
         self::assertSame(25, $this->dialed[0]['ring_seconds']);
         $this->assertDatabaseHas('auto_dial_attempts', ['organization_id' => $this->org, 'ring_seconds' => 25, 'outcome' => 'placed']);
         // A higher level lets more ring together.
@@ -371,7 +371,7 @@ final class AutoDialerTest extends WorkspaceTestCase
         for ($i = 0; $i < 14; $i++) {
             $dialer->tick();
         }
-        self::assertCount(14, $this->dialed);
+        self::assertCount(10, $this->dialed, 'level 2 rings 10 calls together');
     }
 
     public function test_calls_that_ring_out_are_closed_as_no_answer_and_free_the_hopper(): void
@@ -399,7 +399,7 @@ final class AutoDialerTest extends WorkspaceTestCase
         self::assertCount(1, $this->dialer()->tick());
     }
 
-    public function test_a_campaign_nobody_configured_rings_ten_calls_together_in_one_round(): void
+    public function test_a_campaign_nobody_configured_rings_one_call_and_level_two_rings_ten_in_one_round(): void
     {
         config(['dialer.auto_dial.any_number' => true]);
         $this->attest();
@@ -408,7 +408,10 @@ final class AutoDialerTest extends WorkspaceTestCase
             $this->realLead('41555501'.$n);
         }
         $this->dialer()->tick();
-        self::assertCount(10, $this->dialed);
+        self::assertCount(1, $this->dialed, 'an unconfigured campaign is on level 1: one call');
+        $this->settings(['dial_level' => 2]);
+        $this->dialer()->tick();
+        self::assertCount(10, $this->dialed, 'level 2 fills ten calls in one round');
         self::assertSame(10, DB::table('auto_dial_attempts')->where('outcome', 'placed')->count());
     }
 
