@@ -49,7 +49,8 @@ final class AgentPortalTest extends WorkspaceTestCase
         $this->asMember(User::findOrFail($agent));
         $this->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('data.permissions', ['agent-portal.read', 'softphone.read']);
         $this->getJson('/api/v1/organizations')->assertOk()->assertJsonPath('meta.total', 1);
-        $this->getJson($portal)->assertOk()->assertJsonPath('data.group.id', $group)->assertJsonPath('data.permissions', ['inbound_calls', 'pause', 'threeway', 'record']);
+        $this->getJson($portal)->assertOk()->assertJsonPath('data.group.id', $group)->assertJsonPath('data.permissions', ['inbound_calls', 'pause', 'threeway', 'record'])
+            ->assertJsonPath('data.campaigns', [['id' => $campaign, 'name' => 'Agents']]); // the header tells the agent which campaign they are in
         $this->getJson($root.$other->id.'/agent-portal')->assertNotFound();
         foreach ([$users, '/api/v1/identity/roles', $base.'/campaigns', $base.'/teams', $base.'/overview'] as $url) {
             $this->getJson($url)->assertForbidden();
@@ -60,7 +61,7 @@ final class AgentPortalTest extends WorkspaceTestCase
         foreach (['manual_dial', 'transfer', 'hangup'] as $action) {
             $this->postJson($portal.'/actions', ['action' => $action])->assertForbidden();
         }
-        $this->putJson($portal.'/presence', ['paused' => true])->assertOk()->assertJsonPath('data.paused', true);
+        $this->putJson($portal.'/presence', ['paused' => true])->assertOk()->assertJsonPath('data.paused', true)->assertJsonPath('data.campaigns.0.name', 'Agents');
         $this->postJson($portal.'/actions', ['action' => 'inbound_calls'])->assertConflict();
         $this->putJson($portal.'/presence', ['paused' => false])->assertOk()->assertJsonPath('data.paused', false);
         $this->postJson($portal.'/actions', ['action' => 'inbound_calls'])->assertOk()->assertJsonPath('data.mode', 'simulation');

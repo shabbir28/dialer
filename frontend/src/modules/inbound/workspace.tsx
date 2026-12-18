@@ -41,7 +41,7 @@ interface Observation {
   stale: boolean
 }
 type Tab = 'destinations' | 'flows' | 'history'
-type Editor = { kind: 'destination' | 'approve' | 'flow' | 'duplicate' | 'assign'; row?: Destination; flow?: Flow }
+type Editor = { kind: 'destination' | 'approve' | 'flow' | 'duplicate' | 'assign' | 'remove'; row?: Destination; flow?: Flow }
 function InboundPage({ view }: { view?: 'Numbers' | 'IVR' | 'Queues' }) {
   const { orgId, organizations, session, notify } = useWorkspace()
   const [params] = useSearchParams()
@@ -90,6 +90,8 @@ function InboundPage({ view }: { view?: 'Numbers' | 'IVR' | 'Queues' }) {
     await Promise.all([client.invalidateQueries({queryKey:['inbound',orgId]}),client.invalidateQueries({queryKey:['preference-directory',base+'/destinations']})])
     notify(message)
   }
+  const removeNumber=useMutation({mutationFn:(id:number)=>apiRequest(base+'/destinations/'+id,{method:'DELETE'}),
+    onSuccess:()=>saved('Number removed')})
   const lifecycle=useMutation({mutationFn:async({id,enabled}:{id:number;enabled:boolean})=>{
     const url=base+'/destinations/'+id+'/settings'
     const {data}=await apiRequest<{version:number;settings:Preferences}>(url)
@@ -117,6 +119,16 @@ function InboundPage({ view }: { view?: 'Numbers' | 'IVR' | 'Queues' }) {
     close={()=>setEditor(null)} saved={()=>saved('IVR menu saved')}/>
   return (
     <section className={view?'outbound-register':undefined}>
+      {editor?.kind==='remove'&&editor.row&&<Modal title={'Remove '+number(editor.row)} onClose={()=>{if(!removeNumber.isPending)setEditor(null)}}>
+        <div className="grid gap-3">
+          <p>This takes the number out of the number inventory with its routing settings. Calls to it will no longer be routed. A number that is still added to a campaign, is an extension's outbound number or is used in a call flow cannot be removed until it is released there.</p>
+          {removeNumber.isError&&<ErrorState message={removeNumber.error instanceof Error?removeNumber.error.message:'The number could not be removed.'}/>}
+          <div className="flex gap-2">
+            <Button variant="danger" disabled={removeNumber.isPending} onClick={()=>removeNumber.mutate(editor.row!.id)}>{removeNumber.isPending?'Removing…':'Remove number'}</Button>
+            <Button disabled={removeNumber.isPending} onClick={()=>setEditor(null)}>Cancel</Button>
+          </div>
+        </div>
+      </Modal>}
       {editor?.kind==='assign'&&editor.row&&<AssignNumber base={base} id={editor.row.id} label={number(editor.row)} approved={editor.row.status==='approved'}
         targets={targets} close={()=>setEditor(null)} saved={saved}/>}
       <PageHeader
@@ -209,6 +221,7 @@ function InboundPage({ view }: { view?: 'Numbers' | 'IVR' | 'Queues' }) {
             (r) => <><Button onClick={()=>setEditor({kind:'destination',row:r})}>{view==='Numbers'&&writable?'Edit':'Settings'}</Button>
               {view==='Numbers'&&writable&&<Button onClick={()=>setEditor({kind:'assign',row:r})}>Assign</Button>}
               {view==='Numbers'&&writable&&<Button onClick={()=>setEditor({kind:'duplicate',row:r})}>Duplicate</Button>}
+              {view==='Numbers'&&writable&&<Button variant="danger" onClick={()=>{removeNumber.reset();setEditor({kind:'remove',row:r})}}>Remove</Button>}
               {view==='Numbers'&&writable&&r.status==='approved'&&<Button disabled={lifecycle.isPending} onClick={()=>
                 lifecycle.mutate({id:r.id,enabled:r.settings?.active===false})}>{r.settings?.active===false?'Activate':'Deactivate'}</Button>}
               {writable && role==='owner' && r.status==='draft' && <Button onClick={()=>setEditor({kind:'approve',row:r})}>Approve</Button>}</>
@@ -261,7 +274,7 @@ function InboundPage({ view }: { view?: 'Numbers' | 'IVR' | 'Queues' }) {
         />
       )}
       {importing&&<NumberImport base={base} mode={importing} close={()=>setImporting(null)} saved={count=>saved(`${count} number ${count===1?'draft':'drafts'} imported`)}/>}
-      {editor && editor.kind !== 'assign' && (
+      {editor && editor.kind !== 'assign' && editor.kind !== 'remove' && (
         <InboundEditor
           fixedKind={fixedKind}
           base={base}

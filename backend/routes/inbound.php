@@ -24,6 +24,7 @@ Route::prefix("organizations/{organization}/inbound")
         Route::delete("destinations/{destination}/approval", [InboundController::class, "revoke"])
             ->whereNumber("destination")
             ->name("inbound.destinations.revoke");
+        Route::delete('destinations/{destination}', [InboundController::class, 'remove'])->whereNumber('destination')->name('inbound.destinations.remove');
         Route::get('destinations/{record}/settings', ResourcePreferenceController::class)->whereNumber('record')->name('inbound.preferences.read');
         Route::put('destinations/{record}/settings', ResourcePreferenceController::class)->whereNumber('record')->name('inbound.preferences.save');
         Route::get("flows", [InboundController::class, "flows"])->name("inbound.flows.index");

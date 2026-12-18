@@ -25,7 +25,7 @@ final class CampaignDidController
         DirectoryAccess::scope($request->user(), $organization);
         $page = DB::table('campaign_dids as d')->leftJoin('campaigns as c', 'c.id', '=', 'd.campaign_id')
             ->where('d.organization_id', $organization)->orderBy('d.id')
-            ->select('d.id', 'd.did', 'd.scope', 'd.campaign_id', 'd.carrier_code', 'd.carrier_codes', 'c.name as campaign_name')
+            ->select('d.id', 'd.did', 'd.name', 'd.scope', 'd.campaign_id', 'd.carrier_code', 'd.carrier_codes', 'c.name as campaign_name')
             ->paginate($request->integer('per_page', 100));
 
         return ApiResponse::page($request, $page, fn (object $row): array => self::describe($row));
@@ -55,11 +55,11 @@ final class CampaignDidController
             if (DB::table('campaign_dids')->where('organization_id', $organization)->where('did', $digits)->exists()) {
                 throw ValidationException::withMessages(['did' => ['This number is already added.']]);
             }
-            $id = DB::table('campaign_dids')->insertGetId(['organization_id' => $organization, 'campaign_id' => $campaign?->id, 'did' => $digits,
+            $id = DB::table('campaign_dids')->insertGetId(['organization_id' => $organization, 'campaign_id' => $campaign?->id, 'did' => $digits, 'name' => self::name($input),
                 'scope' => $input['scope'], 'carrier_code' => $codes[0] ?? null, 'carrier_codes' => json_encode($codes, JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now()]);
             DB::afterCommit(static fn () => app(ExtensionRouting::class)->sync());
 
-            return self::describe((object) ['id' => $id, 'did' => $digits, 'scope' => $input['scope'], 'campaign_id' => $campaign?->id, 'carrier_code' => $codes[0] ?? null, 'carrier_codes' => json_encode($codes), 'campaign_name' => $campaign?->name]);
+            return self::describe((object) ['id' => $id, 'did' => $digits, 'name' => self::name($input), 'scope' => $input['scope'], 'campaign_id' => $campaign?->id, 'carrier_code' => $codes[0] ?? null, 'carrier_codes' => json_encode($codes), 'campaign_name' => $campaign?->name]);
         });
 
         return ApiResponse::success($request, $data, 201);
@@ -78,6 +78,9 @@ final class CampaignDidController
                 }
                 $change['did'] = $digits;
             }
+            if (array_key_exists('name', $input)) {
+                $change['name'] = self::name($input);
+            }
             if (array_key_exists('carrier_codes', $input) || array_key_exists('carrier_code', $input)) {
                 $codes = $this->trunkCodes($organization, $input);
                 $change['carrier_code'] = $codes[0] ?? null;
@@ -86,7 +89,7 @@ final class CampaignDidController
             DB::table('campaign_dids')->where('id', $row->id)->update($change);
             DB::afterCommit(static fn () => app(ExtensionRouting::class)->sync());
             $fresh = DB::table('campaign_dids as d')->leftJoin('campaigns as c', 'c.id', '=', 'd.campaign_id')->where('d.id', $row->id)
-                ->first(['d.id', 'd.did', 'd.scope', 'd.campaign_id', 'd.carrier_code', 'd.carrier_codes', 'c.name as campaign_name']);
+                ->first(['d.id', 'd.did', 'd.name', 'd.scope', 'd.campaign_id', 'd.carrier_code', 'd.carrier_codes', 'c.name as campaign_name']);
 
             return self::describe($fresh);
         });
@@ -136,9 +139,17 @@ final class CampaignDidController
         return $codes;
     }
 
+    /** @param array<string, mixed> $input */
+    private static function name(array $input): ?string
+    {
+        $name = trim((string) ($input['name'] ?? ''));
+
+        return $name === '' ? null : $name;
+    }
+
     private static function describe(object $row): array
     {
-        return ['id' => (int) $row->id, 'did' => $row->did, 'scope' => $row->scope,
+        return ['id' => (int) $row->id, 'did' => $row->did, 'name' => $row->name ?? null, 'scope' => $row->scope,
             'campaign_id' => $row->campaign_id === null ? null : (int) $row->campaign_id, 'campaign_name' => $row->campaign_name ?? null,
             'carrier_code' => $row->carrier_code ?? null, 'carrier_codes' => self::list($row)];
     }

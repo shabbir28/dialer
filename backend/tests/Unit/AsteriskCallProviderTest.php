@@ -105,6 +105,20 @@ final class AsteriskCallProviderTest extends TestCase
         self::assertStringContainsString('Action: Logoff', $sent);
     }
 
+    public function test_listening_rings_the_supervisor_and_spies_quietly_on_the_agents_channel_only(): void
+    {
+        $port = $this->server();
+        $provider = new AsteriskCallProvider(new AsteriskManager('127.0.0.1', $port, 'dialer', 'a-long-lab-secret'), new MockCallProvider(), 'dialer-out');
+        self::assertTrue($provider->supports('monitor'));
+        $result = $provider->perform(7, 'monitor', ['channel' => 'PJSIP/1004-0000007e', 'endpoint' => '2001', 'agent_name' => 'Altaf <x>']);
+        self::assertSame(['live', true], [$result['mode'], $result['dispatched']]);
+        usleep(200000);
+        $sent = (string) file_get_contents($this->log);
+        self::assertStringContainsString('Action: Originate|Channel: PJSIP/2001|Application: ChanSpy|Data: PJSIP/1004-0000007e,qE|CallerID: Listening: Altaf x <0000>', $sent);
+        $this->expectException(\RuntimeException::class);
+        $provider->perform(7, 'monitor', ['channel' => 'Local/evil;1', 'endpoint' => '2001']);
+    }
+
     public function test_other_operations_stay_simulations_and_never_open_a_connection(): void
     {
         $provider = new AsteriskCallProvider(new AsteriskManager('127.0.0.1', 1, 'dialer', 'a-long-lab-secret', 1), new MockCallProvider(), 'dialer-out');

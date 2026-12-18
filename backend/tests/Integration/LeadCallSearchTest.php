@@ -31,7 +31,9 @@ final class LeadCallSearchTest extends WorkspaceTestCase
         $found = $this->postJson($url, ['phone_number' => '2092592594'])->assertOk()->assertJsonPath('data.live', 1)->assertJsonCount(2, 'data.calls');
         $found->assertJsonPath('data.calls.0.source', 'observed')->assertJsonPath('data.calls.0.live', true)
             ->assertJsonPath('data.calls.1.source', 'softphone')->assertJsonPath('data.calls.1.agent', $owner->name)
-            ->assertJsonPath('data.calls.1.disposition', 'sale');
+            ->assertJsonPath('data.calls.1.disposition', 'sale')
+            ->assertJsonPath('data.calls.1.disposition_label', 'Sale')
+            ->assertJsonPath('data.calls.1.recording', null);
         $this->postJson($url, ['phone_number' => '999999'])->assertOk()->assertJsonCount(0, 'data.calls');
         $this->postJson($url, ['phone_number' => '12'])->assertUnprocessable();
         $this->postJson($url, [])->assertUnprocessable();

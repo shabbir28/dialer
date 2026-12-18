@@ -20,6 +20,7 @@ final class AutoDialerTest extends WorkspaceTestCase
     private int $campaign;
     private int $list;
     private User $agent;
+    private User $super;
     /** @var list<array<string, mixed>> */
     private array $dialed = [];
 
@@ -29,6 +30,7 @@ final class AutoDialerTest extends WorkspaceTestCase
         config(['dialer.auto_dial.enabled' => true, 'dialer.auto_dial.any_number' => false, 'dialer.call_provider' => 'asterisk', 'dialer.lab_destinations' => [self::LAB]]);
         [$super, $organization] = $this->member();
         $this->org = $organization->id;
+        $this->super = $super;
         $this->asMember($super);
         $this->campaign = $this->postJson('/api/v1/organizations/'.$this->org.'/campaigns', ['code' => 'A'.Str::upper(Str::random(5)), 'name' => 'Auto', 'kind' => 'outreach'])->assertCreated()->json('data.id');
         $id = $this->postJson('/api/v1/identity/users', ['name' => 'Dialer agent', 'email' => 'auto.'.Str::lower(Str::random(6)).'@goconnectivo.com', 'password' => 'Agent-12345678',
@@ -94,6 +96,52 @@ final class AutoDialerTest extends WorkspaceTestCase
         // A lead is not called again within the hour.
         DB::table('auto_dial_attempts')->update(['created_at' => now()->subMinutes(5)]);
         self::assertCount(0, $dialer->tick());
+    }
+
+
+    private function realLead(string $phone): int
+    {
+        // A real customer number: a lead record with no consent record of its own.
+        return DB::table('lead_records')->insertGetId(['organization_id' => $this->org, 'list_id' => $this->list, 'subject_ref' => 'sub_'.Str::lower(Str::random(8)),
+            'attributes' => json_encode(['phone_number' => $phone, 'state' => 'State']), 'provenance' => 'authorized-import']);
+    }
+
+    public function test_real_numbers_are_dialed_only_after_a_super_admin_attests_the_list_and_do_not_call_still_applies(): void
+    {
+        config(['dialer.auto_dial.any_number' => true]);
+        $this->online('active');
+        $lead = $this->realLead('4155550111');
+        $url = '/api/v1/organizations/'.$this->org.'/lead-lists/'.$this->list.'/consent';
+
+        // Fail-closed by default: no consent record, no attestation, no call.
+        self::assertCount(0, $this->dialer()->tick());
+        self::assertSame([], $this->dialed);
+        // Only a Super Admin can attest, and the evidence reference is required.
+        $this->putJson($url, ['attested' => true])->assertUnprocessable();
+        $this->putJson($url, ['attested' => true, 'evidence' => 'Consent file CF-2026-12, signed web forms'])->assertOk()->assertJsonPath('data.attested', true);
+        $this->asMember($this->agent);
+        $this->putJson($url, ['attested' => false])->assertForbidden();
+        $this->asMember($this->super);
+
+        // Refused attempts do not use up the lead's call attempts.
+        DB::table('auto_dial_attempts')->where('lead_record_id', $lead)->delete();
+        DB::table('auto_dial_attempts')->insert(array_fill(0, 3, ['organization_id' => $this->org, 'campaign_id' => $this->campaign, 'lead_record_id' => $lead, 'number' => '14155550111', 'outcome' => 'refused', 'created_at' => now()->subDay()]));
+        self::assertCount(1, $this->dialer()->tick());
+        self::assertSame('14155550111', $this->dialed[0]['destination']);
+        self::assertSame(37, $this->dialed[0]['ring_seconds']);
+
+        // Do Not Call beats the attestation.
+        DB::table('auto_dial_attempts')->where('outcome', 'placed')->delete();
+        DB::table('dnc_numbers')->insert(['organization_id' => $this->org, 'campaign_id' => null, 'phone' => '14155550111', 'added_by' => $this->agent->id, 'created_at' => now()]);
+        $before = count($this->dialed);
+        self::assertCount(0, $this->dialer()->tick());
+        self::assertCount($before, $this->dialed);
+        DB::table('dnc_numbers')->delete();
+
+        // Withdrawing the attestation stops the dialing again.
+        $this->putJson($url, ['attested' => false])->assertOk()->assertJsonPath('data.attested', false);
+        DB::table('auto_dial_attempts')->where('outcome', 'placed')->delete();
+        self::assertCount(0, $this->dialer()->tick());
     }
 
     public function test_a_manual_or_paused_agent_still_gets_one_waiting_call_and_nobody_online_gets_none(): void
@@ -181,6 +229,16 @@ final class AutoDialerTest extends WorkspaceTestCase
         });
         $this->asMember($this->agent);
         $url = '/api/v1/organizations/'.$this->org.'/softphone/queue/'.$call.'/take';
+        // The queue is ringing this agent's extension for the very same call: ringing is not busy, so Answer still works.
+        DB::table('call_legs')->insert(['call_id' => $call, 'leg_ref' => 'PJSIP/1001-0000001b', 'state' => 'active', 'started_at' => now(), 'answered_at' => null]);
+        $this->postJson($url)->assertOk()->assertJsonPath('data.dispatched', true);
+        $moved = [];
+        // Another call that the agent has answered and is still on does make the agent busy.
+        $other = DB::table('call_records')->insertGetId(['organization_id' => $this->org, 'correlation_id' => 'busy-1', 'state' => 'active', 'direction' => 'outbound', 'started_at' => now()->subMinute(), 'last_event_at' => now(), 'leg_count' => 1, 'has_gaps' => false]);
+        DB::table('call_legs')->insert(['call_id' => $other, 'leg_ref' => 'PJSIP/1001-0000001c', 'state' => 'active', 'started_at' => now()->subMinute(), 'answered_at' => now()->subMinute()]);
+        $this->postJson($url)->assertStatus(409);
+        DB::table('call_legs')->where('call_id', $other)->delete();
+        DB::table('call_legs')->where('leg_ref', 'PJSIP/1001-0000001b')->delete();
         $this->postJson($url)->assertOk()->assertJsonPath('data.dispatched', true);
         self::assertSame([['transfer', ['channel' => 'PJSIP/connectivo-0000001a', 'extension' => '1001']]], $moved);
         $this->assertDatabaseHas('identity_audit_events', ['action' => 'softphone.queue.taken', 'resource_id' => (string) $call]);
@@ -272,5 +330,78 @@ final class AutoDialerTest extends WorkspaceTestCase
         $this->assertSame('••••0777', $rows[0]['number']);
         $this->assertSame('answered', $rows[0]['outcome']);
         $this->assertSame('Auto', $rows[0]['campaign']);
+    }
+
+    private function settings(array $values): void
+    {
+        DB::table('campaign_dialer_settings')->updateOrInsert(['organization_id' => $this->org, 'campaign_id' => $this->campaign],
+            $values + ['dial_level' => 1, 'dial_timeout' => 37, 'time_zones' => '[]', 'states' => '[]', 'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    private function attest(): void
+    {
+        $this->putJson('/api/v1/organizations/'.$this->org.'/lead-lists/'.$this->list.'/consent', ['attested' => true, 'evidence' => 'Consent file CF-2026-12'])->assertOk();
+    }
+
+    public function test_the_dial_level_sets_how_many_calls_ring_together_and_the_dial_timeout_is_used(): void
+    {
+        config(['dialer.auto_dial.any_number' => true]);
+        $this->attest();
+        $this->online('active');
+        foreach (range(101, 114) as $n) {
+            $this->realLead('41555501'.$n % 100 < 10 ? '415555010'.($n % 100) : '4155550'.$n);
+        }
+        $this->settings(['dial_level' => 1, 'dial_timeout' => 25]);
+        $dialer = $this->dialer();
+        for ($i = 0; $i < 14; $i++) {
+            $dialer->tick();
+        }
+        self::assertCount(10, $this->dialed, 'level 1 rings 10 calls together');
+        self::assertSame(25, $this->dialed[0]['ring_seconds']);
+        $this->assertDatabaseHas('auto_dial_attempts', ['organization_id' => $this->org, 'ring_seconds' => 25, 'outcome' => 'placed']);
+        // A higher level lets more ring together.
+        $this->settings(['dial_level' => 2]);
+        for ($i = 0; $i < 14; $i++) {
+            $dialer->tick();
+        }
+        self::assertCount(14, $this->dialed);
+    }
+
+    public function test_calls_that_ring_out_are_closed_as_no_answer_and_free_the_hopper(): void
+    {
+        $this->online('active');
+        $lead = $this->lead(self::LAB);
+        $this->settings([]);
+        $dialer = $this->dialer();
+        self::assertCount(1, $dialer->tick());
+        DB::table('auto_dial_attempts')->update(['created_at' => now()->subMinutes(5)]);
+        $dialer->tick();
+        $this->assertDatabaseHas('auto_dial_attempts', ['lead_record_id' => $lead, 'outcome' => 'no_answer']);
+    }
+
+    public function test_only_the_chosen_states_and_time_zones_are_dialed(): void
+    {
+        $this->online('active');
+        $lead = $this->lead(self::LAB);
+        DB::table('lead_records')->where('id', $lead)->update(['attributes' => json_encode(['phone_number' => self::LAB, 'state' => 'TX'])]);
+        $this->settings(['states' => json_encode(['CA'])]);
+        self::assertCount(0, $this->dialer()->tick());
+        $this->settings(['states' => '[]', 'time_zones' => json_encode(['pacific'])]);
+        self::assertCount(0, $this->dialer()->tick());
+        $this->settings(['states' => '[]', 'time_zones' => json_encode(['central'])]);
+        self::assertCount(1, $this->dialer()->tick());
+    }
+
+    public function test_a_campaign_nobody_configured_rings_ten_calls_together_in_one_round(): void
+    {
+        config(['dialer.auto_dial.any_number' => true]);
+        $this->attest();
+        $this->online('active');
+        foreach (range(10, 24) as $n) {
+            $this->realLead('41555501'.$n);
+        }
+        $this->dialer()->tick();
+        self::assertCount(10, $this->dialed);
+        self::assertSame(10, DB::table('auto_dial_attempts')->where('outcome', 'placed')->count());
     }
 }

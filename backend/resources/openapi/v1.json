@@ -27270,6 +27270,542 @@
         }
       }
     },
+    "/api/v1/organizations/{organization}/dialer-settings": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Dialer settings"
+        ],
+        "operationId": "listDialerSettings",
+        "summary": "Whole campaigns with their dial level, dial timeout, time zones and states",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dialer settings",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "campaigns",
+                        "options"
+                      ],
+                      "properties": {
+                        "campaigns": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "id",
+                              "name",
+                              "saved",
+                              "dial_level",
+                              "dial_timeout",
+                              "time_zones",
+                              "states",
+                              "hopper_target",
+                              "ringing"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "saved": {
+                                "type": "boolean"
+                              },
+                              "dial_level": {
+                                "type": "integer"
+                              },
+                              "dial_timeout": {
+                                "type": "integer"
+                              },
+                              "time_zones": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "states": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "hopper_target": {
+                                "type": "integer"
+                              },
+                              "ringing": {
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        },
+                        "options": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "dial_levels",
+                            "timeout",
+                            "time_zones",
+                            "states"
+                          ],
+                          "properties": {
+                            "dial_levels": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "level",
+                                  "calls"
+                                ],
+                                "properties": {
+                                  "level": {
+                                    "type": "integer"
+                                  },
+                                  "calls": {
+                                    "type": "integer"
+                                  }
+                                }
+                              }
+                            },
+                            "timeout": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "min",
+                                "max",
+                                "default"
+                              ],
+                              "properties": {
+                                "min": {
+                                  "type": "integer"
+                                },
+                                "max": {
+                                  "type": "integer"
+                                },
+                                "default": {
+                                  "type": "integer"
+                                }
+                              }
+                            },
+                            "time_zones": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "key",
+                                  "label",
+                                  "states"
+                                ],
+                                "properties": {
+                                  "key": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "states": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "states": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/dialer-settings/hopper": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Dialer settings"
+        ],
+        "operationId": "getDialerHopper",
+        "summary": "Calls the auto dialer placed in the last hour with their status and automatic disposition",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Hopper",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "summary",
+                        "calls"
+                      ],
+                      "properties": {
+                        "summary": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "ringing",
+                            "target",
+                            "answered_today",
+                            "no_answer_today"
+                          ],
+                          "properties": {
+                            "ringing": {
+                              "type": "integer"
+                            },
+                            "target": {
+                              "type": "integer"
+                            },
+                            "answered_today": {
+                              "type": "integer"
+                            },
+                            "no_answer_today": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        "calls": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "id",
+                              "campaign",
+                              "number",
+                              "state",
+                              "status",
+                              "disposition",
+                              "seconds",
+                              "placed_at"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "campaign": {
+                                "type": "string"
+                              },
+                              "number": {
+                                "type": "string"
+                              },
+                              "state": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "ringing",
+                                  "answered",
+                                  "no_answer"
+                                ]
+                              },
+                              "disposition": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "seconds": {
+                                "type": "integer"
+                              },
+                              "placed_at": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/dialer-settings/{campaign}": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        },
+        {
+          "name": "campaign",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "put": {
+        "tags": [
+          "Dialer settings"
+        ],
+        "operationId": "updateDialerSettings",
+        "summary": "Save the dial level, dial timeout, time zones and states of a whole campaign",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "dial_level",
+                  "dial_timeout",
+                  "time_zones",
+                  "states"
+                ],
+                "properties": {
+                  "dial_level": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 25
+                  },
+                  "dial_timeout": {
+                    "type": "integer",
+                    "minimum": 10,
+                    "maximum": 90
+                  },
+                  "time_zones": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "states": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved settings",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "campaign_id",
+                        "dial_level",
+                        "dial_timeout",
+                        "time_zones",
+                        "states",
+                        "hopper_target"
+                      ],
+                      "properties": {
+                        "campaign_id": {
+                          "type": "integer"
+                        },
+                        "dial_level": {
+                          "type": "integer"
+                        },
+                        "dial_timeout": {
+                          "type": "integer"
+                        },
+                        "time_zones": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "states": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "hopper_target": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
     "/api/v1/organizations/{organization}/dialing/capabilities": {
       "parameters": [
         {
@@ -37684,6 +38220,107 @@
         ]
       }
     },
+    "/api/v1/organizations/{organization}/inbound/destinations/{destination}": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        },
+        {
+          "name": "destination",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "delete": {
+        "tags": [
+          "Inbound and IVR"
+        ],
+        "operationId": "removeInboundNumber",
+        "summary": "Remove a number from the number inventory (refused while it is in use)",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
     "/api/v1/organizations/{organization}/inbound/flows": {
       "parameters": [
         {
@@ -39190,6 +39827,31 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "disposition_label": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "recording": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "playable": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "label",
+                                  "playable"
+                                ],
+                                "additionalProperties": false
                               }
                             },
                             "required": [
@@ -39202,7 +39864,9 @@
                               "outcome",
                               "disposition",
                               "duration_seconds",
-                              "started_at"
+                              "started_at",
+                              "disposition_label",
+                              "recording"
                             ],
                             "additionalProperties": false
                           }
@@ -42261,6 +42925,149 @@
         }
       }
     },
+    "/api/v1/organizations/{organization}/lead-lists/{list}/consent": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        },
+        {
+          "name": "list",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "put": {
+        "tags": [
+          "Leads"
+        ],
+        "operationId": "setLeadListConsent",
+        "summary": "A Super Admin attests, with an evidence reference, that the people on a list agreed to be called (or withdraws it)",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "attested"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "attested": {
+                    "type": "boolean"
+                  },
+                  "evidence": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 200
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The attestation of the list",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "attested",
+                        "evidence",
+                        "attested_at"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "attested": {
+                          "type": "boolean"
+                        },
+                        "evidence": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "attested_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
     "/api/v1/organizations/{organization}/audio-library/{record}/clip": {
       "parameters": [
         {
@@ -43335,6 +44142,169 @@
           },
           "422": {
             "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/monitoring/listen": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Monitoring"
+        ],
+        "operationId": "listenToAgentCall",
+        "summary": "Listen in on an agent's live call; the supervisor's own softphone rings first",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-XSRF-TOKEN",
+            "required": true,
+            "description": "Decoded first-party CSRF cookie.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Listen in on an agent's live call; the supervisor's own softphone rings first",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "agent": {
+                          "type": "string"
+                        },
+                        "mode": {
+                          "type": "string"
+                        },
+                        "dispatched": {
+                          "type": "boolean"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "agent",
+                        "mode",
+                        "dispatched",
+                        "message"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "request_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "required": [
+                        "request_id"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "description": "The agent is not on a call.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityError"
+                }
+              }
+            }
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "502": {
+            "description": "The call server could not connect the supervisor.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "agent_id": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "agent_id"
+                ]
+              }
+            }
           }
         }
       }
@@ -51712,6 +52682,11 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 100
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^did_[1-9][0-9]{6,14}$",
+                    "description": "The new number of a number of the inventory, as did_ and its digits"
                   }
                 }
               }
@@ -55500,6 +56475,116 @@
                 "additionalProperties": false,
                 "properties": {
                   "number": {
+                    "type": "string",
+                    "pattern": "^\\+?[0-9 ]{7,16}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/numbers": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "put": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "A super admin sets the inbound number that rings the shown extension and the outbound number its calls show",
+        "operationId": "setSoftphoneNumbers",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "inbound": {
+                    "type": "string",
+                    "pattern": "^\\+?[0-9 ]{7,16}$"
+                  },
+                  "outbound": {
                     "type": "string",
                     "pattern": "^\\+?[0-9 ]{7,16}$"
                   }
@@ -64070,6 +65155,11 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 100
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^did_[1-9][0-9]{6,14}$",
+                    "description": "The new number of a number of the inventory, as did_ and its digits"
                   }
                 }
               }
@@ -69759,6 +70849,26 @@
           },
           "permissions": {
             "$ref": "#/components/schemas/DialerRestrictions"
+          },
+          "campaigns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
           }
         },
         "additionalProperties": false
@@ -78657,7 +79767,8 @@
             "enum": [
               "placed",
               "answered",
-              "refused"
+              "refused",
+              "no_answer"
             ]
           },
           "placed_at": {
@@ -79804,6 +80915,32 @@
                   "top",
                   "random"
                 ]
+              },
+              "consent": {
+                "type": "object",
+                "required": [
+                  "attested",
+                  "evidence",
+                  "attested_at"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "attested": {
+                    "type": "boolean"
+                  },
+                  "evidence": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "attested_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
               }
             }
           }
@@ -80564,6 +81701,12 @@
                   "integer",
                   "null"
                 ]
+              },
+              "hopper_target": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -80572,7 +81715,8 @@
               "auto_dial",
               "dialer",
               "ring_seconds",
-              "max_wait_seconds"
+              "max_wait_seconds",
+              "hopper_target"
             ]
           },
           "leads": {
@@ -80844,6 +81988,34 @@
                 "parent_id"
               ]
             }
+          },
+          "ringing_calls": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "campaign",
+                "number",
+                "seconds"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "campaign": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "string"
+                },
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
           }
         },
         "required": [
@@ -80856,7 +82028,8 @@
           "trunks",
           "agents",
           "teams",
-          "campaigns"
+          "campaigns",
+          "ringing_calls"
         ]
       },
       "RealtimeCampaignSummary": {

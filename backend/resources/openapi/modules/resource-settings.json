@@ -425,6 +425,11 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 100
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^did_[1-9][0-9]{6,14}$",
+                    "description": "The new number of a number of the inventory, as did_ and its digits"
                   }
                 }
               }

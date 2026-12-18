@@ -55,6 +55,29 @@ final class LeadBulkController
         return ApiResponse::success($request, $data);
     }
 
+    /** A Super Admin attests (or withdraws) that the people on a list agreed to be called; the evidence says where that is kept. */
+    public function consent(LeadsRequest $request, int $organization, int $list): JsonResponse
+    {
+        abort_unless($request->user()->isSuperAdmin(), 403);
+        $data = $this->access->change($request, $organization, 'manage', 'leads.list.consent_'.($request->validated('attested') ? 'attested' : 'withdrawn'), function () use ($request, $organization, $list): array {
+            LeadList::where('organization_id', $organization)->findOrFail($list);
+            $record = ListConsent::record($organization, $list) ?? new ConfigurationRecord();
+            $on = (bool) $request->validated('attested');
+            $record->organization_id = $organization;
+            $record->kind = ListConsent::KIND;
+            $record->name = (string) $list;
+            $record->fields = $on
+                ? ['attested' => true, 'evidence' => trim((string) $request->validated('evidence')), 'attested_by' => $request->user()->id, 'attested_at' => now()->toIso8601String()]
+                : ['attested' => false, 'withdrawn_by' => $request->user()->id, 'withdrawn_at' => now()->toIso8601String()];
+            $record->version = ($record->version ?? 0) + 1;
+            $record->save();
+
+            return ['id' => $list] + ListConsent::summary($record);
+        });
+
+        return ApiResponse::success($request, $data);
+    }
+
     /** How the auto dialer works through a list: from the top as uploaded, or in random order. */
     public function dialOrder(LeadsRequest $request, int $organization, int $list): JsonResponse
     {

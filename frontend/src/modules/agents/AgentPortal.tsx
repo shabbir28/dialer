@@ -25,9 +25,27 @@ function MyAccount({ orgId }: { orgId: number }) {
   )
 }
 
+/** The header tells the agent which campaign they are working in (the same query as the desk below, so it costs no extra request). */
+function CampaignBadge({ orgId }: { orgId: number }) {
+  const { session } = useWorkspace()
+  const portal = useQuery({
+    queryKey: ['agent-portal', orgId, session?.id], queryFn: ({ signal }) => apiRequest<AgentState>(agentPortalPath(orgId), { signal }),
+    refetchInterval: 15000,
+  })
+  const campaigns = portal.data?.data.campaigns
+  if (!campaigns) return null
+  if (campaigns.length === 0) return <span className="campaign-badge campaign-badge-none" title="Ask your admin to assign you to a campaign">No campaign assigned</span>
+  return (
+    <span className="campaign-badge" title={campaigns.map(item => item.name).join(', ')}>
+      <span className="campaign-badge-label">{campaigns.length === 1 ? 'Campaign' : 'Campaigns'}</span>
+      <strong>{campaigns.map(item => item.name).join(', ')}</strong>
+    </span>
+  )
+}
+
 export default function AgentPortal() {
   const { orgId } = useWorkspace()
-  return <ConsoleFrame name="Agent">{orgId !== null && <AgentDesk key={orgId} orgId={orgId} />}</ConsoleFrame>
+  return <ConsoleFrame name="Agent" badge={orgId !== null ? <CampaignBadge orgId={orgId} /> : undefined}>{orgId !== null && <AgentDesk key={orgId} orgId={orgId} />}</ConsoleFrame>
 }
 
 function AgentDesk({ orgId }: { orgId: number }) {

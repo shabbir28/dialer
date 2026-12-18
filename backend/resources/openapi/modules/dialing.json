@@ -455,7 +455,8 @@
             "enum": [
               "placed",
               "answered",
-              "refused"
+              "refused",
+              "no_answer"
             ]
           },
           "placed_at": {

@@ -102,7 +102,7 @@ function SettingsForm({kind,id,duplicateId,name,code:storedCode,writable,close,s
     const queueCode=recordName.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^[-\d]+|-+$/g,'').slice(0,48)
     const newCode=kind==='did'&&number?'did_'+digits:code||(kind==='queue'?queueCode:'')
     const trimmedName=kind==='did'?String(prefs.description??name??('+'+digits)).trim().slice(0,100):recordName.trim()
-    if(kind==='did'&&!id&&!/^[1-9][0-9]{6,14}$/.test(digits)) {
+    if(kind==='did'&&(!id||number!==(storedCode?.match(/^did_([1-9][0-9]{6,14})$/)?.[1]??''))&&!/^[1-9][0-9]{6,14}$/.test(digits)) {
       setTab(first);setError('Enter a valid number with 7 to 15 digits.');return
     }
     if(kind==='did'&&routeKind==='webhook'&&!String(prefs.voice_url??'').trim()) {
@@ -123,7 +123,12 @@ function SettingsForm({kind,id,duplicateId,name,code:storedCode,writable,close,s
       if(kind==='list'&&!id&&wantedId&&(!/^\d+$/.test(wantedId)||Number(wantedId)<1001)){
         setTab(first);setError('A List ID is a whole number from 1001 up. Leave it empty to get the next free one.');return
       }
-      const body=id?{expected_version:version,settings:prefs,name:trimmedName}:kind==='list'
+      const renumbered=!!id&&kind==='did'&&/^[1-9][0-9]{6,14}$/.test(digits)&&newCode!==storedCode
+      // A name that is only the old number follows the number to its new value; a typed description stays as it is.
+      const oldDigits=storedCode?.match(/^did_([1-9][0-9]{6,14})$/)?.[1]??''
+      const followsNumber=renumbered&&/^\+?[0-9 ()-]+$/.test(trimmedName)&&trimmedName.replace(/\D/g,'')===oldDigits
+      const shownName=followsNumber?'+'+digits:trimmedName
+      const body=id?{expected_version:version,settings:followsNumber&&prefs.description!==undefined?{...prefs,description:shownName}:prefs,name:shownName,...(renumbered?{code:newCode}:{})}:kind==='list'
         ?{...(wantedId?{list_id:Number(wantedId)}:{}),name:trimmedName,fields:custom.split(',').map(s=>s.trim()).filter(Boolean),settings:prefs}
         :{name:trimmedName,code:newCode,kind,settings:prefs}
       if(id){
@@ -191,7 +196,7 @@ function SettingsForm({kind,id,duplicateId,name,code:storedCode,writable,close,s
       <div className={'outbound-editor-groups'+(kind==='did'?' number-settings-groups':'')}>
         {tab===first&&<section className="panel outbound-editor-group"><h2>{kind==='did'?'Number details':'Identity'}</h2>
           <fieldset className="editor-fields" onChange={()=>setDirty(true)} disabled={busy||!writable}>
-            {kind==='did'&&<Field label="Number"><input inputMode="tel" placeholder="+12025550100" readOnly={!!id} value={id?(number?'+'+number:storedCode??''):number}
+            {kind==='did'&&<Field label="Number"><input inputMode="tel" placeholder="+12025550100" value={number}
               onChange={event=>setNumber(event.target.value)}/></Field>}
             {kind!=='did'&&nameInput}
             {currentFields.filter(([key])=>key==='description').map(renderField)}

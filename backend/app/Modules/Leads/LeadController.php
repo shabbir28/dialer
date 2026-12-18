@@ -73,9 +73,11 @@ final class LeadController
                     ->whereRaw($norm("c.number").' = '.$norm("r.attributes->>'phone_number'"));
             })->where('r.organization_id',$organization)->whereIn('r.list_id',$ids)->whereNull('r.deleted_at')
             ->groupBy('r.list_id')->selectRaw('r.list_id, max(c.started_at) as last_call')->pluck('last_call','list_id');
-        return ApiResponse::page($request,$page,function ($list) use ($counts,$preferences,$campaigns,$callTimes,$lastCalls) {
+        $consents=$ids->isEmpty()?collect():ConfigurationRecord::where('organization_id',$organization)->where('kind',ListConsent::KIND)
+            ->whereIn('name',$ids->map(fn($id)=>(string)$id))->get()->keyBy('name');
+        return ApiResponse::page($request,$page,function ($list) use ($counts,$preferences,$campaigns,$callTimes,$lastCalls,$consents) {
             $fields=$preferences->get($list->id)?->fields??[];
-            return [...$list->toArray(),'summary'=>['leads'=>(int)$counts->get($list->id,0),'active'=>$fields['active']??null,'dial_order'=>$fields['pick_order']??'top',
+            return [...$list->toArray(),'summary'=>['leads'=>(int)$counts->get($list->id,0),'active'=>$fields['active']??null,'dial_order'=>$fields['pick_order']??'top','consent'=>ListConsent::summary($consents->get((string)$list->id)),
                 'archived'=>$list->trashed(),'call_time'=>$callTimes->get($list->id)?->fields['local_call_time']??'campaign',
                 'last_call_at'=>($lastCalls->get($list->id)?\Carbon\CarbonImmutable::parse($lastCalls->get($list->id))->toIso8601String():null),'description'=>$fields['description']??null,'timezone_from'=>$fields['timezone_from']??null,
                 'timezone'=>$fields['timezone']??null,'campaign'=>$campaigns->get($fields['campaign_id']??0),

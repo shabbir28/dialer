@@ -682,6 +682,31 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "disposition_label": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "recording": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "playable": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "label",
+                                  "playable"
+                                ],
+                                "additionalProperties": false
                               }
                             },
                             "required": [
@@ -694,7 +719,9 @@
                               "outcome",
                               "disposition",
                               "duration_seconds",
-                              "started_at"
+                              "started_at",
+                              "disposition_label",
+                              "recording"
                             ],
                             "additionalProperties": false
                           }

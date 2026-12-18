@@ -37,3 +37,6 @@
 .lead-search-log { grid-column: 1 / -1; border: 1px solid var(--line, #2a3a4a); border-radius: 8px; padding: 8px 12px 12px; margin: 4px 0 0; }
 .lead-search-log legend { padding: 0 6px; font-size: 13px; font-weight: 600; }
 .lead-search-log label { max-width: 360px; }
+.lead-recording { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+.lead-recording audio { height: 30px; width: 220px; max-width: 100%; }
+.lead-recording .btn { white-space: nowrap; }

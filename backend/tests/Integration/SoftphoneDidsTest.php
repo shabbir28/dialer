@@ -103,6 +103,85 @@ final class SoftphoneDidsTest extends TestCase
         $this->putJson($this->url('caller-id'), ['number' => '2054600275'])->assertOk();
     }
 
+    public function test_the_super_admin_changes_the_inbound_and_outbound_number_of_the_extension_and_an_agent_cannot(): void
+    {
+        $this->as($this->admin);
+        // Extension 1001 (the super admin's line) takes the Support number: it rings 1001 and the queue route it had is replaced.
+        $this->putJson($this->url('numbers'), ['inbound' => '+1 205 460 0276', 'outbound' => '+1 205 460 0275'])->assertOk();
+        $support = ConfigurationRecord::where('organization_id', $this->org->id)->where('kind', 'did-preferences')
+            ->where('name', (string) DB::table('inbound_destinations')->where('organization_id', $this->org->id)->where('code', 'did_12054600276')->value('id'))->first();
+        $this->assertSame('extension', $support->fields['route_type']);
+        $this->assertSame($this->lines['1001'], $support->fields['route_id']);
+        $this->assertSame('2054600275', ConfigurationRecord::find($this->lines['1001'])->fields['caller_id']);
+        $this->assertSame(2, ConfigurationRecord::find($this->lines['1001'])->version);
+        $shown = collect($this->getJson($this->url('extension'))->assertOk()->json('data.dids'))->firstWhere('number', '2054600276');
+        $this->assertSame('Extension 1001', $shown['routes_to']);
+
+        // Choosing another inbound number releases the first one from this extension.
+        $this->putJson($this->url('numbers'), ['inbound' => '2054600275'])->assertOk();
+        $this->assertArrayNotHasKey('route_type', ConfigurationRecord::find($support->id)->fields);
+        // A number that is not in the inventory or is still a draft is refused.
+        $this->putJson($this->url('numbers'), ['inbound' => '2054609999'])->assertUnprocessable();
+        $this->putJson($this->url('numbers'), ['outbound' => '2054600277'])->assertUnprocessable();
+
+        $this->as($this->manager);
+        $this->putJson($this->url('numbers'), ['inbound' => '2054600276'])->assertForbidden();
+    }
+
+    public function test_a_number_can_be_removed_from_the_inventory_unless_it_is_still_in_use(): void
+    {
+        $base = '/api/v1/organizations/'.$this->org->id.'/inbound/destinations/';
+        $id = fn (string $code): int => (int) DB::table('inbound_destinations')->where('organization_id', $this->org->id)->where('code', $code)->value('id');
+        $this->as($this->admin);
+
+        // Used as the outbound number of extension 1001 and added to a campaign: refused with the reason.
+        $caller = $this->number('did_14425293660', 'Caller ID', []);
+        $this->deleteJson($base.$caller)->assertUnprocessable()->assertJsonFragment(['number' => ['This number cannot be removed yet: it is the outbound number of extension 1001.']]);
+        $campaign = DB::table('campaigns')->insertGetId(['organization_id' => $this->org->id, 'code' => 'RM'.Str::upper(Str::random(5)), 'name' => 'Removal', 'kind' => 'outreach', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('campaign_dids')->insert(['organization_id' => $this->org->id, 'campaign_id' => $campaign, 'did' => '2054600276', 'scope' => 'campaign', 'carrier_codes' => '[]', 'created_at' => now(), 'updated_at' => now()]);
+        $this->deleteJson($base.$id('did_12054600276'))->assertUnprocessable();
+
+        // A free number goes, with its settings; a missing one is 404; an agent cannot remove numbers.
+        $draft = $id('did_12054600277');
+        $this->as($this->manager);
+        $this->deleteJson($base.$draft)->assertForbidden();
+        $this->as($this->admin);
+        $this->deleteJson($base.$draft)->assertOk()->assertJsonPath('data.id', $draft);
+        $this->assertFalse(DB::table('inbound_destinations')->where('id', $draft)->exists());
+        $this->assertFalse(ConfigurationRecord::where('kind', 'did-preferences')->where('name', (string) $draft)->exists());
+        $this->deleteJson($base.$draft)->assertNotFound();
+        $this->assertTrue(DB::table('inbound_destinations')->where('id', $id('did_12054600275'))->exists());
+    }
+
+    public function test_the_number_of_an_inventory_entry_can_be_changed_and_follows_into_the_places_that_use_it_unless_it_is_taken(): void
+    {
+        $base = '/api/v1/organizations/'.$this->org->id.'/inbound/destinations/';
+        $id = fn (string $code): int => (int) DB::table('inbound_destinations')->where('organization_id', $this->org->id)->where('code', $code)->value('id');
+        $this->as($this->admin);
+        $draft = $id('did_12054600277');
+        $save = fn (int $destination, string $code, string $name = 'Renumbered') => $this->putJson($base.$destination.'/settings', ['expected_version' => 1, 'settings' => (object) [], 'name' => $name, 'code' => $code]);
+
+        $save($draft, 'did_12054600299')->assertOk();
+        $this->assertSame('did_12054600299', DB::table('inbound_destinations')->where('id', $draft)->value('code'));
+        $this->assertSame('Renumbered', DB::table('inbound_destinations')->where('id', $draft)->value('name'));
+        // Another entry already has that number, and the code must look like a number.
+        $other = $this->number('did_12054600288', 'Other', []);
+        $save($other, 'did_12054600299')->assertUnprocessable();
+        $save($other, 'did_abc')->assertUnprocessable();
+        $this->assertSame('did_12054600288', DB::table('inbound_destinations')->where('id', $other)->value('code'));
+        // The outbound number of extension 1001 and a campaign number follow the new number.
+        $caller = $this->number('did_14425293660', 'Caller ID', []);
+        $campaign = DB::table('campaigns')->insertGetId(['organization_id' => $this->org->id, 'code' => 'RN'.Str::upper(Str::random(5)), 'name' => 'Renumber', 'kind' => 'outreach', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('campaign_dids')->insert(['organization_id' => $this->org->id, 'campaign_id' => $campaign, 'did' => '4425293660', 'scope' => 'campaign', 'carrier_codes' => '[]', 'created_at' => now(), 'updated_at' => now()]);
+        $save($caller, 'did_14425293999')->assertOk();
+        $this->assertSame('did_14425293999', DB::table('inbound_destinations')->where('id', $caller)->value('code'));
+        $this->assertSame('14425293999', DB::table('campaign_dids')->where('campaign_id', $campaign)->value('did'));
+        $this->assertSame('4425293999', ConfigurationRecord::where('organization_id', $this->org->id)->where('kind', 'extension-profiles')->get()->first(fn ($l) => ($l->fields['number'] ?? '') === '1001')->fields['caller_id']);
+        // Saving the same number again with a new name is just a rename.
+        $save($other, 'did_12054600288', 'Just a name')->assertOk();
+        $this->assertSame('Just a name', DB::table('inbound_destinations')->where('id', $other)->value('name'));
+    }
+
     public function test_the_numbers_are_scoped_to_the_workspace(): void
     {
         $other = Organization::create(['name' => (string) Str::uuid()]);

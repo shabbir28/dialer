@@ -21,6 +21,8 @@ final class MonitoringRealtime
     /** A member counts as logged in while their session was active this recently. */
     private const LOGGED_IN_SECONDS = 600;
     private const AGENT_LIMIT = 300;
+    /** The auto dialer lets a customer's phone ring 37 seconds; a call it placed is still ringing for that long plus the time the carrier takes to start it. */
+    private const RINGING_SECONDS = 47;
 
     public function __construct(private readonly ProviderRead $provider) {}
 
@@ -47,6 +49,10 @@ final class MonitoringRealtime
         $softphone = ($phases['dialing'] ?? 0) + ($phases['ringing'] ?? 0) + ($phases['connected'] ?? 0);
         $calls['live']['active_calls'] += $softphone;
         $calls['live']['ringing'] += ($phases['dialing'] ?? 0) + ($phases['ringing'] ?? 0);
+        // Calls the auto dialer placed that are still ringing at the customer: they have no call record until the customer answers.
+        $ringingCalls = $this->ringingCalls($organization, $scopeIds, $now);
+        $calls['live']['ringing'] += count($ringingCalls);
+        $calls['live']['active_calls'] += count($ringingCalls);
         $agents = array_map(function (array $row): array {
             unset($row['phase']);
             return $row;
@@ -55,7 +61,7 @@ final class MonitoringRealtime
         return [
             'as_of' => $now->toISOString(),
             'scope' => ['label' => $selected?->name ?? 'ALL-ACTIVE CAMPAIGNS', 'campaign_id' => $selected?->id, 'team_id' => $team?->id, 'team' => $team?->name],
-            'settings' => $this->settings($scope, $options),
+            'settings' => $this->settings($scope, $options, $this->dialing($organization, $scopeIds), $this->hopper($organization, $scope)),
             'leads' => $this->leads($organization, $scope, $selected !== null || $allowed !== null ? $scopeIds : null),
             'today' => $calls['today'],
             'live' => [
@@ -63,6 +69,7 @@ final class MonitoringRealtime
                 'agents_logged_in' => count($agents), 'agents_in_calls' => $agentCounts['INCALL'] ?? 0,
                 'agents_waiting' => $agentCounts['READY'] ?? 0, 'agents_paused' => $agentCounts['PAUSED'] ?? 0,
             ],
+            'ringing_calls' => $ringingCalls,
             'trunks' => $this->trunks($options),
             'agents' => $agents,
             'teams' => DB::table('organization_teams')->where('organization_id', $organization)->orderBy('name')->get(['id', 'name'])
@@ -86,7 +93,59 @@ final class MonitoringRealtime
         return $byCampaign;
     }
 
-    private function settings($scope, array $options): array
+    /**
+     * The numbers the auto dialer is calling right now and the customer has not answered yet, oldest first. Numbers are masked.
+     *
+     * @param list<int> $scopeIds
+     * @return list<array{id: int, campaign: string, number: string, seconds: int}>
+     */
+    private function ringingCalls(int $organization, array $scopeIds, Carbon $now): array
+    {
+        return DB::table('auto_dial_attempts as a')->leftJoin('campaigns as c', 'c.id', '=', 'a.campaign_id')
+            ->where('a.organization_id', $organization)->where('a.outcome', 'placed')->where('a.created_at', '>', $now->copy()->subSeconds(self::RINGING_SECONDS))
+            ->whereIn('a.campaign_id', $scopeIds ?: [0])->orderBy('a.id')->limit(100)->get(['a.id', 'a.number', 'a.created_at', 'c.name as campaign'])
+            ->map(fn (object $row): array => ['id' => (int) $row->id, 'campaign' => $row->campaign ?? 'Unknown campaign', 'number' => '••••'.substr((string) $row->number, -4),
+                'seconds' => max(0, (int) Carbon::parse($row->created_at)->diffInSeconds($now, true))])->all();
+    }
+
+    /**
+     * Whether the server auto dialer is working through a list attached to one of these campaigns.
+     *
+     * @param list<int> $scopeIds
+     */
+    private function dialing(int $organization, array $scopeIds): bool
+    {
+        if (! config('dialer.auto_dial.enabled')) {
+            return false;
+        }
+        foreach (DB::table('configuration_records')->where('organization_id', $organization)->where('kind', 'list-preferences')->whereNull('deleted_at')->get(['fields']) as $row) {
+            $fields = json_decode((string) $row->fields, true) ?: [];
+            if (($fields['active'] ?? true) !== false && is_numeric($fields['campaign_id'] ?? null) && in_array((int) $fields['campaign_id'], $scopeIds, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The dial level and the number of calls that ring together (the hopper) of the campaigns in view, from the Dialer Settings screen.
+     *
+     * @return array{level: int|null, target: int}|null null when none of the campaigns has dialer settings
+     */
+    private function hopper(int $organization, $scope): ?array
+    {
+        $saved = DB::table('campaign_dialer_settings')->where('organization_id', $organization)->pluck('dial_level', 'campaign_id');
+        $roots = DB::table('campaigns')->whereIn('id', $scope->pluck('id')->all() ?: [0])->whereNull('parent_id')->pluck('id');
+        if ($roots->isEmpty()) {
+            return null;
+        }
+        $levels = $roots->map(fn ($id): int => (int) ($saved[$id] ?? 1));
+
+        return ['level' => $levels->unique()->count() === 1 ? $levels->first() : null, 'target' => (int) $levels->sum(fn (int $level): int => \App\Modules\Dialing\CampaignDialerSettings::hopperTarget($level))];
+    }
+
+    private function settings($scope, array $options, bool $dialing = false, ?array $hopper = null): array
     {
         $values = fn (string $key): array => array_values(array_unique(array_filter(
             array_map(fn (array $o) => $o['values'][$key] ?? null, $options), fn ($v): bool => $v !== null)));
@@ -98,9 +157,10 @@ final class MonitoringRealtime
         $wait = $values('abandon_wait');
 
         return [
-            'dial_level' => $one('dial_level') === null ? null : (float) $one('dial_level'),
+            'dial_level' => $hopper !== null ? $hopper['level'] : ($one('dial_level') === null ? null : (float) $one('dial_level')),
+            'hopper_target' => $hopper['target'] ?? null,
             'dial_method' => count($modes) === 0 ? null : (count($modes) === 1 ? strtoupper((string) $modes[0]) : 'MIXED'),
-            'auto_dial' => $auto, 'dialer' => 'OFF',
+            'auto_dial' => $auto || $dialing, 'dialer' => $dialing ? 'ON' : 'OFF',
             'ring_seconds' => $ring === [] ? null : (int) max($ring), 'max_wait_seconds' => $wait === [] ? null : (int) max($wait),
         ];
     }
