@@ -391,4 +391,17 @@ final class AutoDialerTest extends WorkspaceTestCase
         $this->settings(['states' => '[]', 'time_zones' => json_encode(['central'])]);
         self::assertCount(1, $this->dialer()->tick());
     }
+
+    public function test_a_campaign_nobody_configured_rings_ten_calls_together_in_one_round(): void
+    {
+        config(['dialer.auto_dial.any_number' => true]);
+        $this->attest();
+        $this->online('active');
+        foreach (range(10, 24) as $n) {
+            $this->realLead('41555501'.$n);
+        }
+        $this->dialer()->tick();
+        self::assertCount(10, $this->dialed);
+        self::assertSame(10, DB::table('auto_dial_attempts')->where('outcome', 'placed')->count());
+    }
 }

@@ -59,14 +59,14 @@ final class MonitoringRealtimeTest extends WorkspaceTestCase
             ->assertJsonPath('data.live.agents_logged_in', 3)->assertJsonPath('data.live.agents_waiting', 2)->assertJsonPath('data.live.agents_paused', 1)
             ->assertJsonCount(2, 'data.teams.0') // id and name
             ->json('data');
-        $this->assertNull($report['settings']['dial_level']); // 20 and 1.5: no single value
+        $this->assertSame(1, $report['settings']['dial_level']); // the Dialer Settings level (default 1) replaces the old per-campaign figures
         $this->assertSame('MIXED', $report['settings']['dial_method']);
         $row = collect($report['agents'])->firstWhere('user', 'Ready agent');
         $this->assertSame(['READY', 'Closers', 'FE', 1], [$row['status'], $row['team'], $row['campaign'], $row['calls']]);
         $this->assertGreaterThanOrEqual(75, $row['seconds']);
 
         $one = $this->getJson($path.'?campaign_id='.$fe)->assertOk()->assertJsonPath('data.scope.label', 'FE')
-            ->assertJsonPath('data.settings.dial_level', 20)->assertJsonPath('data.settings.dial_method', 'RATIO')->assertJsonPath('data.settings.auto_dial', true)
+            ->assertJsonPath('data.settings.dial_level', 1)->assertJsonPath('data.settings.dial_method', 'RATIO')->assertJsonPath('data.settings.auto_dial', true)
             ->assertJsonPath('data.settings.ring_seconds', 37)->assertJsonPath('data.settings.max_wait_seconds', 30)
             ->assertJsonPath('data.live.agents_logged_in', 2)->json('data');
         $this->assertNotContains('Medicare agent', array_column($one['agents'], 'user'));
@@ -81,7 +81,7 @@ final class MonitoringRealtimeTest extends WorkspaceTestCase
         DB::table('organization_memberships')->insert(['organization_id' => $org->id, 'user_id' => $admin->id, 'role' => 'manager']);
         DB::table('campaign_assignments')->insert(['organization_id' => $org->id, 'user_id' => $admin->id, 'campaign_id' => $fe, 'created_at' => now()]);
         $this->asMember($admin);
-        $seen = $this->getJson($path)->assertOk()->assertJsonPath('data.settings.dial_level', 20)->json('data');
+        $seen = $this->getJson($path)->assertOk()->assertJsonPath('data.settings.dial_level', 1)->json('data');
         $this->assertSame(['FE'], array_column($seen['campaigns'], 'name'));
         $this->assertNotContains('Medicare agent', array_column($seen['agents'], 'user'));
         $this->getJson($path.'?campaign_id='.$med)->assertNotFound();

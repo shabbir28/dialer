@@ -85,9 +85,11 @@ final class DialerSettingsController
         $today = $base()->where('a.created_at', '>=', $now->startOfDay())
             ->selectRaw("case when a.outcome = 'placed' and $rungOut then 'no_answer' else a.outcome end as result, count(*) as total")->groupBy('result')->pluck('total', 'result');
         $ringing = $base()->where('a.outcome', 'placed')->whereRaw('not ('.$rungOut.')')->count();
+        // Every whole campaign in view counts at its saved dial level, or level 1 when nobody set it.
+        $levels = DB::table('campaign_dialer_settings')->where('organization_id', $organization)->pluck('dial_level', 'campaign_id');
         $target = 0;
-        foreach (DB::table('campaign_dialer_settings')->where('organization_id', $organization)->when($visible !== null, fn ($q) => $q->whereIn('campaign_id', $visible === [] ? [0] : $visible))->get() as $row) {
-            $target += CampaignDialerSettings::hopperTarget((int) $row->dial_level);
+        foreach ($this->campaigns->scope(DB::table('campaigns')->where('organization_id', $organization)->whereNull('archived_at')->whereNull('parent_id'), $request->user(), $organization)->pluck('id') as $id) {
+            $target += CampaignDialerSettings::hopperTarget((int) ($levels[$id] ?? 1));
         }
 
         return ApiResponse::success($request, [

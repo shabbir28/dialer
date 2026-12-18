@@ -42,15 +42,15 @@ final class CampaignDialerSettings
     }
 
     /**
-     * What was saved for the whole campaign, or null when nobody set it (the campaign then dials as it always did).
+     * What was saved for the whole campaign; a campaign nobody configured uses the defaults (level 1, 37 seconds, every zone and state).
      *
-     * @return array{campaign_id: int, dial_level: int, dial_timeout: int, time_zones: list<string>, states: list<string>, hopper_target: int}|null
+     * @return array{campaign_id: int|null, dial_level: int, dial_timeout: int, time_zones: list<string>, states: list<string>, hopper_target: int}
      */
     public static function forCampaign(int $organization, int $campaign): ?array
     {
         $row = DB::table('campaign_dialer_settings')->where('organization_id', $organization)->where('campaign_id', self::root($organization, $campaign))->first();
 
-        return $row === null ? null : self::describe($row);
+        return $row === null ? self::defaults() : self::describe($row);
     }
 
     /** @return array{campaign_id: int, dial_level: int, dial_timeout: int, time_zones: list<string>, states: list<string>, hopper_target: int} */

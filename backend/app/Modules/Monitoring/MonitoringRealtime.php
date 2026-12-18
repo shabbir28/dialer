@@ -135,13 +135,14 @@ final class MonitoringRealtime
      */
     private function hopper(int $organization, $scope): ?array
     {
-        $rows = DB::table('campaign_dialer_settings')->where('organization_id', $organization)->whereIn('campaign_id', $scope->pluck('id')->all() ?: [0])->get(['dial_level']);
-        if ($rows->isEmpty()) {
+        $saved = DB::table('campaign_dialer_settings')->where('organization_id', $organization)->pluck('dial_level', 'campaign_id');
+        $roots = DB::table('campaigns')->whereIn('id', $scope->pluck('id')->all() ?: [0])->whereNull('parent_id')->pluck('id');
+        if ($roots->isEmpty()) {
             return null;
         }
-        $levels = $rows->pluck('dial_level')->unique();
+        $levels = $roots->map(fn ($id): int => (int) ($saved[$id] ?? 1));
 
-        return ['level' => $levels->count() === 1 ? (int) $levels->first() : null, 'target' => (int) $rows->sum(fn (object $row): int => \App\Modules\Dialing\CampaignDialerSettings::hopperTarget((int) $row->dial_level))];
+        return ['level' => $levels->unique()->count() === 1 ? $levels->first() : null, 'target' => (int) $levels->sum(fn (int $level): int => \App\Modules\Dialing\CampaignDialerSettings::hopperTarget($level))];
     }
 
     private function settings($scope, array $options, bool $dialing = false, ?array $hopper = null): array

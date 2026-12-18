@@ -51,12 +51,12 @@ function CampaignCard({ campaign, options, url }: { campaign: CampaignSettings; 
   const { notify } = useWorkspace(),
     client = useQueryClient()
   const [level, setLevel] = useState(campaign.dial_level),
-    [timeout, setTimeoutValue] = useState(campaign.dial_timeout),
+    [timeout, setTimeoutValue] = useState(String(campaign.dial_timeout)),
     [zones, setZones] = useState<string[]>(campaign.time_zones),
     [states, setStates] = useState<string[]>(campaign.states)
   useEffect(() => {
     setLevel(campaign.dial_level)
-    setTimeoutValue(campaign.dial_timeout)
+    setTimeoutValue(String(campaign.dial_timeout))
     setZones(campaign.time_zones)
     setStates(campaign.states)
   }, [campaign])
@@ -66,7 +66,7 @@ function CampaignCard({ campaign, options, url }: { campaign: CampaignSettings; 
     mutationFn: () =>
       apiRequest(url + '/' + campaign.id, {
         method: 'PUT',
-        body: JSON.stringify({ dial_level: level, dial_timeout: timeout, time_zones: zones, states }),
+        body: JSON.stringify({ dial_level: level, dial_timeout: Number(timeout), time_zones: zones, states }),
       }),
     onSuccess: async () => {
       notify('Dialer settings saved for ' + campaign.name)
@@ -74,7 +74,8 @@ function CampaignCard({ campaign, options, url }: { campaign: CampaignSettings; 
     },
     onError: (cause) => notify(cause instanceof Error ? cause.message : 'Could not save the dialer settings'),
   })
-  const timeoutOk = Number.isInteger(timeout) && timeout >= options.timeout.min && timeout <= options.timeout.max
+  const seconds = Number(timeout),
+    timeoutOk = /^\d+$/.test(timeout) && seconds >= options.timeout.min && seconds <= options.timeout.max
   return (
     <section className="vc-card ds-card" aria-label={campaign.name + ' dialer settings'}>
       <header className="ds-head">
@@ -100,9 +101,18 @@ function CampaignCard({ campaign, options, url }: { campaign: CampaignSettings; 
         </label>
         <label className="field">
           <span>Dial timeout (seconds)</span>
-          <input type="number" min={options.timeout.min} max={options.timeout.max} value={timeout} onChange={(event) => setTimeoutValue(Number(event.target.value))} />
+          <input
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={2}
+            className="ds-input"
+            value={timeout}
+            aria-invalid={!timeoutOk}
+            onChange={(event) => setTimeoutValue(event.target.value.replace(/\D/g, ''))}
+          />
           <small>
-            A call that is not answered in this time is disposed as NA. {options.timeout.min}–{options.timeout.max} seconds, default {options.timeout.default}.
+            A call that is not answered in this time is disposed as NA. Type {options.timeout.min}–{options.timeout.max} seconds (default {options.timeout.default}).{!timeoutOk && <b className="ds-bad"> Enter a number from {options.timeout.min} to {options.timeout.max}.</b>}
           </small>
         </label>
       </div>
@@ -153,28 +163,36 @@ function Hopper({ url }: { url: string }) {
         <div><b>{summary.answered_today}</b><span>Answered today</span></div>
         <div><b>{summary.no_answer_today}</b><span>No answer today (NA)</span></div>
       </div>
-      <section className="vc-card" aria-label="Hopper calls">
-        <table className="ds-table">
-          <thead>
-            <tr>{['Placed', 'Campaign', 'Customer', 'State', 'Status', 'Ring time', 'Disposition'].map((h) => <th key={h}>{h}</th>)}</tr>
-          </thead>
-          <tbody>
-            {calls.length === 0 && (
-              <tr><td colSpan={7} className="ds-empty">No calls in the last hour.</td></tr>
-            )}
-            {calls.map((call) => (
-              <tr key={call.id}>
-                <td>{new Date(call.placed_at).toLocaleTimeString()}</td>
-                <td>{call.campaign}</td>
-                <td>{call.number}</td>
-                <td>{call.state ?? '—'}</td>
-                <td><Status tone={statusTone[call.status]}>{statusLabel[call.status]}</Status></td>
-                <td>{call.status === 'ringing' ? call.seconds + 's' : '—'}</td>
-                <td>{call.disposition ?? '—'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <section className="ds-box" aria-label="Hopper calls">
+        <header className="ds-box-head">
+          <h2>Live hopper</h2>
+          <span>
+            <i className={summary.ringing > 0 ? 'ds-dot on' : 'ds-dot'} /> {summary.ringing} of {summary.target} calls ringing
+          </span>
+        </header>
+        <div className="ds-box-body">
+          <table className="ds-table">
+            <thead>
+              <tr>{['Placed', 'Campaign', 'Customer', 'State', 'Status', 'Ring time', 'Disposition'].map((h) => <th key={h}>{h}</th>)}</tr>
+            </thead>
+            <tbody>
+              {calls.length === 0 && (
+                <tr><td colSpan={7} className="ds-empty">No calls in the last hour.</td></tr>
+              )}
+              {calls.map((call) => (
+                <tr key={call.id} className={'ds-' + call.status}>
+                  <td>{new Date(call.placed_at).toLocaleTimeString()}</td>
+                  <td>{call.campaign}</td>
+                  <td>{call.number}</td>
+                  <td>{call.state ?? '—'}</td>
+                  <td><Status tone={statusTone[call.status]}>{statusLabel[call.status]}</Status></td>
+                  <td>{call.status === 'ringing' ? call.seconds + 's' : '—'}</td>
+                  <td>{call.disposition ?? '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
     </>
   )
@@ -208,7 +226,11 @@ export function DialerSettings() {
       ) : settings.data.campaigns.length === 0 ? (
         <EmptyState title="No campaigns yet" />
       ) : (
-        settings.data.campaigns.map((campaign) => <CampaignCard key={campaign.id} campaign={campaign} options={settings.data.options} url={url} />)
+        <div className="ds-row">
+          {settings.data.campaigns.map((campaign) => (
+            <CampaignCard key={campaign.id} campaign={campaign} options={settings.data.options} url={url} />
+          ))}
+        </div>
       )}
     </div>
   )
