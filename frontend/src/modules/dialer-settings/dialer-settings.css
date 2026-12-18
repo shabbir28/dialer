@@ -67,3 +67,4 @@
 .rt-hopper tr.rt-answered td { background: #cfe8cf; }
 .rt-hopper tr.rt-no_answer td { background: #f3f3f3; color: #555; }
 .rt-hopper-empty { text-align: center; color: #666; padding: 18px; }
+.rt-hopper-done { margin-top: 16px; }

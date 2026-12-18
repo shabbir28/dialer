@@ -202,6 +202,8 @@ function Hopper({ url }: { url: string }) {
   if (query.isError || !query.data) return <ErrorState message="Could not load the hopper." retry={() => void query.refetch()} />
   const { summary, calls } = query.data
   const elapsed = Math.max(0, Math.floor((now - query.dataUpdatedAt) / 1000))
+  const ringing = calls.filter((call) => call.status === 'ringing'),
+    finished = calls.filter((call) => call.status !== 'ringing')
   return (
     <>
       <div className="dset-tiles">
@@ -210,22 +212,43 @@ function Hopper({ url }: { url: string }) {
         <div><b>{summary.answered_today}</b><span>Answered today</span></div>
         <div><b>{summary.no_answer_today}</b><span>No answer today (NA)</span></div>
       </div>
-      <section className="rt-hopper" aria-label="Hopper calls">
-        <p className="rt-hopper-caption">Calls ringing now · dialer · {summary.ringing}</p>
+      <section className="rt-hopper" aria-label="Calls ringing now">
+        <p className="rt-hopper-caption">Calls ringing now · dialer · {ringing.length}</p>
         <table>
           <thead>
-            <tr>{['STATUS', 'CAMPAIGN', 'CUSTOMER', 'RINGING', 'DISPOSITION'].map((h) => <th key={h}>{h}</th>)}</tr>
+            <tr>{['STATUS', 'CAMPAIGN', 'CUSTOMER', 'RINGING'].map((h) => <th key={h}>{h}</th>)}</tr>
           </thead>
           <tbody>
-            {calls.length === 0 && (
-              <tr><td className="rt-hopper-empty" colSpan={5}>No calls are ringing.</td></tr>
+            {ringing.length === 0 && (
+              <tr><td className="rt-hopper-empty" colSpan={4}>No calls are ringing.</td></tr>
             )}
-            {calls.map((call) => (
-              <tr key={call.id} className={'rt-' + call.status}>
-                <td>{call.status === 'ringing' ? 'RINGING' : call.status === 'answered' ? 'ANSWERED' : 'NO ANSWER'}</td>
+            {ringing.map((call) => (
+              <tr key={call.id} className="rt-ringing">
+                <td>RINGING</td>
                 <td>{call.campaign}</td>
                 <td>{call.number}</td>
-                <td>{call.status === 'ringing' ? clock(call.seconds + elapsed) : '—'}</td>
+                <td>{clock(call.seconds + elapsed)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+      <section className="rt-hopper rt-hopper-done" aria-label="Recent calls">
+        <p className="rt-hopper-caption">Recent calls · last hour · answered and not answered (NA)</p>
+        <table>
+          <thead>
+            <tr>{['STATUS', 'CAMPAIGN', 'CUSTOMER', 'PLACED', 'DISPOSITION'].map((h) => <th key={h}>{h}</th>)}</tr>
+          </thead>
+          <tbody>
+            {finished.length === 0 && (
+              <tr><td className="rt-hopper-empty" colSpan={5}>No finished calls yet.</td></tr>
+            )}
+            {finished.map((call) => (
+              <tr key={call.id} className={'rt-' + call.status}>
+                <td>{call.status === 'answered' ? 'ANSWERED' : 'NO ANSWER'}</td>
+                <td>{call.campaign}</td>
+                <td>{call.number}</td>
+                <td>{new Date(call.placed_at).toLocaleTimeString()}</td>
                 <td>{call.disposition ?? '—'}</td>
               </tr>
             ))}

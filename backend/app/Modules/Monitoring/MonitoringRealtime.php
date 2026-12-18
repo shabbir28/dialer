@@ -279,6 +279,21 @@ final class MonitoringRealtime
         $lastSaved = DB::table('softphone_calls')->where('organization_id', $organization)->whereIn('user_id', $ids)->where('created_at', '>=', $now->copy()->subDay())
             ->selectRaw('user_id, max(created_at) as last')->groupBy('user_id')->pluck('last', 'user_id');
 
+        // The customer and the bot of the call each agent is on now: the open answered legs of active calls, by the agent's extension.
+        $onCall = [];
+        foreach (DB::table('call_legs as l')->join('call_records as c', 'c.id', '=', 'l.call_id')->where('c.organization_id', $organization)->where('c.state', 'active')
+            ->whereNull('l.ended_at')->whereNotNull('l.answered_at')->where('l.leg_ref', 'like', 'PJSIP/%')->orderByDesc('c.id')->limit(300)->get(['l.call_id', 'l.leg_ref', 'c.customer_number']) as $leg) {
+            if (preg_match('/^PJSIP\/(?:sa-[0-9]+-[0-9]+-)?([0-9]{2,8})-[0-9a-f]{8}$/D', $leg->leg_ref, $m) === 1) {
+                $onCall[$m[1]] ??= ['call' => (int) $leg->call_id, 'customer' => $leg->customer_number];
+            }
+        }
+        $handovers = DB::table('bot_handovers')->where('organization_id', $organization)->where('created_at', '>=', $now->copy()->subHours(3))->orderBy('id')->get(['bot_name', 'call_id', 'customer_tail']);
+        $botOf = function (array $call) use ($handovers): ?string {
+            $tail = substr((string) $call['customer'], -10);
+            $match = $handovers->last(fn (object $h): bool => ($h->call_id !== null && (int) $h->call_id === $call['call']) || ($tail !== '' && $h->customer_tail === $tail));
+
+            return $match?->bot_name;
+        };
         $rows = [];
         foreach ($members as $member) {
             $since = $member->agent_status_at ?? null;
@@ -302,7 +317,9 @@ final class MonitoringRealtime
                 'status' => match (true) { $phase === 'wrapup' => 'DISPO', in_array($phase, ['dialing', 'ringing'], true) => 'RINGING', $phase !== null => 'INCALL', default => $member->agent_paused ? 'PAUSED' : 'READY' }, 'phase' => $phase,
                 'seconds' => max(0, (int) ($since !== null ? Carbon::parse($since)->diffInSeconds($now) : $now->timestamp - (int) ($lastSeen[$member->id] ?? $now->timestamp))),
                 'campaign' => ($assigned->get($member->id)?->pluck('name')->first()), 'calls' => (int) ($today[$member->id] ?? 0),
-                'customer' => null, 'bot' => null, 'in_groups' => null, 'source' => 'session',
+                'customer' => $phase !== null && $phase !== 'wrapup' && $phase !== 'ringing' && $phase !== 'dialing' && $station !== null && isset($onCall[$station]) && $onCall[$station]['customer'] ? '••••'.substr((string) $onCall[$station]['customer'], -4) : null,
+                'bot' => $phase !== null && $station !== null && isset($onCall[$station]) ? $botOf($onCall[$station]) : null,
+                'in_groups' => null, 'source' => 'session',
                 'pause_code' => $phase === null && $member->agent_paused ? $member->agent_pause_code : null,
             ];
         }

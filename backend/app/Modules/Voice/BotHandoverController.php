@@ -24,7 +24,7 @@ final class BotHandoverController
     public function __invoke(VoiceBotRequest $request): JsonResponse
     {
         $token = (string) $request->bearerToken();
-        $bot = $token === '' ? null : DB::table('voice_bots')->where('token_hash', hash('sha256', $token))->first(['id', 'organization_id', 'ip', 'active', 'did']);
+        $bot = $token === '' ? null : DB::table('voice_bots')->where('token_hash', hash('sha256', $token))->first(['id', 'organization_id', 'name', 'ip', 'active', 'did']);
         if ($bot === null) {
             return ApiResponse::error($request, 401, 'bot_unauthorized', 'The bot token is not valid.');
         }
@@ -38,27 +38,32 @@ final class BotHandoverController
             return ApiResponse::error($request, 409, 'bot_off', 'The bot is switched off.');
         }
         $organization = (int) $bot->organization_id;
-        $channel = $this->customerChannel($organization, (string) $request->validated('number'));
-        if ($channel === null) {
+        $number = (string) $request->validated('number');
+        $found = $this->customerChannel($organization, $number);
+        if ($found === null) {
             return ApiResponse::error($request, 404, 'no_active_call', 'No answered call of this number is with the bot.');
         }
+        [$channel, $callId] = $found;
         try {
             $this->provider->perform($organization, 'queue-transfer', ['channel' => $channel, 'queue' => 'org'.$organization.'support']);
         } catch (RuntimeException) {
             return ApiResponse::error($request, 409, 'handover_failed', 'The call server did not accept the hand-over.');
         }
+        DB::table('bot_handovers')->insert(['organization_id' => $organization, 'bot_id' => (int) $bot->id, 'bot_name' => (string) $bot->name, 'call_id' => $callId,
+            'customer_tail' => substr($number, -10), 'created_at' => now()]);
         Log::info('bot.handover', ['organization' => $organization, 'bot' => (int) $bot->id]);
 
         return ApiResponse::success($request, ['handed_over' => true, 'queue' => 'org'.$organization.'support']);
     }
 
-    /** The carrier-side channel of the newest answered call to this number that is still up. */
-    private function customerChannel(int $organization, string $number): ?string
+    /** @return array{string, int}|null the carrier-side channel and the call of the newest answered call to this number that is still up */
+    private function customerChannel(int $organization, string $number): ?array
     {
         $tail = substr($number, -10);
         $legs = DB::table('call_records as c')->join('call_legs as l', 'l.call_id', '=', 'c.id')->where('c.organization_id', $organization)->where('c.state', 'active')
-            ->where('c.customer_number', 'like', '%'.$tail)->whereNull('l.ended_at')->whereNotNull('l.answered_at')->orderByDesc('c.id')->limit(20)->pluck('l.leg_ref');
+            ->where('c.customer_number', 'like', '%'.$tail)->whereNull('l.ended_at')->whereNotNull('l.answered_at')->orderByDesc('c.id')->limit(20)->get(['l.leg_ref', 'c.id']);
+        $leg = $legs->first(fn (object $row): bool => preg_match('/^PJSIP\/connectivo-[0-9a-f]{8}$/D', $row->leg_ref) === 1);
 
-        return $legs->first(fn (string $leg): bool => preg_match('/^PJSIP\/connectivo-[0-9a-f]{8}$/D', $leg) === 1);
+        return $leg === null ? null : [(string) $leg->leg_ref, (int) $leg->id];
     }
 }
