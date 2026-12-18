@@ -58,16 +58,12 @@
 :root:root .dset-tiles div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 8px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
 :root:root .dset-tiles b { font-size: 18px; font-variant-numeric: tabular-nums; }
 :root:root .dset-tiles span { font-size: 11.5px; color: var(--quiet); }
-:root:root .dset-box { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; }
-:root:root .dset-box-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--quiet); }
-:root:root .dset-box-head h2 { margin: 0; font-size: 13px; color: var(--ink); }
-:root:root .dset-box-body { max-height: 480px; overflow: auto; }
-:root:root .dset-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-:root:root .dset-table th, :root:root .dset-table td { text-align: left; padding: 5px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-:root:root .dset-table th { font-size: 11px; color: var(--quiet); font-weight: 600; }
-:root:root .dset-empty { text-align: center !important; color: var(--quiet); padding: 18px !important; }
-:root:root .dset-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #98a2b3; margin-right: 4px; }
-:root:root .dset-dot.on { background: #f79009; animation: dset-pulse 1s infinite; }
-:root:root .dset-ringing { background: rgba(247, 144, 9, 0.08); }
-@keyframes dset-pulse { 50% { opacity: 0.3; } }
-@media (prefers-reduced-motion: reduce) { :root:root .dset-dot.on, :root:root .dset-state.on i { animation: none; } }
+.rt-hopper { background: #ececec; border: 1px solid #c9d3da; }
+.rt-hopper-caption { margin: 0; padding: 6px 8px; font-size: 12px; color: #3b4a6b; }
+.rt-hopper table { width: 100%; border-collapse: collapse; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+.rt-hopper th { background: #d0dde4; text-align: left; padding: 8px; border-bottom: 2px solid #aab9c2; }
+.rt-hopper td { padding: 7px 8px; border-bottom: 2px solid #d9dee2; }
+.rt-hopper tr.rt-ringing td { background: #edc990; }
+.rt-hopper tr.rt-answered td { background: #cfe8cf; }
+.rt-hopper tr.rt-no_answer td { background: #f3f3f3; color: #555; }
+.rt-hopper-empty { text-align: center; color: #666; padding: 18px; }

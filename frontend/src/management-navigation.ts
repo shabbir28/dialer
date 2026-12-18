@@ -119,7 +119,7 @@ export const menuLabels = new Map(managementMenu.flatMap((group) => group.links)
  * address and from the search (Ctrl K); the sidebar simply does not list them.
  */
 export const sidebarHidden = new Set([
-  '/bots', '/bot-settings', '/vicidial',
+  '/vicidial',
   '/remote-agent-lines', '/servers',
   '/queues', '/filter-phone-groups',
   '/api-keys', '/organization-structure',

@@ -75,13 +75,19 @@ final class AsteriskCallProvider implements CallProvider
             throw new RuntimeException('Auto dial needs a numeric destination.');
         }
         $actionId = 'dialer-'.Str::uuid();
+        // A campaign with an active bot (with its DID) hands the answered customer to the bot first; the bot hands the call to an agent.
+        $botDid = PhoneNumber::digits((string) ($parameters['bot_did'] ?? ''));
+        $botEndpoint = (string) ($parameters['bot_endpoint'] ?? '');
+        if ($botDid !== '' && (! preg_match('/^[0-9]{3,15}$/D', $botDid) || ! preg_match('/^trk-[0-9]{1,3}(-[0-9]{1,3}){3}$/D', $botEndpoint))) {
+            throw new RuntimeException('The bot number or address is not valid.');
+        }
         $response = $this->manager->action('Originate', [
             'Channel' => 'PJSIP/11256'.$destination.'@connectivo',
-            'Context' => 'dialer-auto',
-            'Exten' => 'org'.$organizationId.'support',
+            'Context' => $botDid === '' ? 'dialer-auto' : 'dialer-auto-bot',
+            'Exten' => $botDid === '' ? 'org'.$organizationId.'support' : 's',
             'Priority' => '1',
             'CallerID' => preg_replace('/\D/', '', (string) ($parameters['caller_id'] ?? '')) ?: '4425293660',
-            'Variable' => 'AUTO_DEST='.$destination,
+            'Variable' => 'AUTO_DEST='.$destination.($botDid === '' ? '' : ',BOT_DID='.$botDid.',BOT_ENDPOINT='.$botEndpoint.',BOT_QUEUE=org'.$organizationId.'support'),
             'Timeout' => (string) (max(10, min(60, (int) ($parameters['ring_seconds'] ?? 30))) * 1000),
             'Async' => 'true',
             'ActionID' => $actionId,

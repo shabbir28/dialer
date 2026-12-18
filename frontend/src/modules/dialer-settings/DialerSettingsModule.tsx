@@ -44,9 +44,6 @@ interface HopperResponse {
   calls: HopperCall[]
 }
 
-const statusLabel = { ringing: 'Ringing', answered: 'Answered · with agent', no_answer: 'No answer' } as const
-const statusTone = { ringing: 'warn', answered: 'good', no_answer: 'neutral' } as const
-
 const summarize = (chosen: string[], all: string, short = (v: string) => v) =>
   chosen.length === 0 ? all : chosen.length <= 3 ? chosen.map(short).join(', ') : chosen.slice(0, 3).map(short).join(', ') + ' +' + (chosen.length - 3)
 
@@ -187,7 +184,15 @@ function CampaignRow({ campaign, options, url }: { campaign: CampaignSettings; o
   )
 }
 
+const clock = (seconds: number) => String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0')
+
 function Hopper({ url }: { url: string }) {
+  // The ring time of a ringing call ticks every second between the refreshes.
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
   const query = useQuery({
     queryKey: ['dialer-hopper', url],
     refetchInterval: 3000,
@@ -196,6 +201,7 @@ function Hopper({ url }: { url: string }) {
   if (query.isLoading) return <Skeleton />
   if (query.isError || !query.data) return <ErrorState message="Could not load the hopper." retry={() => void query.refetch()} />
   const { summary, calls } = query.data
+  const elapsed = Math.max(0, Math.floor((now - query.dataUpdatedAt) / 1000))
   return (
     <>
       <div className="dset-tiles">
@@ -204,36 +210,27 @@ function Hopper({ url }: { url: string }) {
         <div><b>{summary.answered_today}</b><span>Answered today</span></div>
         <div><b>{summary.no_answer_today}</b><span>No answer today (NA)</span></div>
       </div>
-      <section className="dset-box" aria-label="Hopper calls">
-        <header className="dset-box-head">
-          <h2>Live hopper</h2>
-          <span>
-            <i className={summary.ringing > 0 ? 'dset-dot on' : 'dset-dot'} /> {summary.ringing} of {summary.target} calls ringing
-          </span>
-        </header>
-        <div className="dset-box-body">
-          <table className="dset-table">
-            <thead>
-              <tr>{['Placed', 'Campaign', 'Customer', 'State', 'Status', 'Ring time', 'Disposition'].map((h) => <th key={h}>{h}</th>)}</tr>
-            </thead>
-            <tbody>
-              {calls.length === 0 && (
-                <tr><td colSpan={7} className="dset-empty">No calls in the last hour.</td></tr>
-              )}
-              {calls.map((call) => (
-                <tr key={call.id} className={'dset-' + call.status}>
-                  <td>{new Date(call.placed_at).toLocaleTimeString()}</td>
-                  <td>{call.campaign}</td>
-                  <td>{call.number}</td>
-                  <td>{call.state ?? '—'}</td>
-                  <td><Status tone={statusTone[call.status]}>{statusLabel[call.status]}</Status></td>
-                  <td>{call.status === 'ringing' ? call.seconds + 's' : '—'}</td>
-                  <td>{call.disposition ?? '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <section className="rt-hopper" aria-label="Hopper calls">
+        <p className="rt-hopper-caption">Calls ringing now · dialer · {summary.ringing}</p>
+        <table>
+          <thead>
+            <tr>{['STATUS', 'CAMPAIGN', 'CUSTOMER', 'RINGING', 'DISPOSITION'].map((h) => <th key={h}>{h}</th>)}</tr>
+          </thead>
+          <tbody>
+            {calls.length === 0 && (
+              <tr><td className="rt-hopper-empty" colSpan={5}>No calls are ringing.</td></tr>
+            )}
+            {calls.map((call) => (
+              <tr key={call.id} className={'rt-' + call.status}>
+                <td>{call.status === 'ringing' ? 'RINGING' : call.status === 'answered' ? 'ANSWERED' : 'NO ANSWER'}</td>
+                <td>{call.campaign}</td>
+                <td>{call.number}</td>
+                <td>{call.status === 'ringing' ? clock(call.seconds + elapsed) : '—'}</td>
+                <td>{call.disposition ?? '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </section>
     </>
   )

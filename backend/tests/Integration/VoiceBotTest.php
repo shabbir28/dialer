@@ -1,0 +1,78 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration;
+
+use App\Modules\Identity\User;
+use App\Modules\Voice\VoiceBots;
+use Illuminate\Support\Str;
+
+final class VoiceBotTest extends WorkspaceTestCase
+{
+    private int $org;
+    private int $campaign;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        [$super, $organization] = $this->member();
+        $this->org = $organization->id;
+        $this->asMember($super);
+        $this->campaign = $this->postJson('/api/v1/organizations/'.$this->org.'/campaigns', ['code' => 'B'.Str::upper(Str::random(5)), 'name' => 'Bot campaign', 'kind' => 'outreach'])->assertCreated()->json('data.id');
+    }
+
+    private function url(string $suffix = ''): string
+    {
+        return '/api/v1/organizations/'.$this->org.'/bots'.$suffix;
+    }
+
+    private function body(array $over = []): array
+    {
+        return $over + ['name' => 'Voice bot', 'ip' => '203.0.113.10', 'did' => null, 'campaign_id' => $this->campaign, 'active' => false];
+    }
+
+    public function test_a_bot_is_registered_listed_changed_and_removed(): void
+    {
+        $id = $this->postJson($this->url(), $this->body(['did' => '(442) 555-0100']))->assertCreated()->assertJsonPath('data.did', '4425550100')->assertJsonPath('data.active', false)->json('data.id');
+        $this->getJson($this->url())->assertOk()->assertJsonPath('data.bots.0.name', 'Voice bot')->assertJsonPath('data.bots.0.campaign', 'Bot campaign')->assertJsonPath('data.campaigns.0.id', $this->campaign);
+        $this->putJson($this->url('/'.$id), $this->body(['did' => '77777', 'active' => true, 'ip' => '65.108.15.117']))->assertOk()->assertJsonPath('data.active', true)->assertJsonPath('data.did', '77777');
+        self::assertSame(['id' => (int) $id, 'name' => 'Voice bot', 'did' => '77777', 'endpoint' => 'trk-65-108-15-117'], VoiceBots::forCampaign($this->org, $this->campaign));
+        // A range or an IPv6 address has no single address to dial, so such a bot cannot be switched on.
+        $this->putJson($this->url('/'.$id), $this->body(['did' => '77777', 'active' => true, 'ip' => '10.0.0.0/8']))->assertUnprocessable();
+        $this->putJson($this->url('/'.$id), $this->body(['did' => '77777', 'active' => true, 'ip' => '2001:db8::1']))->assertUnprocessable();
+        $this->putJson($this->url('/'.$id), $this->body(['did' => '77777', 'active' => true, 'ip' => '65.108.15.117']))->assertOk();
+                $this->deleteJson($this->url('/'.$id))->assertOk();
+        self::assertNull(VoiceBots::forCampaign($this->org, $this->campaign));
+        $this->putJson($this->url('/'.$id), $this->body())->assertNotFound();
+    }
+
+    public function test_the_ip_name_did_and_campaign_are_validated(): void
+    {
+        foreach ([['ip' => 'not-an-ip'], ['ip' => '10.0.0.1/40'], ['ip' => '10.0.0.1/24/3'], ['name' => ''], ['name' => 'bad;name'], ['did' => '12'], ['campaign_id' => 99999999]] as $bad) {
+            $this->postJson($this->url(), $this->body($bad))->assertUnprocessable();
+        }
+        $this->postJson($this->url(), $this->body(['ip' => '10.0.0.0/8']))->assertCreated();
+        $this->postJson($this->url(), $this->body(['ip' => '10.0.0.1']))->assertUnprocessable(); // the name is taken
+    }
+
+    public function test_a_bot_needs_its_did_to_be_switched_on_and_a_campaign_has_one_active_bot(): void
+    {
+        $this->postJson($this->url(), $this->body(['active' => true]))->assertUnprocessable();
+        $this->postJson($this->url(), $this->body(['did' => '4425550100', 'active' => true]))->assertCreated();
+        $this->postJson($this->url(), $this->body(['name' => 'Second bot', 'did' => '4425550101', 'active' => true]))->assertUnprocessable();
+        $this->postJson($this->url(), $this->body(['name' => 'Second bot', 'did' => '4425550101', 'active' => false]))->assertCreated();
+        // A bot without a number takes no calls even when its campaign is set.
+        self::assertSame('4425550100', VoiceBots::forCampaign($this->org, $this->campaign)['did']);
+    }
+
+    public function test_a_group_cannot_have_a_bot_and_an_agent_cannot_manage_bots(): void
+    {
+        $group = $this->postJson('/api/v1/organizations/'.$this->org.'/campaigns', ['code' => 'G'.Str::upper(Str::random(5)), 'name' => 'Group', 'kind' => 'outreach', 'parent_id' => $this->campaign])->assertCreated()->json('data.id');
+        $this->postJson($this->url(), $this->body(['campaign_id' => $group]))->assertUnprocessable();
+        $id = $this->postJson('/api/v1/identity/users', ['name' => 'Plain agent', 'email' => 'bot.'.Str::lower(Str::random(6)).'@goconnectivo.com', 'password' => 'Agent-12345678',
+            'role' => 'agent', 'organization_id' => $this->org])->assertCreated()->json('data.id');
+        $this->asMember(User::findOrFail($id));
+        $this->postJson($this->url(), $this->body(['name' => 'Agent bot']))->assertForbidden();
+    }
+}
