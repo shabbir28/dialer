@@ -68,7 +68,8 @@
                               "campaign_id",
                               "campaign",
                               "active",
-                              "has_token"
+                              "has_token",
+                              "whitelist"
                             ],
                             "properties": {
                               "id": {
@@ -103,6 +104,15 @@
                               },
                               "has_token": {
                                 "type": "boolean"
+                              },
+                              "whitelist": {
+                                "type": "string",
+                                "enum": [
+                                  "whitelisted",
+                                  "pending",
+                                  "unsupported",
+                                  "unknown"
+                                ]
                               }
                             }
                           }
@@ -263,7 +273,8 @@
                         "campaign_id",
                         "campaign",
                         "active",
-                        "has_token"
+                        "has_token",
+                        "whitelist"
                       ],
                       "properties": {
                         "id": {
@@ -298,6 +309,15 @@
                         },
                         "has_token": {
                           "type": "boolean"
+                        },
+                        "whitelist": {
+                          "type": "string",
+                          "enum": [
+                            "whitelisted",
+                            "pending",
+                            "unsupported",
+                            "unknown"
+                          ]
                         }
                       }
                     },
@@ -434,7 +454,8 @@
                         "campaign_id",
                         "campaign",
                         "active",
-                        "has_token"
+                        "has_token",
+                        "whitelist"
                       ],
                       "properties": {
                         "id": {
@@ -469,6 +490,15 @@
                         },
                         "has_token": {
                           "type": "boolean"
+                        },
+                        "whitelist": {
+                          "type": "string",
+                          "enum": [
+                            "whitelisted",
+                            "pending",
+                            "unsupported",
+                            "unknown"
+                          ]
                         }
                       }
                     },

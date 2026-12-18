@@ -48,6 +48,16 @@ final class VoiceBotTest extends WorkspaceTestCase
         $this->putJson($this->url('/'.$id), $this->body())->assertNotFound();
     }
 
+    public function test_the_bots_address_is_written_for_the_call_server_and_its_status_is_shown(): void
+    {
+        $allow = tempnam(sys_get_temp_dir(), 'al');
+        config(['dialer.trunks.pjsip_file' => tempnam(sys_get_temp_dir(), 'pj'), 'dialer.trunks.allow_file' => $allow]);
+        $this->postJson($this->url(), $this->body(['name' => 'Testing', 'ip' => '65.108.15.117', 'did' => '99999']))->assertCreated()->assertJsonPath('data.whitelist', 'unknown');
+        self::assertStringContainsString("65.108.15.117 5060\n", file_get_contents($allow));
+        $this->postJson($this->url(), $this->body(['name' => 'Range bot', 'ip' => '10.0.0.0/8']))->assertCreated()->assertJsonPath('data.whitelist', 'unsupported');
+        $this->getJson($this->url())->assertOk()->assertJsonPath('data.bots.0.whitelist', 'unsupported');
+    }
+
     public function test_the_ip_name_did_and_campaign_are_validated(): void
     {
         foreach ([['ip' => 'not-an-ip'], ['ip' => '10.0.0.1/40'], ['ip' => '10.0.0.1/24/3'], ['name' => ''], ['name' => 'bad;name'], ['did' => '12'], ['campaign_id' => 99999999]] as $bad) {

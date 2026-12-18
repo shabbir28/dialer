@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bot, Settings2 } from 'lucide-react'
 import { Button, EmptyState, ErrorState, Field, Modal, PageHeader, Skeleton, Status } from '../../ui'
@@ -16,7 +16,14 @@ interface VoiceBot {
   campaign: string | null
   active: boolean
   has_token: boolean
+  whitelist: 'whitelisted' | 'pending' | 'unsupported' | 'unknown'
 }
+const whitelistChip = {
+  whitelisted: { tone: 'good', text: 'Whitelisted ✓' },
+  pending: { tone: 'warn', text: 'Waiting for the call server…' },
+  unsupported: { tone: 'neutral', text: 'Needs one IPv4 address' },
+  unknown: { tone: 'neutral', text: 'Not checked' },
+} as const
 interface BotsResponse {
   bots: VoiceBot[]
   campaigns: { id: number; name: string }[]
@@ -39,11 +46,21 @@ function Bots() {
   const [editing, setEditing] = useState<{ id: number | null; draft: Draft } | null>(null),
     [problem, setProblem] = useState(''),
     [issued, setIssued] = useState<{ name: string; token: string } | null>(null)
-  const list = useQuery({
+  const list = useQuery<BotsResponse>({
     queryKey: ['voice-bots', orgId],
     enabled: Boolean(orgId),
+    // While the call server is still letting an address in, look again every 3 seconds.
+    refetchInterval: (query) => (query.state.data?.bots.some((b) => b.whitelist === 'pending') ? 3000 : false),
     queryFn: ({ signal }) => apiRequest<BotsResponse>(url, { signal }).then((r) => r.data),
   })
+  // Tell the user when an address has been let in on the call server.
+  const seen = useRef(new Map<number, string>())
+  useEffect(() => {
+    for (const bot of list.data?.bots ?? []) {
+      if (bot.whitelist === 'whitelisted' && seen.current.get(bot.id) === 'pending') notify('IP ' + bot.ip + ' is whitelisted on the call server')
+      seen.current.set(bot.id, bot.whitelist)
+    }
+  }, [list.data]) // eslint-disable-line react-hooks/exhaustive-deps
   const save = useMutation({
     mutationFn: ({ id, draft }: { id: number | null; draft: Draft }) =>
       apiRequest(id === null ? url : url + '/' + id, {
@@ -59,7 +76,7 @@ function Bots() {
     onSuccess: async () => {
       setEditing(null)
       setProblem('')
-      notify('Bot saved')
+      notify('Bot saved. Its IP address is being whitelisted on the call server…')
       await client.invalidateQueries({ queryKey: ['voice-bots'] })
     },
     onError: (cause) => setProblem(cause instanceof Error ? cause.message : 'The bot could not be saved'),
@@ -113,13 +130,14 @@ function Bots() {
         <section className="panel">
           <table className="bots-table">
             <thead>
-              <tr>{['Name', 'Allowed IP', 'DID', 'Campaign', 'State', 'Token', ''].map((h) => <th key={h}>{h}</th>)}</tr>
+              <tr>{['Name', 'Allowed IP', 'Whitelist', 'DID', 'Campaign', 'State', 'Token', ''].map((h) => <th key={h}>{h}</th>)}</tr>
             </thead>
             <tbody>
               {list.data.bots.map((bot) => (
                 <tr key={bot.id}>
                   <td>{bot.name}</td>
                   <td>{bot.ip}</td>
+                  <td><Status tone={whitelistChip[bot.whitelist].tone}>{whitelistChip[bot.whitelist].text}</Status></td>
                   <td>{bot.did ?? '—'}</td>
                   <td>{bot.campaign ?? '—'}</td>
                   <td><Status tone={bot.active ? 'good' : 'neutral'}>{bot.active ? 'On' : 'Off'}</Status></td>

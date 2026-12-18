@@ -35,6 +35,22 @@ final class VoiceBots
             ? 'trk-'.str_replace('.', '-', $address) : null;
     }
 
+    /**
+     * Whether calls may be sent to the bot now: the bot dialplan is on the call server and the bot's address has been let in.
+     * Cached for a few seconds so a round of the dialer asks the call server once.
+     */
+    public static function ready(string $endpoint, \App\Modules\Provider\CallProvider $provider): bool
+    {
+        if (! config('dialer.bot_dialplan')) {
+            return false;
+        }
+        if (! $provider instanceof \App\Modules\Provider\AsteriskCallProvider) {
+            return true;
+        }
+
+        return \Illuminate\Support\Facades\Cache::remember('bot-ready:'.$endpoint, 15, fn (): bool => $provider->endpointExists($endpoint));
+    }
+
     /** The address as it is compared with the caller's: IPv6 in its short form, a range keeps its mask. */
     public static function normalizeAddress(string $value): string
     {

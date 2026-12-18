@@ -99,6 +99,19 @@ final class AsteriskCallProvider implements CallProvider
         return ['mode' => 'live', 'dispatched' => true, 'provider_ref' => $actionId];
     }
 
+    /** Whether the call server knows this PJSIP endpoint (a trunk or bot address that has been let in). */
+    public function endpointExists(string $endpoint): bool
+    {
+        if (! preg_match('/^trk-[0-9]{1,3}(-[0-9]{1,3}){3}$/D', $endpoint)) {
+            return false;
+        }
+        try {
+            return ($this->manager->action('PJSIPShowEndpoint', ['Endpoint' => $endpoint])['Response'] ?? '') === 'Success';
+        } catch (RuntimeException) {
+            return false;
+        }
+    }
+
     /** Pauses or resumes one extension in the workspace queue so a paused agent is not rung. */
     public function pauseMember(int $organizationId, string $extension, bool $paused): void
     {
