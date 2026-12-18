@@ -1,5 +1,5 @@
-.phone-layout { display: grid; grid-template-columns: minmax(0, 500px) minmax(240px, 340px); justify-content: center; align-items: stretch; gap: 20px; min-height: 560px; }
-.phone { overflow: hidden; container-type: inline-size; width: 100%; max-width: 500px; margin-inline: auto; }
+.phone-layout { display: grid; grid-template-columns: minmax(0, 540px) minmax(240px, 340px); justify-content: center; align-items: stretch; gap: 20px; min-height: 560px; }
+.phone { overflow: hidden; container-type: inline-size; width: 100%; max-width: 540px; margin-inline: auto; }
 .phone > header { display: grid; grid-template-columns: minmax(0, 1fr) 88px auto; align-items: end; gap: 4px 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
 .phone-line { display: grid; min-width: 0; gap: 3px; }
 .phone-line label { color: var(--quiet); font-size: 11px; line-height: 14px; }
@@ -267,3 +267,14 @@
 .xfer-pad button:hover { border-color: var(--accent); }
 .xfer-pad button:active { background: var(--selected); }
 .xfer-pad .xfer-pad-aux { font-size: 12px; font-weight: 500; color: var(--quiet); }
+
+/* Less empty space only (same sizes and look): tighter gaps and paddings, no stray paragraph margins. */
+.phone-body { gap: 10px; padding: 12px 14px; }
+.phone-keys { gap: 10px 18px; }
+.phone-options { padding-top: 10px; }
+.phone-active > p { margin: 0; }
+.phone-active .phone-lead { margin: 0; }
+.phone-active .phone-live { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 0; margin: 0; padding: 6px 10px; }
+.phone-transfer { gap: 8px; }
+.phone-transfer .field { gap: 4px; }
+.phone-active .phone-mic { gap: 4px; }
