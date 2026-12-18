@@ -96,6 +96,52 @@ final class AutoDialerTest extends WorkspaceTestCase
         self::assertCount(0, $dialer->tick());
     }
 
+
+    private function realLead(string $phone): int
+    {
+        // A real customer number: a lead record with no consent record of its own.
+        return DB::table('lead_records')->insertGetId(['organization_id' => $this->org, 'list_id' => $this->list, 'subject_ref' => 'sub_'.Str::lower(Str::random(8)),
+            'attributes' => json_encode(['phone_number' => $phone, 'state' => 'State']), 'provenance' => 'authorized-import']);
+    }
+
+    public function test_real_numbers_are_dialed_only_after_a_super_admin_attests_the_list_and_do_not_call_still_applies(): void
+    {
+        config(['dialer.auto_dial.any_number' => true]);
+        $this->online('active');
+        $lead = $this->realLead('4155550111');
+        $url = '/api/v1/organizations/'.$this->org.'/lead-lists/'.$this->list.'/consent';
+
+        // Fail-closed by default: no consent record, no attestation, no call.
+        self::assertCount(0, $this->dialer()->tick());
+        self::assertSame([], $this->dialed);
+        // Only a Super Admin can attest, and the evidence reference is required.
+        $this->putJson($url, ['attested' => true])->assertUnprocessable();
+        $this->putJson($url, ['attested' => true, 'evidence' => 'Consent file CF-2026-12, signed web forms'])->assertOk()->assertJsonPath('data.attested', true);
+        $this->asMember($this->agent);
+        $this->putJson($url, ['attested' => false])->assertForbidden();
+        $this->asMember(User::where('platform_role', 'admin')->firstOrFail());
+
+        // Refused attempts do not use up the lead's call attempts.
+        DB::table('auto_dial_attempts')->where('lead_record_id', $lead)->delete();
+        DB::table('auto_dial_attempts')->insert(array_fill(0, 3, ['organization_id' => $this->org, 'campaign_id' => $this->campaign, 'lead_record_id' => $lead, 'number' => '14155550111', 'outcome' => 'refused', 'created_at' => now()->subDay()]));
+        self::assertCount(1, $this->dialer()->tick());
+        self::assertSame('14155550111', $this->dialed[0]['destination']);
+        self::assertSame(37, $this->dialed[0]['ring_seconds']);
+
+        // Do Not Call beats the attestation.
+        DB::table('auto_dial_attempts')->where('outcome', 'placed')->delete();
+        DB::table('dnc_numbers')->insert(['organization_id' => $this->org, 'campaign_id' => null, 'phone' => '14155550111', 'added_by' => $this->agent->id, 'created_at' => now()]);
+        $before = count($this->dialed);
+        self::assertCount(0, $this->dialer()->tick());
+        self::assertCount($before, $this->dialed);
+        DB::table('dnc_numbers')->delete();
+
+        // Withdrawing the attestation stops the dialing again.
+        $this->putJson($url, ['attested' => false])->assertOk()->assertJsonPath('data.attested', false);
+        DB::table('auto_dial_attempts')->where('outcome', 'placed')->delete();
+        self::assertCount(0, $this->dialer()->tick());
+    }
+
     public function test_a_manual_or_paused_agent_still_gets_one_waiting_call_and_nobody_online_gets_none(): void
     {
         $this->lead(self::LAB);

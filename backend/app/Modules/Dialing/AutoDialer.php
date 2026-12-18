@@ -34,6 +34,8 @@ final class AutoDialer
     private const RING_SECONDS = 37;
     private const RETRY_MINUTES = 60;
     private const MAX_ATTEMPTS = 3;
+    /** A number the compliance check refused (calling hours closed, Do Not Call) is looked at again later, but is not counted as a call attempt. */
+    private const MAX_REFUSALS = 12;
     private const CANDIDATES = 25;
 
     /** @var array<int, true> list ids that are dialed in random order */
@@ -191,7 +193,8 @@ final class AutoDialer
     {
         $query = DB::table('lead_records as r')->where('r.organization_id', $organization)->whereIn('r.list_id', $lists)->whereNull('r.deleted_at')
             ->whereRaw("(r.attributes->>'phone_number') ~ '^[+]?[0-9][0-9 ().-]*$'")
-            ->whereRaw('(select count(*) from auto_dial_attempts a where a.lead_record_id = r.id) < ?', [self::MAX_ATTEMPTS])
+            ->whereRaw("(select count(*) from auto_dial_attempts a where a.lead_record_id = r.id and a.outcome <> 'refused') < ?", [self::MAX_ATTEMPTS])
+            ->whereRaw("(select count(*) from auto_dial_attempts a where a.lead_record_id = r.id and a.outcome = 'refused') < ?", [self::MAX_REFUSALS])
             ->whereNotExists(fn ($a) => $a->selectRaw('1')->from('auto_dial_attempts as a')->whereColumn('a.lead_record_id', 'r.id')
                 ->where('a.created_at', '>', now()->subMinutes(self::RETRY_MINUTES)));
         if (! config('dialer.auto_dial.any_number')) {

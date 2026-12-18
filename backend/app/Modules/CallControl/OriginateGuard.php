@@ -50,6 +50,12 @@ final class OriginateGuard
             throw ValidationException::withMessages([$field => ['This number cannot be contacted: '.$decision['reason'].'.']]);
         }
 
+        // A list a Super Admin attested as consented stands in for the missing per-person consent record (suppressed, revoked and
+        // expired subjects were refused above, and Do Not Call and the calling hours still apply).
+        if ($decision['reason'] === 'missing_evidence' && \App\Modules\Leads\ListConsent::attested($organization, (int) $lead->list_id)) {
+            $decision = ['eligible' => true, 'reason' => 'list_attested'] + $decision;
+        }
+
         $window = $this->stateWindow->check($organization, ((array) $lead->attributes)['state'] ?? null);
         if (! $window['allowed']) {
             throw ValidationException::withMessages([$field => ['This number cannot be called now: outside the permitted calling hours for '.$window['state'].'.']]);

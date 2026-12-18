@@ -80,6 +80,7 @@ final class LeadsRequest extends ApiRequest
             'setVicidial' => ['url' => ['present', 'nullable', 'string', 'max:300', 'regex:~^https?://[^@/\s]+(/[^\s]*)?$~i']],
             'setSource' => ['source' => ['required', Rule::in(['bots', 'lead_files', 'both'])]],
             'activate' => ['active' => ['required', 'boolean:strict']],
+            'consent' => ['attested' => ['required', 'boolean:strict'], 'evidence' => ['required_if:attested,true', 'nullable', 'string', 'min:5', 'max:200']],
             'dialOrder' => ['order' => ['required', Rule::in(['top', 'random'])]],
             default => [],
         };
