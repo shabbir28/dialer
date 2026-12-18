@@ -103,6 +103,31 @@ final class SoftphoneDidsTest extends TestCase
         $this->putJson($this->url('caller-id'), ['number' => '2054600275'])->assertOk();
     }
 
+    public function test_the_super_admin_changes_the_inbound_and_outbound_number_of_the_extension_and_an_agent_cannot(): void
+    {
+        $this->as($this->admin);
+        // Extension 1001 (the super admin's line) takes the Support number: it rings 1001 and the queue route it had is replaced.
+        $this->putJson($this->url('numbers'), ['inbound' => '+1 205 460 0276', 'outbound' => '+1 205 460 0275'])->assertOk();
+        $support = ConfigurationRecord::where('organization_id', $this->org->id)->where('kind', 'did-preferences')
+            ->where('name', (string) DB::table('inbound_destinations')->where('organization_id', $this->org->id)->where('code', 'did_12054600276')->value('id'))->first();
+        $this->assertSame('extension', $support->fields['route_type']);
+        $this->assertSame($this->lines['1001'], $support->fields['route_id']);
+        $this->assertSame('2054600275', ConfigurationRecord::find($this->lines['1001'])->fields['caller_id']);
+        $this->assertSame(2, ConfigurationRecord::find($this->lines['1001'])->version);
+        $shown = collect($this->getJson($this->url('extension'))->assertOk()->json('data.dids'))->firstWhere('number', '2054600276');
+        $this->assertSame('Extension 1001', $shown['routes_to']);
+
+        // Choosing another inbound number releases the first one from this extension.
+        $this->putJson($this->url('numbers'), ['inbound' => '2054600275'])->assertOk();
+        $this->assertArrayNotHasKey('route_type', ConfigurationRecord::find($support->id)->fields);
+        // A number that is not in the inventory or is still a draft is refused.
+        $this->putJson($this->url('numbers'), ['inbound' => '2054609999'])->assertUnprocessable();
+        $this->putJson($this->url('numbers'), ['outbound' => '2054600277'])->assertUnprocessable();
+
+        $this->as($this->manager);
+        $this->putJson($this->url('numbers'), ['inbound' => '2054600276'])->assertForbidden();
+    }
+
     public function test_the_numbers_are_scoped_to_the_workspace(): void
     {
         $other = Organization::create(['name' => (string) Str::uuid()]);

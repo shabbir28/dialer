@@ -61,6 +61,59 @@ final class SoftphoneController
         return ApiResponse::page($request, $page, SoftphoneExtension::summary(...));
     }
 
+    /**
+     * A super admin sets the numbers of the extension shown on the softphone: the one inbound number that rings it and the
+     * outbound number (caller ID) its calls show. Agents cannot change either.
+     */
+    public function numbers(SoftphoneRequest $request, int $organization, DirectoryAccess $directory, SoftphoneExtension $extensions,
+        \App\Modules\Workspace\ResourcePreferences $preferences): JsonResponse
+    {
+        abort_unless($request->user()->isSuperAdmin(), 403);
+        $result = $directory->change($request, $organization, 'manage', 'softphone.numbers.changed', function () use ($organization, $request, $extensions, $preferences): array {
+            $line = $extensions->resolve($organization, $request->user()) ?? throw new \Symfony\Component\HttpKernel\Exception\NotFoundHttpException();
+            $known = array_column($this->dids->available($organization, $request->user(), null), 'number');
+            if ($request->filled('outbound')) {
+                $number = SoftphoneDids::national((string) $request->validated('outbound'));
+                if (! in_array($number, $known, true)) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['outbound' => ['Choose one of the numbers of the number inventory.']]);
+                }
+                $fields = $line->fields;
+                $fields['caller_id'] = $number;
+                $line->fields = $fields;
+                $line->forceFill(['version' => $line->version + 1])->save();
+            }
+            if ($request->filled('inbound')) {
+                $number = SoftphoneDids::national((string) $request->validated('inbound'));
+                $destinations = DB::table('inbound_destinations')->where('organization_id', $organization)->where('kind', 'did')->where('status', 'approved')->get(['id', 'code']);
+                $target = $destinations->first(fn (object $row): bool => SoftphoneDids::national(substr((string) $row->code, 4)) === $number);
+                if ($target === null) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['inbound' => ['Choose an approved number of the number inventory.']]);
+                }
+                // The extension keeps one inbound number: numbers that rang it before are released, the chosen one is routed to it.
+                foreach ($destinations as $row) {
+                    $current = $preferences->read($organization, 'did', (int) $row->id);
+                    $settings = (array) $current['settings'];
+                    $routedHere = ($settings['route_type'] ?? null) === 'extension' && ($settings['route_id'] ?? null) === $line->id;
+                    if ((int) $row->id !== (int) $target->id && ! $routedHere) {
+                        continue;
+                    }
+                    foreach (['queue_id', 'route_id', 'route_type', 'voice_url', 'voice_method', 'voice_fallback_url', 'voice_secret', 'voice_secret_set', 'voice_timeout_ms'] as $key) {
+                        unset($settings[$key]);
+                    }
+                    if ((int) $row->id === (int) $target->id) {
+                        $settings += ['route_type' => 'extension', 'route_id' => $line->id];
+                    }
+                    $preferences->save($request->user(), $organization, 'did', (int) $row->id, (int) $current['version'], $settings);
+                }
+                DB::afterCommit(static fn () => app(ExtensionRouting::class)->sync());
+            }
+
+            return ['id' => $line->id];
+        });
+
+        return ApiResponse::success($request, $result);
+    }
+
     /** Picks which of the member's numbers customers see on their outbound calls. */
     public function callerId(SoftphoneRequest $request, int $organization, SoftphoneExtension $extensions): JsonResponse
     {
