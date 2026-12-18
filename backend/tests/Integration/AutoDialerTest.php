@@ -472,6 +472,7 @@ final class AutoDialerTest extends WorkspaceTestCase
 
     public function test_a_campaign_with_an_active_bot_hands_the_answered_customer_to_the_bot_first(): void
     {
+        config(['dialer.bot_dialplan' => true]);
         $this->online('active');
         $this->lead(self::LAB);
         $dialer = $this->dialer();
@@ -484,5 +485,11 @@ final class AutoDialerTest extends WorkspaceTestCase
         self::assertCount(1, $dialer->tick());
         self::assertSame('4425550100', $this->dialed[0]['bot_did']);
         self::assertSame('trk-203-0-113-10', $this->dialed[0]['bot_endpoint']);
+        // Without the bot dialplan on the call server an answered customer would be dropped: nobody is called at all.
+        DB::table('auto_dial_attempts')->delete();
+        $this->dialed = [];
+        config(['dialer.bot_dialplan' => false]);
+        self::assertCount(0, $dialer->tick());
+        self::assertSame([], $this->dialed);
     }
 }

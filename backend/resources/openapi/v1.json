@@ -15072,7 +15072,8 @@
                       "additionalProperties": false,
                       "required": [
                         "bots",
-                        "campaigns"
+                        "campaigns",
+                        "handover"
                       ],
                       "properties": {
                         "bots": {
@@ -15088,7 +15089,8 @@
                               "campaign_id",
                               "campaign",
                               "active",
-                              "has_token"
+                              "has_token",
+                              "whitelist"
                             ],
                             "properties": {
                               "id": {
@@ -15123,6 +15125,15 @@
                               },
                               "has_token": {
                                 "type": "boolean"
+                              },
+                              "whitelist": {
+                                "type": "string",
+                                "enum": [
+                                  "whitelisted",
+                                  "pending",
+                                  "unsupported",
+                                  "unknown"
+                                ]
                               }
                             }
                           }
@@ -15143,6 +15154,33 @@
                               "name": {
                                 "type": "string"
                               }
+                            }
+                          }
+                        },
+                        "handover": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "extension",
+                            "queue",
+                            "host",
+                            "port"
+                          ],
+                          "properties": {
+                            "extension": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "queue": {
+                              "type": "string"
+                            },
+                            "host": {
+                              "type": "string"
+                            },
+                            "port": {
+                              "type": "integer"
                             }
                           }
                         }
@@ -15259,7 +15297,8 @@
                         "campaign_id",
                         "campaign",
                         "active",
-                        "has_token"
+                        "has_token",
+                        "whitelist"
                       ],
                       "properties": {
                         "id": {
@@ -15294,6 +15333,15 @@
                         },
                         "has_token": {
                           "type": "boolean"
+                        },
+                        "whitelist": {
+                          "type": "string",
+                          "enum": [
+                            "whitelisted",
+                            "pending",
+                            "unsupported",
+                            "unknown"
+                          ]
                         }
                       }
                     },
@@ -15435,7 +15483,8 @@
                         "campaign_id",
                         "campaign",
                         "active",
-                        "has_token"
+                        "has_token",
+                        "whitelist"
                       ],
                       "properties": {
                         "id": {
@@ -15470,6 +15519,15 @@
                         },
                         "has_token": {
                           "type": "boolean"
+                        },
+                        "whitelist": {
+                          "type": "string",
+                          "enum": [
+                            "whitelisted",
+                            "pending",
+                            "unsupported",
+                            "unknown"
+                          ]
                         }
                       }
                     },

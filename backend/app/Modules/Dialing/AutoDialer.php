@@ -225,6 +225,14 @@ final class AutoDialer
         $ring = $saved['dial_timeout'];
         // An active bot of the campaign takes the answered customer first and hands the call to an agent.
         $bot = VoiceBots::forCampaign($organization, $campaign);
+        if ($bot !== null && ! VoiceBots::ready($bot['endpoint'], $this->provider)) {
+            // A bot that is On but not let in yet, or without the dialplan on the call server, would drop answered customers: nobody is called.
+            if (Cache::add('bot-not-ready-log:'.$campaign, true, 300)) {
+                Log::warning('auto_dial.bot_not_ready', ['organization' => $organization, 'campaign' => $campaign]);
+            }
+
+            return null;
+        }
         $query = DB::table('lead_records as r')->where('r.organization_id', $organization)->whereIn('r.list_id', $lists)->whereNull('r.deleted_at')
             ->whereRaw("(r.attributes->>'phone_number') ~ '^[+]?[0-9][0-9 ().-]*$'")
             ->whereRaw("(select count(*) from auto_dial_attempts a where a.lead_record_id = r.id and a.outcome <> 'refused') < ?", [self::MAX_ATTEMPTS])

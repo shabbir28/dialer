@@ -62,4 +62,21 @@ final class TrunkAllowlistTest extends TestCase
         self::assertFalse(TrunkAllowlist::publicIpv4('157.180.56.218; rm'));
         self::assertFalse(TrunkAllowlist::publicIpv4('999.1.1.1'));
     }
+
+    public function test_a_registered_voice_bot_is_let_in_from_its_own_public_ipv4_address_only(): void
+    {
+        $org = Organization::create(['name' => (string) Str::uuid()]);
+        foreach ([['Bot A', '65.108.15.117'], ['Bot B', '10.0.0.0/8'], ['Bot C', '10.1.2.3'], ['Bot D', '2001:db8::1']] as [$name, $ip]) {
+            DB::table('voice_bots')->insert(['organization_id' => $org->id, 'name' => $name, 'ip' => $ip, 'active' => false, 'created_at' => now(), 'updated_at' => now()]);
+        }
+        $pjsip = tempnam(sys_get_temp_dir(), 'pj');
+        $allow = tempnam(sys_get_temp_dir(), 'al');
+        (new TrunkAllowlist($pjsip, $allow, []))->sync();
+
+        self::assertStringContainsString("65.108.15.117 5060\n", file_get_contents($allow));
+        foreach (['10.', '2001'] as $absent) {
+            self::assertStringNotContainsString($absent, file_get_contents($allow));
+        }
+        self::assertStringContainsString("[trk-65-108-15-117]\ntype=identify\nendpoint=trk-65-108-15-117\nmatch=65.108.15.117\n", file_get_contents($pjsip));
+    }
 }

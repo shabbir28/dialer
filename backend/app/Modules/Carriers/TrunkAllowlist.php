@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Carriers;
 
 use App\Modules\Workspace\ConfigurationRecord;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -62,6 +63,14 @@ final class TrunkAllowlist
             }
             $port = (int) ($fields['port'] ?? 5060);
             $found[$ip] ??= ($port >= 1 && $port <= 65535 ? $port : 5060);
+        }
+
+        // A voice bot registered on the Bots screen is let in from its one IPv4 address, on the SIP port.
+        foreach (DB::table('voice_bots')->pluck('ip') as $ip) {
+            $ip = trim((string) $ip);
+            if (self::publicIpv4($ip) && ! in_array($ip, $this->reserved, true)) {
+                $found[$ip] ??= 5060;
+            }
         }
 
         return $found;

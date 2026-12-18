@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bot, Settings2 } from 'lucide-react'
 import { Button, EmptyState, ErrorState, Field, Modal, PageHeader, Skeleton, Status } from '../../ui'
@@ -16,10 +16,18 @@ interface VoiceBot {
   campaign: string | null
   active: boolean
   has_token: boolean
+  whitelist: 'whitelisted' | 'pending' | 'unsupported' | 'unknown'
 }
+const whitelistChip = {
+  whitelisted: { tone: 'good', text: 'Whitelisted ✓' },
+  pending: { tone: 'warn', text: 'Waiting for the call server…' },
+  unsupported: { tone: 'neutral', text: 'Needs one IPv4 address' },
+  unknown: { tone: 'neutral', text: 'Not checked' },
+} as const
 interface BotsResponse {
   bots: VoiceBot[]
   campaigns: { id: number; name: string }[]
+  handover: { extension: string | null; queue: string; host: string; port: number }
 }
 interface Draft {
   name: string
@@ -38,11 +46,21 @@ function Bots() {
   const [editing, setEditing] = useState<{ id: number | null; draft: Draft } | null>(null),
     [problem, setProblem] = useState(''),
     [issued, setIssued] = useState<{ name: string; token: string } | null>(null)
-  const list = useQuery({
+  const list = useQuery<BotsResponse>({
     queryKey: ['voice-bots', orgId],
     enabled: Boolean(orgId),
+    // While the call server is still letting an address in, look again every 3 seconds.
+    refetchInterval: (query) => (query.state.data?.bots.some((b) => b.whitelist === 'pending') ? 3000 : false),
     queryFn: ({ signal }) => apiRequest<BotsResponse>(url, { signal }).then((r) => r.data),
   })
+  // Tell the user when an address has been let in on the call server.
+  const seen = useRef(new Map<number, string>())
+  useEffect(() => {
+    for (const bot of list.data?.bots ?? []) {
+      if (bot.whitelist === 'whitelisted' && seen.current.get(bot.id) === 'pending') notify('IP ' + bot.ip + ' is whitelisted on the call server')
+      seen.current.set(bot.id, bot.whitelist)
+    }
+  }, [list.data]) // eslint-disable-line react-hooks/exhaustive-deps
   const save = useMutation({
     mutationFn: ({ id, draft }: { id: number | null; draft: Draft }) =>
       apiRequest(id === null ? url : url + '/' + id, {
@@ -58,7 +76,7 @@ function Bots() {
     onSuccess: async () => {
       setEditing(null)
       setProblem('')
-      notify('Bot saved')
+      notify('Bot saved. Its IP address is being whitelisted on the call server…')
       await client.invalidateQueries({ queryKey: ['voice-bots'] })
     },
     onError: (cause) => setProblem(cause instanceof Error ? cause.message : 'The bot could not be saved'),
@@ -112,13 +130,14 @@ function Bots() {
         <section className="panel">
           <table className="bots-table">
             <thead>
-              <tr>{['Name', 'Allowed IP', 'DID', 'Campaign', 'State', 'Token', ''].map((h) => <th key={h}>{h}</th>)}</tr>
+              <tr>{['Name', 'Allowed IP', 'Whitelist', 'DID', 'Campaign', 'State', 'Token', ''].map((h) => <th key={h}>{h}</th>)}</tr>
             </thead>
             <tbody>
               {list.data.bots.map((bot) => (
                 <tr key={bot.id}>
                   <td>{bot.name}</td>
                   <td>{bot.ip}</td>
+                  <td><Status tone={whitelistChip[bot.whitelist].tone}>{whitelistChip[bot.whitelist].text}</Status></td>
                   <td>{bot.did ?? '—'}</td>
                   <td>{bot.campaign ?? '—'}</td>
                   <td><Status tone={bot.active ? 'good' : 'neutral'}>{bot.active ? 'On' : 'Off'}</Status></td>
@@ -137,13 +156,43 @@ function Bots() {
       <p className="bots-note">
         The call server must accept the bot&apos;s IP address and know its number before a bot is switched on: that is set up on the call server by its operator. A bot that is Off, or has no DID, takes no calls.
       </p>
-      {issued && (
-        <Modal title={'Token for ' + issued.name} onClose={() => setIssued(null)}>
-          <p>Copy it now: it is shown once. The bot sends it as <code>Authorization: Bearer …</code> to <code>POST /api/v1/bot-handover</code> with <code>{'{"number": "<customer number>"}'}</code> when the customer wants an agent. The call must come from the bot&apos;s allowed IP.</p>
-          <input readOnly className="bots-token" value={issued.token} onFocus={(e) => e.currentTarget.select()} aria-label="Hand-over token" />
-          <Button variant="primary" onClick={() => { void navigator.clipboard?.writeText(issued.token); notify('Token copied') }}>Copy</Button>
-        </Modal>
-      )}
+      {issued && list.data && (() => {
+        const h = list.data.handover
+        const host = h.host || '<your call server IP>'
+        const webhook = window.location.origin + '/api/v1/bot-handover'
+        const message = [
+          'Send the call to the dialer on this extension:',
+          h.extension ? 'Extension : ' + h.extension : 'Extension : ' + h.queue,
+          'IP        : ' + host,
+          'Port      : ' + h.port + ' (UDP)',
+          'Codec     : ulaw / alaw',
+          'Address   : sip:' + (h.extension ?? h.queue) + '@' + host + ':' + h.port,
+          '',
+          'Or, if SIP transfer is not possible, send an HTTPS signal when the customer wants an agent:',
+          'POST ' + webhook,
+          'Authorization: Bearer ' + issued.token,
+          'Content-Type: application/json',
+          '{"number": "<customer number>"}',
+          '',
+          'Calls are accepted only from the bot\'s registered IP address.',
+        ].join('\n')
+        return (
+          <Modal title={'Token for ' + issued.name} onClose={() => setIssued(null)}>
+            <p>Copy it now: it is shown once. Give the bot the call extension below; the token is only for the HTTPS signal.</p>
+            <dl className="bots-handover">
+              <div><dt>Call extension</dt><dd>{h.extension ?? h.queue}</dd></div>
+              <div><dt>IP</dt><dd>{host}</dd></div>
+              <div><dt>Port</dt><dd>{h.port} (UDP)</dd></div>
+              <div><dt>Webhook</dt><dd>POST {webhook}</dd></div>
+            </dl>
+            <input readOnly className="bots-token" value={issued.token} onFocus={(e) => e.currentTarget.select()} aria-label="Hand-over token" />
+            <div className="bots-actions">
+              <Button onClick={() => { void navigator.clipboard?.writeText(issued.token); notify('Token copied') }}>Copy token</Button>
+              <Button variant="primary" onClick={() => { void navigator.clipboard?.writeText(message); notify('Message for the bot copied') }}>Copy full message for the bot</Button>
+            </div>
+          </Modal>
+        )
+      })()}
       {editing && (
         <Modal title={editing.id === null ? 'Add bot' : 'Edit bot'} onClose={() => { if (!save.isPending) setEditing(null) }}>
           <form className="space-y-4" onSubmit={submit}>

@@ -6,7 +6,10 @@ namespace App\Modules\Voice;
 
 use App\Modules\Campaigns\CampaignAccess;
 use App\Modules\Foundation\Http\ApiResponse;
+use App\Modules\Carriers\TrunkAllowlist;
 use App\Modules\Organizations\DirectoryAccess;
+use App\Modules\Provider\AsteriskCallProvider;
+use App\Modules\Provider\CallProvider;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -15,7 +18,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 /** Registers the voice bots: name, the IP address they may call from, an optional DID, and the campaign they work for. */
 final class VoiceBotController
 {
-    public function __construct(private readonly DirectoryAccess $access, private readonly CampaignAccess $campaigns) {}
+    public function __construct(private readonly DirectoryAccess $access, private readonly CampaignAccess $campaigns, private readonly CallProvider $provider) {}
 
     public function index(VoiceBotRequest $request, int $organization): JsonResponse
     {
@@ -26,8 +29,11 @@ final class VoiceBotController
             ->orderBy('name')->get(['id', 'name']);
 
         return ApiResponse::success($request, [
-            'bots' => $bots->map(fn (object $bot): array => $this->present($bot))->values()->all(),
+            'bots' => $bots->map(fn (object $bot): array => $this->present($bot) + ['whitelist' => $this->whitelist((string) $bot->ip)])->values()->all(),
             'campaigns' => $campaigns->map(fn (object $c): array => ['id' => (int) $c->id, 'name' => $c->name])->values()->all(),
+            // Where a bot sends the customer when it wants an agent: the number 8888<N> (N = this workspace, 1-9) or the queue name.
+            'handover' => ['extension' => $organization >= 1 && $organization <= 9 ? '8888'.$organization : null, 'queue' => 'org'.$organization.'support',
+                'host' => (string) config('dialer.sip_host'), 'port' => 5060],
         ]);
     }
 
@@ -40,7 +46,9 @@ final class VoiceBotController
             return $this->one($organization, $id);
         });
 
-        return ApiResponse::success($request, $data, 201);
+        $this->letIn();
+
+        return ApiResponse::success($request, $data + ['whitelist' => $this->whitelist((string) $data['ip'])], 201);
     }
 
     public function update(VoiceBotRequest $request, int $organization, int $bot): JsonResponse
@@ -52,7 +60,9 @@ final class VoiceBotController
             return $this->one($organization, $bot);
         });
 
-        return ApiResponse::success($request, $data);
+        $this->letIn();
+
+        return ApiResponse::success($request, $data + ['whitelist' => $this->whitelist((string) $data['ip'])]);
     }
 
     /** A new hand-over token for the bot. It is shown once; the old one stops working. */
@@ -78,7 +88,32 @@ final class VoiceBotController
             return ['id' => $bot];
         });
 
+        $this->letIn();
+
         return ApiResponse::success($request, $data);
+    }
+
+    /**
+     * Where the bot's address stands on the call server: whitelisted (its endpoint exists), pending (written, the server has not
+     * picked it up yet), unsupported (a range or IPv6 cannot be let in here) or unknown (no live call server).
+     */
+    private function whitelist(string $ip): string
+    {
+        $endpoint = VoiceBots::endpointFor($ip);
+        if ($endpoint === null || ! TrunkAllowlist::publicIpv4($ip)) {
+            return 'unsupported';
+        }
+        if (! $this->provider instanceof AsteriskCallProvider) {
+            return 'unknown';
+        }
+
+        return $this->provider->endpointExists($endpoint) ? 'whitelisted' : 'pending';
+    }
+
+    /** Writes the generated allow list, which the call server's helper turns into the firewall rule and the PJSIP endpoint. */
+    private function letIn(): void
+    {
+        app(TrunkAllowlist::class)->sync();
     }
 
     /** @return array<string, mixed> the validated fields, with the campaign checked and the one-active-bot rule applied */
