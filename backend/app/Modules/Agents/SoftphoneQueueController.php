@@ -73,7 +73,12 @@ final class SoftphoneQueueController
         abort_unless($request->user()->receives_queue_calls && ! $request->user()->isSuperAdmin(), 403, 'Queue calls are switched off for you.');
         $line = $extensions->resolve($organization, $request->user());
         abort_if($line === null, 422, 'No active softphone extension is assigned to you.');
-        abort_if($lookup->active($organization, SoftphoneExtension::browserEndpoint($line, $request->user())) !== null, 409, 'Finish your current call first.');
+        // Busy means an answered call that is still going. A leg that is only ringing (the queue is ringing this extension for the very call being taken) is not.
+        $endpoint = SoftphoneExtension::browserEndpoint($line, $request->user());
+        $busy = DB::table('call_legs as l')->join('call_records as c', 'c.id', '=', 'l.call_id')->where('c.organization_id', $organization)->where('c.state', 'active')
+            ->where('c.last_event_at', '>', now()->subMinutes(15))->where('l.leg_ref', 'like', 'PJSIP/'.$endpoint.'-%')
+            ->whereNull('l.ended_at')->whereNotNull('l.answered_at')->exists();
+        abort_if($busy, 409, 'Finish your current call first.');
         $waiting = DB::table('call_records as c')->where('c.organization_id', $organization)->where('c.id', $call)->where('c.direction', 'inbound')->where('c.state', 'active')
             ->where(fn ($queue) => $this->ownQueues($queue, $organization, (int) $request->user()->id))
             ->whereNotExists(fn ($legs) => $legs->selectRaw('1')->from('call_legs as l')->whereColumn('l.call_id', 'c.id')->whereNotNull('l.answered_at'))->exists();

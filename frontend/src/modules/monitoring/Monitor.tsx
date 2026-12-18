@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Headphones, Square } from 'lucide-react'
@@ -94,15 +94,38 @@ export default function Monitor() {
   const canListen = !!session?.permissions.includes('monitoring.listen')
   const phoneDetails = useQuery({ queryKey: ['listen-phone', orgId, session?.id], enabled: canListen && !!orgId, retry: false,
     queryFn: ({ signal }) => apiRequest<BrowserPhoneDetails>('/api/v1/organizations/' + orgId + '/softphone/webrtc', { signal }).then((r) => r.data) })
-  const listenPhone = useListenPhone(phoneDetails.data, canListen)
+  // The listening phone registers only while a listen is wanted, so it never takes the supervisor's own softphone registration away.
+  const [wantListen, setWantListen] = useState(false)
+  const [waitingFor, setWaitingFor] = useState<number | null>(null)
+  const listenPhone = useListenPhone(phoneDetails.data, canListen && wantListen)
   const [listenNote, setListenNote] = useState('')
   const listen = useMutation({
     mutationFn: (agentId: number) => apiRequest<{ agent: string; dispatched: boolean; message: string }>('/api/v1/organizations/' + orgId + '/monitoring/listen',
       { method: 'POST', body: JSON.stringify({ agent_id: agentId }) }).then((r) => r.data),
-    onSuccess: (result) => setListenNote(result.message),
-    onError: (error) => setListenNote(error instanceof Error ? error.message : 'Could not start listening.'),
+    onSuccess: (result) => { setListenNote(result.message); if (!result.dispatched) setWantListen(false) },
+    onError: (error) => { setListenNote(error instanceof Error ? error.message : 'Could not start listening.'); setWantListen(false) },
   })
   const listenReady = listenPhone.state === 'ready' || listenPhone.state === 'listening'
+  const heard = useRef(false)
+  useEffect(() => {
+    // Ask the call server to ring the listening phone only once it is registered.
+    if (waitingFor !== null && listenPhone.state === 'ready') { const agent = waitingFor; setWaitingFor(null); listen.mutate(agent) }
+    if (waitingFor !== null && listenPhone.state === 'failed') { setWaitingFor(null); setWantListen(false); setListenNote(listenPhone.problem) }
+    // The call is over: let go of the registration again.
+    if (listenPhone.state === 'listening') heard.current = true
+    if (listenPhone.state === 'ready' && heard.current) { heard.current = false; setWantListen(false) }
+  }, [waitingFor, listenPhone.state, listenPhone.problem, listen])
+  useEffect(() => {
+    // Nobody answered: stop waiting after a while.
+    if (!wantListen || listenPhone.state === 'listening') return
+    const timer = window.setTimeout(() => { setWantListen(false); setWaitingFor(null) }, 60_000)
+    return () => window.clearTimeout(timer)
+  }, [wantListen, listenPhone.state])
+  const startListen = (agentId: number) => {
+    setListenNote('')
+    if (phoneDetails.data && !phoneDetails.data.available) { setListenNote('Listening needs an extension of your own with live calling on. Ask an administrator to assign one.'); return }
+    setWantListen(true); setWaitingFor(agentId)
+  }
   const [level, setLevel] = useState('')
   useEffect(() => {
     setLevel(report?.settings.dial_level == null ? '' : String(report.settings.dial_level))
@@ -231,22 +254,15 @@ export default function Monitor() {
           {metric(live.agents_waiting, 'agents waiting')}
           {metric(live.agents_paused, 'paused agents')}
         </div>
-        <div className="rt-trunks">
-          {report.trunks.map((t, i) => (
-            <div key={t.code} className={'rt-trunk t' + (i % 2)}><b>{t.active}</b> calls from <strong>{t.code}</strong> <span>· {t.today} today</span></div>
-          ))}
-        </div>
       </section>
 
       <section className="rt-table" aria-label="Agents time on calls">
-        {canListen && (listenPhone.state === 'listening' || listenNote || listenPhone.problem || (!listenReady && phoneDetails.isSuccess)) && (
+        {canListen && (listenPhone.state === 'listening' || listenNote || listenPhone.problem || wantListen) && (
           <div className={'rt-listen' + (listenPhone.state === 'listening' ? ' on' : '')} role="status">
             {listenPhone.state === 'listening'
               ? <><Headphones size={15} aria-hidden /><span>Listening to <b>{listenPhone.agent}</b> (you cannot be heard)</span>
                   <button type="button" onClick={listenPhone.stop}><Square size={12} aria-hidden />Stop</button></>
-              : <span>{listenPhone.problem || (!listenReady && phoneDetails.data && !phoneDetails.data.available
-                  ? 'Listening needs an extension of your own with live calling on. Ask an administrator to assign one.'
-                  : !listenReady ? 'Connecting your listening phone…' : listenNote)}</span>}
+              : <span>{listenPhone.problem || (wantListen && !listenNote ? (listenReady ? 'Your softphone is ringing…' : 'Connecting your listening phone…') : listenNote)}</span>}
           </div>
         )}
         <p className="rt-caption">Agents Time On Calls · {agentsLabel} · {new Date(now).toLocaleString()}</p>
@@ -262,8 +278,8 @@ export default function Monitor() {
                   <td>{a.campaign ?? '—'}</td><td>{a.calls}</td><td>{a.customer ?? '—'}</td><td>{a.bot ?? '—'}</td><td>{a.in_groups ?? '—'}</td>
                   {canListen && <td className="rt-listen-cell">{a.status === 'INCALL' && a.id.startsWith('user:')
                     ? <button type="button" className="rt-listen-btn" title={'Listen to ' + a.user} aria-label={'Listen to ' + a.user}
-                        disabled={listen.isPending || listenPhone.state === 'listening' || !listenReady}
-                        onClick={() => { setListenNote(''); listen.mutate(Number(a.id.slice(5))) }}><Headphones size={14} aria-hidden /></button>
+                        disabled={listen.isPending || wantListen || listenPhone.state === 'listening' || phoneDetails.isPending}
+                        onClick={() => startListen(Number(a.id.slice(5)))}><Headphones size={14} aria-hidden /></button>
                     : null}</td>}
                 </tr>
               )
