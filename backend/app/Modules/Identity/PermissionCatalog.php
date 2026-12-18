@@ -30,6 +30,7 @@ final class PermissionCatalog
         'identity.sessions.revoke' => ['Users: end sessions', true],
         'identity.audit.read' => ['Admin change log: read', true],
         'qa.review' => ['Quality assurance: review calls', false],
+        'monitoring.listen' => ['Live monitoring: listen to an agent\'s call', true],
     ];
 
     /** @return list<array{key: string, label: string, group: string, sensitive: bool}> */

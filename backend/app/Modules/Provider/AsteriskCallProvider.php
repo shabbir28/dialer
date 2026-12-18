@@ -19,7 +19,7 @@ final class AsteriskCallProvider implements CallProvider
 
     public function supports(string $operation): bool
     {
-        return in_array($operation, ['click-to-call', 'auto-dial', 'transfer', 'warm-start', 'warm-merge', 'warm-cancel', 'queue-transfer', 'queue-hangup', 'recording'], true);
+        return in_array($operation, ['click-to-call', 'auto-dial', 'transfer', 'warm-start', 'warm-merge', 'warm-cancel', 'queue-transfer', 'queue-hangup', 'recording', 'monitor'], true);
     }
 
     public function perform(int $organizationId, string $operation, array $parameters): array
@@ -125,6 +125,16 @@ final class AsteriskCallProvider implements CallProvider
                     throw new RuntimeException('A transfer needs a call channel and a numeric extension.');
                 }
                 $this->ok($this->manager->action('Redirect', ['Channel' => $channel, 'Context' => 'dialer-agent', 'Exten' => $extension, 'Priority' => '1']));
+                break;
+            case 'monitor':
+                // The supervisor's own phone rings first; once it is answered the call server spies on the agent's call, quietly (nobody hears the supervisor).
+                $endpoint = (string) ($parameters['endpoint'] ?? '');
+                if (! $valid($channel) || ! preg_match('/^[A-Za-z0-9_-]{2,60}$/D', $endpoint)) {
+                    throw new RuntimeException('Listening needs the agent\'s call channel and the supervisor\'s phone.');
+                }
+                $name = preg_replace('/[^A-Za-z0-9 ._-]/', '', (string) ($parameters['agent_name'] ?? 'agent')) ?: 'agent';
+                $this->ok($this->manager->action('Originate', ['Channel' => 'PJSIP/'.$endpoint, 'Application' => 'ChanSpy', 'Data' => $channel.',qE',
+                    'CallerID' => 'Listening: '.substr($name, 0, 30).' <0000>', 'Timeout' => '30000', 'Async' => 'true', 'ActionID' => 'dialer-'.Str::uuid()]));
                 break;
             case 'queue-hangup':
                 if (! $valid($channel)) {
