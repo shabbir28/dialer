@@ -1,7 +1,7 @@
 import { Pagination } from '../../Pagination'
 import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Download, Search, Layers3 } from 'lucide-react'
+import { Download, Search, Layers3, FilePlus2 } from 'lucide-react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { Button, EmptyState, ErrorState, Field, PageHeader, RegisterSummary, Skeleton, Status, Tabs } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
@@ -49,9 +49,43 @@ const dateLabel = (value: string | null) => value ? new Date(value).toLocaleStri
 const resultHeaders = ['Lead', 'Phone', 'Email', 'Location', 'List', 'Status', 'Calls', 'Updated']
 type Criteria = Record<string, string | number | boolean>
 type CallMatch = { source: 'softphone' | 'observed'; id: number; live: boolean; direction: string; number: string; agent: string | null; outcome: string
-  disposition: string | null; duration_seconds: number | null; started_at: string | null }
+  disposition: string | null; disposition_label: string | null; duration_seconds: number | null; started_at: string | null
+  recording: { label: string; playable: boolean } | null }
 type CallSearch = { calls: CallMatch[]; live: number }
 const digitsOf = (value: unknown) => String(value ?? '').replace(/\D/g, '')
+
+const callPrefix = (path: string) => path.startsWith('/tools/') ? '/tools' : '/admin'
+const recordingUrl = (org: number | null, id: number) => '/api/v1/organizations/' + org + '/call-history/' + id + '/recording'
+const lengthLabel = (seconds: number | null) => seconds === null ? '—' : String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0')
+
+/** The recording of one call: a player and a download link, only for people who may listen to it. */
+function RecordingCell({ org, call }: { org: number | null; call: CallMatch }) {
+  if (!call.recording) return <span className="lead-search-note">None</span>
+  if (!call.recording.playable || call.source !== 'softphone') return <span className="lead-search-note">Admin or agent only</span>
+  const url = recordingUrl(org, call.id)
+  return <span className="lead-recording">
+    <audio controls preload="none" src={url} aria-label={'Recording of ' + call.number}/>
+    <a className="btn btn-secondary" href={url} download={'call-' + call.id + '.wav'} aria-label={'Download recording of call ' + call.id}><Download size={13} aria-hidden/>Download</a>
+  </span>
+}
+
+/** VICIdial's "Calls to this lead": each call with its disposition (opens the call), length, agent and recording. */
+function CallsTable({ rows, org, recordingsOnly = false }: { rows: CallMatch[]; org: number | null; recordingsOnly?: boolean }) {
+  const prefix = callPrefix(useLocation().pathname)
+  const shown = recordingsOnly ? rows.filter(call => call.recording) : rows
+  if (!shown.length) return <EmptyState title={recordingsOnly ? 'No recordings for this number' : 'No calls for this number'}/>
+  return <div className="table-scroll lead-result-table" tabIndex={0} aria-label="Calls table">
+    <table><thead><tr>{['#', 'Date/time', 'Direction', 'Agent', 'Result', 'Disposition', 'Length', 'Recording'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+      <tbody>{shown.map((call, index) => <tr key={call.source + call.id}>
+        <td>{index + 1}</td><td>{dateLabel(call.started_at)}</td><td>{call.direction}</td><td>{call.agent ?? '—'}</td>
+        <td>{call.live ? <Status tone="good">On a call now</Status> : call.outcome}</td>
+        <td>{call.source === 'softphone' ? <Link className="lead-result-name" to={prefix + '/call-history?call=' + call.id}>{call.disposition_label ?? 'No disposition'}</Link> : (call.disposition_label ?? '—')}</td>
+        <td>{lengthLabel(call.duration_seconds)}</td>
+        <td><RecordingCell org={org} call={call}/></td>
+      </tr>)}</tbody>
+    </table>
+  </div>
+}
 
 /** VICIdial's Lead Search box order. */
 const formOrder = ['vendor_lead_code', 'phone_number', 'alt_phone_search', 'lead_id', 'status', 'list_id', 'user', 'owner', 'first_name', 'last_name', 'email', 'alt_phone', 'city', 'state', 'zip', 'address']
@@ -156,20 +190,21 @@ export function SearchLead() {
   }
 
   return <section className="lead-search-workspace">
-    <PageHeader title="Search Lead">
+    <PageHeader title={criteria ? 'Lead search results' : 'Search Lead'} description={criteria ? 'Searched for ' + (Object.entries(withoutLog(criteria)).map(([key, value]) => (vicidialFields[key] ?? leadFields[key as keyof typeof leadFields] ?? key.replace(/_/g, ' ')) + ' ' + value).concat(criteria.log_phone ? ['Phone dialed ' + criteria.log_phone] : []).join(', ')) : undefined}>
+      {criteria && <Button onClick={() => { setCriteria(null); setPage(1); setInputError(''); setExportError('') }}><FilePlus2 size={14} aria-hidden/>New search</Button>}
       {canReadHopper && <Button onClick={() => setParams({ view: 'hopper' })}><Layers3 size={14} aria-hidden/>Hopper</Button>}
       {total > 0 && <Button disabled={exporting || matches.isFetching || total > 1000} onClick={() => void exportResults()}>
         <Download size={14} aria-hidden/>{exporting ? 'Exporting…' : 'Export'}
       </Button>}
     </PageHeader>
     {criteria && <RegisterSummary metrics={[
-      { label: 'Matches', value: matches.isSuccess ? total : '—' },
+      { label: 'Results', value: matches.isSuccess ? total : '—' },
       { label: 'On this page', value: rows.length },
       { label: 'Filters', value: Object.keys(criteria).length },
     ]}/>}
     {exportError && <ErrorState message={exportError}/>}
     {total > 1000 && <p className="lead-search-note">Refine your search to export up to 1,000 matches.</p>}
-    <form role="search" aria-labelledby="lead-criteria" className="panel lead-search-form" onSubmit={submit}>
+    {!criteria && <form role="search" aria-labelledby="lead-criteria" className="panel lead-search-form" onSubmit={submit}>
       <header><h2 id="lead-criteria">Search criteria</h2></header>
       <div className="lead-search-fields">
         {formOrder.map(key => key === 'alt_phone_search' ?
@@ -203,20 +238,10 @@ export function SearchLead() {
           setInputs({}); setCriteria(null); setPage(1); setInputError(''); setExportError('')
         }}>Clear</Button>}
       </footer>
-    </form>
+    </form>}
     {criteria && callRows.length > 0 && <section className="panel" aria-label="Calls with this number">
       <header className="panel-heading"><h2>Calls with this number</h2>{!!calls.data?.data.live && <Status tone="good">On a call now</Status>}</header>
-      <div className="table-scroll" tabIndex={0} aria-label="Call matches table">
-        <table><thead><tr>{['Number', 'Direction', 'Agent', 'Result', 'Disposition', 'Duration', 'Started'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
-          <tbody>{callRows.map(call => <tr key={call.source + call.id}>
-            <td>{call.number}</td><td>{call.direction}</td><td>{call.agent ?? '—'}</td>
-            <td>{call.live ? <Status tone="good">On a call now</Status> : call.outcome}</td>
-            <td>{call.disposition ?? '—'}</td>
-            <td>{call.duration_seconds === null ? '—' : call.duration_seconds + ' s'}</td>
-            <td>{dateLabel(call.started_at)}</td>
-          </tr>)}</tbody>
-        </table>
-      </div>
+      <CallsTable rows={callRows} org={orgId}/>
       {rows.length === 0 && total === 0 && <p className="lead-search-note px-4 pb-3">This number is not a lead in your lists, but it was called.</p>}
     </section>}
     {criteria && (matches.isPending ? <Skeleton label="Searching leads"/> : matches.isError ?
@@ -224,15 +249,17 @@ export function SearchLead() {
       rows.length === 0 && total === 0 ? (callRows.length ? null : <EmptyState title="No leads match">Try a different value or remove a filter.</EmptyState>) :
       <section className="panel" aria-label="Search results">
         <div className="table-scroll lead-result-table" tabIndex={0} aria-label="Lead result table">
-          <table><thead><tr>{resultHeaders.map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
-            <tbody>{rows.map(row => <tr key={row.id}>
-              <td><Link className="lead-result-name" to={'?list='+row.workspace.list_id+'&lead='+row.id}>{titleOf(row)}</Link>
-                <small className="block">#{row.id} · {row.subject_ref}</small></td>
-              <td>{row.workspace.contact.phone_number || '—'}</td>
-              <td>{row.workspace.contact.email || '—'}</td>
-              <td>{locationOf(row.workspace.contact) || '—'}</td>
-              <td>{row.list_name}</td>
+          <table><thead><tr>{['#', 'Lead ID', 'Status', 'Subject ref', 'List ID', 'List', 'Phone', 'Name', 'City', 'Calls', 'Last call'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+            <tbody>{rows.map((row, index) => <tr key={row.id}>
+              <td>{(page - 1) * pageSize + index + 1}</td>
+              <td><Link className="lead-result-name" to={'?list='+row.workspace.list_id+'&lead='+row.id}>{row.id}</Link></td>
               <td>{row.workspace.status ? <Status tone={row.workspace.status==='Suppressed'?'warn':'neutral'}>{row.workspace.status}</Status> : '—'}</td>
+              <td>{row.subject_ref}</td>
+              <td>{row.workspace.list_id}</td>
+              <td>{row.list_name}</td>
+              <td>{row.workspace.contact.phone_number || '—'}</td>
+              <td>{[row.workspace.contact.first_name, row.workspace.contact.last_name].filter(Boolean).join(' ') || '—'}</td>
+              <td>{row.workspace.contact.city || '—'}</td>
               <td>{row.workspace.calls ?? '—'}</td>
               <td>{dateLabel(row.workspace.updated_at)}</td>
             </tr>)}</tbody>
@@ -244,8 +271,8 @@ export function SearchLead() {
   </section>
 }
 
-type DetailTab = 'Overview' | 'Contact details' | 'Custom data' | 'Calls' | 'Notes' | 'Consent' | 'Edit history'
-const detailTabs: DetailTab[] = ['Overview', 'Contact details', 'Custom data', 'Calls', 'Notes', 'Consent', 'Edit history']
+type DetailTab = 'Overview' | 'Contact details' | 'Custom data' | 'Calls' | 'Recordings' | 'Notes' | 'Consent' | 'Edit history'
+const detailTabs: DetailTab[] = ['Overview', 'Contact details', 'Calls', 'Recordings', 'Custom data', 'Notes', 'Consent', 'Edit history']
 
 function LeadDetail({ url, back }: { url: string; back: () => void }) {
   const display = useDisplaySettings()
@@ -253,6 +280,11 @@ function LeadDetail({ url, back }: { url: string; back: () => void }) {
   const listRoot = useLocation().pathname.startsWith('/tools/') ? '/tools/leads' : '/admin/leads'
   const lead = useQuery({ queryKey: ['lead-details', url], queryFn: ({ signal }) => apiRequest<LeadDetails>(url, { signal }) })
   const row = lead.data?.data
+  const { orgId } = useWorkspace()
+  const phone = digitsOf(row?.workspace.contact.phone_number)
+  const leadCalls = useQuery({ queryKey: ['lead-calls', orgId, phone], enabled: !!orgId && phone.length >= 4,
+    queryFn: ({ signal }) => apiRequest<CallSearch>('/api/v1/organizations/' + orgId + '/lead-search/calls', { method: 'POST', body: JSON.stringify({ phone_number: phone }), signal }) })
+  const callsOfLead = leadCalls.data?.data.calls ?? []
   function content(record: LeadDetails) {
     switch (tab) {
       case 'Overview': return <Facts items={[
@@ -262,9 +294,10 @@ function LeadDetail({ url, back }: { url: string; back: () => void }) {
       case 'Contact details': return <Facts items={contactKeys.map(key => [relabel(display, labelSetting[key], leadFields[key]), record.workspace.contact[key] ?? '—'])}/>
       case 'Custom data': return Object.keys(record.custom_data).length ? <Facts items={Object.entries(record.custom_data)}/> : <EmptyState title="No custom data"/>
       case 'Notes': return record.custom_data.notes ? <p className="lead-detail-note">{record.custom_data.notes}</p> : <EmptyState title="No notes on file"/>
-      case 'Calls': return record.call_history === null ? <EmptyState title="Call history access required"/> :
+      case 'Calls': return leadCalls.isPending && phone.length >= 4 ? <Skeleton label="Loading calls"/> : callsOfLead.length || record.call_history === null ? <CallsTable rows={callsOfLead} org={orgId}/> :
         record.call_history.length ? <Facts items={record.call_history.map(call => ['Call #'+call.id+' · '+dateLabel(call.recorded_at),call.outcome+' · '+call.state])}/> :
         <EmptyState title="No linked call outcomes"/>
+      case 'Recordings': return leadCalls.isPending && phone.length >= 4 ? <Skeleton label="Loading recordings"/> : <CallsTable rows={callsOfLead} org={orgId} recordingsOnly/>
       case 'Consent': return record.consents === null ? <EmptyState title="Compliance access required"/> :
         record.consents.length ? <Facts items={record.consents.map(consent => [consent.scope+' · '+consent.source,
           consent.revoked_at?'Revoked '+dateLabel(consent.revoked_at):'Expires '+dateLabel(consent.expires_at)])}/> : <EmptyState title="No consent records"/>
