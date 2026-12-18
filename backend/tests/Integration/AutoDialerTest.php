@@ -20,6 +20,7 @@ final class AutoDialerTest extends WorkspaceTestCase
     private int $campaign;
     private int $list;
     private User $agent;
+    private User $super;
     /** @var list<array<string, mixed>> */
     private array $dialed = [];
 
@@ -29,6 +30,7 @@ final class AutoDialerTest extends WorkspaceTestCase
         config(['dialer.auto_dial.enabled' => true, 'dialer.auto_dial.any_number' => false, 'dialer.call_provider' => 'asterisk', 'dialer.lab_destinations' => [self::LAB]]);
         [$super, $organization] = $this->member();
         $this->org = $organization->id;
+        $this->super = $super;
         $this->asMember($super);
         $this->campaign = $this->postJson('/api/v1/organizations/'.$this->org.'/campaigns', ['code' => 'A'.Str::upper(Str::random(5)), 'name' => 'Auto', 'kind' => 'outreach'])->assertCreated()->json('data.id');
         $id = $this->postJson('/api/v1/identity/users', ['name' => 'Dialer agent', 'email' => 'auto.'.Str::lower(Str::random(6)).'@goconnectivo.com', 'password' => 'Agent-12345678',
@@ -119,7 +121,7 @@ final class AutoDialerTest extends WorkspaceTestCase
         $this->putJson($url, ['attested' => true, 'evidence' => 'Consent file CF-2026-12, signed web forms'])->assertOk()->assertJsonPath('data.attested', true);
         $this->asMember($this->agent);
         $this->putJson($url, ['attested' => false])->assertForbidden();
-        $this->asMember(User::where('platform_role', 'admin')->firstOrFail());
+        $this->asMember($this->super);
 
         // Refused attempts do not use up the lead's call attempts.
         DB::table('auto_dial_attempts')->where('lead_record_id', $lead)->delete();
