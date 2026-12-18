@@ -11,7 +11,7 @@ import {
   useLocation,
   useNavigate,
 } from 'react-router-dom'
-import { ReloadOnStaleBuild } from './ReloadOnStaleBuild'
+import { PageBoundary, ReloadOnStaleBuild } from './ReloadOnStaleBuild'
 import {
   Activity,
   Bell,
@@ -268,7 +268,7 @@ function Shielded({ page }: { page: WorkspacePage }) {
       )
   }
   return (
-    <Suspense fallback={<Skeleton label="Loading page" variant="page" />}>
+    <Suspense fallback={<Skeleton label="Loading page" variant={page.path === '/admin/dashboard' || page.path === '/' ? 'dashboard' : 'table'} />}>
       <page.Component />
     </Suspense>
   )
@@ -326,7 +326,7 @@ function WorkspaceApp() {
 }
 function ProductLayout(props: Parameters<typeof AdminLayout>[0]) {
   const { pathname: path, search } = useLocation()
-  const { session, sessionLoading, sessionError, refreshSession, networkDenied } = useWorkspace()
+  const { session, sessionLoading, sessionError, refreshSession, networkDenied, directoryState, orgId } = useWorkspace()
   if (networkDenied) return <AuthLayout><ErrorState message="This network is restricted. Ask a Super Admin to allow your IP address." retry={() => void refreshSession()} /></AuthLayout>
   if (path === '/sign-in')
     return (
@@ -339,7 +339,9 @@ function ProductLayout(props: Parameters<typeof AdminLayout>[0]) {
   if (session && (path === '/lab' || path === '/foundation') && session.role !== 'super_admin')
     return <Navigate replace to={path === '/foundation' ? '/tools/foundation' : '/'} />
   if (path !== '/foundation' && path !== '/lab') {
-    if (sessionLoading) return <WorkspaceBoot />
+    // One loader for the whole start-up: the session and the organization list both finish before any page mounts,
+    // so the page is not mounted, replaced and loaded again when the organization arrives.
+    if (sessionLoading || (session && orgId === null && directoryState === 'loading')) return <WorkspaceBoot />
     if (sessionError)
       return (
         <AuthLayout>
@@ -692,6 +694,7 @@ function AdminLayout({
             String(page?.requiresOrg || page?.path === '/' ? (orgId ?? 'local') : 'global')
           }
         >
+          <PageBoundary key={location.pathname}>
           <Routes>
             <Route path="/lab" element={<Suspense fallback={<Skeleton label="Loading dashboard" />}><Overview /></Suspense>} />
             {/* Old bookmarks of the dashboard keep working. */}
@@ -723,7 +726,7 @@ function AdminLayout({
                     retry={() => setLoadAttempt((n) => n + 1)}
                   />
                 ) : featurePages === null ? (
-                  <Skeleton label="Loading workspace pages" />
+                  <Skeleton label="Loading workspace pages" variant={location.pathname === '/admin/dashboard' ? 'dashboard' : 'table'} />
                 ) : (
                   <EmptyState title="Page unavailable">
                     <Link to="/" className="text-link">
@@ -734,6 +737,7 @@ function AdminLayout({
               }
             />
           </Routes>
+          </PageBoundary>
         </main>
       </div>
       {overlay === 'search' && (
