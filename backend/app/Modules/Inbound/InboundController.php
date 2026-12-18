@@ -134,24 +134,7 @@ final class InboundController
         $output = $this->access->change($r, $organization, 'manage', 'inbound.number_removed', function () use ($organization, $destination): array {
             $row = DB::table('inbound_destinations')->where('organization_id', $organization)->where('id', $destination)->where('kind', 'did')->lockForUpdate()->first();
             abort_if($row === null, 404);
-            $national = \App\Modules\Agents\SoftphoneDids::national(substr((string) $row->code, 4));
-            $uses = [];
-            if ($national !== '') {
-                foreach (DB::table('campaign_dids')->where('organization_id', $organization)->pluck('did') as $did) {
-                    if (\App\Modules\Agents\SoftphoneDids::national((string) $did) === $national) {
-                        $uses[] = 'it is added to a campaign (remove it on the Campaigns page)';
-                        break;
-                    }
-                }
-                foreach (ConfigurationRecord::where('organization_id', $organization)->where('kind', 'extension-profiles')->get() as $line) {
-                    if (\App\Modules\Agents\SoftphoneDids::national((string) ($line->fields['caller_id'] ?? '')) === $national) {
-                        $uses[] = 'it is the outbound number of extension '.($line->fields['number'] ?? '');
-                    }
-                }
-            }
-            if (DB::table('inbound_flows')->where('organization_id', $organization)->where('did_id', $destination)->exists()) {
-                $uses[] = 'a call flow uses it';
-            }
+            $uses = app(NumberUsage::class)->reasons($organization, $row);
             if ($uses !== []) {
                 throw ValidationException::withMessages(['number' => ['This number cannot be removed yet: '.implode('; ', $uses).'.']]);
             }

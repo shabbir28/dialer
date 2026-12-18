@@ -153,6 +153,31 @@ final class SoftphoneDidsTest extends TestCase
         $this->assertTrue(DB::table('inbound_destinations')->where('id', $id('did_12054600275'))->exists());
     }
 
+    public function test_the_number_of_an_inventory_entry_can_be_changed_unless_it_is_taken_or_in_use(): void
+    {
+        $base = '/api/v1/organizations/'.$this->org->id.'/inbound/destinations/';
+        $id = fn (string $code): int => (int) DB::table('inbound_destinations')->where('organization_id', $this->org->id)->where('code', $code)->value('id');
+        $this->as($this->admin);
+        $draft = $id('did_12054600277');
+        $save = fn (int $destination, string $code, string $name = 'Renumbered') => $this->putJson($base.$destination.'/settings', ['expected_version' => 1, 'settings' => (object) [], 'name' => $name, 'code' => $code]);
+
+        $save($draft, 'did_12054600299')->assertOk();
+        $this->assertSame('did_12054600299', DB::table('inbound_destinations')->where('id', $draft)->value('code'));
+        $this->assertSame('Renumbered', DB::table('inbound_destinations')->where('id', $draft)->value('name'));
+        // Another entry already has that number, and the code must look like a number.
+        $other = $this->number('did_12054600288', 'Other', []);
+        $save($other, 'did_12054600299')->assertUnprocessable();
+        $save($other, 'did_abc')->assertUnprocessable();
+        $this->assertSame('did_12054600288', DB::table('inbound_destinations')->where('id', $other)->value('code'));
+        // The outbound number of extension 1001 cannot be renumbered underneath it.
+        $caller = $this->number('did_14425293660', 'Caller ID', []);
+        $save($caller, 'did_14425293999')->assertUnprocessable();
+        $this->assertSame('did_14425293660', DB::table('inbound_destinations')->where('id', $caller)->value('code'));
+        // Saving the same number again with a new name is just a rename.
+        $save($other, 'did_12054600288', 'Just a name')->assertOk();
+        $this->assertSame('Just a name', DB::table('inbound_destinations')->where('id', $other)->value('name'));
+    }
+
     public function test_the_numbers_are_scoped_to_the_workspace(): void
     {
         $other = Organization::create(['name' => (string) Str::uuid()]);
