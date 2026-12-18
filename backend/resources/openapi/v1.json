@@ -81444,6 +81444,34 @@
                 "parent_id"
               ]
             }
+          },
+          "ringing_calls": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "campaign",
+                "number",
+                "seconds"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "campaign": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "string"
+                },
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
           }
         },
         "required": [
@@ -81456,7 +81484,8 @@
           "trunks",
           "agents",
           "teams",
-          "campaigns"
+          "campaigns",
+          "ringing_calls"
         ]
       },
       "RealtimeCampaignSummary": {

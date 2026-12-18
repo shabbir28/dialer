@@ -47,6 +47,8 @@ export type MainReport = {
   leads: { dialable: number; callbacks: number; active_files: number }
   today: { calls: number; answered: number; dropped: number; talk_seconds: number; drop_percent: number }
   live: { active_calls: number; ringing: number; waiting: number; connecting: number; agents_logged_in: number; agents_in_calls: number; agents_waiting: number; agents_paused: number }
+  /** Numbers the auto dialer is ringing now (the customer has not answered yet); numbers are masked. */
+  ringing_calls: { id: number; campaign: string; number: string; seconds: number }[]
   trunks: { code: string; active: number; today: number }[]
   agents: {
     id: string; station: string | null; user: string; team: string | null; status: AgentStatus; seconds: number

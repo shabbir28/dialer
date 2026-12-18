@@ -87,6 +87,44 @@ final class MonitoringRealtimeTest extends WorkspaceTestCase
         $this->getJson($path.'?campaign_id='.$med)->assertNotFound();
     }
 
+    public function test_numbers_the_auto_dialer_is_ringing_show_live_until_the_customer_answers_or_the_ring_time_is_over(): void
+    {
+        [$super, $org] = $this->member();
+        [, $other] = $this->member();
+        $this->asMember($super);
+        $path = '/api/v1/organizations/'.$org->id.'/monitoring/realtime';
+        $fe = $this->postJson('/api/v1/organizations/'.$org->id.'/campaigns', ['code' => 'FE', 'name' => 'FE', 'kind' => 'outreach'])->assertCreated()->json('data.id');
+        $med = $this->postJson('/api/v1/organizations/'.$org->id.'/campaigns', ['code' => 'MED', 'name' => 'Medicare', 'kind' => 'outreach'])->assertCreated()->json('data.id');
+        $attempt = fn (int $organization, int $campaign, string $number, string $outcome, int $ago) => DB::table('auto_dial_attempts')->insertGetId(['organization_id' => $organization,
+            'campaign_id' => $campaign, 'number' => $number, 'outcome' => $outcome, 'created_at' => now()->subSeconds($ago)]);
+        $ringing = $attempt($org->id, $fe, '12145550111', 'placed', 12);
+        $attempt($org->id, $fe, '12145550112', 'answered', 5);   // the customer picked up: a waiting call now, not ringing
+        $attempt($org->id, $fe, '12145550113', 'placed', 200);   // rang out long ago
+        $attempt($org->id, $fe, '12145550114', 'refused', 3);
+        $attempt($org->id, $med, '12145550115', 'placed', 20);
+        $foreign = DB::table('campaigns')->insertGetId(['organization_id' => $other->id, 'code' => 'X', 'name' => 'Other', 'kind' => 'outreach', 'provider_key' => 'other-'.Str::random(5), 'current_version' => 0]);
+        $attempt($other->id, $foreign, '12145550116', 'placed', 4);
+
+        $all = $this->getJson($path)->assertOk()->assertJsonPath('data.live.ringing', 2)->assertJsonPath('data.live.active_calls', 2)->assertJsonCount(2, 'data.ringing_calls');
+        $first = $all->json('data.ringing_calls.0');
+        self::assertSame($ringing, $first['id']);
+        self::assertSame('FE', $first['campaign']);
+        self::assertSame('••••0111', $first['number'], 'the number is masked');
+        self::assertGreaterThanOrEqual(12, $first['seconds']);
+        self::assertStringNotContainsString('2145550111', json_encode($all->json('data')));
+        // One campaign only, and nothing from another workspace.
+        $this->getJson($path.'?campaign_id='.$fe)->assertOk()->assertJsonPath('data.live.ringing', 1)->assertJsonPath('data.ringing_calls.0.campaign', 'FE');
+
+        // The dialler reads ON once the auto dialer works through a list attached to the campaign.
+        config(['dialer.auto_dial.enabled' => true]);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.settings.dialer', 'OFF');
+        $list = DB::table('lead_lists')->insertGetId(['organization_id' => $org->id, 'name' => 'Upload', 'fields' => '[]']);
+        DB::table('configuration_records')->insert(['organization_id' => $org->id, 'kind' => 'list-preferences', 'name' => (string) $list, 'version' => 1, 'created_at' => now(), 'updated_at' => now(),
+            'fields' => json_encode(['campaign_id' => $fe])]);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.settings.dialer', 'ON')->assertJsonPath('data.settings.auto_dial', true);
+        $this->getJson($path.'?campaign_id='.$med)->assertOk()->assertJsonPath('data.settings.dialer', 'OFF');
+    }
+
     public function test_softphone_call_phase_shows_the_agent_in_a_call_until_the_heartbeat_stops(): void
     {
         [$super, $org] = $this->member();
