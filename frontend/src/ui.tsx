@@ -119,17 +119,28 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
   )
 }
 type SkeletonVariant = 'table' | 'cards' | 'lines' | 'page' | 'dashboard'
+let skeletonsShowing = 0
+let skeletonLastShown = 0
 /** Shimmering placeholder shaped like the content it stands in for. */
 export function Skeleton({ label = 'Loading', variant = 'table' }: { label?: string; variant?: SkeletonVariant }) {
   // Quick loads finish before the placeholder is worth showing, so it stays invisible (but keeps its space) for 180 ms and then fades in.
-  const [visible, setVisible] = useState(false)
+  // One loader per screen: when another placeholder was just on screen (the page chunk, then the page data), this one takes over
+  // at once without fading in again, so a page shows a single continuous loader instead of 2 or 3 separate ones.
+  const [visible, setVisible] = useState(() => skeletonsShowing > 0 || Date.now() - skeletonLastShown < 700)
+  const [continued] = useState(visible)
   useEffect(() => {
-    const timer = window.setTimeout(() => setVisible(true), 180)
-    return () => window.clearTimeout(timer)
-  }, [])
+    let shown = false
+    const show = () => { shown = true; skeletonsShowing++; setVisible(true) }
+    if (visible) show()
+    const timer = visible ? 0 : window.setTimeout(show, 180)
+    return () => {
+      window.clearTimeout(timer)
+      if (shown) { skeletonsShowing--; skeletonLastShown = Date.now() }
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const bars = (count: number) => Array.from({ length: count }, (_, index) => <i key={index} className="sk-bar" />)
   return (
-    <div className={'skeleton sk-' + variant + (visible ? ' sk-show' : '')} role="status" aria-busy="true" aria-live="polite">
+    <div className={'skeleton sk-' + variant + (visible ? ' sk-show' : '') + (continued ? ' sk-instant' : '')} role="status" aria-busy="true" aria-live="polite">
       <span className="sr-only">{label}</span>
       {variant === 'lines' && bars(3)}
       {(variant === 'page') && <div className="sk-title"><i className="sk-bar" /><i className="sk-bar" /></div>}
