@@ -28,6 +28,9 @@ final class VoiceBotController
         return ApiResponse::success($request, [
             'bots' => $bots->map(fn (object $bot): array => $this->present($bot))->values()->all(),
             'campaigns' => $campaigns->map(fn (object $c): array => ['id' => (int) $c->id, 'name' => $c->name])->values()->all(),
+            // Where a bot sends the customer when it wants an agent: the number 8888<N> (N = this workspace, 1-9) or the queue name.
+            'handover' => ['extension' => $organization >= 1 && $organization <= 9 ? '8888'.$organization : null, 'queue' => 'org'.$organization.'support',
+                'host' => (string) config('dialer.sip_host'), 'port' => 5060],
         ]);
     }
 

@@ -54,6 +54,8 @@ return [
         // Generated queue members (one queue per workspace) for transfers to the queue.
         'queues_file' => env('ASTERISK_QUEUES_FILE', ''),
     ],
+    // The address a voice bot sends its calls to (shown on the Bots screen); the call server listens on UDP 5060.
+    'sip_host' => (string) env('DIALER_SIP_HOST', ''),
     // IP allowlist trunks from the SIP Trunk Inventory: generated PJSIP endpoints and the firewall address list.
     'trunks' => [
         'pjsip_file' => env('ASTERISK_TRUNKS_PJSIP_FILE', ''),

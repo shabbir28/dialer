@@ -11,3 +11,7 @@
 .bots-note { color: var(--muted); font-size: 13px; margin: 0; }
 .bots-problem { color: #b42318; margin: 0; }
 .bots-token { width: 100%; font-family: ui-monospace, Menlo, Consolas, monospace; margin: 8px 0; }
+.bots-handover { display: grid; gap: 4px; margin: 8px 0; }
+.bots-handover div { display: flex; gap: 8px; }
+.bots-handover dt { min-width: 110px; font-weight: 600; }
+.bots-handover dd { margin: 0; font-family: ui-monospace, Menlo, Consolas, monospace; word-break: break-all; }

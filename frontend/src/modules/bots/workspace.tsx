@@ -20,6 +20,7 @@ interface VoiceBot {
 interface BotsResponse {
   bots: VoiceBot[]
   campaigns: { id: number; name: string }[]
+  handover: { extension: string | null; queue: string; host: string; port: number }
 }
 interface Draft {
   name: string
@@ -137,13 +138,43 @@ function Bots() {
       <p className="bots-note">
         The call server must accept the bot&apos;s IP address and know its number before a bot is switched on: that is set up on the call server by its operator. A bot that is Off, or has no DID, takes no calls.
       </p>
-      {issued && (
-        <Modal title={'Token for ' + issued.name} onClose={() => setIssued(null)}>
-          <p>Copy it now: it is shown once. The bot sends it as <code>Authorization: Bearer …</code> to <code>POST /api/v1/bot-handover</code> with <code>{'{"number": "<customer number>"}'}</code> when the customer wants an agent. The call must come from the bot&apos;s allowed IP.</p>
-          <input readOnly className="bots-token" value={issued.token} onFocus={(e) => e.currentTarget.select()} aria-label="Hand-over token" />
-          <Button variant="primary" onClick={() => { void navigator.clipboard?.writeText(issued.token); notify('Token copied') }}>Copy</Button>
-        </Modal>
-      )}
+      {issued && list.data && (() => {
+        const h = list.data.handover
+        const host = h.host || '<your call server IP>'
+        const webhook = window.location.origin + '/api/v1/bot-handover'
+        const message = [
+          'Send the call to the dialer on this extension:',
+          h.extension ? 'Extension : ' + h.extension : 'Extension : ' + h.queue,
+          'IP        : ' + host,
+          'Port      : ' + h.port + ' (UDP)',
+          'Codec     : ulaw / alaw',
+          'Address   : sip:' + (h.extension ?? h.queue) + '@' + host + ':' + h.port,
+          '',
+          'Or, if SIP transfer is not possible, send an HTTPS signal when the customer wants an agent:',
+          'POST ' + webhook,
+          'Authorization: Bearer ' + issued.token,
+          'Content-Type: application/json',
+          '{"number": "<customer number>"}',
+          '',
+          'Calls are accepted only from the bot\'s registered IP address.',
+        ].join('\n')
+        return (
+          <Modal title={'Token for ' + issued.name} onClose={() => setIssued(null)}>
+            <p>Copy it now: it is shown once. Give the bot the call extension below; the token is only for the HTTPS signal.</p>
+            <dl className="bots-handover">
+              <div><dt>Call extension</dt><dd>{h.extension ?? h.queue}</dd></div>
+              <div><dt>IP</dt><dd>{host}</dd></div>
+              <div><dt>Port</dt><dd>{h.port} (UDP)</dd></div>
+              <div><dt>Webhook</dt><dd>POST {webhook}</dd></div>
+            </dl>
+            <input readOnly className="bots-token" value={issued.token} onFocus={(e) => e.currentTarget.select()} aria-label="Hand-over token" />
+            <div className="bots-actions">
+              <Button onClick={() => { void navigator.clipboard?.writeText(issued.token); notify('Token copied') }}>Copy token</Button>
+              <Button variant="primary" onClick={() => { void navigator.clipboard?.writeText(message); notify('Message for the bot copied') }}>Copy full message for the bot</Button>
+            </div>
+          </Modal>
+        )
+      })()}
       {editing && (
         <Modal title={editing.id === null ? 'Add bot' : 'Edit bot'} onClose={() => { if (!save.isPending) setEditing(null) }}>
           <form className="space-y-4" onSubmit={submit}>

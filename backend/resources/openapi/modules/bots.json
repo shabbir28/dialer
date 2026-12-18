@@ -51,7 +51,8 @@
                       "additionalProperties": false,
                       "required": [
                         "bots",
-                        "campaigns"
+                        "campaigns",
+                        "handover"
                       ],
                       "properties": {
                         "bots": {
@@ -122,6 +123,33 @@
                               "name": {
                                 "type": "string"
                               }
+                            }
+                          }
+                        },
+                        "handover": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "extension",
+                            "queue",
+                            "host",
+                            "port"
+                          ],
+                          "properties": {
+                            "extension": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "queue": {
+                              "type": "string"
+                            },
+                            "host": {
+                              "type": "string"
+                            },
+                            "port": {
+                              "type": "integer"
                             }
                           }
                         }

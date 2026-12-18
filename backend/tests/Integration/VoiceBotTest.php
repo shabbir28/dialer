@@ -35,7 +35,8 @@ final class VoiceBotTest extends WorkspaceTestCase
     public function test_a_bot_is_registered_listed_changed_and_removed(): void
     {
         $id = $this->postJson($this->url(), $this->body(['did' => '(442) 555-0100']))->assertCreated()->assertJsonPath('data.did', '4425550100')->assertJsonPath('data.active', false)->json('data.id');
-        $this->getJson($this->url())->assertOk()->assertJsonPath('data.bots.0.name', 'Voice bot')->assertJsonPath('data.bots.0.campaign', 'Bot campaign')->assertJsonPath('data.campaigns.0.id', $this->campaign);
+        $this->getJson($this->url())->assertOk()->assertJsonPath('data.bots.0.name', 'Voice bot')->assertJsonPath('data.bots.0.campaign', 'Bot campaign')->assertJsonPath('data.campaigns.0.id', $this->campaign)
+            ->assertJsonPath('data.handover.extension', $this->org <= 9 ? '8888'.$this->org : null)->assertJsonPath('data.handover.queue', 'org'.$this->org.'support')->assertJsonPath('data.handover.port', 5060);
         $this->putJson($this->url('/'.$id), $this->body(['did' => '77777', 'active' => true, 'ip' => '65.108.15.117']))->assertOk()->assertJsonPath('data.active', true)->assertJsonPath('data.did', '77777');
         self::assertSame(['id' => (int) $id, 'name' => 'Voice bot', 'did' => '77777', 'endpoint' => 'trk-65-108-15-117'], VoiceBots::forCampaign($this->org, $this->campaign));
         // A range or an IPv6 address has no single address to dial, so such a bot cannot be switched on.
