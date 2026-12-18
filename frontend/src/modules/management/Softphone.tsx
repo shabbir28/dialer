@@ -61,12 +61,26 @@ function useTones(enabled: boolean) {
   }
 }
 
+/** A small dial pad for the transfer panel: the digits narrow the extension list (or fill the number box), so no keyboard is needed. */
+function TransferPad({ onDigit, onBack, onClear }: { onDigit: (digit: string) => void; onBack: () => void; onClear: () => void }) {
+  return (
+    <div className="xfer-pad" role="group" aria-label="Dial pad for the transfer">
+      {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => <button key={digit} type="button" onClick={() => onDigit(digit)}>{digit}</button>)}
+      <button type="button" className="xfer-pad-aux" aria-label="Clear the number" onClick={onClear}>Clear</button>
+      <button type="button" onClick={() => onDigit('0')}>0</button>
+      <button type="button" className="xfer-pad-aux" aria-label="Erase the last digit" onClick={onBack}><Delete size={16} /></button>
+    </div>
+  )
+}
+
 /** A searchable list of extensions: type a number or a name to narrow it down, then pick one. */
 type TransferTarget = { number: string; name: string; status?: 'available' | 'on_call' | 'paused' | 'offline'; available?: boolean }
 const targetStatus = { available: 'Available', on_call: 'On a call', paused: 'Paused', offline: 'Offline' } as const
 
-function ExtensionPicker({ options, value, onChange }: { options: TransferTarget[]; value: string; onChange: (number: string) => void }) {
-  const [query, setQuery] = useState('')
+function ExtensionPicker({ options, value, onChange, query: typed, onQuery }: { options: TransferTarget[]; value: string; onChange: (number: string) => void; query?: string; onQuery?: (query: string) => void }) {
+  const [own, setOwn] = useState('')
+  const query = typed ?? own
+  const setQuery = (next: string) => { setOwn(next); onQuery?.(next) }
   const needle = query.trim().toLowerCase()
   const shown = options.filter((option) => (option.number + ' ' + option.name).toLowerCase().includes(needle))
   return (
@@ -286,6 +300,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const [panel, setPanel] = useState<'none' | 'keypad' | 'transfer'>('none')
   const [sent, setSent] = useState('')
   const [transfer, setTransfer] = useState('')
+  const [transferQuery, setTransferQuery] = useState('')
   const [transferMode, setTransferMode] = useState<'blind' | 'warm' | 'queue'>('blind')
   // Warm transfer: consult another extension while the customer waits, then join all three and leave.
   const [warm, setWarm] = useState<'none' | 'consulting' | 'conference'>('none')
@@ -470,6 +485,12 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     enabled: phase === 'connected' && panel === 'transfer' && (canDispatch || canUseBrowserPhone),
     refetchInterval: 4000,
   })
+  // Opening Transfer starts on a warm transfer (consult first), or on a blind one when warm is not allowed here.
+  useEffect(() => {
+    if (panel !== 'transfer') return
+    if (warmAllowed && allows('threeway')) setTransferMode('warm')
+    else if (blindAllowed) setTransferMode('blind')
+  }, [panel]) // eslint-disable-line react-hooks/exhaustive-deps
   const pickedTarget = targets.data?.data.extensions.find((row) => row.number === transfer)
   const pickedBusy = liveMode && transferMode !== 'queue' && pickedTarget?.status === 'on_call' && !!targets.data?.data.queues[0]
   const pickedReady = !targets.data?.data.extensions.length || pickedTarget?.available !== false
@@ -477,7 +498,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
 
   function reset() {
     setAutoCall(false)
-    setPhase('idle'); setCall(null); setMuted(false); setHeld(false); setPanel('none'); setSent(''); setWarm('none'); setWarmWith(''); setTransferMode('blind'); setRecording('recording'); setRecordingOn(false)
+    setPhase('idle'); setCall(null); setMuted(false); setHeld(false); setPanel('none'); setSent(''); setWarm('none'); setWarmWith(''); setTransferMode('blind'); setTransferQuery(''); setRecording('recording'); setRecordingOn(false)
     setTransfer(''); setSeconds(0); setDisposition(''); setError('')
   }
   function start(direction: Direction, target: string, live = false) {
@@ -1123,9 +1144,9 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                     }}>
                       {liveMode && (
                         <div className="phone-pair" role="group" aria-label="Transfer type">
-                          {blindAllowed && <Button aria-pressed={transferMode === 'blind'} onClick={() => setTransferMode('blind')}>Blind transfer</Button>}
-                          {warmAllowed && allows('threeway') && <Button aria-pressed={transferMode === 'warm'} onClick={() => setTransferMode('warm')}>Warm transfer</Button>}
-                          <Button aria-pressed={transferMode === 'queue'} onClick={() => setTransferMode('queue')}>To queue</Button>
+                          {blindAllowed && <Button className="xfer xfer-blind" aria-pressed={transferMode === 'blind'} onClick={() => setTransferMode('blind')}>Blind transfer</Button>}
+                          {warmAllowed && allows('threeway') && <Button className="xfer xfer-warm" aria-pressed={transferMode === 'warm'} onClick={() => setTransferMode('warm')}>Warm transfer</Button>}
+                          <Button className="xfer xfer-queue" aria-pressed={transferMode === 'queue'} onClick={() => setTransferMode('queue')}>To queue</Button>
                         </div>
                       )}
                       {transferMode !== 'queue' && rules?.enable_xfer_presets === 'ENABLED' && (
@@ -1138,8 +1159,17 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                       {transferMode === 'queue' && liveMode
                         ? <p>{targets.data?.data.queues[0] ? 'The customer waits in the ' + targets.data.data.queues[0].name + ' with music until an agent who is not on another call is free.' : 'No queue is available.'}</p>
                         : targets.data?.data.extensions.length
-                          ? <Field label="Transfer to"><ExtensionPicker options={targets.data.data.extensions} value={transfer} onChange={setTransfer} /></Field>
+                          ? <Field label="Transfer to"><ExtensionPicker options={targets.data.data.extensions} value={transfer} onChange={setTransfer} query={transferQuery} onQuery={(text) => { setTransferQuery(text); const exact = targets.data?.data.extensions.find((row) => row.number === text.trim()); if (exact && exact.available !== false) setTransfer(exact.number) }} /></Field>
                           : <Field label="Transfer to"><input value={transfer} maxLength={36} onChange={(e) => setTransfer(e.target.value.trim())} placeholder={targets.isPending && targets.fetchStatus !== 'idle' ? 'Loading extensions…' : 'Extension or number'} /></Field>}
+                      {!(transferMode === 'queue' && liveMode) && (
+                        <TransferPad
+                          onDigit={(digit) => targets.data?.data.extensions.length
+                            ? (() => { const next = (transferQuery + digit).slice(0, 12); setTransferQuery(next); const exact = targets.data.data.extensions.find((row) => row.number === next); if (exact && exact.available !== false) setTransfer(exact.number) })()
+                            : setTransfer((value) => (value + digit).slice(0, 36))}
+                          onBack={() => targets.data?.data.extensions.length ? setTransferQuery((value) => value.slice(0, -1)) : setTransfer((value) => value.slice(0, -1))}
+                          onClear={() => { setTransferQuery(''); setTransfer('') }}
+                        />
+                      )}
                       {transferMode === 'queue' && liveMode
                         ? <Button type="submit" data-confirm-transfer="yes" variant="primary" disabled={!targets.data?.data.queues[0] || requestingAction}>Transfer to queue</Button>
                         : <Button type="submit" data-confirm-transfer="yes" variant="primary" disabled={!NUMBER.test(transfer) || (!pickedReady && !pickedBusy) || (!!targets.data?.data.extensions.length && !pickedTarget) || requestingAction}>{pickedBusy ? 'Send to queue (' + transfer + ' is on a call)' : transferMode === 'warm' && liveMode ? 'Start consult' : transferMode === 'blind' && liveMode ? 'Blind transfer' : 'Transfer call'}</Button>}
