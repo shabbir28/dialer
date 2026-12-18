@@ -34,13 +34,10 @@ final class ResourcePreferenceController
                     if (!$list && $request->filled('code')) {
                         $row = DB::table('inbound_destinations')->where('organization_id', $organization)->where('id', $record)->where('kind', 'did')->first();
                         if ($row !== null && $row->code !== $request->validated('code')) {
-                            $uses = app(\App\Modules\Inbound\NumberUsage::class)->reasons($organization, $row);
-                            if ($uses !== []) {
-                                throw \Illuminate\Validation\ValidationException::withMessages(['code' => ['The number cannot be changed yet: '.implode('; ', $uses).'.']]);
-                            }
                             if (DB::table('inbound_destinations')->where('organization_id', $organization)->where('code', $request->validated('code'))->exists()) {
                                 throw \Illuminate\Validation\ValidationException::withMessages(['code' => ['This number is already in the inventory.']]);
                             }
+                                                        app(\App\Modules\Inbound\NumberUsage::class)->moveTo($organization, $row, (string) $request->validated('code'));
                             DB::table('inbound_destinations')->where('id', $record)->update(['code' => $request->validated('code')]);
                             if (config('dialer.softphone.did_routes_file') !== '') {
                                 DB::afterCommit(static fn () => app(\App\Modules\Agents\ExtensionRouting::class)->sync());

@@ -153,7 +153,7 @@ final class SoftphoneDidsTest extends TestCase
         $this->assertTrue(DB::table('inbound_destinations')->where('id', $id('did_12054600275'))->exists());
     }
 
-    public function test_the_number_of_an_inventory_entry_can_be_changed_unless_it_is_taken_or_in_use(): void
+    public function test_the_number_of_an_inventory_entry_can_be_changed_and_follows_into_the_places_that_use_it_unless_it_is_taken(): void
     {
         $base = '/api/v1/organizations/'.$this->org->id.'/inbound/destinations/';
         $id = fn (string $code): int => (int) DB::table('inbound_destinations')->where('organization_id', $this->org->id)->where('code', $code)->value('id');
@@ -169,10 +169,14 @@ final class SoftphoneDidsTest extends TestCase
         $save($other, 'did_12054600299')->assertUnprocessable();
         $save($other, 'did_abc')->assertUnprocessable();
         $this->assertSame('did_12054600288', DB::table('inbound_destinations')->where('id', $other)->value('code'));
-        // The outbound number of extension 1001 cannot be renumbered underneath it.
+        // The outbound number of extension 1001 and a campaign number follow the new number.
         $caller = $this->number('did_14425293660', 'Caller ID', []);
-        $save($caller, 'did_14425293999')->assertUnprocessable();
-        $this->assertSame('did_14425293660', DB::table('inbound_destinations')->where('id', $caller)->value('code'));
+        $campaign = DB::table('campaigns')->insertGetId(['organization_id' => $this->org->id, 'code' => 'RN'.Str::upper(Str::random(5)), 'name' => 'Renumber', 'kind' => 'outreach', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('campaign_dids')->insert(['organization_id' => $this->org->id, 'campaign_id' => $campaign, 'did' => '4425293660', 'scope' => 'campaign', 'carrier_codes' => '[]', 'created_at' => now(), 'updated_at' => now()]);
+        $save($caller, 'did_14425293999')->assertOk();
+        $this->assertSame('did_14425293999', DB::table('inbound_destinations')->where('id', $caller)->value('code'));
+        $this->assertSame('14425293999', DB::table('campaign_dids')->where('campaign_id', $campaign)->value('did'));
+        $this->assertSame('4425293999', ConfigurationRecord::where('organization_id', $this->org->id)->where('kind', 'extension-profiles')->get()->first(fn ($l) => ($l->fields['number'] ?? '') === '1001')->fields['caller_id']);
         // Saving the same number again with a new name is just a rename.
         $save($other, 'did_12054600288', 'Just a name')->assertOk();
         $this->assertSame('Just a name', DB::table('inbound_destinations')->where('id', $other)->value('name'));

@@ -35,4 +35,27 @@ final class NumberUsage
 
         return $uses;
     }
+
+    /** Renumbers every place that uses the number (campaign numbers, extension outbound numbers); call flows follow by id. */
+    public function moveTo(int $organization, object $destination, string $newCode): void
+    {
+        $old = SoftphoneDids::national(substr((string) $destination->code, 4));
+        $digits = substr($newCode, 4);
+        $new = SoftphoneDids::national($digits);
+        if ($old === '') {
+            return;
+        }
+        foreach (DB::table('campaign_dids')->where('organization_id', $organization)->get(['id', 'did']) as $row) {
+            if (SoftphoneDids::national((string) $row->did) === $old) {
+                DB::table('campaign_dids')->where('id', $row->id)->update(['did' => $digits]);
+            }
+        }
+        foreach (ConfigurationRecord::where('organization_id', $organization)->where('kind', 'extension-profiles')->get() as $line) {
+            if (SoftphoneDids::national((string) ($line->fields['caller_id'] ?? '')) === $old) {
+                $line->fields = [...$line->fields, 'caller_id' => $new];
+                $line->version = $line->version + 1;
+                $line->save();
+            }
+        }
+    }
 }
