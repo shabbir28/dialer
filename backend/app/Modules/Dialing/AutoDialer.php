@@ -240,9 +240,19 @@ final class AutoDialer
             $query->whereRaw("upper(r.attributes->>'state') in (".implode(',', array_fill(0, count($states), '?')).')', $states);
         }
         // A list set to random order is dialed in random order; every other list from the top, as uploaded.
+        // A random list is entered at a random place and worked from there: sorting a whole list of lakhs of leads at random takes minutes.
         $randomLists = array_values(array_filter($lists, fn (int $l): bool => isset($this->random[$l])));
-        $ordered = $randomLists === [] ? $query->orderBy('r.id') : $query->orderByRaw('(case when r.list_id in ('.implode(',', array_map('intval', $randomLists)).') then random() end), r.id');
-        foreach ($ordered->limit(self::CANDIDATES)->get(['r.id', 'r.attributes']) as $lead) {
+        $candidates = collect();
+        if ($randomLists !== []) {
+            $span = DB::table('lead_records')->where('organization_id', $organization)->whereIn('list_id', $randomLists)->selectRaw('min(id) as low, max(id) as high')->first();
+            if ($span !== null && $span->low !== null) {
+                $candidates = (clone $query)->where('r.id', '>=', random_int((int) $span->low, (int) $span->high))->orderBy('r.id')->limit(self::CANDIDATES)->get(['r.id', 'r.attributes']);
+            }
+        }
+        if ($candidates->isEmpty()) {
+            $candidates = $query->orderBy('r.id')->limit(self::CANDIDATES)->get(['r.id', 'r.attributes']);
+        }
+        foreach ($candidates as $lead) {
             $number = PhoneNumber::digits((string) (json_decode((string) $lead->attributes, true)['phone_number'] ?? ''));
             $number = strlen($number) === 10 ? '1'.$number : $number;
             $ref = null;
