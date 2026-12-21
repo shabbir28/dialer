@@ -422,19 +422,20 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       finish(answered ? 'completed' : directionRef.current === 'inbound' ? 'missed' : 'cancelled', transferRef.current)
     },
   }, noise)
-  // The call server tells us when the customer really answers.
+  // The call server tells us when the customer really answers. It keeps asking while the agent has another tab or window
+  // in front: otherwise the answer is missed, the screen stays on Ringing and the customer's voice stays muted.
   const progress = useQuery({
     queryKey: ['softphone-live', org, dialedAt],
     queryFn: ({ signal }) => apiRequest<{ state: string; connected_seconds: number | null; recording?: boolean }>(base + '/live?since=' + encodeURIComponent(dialedAt), { signal }),
     enabled: liveMode && directionRef.current === 'outbound' && (phase === 'ringing' || phase === 'connected') && dialedAt !== '',
-    refetchInterval: phase === 'ringing' ? 1000 : 4000, gcTime: 0, retry: false,
+    refetchInterval: phase === 'ringing' ? 1000 : 4000, refetchIntervalInBackground: true, gcTime: 0, retry: false,
   })
   const recordingFlag = progress.data?.data.recording
   useEffect(() => { if (recordingFlag !== undefined && phase === 'connected') setRecordingOn(recordingFlag) }, [recordingFlag, phase])
   const consult = useQuery({
     queryKey: ['softphone-warm', org, warmWith],
     queryFn: ({ signal }) => apiRequest<{ state: string; consult_joined: boolean }>(base + '/warm-transfer', { signal }),
-    enabled: warm === 'consulting', refetchInterval: 1000, gcTime: 0, retry: false,
+    enabled: warm === 'consulting', refetchInterval: 1000, refetchIntervalInBackground: true, gcTime: 0, retry: false,
   })
   const consultJoined = consult.data?.data.consult_joined === true
   // The consulted extension never picked up (busy, no answer): bring the agent back to the customer instead of waiting forever.

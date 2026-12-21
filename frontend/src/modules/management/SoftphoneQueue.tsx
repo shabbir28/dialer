@@ -19,7 +19,8 @@ export function SoftphoneQueue({ org, auto = false, onTake }: {
 }) {
   const { session } = useWorkspace()
   const queue = useQuery({
-    queryKey: ['softphone-queue', org, session?.id], refetchInterval: 2000,
+    // Keeps looking while the phone's tab is in the background, so a free agent working in another tab still gets the next call.
+    queryKey: ['softphone-queue', org, session?.id], refetchInterval: 2000, refetchIntervalInBackground: true,
     queryFn: ({ signal }) => apiRequest<QueueState>('/api/v1/organizations/' + org + '/softphone/queue', { signal }).then(result => result.data),
   })
   const client = useQueryClient()
