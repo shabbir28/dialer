@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Pause, Play } from 'lucide-react'
-import { apiRequest, type Envelope } from '../../workspace-api'
+import { apiRequest } from '../../workspace-api'
 import './hold-music.css'
 
 type LibraryRow = { id: number; name: string; fields: { asset_ref?: string } }
-type Clip = { version: number; audio: string | null }
 
 // One class plays at a time across the page: starting another row stops this one.
 let current: { audio: HTMLAudioElement; owner: number } | null = null
@@ -17,10 +16,12 @@ function stopPlayback() {
   listeners.forEach((listener) => listener())
 }
 
-/** Plays a music on hold class's audio library clips from its row: one clip loops, several play in turn. */
+/**
+ * Plays a music on hold class's audio library clips from its row: one clip loops, several play in turn. The clip is
+ * streamed as audio (…/audio-library/{id}/audio), so it starts after the first seconds arrive, not the whole file.
+ */
 export function HoldMusicPlay({ orgId, classId, name, clips }: { orgId: number; classId: number; name: string; clips: string }) {
   const base = '/api/v1/organizations/' + orgId
-  const cache = useQueryClient()
   const library = useQuery({
     queryKey: ['hold-music-library', orgId],
     queryFn: ({ signal }) => apiRequest<LibraryRow[]>(base + '/configuration/audio-library?per_page=100', { signal }),
@@ -52,21 +53,17 @@ export function HoldMusicPlay({ orgId, classId, name, clips }: { orgId: number; 
     listeners.forEach((listener) => listener())
     let index = 0
     const fail = (reason: unknown) => {
+      // Stop pressed (or another row started) while the clip was still loading: nothing went wrong.
+      if (reason instanceof DOMException && reason.name === 'AbortError') return
       if (current?.audio === audio) stopPlayback()
-      setError(reason instanceof Error ? reason.message : 'This music could not be played.')
+      setError('This music could not be played. Try again.')
     }
     const load = async () => {
-      const url = base + '/audio-library/' + ids[index] + '/clip'
-      const clip = await cache.fetchQuery({
-        queryKey: ['media', url],
-        queryFn: () => apiRequest<Clip>(url),
-        staleTime: 300_000,
-      }) as Envelope<Clip>
       if (current?.audio !== audio) return
-      if (!clip.data.audio) throw new Error('This clip has no audio yet.')
-      audio.src = 'data:audio/wav;base64,' + clip.data.audio
+      audio.src = base + '/audio-library/' + ids[index] + '/audio'
       await audio.play()
     }
+    audio.preload = 'auto'
     audio.loop = ids.length === 1
     audio.onended = () => {
       index = (index + 1) % ids.length

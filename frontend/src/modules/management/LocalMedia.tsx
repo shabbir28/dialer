@@ -9,55 +9,59 @@ type Clip = { version: number; audio: string | null }
 type ClipGroup = { name: string; clip_ids: number[] }
 type Slots = { version: number; clip_ids: number[]; groups: ClipGroup[]; available: { id: number; name: string }[] }
 
+/**
+ * One audio library clip: the player streams it (…/audio), so it starts at once instead of after the whole clip has
+ * downloaded, and a new WAV can be uploaded. The upload needs the clip's version, which the list already gives.
+ */
 function AudioClip({
   base,
   id,
+  version: listed,
   writable,
   play = false,
   onSave,
 }: {
   base: string
   id: number
+  version?: number
   writable: boolean
   play?: boolean
   onSave: () => void
 }) {
   const url = base + '/audio-library/' + id + '/clip'
-  const query = useQuery({
-    queryKey: ['media', url],
-    queryFn: ({ signal }) => apiRequest<Clip>(url, { signal }),
-  })
+  const [version, setVersion] = useState(listed)
+  const [unavailable, setUnavailable] = useState(false)
   const [file, setFile] = useState<File | null>(null)
-  const cache = useQueryClient()
   const save = useMutation({
     mutationFn: async () => {
-      if (!file || !query.data) throw new Error('Choose a PCM WAV file.')
+      if (!file || version === undefined) throw new Error('Choose a PCM WAV file.')
       const data = await readWav(file)
       return apiRequest<Clip>(url, {
         method: 'PUT',
-        body: JSON.stringify({ expected_version: query.data.data.version, audio: data }),
+        body: JSON.stringify({ expected_version: version, audio: data }),
       })
     },
     onSuccess: (result) => {
-      cache.setQueryData(['media', url], result)
+      setVersion(result.data.version)
+      setUnavailable(false)
       setFile(null)
       onSave()
     },
   })
-  if (query.isPending) return <Skeleton />
-  if (query.isError) return <ErrorState message={query.error.message} retry={() => void query.refetch()} />
   return (
     <div className="grid gap-3">
-      {query.data.data.audio ? (
+      {unavailable ? (
+        <p>No audio could be loaded for this clip.</p>
+      ) : (
         <audio
           autoPlay={play}
-          key={query.data.data.version}
+          key={version}
           controls
+          preload={play ? 'auto' : 'metadata'}
           aria-label="Local clip playback"
-          src={'data:audio/wav;base64,' + query.data.data.audio}
+          src={base + '/audio-library/' + id + '/audio'}
+          onError={() => setUnavailable(true)}
         />
-      ) : (
-        <p>No clip attached.</p>
       )}
       {writable && (
         <>
@@ -65,7 +69,7 @@ function AudioClip({
             <input
               type="file"
               accept=".wav,audio/wav"
-              key={query.data.data.version}
+              key={version}
               onChange={(e) => {
                 save.reset()
                 setFile(e.target.files?.[0] ?? null)
@@ -73,12 +77,12 @@ function AudioClip({
             />
           </Field>
           <small>PCM WAV · mono or stereo · up to 256 KiB.</small>
-          <Button variant="primary" disabled={save.isPending || !file} onClick={() => save.mutate()}>
+          <Button variant="primary" disabled={save.isPending || !file || version === undefined} onClick={() => save.mutate()}>
             Save audio clip
           </Button>
         </>
       )}
-      {save.isError && <ErrorState message={save.error.message} retry={() => void query.refetch()} />}
+      {save.isError && <ErrorState message={save.error.message} />}
     </div>
   )
 }
@@ -236,7 +240,7 @@ export function LocalMedia({
 }: {
   kind: string
   orgId: number
-  row: { id: number; name: string; fields: Record<string, string | number> }
+  row: { id: number; name: string; version?: number; fields: Record<string, string | number> }
   writable: boolean
   close: () => void
 }) {
@@ -273,7 +277,7 @@ export function LocalMedia({
           />
         )
       ) : (
-        <AudioClip base={base} id={row.id} writable={writable} onSave={() => void saved()} />
+        <AudioClip base={base} id={row.id} version={row.version} writable={writable} onSave={() => void saved()} />
       )}
     </Modal>
   )

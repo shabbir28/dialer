@@ -122,6 +122,8 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
                 ->whereNumber('organization')->whereNumber('record')->name('media.'.$name.'.'.$verb);
         }
     }
+    Route::get('organizations/{organization}/audio-library/{record}/audio', \App\Modules\Recordings\LocalMediaAudioController::class)
+        ->whereNumber('organization')->whereNumber('record')->name('media.clip.audio');
     Route::prefix('organizations/{organization}/configuration/{kind}')->whereNumber('organization')
         ->controller(\App\Modules\Workspace\ConfigurationController::class)->group(function (): void {
             Route::get('', 'index')->name('configuration.index');
