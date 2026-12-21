@@ -38,6 +38,10 @@ From `backend`, `php vendor/bin/phpunit` runs the foundation suite. Run `php ven
 
 Super Admin manages network access from **Access → Security**. [IP allowlist setup and recovery](docs/SECURITY_IP_ACCESS.md)
 
+## Hold music
+
+Each workspace starts with 15 hold-music clips in **Settings → Audio Library** and one class per clip in **Settings → Music On Hold**, where the **Play** button on each row plays it in the browser. The clips (`backend/resources/hold-music`) are added by the migration `2026_12_22_000100_add_professional_hold_music`. They are recorded tracks by Kevin MacLeod (incompetech.com), licensed under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/): each clip's notes carry its credit, which must stay with the music. Each clip is the first 90 seconds of the track, faded out and levelled, as 8 kHz 16-bit mono PCM WAV. The track list is in `backend/resources/hold-music/tracks.json`.
+
 ## AI Assistant
 
 The **AI Assistant** page (`/assistant`) lets an Admin or Super Admin ask for things in plain language, for example "FE ki campaign bana do". The model looks up endpoints in the OpenAPI document, reads data, and stages every change; nothing is changed until the member presses **Confirm**. Each request runs through the normal `/api/v1` routes with the member's own session, so policies, campaign scope and validation apply. Passwords, tokens and keys, sign-in, the assistant itself and the browser-phone credentials are refused, and phone numbers and emails are shortened before they reach the model.

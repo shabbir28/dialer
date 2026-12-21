@@ -113,6 +113,36 @@ final class SoftphoneControlTest extends TestCase
         self::assertSame('active', DB::table('call_records')->where('organization_id', $this->org->id)->value('state'));
     }
 
+    public function test_a_warm_transfer_to_an_outside_number_rings_it_through_the_trunk_into_the_consult_room(): void
+    {
+        $this->connect();
+        $this->postJson($this->url('warm-transfer'), ['number' => '5550102030'])->assertStatus(409);
+        config(['dialer.outside_transfer_dialplan' => true]);
+        $this->postJson($this->url('warm-transfer'), ['number' => '5550102030', 'extension' => '1002'])->assertUnprocessable();
+        self::assertCount(0, $this->sent);
+
+        $this->postJson($this->url('warm-transfer'), ['number' => '5550102030'])->assertOk()
+            ->assertJsonPath('data.state', 'consulting')->assertJsonPath('data.connect', 'RINGING');
+        [$operation, $input] = $this->sent[0];
+        self::assertSame('warm-start', $operation);
+        self::assertSame('15550102030', $input['destination']);
+        self::assertSame('4425293660', $input['caller_id']);
+        self::assertSame('PJSIP/connectivo-0000000b', $input['channel']);
+        self::assertArrayNotHasKey('extension', $input);
+        $this->postJson($this->url('warm-transfer'), ['number' => '5550102030'])->assertStatus(409);
+        $this->getJson($this->url('warm-transfer'))->assertJsonPath('data.extension', '15550102030')->assertJsonPath('data.consult_joined', false);
+
+        // The outside person answers: their trunk channel joins the consult room, and cancelling hangs up that leg.
+        $this->event(['Event' => 'ConfbridgeJoin', 'Conference' => $input['room'], 'Channel' => 'PJSIP/1001-0000000a']);
+        $this->getJson($this->url('warm-transfer'))->assertJsonPath('data.consult_joined', false);
+        $this->event(['Event' => 'ConfbridgeJoin', 'Conference' => $input['room'], 'Channel' => 'PJSIP/connectivo-0000000d']);
+        $this->getJson($this->url('warm-transfer'))->assertJsonPath('data.consult_joined', true);
+        $this->postJson($this->url('warm-transfer/cancel'))->assertOk()->assertJsonPath('data.state', 'none');
+        self::assertSame(['warm-cancel', 'PJSIP/connectivo-0000000d'], [$this->sent[1][0], $this->sent[1][1]['consult_channel']]);
+        self::assertSame('15550102030', json_decode((string) DB::table('call_control_actions')->where('operation', 'warm-start')
+            ->where('organization_id', $this->org->id)->value('parameters'), true)['number']);
+    }
+
     public function test_cancelling_the_consult_returns_the_customer_and_hangs_up_the_consulted_agent(): void
     {
         $this->connect();

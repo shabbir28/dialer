@@ -31,6 +31,8 @@ setenv ASTERISK_QUEUES_FILE /var/lib/dialer-asterisk/queues_dialer.conf
 setenv DIALER_VOICE_AGI 127.0.0.1:4574
 # The dialplan below contains [dialer-auto-bot]: from now on the dialer may send a campaign's answered calls to its voice bot.
 setenv DIALER_BOT_DIALPLAN true
+# The dialplan below contains [dialer-xfer-out]: from now on agents may transfer a call to an outside number.
+setenv DIALER_XFER_OUT_DIALPLAN true
 voice_language=$(ls /usr/share/asterisk/sounds 2>/dev/null | grep -m1 -E '^en(_|$)' || true)
 [[ -z $voice_language ]] || setenv DIALER_VOICE_LANGUAGE "$voice_language"
 

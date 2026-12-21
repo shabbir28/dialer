@@ -1,0 +1,16 @@
+/* Music On Hold: a Play / Stop control in each class's row. */
+.moh-listen { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.moh-listen .moh-play {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 13px 4px 10px;
+  border: 1px solid var(--btn-edge, var(--line)); border-radius: 999px; background: var(--btn-face, var(--surface));
+  color: var(--ink); font-size: 13px; font-weight: 600; white-space: nowrap;
+  transition: border-color 0.15s, background-color 0.15s, color 0.15s;
+}
+.moh-listen .moh-play svg { color: var(--accent); fill: currentColor; }
+.moh-listen .moh-play:not(.is-playing):hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.moh-listen .moh-play.is-playing {
+  border-color: transparent; color: #fff;
+  background: linear-gradient(180deg, var(--btn-primary-1, #3fb0c3), var(--btn-primary-2, #23808f));
+}
+.moh-listen .moh-play.is-playing svg { color: #fff; }
+.moh-listen .moh-error { color: var(--danger, #c2410c); font-size: 12px; }

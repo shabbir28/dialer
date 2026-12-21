@@ -1,2 +1,3 @@
 infrastructure/asterisk/*.sh text eol=lf
 infrastructure/asterisk/dialer-trunk-allow text eol=lf
+*.wav binary

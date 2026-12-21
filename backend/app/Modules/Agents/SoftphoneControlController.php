@@ -7,6 +7,7 @@ namespace App\Modules\Agents;
 use App\Modules\CallControl\CallEventBroadcaster;
 use App\Modules\Foundation\Http\ApiResponse;
 use App\Modules\Organizations\DirectoryAccess;
+use App\Modules\Provider\AsteriskCallProvider;
 use App\Modules\Provider\CallProvider;
 use App\Modules\Provider\MockCallProvider;
 use Illuminate\Http\JsonResponse;
@@ -15,8 +16,8 @@ use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
- * Controls on the signed-in member's current call: warm transfer (consult another extension, join all three, then
- * leave), transfer to the workspace queue, and pausing or resuming the recording. Each action works only on the
+ * Controls on the signed-in member's current call: warm transfer (consult another extension or an outside number, join
+ * all three, then leave), transfer to the workspace queue, and pausing or resuming the recording. Each action works only on the
  * member's own active call, and every action is recorded. Without live calling nothing is moved and the answer says so.
  */
 final class SoftphoneControlController
@@ -33,21 +34,36 @@ final class SoftphoneControlController
     {
         abort_unless(app(\App\Modules\Campaigns\CampaignSettings::class)->allows($request->user(), $organization, 'transfers'), 403, 'Transfers are turned off for your account.');
         [$line, $call, $customer] = $this->mine($request, $organization, 'threeway');
-        $target = (string) $request->validated('extension');
-        $known = collect($this->extensions->directory($organization))->pluck('number')->all();
-        abort_unless(in_array($target, $known, true) && $target !== (string) $line->fields['number'], 422, 'Choose another extension in this workspace.');
-        abort_if($call !== null && Cache::has($this->key($organization, (int) $call->id)), 409, 'A warm transfer is already in progress.');
-        $this->requireAvailable($organization, $target);
-        $connect = app(TransferConnect::class)->modeFor($request->user(), $organization, $target);
+        $number = $request->validated('number');
+        if ($number !== null) {
+            // An outside number: the carrier trunk rings it into the consult room, showing the agent's manual-call caller id.
+            $outside = app(OutsideTransfer::class)->prepare($request->user(), $organization, $line, (string) $number);
+            abort_if($call !== null && Cache::has($this->key($organization, (int) $call->id)), 409, 'A warm transfer is already in progress.');
+            $target = $outside['destination'];
+            $logged = ['number' => $target];
+            $connect = 'RINGING';
+            $leg = ['destination' => $target, 'caller_id' => $outside['caller_id']];
+            $consult = 'PJSIP/'.AsteriskCallProvider::TRUNK.'-';
+        } else {
+            $target = (string) $request->validated('extension');
+            $known = collect($this->extensions->directory($organization))->pluck('number')->all();
+            abort_unless(in_array($target, $known, true) && $target !== (string) $line->fields['number'], 422, 'Choose another extension in this workspace.');
+            abort_if($call !== null && Cache::has($this->key($organization, (int) $call->id)), 409, 'A warm transfer is already in progress.');
+            $this->requireAvailable($organization, $target);
+            $logged = ['extension' => $target];
+            $connect = app(TransferConnect::class)->modeFor($request->user(), $organization, $target);
+            $leg = ['extension' => $target, 'connect' => $connect];
+            $consult = 'PJSIP/'.$target.'-';
+        }
         $room = 'c-'.bin2hex(random_bytes(5));
-        $outcome = $this->perform($organization, 'warm-start', $customer, [
-            'extension' => $target, 'room' => $room, 'agent_channel' => (string) ($call->agent_channel ?? ''), 'from' => (string) $line->fields['number'], 'connect' => $connect,
+        $outcome = $this->perform($organization, 'warm-start', $customer, $leg + [
+            'room' => $room, 'agent_channel' => (string) ($call->agent_channel ?? ''), 'from' => (string) $line->fields['number'],
         ]);
         if ($outcome['dispatched'] && $call !== null) {
-            Cache::put($this->key($organization, (int) $call->id), ['room' => $room, 'extension' => $target, 'merged' => false], 7200);
+            Cache::put($this->key($organization, (int) $call->id), ['room' => $room, 'extension' => $target, 'consult' => $consult, 'merged' => false], 7200);
         }
 
-        return $this->answer($request, $organization, 'warm-start', ['extension' => $target], $outcome, ['state' => $outcome['dispatched'] ? 'consulting' : 'none', 'connect' => $connect]);
+        return $this->answer($request, $organization, 'warm-start', $logged, $outcome, ['state' => $outcome['dispatched'] ? 'consulting' : 'none', 'connect' => $connect]);
     }
 
     /** A call goes only to an extension whose person is signed in, not paused and not on another call. */
@@ -69,7 +85,7 @@ final class SoftphoneControlController
         $warm = $call === null ? null : Cache::get($this->key($organization, (int) $call->id));
         $joined = false;
         if (is_array($warm)) {
-            $joined = collect((array) Cache::get('confbridge:'.$warm['room'], []))->contains(fn (string $channel): bool => str_starts_with($channel, 'PJSIP/'.$warm['extension'].'-'));
+            $joined = collect((array) Cache::get('confbridge:'.$warm['room'], []))->contains(fn (string $channel): bool => str_starts_with($channel, self::consultLeg($warm)));
         }
 
         return ApiResponse::success($request, [
@@ -133,7 +149,7 @@ final class SoftphoneControlController
         abort_if($call === null, 409, 'You have no active call.');
         $warm = Cache::get($this->key($organization, (int) $call->id));
         abort_unless(is_array($warm), 409, 'No warm transfer is in progress.');
-        $consult = collect((array) Cache::get('confbridge:'.$warm['room'], []))->first(fn (string $channel): bool => str_starts_with($channel, 'PJSIP/'.$warm['extension'].'-'));
+        $consult = collect((array) Cache::get('confbridge:'.$warm['room'], []))->first(fn (string $channel): bool => str_starts_with($channel, self::consultLeg($warm)));
         $outcome = $this->perform($organization, $operation, $customer, ['room' => $warm['room'], 'consult_channel' => (string) $consult]);
         if ($outcome['dispatched']) {
             if ($operation === 'warm-merge') {
@@ -192,6 +208,16 @@ final class SoftphoneControlController
         $this->stream->publish($organization, ['operation' => $operation, 'action_id' => $id, 'call_id' => null, 'correlation_id' => null, 'at' => now()->utc()->toISOString()]);
 
         return ApiResponse::success($request, ['id' => $id, 'mode' => $outcome['mode'], 'dispatched' => $outcome['dispatched']] + $extra);
+    }
+
+    /**
+     * How the consulted person's channel is named in the consult room: the extension's own, or the carrier trunk's for an outside number.
+     *
+     * @param array<string, mixed> $warm
+     */
+    private static function consultLeg(array $warm): string
+    {
+        return (string) ($warm['consult'] ?? 'PJSIP/'.$warm['extension'].'-');
     }
 
     private function key(int $organization, int $call): string
