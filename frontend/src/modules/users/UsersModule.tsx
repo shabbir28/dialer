@@ -11,6 +11,7 @@ import { UserEditor, type PlatformUser } from '../../identity'
 import catalog from '../../../../backend/resources/user-vicidial.json'
 import { TimeSheet, UserStats, UserStatus } from './UserActivity'
 import '../campaigns/campaigns.css'
+import './users.css'
 
 type Field = { key: string; label: string; type: 'choice' | 'text'; options?: string[]; max?: number; default: string; note?: string }
 type Section = { name: string; fields: Field[]; min_level?: number; note?: string }
@@ -106,13 +107,43 @@ function UserTable({ rows, groupOf, onOpen }: { rows: Row[]; groupOf: (id: numbe
   )
 }
 
+/** The role a level stands for, as the role cards group users (levels 2 and 3 are both Team Lead). */
+const ROLE_CARDS = [
+  { key: 'super_admin', label: 'Super Admin', levels: [8] },
+  { key: 'admin', label: 'Admin', levels: [7] },
+  { key: 'operations_admin', label: 'Operations Admin', levels: [6] },
+  { key: 'campaign_admin', label: 'Campaign Admin', levels: [5] },
+  { key: 'qa', label: 'QA', levels: [4] },
+  { key: 'team_lead', label: 'Team Lead', levels: [2, 3] },
+  { key: 'agent', label: 'Agent', levels: [1] },
+] as const
+type RoleKey = (typeof ROLE_CARDS)[number]['key']
+const roleOfLevel = (level: number | undefined): RoleKey => ROLE_CARDS.find((card) => (card.levels as readonly number[]).includes(level ?? 1))?.key ?? 'agent'
+
 function UserList({ rows, groupOf, onOpen }: { rows: Row[]; groupOf: (id: number) => string; onOpen: Open }) {
   const [all, setAll] = useState(false)
+  const [role, setRole] = useState<RoleKey | ''>('')
+  const listed = rows.filter((r) => all || r.active)
+  const counts: Partial<Record<RoleKey, number>> = {}
+  for (const r of listed) { const key = roleOfLevel(r.user_level); counts[key] = (counts[key] ?? 0) + 1 }
+  const cards = ROLE_CARDS.filter((card) => (counts[card.key] ?? 0) > 0 || card.key === role)
+  const shown = role ? listed.filter((r) => roleOfLevel(r.user_level) === role) : listed
+  const title = role ? ROLE_CARDS.find((card) => card.key === role)?.label : null
   return (
     <div className="vc-card">
-      <div className="vc-card-head"><h2>User listings</h2>
+      <div className="vc-card-head"><h2>User listings{title ? ' · ' + title : ''}</h2>
         <label className="vc-check"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />show all users (including inactive)</label></div>
-      <UserTable rows={rows.filter((r) => all || r.active)} groupOf={groupOf} onOpen={onOpen} />
+      <div className="user-roles" role="group" aria-label="Show users by role">
+        <button type="button" className="user-role is-all" aria-pressed={role === ''} onClick={() => setRole('')}>
+          <b>{listed.length}</b><span>All users</span>
+        </button>
+        {cards.map((card) => (
+          <button key={card.key} type="button" className={'user-role is-' + card.key} aria-pressed={role === card.key} onClick={() => setRole(role === card.key ? '' : card.key)}>
+            <b>{counts[card.key] ?? 0}</b><span>{card.label}</span>
+          </button>
+        ))}
+      </div>
+      <UserTable rows={shown} groupOf={groupOf} onOpen={onOpen} />
     </div>
   )
 }

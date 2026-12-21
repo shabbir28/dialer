@@ -1,0 +1,17 @@
+/* Role cards above the user list: a count per role; pressing one lists only that role. */
+.user-roles { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.user-role { --tone: var(--accent); display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 5px 14px 5px 6px; border: 1px solid var(--line); border-left: 3px solid var(--tone); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; transition: background .12s, border-color .12s, box-shadow .12s; }
+.user-role b { display: grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 8px; background: color-mix(in srgb, var(--tone) 16%, transparent); color: var(--tone); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.user-role span { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.user-role:hover { border-color: var(--tone); }
+.user-role[aria-pressed='true'] { border-color: var(--tone); background: color-mix(in srgb, var(--tone) 12%, var(--surface)); box-shadow: 0 0 0 1px var(--tone); }
+.user-role[aria-pressed='true'] b { background: var(--tone); color: #fff; }
+.user-role:focus-visible { outline: 2px solid var(--tone); outline-offset: 2px; }
+.user-role.is-all { --tone: #64748b; }
+.user-role.is-super_admin { --tone: #7c3aed; }
+.user-role.is-admin { --tone: #2563eb; }
+.user-role.is-operations_admin { --tone: #0891b2; }
+.user-role.is-campaign_admin { --tone: #0d9488; }
+.user-role.is-qa { --tone: #db2777; }
+.user-role.is-team_lead { --tone: #d97706; }
+.user-role.is-agent { --tone: #16a34a; }
