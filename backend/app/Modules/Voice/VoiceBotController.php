@@ -75,11 +75,19 @@ final class VoiceBotController
         $bots = DB::table('voice_bots')->where('organization_id', $organization)->get(['id', 'ip']);
         // Only a public IPv4 address is probed: the server is never made to send packets to its own network.
         $targets = $bots->filter(fn (object $b): bool => VoiceBots::endpointFor((string) $b->ip) !== null && TrunkAllowlist::publicIpv4((string) $b->ip))->mapWithKeys(fn (object $b): array => [(int) $b->id => (string) $b->ip])->all();
-        $times = $targets === [] ? [] : BotPing::run($targets);
+        $echo = BotPing::icmpStart($targets);
+        $sip = $targets === [] ? [] : BotPing::run($targets);
+        $icmp = BotPing::icmpResult($echo);
 
-        return ApiResponse::success($request, ['pings' => $bots->map(fn (object $b): array => isset($targets[(int) $b->id])
-            ? ['bot_id' => (int) $b->id, 'status' => ($times[(int) $b->id] ?? null) === null ? 'down' : 'up', 'ms' => $times[(int) $b->id] ?? null]
-            : ['bot_id' => (int) $b->id, 'status' => 'unsupported', 'ms' => null])->values()->all(), 'checked_at' => now()->toIso8601String()]);
+        return ApiResponse::success($request, ['pings' => $bots->map(function (object $b) use ($targets, $sip, $icmp): array {
+            $id = (int) $b->id;
+            if (! isset($targets[$id])) {
+                return ['bot_id' => $id, 'status' => 'unsupported', 'ms' => null, 'sip_ms' => null];
+            }
+            $ms = $icmp[$id] ?? $sip[$id] ?? null;
+
+            return ['bot_id' => $id, 'status' => $ms === null ? 'down' : 'up', 'ms' => $ms, 'sip_ms' => $sip[$id] ?? null];
+        })->values()->all(), 'checked_at' => now()->toIso8601String()]);
     }
 
     /** Chooses the bot (or none) that takes the answered calls of one campaign or group. */

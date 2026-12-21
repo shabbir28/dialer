@@ -22,3 +22,4 @@
 .bots-ping.down b { color: #b42318; }
 .bots-ping small { grid-column: 2; color: var(--muted); font-size: 11px; }
 .bots-ping-wait { color: var(--muted); font-size: 12px; }
+.bots-ping small.bots-sip-off { color: #b54708; }

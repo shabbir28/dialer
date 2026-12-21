@@ -938,7 +938,7 @@
           "Bots"
         ],
         "operationId": "pingVoiceBots",
-        "summary": "Live SIP ping (OPTIONS over UDP) of every bot server: round trip in milliseconds, down, or unsupported for a private address or a range",
+        "summary": "Live ping of every bot server: ICMP echo time (or the SIP OPTIONS time when only that answers) in milliseconds, the SIP time apart, down, or unsupported for a private address or a range",
         "security": [
           {
             "WorkspaceSession": []
@@ -983,7 +983,8 @@
                             "required": [
                               "bot_id",
                               "status",
-                              "ms"
+                              "ms",
+                              "sip_ms"
                             ],
                             "properties": {
                               "bot_id": {
@@ -998,6 +999,12 @@
                                 ]
                               },
                               "ms": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "sip_ms": {
                                 "type": [
                                   "number",
                                   "null"

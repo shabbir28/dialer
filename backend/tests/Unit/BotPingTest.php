@@ -31,4 +31,14 @@ final class BotPingTest extends TestCase
         self::assertSame(['quiet' => null], BotPing::run(['quiet' => '127.0.0.2'], $quiet, 0.4));
         fclose($silent);
     }
+
+    public function test_an_icmp_echo_to_this_machine_gives_a_time(): void
+    {
+        $times = BotPing::icmpResult(BotPing::icmpStart(['self' => '127.0.0.1', 'bad' => 'not-an-ip']));
+        self::assertArrayNotHasKey('bad', $times, 'an address that is not IPv4 is never passed to ping');
+        if ($times['self'] === null) {
+            self::markTestSkipped('ping is not available on this host.');
+        }
+        self::assertLessThan(2000.0, $times['self']);
+    }
 }

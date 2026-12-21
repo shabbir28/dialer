@@ -24,7 +24,7 @@ const whitelistChip = {
   unsupported: { tone: 'neutral', text: 'Needs one IPv4 address' },
   unknown: { tone: 'neutral', text: 'Not checked' },
 } as const
-interface BotPing { bot_id: number; status: 'up' | 'down' | 'unsupported'; ms: number | null }
+interface BotPing { bot_id: number; status: 'up' | 'down' | 'unsupported'; ms: number | null; sip_ms: number | null }
 const HISTORY = 20
 interface BotsResponse {
   bots: VoiceBot[]
@@ -77,10 +77,11 @@ function Bots() {
     const last = history.current.get(bot.id) ?? [],
       answered = last.filter((v): v is number => v !== null)
     return (
-      <span className={'bots-ping ' + (now.status === 'up' ? 'up' : 'down')} title="SIP OPTIONS ping to the bot's SIP port 5060">
+      <span className={'bots-ping ' + (now.status === 'up' ? 'up' : 'down')} title="Ping (ICMP) of the bot's server; the SIP line is a SIP OPTIONS ping to its port 5060">
         <i aria-hidden="true" />
         <b>{now.status === 'up' ? now.ms?.toFixed(0) + ' ms' : 'No answer'}</b>
         <small>{answered.length > 0 ? 'avg ' + Math.round(answered.reduce((a, v) => a + v, 0) / answered.length) + ' ms · ' : ''}lost {last.length - answered.length}/{last.length}</small>
+        {now.status === 'up' && <small className={now.sip_ms === null ? 'bots-sip-off' : ''}>{now.sip_ms === null ? 'SIP: no reply to OPTIONS' : 'SIP ' + now.sip_ms.toFixed(0) + ' ms'}</small>}
       </span>
     )
   }
