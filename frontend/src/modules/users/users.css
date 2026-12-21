@@ -15,3 +15,22 @@
 .user-role.is-qa { --tone: #db2777; }
 .user-role.is-team_lead { --tone: #d97706; }
 .user-role.is-agent { --tone: #16a34a; }
+
+/* Header: the title, then one toolbar row with the screens and an Add button per role. */
+.users-head { flex-direction: column; align-items: stretch; gap: 10px; }
+.users-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+:root:root .users-head .users-toolbar .vc-nav:not(.vc-subnav) { margin-left: 0; justify-content: flex-start; flex-wrap: nowrap; }
+.users-add { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: 0 1px 2px rgb(0 0 0 / .05); }
+.users-add-btn { --tone: var(--accent); display: inline-flex; align-items: center; gap: 5px; padding: 6px 8px; border: 0; border-radius: 7px; background: none; color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background .12s, color .12s; }
+.users-add-btn::before { content: '+'; display: grid; place-items: center; width: 15px; height: 15px; border-radius: 5px; background: color-mix(in srgb, var(--tone) 18%, transparent); color: var(--tone); font-size: 13px; font-weight: 700; line-height: 1; }
+.users-add-btn:hover { color: var(--ink); background: color-mix(in srgb, var(--tone) 10%, transparent); }
+.users-add-btn[aria-pressed='true'] { color: var(--tone); background: color-mix(in srgb, var(--tone) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 45%, transparent); }
+.users-add-btn[aria-pressed='true']::before { background: var(--tone); color: #fff; }
+.users-add-btn:focus-visible { outline: 2px solid var(--tone); outline-offset: 1px; }
+.users-add-btn.is-super_admin { --tone: #7c3aed; }
+.users-add-btn.is-admin { --tone: #2563eb; }
+.users-add-btn.is-operations_admin { --tone: #0891b2; }
+.users-add-btn.is-campaign_admin { --tone: #0d9488; }
+.users-add-btn.is-qa { --tone: #db2777; }
+.users-add-btn.is-team_lead { --tone: #d97706; }
+.users-add-btn.is-agent { --tone: #16a34a; }
