@@ -131,3 +131,7 @@
 }
 /* A collapsed rail is too narrow for a scrollbar gutter */
 :root .shell.is-collapsed .sidebar > nav { scrollbar-gutter: auto; overflow-x: hidden; }
+
+/* The menu list scrolls vertically only; nothing inside it may push the sidebar sideways */
+:root .shell .sidebar > nav { overflow-x: hidden; }
+:root .shell > .sidebar { overflow: clip; }
