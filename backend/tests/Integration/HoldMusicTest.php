@@ -19,25 +19,25 @@ final class HoldMusicTest extends WorkspaceTestCase
         $this->asMember($owner);
         $base = '/api/v1/organizations/'.$organization->id;
         $clips = $this->getJson($base.'/configuration/audio-library?per_page=50')->assertOk()
-            ->assertJsonPath('meta.total', 15)->json('data');
+            ->assertJsonPath('meta.total', 13)->json('data');
         $refs = array_column(array_column($clips, 'fields'), 'asset_ref');
         sort($refs);
-        $this->assertCount(15, array_unique($refs));
+        $this->assertCount(13, array_unique($refs));
         $this->assertSame(['Music on Hold'], array_values(array_unique(array_column(array_column($clips, 'fields'), 'purpose'))));
 
         foreach ($clips as $clip) {
             $wave = base64_decode($this->getJson($base.'/audio-library/'.$clip['id'].'/clip')->assertOk()->json('data.audio'), true);
             $this->assertSame(['RIFF', 'WAVE', 'fmt ', 'data'], [substr($wave, 0, 4), substr($wave, 8, 4), substr($wave, 12, 4), substr($wave, 36, 4)]);
             $format = unpack('vencoding/vchannels/Vrate/Vbytes/valign/vbits', substr($wave, 20, 16));
-            $this->assertSame([1, 1, 8000, 16], [$format['encoding'], $format['channels'], $format['rate'], $format['bits']]);
+            $this->assertSame([1, 1, 16000, 16], [$format['encoding'], $format['channels'], $format['rate'], $format['bits']]);
             $samples = unpack('V', substr($wave, 40, 4))[1];
             $this->assertSame(strlen($wave) - 44, $samples);
-            $this->assertGreaterThanOrEqual(60 * 8000 * 2, $samples);
-            $this->assertLessThanOrEqual(90 * 8000 * 2, $samples);
+            $this->assertGreaterThanOrEqual(60 * 16000 * 2, $samples);
+            $this->assertLessThanOrEqual(90 * 16000 * 2, $samples);
         }
 
         $classes = $this->getJson($base.'/configuration/music-on-hold?per_page=50')->assertOk()
-            ->assertJsonPath('meta.total', 15)->json('data');
+            ->assertJsonPath('meta.total', 13)->json('data');
         $named = array_column(array_map(fn (array $c): array => ['ref' => $c['fields']['asset_ref'], 'name' => $c['name']], $clips), 'name', 'ref');
         foreach ($classes as $class) {
             $this->assertEquals(['clips' => $class['fields']['clips'], 'order' => 'In order', 'active' => 'Yes'], $class['fields']);
@@ -47,9 +47,35 @@ final class HoldMusicTest extends WorkspaceTestCase
         sort($listed);
         $this->assertSame($refs, $listed);
 
-        $this->assertSame(15, DB::table('configuration_records')->where('organization_id', $other->id)
+        $this->assertSame(13, DB::table('configuration_records')->where('organization_id', $other->id)
             ->where('kind', 'audio-library')->count());
         $foreign = DB::table('configuration_records')->where('organization_id', $other->id)->where('kind', 'audio-library')->value('id');
         $this->getJson($base.'/audio-library/'.$foreign.'/clip')->assertNotFound();
+    }
+
+    public function test_the_first_hold_music_set_is_archived_and_replaced_by_the_standard_and_classical_set(): void
+    {
+        [$owner, $organization] = $this->member();
+        $now = now();
+        $clip = DB::table('configuration_records')->insertGetId(['organization_id' => $organization->id, 'kind' => 'audio-library', 'name' => 'Lobby Time',
+            'fields' => json_encode(['asset_ref' => 'moh-lobby-time', 'purpose' => 'Music on Hold']), 'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
+        DB::table('local_audio_clips')->insert(['record_id' => $clip, 'pcm_wave' => base64_encode('old')]);
+        DB::table('configuration_records')->insert(['organization_id' => $organization->id, 'kind' => 'music-on-hold', 'name' => 'Lobby Time',
+            'fields' => json_encode(['clips' => 'moh-lobby-time', 'order' => 'In order', 'active' => 'Yes']), 'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
+        $own = DB::table('configuration_records')->insertGetId(['organization_id' => $organization->id, 'kind' => 'music-on-hold', 'name' => 'Our own class',
+            'fields' => json_encode(['clips' => 'greeting', 'order' => 'Random', 'active' => 'Yes']), 'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
+
+        (require database_path('migrations/2026_12_22_000200_replace_hold_music_with_standard_and_classical.php'))->up();
+
+        $this->asMember($owner);
+        $base = '/api/v1/organizations/'.$organization->id;
+        $names = array_column($this->getJson($base.'/configuration/music-on-hold?per_page=50')->assertOk()->assertJsonPath('meta.total', 14)->json('data'), 'name');
+        $this->assertContains('Our own class', $names, 'a class the workspace made itself stays');
+        $this->assertContains('Vivaldi: Spring', $names);
+        $this->assertContains('Standard: Cold Day', $names);
+        $this->assertNotContains('Lobby Time', $names);
+        $this->getJson($base.'/configuration/audio-library?per_page=50')->assertOk()->assertJsonPath('meta.total', 13);
+        $this->assertNotNull(DB::table('configuration_records')->where('id', $clip)->value('deleted_at'));
+        $this->assertNull(DB::table('configuration_records')->where('id', $own)->value('deleted_at'));
     }
 }

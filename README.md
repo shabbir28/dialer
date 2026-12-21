@@ -40,7 +40,7 @@ Super Admin manages network access from **Access → Security**. [IP allowlist s
 
 ## Hold music
 
-Each workspace starts with 15 hold-music clips in **Settings → Audio Library** and one class per clip in **Settings → Music On Hold**, where the **Play** button on each row plays it in the browser. The clips (`backend/resources/hold-music`) are added by the migration `2026_12_22_000100_add_professional_hold_music`. They are recorded tracks by Kevin MacLeod (incompetech.com), licensed under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/): each clip's notes carry its credit, which must stay with the music. Each clip is the first 90 seconds of the track, faded out and levelled, as 8 kHz 16-bit mono PCM WAV. The track list is in `backend/resources/hold-music/tracks.json`.
+Each workspace has 13 hold-music clips in **Settings → Audio Library** and one class per clip in **Settings → Music On Hold**, where the **Play** button on each row plays it in the browser. They are the standard Asterisk / VICIdial hold music (opsound.org, Creative Commons Attribution-ShareAlike 3.0) and classical recordings from Wikimedia Commons (public domain, CC0 or CC BY-SA 4.0). Each clip's notes carry its credit and license, which must stay with the music. Clips are up to 90 seconds, levelled, as 16 kHz 16-bit mono PCM WAV in `backend/resources/hold-music` (list in `tracks.json`), added by the hold-music migrations. `infrastructure/asterisk/apply-call-controls.sh` also installs them as Asterisk's default hold music, which callers hear while they wait in a queue.
 
 ## AI Assistant
 
