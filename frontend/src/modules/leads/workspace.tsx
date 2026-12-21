@@ -85,18 +85,6 @@ export function Leads() {
     queryFn:({signal})=>apiRequest<{version:number;settings:Record<string,string|number|boolean>}>(listUrl+'/settings',{signal}).then(response=>response.data)})
   const [exporting,setExporting]=useState(false)
   const [toggling,setToggling]=useState<number|null>(null)
-  const [consentFor,setConsentFor]=useState<List|null>(null)
-  const [consentEvidence,setConsentEvidence]=useState('')
-  const isSuperAdmin=session?.role==='super_admin'
-  async function saveConsent(row:List,attested:boolean) {
-    setToggling(row.id)
-    try {
-      await apiRequest(base+'/'+row.id+'/consent',{method:'PUT',body:JSON.stringify(attested?{attested,evidence:consentEvidence.trim()}:{attested})})
-      setConsentFor(null);setConsentEvidence('')
-      await changed(attested?row.name+': consent attested. Numbers on it can now be dialed (Do Not Call and calling hours still apply)':row.name+': consent attestation withdrawn. Its numbers are no longer dialed')
-    } catch (cause) { notify(cause instanceof Error ? cause.message : 'Could not save the consent') }
-    finally { setToggling(null) }
-  }
   async function exportLeads(row:List) {
     if(exporting)return
     setExporting(true)
@@ -238,7 +226,6 @@ export function Leads() {
             <option value="top">Top to bottom</option><option value="random">Random</option></select>},
           {id:'consent',label:'Consent',value:row=>row.summary?.consent?.attested?'Attested':'Not attested',render:row=><span className="nowrap">
             {row.summary?.consent?.attested?<span className="ll-chip ok" title={row.summary.consent.evidence??''}>Attested</span>:<span className="ll-chip warn">Not attested</span>}
-            {isSuperAdmin&&listStatus(row)!=='Archived'&&<>{' '}<Button className="text-link" variant="quiet" disabled={toggling===row.id} onClick={()=>{setConsentEvidence(row.summary?.consent?.evidence??'');setConsentFor(row)}}>{row.summary?.consent?.attested?'CHANGE':'ATTEST'}</Button></>}
           </span>},
           {id:'last_call',label:'Last call date',value:row=>row.summary?.last_call_at??'',render:row=>row.summary?.last_call_at?new Date(row.summary.last_call_at).toLocaleString(undefined,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'—'},
           {id:'campaign',label:'Campaign',value:row=>row.summary?.campaign??'Not on a campaign',render:row=>canPickCampaign&&listStatus(row)!=='Archived'?
@@ -350,17 +337,6 @@ export function Leads() {
           }}
         />
       ))}
-      {consentFor&&<Modal title={'Consent for '+consentFor.name} onClose={()=>{if(toggling===null)setConsentFor(null)}}>
-        <form onSubmit={event=>{event.preventDefault();void saveConsent(consentFor,true)}}>
-          <p>By attesting, you confirm that the people on this list agreed to be called, and where that agreement is kept. The dialer will then call real numbers from this list. Do Not Call, suppression and calling hours still apply to every number. This is recorded under your name.</p>
-          <Field label="Where the consent is kept (file, form or contract reference)"><input required minLength={5} maxLength={200} value={consentEvidence} onChange={e=>setConsentEvidence(e.target.value)}/></Field>
-          <div className="form-actions">
-            <Button type="submit" variant="primary" disabled={toggling!==null||consentEvidence.trim().length<5}>Attest consent</Button>
-            {consentFor.summary?.consent?.attested&&<Button type="button" variant="danger" disabled={toggling!==null} onClick={()=>void saveConsent(consentFor,false)}>Withdraw attestation</Button>}
-            <Button type="button" onClick={()=>setConsentFor(null)}>Cancel</Button>
-          </div>
-        </form>
-      </Modal>}
       {form === 'choose-lead-list' && <Modal title="Add a new lead" onClose={close}>
         {activeRows.length ? <label className="field">Add the lead to list<select defaultValue="" onChange={event=>{
             const target=activeRows.find(item=>item.id===Number(event.target.value))
