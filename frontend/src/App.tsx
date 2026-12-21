@@ -269,7 +269,8 @@ function Shielded({ page }: { page: WorkspacePage }) {
 function WorkspaceBoot() {
   const widths = ['w80', 'w60', 'w70', 'w50', 'w80', 'w60', 'w70', 'w50']
   return (
-    <div className="workspace-boot" role="status" aria-busy="true">
+    // When the page has already been loading for a while the start-up loader is shown at once, not faded in a second time.
+    <div className={'workspace-boot' + (performance.now() > 300 ? ' wb-now' : '')} role="status" aria-busy="true">
       <span className="sr-only">Loading workspace…</span>
       <aside className="wb-side">
         <i className="wb-logo" />
