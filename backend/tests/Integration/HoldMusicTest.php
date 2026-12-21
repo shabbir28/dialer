@@ -78,4 +78,34 @@ final class HoldMusicTest extends WorkspaceTestCase
         $this->assertNotNull(DB::table('configuration_records')->where('id', $clip)->value('deleted_at'));
         $this->assertNull(DB::table('configuration_records')->where('id', $own)->value('deleted_at'));
     }
+
+    public function test_a_clip_streams_as_audio_with_byte_ranges_and_revalidation(): void
+    {
+        [$owner, $organization] = $this->member();
+        [, $other] = $this->member();
+        (require database_path('migrations/2026_12_22_000100_add_professional_hold_music.php'))->up();
+        $this->asMember($owner);
+        $base = '/api/v1/organizations/'.$organization->id.'/audio-library/';
+        $id = (int) DB::table('configuration_records')->where('organization_id', $organization->id)->where('kind', 'audio-library')->value('id');
+        $wave = base64_decode((string) DB::table('local_audio_clips')->where('record_id', $id)->value('pcm_wave'), true);
+
+        $whole = $this->get($base.$id.'/audio')->assertOk()->assertHeader('Content-Type', 'audio/wav')->assertHeader('Accept-Ranges', 'bytes');
+        $this->assertSame($wave, $whole->getContent());
+        $etag = (string) $whole->headers->get('ETag');
+        $this->assertMatchesRegularExpression('/^"clip-'.$id.'-1"$/', $etag);
+
+        $first = $this->get($base.$id.'/audio', ['Range' => 'bytes=0-99'])->assertStatus(206)->assertHeader('Content-Range', 'bytes 0-99/'.strlen($wave));
+        $this->assertSame(substr($wave, 0, 100), $first->getContent());
+        $this->assertSame(substr($wave, -10), $this->get($base.$id.'/audio', ['Range' => 'bytes=-10'])->assertStatus(206)->getContent());
+        $this->assertSame(substr($wave, 44), $this->get($base.$id.'/audio', ['Range' => 'bytes=44-'])->assertStatus(206)->getContent());
+        $this->get($base.$id.'/audio', ['Range' => 'bytes=abc'])->assertStatus(416);
+        $this->get($base.$id.'/audio', ['Range' => 'bytes='.strlen($wave).'-'])->assertStatus(416);
+        $this->assertSame('', $this->get($base.$id.'/audio', ['If-None-Match' => $etag])->assertStatus(304)->getContent());
+        $this->getJson($base.$id.'/audio?version=1')->assertUnprocessable();
+
+        $foreign = (int) DB::table('configuration_records')->where('organization_id', $other->id)->where('kind', 'audio-library')->value('id');
+        $this->get($base.$foreign.'/audio')->assertNotFound();
+        DB::table('configuration_records')->where('id', $id)->update(['deleted_at' => now()]);
+        $this->get($base.$id.'/audio')->assertNotFound();
+    }
 }
