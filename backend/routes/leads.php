@@ -31,6 +31,7 @@ Route::prefix('organizations/{organization}/lead-lists')->whereNumber('organizat
     Route::prefix('{list}')->whereNumber('list')->group(function (): void {
         Route::patch('', 'rename');
         Route::delete('', 'archiveList');
+        Route::delete('permanent', 'destroyList');
         Route::get('records', 'records');
         Route::post('records', 'createRecord');
         Route::get('records/{lead}', 'show')->whereNumber('lead');

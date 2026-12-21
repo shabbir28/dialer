@@ -146,6 +146,41 @@ final class LeadController
         );
     }
 
+    /**
+     * Deletes a list for good, with its leads, callbacks, dispositions and settings. Only a list that is not being dialed (Active off) can go;
+     * calls already made keep their history, only their link to the removed leads is cleared.
+     */
+    public function destroyList(LeadsRequest $request, int $organization, int $list): JsonResponse
+    {
+        return ApiResponse::success(
+            $request,
+            $this->access->change($request, $organization, 'manage', 'leads.list.deleted', function () use ($organization, $list): array {
+                $model = LeadList::withTrashed()->where('organization_id', $organization)->findOrFail($list);
+                $campaign = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'list-preferences')->where('name', (string) $list)->value('fields->campaign_id');
+                abort_unless(app(CampaignAccess::class)->allows(request()->user(), $organization, $campaign), 404);
+                $dialing = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'list-preferences')->where('name', (string) $list)->get()
+                    ->contains(fn ($row): bool => is_numeric($row->fields['campaign_id'] ?? null) && ($row->fields['active'] ?? true) !== false);
+                if ($dialing) {
+                    throw ValidationException::withMessages(['confirm' => ['Switch the list off (Active) before deleting it.']]);
+                }
+                $leads = DB::transaction(function () use ($organization, $list, $model): int {
+                    DB::table('requested_callbacks')->where('organization_id', $organization)->where('list_id', $list)->delete();
+                    DB::table('call_dispositions')->where('organization_id', $organization)->where('list_id', $list)->delete();
+                    DB::table('lead_import_reviews')->where('list_id', $list)->delete();
+                    // Dial attempts keep their row for the history of calls; only the link to the removed lead goes.
+                    DB::table('auto_dial_attempts')->where('organization_id', $organization)->whereIn('lead_record_id', DB::table('lead_records')->where('list_id', $list)->select('id'))->update(['lead_record_id' => null]);
+                    $count = DB::table('lead_records')->where('organization_id', $organization)->where('list_id', $list)->delete();
+                    ConfigurationRecord::where('organization_id', $organization)->where('kind', 'like', 'list-%')->where('name', (string) $list)->forceDelete();
+                    $model->forceDelete();
+
+                    return $count;
+                });
+
+                return ['id' => $list, 'deleted' => true, 'leads' => $leads];
+            }),
+        );
+    }
+
     public function records(LeadsRequest $request, int $organization, int $list): JsonResponse
     {
         DirectoryAccess::scope($request->user(), $organization);

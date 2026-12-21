@@ -47,6 +47,43 @@ final class LeadBulkTest extends WorkspaceTestCase
         $this->postJson($url, ['mode' => 'preview', 'provenance' => 'lab', 'rows' => [['phone_number' => '13527764029', 'Bad Key' => 'x']]])->assertUnprocessable();
     }
 
+    public function test_a_list_is_deleted_for_good_with_its_leads_only_after_confirming_and_when_it_is_not_dialing(): void
+    {
+        [$actor, $org] = $this->member();
+        [$outsider] = $this->member();
+        $this->asMember($actor);
+        $base = "/api/v1/organizations/{$org->id}/lead-lists";
+        $rows = [['phone_number' => '4237192251'], ['phone_number' => '4237192252']];
+        $list = $this->postJson($base, ['name' => 'Delete me', 'fields' => []])->assertCreated()->json('data.id');
+        $keep = $this->postJson($base, ['name' => 'Keep me', 'fields' => []])->assertCreated()->json('data.id');
+        $this->postJson($base.'/'.$list.'/bulk-imports', ['mode' => 'apply', 'provenance' => 'authorized-import', 'rows' => $rows])->assertOk();
+        $this->postJson($base.'/'.$keep.'/bulk-imports', ['mode' => 'apply', 'provenance' => 'authorized-import', 'rows' => [['phone_number' => '4237192259']]])->assertOk();
+        $campaign = $this->postJson("/api/v1/organizations/{$org->id}/campaigns", ['code' => 'DL'.strtoupper(substr(md5((string) $list), 0, 5)), 'name' => 'Dialing', 'kind' => 'outreach'])->assertCreated()->json('data.id');
+        $attempt = DB::table('auto_dial_attempts')->insertGetId(['organization_id' => $org->id, 'campaign_id' => $campaign, 'lead_record_id' => DB::table('lead_records')->where('list_id', $list)->value('id'), 'number' => '14237192251', 'outcome' => 'no_answer', 'created_at' => now()]);
+
+        // Nothing is deleted without typing DELETE.
+        $this->deleteJson($base.'/'.$list.'/permanent')->assertUnprocessable();
+        $this->deleteJson($base.'/'.$list.'/permanent', ['confirm' => 'delete'])->assertUnprocessable();
+        self::assertSame(2, DB::table('lead_records')->where('list_id', $list)->count());
+
+        // A list that is switched on for dialing is not deleted.
+        $preference = \App\Modules\Workspace\ConfigurationRecord::forceCreate(['organization_id' => $org->id, 'kind' => 'list-preferences', 'name' => (string) $list, 'version' => 1, 'fields' => ['campaign_id' => $campaign, 'active' => true]]);
+        $this->deleteJson($base.'/'.$list.'/permanent', ['confirm' => 'DELETE'])->assertUnprocessable();
+        $preference->update(['fields' => ['campaign_id' => $campaign, 'active' => false]]);
+
+        $this->asMember($outsider);
+        $this->deleteJson($base.'/'.$list.'/permanent', ['confirm' => 'DELETE'])->assertNotFound();
+        $this->asMember($actor);
+        $this->deleteJson($base.'/'.$list.'/permanent', ['confirm' => 'DELETE'])->assertOk()->assertJsonPath('data.leads', 2)->assertJsonPath('data.deleted', true);
+        self::assertSame(0, DB::table('lead_records')->where('list_id', $list)->count());
+        self::assertSame(0, DB::table('lead_lists')->where('id', $list)->count());
+        self::assertSame(0, DB::table('configuration_records')->where('kind', 'list-preferences')->where('name', (string) $list)->count());
+        self::assertSame(1, DB::table('lead_records')->where('list_id', $keep)->count(), 'another list is untouched');
+        self::assertNull(DB::table('auto_dial_attempts')->where('id', $attempt)->value('lead_record_id'), 'the attempt keeps its row without the removed lead');
+        // The name is free again.
+        $this->postJson($base, ['name' => 'Delete me', 'fields' => []])->assertCreated();
+    }
+
     public function test_the_lead_loader_options_check_length_area_code_duplicates_and_state_names(): void
     {
         [$actor, $org] = $this->member();

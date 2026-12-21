@@ -262,6 +262,7 @@ export function Leads() {
             <Button onClick={()=>{setList(row);setForm('import')}}>Import leads into this list</Button>
             <Button onClick={()=>{setList(row);setForm('archiveList')}}>Archive list…</Button>
           </>}
+          {canManage&&<Button variant="danger" onClick={()=>{setList(row);setForm('deleteList')}}>Delete list…</Button>}
           <Button disabled={exporting} onClick={()=>void exportLeads(row)}>Export leads</Button>
         </>}/>
       <p className="list-note">Tick Dialing to switch a list on: active agents are handed its numbers one at a time. Sales counters require a campaign-level dialer feed.</p>
@@ -394,6 +395,21 @@ export function Leads() {
             })
             if (form === 'archiveList') setList(null)
             await changed('Archived')
+          }}
+        />
+      )}
+      {form === 'deleteList' && list && (
+        <ActionForm
+          title={'Delete the list ' + (list.name || '#' + list.id) + ' for good?'}
+          description={'This removes the list and its ' + (list.summary?.leads ?? 'all') + ' leads, with their callbacks and dispositions. It cannot be undone. A list that is switched on (Active) cannot be deleted. Type DELETE to confirm.'}
+          fields={[{ name: 'confirm', label: 'Type DELETE' }]}
+          submitLabel="Delete list"
+          schema={z.object({ confirm: z.literal('DELETE', { message: 'Type DELETE in capital letters.' }) })}
+          onClose={close}
+          onSave={async (values) => {
+            await apiRequest(listUrl + '/permanent', { method: 'DELETE', body: JSON.stringify({ confirm: values.confirm }) })
+            setList(null)
+            await changed('List deleted')
           }}
         />
       )}

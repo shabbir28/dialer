@@ -47,6 +47,8 @@ final class LeadsRequest extends ApiRequest
                 ],
             ],
             'rename' => ['name' => $name],
+            // A list is deleted for good only after the member types DELETE.
+            'destroyList' => ['confirm' => ['required', 'string', Rule::in(['DELETE'])]],
             'createRecord' => [
                 ...($this->routeIs('key.direct-leads.create') ? ['list_id' => 'required|integer|min:1'] : []),
                 'subject_ref' => ['required', 'regex:' . ComplianceRequest::SUBJECT_PATTERN],
