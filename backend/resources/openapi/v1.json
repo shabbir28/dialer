@@ -15963,6 +15963,117 @@
         }
       }
     },
+    "/api/v1/organizations/{organization}/bots/ping": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Bots"
+        ],
+        "operationId": "pingVoiceBots",
+        "summary": "Live SIP ping (OPTIONS over UDP) of every bot server: round trip in milliseconds, down, or unsupported for a private address or a range",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ping results",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "pings",
+                        "checked_at"
+                      ],
+                      "properties": {
+                        "pings": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "bot_id",
+                              "status",
+                              "ms"
+                            ],
+                            "properties": {
+                              "bot_id": {
+                                "type": "integer"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "up",
+                                  "down",
+                                  "unsupported"
+                                ]
+                              },
+                              "ms": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "checked_at": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          }
+        }
+      }
+    },
     "/api/v1/organizations/{organization}/inbound/call-menus": {
       "parameters": [
         {

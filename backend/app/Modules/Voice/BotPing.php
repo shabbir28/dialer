@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Voice;
+
+/**
+ * A SIP ping: one OPTIONS request over UDP to the bot's SIP port, timed until any SIP answer comes back.
+ * It sends nothing but this probe, opens no call and needs no change on the call server. The pings of several bots run together.
+ */
+final class BotPing
+{
+    /**
+     * @param array<int|string, string> $targets key => IPv4 address
+     * @return array<int|string, float|null> key => round trip in milliseconds, or null when nothing answered in time
+     */
+    public static function run(array $targets, int $port = 5060, float $wait = 1.5, string $from = 'dialvora.invalid'): array
+    {
+        $sockets = [];
+        $sent = [];
+        $result = [];
+        foreach ($targets as $key => $ip) {
+            $result[$key] = null;
+            $socket = @stream_socket_client('udp://'.$ip.':'.$port, $code, $message, 1);
+            if ($socket === false) {
+                continue;
+            }
+            stream_set_blocking($socket, false);
+            $tag = bin2hex(random_bytes(6));
+            $packet = "OPTIONS sip:{$ip}:{$port} SIP/2.0\r\nVia: SIP/2.0/UDP {$from}:5060;branch=z9hG4bK{$tag};rport\r\nMax-Forwards: 70\r\n"
+                ."From: <sip:ping@{$from}>;tag={$tag}\r\nTo: <sip:{$ip}:{$port}>\r\nCall-ID: {$tag}@{$from}\r\nCSeq: 1 OPTIONS\r\nContact: <sip:ping@{$from}>\r\nContent-Length: 0\r\n\r\n";
+            $sent[$key] = microtime(true);
+            if (@fwrite($socket, $packet) === false) {
+                fclose($socket);
+
+                continue;
+            }
+            $sockets[$key] = $socket;
+        }
+        $deadline = microtime(true) + $wait;
+        while ($sockets !== [] && ($left = $deadline - microtime(true)) > 0) {
+            $read = array_values($sockets);
+            $write = $except = null;
+            if (@stream_select($read, $write, $except, 0, (int) min(200000, $left * 1000000)) === false) {
+                break;
+            }
+            foreach ($sockets as $key => $socket) {
+                if (! in_array($socket, $read, true)) {
+                    continue;
+                }
+                $reply = (string) @fread($socket, 2048);
+                if (str_starts_with($reply, 'SIP/2.0')) {
+                    $result[$key] = round((microtime(true) - $sent[$key]) * 1000, 1);
+                    fclose($socket);
+                    unset($sockets[$key]);
+                }
+            }
+        }
+        foreach ($sockets as $socket) {
+            fclose($socket);
+        }
+
+        return $result;
+    }
+}

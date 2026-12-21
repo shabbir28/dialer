@@ -68,6 +68,15 @@ final class VoiceBotTest extends WorkspaceTestCase
         $this->putJson($this->url('/campaigns/999999'), ['bot_id' => null])->assertNotFound();
     }
 
+    public function test_the_ping_lists_every_bot_and_never_probes_a_private_address(): void
+    {
+        $private = $this->postJson($this->url(), $this->body(['name' => 'Private bot', 'ip' => '10.1.2.3']))->assertCreated()->json('data.id');
+        $range = $this->postJson($this->url(), $this->body(['name' => 'Range bot', 'ip' => '203.0.113.0/24']))->assertCreated()->json('data.id');
+        $this->getJson($this->url('/ping'))->assertOk()->assertJsonCount(2, 'data.pings')->assertJsonPath('data.pings.0.status', 'unsupported')->assertJsonPath('data.pings.0.ms', null)
+            ->assertJsonPath('data.pings.1.status', 'unsupported')->assertJsonStructure(['data' => ['checked_at']]);
+        self::assertNotSame($private, $range);
+    }
+
     public function test_the_bots_address_is_written_for_the_call_server_and_its_status_is_shown(): void
     {
         $allow = tempnam(sys_get_temp_dir(), 'al');

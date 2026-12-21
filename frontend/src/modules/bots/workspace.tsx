@@ -24,6 +24,8 @@ const whitelistChip = {
   unsupported: { tone: 'neutral', text: 'Needs one IPv4 address' },
   unknown: { tone: 'neutral', text: 'Not checked' },
 } as const
+interface BotPing { bot_id: number; status: 'up' | 'down' | 'unsupported'; ms: number | null }
+const HISTORY = 20
 interface BotsResponse {
   bots: VoiceBot[]
   campaigns: { id: number; name: string }[]
@@ -53,6 +55,35 @@ function Bots() {
     refetchInterval: (query) => (query.state.data?.bots.some((b) => b.whitelist === 'pending') ? 3000 : false),
     queryFn: ({ signal }) => apiRequest<BotsResponse>(url, { signal }).then((r) => r.data),
   })
+  // A live SIP ping of every bot server, every 2 seconds while the page is open; the last 20 answers give the average and the loss.
+  const ping = useQuery<{ pings: BotPing[]; checked_at: string }>({
+    queryKey: ['voice-bot-ping', orgId],
+    enabled: Boolean(orgId) && (list.data?.bots.length ?? 0) > 0,
+    refetchInterval: 2000,
+    retry: false,
+    queryFn: ({ signal }) => apiRequest<{ pings: BotPing[]; checked_at: string }>(url + '/ping', { signal }).then((r) => r.data),
+  })
+  const history = useRef(new Map<number, (number | null)[]>())
+  useEffect(() => {
+    for (const p of ping.data?.pings ?? []) {
+      if (p.status === 'unsupported') continue
+      history.current.set(p.bot_id, [...(history.current.get(p.bot_id) ?? []), p.ms].slice(-HISTORY))
+    }
+  }, [ping.data])
+  const pingCell = (bot: VoiceBot) => {
+    const now = ping.data?.pings.find((p) => p.bot_id === bot.id)
+    if (!now) return <span className="bots-ping-wait">{ping.isError ? 'Not available' : 'Checking…'}</span>
+    if (now.status === 'unsupported') return <span className="bots-ping-wait">Needs a public IPv4</span>
+    const last = history.current.get(bot.id) ?? [],
+      answered = last.filter((v): v is number => v !== null)
+    return (
+      <span className={'bots-ping ' + (now.status === 'up' ? 'up' : 'down')} title="SIP OPTIONS ping to the bot's SIP port 5060">
+        <i aria-hidden="true" />
+        <b>{now.status === 'up' ? now.ms?.toFixed(0) + ' ms' : 'No answer'}</b>
+        <small>{answered.length > 0 ? 'avg ' + Math.round(answered.reduce((a, v) => a + v, 0) / answered.length) + ' ms · ' : ''}lost {last.length - answered.length}/{last.length}</small>
+      </span>
+    )
+  }
   // Tell the user when an address has been let in on the call server.
   const seen = useRef(new Map<number, string>())
   useEffect(() => {
@@ -130,7 +161,7 @@ function Bots() {
         <section className="panel">
           <table className="bots-table">
             <thead>
-              <tr>{['Name', 'Allowed IP', 'Whitelist', 'DID', 'Campaign', 'State', 'Token', ''].map((h) => <th key={h}>{h}</th>)}</tr>
+              <tr>{['Name', 'Allowed IP', 'Whitelist', 'Ping', 'DID', 'Campaign', 'State', 'Token', ''].map((h) => <th key={h}>{h}</th>)}</tr>
             </thead>
             <tbody>
               {list.data.bots.map((bot) => (
@@ -138,6 +169,7 @@ function Bots() {
                   <td>{bot.name}</td>
                   <td>{bot.ip}</td>
                   <td><Status tone={whitelistChip[bot.whitelist].tone}>{whitelistChip[bot.whitelist].text}</Status></td>
+                  <td>{pingCell(bot)}</td>
                   <td>{bot.did ?? '—'}</td>
                   <td>{bot.campaign ?? '—'}</td>
                   <td><Status tone={bot.active ? 'good' : 'neutral'}>{bot.active ? 'On' : 'Off'}</Status></td>
