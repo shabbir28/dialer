@@ -173,7 +173,7 @@ function Bots() {
           <p>Add a bot with its name and the IP address it calls from. Give it a DID and a campaign, then switch it on, and that campaign&apos;s answered calls go to the bot first.</p>
         </section>
       ) : (
-        <section className="panel">
+        <section className="panel bots-panel">
           <table className="bots-table">
             <thead>
               <tr>{['Name', 'Allowed IP', 'Whitelist', 'Ping', 'DID', 'Campaign', 'Mode', 'State', 'Token', ''].map((h) => <th key={h}>{h}</th>)}</tr>
