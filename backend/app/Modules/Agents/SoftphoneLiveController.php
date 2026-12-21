@@ -50,6 +50,8 @@ final class SoftphoneLiveController
             'extensions' => $this->withPresence($organization, $extensions, array_values(array_filter($everyone, fn (array $row): bool => $row['number'] !== $mine))),
             // One queue per workspace: callers wait in it, with music, until an agent who is not on another call is free.
             'queues' => $everyone === [] ? [] : [['id' => SoftphoneControlController::queueName($organization), 'name' => 'Support queue']],
+            // The bot an agent may send an outbound call's customer to (the Bots screen: "outbound call transfer").
+            'bot' => ($bot = \App\Modules\Voice\VoiceBots::transferBotFor($organization, (int) $request->user()->getKey())) === null ? null : ['name' => $bot['name']],
         ]);
     }
 

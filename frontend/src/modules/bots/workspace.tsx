@@ -17,6 +17,18 @@ interface VoiceBot {
   active: boolean
   has_token: boolean
   whitelist: 'whitelisted' | 'pending' | 'unsupported' | 'unknown'
+  mode: BotMode
+}
+type BotMode = 'auto_dial' | 'outbound_transfer' | 'inbound'
+const modeLabel: Record<BotMode, string> = {
+  auto_dial: 'Auto dial → bot',
+  outbound_transfer: 'Outbound call transfer',
+  inbound: 'Bot calls us (inbound)',
+}
+const modeHelp: Record<BotMode, string> = {
+  auto_dial: "The dialer's answered calls go to the bot first, then the bot hands the customer to an agent.",
+  outbound_transfer: "An agent on an outbound call sends the customer to the bot with the Transfer → Bot button.",
+  inbound: 'The bot calls in on its own and hands over to the agents; the dialer never sends it calls.',
 }
 const whitelistChip = {
   whitelisted: { tone: 'good', text: 'Whitelisted ✓' },
@@ -37,8 +49,9 @@ interface Draft {
   did: string
   campaign_id: string
   active: boolean
+  mode: BotMode
 }
-const blank: Draft = { name: '', ip: '', did: '', campaign_id: '', active: false }
+const blank: Draft = { name: '', ip: '', did: '', campaign_id: '', active: false, mode: 'auto_dial' }
 
 /** Registers the voice bots: the name, the IP address the call server accepts the bot from, an optional DID and the whole campaign it works for. */
 function Bots() {
@@ -103,6 +116,7 @@ function Bots() {
           did: draft.did.replace(/\D/g, '') || null,
           campaign_id: draft.campaign_id === '' ? null : Number(draft.campaign_id),
           active: draft.active,
+          mode: draft.mode,
         }),
       }),
     onSuccess: async () => {
@@ -135,7 +149,7 @@ function Bots() {
     setProblem('')
     setEditing(
       bot
-        ? { id: bot.id, draft: { name: bot.name, ip: bot.ip, did: bot.did ?? '', campaign_id: bot.campaign_id === null ? '' : String(bot.campaign_id), active: bot.active } }
+        ? { id: bot.id, draft: { name: bot.name, ip: bot.ip, did: bot.did ?? '', campaign_id: bot.campaign_id === null ? '' : String(bot.campaign_id), active: bot.active, mode: bot.mode } }
         : { id: null, draft: blank },
     )
   }
@@ -162,7 +176,7 @@ function Bots() {
         <section className="panel">
           <table className="bots-table">
             <thead>
-              <tr>{['Name', 'Allowed IP', 'Whitelist', 'Ping', 'DID', 'Campaign', 'State', 'Token', ''].map((h) => <th key={h}>{h}</th>)}</tr>
+              <tr>{['Name', 'Allowed IP', 'Whitelist', 'Ping', 'DID', 'Campaign', 'Mode', 'State', 'Token', ''].map((h) => <th key={h}>{h}</th>)}</tr>
             </thead>
             <tbody>
               {list.data.bots.map((bot) => (
@@ -173,6 +187,12 @@ function Bots() {
                   <td>{pingCell(bot)}</td>
                   <td>{bot.did ?? '—'}</td>
                   <td>{bot.campaign ?? '—'}</td>
+                  <td>
+                    <select className="bots-mode" aria-label={'Mode of ' + bot.name} title={modeHelp[bot.mode]} value={bot.mode} disabled={save.isPending}
+                      onChange={(e) => save.mutate({ id: bot.id, draft: { name: bot.name, ip: bot.ip, did: bot.did ?? '', campaign_id: bot.campaign_id === null ? '' : String(bot.campaign_id), active: bot.active, mode: e.target.value as BotMode } })}>
+                      {(Object.keys(modeLabel) as BotMode[]).map((m) => <option key={m} value={m}>{modeLabel[m]}</option>)}
+                    </select>
+                  </td>
                   <td><Status tone={bot.active ? 'good' : 'neutral'}>{bot.active ? 'On' : 'Off'}</Status></td>
                   <td>{bot.has_token ? 'Set' : 'None'}</td>
                   <td className="bots-actions">
@@ -238,8 +258,14 @@ function Bots() {
                 {list.data?.campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </Field>
+            <Field label="How the bot works">
+              <select value={editing.draft.mode} onChange={(e) => set({ mode: e.target.value as BotMode })}>
+                {(Object.keys(modeLabel) as BotMode[]).map((m) => <option key={m} value={m}>{modeLabel[m]}</option>)}
+              </select>
+            </Field>
+            <p className="bots-note">{modeHelp[editing.draft.mode]}</p>
             <label className="checkbox-row">
-              <input type="checkbox" checked={editing.draft.active} onChange={(e) => set({ active: e.target.checked })} /> Bot on: the whole campaign&apos;s answered calls go to the bot first (needs a DID)
+              <input type="checkbox" checked={editing.draft.active} onChange={(e) => set({ active: e.target.checked })} /> Bot on (needs a DID)
             </label>
             {problem && <p role="alert" className="bots-problem">{problem}</p>}
             <Button type="submit" variant="primary" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save'}</Button>

@@ -1148,7 +1148,8 @@
                       "additionalProperties": false,
                       "required": [
                         "extensions",
-                        "queues"
+                        "queues",
+                        "bot"
                       ],
                       "properties": {
                         "extensions": {
@@ -1201,6 +1202,21 @@
                               "name": {
                                 "type": "string"
                               }
+                            }
+                          }
+                        },
+                        "bot": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "additionalProperties": false,
+                          "required": [
+                            "name"
+                          ],
+                          "properties": {
+                            "name": {
+                              "type": "string"
                             }
                           }
                         }
@@ -4146,6 +4162,101 @@
                         },
                         "dispatched": {
                           "type": "boolean"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/bot-transfer": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Send the customer of the member's outbound call to the bot set to outbound call transfer for the member's campaign",
+        "operationId": "transferSoftphoneCallToBot",
+        "description": "The customer waits with music until an agent who is not on another call is free. Only the workspace's own queue is accepted.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "mode",
+                        "dispatched",
+                        "bot"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "mode": {
+                          "type": "string"
+                        },
+                        "dispatched": {
+                          "type": "boolean"
+                        },
+                        "bot": {
+                          "type": "string"
                         }
                       }
                     },

@@ -70,7 +70,8 @@
                               "campaign",
                               "active",
                               "has_token",
-                              "whitelist"
+                              "whitelist",
+                              "mode"
                             ],
                             "properties": {
                               "id": {
@@ -113,6 +114,14 @@
                                   "pending",
                                   "unsupported",
                                   "unknown"
+                                ]
+                              },
+                              "mode": {
+                                "type": "string",
+                                "enum": [
+                                  "auto_dial",
+                                  "outbound_transfer",
+                                  "inbound"
                                 ]
                               }
                             }
@@ -261,6 +270,14 @@
                   },
                   "active": {
                     "type": "boolean"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "auto_dial",
+                      "outbound_transfer",
+                      "inbound"
+                    ]
                   }
                 }
               }
@@ -297,7 +314,8 @@
                         "campaign",
                         "active",
                         "has_token",
-                        "whitelist"
+                        "whitelist",
+                        "mode"
                       ],
                       "properties": {
                         "id": {
@@ -340,6 +358,14 @@
                             "pending",
                             "unsupported",
                             "unknown"
+                          ]
+                        },
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "auto_dial",
+                            "outbound_transfer",
+                            "inbound"
                           ]
                         }
                       }
@@ -442,6 +468,14 @@
                   },
                   "active": {
                     "type": "boolean"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "auto_dial",
+                      "outbound_transfer",
+                      "inbound"
+                    ]
                   }
                 }
               }
@@ -478,7 +512,8 @@
                         "campaign",
                         "active",
                         "has_token",
-                        "whitelist"
+                        "whitelist",
+                        "mode"
                       ],
                       "properties": {
                         "id": {
@@ -521,6 +556,14 @@
                             "pending",
                             "unsupported",
                             "unknown"
+                          ]
+                        },
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "auto_dial",
+                            "outbound_transfer",
+                            "inbound"
                           ]
                         }
                       }

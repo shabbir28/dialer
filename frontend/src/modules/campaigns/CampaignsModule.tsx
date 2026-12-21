@@ -21,7 +21,7 @@ const ADD_FIELDS = ['campaign_description', 'user_group', 'active', 'park_file_n
 interface DidRow { id: number; did: string; name?: string | null; scope: 'campaign' | 'inbound'; campaign_id: number | null; campaign_name: string | null; carrier_code: string | null; carrier_codes?: string[] }
 const codesOf = (d: DidRow) => (d.carrier_codes?.length ? d.carrier_codes : d.carrier_code ? [d.carrier_code] : [])
 interface Trunk { code: string; name: string; host: string; port: string; transport: string }
-interface BotChoice { bots: { id: number; name: string; campaign_id: number | null; active: boolean; did: string | null }[]; assignments: { campaign_id: number; bot_id: number | null }[] }
+interface BotChoice { bots: { id: number; name: string; campaign_id: number | null; active: boolean; did: string | null; mode: string }[]; assignments: { campaign_id: number; bot_id: number | null }[] }
 const profileText = (value: unknown) => (typeof value === 'string' || typeof value === 'number' ? String(value) : '')
 
 /** The SIP trunks of the inventory (name, address, port, transport). The list is empty for someone who may not read carriers. */
@@ -119,7 +119,7 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
   // The bots of the campaigns: a campaign or group with an active bot lets you choose, per row, whether that bot takes its answered calls.
   const botsUrl = orgBase + '/bots'
   const botList = useQuery<BotChoice>({ queryKey: ['voice-bots', orgBase], retry: false, queryFn: ({ signal }) => apiRequest<BotChoice>(botsUrl, { signal }).then((r) => r.data) })
-  const botsOf = (row: CampaignRow) => (botList.data?.bots ?? []).filter((b) => b.active && b.did && b.campaign_id === (row.parent_id ?? row.id))
+  const botsOf = (row: CampaignRow) => (botList.data?.bots ?? []).filter((b) => b.active && b.did && b.mode === 'auto_dial' && b.campaign_id === (row.parent_id ?? row.id))
   const botValue = (row: CampaignRow) => {
     const chosen = botList.data?.assignments.find((a) => a.campaign_id === row.id)
     return chosen ? (chosen.bot_id === null ? '' : String(chosen.bot_id)) : String(botsOf(row)[0]?.id ?? '')

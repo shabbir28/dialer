@@ -19,7 +19,7 @@ final class AsteriskCallProvider implements CallProvider
 
     public function supports(string $operation): bool
     {
-        return in_array($operation, ['click-to-call', 'auto-dial', 'transfer', 'warm-start', 'warm-merge', 'warm-cancel', 'queue-transfer', 'queue-hangup', 'recording', 'monitor'], true);
+        return in_array($operation, ['click-to-call', 'auto-dial', 'transfer', 'warm-start', 'warm-merge', 'warm-cancel', 'queue-transfer', 'bot-transfer', 'queue-hangup', 'recording', 'monitor'], true);
     }
 
     public function perform(int $organizationId, string $operation, array $parameters): array
@@ -166,6 +166,17 @@ final class AsteriskCallProvider implements CallProvider
                     throw new RuntimeException('A queue transfer needs a call channel and a queue.');
                 }
                 $this->ok($this->manager->action('Redirect', ['Channel' => $channel, 'Context' => 'dialer-queue', 'Exten' => (string) $parameters['queue'], 'Priority' => '1']));
+                break;
+            case 'bot-transfer':
+                // The customer of an outbound call leaves the agent and goes to the campaign's bot; the bot hands the customer back through the hand-over.
+                $did = PhoneNumber::digits((string) ($parameters['bot_did'] ?? ''));
+                $endpoint = (string) ($parameters['bot_endpoint'] ?? '');
+                if (! $valid($channel) || ! preg_match('/^[0-9]{3,15}$/D', $did) || ! preg_match('/^trk-[0-9]{1,3}(-[0-9]{1,3}){3}$/D', $endpoint)) {
+                    throw new RuntimeException('A bot transfer needs a call channel and the bot\'s number and address.');
+                }
+                $this->ok($this->manager->action('Setvar', ['Channel' => $channel, 'Variable' => 'BOT_DID', 'Value' => $did]));
+                $this->ok($this->manager->action('Setvar', ['Channel' => $channel, 'Variable' => 'BOT_ENDPOINT', 'Value' => $endpoint]));
+                $this->ok($this->manager->action('Redirect', ['Channel' => $channel, 'Context' => 'dialer-bot-transfer', 'Exten' => 's', 'Priority' => '1']));
                 break;
             case 'warm-start':
                 // The agent and the customer leave their call together: the agent waits in the consult room, the customer waits with music.

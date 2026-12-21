@@ -86,6 +86,7 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         Route::post('warm-transfer/merge', 'warmMerge')->name('softphone.warm.merge');
         Route::post('warm-transfer/cancel', 'warmCancel')->name('softphone.warm.cancel');
         Route::post('queue-transfer', 'queueTransfer')->name('softphone.queue-transfer');
+        Route::post('bot-transfer', 'botTransfer')->name('softphone.bot-transfer');
         Route::post('recording', 'recording')->name('softphone.recording');
     });
     Route::controller(\App\Modules\Agents\SoftphoneLiveController::class)->group(function (): void {

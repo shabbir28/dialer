@@ -23,3 +23,4 @@
 .bots-ping small { grid-column: 2; color: var(--muted); font-size: 11px; }
 .bots-ping-wait { color: var(--muted); font-size: 12px; }
 .bots-ping small.bots-sip-off { color: #b54708; }
+.bots-mode { padding: 3px 6px; font-size: 12px; font-weight: 600; border-radius: 6px; max-width: 180px; }

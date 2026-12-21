@@ -100,6 +100,18 @@ final class SoftphoneControlController
         return $this->answer($request, $organization, 'queue-transfer', ['queue' => $queue], $outcome, ['queue' => $queue]);
     }
 
+    /** Sends the customer of the agent's outbound call to the bot that the Bots screen set to "outbound call transfer" for the agent's campaign. */
+    public function botTransfer(SoftphoneControlRequest $request, int $organization): JsonResponse
+    {
+        abort_unless(app(\App\Modules\Campaigns\CampaignSettings::class)->allows($request->user(), $organization, 'transfers'), 403, 'Transfers are turned off for your account.');
+        [, , $customer] = $this->mine($request, $organization, 'transfer');
+        $bot = \App\Modules\Voice\VoiceBots::transferBotFor($organization, (int) $request->user()->getKey());
+        abort_if($bot === null, 422, 'No bot is set up for outbound call transfer in your campaign.');
+        $outcome = $this->perform($organization, 'bot-transfer', $customer, ['bot_did' => $bot['did'], 'bot_endpoint' => $bot['endpoint']]);
+
+        return $this->answer($request, $organization, 'bot-transfer', ['bot' => $bot['name']], $outcome, ['bot' => $bot['name']]);
+    }
+
     public function recording(SoftphoneControlRequest $request, int $organization): JsonResponse
     {
         abort_unless(app(\App\Modules\Campaigns\CampaignSettings::class)->allows($request->user(), $organization, 'recording'), 403, 'Recording control is turned off for your account.');

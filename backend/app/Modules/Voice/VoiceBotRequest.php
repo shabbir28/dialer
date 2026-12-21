@@ -53,6 +53,7 @@ final class VoiceBotRequest extends ApiRequest
             'did' => ['present', 'nullable', 'string', 'regex:/^[0-9]{3,15}$/D'],
             'campaign_id' => ['present', 'nullable', 'integer:strict', 'min:1'],
             'active' => ['required', 'boolean:strict'],
+            'mode' => ['sometimes', 'string', Rule::in(VoiceBots::MODES)],
         ];
     }
 }

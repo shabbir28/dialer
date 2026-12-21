@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\DB;
 /** The voice bots of a workspace: who may call in as a bot, and which campaign's answered calls a bot takes first. */
 final class VoiceBots
 {
+    public const MODES = ['auto_dial', 'outbound_transfer', 'inbound'];
+
     /** An IPv4 or IPv6 address, or a CIDR range of one. */
     public static function validAddress(string $value): bool
     {
@@ -69,7 +71,7 @@ final class VoiceBots
     public static function forCampaign(int $organization, int $campaign): ?array
     {
         $chosen = DB::table('campaign_bots')->where('organization_id', $organization)->where('campaign_id', $campaign)->first(['bot_id']);
-        $query = DB::table('voice_bots')->where('organization_id', $organization)->where('active', true)->whereNotNull('did');
+        $query = DB::table('voice_bots')->where('organization_id', $organization)->where('active', true)->where('mode', 'auto_dial')->whereNotNull('did');
         if ($chosen !== null) {
             $bot = $chosen->bot_id === null ? null : $query->where('id', $chosen->bot_id)->first(['id', 'name', 'did', 'ip']);
         } else {
@@ -78,5 +80,24 @@ final class VoiceBots
         $endpoint = $bot === null ? null : self::endpointFor((string) $bot->ip);
 
         return $bot === null || $endpoint === null ? null : ['id' => (int) $bot->id, 'name' => (string) $bot->name, 'did' => (string) $bot->did, 'endpoint' => $endpoint];
+    }
+
+    /**
+     * The bot an agent may send the customer of an outbound call to: active, in "outbound transfer" mode, with its number, working for a campaign the agent is in.
+     *
+     * @return array{id: int, name: string, did: string, endpoint: string}|null
+     */
+    public static function transferBotFor(int $organization, int $user): ?array
+    {
+        $roots = DB::table('campaign_assignments as a')->join('campaigns as c', 'c.id', '=', 'a.campaign_id')->where('a.organization_id', $organization)->where('a.user_id', $user)
+            ->selectRaw('coalesce(c.parent_id, c.id) as root')->pluck('root')->all();
+        $bots = DB::table('voice_bots')->where('organization_id', $organization)->where('active', true)->where('mode', 'outbound_transfer')->whereNotNull('did')->whereIn('campaign_id', $roots ?: [0])->orderBy('id')->get(['id', 'name', 'did', 'ip']);
+        foreach ($bots as $bot) {
+            if (($endpoint = self::endpointFor((string) $bot->ip)) !== null) {
+                return ['id' => (int) $bot->id, 'name' => (string) $bot->name, 'did' => (string) $bot->did, 'endpoint' => $endpoint];
+            }
+        }
+
+        return null;
     }
 }

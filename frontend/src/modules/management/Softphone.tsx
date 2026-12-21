@@ -301,7 +301,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const [sent, setSent] = useState('')
   const [transfer, setTransfer] = useState('')
   const [transferQuery, setTransferQuery] = useState('')
-  const [transferMode, setTransferMode] = useState<'blind' | 'warm' | 'queue'>('blind')
+  const [transferMode, setTransferMode] = useState<'blind' | 'warm' | 'queue' | 'bot'>('blind')
   // Warm transfer: consult another extension while the customer waits, then join all three and leave.
   const [warm, setWarm] = useState<'none' | 'consulting' | 'conference'>('none')
   const [warmWith, setWarmWith] = useState('')
@@ -481,7 +481,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   }, [incomingFrom, offerReady]) // eslint-disable-line react-hooks/exhaustive-deps
   const targets = useQuery({
     queryKey: ['softphone-targets', org],
-    queryFn: ({ signal }) => apiRequest<{ extensions: TransferTarget[]; queues: { id: string; name: string }[] }>(base + '/transfer-targets', { signal }),
+    queryFn: ({ signal }) => apiRequest<{ extensions: TransferTarget[]; queues: { id: string; name: string }[]; bot?: { name: string } | null }>(base + '/transfer-targets', { signal }),
     enabled: phase === 'connected' && panel === 'transfer' && (canDispatch || canUseBrowserPhone),
     refetchInterval: 4000,
   })
@@ -492,7 +492,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     else if (blindAllowed) setTransferMode('blind')
   }, [panel]) // eslint-disable-line react-hooks/exhaustive-deps
   const pickedTarget = targets.data?.data.extensions.find((row) => row.number === transfer)
-  const pickedBusy = liveMode && transferMode !== 'queue' && pickedTarget?.status === 'on_call' && !!targets.data?.data.queues[0]
+  const pickedBusy = liveMode && transferMode !== 'queue' && transferMode !== 'bot' && pickedTarget?.status === 'on_call' && !!targets.data?.data.queues[0]
   const pickedReady = !targets.data?.data.extensions.length || pickedTarget?.available !== false
   const play = useTones(sound)
 
@@ -653,6 +653,23 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       } else setError('The call server did not move the call, so it stays with you.')
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'The call could not be moved to the queue.')
+    } finally {
+      setRequestingAction(false)
+    }
+  }
+  // Outbound call transfer: the customer goes to the voice bot the Bots screen set for this campaign; the bot hands the customer back to the agents.
+  async function submitBot() {
+    const bot = targets.data?.data.bot
+    if (!bot) return
+    setRequestingAction(true); setError('')
+    try {
+      const result = await apiRequest<{ dispatched: boolean }>(base + '/bot-transfer', { method: 'POST' })
+      if (result.data.dispatched) {
+        transferRef.current = bot.name; setPanel('none')
+        setLiveNote('The customer is sent to the bot ' + bot.name + '. The bot hands them back to an agent when they want one.')
+      } else setError('The call server did not move the call, so it stays with you.')
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'The call could not be sent to the bot.')
     } finally {
       setRequestingAction(false)
     }
@@ -1140,28 +1157,31 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                       // Only the confirm button transfers: pressing Enter in the search box or choosing an extension never does.
                       const by = (e.nativeEvent as SubmitEvent).submitter as HTMLElement | null
                       if (!by || by.dataset.confirmTransfer !== 'yes') return
-                      if (transferMode === 'queue' || pickedBusy) void submitQueue(); else void submitTransfer()
+                      if (transferMode === 'bot') void submitBot(); else if (transferMode === 'queue' || pickedBusy) void submitQueue(); else void submitTransfer()
                     }}>
                       {liveMode && (
                         <div className="phone-pair" role="group" aria-label="Transfer type">
                           {blindAllowed && <Button className="xfer xfer-blind" aria-pressed={transferMode === 'blind'} onClick={() => setTransferMode('blind')}>Blind transfer</Button>}
                           {warmAllowed && allows('threeway') && <Button className="xfer xfer-warm" aria-pressed={transferMode === 'warm'} onClick={() => setTransferMode('warm')}>Warm transfer</Button>}
                           <Button className="xfer xfer-queue" aria-pressed={transferMode === 'queue'} onClick={() => setTransferMode('queue')}>To queue</Button>
+                          {call?.direction === 'outbound' && targets.data?.data.bot && <Button className="xfer xfer-bot" aria-pressed={transferMode === 'bot'} onClick={() => setTransferMode('bot')}>To bot</Button>}
                         </div>
                       )}
-                      {transferMode !== 'queue' && rules?.enable_xfer_presets === 'ENABLED' && (
+                      {transferMode !== 'queue' && transferMode !== 'bot' && rules?.enable_xfer_presets === 'ENABLED' && (
                         <div className="phone-pair" role="group" aria-label="Transfer presets">
                           {(['a', 'b', 'c', 'd', 'e'] as const).map((letter) => rules[`xferconf_${letter}_number`]).filter((n): n is string => !!n).map((n) => (
                             <Button key={n} aria-pressed={transfer === n} onClick={() => setTransfer(n)}>{rules.hide_xfer_number_to_dial === 'ENABLED' ? 'Preset' : n}</Button>
                           ))}
                         </div>
                       )}
-                      {transferMode === 'queue' && liveMode
+                      {transferMode === 'bot' && liveMode
+                        ? <p>{targets.data?.data.bot ? 'The customer talks to the bot ' + targets.data.data.bot.name + ' first. You leave the call; the bot hands the customer to an agent when they want one.' : 'No bot is set up for outbound call transfer.'}</p>
+                        : transferMode === 'queue' && liveMode
                         ? <p>{targets.data?.data.queues[0] ? 'The customer waits in the ' + targets.data.data.queues[0].name + ' with music until an agent who is not on another call is free.' : 'No queue is available.'}</p>
                         : targets.data?.data.extensions.length
                           ? <Field label="Transfer to"><ExtensionPicker options={targets.data.data.extensions} value={transfer} onChange={setTransfer} query={transferQuery} onQuery={(text) => { setTransferQuery(text); const exact = targets.data?.data.extensions.find((row) => row.number === text.trim()); if (exact && exact.available !== false) setTransfer(exact.number) }} /></Field>
                           : <Field label="Transfer to"><input value={transfer} maxLength={36} onChange={(e) => setTransfer(e.target.value.trim())} placeholder={targets.isPending && targets.fetchStatus !== 'idle' ? 'Loading extensions…' : 'Extension or number'} /></Field>}
-                      {call?.direction === 'outbound' && !(transferMode === 'queue' && liveMode) && (
+                      {call?.direction === 'outbound' && !((transferMode === 'queue' || transferMode === 'bot') && liveMode) && (
                         <TransferPad
                           onDigit={(digit) => targets.data?.data.extensions.length
                             ? (() => { const next = (transferQuery + digit).slice(0, 12); setTransferQuery(next); const exact = targets.data.data.extensions.find((row) => row.number === next); if (exact && exact.available !== false) setTransfer(exact.number) })()
@@ -1170,7 +1190,9 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                           onClear={() => { setTransferQuery(''); setTransfer('') }}
                         />
                       )}
-                      {transferMode === 'queue' && liveMode
+                      {transferMode === 'bot' && liveMode
+                        ? <Button type="submit" data-confirm-transfer="yes" variant="primary" disabled={!targets.data?.data.bot || requestingAction}>Send to bot</Button>
+                        : transferMode === 'queue' && liveMode
                         ? <Button type="submit" data-confirm-transfer="yes" variant="primary" disabled={!targets.data?.data.queues[0] || requestingAction}>Transfer to queue</Button>
                         : <Button type="submit" data-confirm-transfer="yes" variant="primary" disabled={!NUMBER.test(transfer) || (!pickedReady && !pickedBusy) || (!!targets.data?.data.extensions.length && !pickedTarget) || requestingAction}>{pickedBusy ? 'Send to queue (' + transfer + ' is on a call)' : transferMode === 'warm' && liveMode ? 'Start consult' : transferMode === 'blind' && liveMode ? 'Blind transfer' : 'Transfer call'}</Button>}
                     </form>
