@@ -22,6 +22,10 @@ install -d -m 0755 -o asterisk -g asterisk /var/lib/asterisk/moh
 for clip in "$here"/../../backend/resources/hold-music/*.wav; do
   install -m 0644 -o asterisk -g asterisk "$clip" "/var/lib/asterisk/moh/$(basename "${clip%.wav}").wav16"
 done
+# Debian's Asterisk reads the default class from its data directory (/usr/share/asterisk/moh, the package's GSM files):
+# the default class plays the directory above instead.
+backup /etc/asterisk/musiconhold.conf
+sed -i 's|^directory=moh$|directory=/var/lib/asterisk/moh|' /etc/asterisk/musiconhold.conf
 backup /etc/asterisk/confbridge.conf; ensure_line /etc/asterisk/confbridge.conf '#include confbridge_dialer.conf'
 [[ -e /var/lib/dialer-asterisk/queues_dialer.conf ]] || install -m 0640 -o www-data -g asterisk /dev/null /var/lib/dialer-asterisk/queues_dialer.conf
 backup /etc/asterisk/queues.conf; ensure_line /etc/asterisk/queues.conf '#include /var/lib/dialer-asterisk/queues_dialer.conf'
