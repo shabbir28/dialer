@@ -41,4 +41,37 @@ final class DispositionMultiCampaignTest extends WorkspaceTestCase
         $this->asMember($agent);
         self::assertSame(['Extras only'], array_column($this->getJson($base.'/softphone/dispositions')->assertOk()->json('data'), 'label'));
     }
+
+    public function test_a_whole_campaign_disposition_reaches_every_group_and_a_group_disposition_only_that_group(): void
+    {
+        [$admin, $org] = $this->member('owner', 'admin');
+        $campaign = fn (string $code, ?int $parent = null) => DB::table('campaigns')->insertGetId(['organization_id' => $org->id, 'code' => $code, 'name' => $code, 'kind' => 'outreach',
+            'parent_id' => $parent, 'current_version' => 0, 'created_at' => now(), 'updated_at' => now()]);
+        $fe = $campaign('FE');
+        [$closer, $setter] = [$campaign('CLOSER', $fe), $campaign('SETTER', $fe)];
+        $agent = function (int $assigned) use ($org): User {
+            $user = User::create(['name' => 'Agent', 'email' => Str::lower(Str::random(8)).'@example.test', 'password' => Str::random(40), 'platform_role' => 'agent'])->refresh();
+            DB::table('organization_memberships')->insert(['organization_id' => $org->id, 'user_id' => $user->id, 'role' => 'viewer']);
+            DB::table('campaign_assignments')->insert(['organization_id' => $org->id, 'user_id' => $user->id, 'campaign_id' => $assigned, 'created_at' => now()]);
+
+            return $user;
+        };
+        [$whole, $inCloser, $inSetter] = [$agent($fe), $agent($closer), $agent($setter)];
+        $base = '/api/v1/organizations/'.$org->id;
+        $this->asMember($admin);
+        $body = fn (string $name, string $code, int $campaign) => ['name' => $name, 'fields' => ['category' => 'Contact', 'position' => 1, 'code' => $code, 'campaign_id' => $campaign]];
+        $this->postJson($base.'/configuration/disposition-codes', $body('For all of FE', 'ALLFE', $fe))->assertCreated();
+        $this->postJson($base.'/configuration/disposition-codes', $body('Closer only', 'CLOSE', $closer))->assertCreated();
+        $labels = function (User $who) use ($base): array {
+            $this->asMember($who);
+            $found = array_column($this->getJson($base.'/softphone/dispositions')->assertOk()->json('data'), 'label');
+            sort($found);
+
+            return $found;
+        };
+
+        self::assertSame(['For all of FE'], $labels($whole), 'a member of the whole campaign does not get the statuses of one group');
+        self::assertSame(['Closer only', 'For all of FE'], $labels($inCloser), 'the group gets its own and the whole campaign statuses');
+        self::assertSame(['For all of FE'], $labels($inSetter), 'another group does not see the first group\'s status');
+    }
 }

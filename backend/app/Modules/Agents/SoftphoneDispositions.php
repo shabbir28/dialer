@@ -4,13 +4,37 @@ declare(strict_types=1);
 
 namespace App\Modules\Agents;
 
+use App\Modules\Campaigns\CampaignAccess;
+use App\Modules\Identity\User;
 use App\Modules\Workspace\ConfigurationRecord;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Validation\ValidationException;
 
 final class SoftphoneDispositions
 {
+    /**
+     * The campaigns whose own dispositions a member is offered. A disposition added to a whole campaign serves the campaign and
+     * all its groups; one added to a group serves that group only. So a member assigned to a group gets that group's and its
+     * campaign's dispositions, and a member assigned to a whole campaign gets that campaign's, not those of its groups.
+     *
+     * @return list<int>
+     */
+    public static function campaignsFor(CampaignAccess $access, User $user, int $organization): array
+    {
+        $visible = $access->ids($user, $organization) ?? [];
+        if ($visible === []) {
+            return [];
+        }
+        $direct = DB::table('campaign_assignments')->where('organization_id', $organization)->where('user_id', $user->getKey())
+            ->whereIn('campaign_id', $visible)->pluck('campaign_id')->map(fn ($id): int => (int) $id)->all();
+        $parents = $direct === [] ? [] : DB::table('campaigns')->where('organization_id', $organization)->whereIn('id', $direct)
+            ->whereNotNull('parent_id')->pluck('parent_id')->map(fn ($id): int => (int) $id)->all();
+
+        return array_values(array_unique([...$direct, ...$parents]));
+    }
+
     /** @param list<int>|null $campaigns the campaigns whose own dispositions (from their VICIdial statuses) are offered too */
     public static function available(int $organization, bool $allowCallbacks, bool $includeCampaigns = false, ?array $campaigns = null): Builder
     {

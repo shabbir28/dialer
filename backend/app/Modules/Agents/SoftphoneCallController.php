@@ -28,7 +28,7 @@ final class SoftphoneCallController
         $allowCallbacks = $allowCallbacks && ($settings['scheduled_callbacks'] ?? 'Y') !== 'N';
         $includeCampaigns = $actor->isSuperAdmin();
         // Besides the shared dispositions, a member gets the statuses of the campaigns they work on.
-        $campaigns = $includeCampaigns ? null : ($this->access->ids($actor, $organization) ?? []);
+        $campaigns = $includeCampaigns ? null : SoftphoneDispositions::campaignsFor($this->access, $actor, $organization);
         $choices = SoftphoneDispositions::available($organization, $allowCallbacks, $includeCampaigns, $campaigns)
             ->select('configuration_records.id', 'configuration_records.name')->selectRaw("configuration_records.fields->>'shortcut' as shortcut")
             ->selectRaw("(configuration_records.fields->>'category' = 'Callback' or coalesce(configuration_records.fields->>'callback', 'No') = 'Yes') as is_callback");
@@ -99,7 +99,7 @@ final class SoftphoneCallController
                     }
                     if ($id !== null) {
                         $input['disposition_snapshot'] = SoftphoneDispositions::snapshot($organization, $allowCallbacks, $id, $actor->isSuperAdmin(),
-                            $actor->isSuperAdmin() ? null : ($this->access->ids($actor, $organization) ?? []));
+                            $actor->isSuperAdmin() ? null : SoftphoneDispositions::campaignsFor($this->access, $actor, $organization));
                     }
                     return [...$input, 'extension' => $extensions->resolve($organization, $actor)?->fields['number'] ?? null];
                 },
