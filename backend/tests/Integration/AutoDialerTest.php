@@ -386,6 +386,22 @@ final class AutoDialerTest extends WorkspaceTestCase
         $this->assertDatabaseHas('auto_dial_attempts', ['lead_record_id' => $lead, 'outcome' => 'no_answer']);
     }
 
+    public function test_a_call_rings_exactly_the_dial_timeout_and_then_the_next_number_takes_its_place(): void
+    {
+        $this->online('active');
+        $first = $this->lead(self::LAB);
+        $this->settings(['dial_timeout' => 36]);
+        $dialer = $this->dialer();
+        self::assertCount(1, $dialer->tick());
+        self::assertSame(36, $this->dialed[0]['ring_seconds']);
+        DB::table('auto_dial_attempts')->update(['created_at' => now()->subSeconds(35)]);
+        $dialer->tick();
+        $this->assertDatabaseHas('auto_dial_attempts', ['lead_record_id' => $first, 'outcome' => 'placed']);
+        DB::table('auto_dial_attempts')->update(['created_at' => now()->subSeconds(37)]);
+        $dialer->tick();
+        $this->assertDatabaseHas('auto_dial_attempts', ['lead_record_id' => $first, 'outcome' => 'no_answer']);
+    }
+
     public function test_only_the_chosen_states_and_time_zones_are_dialed(): void
     {
         $this->online('active');
@@ -472,6 +488,7 @@ final class AutoDialerTest extends WorkspaceTestCase
 
     public function test_a_campaign_with_an_active_bot_hands_the_answered_customer_to_the_bot_first(): void
     {
+        config(['dialer.bot_dialplan' => true]);
         $this->online('active');
         $this->lead(self::LAB);
         $dialer = $this->dialer();
@@ -484,5 +501,11 @@ final class AutoDialerTest extends WorkspaceTestCase
         self::assertCount(1, $dialer->tick());
         self::assertSame('4425550100', $this->dialed[0]['bot_did']);
         self::assertSame('trk-203-0-113-10', $this->dialed[0]['bot_endpoint']);
+        // Without the bot dialplan on the call server an answered customer would be dropped: nobody is called at all.
+        DB::table('auto_dial_attempts')->delete();
+        $this->dialed = [];
+        config(['dialer.bot_dialplan' => false]);
+        self::assertCount(0, $dialer->tick());
+        self::assertSame([], $this->dialed);
     }
 }

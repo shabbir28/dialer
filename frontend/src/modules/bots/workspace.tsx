@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bot, Settings2 } from 'lucide-react'
 import { Button, EmptyState, ErrorState, Field, Modal, PageHeader, Skeleton, Status } from '../../ui'
@@ -16,10 +16,32 @@ interface VoiceBot {
   campaign: string | null
   active: boolean
   has_token: boolean
+  whitelist: 'whitelisted' | 'pending' | 'unsupported' | 'unknown'
+  mode: BotMode
 }
+type BotMode = 'auto_dial' | 'outbound_transfer' | 'inbound'
+const modeLabel: Record<BotMode, string> = {
+  auto_dial: 'Auto dial → bot',
+  outbound_transfer: 'Outbound call transfer',
+  inbound: 'Bot calls us (inbound)',
+}
+const modeHelp: Record<BotMode, string> = {
+  auto_dial: "The dialer's answered calls go to the bot first, then the bot hands the customer to an agent.",
+  outbound_transfer: "An agent on an outbound call sends the customer to the bot with the Transfer → Bot button.",
+  inbound: 'The bot calls in on its own and hands over to the agents; the dialer never sends it calls.',
+}
+const whitelistChip = {
+  whitelisted: { tone: 'good', text: 'Whitelisted ✓' },
+  pending: { tone: 'warn', text: 'Waiting for the call server…' },
+  unsupported: { tone: 'neutral', text: 'Needs one IPv4 address' },
+  unknown: { tone: 'neutral', text: 'Not checked' },
+} as const
+interface BotPing { bot_id: number; status: 'up' | 'down' | 'unsupported'; ms: number | null; sip_ms: number | null }
+const HISTORY = 20
 interface BotsResponse {
   bots: VoiceBot[]
   campaigns: { id: number; name: string }[]
+  handover: { extension: string | null; queue: string; host: string; port: number }
 }
 interface Draft {
   name: string
@@ -27,8 +49,9 @@ interface Draft {
   did: string
   campaign_id: string
   active: boolean
+  mode: BotMode
 }
-const blank: Draft = { name: '', ip: '', did: '', campaign_id: '', active: false }
+const blank: Draft = { name: '', ip: '', did: '', campaign_id: '', active: false, mode: 'auto_dial' }
 
 /** Registers the voice bots: the name, the IP address the call server accepts the bot from, an optional DID and the whole campaign it works for. */
 function Bots() {
@@ -38,11 +61,51 @@ function Bots() {
   const [editing, setEditing] = useState<{ id: number | null; draft: Draft } | null>(null),
     [problem, setProblem] = useState(''),
     [issued, setIssued] = useState<{ name: string; token: string } | null>(null)
-  const list = useQuery({
+  const list = useQuery<BotsResponse>({
     queryKey: ['voice-bots', orgId],
     enabled: Boolean(orgId),
+    // While the call server is still letting an address in, look again every 3 seconds.
+    refetchInterval: (query) => (query.state.data?.bots.some((b) => b.whitelist === 'pending') ? 3000 : false),
     queryFn: ({ signal }) => apiRequest<BotsResponse>(url, { signal }).then((r) => r.data),
   })
+  // A live SIP ping of every bot server, every 2 seconds while the page is open; the last 20 answers give the average and the loss.
+  const ping = useQuery<{ pings: BotPing[]; checked_at: string }>({
+    queryKey: ['voice-bot-ping', orgId],
+    enabled: Boolean(orgId) && (list.data?.bots.length ?? 0) > 0,
+    refetchInterval: 2000,
+    retry: false,
+    queryFn: ({ signal }) => apiRequest<{ pings: BotPing[]; checked_at: string }>(url + '/ping', { signal }).then((r) => r.data),
+  })
+  const history = useRef(new Map<number, (number | null)[]>())
+  useEffect(() => {
+    for (const p of ping.data?.pings ?? []) {
+      if (p.status === 'unsupported') continue
+      history.current.set(p.bot_id, [...(history.current.get(p.bot_id) ?? []), p.ms].slice(-HISTORY))
+    }
+  }, [ping.data])
+  const pingCell = (bot: VoiceBot) => {
+    const now = ping.data?.pings.find((p) => p.bot_id === bot.id)
+    if (!now) return <span className="bots-ping-wait">{ping.isError ? 'Not available' : 'Checking…'}</span>
+    if (now.status === 'unsupported') return <span className="bots-ping-wait">Needs a public IPv4</span>
+    const last = history.current.get(bot.id) ?? [],
+      answered = last.filter((v): v is number => v !== null)
+    return (
+      <span className={'bots-ping ' + (now.status === 'up' ? 'up' : 'down')} title="Ping (ICMP) of the bot's server; the SIP line is a SIP OPTIONS ping to its port 5060">
+        <i aria-hidden="true" />
+        <b>{now.status === 'up' ? now.ms?.toFixed(0) + ' ms' : 'No answer'}</b>
+        <small>{answered.length > 0 ? 'avg ' + Math.round(answered.reduce((a, v) => a + v, 0) / answered.length) + ' ms · ' : ''}lost {last.length - answered.length}/{last.length}</small>
+        {now.status === 'up' && <small className={now.sip_ms === null ? 'bots-sip-off' : ''}>{now.sip_ms === null ? 'SIP: no reply to OPTIONS' : 'SIP ' + now.sip_ms.toFixed(0) + ' ms'}</small>}
+      </span>
+    )
+  }
+  // Tell the user when an address has been let in on the call server.
+  const seen = useRef(new Map<number, string>())
+  useEffect(() => {
+    for (const bot of list.data?.bots ?? []) {
+      if (bot.whitelist === 'whitelisted' && seen.current.get(bot.id) === 'pending') notify('IP ' + bot.ip + ' is whitelisted on the call server')
+      seen.current.set(bot.id, bot.whitelist)
+    }
+  }, [list.data]) // eslint-disable-line react-hooks/exhaustive-deps
   const save = useMutation({
     mutationFn: ({ id, draft }: { id: number | null; draft: Draft }) =>
       apiRequest(id === null ? url : url + '/' + id, {
@@ -53,12 +116,13 @@ function Bots() {
           did: draft.did.replace(/\D/g, '') || null,
           campaign_id: draft.campaign_id === '' ? null : Number(draft.campaign_id),
           active: draft.active,
+          mode: draft.mode,
         }),
       }),
     onSuccess: async () => {
       setEditing(null)
       setProblem('')
-      notify('Bot saved')
+      notify('Bot saved. Its IP address is being whitelisted on the call server…')
       await client.invalidateQueries({ queryKey: ['voice-bots'] })
     },
     onError: (cause) => setProblem(cause instanceof Error ? cause.message : 'The bot could not be saved'),
@@ -85,7 +149,7 @@ function Bots() {
     setProblem('')
     setEditing(
       bot
-        ? { id: bot.id, draft: { name: bot.name, ip: bot.ip, did: bot.did ?? '', campaign_id: bot.campaign_id === null ? '' : String(bot.campaign_id), active: bot.active } }
+        ? { id: bot.id, draft: { name: bot.name, ip: bot.ip, did: bot.did ?? '', campaign_id: bot.campaign_id === null ? '' : String(bot.campaign_id), active: bot.active, mode: bot.mode } }
         : { id: null, draft: blank },
     )
   }
@@ -109,18 +173,26 @@ function Bots() {
           <p>Add a bot with its name and the IP address it calls from. Give it a DID and a campaign, then switch it on, and that campaign&apos;s answered calls go to the bot first.</p>
         </section>
       ) : (
-        <section className="panel">
+        <section className="panel bots-panel">
           <table className="bots-table">
             <thead>
-              <tr>{['Name', 'Allowed IP', 'DID', 'Campaign', 'State', 'Token', ''].map((h) => <th key={h}>{h}</th>)}</tr>
+              <tr>{['Name', 'Allowed IP', 'Whitelist', 'Ping', 'DID', 'Campaign', 'Mode', 'State', 'Token', ''].map((h) => <th key={h}>{h}</th>)}</tr>
             </thead>
             <tbody>
               {list.data.bots.map((bot) => (
                 <tr key={bot.id}>
                   <td>{bot.name}</td>
                   <td>{bot.ip}</td>
+                  <td><Status tone={whitelistChip[bot.whitelist].tone}>{whitelistChip[bot.whitelist].text}</Status></td>
+                  <td>{pingCell(bot)}</td>
                   <td>{bot.did ?? '—'}</td>
                   <td>{bot.campaign ?? '—'}</td>
+                  <td>
+                    <select className="bots-mode" aria-label={'Mode of ' + bot.name} title={modeHelp[bot.mode]} value={bot.mode} disabled={save.isPending}
+                      onChange={(e) => save.mutate({ id: bot.id, draft: { name: bot.name, ip: bot.ip, did: bot.did ?? '', campaign_id: bot.campaign_id === null ? '' : String(bot.campaign_id), active: bot.active, mode: e.target.value as BotMode } })}>
+                      {(Object.keys(modeLabel) as BotMode[]).map((m) => <option key={m} value={m}>{modeLabel[m]}</option>)}
+                    </select>
+                  </td>
                   <td><Status tone={bot.active ? 'good' : 'neutral'}>{bot.active ? 'On' : 'Off'}</Status></td>
                   <td>{bot.has_token ? 'Set' : 'None'}</td>
                   <td className="bots-actions">
@@ -137,13 +209,43 @@ function Bots() {
       <p className="bots-note">
         The call server must accept the bot&apos;s IP address and know its number before a bot is switched on: that is set up on the call server by its operator. A bot that is Off, or has no DID, takes no calls.
       </p>
-      {issued && (
-        <Modal title={'Token for ' + issued.name} onClose={() => setIssued(null)}>
-          <p>Copy it now: it is shown once. The bot sends it as <code>Authorization: Bearer …</code> to <code>POST /api/v1/bot-handover</code> with <code>{'{"number": "<customer number>"}'}</code> when the customer wants an agent. The call must come from the bot&apos;s allowed IP.</p>
-          <input readOnly className="bots-token" value={issued.token} onFocus={(e) => e.currentTarget.select()} aria-label="Hand-over token" />
-          <Button variant="primary" onClick={() => { void navigator.clipboard?.writeText(issued.token); notify('Token copied') }}>Copy</Button>
-        </Modal>
-      )}
+      {issued && list.data && (() => {
+        const h = list.data.handover
+        const host = h.host || '<your call server IP>'
+        const webhook = window.location.origin + '/api/v1/bot-handover'
+        const message = [
+          'Send the call to the dialer on this extension:',
+          h.extension ? 'Extension : ' + h.extension : 'Extension : ' + h.queue,
+          'IP        : ' + host,
+          'Port      : ' + h.port + ' (UDP)',
+          'Codec     : ulaw / alaw',
+          'Address   : sip:' + (h.extension ?? h.queue) + '@' + host + ':' + h.port,
+          '',
+          'Or, if SIP transfer is not possible, send an HTTPS signal when the customer wants an agent:',
+          'POST ' + webhook,
+          'Authorization: Bearer ' + issued.token,
+          'Content-Type: application/json',
+          '{"number": "<customer number>"}',
+          '',
+          'Calls are accepted only from the bot\'s registered IP address.',
+        ].join('\n')
+        return (
+          <Modal title={'Token for ' + issued.name} onClose={() => setIssued(null)}>
+            <p>Copy it now: it is shown once. Give the bot the call extension below; the token is only for the HTTPS signal.</p>
+            <dl className="bots-handover">
+              <div><dt>Call extension</dt><dd>{h.extension ?? h.queue}</dd></div>
+              <div><dt>IP</dt><dd>{host}</dd></div>
+              <div><dt>Port</dt><dd>{h.port} (UDP)</dd></div>
+              <div><dt>Webhook</dt><dd>POST {webhook}</dd></div>
+            </dl>
+            <input readOnly className="bots-token" value={issued.token} onFocus={(e) => e.currentTarget.select()} aria-label="Hand-over token" />
+            <div className="bots-actions">
+              <Button onClick={() => { void navigator.clipboard?.writeText(issued.token); notify('Token copied') }}>Copy token</Button>
+              <Button variant="primary" onClick={() => { void navigator.clipboard?.writeText(message); notify('Message for the bot copied') }}>Copy full message for the bot</Button>
+            </div>
+          </Modal>
+        )
+      })()}
       {editing && (
         <Modal title={editing.id === null ? 'Add bot' : 'Edit bot'} onClose={() => { if (!save.isPending) setEditing(null) }}>
           <form className="space-y-4" onSubmit={submit}>
@@ -156,8 +258,14 @@ function Bots() {
                 {list.data?.campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </Field>
+            <Field label="How the bot works">
+              <select value={editing.draft.mode} onChange={(e) => set({ mode: e.target.value as BotMode })}>
+                {(Object.keys(modeLabel) as BotMode[]).map((m) => <option key={m} value={m}>{modeLabel[m]}</option>)}
+              </select>
+            </Field>
+            <p className="bots-note">{modeHelp[editing.draft.mode]}</p>
             <label className="checkbox-row">
-              <input type="checkbox" checked={editing.draft.active} onChange={(e) => set({ active: e.target.checked })} /> Bot on: the whole campaign&apos;s answered calls go to the bot first (needs a DID)
+              <input type="checkbox" checked={editing.draft.active} onChange={(e) => set({ active: e.target.checked })} /> Bot on (needs a DID)
             </label>
             {problem && <p role="alert" className="bots-problem">{problem}</p>}
             <Button type="submit" variant="primary" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save'}</Button>

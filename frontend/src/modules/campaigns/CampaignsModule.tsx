@@ -21,6 +21,7 @@ const ADD_FIELDS = ['campaign_description', 'user_group', 'active', 'park_file_n
 interface DidRow { id: number; did: string; name?: string | null; scope: 'campaign' | 'inbound'; campaign_id: number | null; campaign_name: string | null; carrier_code: string | null; carrier_codes?: string[] }
 const codesOf = (d: DidRow) => (d.carrier_codes?.length ? d.carrier_codes : d.carrier_code ? [d.carrier_code] : [])
 interface Trunk { code: string; name: string; host: string; port: string; transport: string }
+interface BotChoice { bots: { id: number; name: string; campaign_id: number | null; active: boolean; did: string | null; mode: string }[]; assignments: { campaign_id: number; bot_id: number | null }[] }
 const profileText = (value: unknown) => (typeof value === 'string' || typeof value === 'number' ? String(value) : '')
 
 /** The SIP trunks of the inventory (name, address, port, transport). The list is empty for someone who may not read carriers. */
@@ -115,6 +116,19 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
     onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['campaign-dids', orgBase] }); notify('Number removed') },
     onError: (error) => notify(errorText(error)),
   })
+  // The bots of the campaigns: a campaign or group with an active bot lets you choose, per row, whether that bot takes its answered calls.
+  const botsUrl = orgBase + '/bots'
+  const botList = useQuery<BotChoice>({ queryKey: ['voice-bots', orgBase], retry: false, queryFn: ({ signal }) => apiRequest<BotChoice>(botsUrl, { signal }).then((r) => r.data) })
+  const botsOf = (row: CampaignRow) => (botList.data?.bots ?? []).filter((b) => b.active && b.did && b.mode === 'auto_dial' && b.campaign_id === (row.parent_id ?? row.id))
+  const botValue = (row: CampaignRow) => {
+    const chosen = botList.data?.assignments.find((a) => a.campaign_id === row.id)
+    return chosen ? (chosen.bot_id === null ? '' : String(chosen.bot_id)) : String(botsOf(row)[0]?.id ?? '')
+  }
+  const setBot = useMutation({
+    mutationFn: ({ row, value }: { row: CampaignRow; value: string }) => apiRequest(botsUrl + '/campaigns/' + row.id, { method: 'PUT', body: JSON.stringify({ bot_id: value === '' ? null : Number(value) }) }),
+    onSuccess: async (_data, { row, value }) => { await cache.invalidateQueries({ queryKey: ['voice-bots'] }); notify(value === '' ? 'Bot switched off for ' + row.name : 'Bot switched on for ' + row.name) },
+    onError: (error) => notify(errorText(error)),
+  })
   const trunks = useTrunks(orgBase)
   const trunkOf = (code: string | null) => trunks.find((t) => t.code === code)
   const [adding, setAdding] = useState<{ campaign: CampaignRow; scope: 'campaign' | 'inbound' } | null>(null)
@@ -138,7 +152,7 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
       {shown.length === 0 ? <EmptyState title="No campaigns yet" /> : (
         <div className="vc-scroll">
           <table className="vc-table">
-            <thead><tr><th>Campaign</th><th>Numbers</th><th>Active</th><th>Group</th><th>Dial method</th><th>Level</th><th>Lead order</th><th>Dial statuses</th><th>View users</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Campaign</th><th>Numbers</th><th>Active</th><th>Bot</th><th>Group</th><th>Dial method</th><th>Level</th><th>Lead order</th><th>Dial statuses</th><th>View users</th><th>Actions</th></tr></thead>
             <tbody>
               {paged.rows.map((r) => {
                 const s = readSettings(optionsOf(r))
@@ -164,6 +178,11 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
                     <td>{canEdit
                       ? <select className={'vc-yn-select ' + (s.active === 'Y' ? 'y' : 'n')} aria-label={'Active for ' + r.code} value={s.active} disabled={setActive.isPending} onChange={(e) => setActive.mutate({ row: r, value: e.target.value })}><option value="Y">Y</option><option value="N">N</option></select>
                       : <span className={'vc-yn ' + (s.active === 'Y' ? 'y' : 'n')}>{s.active}</span>}</td>
+                    <td className="vc-bot">{botsOf(r).length === 0 ? <span className="vc-muted">—</span> : (
+                      <select className={'vc-bot-select' + (botValue(r) !== '' ? ' on' : '')} aria-label={'Bot for ' + r.name} value={botValue(r)} disabled={!canEdit || setBot.isPending} onChange={(e) => setBot.mutate({ row: r, value: e.target.value })}>
+                        <option value="">No bot</option>
+                        {botsOf(r).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                      </select>)}</td>
                     <td>{s.user_group || '---ALL---'}</td>
                     <td>{s.dial_method}</td>
                     <td>{s.auto_dial_level}</td>

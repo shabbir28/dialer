@@ -245,6 +245,24 @@ final class SoftphoneControlTest extends TestCase
         self::assertSame(['queue-transfer', ['queue' => $queue, 'channel' => 'PJSIP/connectivo-0000000b']], $this->sent[0]);
     }
 
+    public function test_an_outbound_call_can_be_sent_to_the_campaign_bot_set_to_outbound_call_transfer(): void
+    {
+        $campaign = $this->postJson('/api/v1/organizations/'.$this->org->id.'/campaigns', ['code' => 'T'.Str::upper(Str::random(5)), 'name' => 'Transfer', 'kind' => 'outreach'])->assertCreated()->json('data.id');
+        DB::table('campaign_assignments')->insert(['organization_id' => $this->org->id, 'user_id' => $this->user->id, 'campaign_id' => $campaign, 'created_at' => now()]);
+        $this->getJson($this->url('transfer-targets'))->assertOk()->assertJsonPath('data.bot', null);
+        $this->connect();
+        $this->postJson($this->url('bot-transfer'))->assertUnprocessable();
+        // An auto dial bot is not offered for transfers; only a bot in "outbound call transfer" mode is.
+        $bot = DB::table('voice_bots')->insertGetId(['organization_id' => $this->org->id, 'name' => 'Closer bot', 'ip' => '65.108.15.117', 'did' => '77777', 'campaign_id' => $campaign, 'active' => true, 'mode' => 'auto_dial', 'created_at' => now(), 'updated_at' => now()]);
+        $this->getJson($this->url('transfer-targets'))->assertOk()->assertJsonPath('data.bot', null);
+        DB::table('voice_bots')->where('id', $bot)->update(['mode' => 'outbound_transfer']);
+        $this->getJson($this->url('transfer-targets'))->assertOk()->assertJsonPath('data.bot.name', 'Closer bot');
+        $this->postJson($this->url('bot-transfer'))->assertOk()->assertJsonPath('data.dispatched', true)->assertJsonPath('data.bot', 'Closer bot');
+        self::assertSame(['bot-transfer', ['bot_did' => '77777', 'bot_endpoint' => 'trk-65-108-15-117', 'channel' => 'PJSIP/connectivo-0000000b']], $this->sent[0]);
+        // The dialer does not send its answered calls to a transfer bot.
+        self::assertNull(\App\Modules\Voice\VoiceBots::forCampaign($this->org->id, $campaign));
+    }
+
     public function test_the_recording_can_be_paused_and_resumed_on_the_customer_leg(): void
     {
         $this->postJson($this->url('recording'), ['action' => 'pause'])->assertOk()->assertJsonPath('data.recording', 'unavailable');

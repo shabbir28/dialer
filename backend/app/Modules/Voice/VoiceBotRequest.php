@@ -35,6 +35,9 @@ final class VoiceBotRequest extends ApiRequest
         if ($this->route()->getName() === 'bots.handover') {
             return ['number' => ['required', 'string', 'regex:/^\+?[0-9]{7,15}$/D']];
         }
+        if ($this->route()->getName() === 'bots.assign') {
+            return ['bot_id' => ['present', 'nullable', 'integer:strict', 'min:1']];
+        }
         $write = in_array($this->route()->getName(), ['bots.store', 'bots.update'], true);
         if (! $write) {
             return [];
@@ -50,6 +53,7 @@ final class VoiceBotRequest extends ApiRequest
             'did' => ['present', 'nullable', 'string', 'regex:/^[0-9]{3,15}$/D'],
             'campaign_id' => ['present', 'nullable', 'integer:strict', 'min:1'],
             'active' => ['required', 'boolean:strict'],
+            'mode' => ['sometimes', 'string', Rule::in(VoiceBots::MODES)],
         ];
     }
 }

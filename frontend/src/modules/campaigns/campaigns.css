@@ -173,3 +173,17 @@
 .vc-did > small { order: 3; }
 .vc-didpair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; flex: 1; min-width: 0; }
 .vc-didform .vc-didpair .vc-row { grid-template-columns: minmax(0, 1fr); }
+.vc-bot-select { min-width: 110px; padding: 2px 6px; font-weight: 600; font-size: 12px; border-radius: 6px; color: var(--muted); }
+.vc-bot-select.on { color: var(--success, #2f9e6a); }
+
+/* Compact number card: name, number and the two buttons share one line; the trunk line is a small second line. */
+.vc-table td.vc-dids { min-width: 190px; max-width: 235px; }
+.vc-table td.vc-dids .vc-did { gap: 0 5px; padding: 3px 5px 3px 7px; margin-bottom: 3px; border-radius: 7px; line-height: 1.25; }
+.vc-table td.vc-dids .vc-did > svg:first-child { width: 11px; height: 11px; }
+.vc-table td.vc-dids .vc-did > b { order: 0; font-size: 12px; }
+.vc-table td.vc-dids .vc-did > .vc-did-num { order: 1; flex: 0 1 auto; padding-left: 0; font-size: 11px; color: var(--muted); }
+.vc-table td.vc-dids .vc-did > button { order: 2; width: 17px; height: 17px; }
+.vc-table td.vc-dids .vc-did > .vc-did-edit { margin-left: auto; }
+.vc-table td.vc-dids .vc-did > button svg { width: 11px; height: 11px; }
+.vc-table td.vc-dids .vc-did > small { order: 3; flex: 1 0 100%; padding-left: 16px; font-size: 10px; line-height: 1.25; }
+.vc-table td.vc-dids .vc-plus { min-width: 22px; height: 20px; padding: 0 6px; font-size: 12px; margin: 0; }

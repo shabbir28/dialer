@@ -51,7 +51,9 @@
                       "additionalProperties": false,
                       "required": [
                         "bots",
-                        "campaigns"
+                        "campaigns",
+                        "handover",
+                        "assignments"
                       ],
                       "properties": {
                         "bots": {
@@ -67,7 +69,9 @@
                               "campaign_id",
                               "campaign",
                               "active",
-                              "has_token"
+                              "has_token",
+                              "whitelist",
+                              "mode"
                             ],
                             "properties": {
                               "id": {
@@ -102,6 +106,23 @@
                               },
                               "has_token": {
                                 "type": "boolean"
+                              },
+                              "whitelist": {
+                                "type": "string",
+                                "enum": [
+                                  "whitelisted",
+                                  "pending",
+                                  "unsupported",
+                                  "unknown"
+                                ]
+                              },
+                              "mode": {
+                                "type": "string",
+                                "enum": [
+                                  "auto_dial",
+                                  "outbound_transfer",
+                                  "inbound"
+                                ]
                               }
                             }
                           }
@@ -121,6 +142,55 @@
                               },
                               "name": {
                                 "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "handover": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "extension",
+                            "queue",
+                            "host",
+                            "port"
+                          ],
+                          "properties": {
+                            "extension": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "queue": {
+                              "type": "string"
+                            },
+                            "host": {
+                              "type": "string"
+                            },
+                            "port": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        "assignments": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "campaign_id",
+                              "bot_id"
+                            ],
+                            "properties": {
+                              "campaign_id": {
+                                "type": "integer"
+                              },
+                              "bot_id": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
                               }
                             }
                           }
@@ -200,6 +270,14 @@
                   },
                   "active": {
                     "type": "boolean"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "auto_dial",
+                      "outbound_transfer",
+                      "inbound"
+                    ]
                   }
                 }
               }
@@ -235,7 +313,9 @@
                         "campaign_id",
                         "campaign",
                         "active",
-                        "has_token"
+                        "has_token",
+                        "whitelist",
+                        "mode"
                       ],
                       "properties": {
                         "id": {
@@ -270,6 +350,23 @@
                         },
                         "has_token": {
                           "type": "boolean"
+                        },
+                        "whitelist": {
+                          "type": "string",
+                          "enum": [
+                            "whitelisted",
+                            "pending",
+                            "unsupported",
+                            "unknown"
+                          ]
+                        },
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "auto_dial",
+                            "outbound_transfer",
+                            "inbound"
+                          ]
                         }
                       }
                     },
@@ -371,6 +468,14 @@
                   },
                   "active": {
                     "type": "boolean"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "auto_dial",
+                      "outbound_transfer",
+                      "inbound"
+                    ]
                   }
                 }
               }
@@ -406,7 +511,9 @@
                         "campaign_id",
                         "campaign",
                         "active",
-                        "has_token"
+                        "has_token",
+                        "whitelist",
+                        "mode"
                       ],
                       "properties": {
                         "id": {
@@ -441,6 +548,23 @@
                         },
                         "has_token": {
                           "type": "boolean"
+                        },
+                        "whitelist": {
+                          "type": "string",
+                          "enum": [
+                            "whitelisted",
+                            "pending",
+                            "unsupported",
+                            "unknown"
+                          ]
+                        },
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "auto_dial",
+                            "outbound_transfer",
+                            "inbound"
+                          ]
                         }
                       }
                     },
@@ -716,6 +840,240 @@
           },
           "422": {
             "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/bots/campaigns/{campaign}": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "name": "campaign",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "put": {
+        "tags": [
+          "Bots"
+        ],
+        "operationId": "assignCampaignBot",
+        "summary": "Choose the bot (or none) that takes the answered calls of one campaign or group",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "bot_id"
+                ],
+                "properties": {
+                  "bot_id": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Bot chosen",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "campaign_id",
+                        "bot_id"
+                      ],
+                      "properties": {
+                        "campaign_id": {
+                          "type": "integer"
+                        },
+                        "bot_id": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/bots/ping": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Bots"
+        ],
+        "operationId": "pingVoiceBots",
+        "summary": "Live ping of every bot server: ICMP echo time (or the SIP OPTIONS time when only that answers) in milliseconds, the SIP time apart, down, or unsupported for a private address or a range",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ping results",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "pings",
+                        "checked_at"
+                      ],
+                      "properties": {
+                        "pings": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "bot_id",
+                              "status",
+                              "ms",
+                              "sip_ms"
+                            ],
+                            "properties": {
+                              "bot_id": {
+                                "type": "integer"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "up",
+                                  "down",
+                                  "unsupported"
+                                ]
+                              },
+                              "ms": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "sip_ms": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "checked_at": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
           }
         }
       }

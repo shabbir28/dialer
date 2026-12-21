@@ -1,5 +1,5 @@
-.phone-layout { display: grid; grid-template-columns: minmax(0, 440px) minmax(240px, 340px); justify-content: center; align-items: stretch; gap: 20px; min-height: 560px; }
-.phone { overflow: hidden; container-type: inline-size; width: 100%; max-width: 440px; margin-inline: auto; }
+.phone-layout { display: grid; grid-template-columns: minmax(0, 540px) minmax(240px, 340px); justify-content: center; align-items: stretch; gap: 20px; min-height: 560px; }
+.phone { overflow: hidden; container-type: inline-size; width: 100%; max-width: 540px; margin-inline: auto; }
 .phone > header { display: grid; grid-template-columns: minmax(0, 1fr) 88px auto; align-items: end; gap: 4px 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
 .phone-line { display: grid; min-width: 0; gap: 3px; }
 .phone-line label { color: var(--quiet); font-size: 11px; line-height: 14px; }
@@ -254,3 +254,27 @@
 
 /* Super admin: the number cards are dropdowns */
 .phone-number-card select { width: 100%; min-width: 0; margin: 2px 0; padding: 3px 6px; font-size: 12.5px; font-weight: 650; font-variant-numeric: tabular-nums; text-overflow: ellipsis; }
+
+/* Transfer panel: coloured transfer types and a small dial pad. */
+.phone .btn.xfer { min-height: 38px; padding: 0 16px; border-radius: 10px; font-weight: 600; border: 1px solid var(--line); transition: background .12s, border-color .12s, color .12s, box-shadow .12s; }
+.phone .btn.xfer-warm { color: #b45309; border-color: color-mix(in srgb, #f59e0b 55%, transparent); background: color-mix(in srgb, #f59e0b 12%, transparent); }
+.phone .btn.xfer-warm:hover { background: color-mix(in srgb, #f59e0b 22%, transparent); }
+.phone .btn.xfer-warm[aria-pressed='true'] { color: #fff; border-color: #d97706; background: linear-gradient(135deg, #f59e0b, #ea580c); box-shadow: 0 2px 10px color-mix(in srgb, #ea580c 40%, transparent); }
+:root[data-theme='dark'] .phone .btn.xfer-warm:not([aria-pressed='true']) { color: #fbbf24; }
+.phone .btn.xfer-blind[aria-pressed='true'], .phone .btn.xfer-queue[aria-pressed='true'] { background: var(--selected); border-color: var(--accent); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.xfer-pad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-width: 260px; width: 100%; margin: 0 auto; }
+.xfer-pad button { height: 36px; border: 1px solid var(--line); border-radius: 10px; background: var(--subtle); color: var(--ink); font-size: 16px; font-weight: 600; display: grid; place-items: center; cursor: pointer; }
+.xfer-pad button:hover { border-color: var(--accent); }
+.xfer-pad button:active { background: var(--selected); }
+.xfer-pad .xfer-pad-aux { font-size: 12px; font-weight: 500; color: var(--quiet); }
+
+/* Less empty space only (same sizes and look): tighter gaps and paddings, no stray paragraph margins. */
+.phone-body { gap: 10px; padding: 12px 14px; }
+.phone-keys { gap: 10px 18px; }
+.phone-options { padding-top: 10px; }
+.phone-active > p { margin: 0; }
+.phone-active .phone-lead { margin: 0; }
+.phone-active .phone-live { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 0; margin: 0; padding: 6px 10px; }
+.phone-transfer { gap: 8px; }
+.phone-transfer .field { gap: 4px; }
+.phone-active .phone-mic { gap: 4px; }

@@ -49,4 +49,20 @@ final class TrunkHealthTest extends WorkspaceTestCase
         $this->asMember($outsider);
         $this->getJson($url)->assertNotFound();
     }
+
+    public function test_the_live_trunk_ping_lists_every_trunk_and_never_probes_a_private_address(): void
+    {
+        [$user, $org] = $this->member('owner', 'admin');
+        [$outsider] = $this->member();
+        foreach ([['Private trunk', 'TRNK1', '10.0.0.5'], ['Named trunk', 'TRNK2', 'sip.carrier.example']] as [$name, $code, $host]) {
+            ConfigurationRecord::forceCreate(['organization_id' => $org->id, 'kind' => 'sip-profiles', 'name' => $name, 'version' => 1,
+                'fields' => ['asset_code' => $code, 'host' => $host, 'port' => 5060, 'transport' => 'UDP', 'status' => 'Active']]);
+        }
+        $this->asMember($user);
+        $url = '/api/v1/organizations/'.$org->id.'/carrier-assets/ping';
+        $this->getJson($url)->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertJsonCount(2, 'data.pings')
+            ->assertJsonPath('data.pings.0.status', 'unsupported')->assertJsonPath('data.pings.1.status', 'unsupported')->assertJsonPath('data.pings.0.ms', null);
+        $this->asMember($outsider);
+        $this->getJson($url)->assertNotFound();
+    }
 }

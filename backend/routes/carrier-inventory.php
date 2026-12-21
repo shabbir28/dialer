@@ -9,6 +9,7 @@ use App\Modules\Carriers\ExtensionImportController;
 Route::post('organizations/{organization}/carrier-assets/extensions/import',ExtensionImportController::class)->whereNumber('organization');
 
 Route::get('organizations/{organization}/carrier-assets/health', \App\Modules\Carriers\TrunkHealthController::class)->whereNumber('organization')->name('carriers.health');
+Route::get('organizations/{organization}/carrier-assets/ping', \App\Modules\Carriers\TrunkPingController::class)->whereNumber('organization')->middleware('throttle:90,1')->name('carriers.ping');
 
 Route::prefix('organizations/{organization}/carrier-assets')->whereNumber('organization')->name('carriers.')->controller(RegistryController::class)->group(function (): void {
     Route::get('', 'index')->name('index');

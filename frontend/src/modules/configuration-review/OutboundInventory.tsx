@@ -14,6 +14,7 @@ import { ExtensionImport } from './ExtensionImport'
 import { nextExtensionNumber } from './nextExtensionNumber'
 import { RecordForm, Review, type RecordRow } from './workspace'
 import { SipHeaderRows, TrunkConditions, TrunkRehearsal, normalizeTrunkConditions, type TrunkCondition } from './TrunkTools'
+import { useTrunkPing } from './TrunkLivePing'
 import { TrunkHealthPanel, latencyLabel, type TrunkHealthData } from './TrunkHealthPanel'
 import '../management/outbound.css'
 
@@ -76,6 +77,7 @@ export function OutboundInventory({kind}:{kind:Kind}){
     queryFn:({signal})=>readDirectory<Profile>(profileUrl,signal)})
   const health=useQuery({queryKey:['trunk-health',orgId],enabled:!!orgId&&trunk,refetchInterval:60000,
     queryFn:({signal})=>apiRequest<TrunkHealthData>(base+'/carrier-assets/health',{signal})})
+  const pingCell=useTrunkPing(base,!!orgId&&trunk)
   const profileByCode=new Map(profiles.data?.map(profile=>[profile.fields.asset_code,profile]))
   const entries:Entry[]=(inventory.data??[]).filter(item=>item.kind===kind).map(item=>({...item,profile:profileByCode.get(item.code)}))
   const current=entries.filter(entry=>!entry.archived_at)
@@ -124,7 +126,7 @@ export function OutboundInventory({kind}:{kind:Kind}){
       {id:'host',label:'Address',value:(entry:Entry)=>profileValue(entry,'host')},
       {id:'port',label:'Port',value:(entry:Entry)=>profileValue(entry,'port')},
       {id:'transport',label:'Transport',value:(entry:Entry)=>profileValue(entry,'transport')},
-      {id:'latency',label:'Latency (ms)',value:(entry:Entry)=>latencyLabel(health.data?.data,entry.name)},
+      {id:'latency',label:'Ping',value:(entry:Entry)=>latencyLabel(health.data?.data,entry.name),render:(entry:Entry)=>pingCell(entry.name)},
       {id:'auth',label:'Auth',value:(entry:Entry)=>profileValue(entry,'auth')},
       {id:'prefix',label:'Tech prefix',value:(entry:Entry)=>profileValue(entry,'tech_prefix')},
       statusColumn,
