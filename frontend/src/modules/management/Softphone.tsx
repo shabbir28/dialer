@@ -370,8 +370,11 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const webrtc = useQuery({
     queryKey: ['softphone-webrtc', org, session?.id, extension?.number],
     queryFn: ({ signal }) => apiRequest<BrowserPhoneDetails>(base + '/webrtc', { signal }),
-    enabled: canUseBrowserPhone && !!extension && paused === false,
+    // The phone stays connected while the member is paused too (a paused member only stops receiving calls).
+    enabled: canUseBrowserPhone && !!extension,
     gcTime: 0,
+    staleTime: 10 * 60_000,
+    refetchOnWindowFocus: false,
   })
   const rehearsalSequence = useRef(0)
   const [waiting, setWaiting] = useState<{ line: number; caller: string }[]>([])
@@ -380,10 +383,12 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const nextInbound = waiting[0]
   const offerReady = !!lineId && canReceive && !changingControls && phase === 'idle' && !saving && !requestingAction
   const phoneDetails = webrtc.data?.data
-  const browser = useBrowserPhone(canUseBrowserPhone && !paused && phoneDetails?.extension === extension?.number ? phoneDetails : undefined, {
+  const browser = useBrowserPhone(canUseBrowserPhone && phoneDetails?.extension === extension?.number ? phoneDetails : undefined, {
     acceptsInvites: () => ready && !pauseRequested.current && !changingControls,
     canOffer: () => offerReady && !pauseRequested.current,
-    confirmOffer: async () => {
+    confirmOffer: async (auto) => {
+      // A call the auto dialer hands over is answered at once when this screen already knows the member is ready: no round trip first.
+      if (auto && ready && canReceive && !!lineId && !pauseRequested.current) { queueCallRef.current = false; return true }
       if (Date.now() - takeAt.current < 20_000) { queueCallRef.current = true; return true }
       const { data } = await apiRequest<{ paused: boolean; can_receive: boolean; extension: PhoneLine | null; queue_call?: boolean }>(base + '/extension')
       queueCallRef.current = data.queue_call === true
@@ -422,19 +427,20 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       finish(answered ? 'completed' : directionRef.current === 'inbound' ? 'missed' : 'cancelled', transferRef.current)
     },
   }, noise)
-  // The call server tells us when the customer really answers.
+  // The call server tells us when the customer really answers. It keeps asking while the agent has another tab or window
+  // in front: otherwise the answer is missed, the screen stays on Ringing and the customer's voice stays muted.
   const progress = useQuery({
     queryKey: ['softphone-live', org, dialedAt],
     queryFn: ({ signal }) => apiRequest<{ state: string; connected_seconds: number | null; recording?: boolean }>(base + '/live?since=' + encodeURIComponent(dialedAt), { signal }),
     enabled: liveMode && directionRef.current === 'outbound' && (phase === 'ringing' || phase === 'connected') && dialedAt !== '',
-    refetchInterval: phase === 'ringing' ? 1000 : 4000, gcTime: 0, retry: false,
+    refetchInterval: phase === 'ringing' ? 1000 : 4000, refetchIntervalInBackground: true, gcTime: 0, retry: false,
   })
   const recordingFlag = progress.data?.data.recording
   useEffect(() => { if (recordingFlag !== undefined && phase === 'connected') setRecordingOn(recordingFlag) }, [recordingFlag, phase])
   const consult = useQuery({
     queryKey: ['softphone-warm', org, warmWith],
     queryFn: ({ signal }) => apiRequest<{ state: string; consult_joined: boolean }>(base + '/warm-transfer', { signal }),
-    enabled: warm === 'consulting', refetchInterval: 1000, gcTime: 0, retry: false,
+    enabled: warm === 'consulting', refetchInterval: 1000, refetchIntervalInBackground: true, gcTime: 0, retry: false,
   })
   const consultJoined = consult.data?.data.consult_joined === true
   // The consulted extension never picked up (busy, no answer): bring the agent back to the customer instead of waiting forever.

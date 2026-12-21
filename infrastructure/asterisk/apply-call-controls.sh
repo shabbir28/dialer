@@ -15,6 +15,17 @@ ensure_line() { grep -qxF "$2" "$1" || printf '\n%s\n' "$2" >> "$1"; }
 backup /etc/asterisk/extensions_dialer.conf
 install -m 0640 -o root -g asterisk "$here/extensions_dialer.conf" /etc/asterisk/extensions_dialer.conf
 install -m 0640 -o root -g asterisk "$here/confbridge_dialer.conf" /etc/asterisk/confbridge_dialer.conf
+
+# Hold music that callers hear while they wait in the queues (Asterisk's default class, directory moh): the dialer's
+# hold-music clips (backend/resources/hold-music, 16 kHz WAV), installed as wav16 so Asterisk plays them directly.
+install -d -m 0755 -o asterisk -g asterisk /var/lib/asterisk/moh
+for clip in "$here"/../../backend/resources/hold-music/*.wav; do
+  install -m 0644 -o asterisk -g asterisk "$clip" "/var/lib/asterisk/moh/$(basename "${clip%.wav}").wav16"
+done
+# Debian's Asterisk reads the default class from its data directory (/usr/share/asterisk/moh, the package's GSM files):
+# the default class plays the directory above instead.
+backup /etc/asterisk/musiconhold.conf
+sed -i 's|^directory=moh$|directory=/var/lib/asterisk/moh|' /etc/asterisk/musiconhold.conf
 backup /etc/asterisk/confbridge.conf; ensure_line /etc/asterisk/confbridge.conf '#include confbridge_dialer.conf'
 [[ -e /var/lib/dialer-asterisk/queues_dialer.conf ]] || install -m 0640 -o www-data -g asterisk /dev/null /var/lib/dialer-asterisk/queues_dialer.conf
 backup /etc/asterisk/queues.conf; ensure_line /etc/asterisk/queues.conf '#include /var/lib/dialer-asterisk/queues_dialer.conf'
@@ -66,6 +77,7 @@ asterisk -rx 'manager reload' >/dev/null
 asterisk -rx 'module reload app_confbridge.so' >/dev/null
 asterisk -rx 'module reload app_queue.so' >/dev/null
 asterisk -rx 'dialplan reload' >/dev/null
+asterisk -rx 'moh reload' >/dev/null
 systemctl restart php8.4-fpm custom-dialer-calls custom-dialer-voice custom-dialer-autodial
 # Regenerate the DID routes (now with recording) and the queue members from the extension list
 SYNC=$(mktemp /tmp/dialer-sync.XXXXXX.php)

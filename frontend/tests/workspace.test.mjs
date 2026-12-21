@@ -156,3 +156,23 @@ test('workspace API handles invalid JSON responses and preserves HTTP error stat
   }
   assert.equal(fetch.mock.callCount(), 3)
 })
+
+test('a request the page started early is used once, and only while it is fresh', async (t) => {
+  const previousLocation = Object.getOwnPropertyDescriptor(globalThis, 'location')
+  Object.defineProperty(globalThis, 'location', { value: { hostname: '127.0.0.1' }, configurable: true })
+  t.after(() => {
+    if (previousLocation) Object.defineProperty(globalThis, 'location', previousLocation)
+    else delete globalThis.location
+    delete globalThis.__earlyRequests
+  })
+  const answer = (name) => { const rid = randomUUID(); return new Response(JSON.stringify({ data: { name }, meta: { request_id: rid } }), { status: 200, headers: { 'Content-Type': 'application/json', 'X-Request-ID': rid } }) }
+  const fetch = t.mock.method(globalThis, 'fetch', async () => answer('network'))
+  globalThis.__earlyRequests = { '/api/v1/auth/me': { at: Date.now(), response: Promise.resolve(answer('early')) } }
+  assert.equal((await apiRequest('/api/v1/auth/me')).data.name, 'early')
+  assert.equal(fetch.mock.callCount(), 0, 'the early answer replaced the request')
+  assert.equal((await apiRequest('/api/v1/auth/me')).data.name, 'network', 'it is used only once')
+  globalThis.__earlyRequests = { '/api/v1/auth/me': { at: Date.now() - 60_000, response: Promise.resolve(answer('stale')) } }
+  assert.equal((await apiRequest('/api/v1/auth/me')).data.name, 'network', 'a stale one is ignored')
+  globalThis.__earlyRequests = { '/api/v1/auth/me': { at: Date.now(), response: Promise.resolve(null) } }
+  assert.equal((await apiRequest('/api/v1/auth/me')).data.name, 'network', 'a failed early request falls back to a normal one')
+})

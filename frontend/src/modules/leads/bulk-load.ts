@@ -1,4 +1,5 @@
 // Reading phone numbers and spreadsheet rows for the bulk lead loader. Nothing here touches the network.
+import { readSheet } from 'read-excel-file/browser'
 
 export type Cell = string | number | boolean | Date | null | undefined
 export interface ParsedSheet { header: string[]; rows: string[][] }
@@ -75,7 +76,6 @@ export async function readSheetFile(file: File): Promise<ParsedSheet> {
   const name = file.name.toLowerCase()
   let grid: Cell[][]
   if (name.endsWith('.xlsx')) {
-    const { readSheet } = await import('read-excel-file/browser')
     grid = (await readSheet(file)) as Cell[][]
   } else if (name.endsWith('.csv') || name.endsWith('.txt') || file.type === 'text/csv') {
     grid = parseCsv(await file.text())

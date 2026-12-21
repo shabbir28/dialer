@@ -251,4 +251,16 @@ allow=ulaw,alaw
         $this->getJson($url)->assertOk()->assertJsonPath('data.available', false)->assertJsonPath('data.password', null);
         unlink($file);
     }
+
+    public function test_the_browser_phone_stays_available_while_the_member_is_paused(): void
+    {
+        $url = '/api/v1/organizations/'.$this->org->id.'/softphone/webrtc';
+        $file = tempnam(sys_get_temp_dir(), 'ep');
+        config(['dialer.softphone.secret' => 'synthetic-webrtc-secret', 'dialer.softphone.endpoints_file' => $file, 'dialer.call_provider' => 'asterisk']);
+        $this->assignExtension();
+        DB::table('organization_memberships')->where('organization_id', $this->org->id)->where('user_id', $this->user->id)->update(['agent_paused' => true]);
+
+        $this->getJson($url)->assertOk()->assertJsonPath('data.available', true)->assertJsonPath('data.username', '1001');
+        unlink($file);
+    }
 }

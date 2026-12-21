@@ -1,6 +1,6 @@
 import { isOutboundCallback } from './outbound-callback'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Registerer, RegistererState, SessionState, UserAgent, type Invitation } from 'sip.js'
+import { Registerer, RegistererState, SessionState, UserAgent, UserAgentState, type Invitation } from 'sip.js'
 import { SessionDescriptionHandler } from 'sip.js/lib/platform/web'
 
 export type BrowserPhoneDetails = { available: boolean; server: string | null; extension: string | null; username: string | null; password: string | null }
@@ -9,11 +9,18 @@ export type BrowserPhoneState = 'off' | 'connecting' | 'ready' | 'in-call' | 'fa
 /** How long after pressing Call a ring from the call server is accepted as our own call. */
 const EXPECT_MS = 45_000
 
-type Handlers = { acceptsInvites: () => boolean; canOffer: () => boolean; confirmOffer: () => Promise<boolean>; onAnswered: () => void; onEnded: (answered: boolean) => void }
+/** How often the phone checks that it is still connected and registered, and how long a confirmed ring stays confirmed. */
+const WATCHDOG_MS = 4_000
+const CONFIRMED_MS = 5_000
+
+type Handlers = { acceptsInvites: () => boolean; canOffer: () => boolean; confirmOffer: (auto: boolean) => Promise<boolean>; onAnswered: () => void; onEnded: (answered: boolean) => void }
 
 /**
  * Browser phone. It registers the signed-in member's extension with the call server over a secure WebSocket and picks
  * up the call that the member has just asked for. Any other ring is offered to the member to answer or decline.
+ *
+ * It is meant to be always on: the connection is kept alive, and when it drops (network change, sleep, a restart of the call
+ * server) it reconnects and registers again by itself, for as long as the page is open, so a call finds the phone ready.
  */
 export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handlers: Handlers, noiseReduction = true) {
   const [state, setState] = useState<BrowserPhoneState>('off')
@@ -30,6 +37,8 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
   const expectedNumber = useRef<string | null>(null)
   const expectUntil = useRef(0)
   const session = useRef<Invitation | null>(null)
+  // When the server last allowed a ring: answering it a moment later does not ask again.
+  const confirmedAt = useRef(0)
   const callbacks = useRef(handlers)
   const noise = useRef(noiseReduction)
   noise.current = noiseReduction
@@ -92,8 +101,10 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
             } else {
               // Any other ring (a call to this extension, or a transfer): let the member choose.
               audio.muted = false
-              void callbacks.current.confirmOffer().catch(() => false).then(allowed => {
+              const autoCall = invitation.request.getHeader('X-Auto-Dial') === '1' || invitation.remoteIdentity.displayName === 'AutoDial'
+              void callbacks.current.confirmOffer(autoCall).catch(() => false).then(allowed => {
                 if (stopped || session.current !== invitation || invitation.state !== SessionState.Initial) return
+                if (allowed) confirmedAt.current = Date.now()
                 if (!allowed || !callbacks.current.canOffer() || !callbacks.current.acceptsInvites()) {
                   void invitation.reject({ statusCode: 486 }).catch(() => undefined)
                   return
@@ -106,14 +117,18 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
     adoptRef.current = adopt
     const agent = new UserAgent({
       uri,
-      transportOptions: { server },
+      // Pings keep the connection open through routers and let a silent drop be noticed within seconds.
+      transportOptions: { server, keepAliveInterval: 10, connectionTimeout: 8 },
       authorizationUsername: username,
       authorizationPassword: password,
       logLevel: 'error',
       // The call server's own STUN service lets the browser tell it the public address behind a home or office router;
       // without it the server would send sound to a private address and nothing would be heard.
-      sessionDescriptionHandlerFactoryOptions: { peerConnectionConfiguration: { iceServers: [{ urls: 'stun:' + window.location.hostname + ':3478' }] } },
+      // Candidates are gathered ahead of time (the pool) and gathering never holds an answer for long, so a call connects at once.
+      sessionDescriptionHandlerFactoryOptions: { iceGatheringTimeout: 2000, peerConnectionConfiguration: { iceServers: [{ urls: 'stun:' + window.location.hostname + ':3478' }], iceCandidatePoolSize: 2 } },
       delegate: {
+        onDisconnect: () => { if (!stopped) { setState((current) => (current === 'in-call' ? current : 'connecting')); window.setTimeout(() => void keepOn(), 500) } },
+        onConnect: () => { if (!stopped) void keepOn() },
         onInvite: (invitation) => {
           const expected = isOutboundCallback(expectedNumber.current, expectUntil.current, invitation.remoteIdentity.uri.user, invitation.remoteIdentity.displayName, Date.now())
           if (!stopped && session.current && !expected && !waitingInv.current && session.current.state === SessionState.Established && callbacks.current.acceptsInvites()) {
@@ -133,26 +148,51 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
         },
       },
     })
-    const registerer = new Registerer(agent, { expires: 300 })
+    const registerer = new Registerer(agent, { expires: 120 })
     registerer.stateChange.addListener((next) => {
       if (stopped) return
       if (next === RegistererState.Registered) { setState((current) => (current === 'in-call' ? current : 'ready')); setProblem('') }
       if (next === RegistererState.Unregistered) setState((current) => (current === 'in-call' ? current : 'connecting'))
     })
-    // A brand-new extension needs a moment before the call server knows it, so registering is retried for a short while.
-    const connect = async () => {
-      await agent.start()
-      for (let attempt = 1; !stopped; attempt++) {
-        try { await registerer.register(); return } catch {
-          if (attempt >= 8) throw new Error('register')
-          await new Promise((resolve) => window.setTimeout(resolve, 3000))
-        }
-      }
+    // Brings the phone back whenever it is not connected and registered: used at start and again on every drop, network change,
+    // return to the tab and watchdog tick. A brand-new extension needs a moment before the call server knows it, so the first tries may fail.
+    let busy = false
+    let failures = 0
+    const keepOn = async () => {
+      if (stopped || busy) return
+      busy = true
+      try {
+        if (agent.state !== UserAgentState.Started) await agent.start()
+        else if (!agent.isConnected()) await agent.reconnect()
+        if (registerer.state !== RegistererState.Registered) await registerer.register()
+        failures = 0
+      } catch {
+        failures++
+        if (!stopped && failures >= 4) { setState((current) => (current === 'in-call' ? current : 'failed')); setProblem('The browser phone could not reach the call server. It keeps trying.') }
+      } finally { busy = false }
     }
-    connect().catch(() => { if (!stopped) { setState('failed'); setProblem('The browser phone could not reach the call server.') } })
+    const watchdog = window.setInterval(() => {
+      if (!stopped && (agent.state !== UserAgentState.Started || !agent.isConnected() || registerer.state !== RegistererState.Registered)) void keepOn()
+    }, WATCHDOG_MS)
+    const wake = () => { if (document.visibilityState !== 'hidden') void keepOn() }
+    window.addEventListener('online', wake)
+    document.addEventListener('visibilitychange', wake)
+    void keepOn()
+    // The first call should not wait for the browser's microphone set-up: ask for access now (nothing is recorded) when it is not refused.
+    void (async () => {
+      try {
+        const permission = await navigator.permissions?.query({ name: 'microphone' as PermissionName })
+        if (permission?.state === 'denied') { setProblem('The microphone is blocked. Allow it in the browser so calls can be answered.'); return }
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+        stream.getTracks().forEach((track) => track.stop())
+      } catch { /* the browser asks again when a call is answered */ }
+    })()
 
     return () => {
       stopped = true
+      window.clearInterval(watchdog)
+      window.removeEventListener('online', wake)
+      document.removeEventListener('visibilitychange', wake)
       expectUntil.current = 0
       waitingInv.current = null; setWaiting(null)
       setIncoming(null)
@@ -166,7 +206,8 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
   const answerIncoming = useCallback(() => {
     const current = session.current
     if (!current || current.state !== SessionState.Initial) return
-    void callbacks.current.confirmOffer().catch(() => false).then(allowed => {
+    const recently = Date.now() - confirmedAt.current < CONFIRMED_MS
+    void (recently ? Promise.resolve(true) : callbacks.current.confirmOffer(false).catch(() => false)).then(allowed => {
       if (session.current !== current || current.state !== SessionState.Initial) return
       if (!allowed || !callbacks.current.acceptsInvites()) {
         void current.reject({ statusCode: 486 }).catch(() => undefined)

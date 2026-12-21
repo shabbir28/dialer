@@ -115,3 +115,19 @@
 :root .shell .sidebar nav .nav-group > .group-switch .nav-tile svg, :root .shell .sidebar nav > .nav-link .nav-tile svg { width: 17px; height: 17px; }
 :root .shell .sidebar nav .nav-group > .nav-link .nav-tile { width: 22px; height: 22px; }
 :root .shell .sidebar nav .nav-group > .nav-link .nav-tile svg { width: 15px; height: 15px; }
+
+/* Collapse / expand button: a round handle on the sidebar's top-right edge, a little below the top */
+.sidebar-toggle { display: none; }
+@media (min-width: 1001px) {
+  :root .shell > .sidebar-toggle {
+    display: grid; place-items: center; position: fixed; z-index: 40; top: 64px;
+    left: calc(8px + var(--sidebar) - 15px); width: 30px; height: 30px; padding: 0; border-radius: 999px;
+    border: 1px solid var(--rail-line, var(--line)); background: var(--surface, #fff); color: var(--rail-muted, var(--quiet));
+    box-shadow: 0 2px 8px rgba(15, 23, 42, .16); cursor: pointer; transition: left .18s ease, background .12s, color .12s;
+  }
+  :root .shell > .sidebar-toggle:hover { background: var(--accent-tint); color: var(--accent); }
+  :root .shell > .sidebar-toggle:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 2px; }
+  :root .shell > .sidebar-toggle svg { width: 16px; height: 16px; }
+}
+/* A collapsed rail is too narrow for a scrollbar gutter */
+:root .shell.is-collapsed .sidebar > nav { scrollbar-gutter: auto; overflow-x: hidden; }

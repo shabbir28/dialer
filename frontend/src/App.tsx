@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   createBrowserRouter,
@@ -57,6 +57,13 @@ import './reference-theme.css'
 import './topbar.css'
 import './mode-switch.css'
 import { setAppMode, useAppMode } from './app-mode'
+import { AccessPage, AuditPage, LoginPage } from './identity'
+import Overview from './Overview'
+import FoundationConsole from './FoundationConsole'
+import AgentPortal from './modules/agents/AgentPortal'
+import ApiReference from './ApiReference'
+import { UsersModule } from './modules/users/UsersModule'
+import { modulePages } from './workspace-pages'
 import './sidebar.css'
 import './ref-theme.css'
 import './sign-in.css'
@@ -65,64 +72,52 @@ import './ui-refresh.css'
 import './button-system.css'
 import './table-system.css'
 
-const PermittedModules = lazy(async () => {
-  const { modulePages } = await import('./workspace-pages')
-  function Tools() {
-    const { session, orgId } = useWorkspace()
-    const path = useLocation().pathname.replace(/^\/tools/, '') || '/'
-    const available = [...foundationPages, ...modulePages].filter(
-      (page) =>
-        !['/', '/agent', '/supervisor', '/sign-in'].includes(page.path) &&
-        canOpenPage(page, session),
-    )
-    const selected = available.find((page) => page.path === path)
-    return (
-      <ConsoleFrame name="Contact center tools" requiresOrg={false}>
-        {path === '/' ? (
-          <>
-            <h1>Permitted modules</h1>
-            {Object.entries(directorySections(available)).map(([group, paths]) => {
-              const links = paths
-                .map((path) => available.find((page) => page.path === path))
-                .filter((page) => page !== undefined)
-              return (
-                links.length > 0 && (
-                  <section key={group} className="mt-6">
-                    <h2>{group}</h2>
-                    <div className="tool-directory">
-                      {links.map((page) => (
-                        <Link key={page.path} to={'/tools' + page.path}>
-                          <DestinationIcon path={page.path} fallback={page.icon} />
-                          {page.title}
-                        </Link>
-                      ))}
-                    </div>
-                  </section>
-                )
+function PermittedModules() {
+  const { session, orgId } = useWorkspace()
+  const path = useLocation().pathname.replace(/^\/tools/, '') || '/'
+  const available = [...foundationPages, ...modulePages].filter(
+    (page) =>
+      !['/', '/agent', '/supervisor', '/sign-in'].includes(page.path) &&
+      canOpenPage(page, session),
+  )
+  const selected = available.find((page) => page.path === path)
+  return (
+    <ConsoleFrame name="Contact center tools" requiresOrg={false}>
+      {path === '/' ? (
+        <>
+          <h1>Permitted modules</h1>
+          {Object.entries(directorySections(available)).map(([group, paths]) => {
+            const links = paths
+              .map((path) => available.find((page) => page.path === path))
+              .filter((page) => page !== undefined)
+            return (
+              links.length > 0 && (
+                <section key={group} className="mt-6">
+                  <h2>{group}</h2>
+                  <div className="tool-directory">
+                    {links.map((page) => (
+                      <Link key={page.path} to={'/tools' + page.path}>
+                        <DestinationIcon path={page.path} fallback={page.icon} />
+                        {page.title}
+                      </Link>
+                    ))}
+                  </div>
+                </section>
               )
-            })}
-          </>
-        ) : selected ? (
-          <Shielded
-            key={`${session?.id}-${selected.path}-${selected.requiresOrg ? orgId : 'platform'}`}
-            page={selected}
-          />
-        ) : (
-          <ErrorState message="You do not have access to this module." />
-        )}
-      </ConsoleFrame>
-    )
-  }
-  return { default: Tools }
-})
-const LoginPage = lazy(() => import('./identity').then((module) => ({ default: module.LoginPage })))
-const Overview = lazy(() => import('./Overview'))
-const FoundationConsole = lazy(() => import('./FoundationConsole'))
-const AgentPortal = lazy(() => import('./modules/agents/AgentPortal'))
-const ApiReference = lazy(() => import('./ApiReference'))
-const AccessPage = lazy(() => import('./identity').then((module) => ({ default: module.AccessPage })))
-const AuditPage = lazy(() => import('./identity').then((module) => ({ default: module.AuditPage })))
-const UsersModule = lazy(() => import('./modules/users/UsersModule').then((module) => ({ default: module.UsersModule })))
+            )
+          })}
+        </>
+      ) : selected ? (
+        <Shielded
+          key={`${session?.id}-${selected.path}-${selected.requiresOrg ? orgId : 'platform'}`}
+          page={selected}
+        />
+      ) : (
+        <ErrorState message="You do not have access to this module." />
+      )}
+    </ConsoleFrame>
+  )
+}
 const publicPaths = new Set(['/lab', '/sign-in', '/foundation'])
 const foundationPages: WorkspacePage[] = [
   { path: '/', title: 'Overview', group: 'Workspace', icon: LayoutDashboard, Component: Overview },
@@ -268,15 +263,14 @@ function Shielded({ page }: { page: WorkspacePage }) {
       )
   }
   return (
-    <Suspense fallback={<Skeleton label="Loading page" variant={page.path === '/admin/dashboard' || page.path === '/' ? 'dashboard' : 'table'} />}>
-      <page.Component />
-    </Suspense>
+    <page.Component />
   )
 }
 function WorkspaceBoot() {
   const widths = ['w80', 'w60', 'w70', 'w50', 'w80', 'w60', 'w70', 'w50']
   return (
-    <div className="workspace-boot" role="status" aria-busy="true">
+    // When the page has already been loading for a while the start-up loader is shown at once, not faded in a second time.
+    <div className={'workspace-boot' + (performance.now() > 300 ? ' wb-now' : '')} role="status" aria-busy="true">
       <span className="sr-only">Loading workspace…</span>
       <aside className="wb-side">
         <i className="wb-logo" />
@@ -331,9 +325,7 @@ function ProductLayout(props: Parameters<typeof AdminLayout>[0]) {
   if (path === '/sign-in')
     return (
       <AuthLayout>
-        <Suspense fallback={<Skeleton />}>
-          <LoginPage />
-        </Suspense>
+        <LoginPage />
       </AuthLayout>
     )
   if (session && (path === '/lab' || path === '/foundation') && session.role !== 'super_admin')
@@ -351,10 +343,10 @@ function ProductLayout(props: Parameters<typeof AdminLayout>[0]) {
     if (!session) return <Navigate to="/sign-in" replace state={{ next: path + search }} />
     if (session.role === 'agent') {
       return path === '/agent' ? (
-        <Suspense fallback={<Skeleton />}>
+        <>
           <AgentPortal />
           {props.toast && <div className="toast" role="status">{props.toast}</div>}
-        </Suspense>
+        </>
       ) : <Navigate replace to="/agent" />
     }
     const management = session.permissions.includes('identity.users.read')
@@ -376,14 +368,14 @@ function ProductLayout(props: Parameters<typeof AdminLayout>[0]) {
     if (path === '/supervisor' || path === '/supervisor/reports') return <SupervisorLayout />
     if (path === '/tools' || path.startsWith('/tools/'))
       return (
-        <Suspense fallback={<Skeleton />}>
+        <>
           <PermittedModules />
           {props.toast && (
             <div className="toast" role="status">
               {props.toast}
             </div>
           )}
-        </Suspense>
+        </>
       )
     if (!management)
       return (
@@ -421,29 +413,12 @@ function AdminLayout({
     return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', escape) }
   }, [overlay])
   const [search, setSearch] = useState('')
-  const [groupOverrides, setGroupOverrides] = useState<Record<string, boolean>>({})
+  const [overrideState, setGroupOverrides] = useState<{ path: string; open: Record<string, boolean> }>({ path: '', open: {} })
+  // Manual open/close choices only apply to the page they were made on; deriving this while rendering avoids a flash on navigation
+  const groupOverrides = overrideState.path === location.pathname ? overrideState.open : {}
   const [busy, setBusy] = useState(false)
   const [accountError, setAccountError] = useState('')
-  const [featurePages, setFeaturePages] = useState<WorkspacePage[] | null>(null)
-  const [loadFailed, setLoadFailed] = useState(false)
-  const [loadAttempt, setLoadAttempt] = useState(0)
-  const loadFeatures = Boolean(session) || !publicPaths.has(location.pathname)
-  useEffect(() => {
-    if (!loadFeatures || featurePages) return
-    let active = true
-    setLoadFailed(false)
-    import('./workspace-pages')
-      .then((module) => {
-        if (active) setFeaturePages(module.modulePages)
-      })
-      .catch(() => {
-        if (active) setLoadFailed(true)
-      })
-    return () => {
-      active = false
-    }
-  }, [loadFeatures, featurePages, loadAttempt])
-  const pages = featurePages ? [...foundationPages, ...featurePages] : foundationPages
+  const pages = [...foundationPages, ...modulePages]
   const previousActor = useRef(session?.id)
   useEffect(() => {
     if (previousActor.current !== undefined && previousActor.current !== session?.id) {
@@ -483,9 +458,6 @@ function AdminLayout({
   }, [mode, vicidialPage?.path, adminPath])
   const activeGroup = onSettingsHub ? 'Settings' : onAdminHub ? 'Admin' : page ? sectionOf(page) : ''
   const isOpen = (group: string) => groupOverrides[group] ?? (!session || group === activeGroup)
-  useEffect(() => {
-    setGroupOverrides({})
-  }, [location.pathname])
   const searchResults = overlay === 'search' ? nav.filter(p =>
     [menuLabels.get(p.path), p.title, sectionOf(p)].join(' ').toLowerCase().includes(search.trim().toLowerCase())
   ) : []
@@ -549,7 +521,7 @@ function AdminLayout({
                   aria-expanded={isOpen(group)}
                   onClick={(event) => {
                     const opening = !isOpen(group)
-                    setGroupOverrides(Object.fromEntries(visibleGroups.map((g) => [g, g === group ? opening : false])))
+                    setGroupOverrides({ path: location.pathname, open: Object.fromEntries(visibleGroups.map((g) => [g, g === group ? opening : false])) })
                     const section = event.currentTarget.closest('section')
                     if (opening && section) requestAnimationFrame(() => section.scrollIntoView({ block: 'nearest' }))
                   }}
@@ -605,17 +577,19 @@ function AdminLayout({
         Skip to content
       </a>
       <aside className="sidebar">{navContent()}</aside>
+      <button
+        type="button"
+        className="sidebar-toggle"
+        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        aria-expanded={!collapsed}
+        title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        onClick={() => setCollapsed(!collapsed)}
+      >
+        {collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
+      </button>
       <div className="workspace-body">
         <header className="topbar">
           <div className="top-leading">
-            <span className="desktop-toggle">
-              <IconButton
-                label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                onClick={() => setCollapsed(!collapsed)}
-              >
-                {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
-              </IconButton>
-            </span>
             <span className="mobile-toggle">
               <IconButton label="Open navigation" onClick={() => setOverlay('nav')}>
                 <Menu />
@@ -696,7 +670,7 @@ function AdminLayout({
         >
           <PageBoundary key={location.pathname}>
           <Routes>
-            <Route path="/lab" element={<Suspense fallback={<Skeleton label="Loading dashboard" />}><Overview /></Suspense>} />
+            <Route path="/lab" element={<Overview />} />
             {/* Old bookmarks of the dashboard keep working. */}
             <Route path="/admin" element={<Navigate replace to="/admin/dashboard" />} />
             <Route path="/admin/administration" element={session ? (
@@ -720,14 +694,7 @@ function AdminLayout({
             <Route
               path="*"
               element={
-                loadFailed ? (
-                  <ErrorState
-                    message="Workspace pages could not be loaded."
-                    retry={() => setLoadAttempt((n) => n + 1)}
-                  />
-                ) : featurePages === null ? (
-                  <Skeleton label="Loading workspace pages" variant={location.pathname === '/admin/dashboard' ? 'dashboard' : 'table'} />
-                ) : (
+                (
                   <EmptyState title="Page unavailable">
                     <Link to="/" className="text-link">
                       Return to overview
@@ -843,7 +810,7 @@ function AdminLayout({
     </div>
   )
 }
-const apiReference = <Suspense fallback={<Skeleton label="Loading API reference"/>}><ApiReference/></Suspense>
+const apiReference = <ApiReference />
 const router = createBrowserRouter([
   { path: '/api-reference', element: apiReference },
   { path: '/admin/api-reference', element: apiReference },

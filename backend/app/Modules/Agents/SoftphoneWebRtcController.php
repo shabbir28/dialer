@@ -10,18 +10,19 @@ use Illuminate\Http\JsonResponse;
 
 /**
  * Hands the browser phone its connection details. Every member with an enabled softphone extension gets
- * a browser-phone endpoint of their own, created on first use, and only while live calling through the call server is on.
+ * a browser-phone endpoint of their own, created on first use, and only while live calling through the call server is on (paused or not).
  */
 final class SoftphoneWebRtcController
 {
-    public function __invoke(SoftphoneRequest $request, int $organization, SoftphoneExtension $extensions, WebRtcEndpoints $endpoints, AgentDialerPolicy $dialer): JsonResponse
+    public function __invoke(SoftphoneRequest $request, int $organization, SoftphoneExtension $extensions, WebRtcEndpoints $endpoints): JsonResponse
     {
         DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
         $line = $extensions->resolve($organization, $request->user());
         $number = $line?->fields['number'] ?? '';
         $username = $line ? SoftphoneExtension::browserEndpoint($line, $request->user()) : '';
-        $available = config('dialer.call_provider') === 'asterisk' && ! $dialer->state($organization, $request->user())['paused']
-            && $endpoints->ensure($number, $username);
+        // The phone stays registered while the member is paused: pausing only stops calls being sent to them, and a phone that
+        // has to reconnect when they resume would miss the first call.
+        $available = config('dialer.call_provider') === 'asterisk' && $endpoints->ensure($number, $username);
         $url = (string) config('dialer.softphone.websocket_url');
         if ($url === '') {
             $url = ($request->isSecure() ? 'wss://' : 'ws://').$request->getHttpHost().'/ws';
