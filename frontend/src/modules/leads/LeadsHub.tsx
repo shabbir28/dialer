@@ -6,7 +6,6 @@ import { Records } from '../callbacks/workspace'
 import { CompliancePage } from '../compliance/workspace'
 import { SuppressionRegister } from '../compliance/SuppressionRegister'
 import { DncNumbers } from '../dnc/DncModule'
-import { LeadLoader } from './LeadLoader'
 import { SearchLead } from './SearchLead'
 import { Leads } from './workspace'
 import '../reports/vicidial-reports.css'
@@ -24,7 +23,6 @@ const MENU: { group: string; items: Item[] }[] = [
     { key: 'search', label: 'Search For A Lead', permission: 'leads.read', view: () => <SearchLead /> },
     { key: 'add-lead', label: 'Add A New Lead', permission: 'leads.manage', action: 'new-lead', view: () => <Leads /> },
     { key: 'dnc', label: 'Add-Delete DNC Number', permission: 'compliance.read', view: () => <DncNumbers /> },
-    { key: 'load', label: 'Load New Leads', permission: 'leads.manage', view: () => <LeadLoader /> },
   ] },
   { group: 'More', items: [
     { key: 'callbacks', label: 'Callbacks', permission: null, view: () => <Records kind="callbacks" /> },

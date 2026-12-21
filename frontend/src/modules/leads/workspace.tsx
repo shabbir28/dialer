@@ -68,7 +68,6 @@ export function Leads() {
     next.delete('action')
     setParams(next, { replace: true })
     if (action === 'new-list') setForm('list')
-    if (action === 'load') setForm(list ? 'import' : 'choose-import-list')
     if (action === 'new-lead') setForm(list ? 'lead' : 'choose-lead-list')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [action, lists.isSuccess])
@@ -191,7 +190,6 @@ export function Leads() {
       {list&&editable&&<Button onClick={()=>setForm('settings')}>Edit</Button>}
       {editable&&<Button onClick={()=>setForm('paste')}>Paste numbers</Button>}
       {editable&&<Button onClick={()=>setForm('file')}>Import file</Button>}
-      {editable&&<Button onClick={()=>setForm(list?'import':'choose-import-list')}>Import leads</Button>}
       {list&&<Button disabled={exporting} onClick={()=>void exportLeads(list)}>Export</Button>}
       {!list&&canManage&&<Button variant="primary" onClick={()=>setForm('list')}>New list</Button>}
     </PageHeader>
@@ -242,7 +240,6 @@ export function Leads() {
           <Button onClick={()=>setList(row)}>Open</Button>
           {canManage&&listStatus(row)!=='Archived'&&<>
             <Button onClick={()=>{setList(row);setForm('settings')}}>Edit</Button>
-            <Button onClick={()=>{setList(row);setForm('import')}}>Import leads into this list</Button>
             <Button onClick={()=>{setList(row);setForm('archiveList')}}>Archive list…</Button>
           </>}
           {canManage&&<Button variant="danger" onClick={()=>{setList(row);setForm('deleteList')}}>Delete list…</Button>}
@@ -344,16 +341,8 @@ export function Leads() {
           }}><option value="">Choose a list</option>{activeRows.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
           : <><p>Create a list before adding a lead.</p><Button onClick={()=>setForm('list')}>New list</Button></>}
       </Modal>}
-      {form === 'choose-import-list' && <Modal title="Import leads" onClose={close}>
-        {activeRows.length ? <label className="field">Destination list<select defaultValue="" onChange={event=>{
-            const target=activeRows.find(item=>item.id===Number(event.target.value))
-            if(target){setList(target);setForm('import')}
-          }}><option value="">Choose a list</option>{activeRows.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-          : <><p>Create a destination list before importing leads.</p><Button onClick={()=>setForm('list')}>New list</Button></>}
-      </Modal>}
       {(form==='paste'||form==='file')&&<BulkLoad kind={form} base={base} lists={activeRows.map(row=>({id:row.id,name:row.name}))} initialList={list?.id}
         onClose={close} onDone={()=>void changed('Numbers loaded')}/>}
-      {form==='import'&&list&&<LeadImport url={listUrl+'/imports'} close={close} saved={()=>changed('Leads imported')}/>}
       {(form === 'archive' || form === 'archiveList') && (
         <ActionForm
           title={form === 'archiveList' ? 'Archive this list?' : 'Archive this record?'}
@@ -399,53 +388,3 @@ export function Leads() {
       )}
     </div>
 }
-function LeadImport({url,close,saved}:{url:string;close:()=>void;saved:()=>Promise<void>}) {
-  const [csv,setCsv]=useState('')
-  const [report,setReport]=useState<ImportReport|null>(null)
-  const [busy,setBusy]=useState(false)
-  const [error,setError]=useState('')
-  async function submit(mode:'preview'|'apply') {
-    setBusy(true)
-    setError('')
-    try {
-      const {data}=await apiRequest<ImportReport>(url,{method:'POST',body:JSON.stringify({mode,csv,provenance:'authorized-import'})})
-      setReport(data)
-      if(data.applied)await saved()
-    } catch(cause) {setError(cause instanceof Error?cause.message:'Could not import leads')}
-    finally {setBusy(false)}
-  }
-  return <Modal title="Import leads" onClose={()=>{if(!busy)close()}}>
-    <form className="grid gap-3" onSubmit={event=>{event.preventDefault();void submit(report?'apply':'preview')}}>
-      {!report?<><p>Start the CSV with subject_ref, followed by the list’s declared field names.</p>
-        <Field label="CSV file"><input type="file" accept=".csv,text/csv" disabled={busy} onChange={async event=>{
-          const file=event.target.files?.[0]
-          if(!file)return
-          if(file.size>65536){setError('Choose a CSV under 64 KiB.');return}
-          try {setCsv(await file.text());setError('')} catch {setError('Could not read the CSV.')}
-        }}/></Field>
-        <Field label="CSV data"><textarea required maxLength={65536} rows={6} disabled={busy} value={csv} onChange={e=>setCsv(e.target.value)}/></Field></>:
-      <><p role="status">{report.applied?'Import complete · ':''}{report.accepted} accepted · {report.duplicates} duplicates · {report.quarantined.length} quarantined</p>
-        {report.quarantined.length>0&&<ul>{report.quarantined.map(row=><li key={row.row}>Row {row.row} · {row.reason}</li>)}</ul>}</>}
-      {error&&<ErrorState message={error}/>}
-      <div className="actions"><Button disabled={busy} onClick={close}>{report?.applied?'Close':'Cancel'}</Button>
-        {report&&!report.applied&&<Button disabled={busy} onClick={()=>setReport(null)}>Back</Button>}
-        {!report?.applied&&<Button type="submit" variant="primary" disabled={busy||!csv.trim()||(report?.accepted===0)}>{report?'Apply import':'Preview import'}</Button>}
-      </div>
-    </form>
-  </Modal>
-}
-export default [
-  {
-    path: '/leads',
-    title: 'Show Lists',
-    group: 'Lists',
-    icon: ClipboardList,
-    requiresOrg: true,
-    authenticated: true,
-    permission: 'leads.read',
-    Component: Leads,
-  },
-  { path: '/lists/add', title: 'Add A New List', group: 'Lists', icon: ListPlus, requiresOrg: true, authenticated: true, permission: 'leads.manage' as const,
-    Component: () => <Navigate to={(useLocation().pathname.startsWith('/tools/') ? '/tools' : '/admin') + '/leads?action=new-list'} replace /> },
-  { path: '/lists/load-leads', title: 'Add Lead', group: 'Lists', icon: Upload, requiresOrg: true, authenticated: true, permission: 'leads.manage' as const, Component: LeadLoader },
-] satisfies WorkspacePage[]
