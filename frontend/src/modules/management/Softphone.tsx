@@ -370,8 +370,11 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const webrtc = useQuery({
     queryKey: ['softphone-webrtc', org, session?.id, extension?.number],
     queryFn: ({ signal }) => apiRequest<BrowserPhoneDetails>(base + '/webrtc', { signal }),
-    enabled: canUseBrowserPhone && !!extension && paused === false,
+    // The phone stays connected while the member is paused too (a paused member only stops receiving calls).
+    enabled: canUseBrowserPhone && !!extension,
     gcTime: 0,
+    staleTime: 10 * 60_000,
+    refetchOnWindowFocus: false,
   })
   const rehearsalSequence = useRef(0)
   const [waiting, setWaiting] = useState<{ line: number; caller: string }[]>([])
@@ -380,10 +383,12 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const nextInbound = waiting[0]
   const offerReady = !!lineId && canReceive && !changingControls && phase === 'idle' && !saving && !requestingAction
   const phoneDetails = webrtc.data?.data
-  const browser = useBrowserPhone(canUseBrowserPhone && !paused && phoneDetails?.extension === extension?.number ? phoneDetails : undefined, {
+  const browser = useBrowserPhone(canUseBrowserPhone && phoneDetails?.extension === extension?.number ? phoneDetails : undefined, {
     acceptsInvites: () => ready && !pauseRequested.current && !changingControls,
     canOffer: () => offerReady && !pauseRequested.current,
-    confirmOffer: async () => {
+    confirmOffer: async (auto) => {
+      // A call the auto dialer hands over is answered at once when this screen already knows the member is ready: no round trip first.
+      if (auto && ready && canReceive && !!lineId && !pauseRequested.current) { queueCallRef.current = false; return true }
       if (Date.now() - takeAt.current < 20_000) { queueCallRef.current = true; return true }
       const { data } = await apiRequest<{ paused: boolean; can_receive: boolean; extension: PhoneLine | null; queue_call?: boolean }>(base + '/extension')
       queueCallRef.current = data.queue_call === true

@@ -39,6 +39,17 @@ export function allowsWorkspaceOrigin(address: Pick<Location, 'hostname' | 'orig
     (address.protocol === 'https:' && publicDemoOrigins?.split(',').includes(address.origin) === true)
 }
 
+type EarlyRequests = Record<string, { at: number; response: Promise<Response | null> }>
+
+/** The answer to a request the page started before the app had loaded (see index.html); used once, and only while fresh. */
+function takeEarlyResponse(path: string): Promise<Response | null> | null {
+  const early = (globalThis as unknown as { __earlyRequests?: EarlyRequests }).__earlyRequests
+  const found = early?.[path]
+  if (!early || !found) return null
+  delete early[path]
+  return Date.now() - found.at < 30_000 ? found.response : null
+}
+
 export async function apiRequest<T>(path: string, options: RequestInit = {}, timeoutMs = 15000): Promise<Envelope<T>> {
   const resource = path.split('?', 1)[0] ?? ''
   if (
@@ -60,7 +71,8 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}, tim
   }
   const timeout = AbortSignal.timeout(timeoutMs)
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout
-  const response = await fetch(path, {
+  const early = method === 'GET' && !options.signal ? await takeEarlyResponse(path) : null
+  const response = early ?? await fetch(path, {
     ...options,
     method,
     headers,

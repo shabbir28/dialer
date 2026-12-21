@@ -269,7 +269,8 @@ function Shielded({ page }: { page: WorkspacePage }) {
 function WorkspaceBoot() {
   const widths = ['w80', 'w60', 'w70', 'w50', 'w80', 'w60', 'w70', 'w50']
   return (
-    <div className="workspace-boot" role="status" aria-busy="true">
+    // When the page has already been loading for a while the start-up loader is shown at once, not faded in a second time.
+    <div className={'workspace-boot' + (performance.now() > 300 ? ' wb-now' : '')} role="status" aria-busy="true">
       <span className="sr-only">Loading workspace…</span>
       <aside className="wb-side">
         <i className="wb-logo" />
@@ -412,7 +413,9 @@ function AdminLayout({
     return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', escape) }
   }, [overlay])
   const [search, setSearch] = useState('')
-  const [groupOverrides, setGroupOverrides] = useState<Record<string, boolean>>({})
+  const [overrideState, setGroupOverrides] = useState<{ path: string; open: Record<string, boolean> }>({ path: '', open: {} })
+  // Manual open/close choices only apply to the page they were made on; deriving this while rendering avoids a flash on navigation
+  const groupOverrides = overrideState.path === location.pathname ? overrideState.open : {}
   const [busy, setBusy] = useState(false)
   const [accountError, setAccountError] = useState('')
   const pages = [...foundationPages, ...modulePages]
@@ -455,9 +458,6 @@ function AdminLayout({
   }, [mode, vicidialPage?.path, adminPath])
   const activeGroup = onSettingsHub ? 'Settings' : onAdminHub ? 'Admin' : page ? sectionOf(page) : ''
   const isOpen = (group: string) => groupOverrides[group] ?? (!session || group === activeGroup)
-  useEffect(() => {
-    setGroupOverrides({})
-  }, [location.pathname])
   const searchResults = overlay === 'search' ? nav.filter(p =>
     [menuLabels.get(p.path), p.title, sectionOf(p)].join(' ').toLowerCase().includes(search.trim().toLowerCase())
   ) : []
@@ -521,7 +521,7 @@ function AdminLayout({
                   aria-expanded={isOpen(group)}
                   onClick={(event) => {
                     const opening = !isOpen(group)
-                    setGroupOverrides(Object.fromEntries(visibleGroups.map((g) => [g, g === group ? opening : false])))
+                    setGroupOverrides({ path: location.pathname, open: Object.fromEntries(visibleGroups.map((g) => [g, g === group ? opening : false])) })
                     const section = event.currentTarget.closest('section')
                     if (opening && section) requestAnimationFrame(() => section.scrollIntoView({ block: 'nearest' }))
                   }}
@@ -577,17 +577,19 @@ function AdminLayout({
         Skip to content
       </a>
       <aside className="sidebar">{navContent()}</aside>
+      <button
+        type="button"
+        className="sidebar-toggle"
+        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        aria-expanded={!collapsed}
+        title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        onClick={() => setCollapsed(!collapsed)}
+      >
+        {collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
+      </button>
       <div className="workspace-body">
         <header className="topbar">
           <div className="top-leading">
-            <span className="desktop-toggle">
-              <IconButton
-                label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                onClick={() => setCollapsed(!collapsed)}
-              >
-                {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
-              </IconButton>
-            </span>
             <span className="mobile-toggle">
               <IconButton label="Open navigation" onClick={() => setOverlay('nav')}>
                 <Menu />

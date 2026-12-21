@@ -10,7 +10,11 @@
       html[data-theme="dark"] { color-scheme: dark; background: #101112; }
       .workspace-boot { position: fixed; inset: 0; z-index: 10; display: grid; grid-template-columns: 208px minmax(0, 1fr); overflow: hidden;
         background: #08121a; color: #dfe3e8; font: 500 .875rem/1.4 system-ui, sans-serif;
-        --wb-bar: #1c3a4c; --wb-card: #0f1d27; --wb-line: #1f3a4a; --wb-glow: rgba(70, 191, 209, .22); --wb-side: #0d2330; }
+        --wb-bar: #1c3a4c; --wb-card: #0f1d27; --wb-line: #1f3a4a; --wb-glow: rgba(70, 191, 209, .22); --wb-side: #0d2330;
+        /* A quick start shows no loader at all: it only fades in when loading takes longer than 300 ms. */
+        opacity: 0; animation: wb-in .15s ease-out .3s forwards; }
+      .workspace-boot.wb-now { opacity: 1; animation: none; }
+      @keyframes wb-in { to { opacity: 1; } }
       [data-theme="light"] .workspace-boot { background: #eaf3f6; color: #273443;
         --wb-bar: #d3e6eb; --wb-card: #ffffff; --wb-line: #d4e3e8; --wb-glow: rgba(255, 255, 255, .8); --wb-side: #f3fafb; }
       .workspace-boot .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -50,6 +54,19 @@
   <body>
     <div id="root"><div class="workspace-boot" role="status" aria-busy="true"><span class="sr-only">Loading workspace…</span><aside class="wb-side"><i class="wb-logo"></i><div class="wb-item"><i class="wb-dot"></i><i class="wb-bar w80"></i></div><div class="wb-item"><i class="wb-dot"></i><i class="wb-bar w60"></i></div><div class="wb-item"><i class="wb-dot"></i><i class="wb-bar w70"></i></div><div class="wb-item"><i class="wb-dot"></i><i class="wb-bar w50"></i></div><div class="wb-item"><i class="wb-dot"></i><i class="wb-bar w80"></i></div><div class="wb-item"><i class="wb-dot"></i><i class="wb-bar w60"></i></div><div class="wb-item"><i class="wb-dot"></i><i class="wb-bar w70"></i></div><div class="wb-item"><i class="wb-dot"></i><i class="wb-bar w50"></i></div></aside><div class="wb-main"><div class="wb-top"><i class="wb-search"></i><i class="wb-spacer"></i><i class="wb-round"></i><i class="wb-round"></i><i class="wb-round"></i></div><main class="wb-body"><div class="wb-head"><i class="wb-bar tall"></i><i class="wb-bar w40"></i></div><div class="wb-cards"><div class="wb-card"><i class="wb-dot"></i><i class="wb-bar w60"></i><i class="wb-bar w40"></i></div><div class="wb-card"><i class="wb-dot"></i><i class="wb-bar w60"></i><i class="wb-bar w40"></i></div><div class="wb-card"><i class="wb-dot"></i><i class="wb-bar w60"></i><i class="wb-bar w40"></i></div><div class="wb-card"><i class="wb-dot"></i><i class="wb-bar w60"></i><i class="wb-bar w40"></i></div><div class="wb-card"><i class="wb-dot"></i><i class="wb-bar w60"></i><i class="wb-bar w40"></i></div><div class="wb-card"><i class="wb-dot"></i><i class="wb-bar w60"></i><i class="wb-bar w40"></i></div></div><div class="wb-table"><div class="wb-row"><i class="wb-bar w80"></i><i class="wb-bar w60"></i><i class="wb-bar w70"></i><i class="wb-bar w50"></i></div><div class="wb-row"><i class="wb-bar w80"></i><i class="wb-bar w60"></i><i class="wb-bar w70"></i><i class="wb-bar w50"></i></div><div class="wb-row"><i class="wb-bar w80"></i><i class="wb-bar w60"></i><i class="wb-bar w70"></i><i class="wb-bar w50"></i></div><div class="wb-row"><i class="wb-bar w80"></i><i class="wb-bar w60"></i><i class="wb-bar w70"></i><i class="wb-bar w50"></i></div><div class="wb-row"><i class="wb-bar w80"></i><i class="wb-bar w60"></i><i class="wb-bar w70"></i><i class="wb-bar w50"></i></div><div class="wb-row"><i class="wb-bar w80"></i><i class="wb-bar w60"></i><i class="wb-bar w70"></i><i class="wb-bar w50"></i></div></div></main></div></div></div>
     <noscript><style>.workspace-boot { display: none; }</style>Enable JavaScript to open Dialvora.</noscript>
+    <script>
+      // Signed-in visit: ask for the session and the organization list now, while the app is still downloading; the app uses these answers.
+      (function () {
+        try {
+          if (sessionStorage.getItem('dialer.session') !== 'active') return;
+          var headers = { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, early = {};
+          ['/api/v1/auth/me', '/api/v1/organizations?per_page=100&page=1'].forEach(function (path) {
+            early[path] = { at: Date.now(), response: fetch(path, { headers: headers, cache: 'no-store', credentials: 'same-origin', redirect: 'error' }).catch(function () { return null; }) };
+          });
+          window.__earlyRequests = early;
+        } catch (e) { /* the app asks for them itself */ }
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
