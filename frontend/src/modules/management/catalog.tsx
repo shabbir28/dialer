@@ -17,6 +17,7 @@ import {
 import { z } from 'zod'
 import definitions from '../../../../backend/resources/configuration-catalog.json'
 import { LocalMedia } from './LocalMedia'
+import { HoldMusicPlay } from './HoldMusicPlay'
 import { canViewDispositionActivity, DispositionActivityPage, DispositionMetrics } from './DispositionActivity'
 import { TelephonyPreview } from './TelephonyPreview'
 import { CidResponsePreview } from './CidResponsePreview'
@@ -130,6 +131,8 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
   const [message,setMessage] = useState<number|null>(null)
   const hasMedia =
     (kind === 'audio-library' || kind === 'soundboards') && session?.permissions.includes('recordings.read')
+  const canListen = kind === 'music-on-hold' && !!orgId && !!session?.permissions.includes('recordings.read')
+    && !!session?.permissions.includes('settings.read')
   const cache = useQueryClient()
   const base = '/api/v1/organizations/' + orgId + '/configuration/' + kind
   const prefix = useLocation().pathname.startsWith('/tools/') ? '/tools' : '/admin'
@@ -580,6 +583,8 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
           })()}
           columns={[
             { id: 'name', label: d.nameLabel ?? 'Name', value: (r) => r.name },
+            ...(canListen ? [{ id: 'listen', label: 'Listen', value: (r: Row) => r.name,
+              render: (r: Row) => <HoldMusicPlay orgId={orgId!} classId={r.id} name={r.name} clips={String(r.fields.clips ?? '')} /> }] : []),
             ...d.fields.filter(f => summaryColumns ? summaryColumns.includes(f.key) : !f.control && !f.reference && !(d.sections && f.optional && !['status','description','shortcut'].includes(f.key))).map((f) => ({
               id: f.key,
               label: f.label,

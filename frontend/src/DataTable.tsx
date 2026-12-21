@@ -6,6 +6,9 @@ import { Pagination } from './Pagination'
 import { DateFilter } from './DateFilter'
 import { dayBounds, inBounds, presetNames, todayChoice, type DateChoice } from './date-range'
 
+/** English plural of a record name: class → classes, audio → audios. */
+const plural = (word: string) => (/(s|x|z|ch|sh)$/.test(word) ? word + 'es' : word + 's')
+
 export interface Column<T> {
   id: string
   label: string
@@ -142,7 +145,7 @@ export function DataTable<T>({
   const emptyState = outsideDates
     ? <div className="date-empty">
         <EmptyState title={`No records for ${presetNames[dateChoice.preset].toLowerCase()}`}>
-          {serverDate ? 'Older records may be outside this date range. Choose another range above.' : `${rows.length} ${recordName}${rows.length === 1 ? ' is' : 's are'} outside this date range. Choose another range above.`}
+          {serverDate ? 'Older records may be outside this date range. Choose another range above.' : `${rows.length} ${rows.length === 1 ? recordName + ' is' : plural(recordName) + ' are'} outside this date range. Choose another range above.`}
         </EmptyState>
       </div>
     : <EmptyState title={filtering ? 'No matching records' : empty}>
@@ -160,7 +163,7 @@ export function DataTable<T>({
     <section className={'panel data-panel '+className} aria-labelledby={id}>
       <div className="panel-heading">
         <h2 id={id}>{title}</h2>
-        <span className="meta-number">{count.toLocaleString()} {recordName}{count === 1 ? '' : 's'}</span>
+        <span className="meta-number">{count.toLocaleString()} {count === 1 ? recordName : plural(recordName)}</span>
       </div>
       <div className="table-toolbar">
         {searchable&&<label className="search-input">
@@ -342,7 +345,7 @@ export function DataTable<T>({
         size={size}
         baseSize={serverPage ? undefined : pageSize}
         total={total}
-        records={`${recordName}${total === 1 ? '' : 's'}`}
+        records={total === 1 ? recordName : plural(recordName)}
         summary={serverPage && search.trim() ? `${matches.length} matches on page ${slice.page}` : undefined}
         onPage={changePage}
         onSize={changeSize}
