@@ -1,0 +1,360 @@
+{
+  "paths": {
+    "/api/v1/organizations/{organization}/dashboard/kpis": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Overview"
+        ],
+        "operationId": "getDashboardKpis",
+        "summary": "Read the dashboard key numbers for one campaign and date range",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "campaign_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "range",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "today",
+                "yesterday",
+                "7d",
+                "30d",
+                "month",
+                "custom"
+              ],
+              "default": "today"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "First day (YYYY-MM-DD) of a custom range, in the organization's time zone.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "description": "Last day (YYYY-MM-DD, inclusive) of a custom range; at most 93 days after from.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dashboard key numbers",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "observed_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        },
+                        "scope": {
+                          "type": "object",
+                          "properties": {
+                            "campaign_id": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
+                            "label": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "campaign_id",
+                            "label"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "window": {
+                          "type": "object",
+                          "properties": {
+                            "range": {
+                              "type": "string",
+                              "enum": [
+                                "today",
+                                "yesterday",
+                                "7d",
+                                "30d",
+                                "month",
+                                "custom"
+                              ]
+                            },
+                            "from": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "to": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "label": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "range",
+                            "from",
+                            "to",
+                            "label"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "campaigns": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "parent_id": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "parent_id"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "live": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "active_calls": {
+                                  "type": "integer"
+                                },
+                                "ringing": {
+                                  "type": "integer"
+                                },
+                                "waiting": {
+                                  "type": "integer"
+                                },
+                                "connected": {
+                                  "type": "integer"
+                                },
+                                "agents": {
+                                  "type": "object",
+                                  "properties": {
+                                    "total": {
+                                      "type": "integer"
+                                    },
+                                    "ready": {
+                                      "type": "integer"
+                                    },
+                                    "on_call": {
+                                      "type": "integer"
+                                    },
+                                    "wrap_up": {
+                                      "type": "integer"
+                                    },
+                                    "paused": {
+                                      "type": "integer"
+                                    }
+                                  },
+                                  "required": [
+                                    "total",
+                                    "ready",
+                                    "on_call",
+                                    "wrap_up",
+                                    "paused"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "active_calls",
+                                "ringing",
+                                "waiting",
+                                "connected",
+                                "agents"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "totals": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "calls": {
+                                  "type": "integer"
+                                },
+                                "answered": {
+                                  "type": "integer"
+                                },
+                                "previous_calls": {
+                                  "type": "integer"
+                                },
+                                "change_percent": {
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ]
+                                },
+                                "answer_rate": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "dialer_calls": {
+                                  "type": "integer"
+                                },
+                                "manual_calls": {
+                                  "type": "integer"
+                                },
+                                "inbound_calls": {
+                                  "type": "integer"
+                                },
+                                "inbound_missed": {
+                                  "type": "integer"
+                                },
+                                "drop_rate": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "talk_calls": {
+                                  "type": "integer"
+                                },
+                                "avg_talk_seconds": {
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "calls",
+                                "answered",
+                                "previous_calls",
+                                "change_percent",
+                                "answer_rate",
+                                "dialer_calls",
+                                "manual_calls",
+                                "inbound_calls",
+                                "inbound_missed",
+                                "drop_rate",
+                                "talk_calls",
+                                "avg_talk_seconds"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "observed_at",
+                        "timezone",
+                        "scope",
+                        "window",
+                        "campaigns",
+                        "live",
+                        "totals"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    }
+  }
+}
