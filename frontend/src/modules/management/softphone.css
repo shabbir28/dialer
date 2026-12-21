@@ -283,3 +283,6 @@
 .dispo-notes textarea { width: 100%; resize: vertical; min-height: 76px; padding: 10px 12px; border: 1px solid var(--control-line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; }
 .dispo-notes textarea:focus-visible { outline: 2px solid var(--action); outline-offset: 1px; }
 .dispo-notes small { justify-self: end; color: var(--quiet); font-size: 12px; }
+
+/* Transfer to an outside number: one quiet line that says where the call goes. */
+.phone .xfer-outside { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--quiet); }

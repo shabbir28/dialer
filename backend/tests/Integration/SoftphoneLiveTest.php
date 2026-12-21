@@ -172,6 +172,43 @@ final class SoftphoneLiveTest extends TestCase
         self::assertSame(2, DB::table('call_control_actions')->where('organization_id', $this->org->id)->where('operation', 'transfer')->count());
     }
 
+    public function test_transfer_to_an_outside_number_sends_the_customer_out_through_the_trunk(): void
+    {
+        $this->event(['Event' => 'DialBegin', 'Channel' => 'PJSIP/1001-0000000a', 'DestChannel' => 'PJSIP/connectivo-0000000b']);
+        $this->event(['Event' => 'DialEnd', 'Channel' => 'PJSIP/1001-0000000a', 'DestChannel' => 'PJSIP/connectivo-0000000b', 'DialStatus' => 'ANSWER']);
+        $moved = new \ArrayObject();
+        $this->app->bind(CallProvider::class, fn () => new class($moved) implements CallProvider {
+            public function __construct(private \ArrayObject $moved) {}
+
+            public function supports(string $operation): bool
+            {
+                return $operation === 'transfer-out';
+            }
+
+            public function perform(int $organizationId, string $operation, array $parameters): array
+            {
+                $this->moved->append([$operation, $parameters]);
+
+                return ['mode' => 'live', 'dispatched' => true, 'provider_ref' => 'outside-test'];
+            }
+        });
+        // Until the call server has the outside-transfer dialplan, the customer is never sent anywhere.
+        $this->postJson($this->url('transfer'), ['number' => '5550102030'])->assertStatus(409);
+        config(['dialer.outside_transfer_dialplan' => true]);
+        foreach ([['number' => '12345'], ['number' => '555-010-2030'], ['extension' => '1002', 'number' => '5550102030'], ['number' => '5550102030', 'extra' => 1]] as $body) {
+            $this->postJson($this->url('transfer'), $body)->assertUnprocessable();
+        }
+        DB::table('dnc_numbers')->insert(['organization_id' => $this->org->id, 'campaign_id' => null, 'phone' => '15550109999', 'added_by' => $this->user->id, 'created_at' => now()]);
+        $this->postJson($this->url('transfer'), ['number' => '5550109999'])->assertUnprocessable()->assertJsonPath('error.details.number.0', 'This number cannot be contacted: suppressed.');
+        self::assertSame([], $moved->getArrayCopy());
+
+        $this->postJson($this->url('transfer'), ['number' => '+15550102030'])->assertOk()
+            ->assertJsonPath('data.dispatched', true)->assertJsonPath('data.number', '15550102030');
+        self::assertSame([['transfer-out', ['destination' => '15550102030', 'caller_id' => '4425293660', 'channel' => 'PJSIP/connectivo-0000000b']]], $moved->getArrayCopy());
+        $logged = DB::table('call_control_actions')->where('organization_id', $this->org->id)->where('operation', 'transfer-out')->sole();
+        self::assertSame('15550102030', json_decode((string) $logged->parameters, true)['number']);
+    }
+
     public function test_a_failing_transfer_returns_a_clean_conflict(): void
     {
         $this->event(['Event' => 'DialBegin', 'Channel' => 'PJSIP/1001-0000000a', 'DestChannel' => 'PJSIP/connectivo-0000000b']);

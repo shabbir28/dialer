@@ -19,7 +19,7 @@ final class AsteriskCallProvider implements CallProvider
 
     public function supports(string $operation): bool
     {
-        return in_array($operation, ['click-to-call', 'auto-dial', 'transfer', 'warm-start', 'warm-merge', 'warm-cancel', 'queue-transfer', 'bot-transfer', 'queue-hangup', 'recording', 'monitor'], true);
+        return in_array($operation, ['click-to-call', 'auto-dial', 'transfer', 'transfer-out', 'warm-start', 'warm-merge', 'warm-cancel', 'queue-transfer', 'bot-transfer', 'queue-hangup', 'recording', 'monitor'], true);
     }
 
     public function perform(int $organizationId, string $operation, array $parameters): array
@@ -121,6 +121,9 @@ final class AsteriskCallProvider implements CallProvider
         $this->manager->action('QueuePause', ['Interface' => 'PJSIP/'.$extension, 'Paused' => $paused ? 'true' : 'false', 'Reason' => 'dialer']);
     }
 
+    /** The carrier trunk endpoint; its calls dial 11256 before the number (see [dialer-out] in infrastructure/asterisk). */
+    public const TRUNK = 'connectivo';
+
     private const CHANNEL = '/^PJSIP\/[A-Za-z0-9_-]+-[0-9a-f]{8}$/D';
     private const ROOM = '/^[cw]-[0-9a-f]{6,16}$/D';
 
@@ -144,6 +147,18 @@ final class AsteriskCallProvider implements CallProvider
                     throw new RuntimeException('A transfer needs a call channel and a numeric extension.');
                 }
                 $this->ok($this->manager->action('Redirect', ['Channel' => $channel, 'Context' => 'dialer-agent', 'Exten' => $extension, 'Priority' => '1']));
+                break;
+            case 'transfer-out':
+                // The customer leaves the agent and the trunk rings the outside number ([dialer-xfer-out]), showing the caller id in XFER_CID.
+                $destination = (string) ($parameters['destination'] ?? '');
+                $callerId = (string) ($parameters['caller_id'] ?? '');
+                if (! $valid($channel) || ! preg_match('/^[0-9]{7,20}$/D', $destination) || ! preg_match('/^[0-9]{0,15}$/D', $callerId)) {
+                    throw new RuntimeException('A transfer to an outside number needs a call channel and a numeric number.');
+                }
+                if ($callerId !== '') {
+                    $this->ok($this->manager->action('Setvar', ['Channel' => $channel, 'Variable' => 'XFER_CID', 'Value' => $callerId]));
+                }
+                $this->ok($this->manager->action('Redirect', ['Channel' => $channel, 'Context' => 'dialer-xfer-out', 'Exten' => $destination, 'Priority' => '1']));
                 break;
             case 'monitor':
                 // The supervisor's own phone rings first; once it is answered the call server spies on the agent's call, quietly (nobody hears the supervisor).
@@ -181,14 +196,23 @@ final class AsteriskCallProvider implements CallProvider
             case 'warm-start':
                 // The agent and the customer leave their call together: the agent waits in the consult room, the customer waits with music.
                 $agent = (string) ($parameters['agent_channel'] ?? '');
-                if (! $valid($channel) || ! $valid($agent) || ! preg_match(self::ROOM, $room) || ! preg_match('/^[0-9]{2,8}$/D', $extension)) {
-                    throw new RuntimeException('A warm transfer needs both call channels, a room and an extension.');
+                $destination = (string) ($parameters['destination'] ?? '');
+                $callerId = (string) ($parameters['caller_id'] ?? '');
+                $outside = $destination !== '';
+                if (! $valid($channel) || ! $valid($agent) || ! preg_match(self::ROOM, $room)
+                    || ! ($outside ? preg_match('/^[0-9]{7,20}$/D', $destination) && preg_match('/^[0-9]{0,15}$/D', $callerId) : preg_match('/^[0-9]{2,8}$/D', $extension))) {
+                    throw new RuntimeException('A warm transfer needs both call channels, a room and an extension or outside number.');
                 }
                 $this->ok($this->manager->action('Redirect', [
                     'Channel' => $agent, 'Context' => 'dialer-conf', 'Exten' => 'c-'.substr($room, 2), 'Priority' => '1',
                     'ExtraChannel' => $channel, 'ExtraContext' => 'dialer-conf', 'ExtraExten' => 'w-'.substr($room, 2), 'ExtraPriority' => '1',
                 ]));
-                $this->ok($this->manager->action('Originate', [
+                // The consulted person is rung into the consult room: an extension directly, an outside number through the trunk.
+                $this->ok($this->manager->action('Originate', $outside ? [
+                    'Channel' => 'PJSIP/11256'.$destination.'@'.self::TRUNK, 'Context' => 'dialer-conf', 'Exten' => 'c-'.substr($room, 2), 'Priority' => '1',
+                    'CallerID' => '<'.($callerId !== '' ? $callerId : '4425293660').'>', 'Timeout' => '45000', 'Async' => 'true',
+                    'ActionID' => 'dialer-'.Str::uuid(),
+                ] : [
                     'Channel' => 'PJSIP/'.$extension, 'Context' => 'dialer-conf', 'Exten' => 'c-'.substr($room, 2), 'Priority' => '1',
                     'CallerID' => (($parameters['connect'] ?? '') === 'DIRECT' ? 'AutoDial' : 'Warm transfer').' <'.preg_replace('/\D/', '', (string) ($parameters['from'] ?? '')).'>', 'Timeout' => '30000', 'Async' => 'true',
                     'ActionID' => 'dialer-'.Str::uuid(),
