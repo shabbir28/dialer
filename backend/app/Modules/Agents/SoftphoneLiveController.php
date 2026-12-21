@@ -73,32 +73,44 @@ final class SoftphoneLiveController
         app(\App\Modules\Agents\AgentDialerPolicy::class)->authorize(app(\App\Modules\Agents\AgentDialerPolicy::class)->state($organization, $request->user()), 'transfer');
         $line = $extensions->resolve($organization, $request->user());
         abort_if($line === null, 422, 'No active softphone extension is assigned to you.');
-        $target = (string) $request->validated('extension');
-        $known = collect($extensions->directory($organization))->pluck('number')->all();
-        abort_unless(in_array($target, $known, true) && $target !== (string) $line->fields['number'], 422, 'Choose another extension in this workspace.');
-        $status = $extensions->presence($organization, [$target])[$target] ?? 'offline';
-        abort_unless($status === 'available', 422, match ($status) {
-            'on_call' => 'Extension '.$target.' is on another call. Try again when it is free.',
-            'paused' => 'Extension '.$target.' is paused.',
-            default => 'Extension '.$target.' is offline.',
-        });
+        $number = $request->validated('number');
+        if ($number !== null) {
+            // An outside number: the customer leaves the agent and the carrier trunk rings that number.
+            $outside = app(OutsideTransfer::class)->prepare($request->user(), $organization, $line, (string) $number);
+            $operation = 'transfer-out';
+            $target = ['number' => $outside['destination']];
+            $input = $outside;
+        } else {
+            $extension = (string) $request->validated('extension');
+            $known = collect($extensions->directory($organization))->pluck('number')->all();
+            abort_unless(in_array($extension, $known, true) && $extension !== (string) $line->fields['number'], 422, 'Choose another extension in this workspace.');
+            $status = $extensions->presence($organization, [$extension])[$extension] ?? 'offline';
+            abort_unless($status === 'available', 422, match ($status) {
+                'on_call' => 'Extension '.$extension.' is on another call. Try again when it is free.',
+                'paused' => 'Extension '.$extension.' is paused.',
+                default => 'Extension '.$extension.' is offline.',
+            });
+            $operation = 'transfer';
+            $target = ['extension' => $extension];
+            $input = $target;
+        }
 
         $call = $calls->active($organization, SoftphoneExtension::browserEndpoint($line, $request->user()));
         $channel = $call === null ? null : $calls->customerChannel((int) $call->id);
-        $input = ['extension' => $target, 'channel' => (string) $channel];
-        $live = $channel !== null && $provider->supports('transfer');
+        $input += ['channel' => (string) $channel];
+        $live = $channel !== null && $provider->supports($operation);
         try {
-            $outcome = $live ? $provider->perform($organization, 'transfer', $input) : (new MockCallProvider())->perform($organization, 'transfer', $input);
+            $outcome = $live ? $provider->perform($organization, $operation, $input) : (new MockCallProvider())->perform($organization, $operation, $input);
         } catch (RuntimeException) {
             abort(409, 'The call server did not accept the transfer.');
         }
         $id = DB::table('call_control_actions')->insertGetId([
-            'organization_id' => $organization, 'call_id' => null, 'operation' => 'transfer', 'mode' => $outcome['mode'],
-            'parameters' => json_encode(['extension' => $target, 'source' => 'softphone', 'user_id' => $request->user()->getKey()], JSON_THROW_ON_ERROR),
+            'organization_id' => $organization, 'call_id' => null, 'operation' => $operation, 'mode' => $outcome['mode'],
+            'parameters' => json_encode($target + ['source' => 'softphone', 'user_id' => $request->user()->getKey()], JSON_THROW_ON_ERROR),
             'key_id' => null, 'created_at' => now(),
         ]);
-        $stream->publish($organization, ['operation' => 'transfer', 'action_id' => $id, 'call_id' => null, 'correlation_id' => null, 'at' => now()->utc()->toISOString()]);
+        $stream->publish($organization, ['operation' => $operation, 'action_id' => $id, 'call_id' => null, 'correlation_id' => null, 'at' => now()->utc()->toISOString()]);
 
-        return ApiResponse::success($request, ['id' => $id, 'mode' => $outcome['mode'], 'dispatched' => $outcome['dispatched'], 'extension' => $target]);
+        return ApiResponse::success($request, ['id' => $id, 'mode' => $outcome['mode'], 'dispatched' => $outcome['dispatched']] + $target);
     }
 }

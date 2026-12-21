@@ -169,6 +169,7 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         Route::middleware(\App\Modules\Workspace\RequireDomainPermission::class.':'.$domain)->group(__DIR__.'/'.$file.'.php');
     }
     Route::get('organizations/{organization}/overview', \App\Modules\Workspace\OverviewController::class)->whereNumber('organization');
+    Route::get('organizations/{organization}/dashboard/kpis', \App\Modules\Workspace\DashboardKpisController::class)->whereNumber('organization');
     require __DIR__.'/recordings.php';
     require __DIR__.'/reports.php';
 });

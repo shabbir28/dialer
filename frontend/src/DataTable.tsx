@@ -1,10 +1,13 @@
-import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, ArrowUpDown, Columns3, Ellipsis, Search } from 'lucide-react'
-import { Button, EmptyState, IconButton, Modal, Select, Tabs } from './ui'
+import { useId, useMemo, useState, type ReactNode } from 'react'
+import { ArrowDown, ArrowUp, ArrowUpDown, Columns3, Search } from 'lucide-react'
+import { Button, EmptyState, IconButton, Modal, RowIconActions, Select, Tabs } from './ui'
 import { pageRows, projectRows, type Direction } from './table-data'
 import { Pagination } from './Pagination'
 import { DateFilter } from './DateFilter'
 import { dayBounds, inBounds, presetNames, todayChoice, type DateChoice } from './date-range'
+
+/** English plural of a record name: class → classes, audio → audios. */
+const plural = (word: string) => (/(s|x|z|ch|sh)$/.test(word) ? word + 'es' : word + 's')
 
 export interface Column<T> {
   id: string
@@ -13,24 +16,9 @@ export interface Column<T> {
   render?: (item: T) => ReactNode
 }
 
+/** A row's actions side by side as icons (hover for the word); no pop-up menu to open first. */
 export function RowActions({name,children}:{name:string;children:ReactNode}) {
-  const id=useId()
-  const menu=useRef<HTMLDivElement>(null)
-  return <>
-    <button className="icon-btn" type="button" aria-label={'Actions for '+name} popoverTarget={id}
-      onClick={event=>{
-        const el=menu.current
-        if(!el)return
-        const rect=event.currentTarget.getBoundingClientRect()
-        el.style.left=Math.max(8,Math.min(innerWidth-188,rect.right-180))+'px'
-        if(innerHeight-rect.bottom<175){el.style.bottom=innerHeight-rect.top+3+'px';el.style.top='auto'}
-        else{el.style.top=rect.bottom+3+'px';el.style.bottom='auto'}
-      }}><Ellipsis size={16}/></button>
-    <div ref={menu} id={id} popover="auto" aria-label={'Actions for '+name} className="record-actions"
-      onClick={event=>{if(event.target instanceof Element && event.target.closest('button,a'))menu.current?.hidePopover()}}>
-      {children}
-    </div>
-  </>
+  return <RowIconActions.Provider value={true}><div className="row-icons" role="group" aria-label={'Actions for '+name}>{children}</div></RowIconActions.Provider>
 }
 export interface TableFilter<T> {
   segmented?: boolean
@@ -157,7 +145,7 @@ export function DataTable<T>({
   const emptyState = outsideDates
     ? <div className="date-empty">
         <EmptyState title={`No records for ${presetNames[dateChoice.preset].toLowerCase()}`}>
-          {serverDate ? 'Older records may be outside this date range. Choose another range above.' : `${rows.length} ${recordName}${rows.length === 1 ? ' is' : 's are'} outside this date range. Choose another range above.`}
+          {serverDate ? 'Older records may be outside this date range. Choose another range above.' : `${rows.length} ${rows.length === 1 ? recordName + ' is' : plural(recordName) + ' are'} outside this date range. Choose another range above.`}
         </EmptyState>
       </div>
     : <EmptyState title={filtering ? 'No matching records' : empty}>
@@ -175,7 +163,7 @@ export function DataTable<T>({
     <section className={'panel data-panel '+className} aria-labelledby={id}>
       <div className="panel-heading">
         <h2 id={id}>{title}</h2>
-        <span className="meta-number">{count.toLocaleString()} {recordName}{count === 1 ? '' : 's'}</span>
+        <span className="meta-number">{count.toLocaleString()} {count === 1 ? recordName : plural(recordName)}</span>
       </div>
       <div className="table-toolbar">
         {searchable&&<label className="search-input">
@@ -343,7 +331,7 @@ export function DataTable<T>({
                   ))}
                   {actions && (
                     <td data-column="row-actions">
-                      <div className="row-actions">{actionLabel ? <RowActions name={actionLabel(r)}>{actions(r)}</RowActions> : actions(r)}</div>
+                      <div className="row-actions"><RowIconActions.Provider value={true}>{actionLabel ? <RowActions name={actionLabel(r)}>{actions(r)}</RowActions> : actions(r)}</RowIconActions.Provider></div>
                     </td>
                   )}
                 </tr>
@@ -357,7 +345,7 @@ export function DataTable<T>({
         size={size}
         baseSize={serverPage ? undefined : pageSize}
         total={total}
-        records={`${recordName}${total === 1 ? '' : 's'}`}
+        records={total === 1 ? recordName : plural(recordName)}
         summary={serverPage && search.trim() ? `${matches.length} matches on page ${slice.page}` : undefined}
         onPage={changePage}
         onSize={changeSize}

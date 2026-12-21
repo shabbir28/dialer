@@ -1,11 +1,14 @@
 import { Component, useEffect, type ErrorInfo, type ReactNode } from 'react'
 import { useRouteError } from 'react-router-dom'
+import { deferReload, isCallActive } from './call-guard'
 
 const STALE_BUILD = /dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS/i
 const GUARD = 'stale-build-reload-at'
 
 /** A deploy replaces the hashed files an open tab still points at. Reload once to pick up the new build. */
 export function reloadForNewBuild(): boolean {
+  // Never end a call in progress: the reload waits until the call is saved.
+  if (isCallActive()) { deferReload(); return false }
   const last = Number(sessionStorage.getItem(GUARD) ?? 0)
   if (Date.now() - last < 15_000) return false
   sessionStorage.setItem(GUARD, String(Date.now()))

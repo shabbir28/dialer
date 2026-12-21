@@ -8,7 +8,7 @@ import {
   IconPhoneOff, IconPhoneOutgoing, IconPlayerPause, IconPlugConnected, IconRoute, IconScript, IconSettings,
   IconShare, IconShieldCheck, IconSpeakerphone, IconStack2, IconUserCog, IconUserSearch, IconUsers,
   IconUsersGroup, IconWaveform, IconHeadphones, IconClipboardCheck, IconActivity, IconClock, IconServer, IconHeadset, IconCalendarEvent, IconLayoutDashboard, IconHistory, IconSparkles, IconDeviceDesktop,
-  IconBuildingSkyscraper, IconClockHour4, IconSitemap, IconCurrencyDollar, IconBroadcast, IconSettingsCog,
+  IconBuildingSkyscraper, IconRobot, IconClockHour4, IconSitemap, IconCurrencyDollar, IconBroadcast, IconSettingsCog,
 } from '@tabler/icons-react'
 
 type TablerIcon = ComponentType<{ size?: number | string; stroke?: number; 'aria-hidden'?: boolean | 'true' }>
@@ -115,6 +115,7 @@ const destinations: Record<string, Entry> = {
 
 const groups: Record<string, Entry> = {
   Lists: { icon: IconListDetails },
+  Bots: { icon: IconRobot },
   Outbound: { icon: IconPhoneOutgoing },
   Inbound: { icon: IconPhoneIncoming },
   Access: { icon: IconFingerprint },
@@ -127,19 +128,27 @@ const groups: Record<string, Entry> = {
   Reports: { icon: IconChartBar },
 }
 
-function Tile({ entry, size }: { entry: Entry; size: number }) {
+/** Every menu icon sits on the same tinted tile; an entry with no colour of its own gets a steady one from its name. */
+const tones = ['#349daf', '#4f7cf0', '#8b6cf0', '#2fb67c', '#e5588f', '#e0a030', '#1fb5d4', '#6366f1', '#e5584f']
+const toneFor = (key: string): string => tones[[...key].reduce((sum, ch) => (sum * 31 + ch.charCodeAt(0)) >>> 0, 7) % tones.length]!
+
+function Tile({ entry, size, name }: { entry: Entry; size: number; name: string }) {
   const Icon = entry.icon
-  return <span className="nav-tile"><Icon size={size} stroke={1.5} aria-hidden="true" /></span>
+  return <span className="nav-tile" data-tone="" style={{ '--tile': toneFor(name) } as React.CSSProperties}><Icon size={size} stroke={1.5} aria-hidden="true" /></span>
+}
+
+function FallbackTile({ icon: Icon, name }: { icon: LucideIcon; name: string }) {
+  return <span className="nav-tile" data-tone="" style={{ '--tile': toneFor(name) } as React.CSSProperties}><Icon size={19} aria-hidden="true" /></span>
 }
 
 export function DestinationIcon({ path, fallback }: { path: string; fallback: LucideIcon }) {
   const entry = destinations[path]
-  if (!entry) { const Fallback = fallback; return <Fallback aria-hidden="true" /> }
-  return <Tile entry={entry} size={19} />
+  if (!entry) return <FallbackTile icon={fallback} name={path} />
+  return <Tile entry={entry} size={19} name={path} />
 }
 
 export function GroupIcon({ group, fallback }: { group: string; fallback: LucideIcon }) {
   const entry = groups[group]
-  if (!entry) { const Fallback = fallback; return <Fallback size={16} aria-hidden="true" /> }
-  return <Tile entry={entry} size={19} />
+  if (!entry) return <FallbackTile icon={fallback} name={group} />
+  return <Tile entry={entry} size={19} name={group} />
 }

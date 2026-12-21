@@ -56,6 +56,8 @@ return [
     ],
     // Set by apply-call-controls.sh once the bot dialplan ([dialer-auto-bot]) is on the call server: until then no call is sent to a bot.
     'bot_dialplan' => (bool) env('DIALER_BOT_DIALPLAN', false),
+    // Set by infrastructure/asterisk/apply-call-controls.sh once the call server has [dialer-xfer-out]; until then a transfer to an outside number is refused.
+    'outside_transfer_dialplan' => (bool) env('DIALER_XFER_OUT_DIALPLAN', false),
     // The address a voice bot sends its calls to (shown on the Bots screen); the call server listens on UDP 5060.
     'sip_host' => (string) env('DIALER_SIP_HOST', ''),
     // IP allowlist trunks from the SIP Trunk Inventory: generated PJSIP endpoints and the firewall address list.

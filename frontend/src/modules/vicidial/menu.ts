@@ -39,7 +39,6 @@ export const vicidialMenu: MenuSection[] = [
     { label: 'List Custom Fields', path: '/custom-fields' },
     { label: 'Copy Custom Fields', path: '/custom-fields' },
     { label: 'Add-Delete DNC Number', path: '/dnc' },
-    { label: 'Load New Leads', path: '/leads' },
   ] },
   { id: 'scripts', label: 'Scripts', title: 'Scripts', home: 'first', links: [
     { label: 'Show Scripts', view: 'scripts' },

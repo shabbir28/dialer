@@ -105,6 +105,37 @@ final class AsteriskCallProviderTest extends TestCase
         self::assertStringContainsString('Action: Logoff', $sent);
     }
 
+    public function test_an_outside_transfer_sends_the_customer_to_the_trunk_context_with_the_callers_id(): void
+    {
+        $port = $this->server();
+        $provider = new AsteriskCallProvider(new AsteriskManager('127.0.0.1', $port, 'dialer', 'a-long-lab-secret'), new MockCallProvider(), 'dialer-out');
+        $result = $provider->perform(7, 'transfer-out', ['channel' => 'PJSIP/connectivo-0000000b', 'destination' => '15550102030', 'caller_id' => '4425293660']);
+        self::assertTrue($result['dispatched']);
+        usleep(200000);
+        $sent = (string) file_get_contents($this->log);
+        self::assertStringContainsString('Action: Setvar|Channel: PJSIP/connectivo-0000000b|Variable: XFER_CID|Value: 4425293660', $sent);
+        self::assertStringContainsString('Action: Redirect|Channel: PJSIP/connectivo-0000000b|Context: dialer-xfer-out|Exten: 15550102030|Priority: 1', $sent);
+
+        foreach ([['destination' => '123'], ['destination' => '1555010203x'], ['caller_id' => '44x'], ['channel' => 'PJSIP/connectivo']] as $bad) {
+            try {
+                $provider->perform(7, 'transfer-out', $bad + ['channel' => 'PJSIP/connectivo-0000000b', 'destination' => '15550102030', 'caller_id' => '']);
+                self::fail('An invalid outside transfer reached the call server.');
+            } catch (RuntimeException) {
+            }
+        }
+    }
+
+    public function test_an_outside_consult_is_rung_through_the_trunk_into_the_consult_room(): void
+    {
+        $port = $this->server();
+        $provider = new AsteriskCallProvider(new AsteriskManager('127.0.0.1', $port, 'dialer', 'a-long-lab-secret'), new MockCallProvider(), 'dialer-out');
+        $provider->perform(7, 'warm-start', ['channel' => 'PJSIP/connectivo-0000000b', 'agent_channel' => 'PJSIP/1001-0000000a', 'room' => 'c-0123456789', 'destination' => '15550102030', 'caller_id' => '4425293660', 'from' => '1001']);
+        usleep(200000);
+        $sent = (string) file_get_contents($this->log);
+        self::assertStringContainsString('Action: Originate|Channel: PJSIP/1125615550102030@connectivo|Context: dialer-conf|Exten: c-0123456789|Priority: 1|CallerID: <4425293660>', $sent);
+        self::assertStringNotContainsString('Channel: PJSIP/1002', $sent);
+    }
+
     public function test_listening_rings_the_supervisor_and_spies_quietly_on_the_agents_channel_only(): void
     {
         $port = $this->server();

@@ -1266,7 +1266,7 @@
         ],
         "summary": "Transfer my current call to another extension in the workspace",
         "operationId": "transferSoftphoneCall",
-        "description": "The customer is moved out of my call and the chosen extension rings. Only extensions of the same workspace are accepted. Without live calling the request is recorded as a simulation and dispatched is false.",
+        "description": "The customer is moved out of my call and rings the chosen extension of the same workspace, or an outside number through the carrier trunk. 409 when the call server does not have the outside-transfer dialplan yet. Without live calling the request is recorded as a simulation and dispatched is false.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
@@ -1279,8 +1279,17 @@
               "schema": {
                 "$ref": "#/components/schemas/SoftphoneTransferInput"
               },
-              "example": {
-                "extension": "1002"
+              "examples": {
+                "extension": {
+                  "value": {
+                    "extension": "1002"
+                  }
+                },
+                "outside": {
+                  "value": {
+                    "number": "15550102030"
+                  }
+                }
               }
             }
           }
@@ -1309,8 +1318,7 @@
                       "required": [
                         "id",
                         "mode",
-                        "dispatched",
-                        "extension"
+                        "dispatched"
                       ],
                       "properties": {
                         "id": {
@@ -1323,7 +1331,12 @@
                           "type": "boolean"
                         },
                         "extension": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "The extension the customer was sent to."
+                        },
+                        "number": {
+                          "type": "string",
+                          "description": "The outside number that was dialed (digits, with the campaign's dial prefix)."
                         }
                       }
                     },
@@ -1456,7 +1469,7 @@
         ],
         "summary": "Start a warm transfer: consult another extension while the customer waits",
         "operationId": "startSoftphoneWarmTransfer",
-        "description": "The customer waits with hold music, the agent talks to the chosen extension, and either joins all three (merge) or returns to the customer (cancel). Needs a connected call; without live calling nothing is moved and dispatched is false.",
+        "description": "The customer waits with hold music, the agent talks to the chosen extension or an outside number (rung through the carrier trunk), and either joins all three (merge) or returns to the customer (cancel). Needs a connected call; without live calling nothing is moved and dispatched is false.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
@@ -1505,6 +1518,14 @@
                             "none",
                             "consulting"
                           ]
+                        },
+                        "connect": {
+                          "type": "string",
+                          "enum": [
+                            "RINGING",
+                            "DIRECT"
+                          ],
+                          "description": "Whether the consulted extension rings or connects by itself; an outside number always rings."
                         }
                       }
                     },
@@ -1542,8 +1563,17 @@
               "schema": {
                 "$ref": "#/components/schemas/SoftphoneWarmTransferInput"
               },
-              "example": {
-                "extension": "1002"
+              "examples": {
+                "extension": {
+                  "value": {
+                    "extension": "1002"
+                  }
+                },
+                "outside": {
+                  "value": {
+                    "number": "15550102030"
+                  }
+                }
               }
             }
           }
@@ -4629,28 +4659,56 @@
       "SoftphoneTransferInput": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "extension"
-        ],
+        "description": "Either an extension of the workspace or an outside number (a mobile or landline), never both. An outside number is rung through the carrier trunk with the caller id of the agent's manual calls; it needs manual dialing and is refused when suppressed (Do Not Call).",
         "properties": {
           "extension": {
             "type": "string",
             "pattern": "^[0-9]{2,8}$"
+          },
+          "number": {
+            "type": "string",
+            "pattern": "^\\+?[0-9]{7,20}$"
           }
-        }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "extension"
+            ]
+          },
+          {
+            "required": [
+              "number"
+            ]
+          }
+        ]
       },
       "SoftphoneWarmTransferInput": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "extension"
-        ],
+        "description": "Either an extension of the workspace or an outside number (a mobile or landline), never both. An outside number is rung through the carrier trunk with the caller id of the agent's manual calls; it needs manual dialing and is refused when suppressed (Do Not Call).",
         "properties": {
           "extension": {
             "type": "string",
             "pattern": "^[0-9]{2,8}$"
+          },
+          "number": {
+            "type": "string",
+            "pattern": "^\\+?[0-9]{7,20}$"
           }
-        }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "extension"
+            ]
+          },
+          {
+            "required": [
+              "number"
+            ]
+          }
+        ]
       },
       "SoftphoneQueueTransferInput": {
         "type": "object",

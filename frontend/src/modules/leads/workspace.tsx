@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ResourceSettingsEditor } from '../ResourceSettingsEditor'
-import { ClipboardList, Download, FilePlus2, ListPlus, Upload } from 'lucide-react'
+import { ClipboardList, Download, FilePlus2, ListPlus } from 'lucide-react'
 import { z } from 'zod'
 import { useQueryClient, useQuery } from '@tanstack/react-query'
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
@@ -11,7 +11,6 @@ import { useWorkspace } from '../../workspace-context'
 import { Button, EmptyState, ErrorState, Field, Modal, PageHeader, RegisterSummary, Skeleton, Status, Tabs } from '../../ui'
 import '../call-times/call-times.css'
 import { DataTable } from '../../DataTable'
-import { LeadLoader } from './LeadLoader'
 import { downloadInventory } from '../inventory-csv'
 import { ListReset, ListSettings, ListStatistics } from './ListVicidialPanels'
 import { BulkLoad } from './BulkLoad'
@@ -19,7 +18,7 @@ import '../list-register.css'
 import type { WorkspacePage } from '../../workspace-types'
 
 interface List {
-  summary?:{consent?:{attested:boolean;evidence:string|null;attested_at:string|null};dial_order?:'top'|'random';campaign_id?:number|null;leads:number;active:boolean|null;timezone:string|null;campaign:string|null;archived:boolean;description:string|null;timezone_from:string|null;call_time?:string;last_call_at?:string|null}
+  summary?:{consent?:{attested:boolean;evidence:string|null;attested_at:string|null};dial_order?:'top'|'random';campaign_id?:number|null;leads:number;active:boolean|null;timezone:string|null;campaign:string|null;archived:boolean;description:string|null;timezone_from:string|null;call_time?:string;last_call_at?:string|null;dialed?:number}
   id: number
   name: string
   fields: string[]
@@ -68,7 +67,6 @@ export function Leads() {
     next.delete('action')
     setParams(next, { replace: true })
     if (action === 'new-list') setForm('list')
-    if (action === 'load') setForm(list ? 'import' : 'choose-import-list')
     if (action === 'new-lead') setForm(list ? 'lead' : 'choose-lead-list')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [action, lists.isSuccess])
@@ -85,18 +83,6 @@ export function Leads() {
     queryFn:({signal})=>apiRequest<{version:number;settings:Record<string,string|number|boolean>}>(listUrl+'/settings',{signal}).then(response=>response.data)})
   const [exporting,setExporting]=useState(false)
   const [toggling,setToggling]=useState<number|null>(null)
-  const [consentFor,setConsentFor]=useState<List|null>(null)
-  const [consentEvidence,setConsentEvidence]=useState('')
-  const isSuperAdmin=session?.role==='super_admin'
-  async function saveConsent(row:List,attested:boolean) {
-    setToggling(row.id)
-    try {
-      await apiRequest(base+'/'+row.id+'/consent',{method:'PUT',body:JSON.stringify(attested?{attested,evidence:consentEvidence.trim()}:{attested})})
-      setConsentFor(null);setConsentEvidence('')
-      await changed(attested?row.name+': consent attested. Numbers on it can now be dialed (Do Not Call and calling hours still apply)':row.name+': consent attestation withdrawn. Its numbers are no longer dialed')
-    } catch (cause) { notify(cause instanceof Error ? cause.message : 'Could not save the consent') }
-    finally { setToggling(null) }
-  }
   async function exportLeads(row:List) {
     if(exporting)return
     setExporting(true)
@@ -203,7 +189,6 @@ export function Leads() {
       {list&&editable&&<Button onClick={()=>setForm('settings')}>Edit</Button>}
       {editable&&<Button onClick={()=>setForm('paste')}>Paste numbers</Button>}
       {editable&&<Button onClick={()=>setForm('file')}>Import file</Button>}
-      {editable&&<Button onClick={()=>setForm(list?'import':'choose-import-list')}>Import leads</Button>}
       {list&&<Button disabled={exporting} onClick={()=>void exportLeads(list)}>Export</Button>}
       {!list&&canManage&&<Button variant="primary" onClick={()=>setForm('list')}>New list</Button>}
     </PageHeader>
@@ -224,25 +209,24 @@ export function Leads() {
       <DataTable title="Lists" rows={rows} rowId={row=>row.id} pageSize={25} empty="No lead lists"
         searchPlaceholder="Search list, description or campaign" searchValue={row=>[row.name,row.summary?.description,row.summary?.campaign].join(' ')}
         filter={{label:'Status',segmented:true,options:['Enabled','Disabled','Archived'].map(value=>({value,label:value})),match:(row,value)=>listStatus(row)===value}}
-        initialSort={{id:'name',direction:'asc'}} actionLabel={row=>row.name}
+        initialSort={{id:'id',direction:'asc'}} actionLabel={row=>row.name}
         columns={[
-          {id:'id',label:'List ID',value:row=>row.id,render:row=><Button className="text-link" variant="quiet" onClick={()=>setList(row)}>{row.id}</Button>},
-          {id:'name',label:'List name',value:row=>row.name},
-          {id:'description',label:'Description',value:row=>row.summary?.description??'—'},
+          {id:'id',label:'List',value:row=>row.id,render:row=><div className="ll-name"><Button className="ll-id" variant="quiet" title="Open this list" onClick={()=>setList(row)}>#{row.id}</Button><span><b>{row.name}</b>{row.summary?.description&&<small>{row.summary.description}</small>}</span></div>},
           {id:'leads',label:'Leads count',value:row=>row.summary?.leads??0},
+          {id:'dialed',label:'Dialed',value:row=>row.summary?.dialed??0,render:row=>{const dialed=row.summary?.dialed??0,total=row.summary?.leads??0
+            return <span className="nowrap" title={dialed+' of '+total+' leads have been called'}>{dialed.toLocaleString()} <small className="muted">{total>0?Math.round(dialed/total*100)+'%':'—'}</small></span>}},
           {id:'call_time',label:'Call time',value:row=>row.summary?.call_time??'campaign'},
-          {id:'active',label:'Active',value:row=>row.summary?.active!==false?'Y':'N',render:row=><label className="checkbox-row">
-            <input type="checkbox" aria-label={'Dial from '+row.name} checked={row.summary?.active!==false}
+          {id:'active',label:'Dialing',value:row=>row.summary?.active!==false?'Y':'N',render:row=><label className={'ll-switch'+(row.summary?.active!==false?' on':'')} title={row.summary?.active!==false?'Agents dial from this list':'This list is paused'}>
+            <input type="checkbox" role="switch" aria-label={'Dial from '+row.name} checked={row.summary?.active!==false}
               disabled={!canManage||listStatus(row)==='Archived'||toggling===row.id} onChange={event=>void setDialing(row,event.target.checked)}/>
-            {' '}{row.summary?.active!==false?'Y':'N'}</label>},
+            <i aria-hidden="true"/><span>{row.summary?.active!==false?'On':'Paused'}</span></label>},
           {id:'dial_order',label:'Dial order',value:row=>row.summary?.dial_order==='random'?'Random':'Top to bottom',render:row=><select aria-label={'Dial order for '+row.name}
             value={row.summary?.dial_order??'top'} disabled={!canManage||listStatus(row)==='Archived'||toggling===row.id} onChange={event=>void setDialOrder(row,event.target.value as 'top'|'random')}>
             <option value="top">Top to bottom</option><option value="random">Random</option></select>},
           {id:'consent',label:'Consent',value:row=>row.summary?.consent?.attested?'Attested':'Not attested',render:row=><span className="nowrap">
-            {row.summary?.consent?.attested?<span title={row.summary.consent.evidence??''}>Attested</span>:'Not attested'}
-            {isSuperAdmin&&listStatus(row)!=='Archived'&&<>{' '}<Button className="text-link" variant="quiet" disabled={toggling===row.id} onClick={()=>{setConsentEvidence(row.summary?.consent?.evidence??'');setConsentFor(row)}}>{row.summary?.consent?.attested?'CHANGE':'ATTEST'}</Button></>}
+            {row.summary?.consent?.attested?<span className="ll-chip ok" title={row.summary.consent.evidence??''}>Attested</span>:<span className="ll-chip warn">Not attested</span>}
           </span>},
-          {id:'last_call',label:'Last call date',value:row=>row.summary?.last_call_at??'',render:row=>row.summary?.last_call_at?new Date(row.summary.last_call_at).toLocaleString():'—'},
+          {id:'last_call',label:'Last call date',value:row=>row.summary?.last_call_at??'',render:row=>row.summary?.last_call_at?new Date(row.summary.last_call_at).toLocaleString(undefined,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'—'},
           {id:'campaign',label:'Campaign',value:row=>row.summary?.campaign??'Not on a campaign',render:row=>canPickCampaign&&listStatus(row)!=='Archived'?
             <select aria-label={'Campaign for '+row.name} value={row.summary?.campaign_id??''} disabled={assigning===row.id||campaigns.isPending}
               onChange={event=>void setCampaign(row,event.target.value)}>
@@ -253,15 +237,13 @@ export function Leads() {
               </optgroup>)}
             </select>:(row.summary?.campaign??'Not on a campaign')},
           {id:'modify',label:'Modify',value:()=>'',render:row=>canManage&&listStatus(row)!=='Archived'?<Button className="text-link nowrap" variant="quiet" onClick={()=>{setList(row);setForm('settings')}}>MODIFY</Button>:<Button className="text-link" variant="quiet" onClick={()=>setList(row)}>VIEW</Button>},
-          {id:'download',label:'Download',value:()=>'',render:row=><button type="button" className="icon-btn" aria-label={'Download leads of '+row.name} title="Download leads (CSV)"
-            disabled={exporting} onClick={()=>void exportLeads(row)}><Download aria-hidden="true" size={16}/></button>},
         ]} actions={row=><>
           <Button onClick={()=>setList(row)}>Open</Button>
           {canManage&&listStatus(row)!=='Archived'&&<>
             <Button onClick={()=>{setList(row);setForm('settings')}}>Edit</Button>
-            <Button onClick={()=>{setList(row);setForm('import')}}>Import leads into this list</Button>
             <Button onClick={()=>{setList(row);setForm('archiveList')}}>Archive list…</Button>
           </>}
+          {canManage&&<Button variant="danger" onClick={()=>{setList(row);setForm('deleteList')}}>Delete list…</Button>}
           <Button disabled={exporting} onClick={()=>void exportLeads(row)}>Export leads</Button>
         </>}/>
       <p className="list-note">Tick Dialing to switch a list on: active agents are handed its numbers one at a time. Sales counters require a campaign-level dialer feed.</p>
@@ -271,8 +253,8 @@ export function Leads() {
         tabs={[{id:'Overview',label:'Overview'},{id:'Leads',label:'Leads · '+(list.summary?.leads??0)},
           {id:'Statistics',label:'Statuses & counts'},{id:'Settings',label:'Modify list'},{id:'Reset',label:'Reset'}]}/>
       {tab==='Overview'&&<>
-        <RegisterSummary metrics={[{label:'Total leads',value:list.summary?.leads??0},{label:'Dialled',value:'—'},
-          {label:'Remaining',value:'—'},{label:'Sales',value:'—'}]}/>
+        <RegisterSummary metrics={[{label:'Total leads',value:list.summary?.leads??0},{label:'Dialled',value:list.summary?.dialed??0},
+          {label:'Remaining',value:Math.max(0,(list.summary?.leads??0)-(list.summary?.dialed??0))},{label:'Sales',value:'—'}]}/>
         {preferences.isError?<ErrorState message={preferences.error.message} retry={()=>void preferences.refetch()}/>:preferences.isPending?<Skeleton/>:
         <div className="list-detail-panels">
           {Object.entries({
@@ -353,17 +335,6 @@ export function Leads() {
           }}
         />
       ))}
-      {consentFor&&<Modal title={'Consent for '+consentFor.name} onClose={()=>{if(toggling===null)setConsentFor(null)}}>
-        <form onSubmit={event=>{event.preventDefault();void saveConsent(consentFor,true)}}>
-          <p>By attesting, you confirm that the people on this list agreed to be called, and where that agreement is kept. The dialer will then call real numbers from this list. Do Not Call, suppression and calling hours still apply to every number. This is recorded under your name.</p>
-          <Field label="Where the consent is kept (file, form or contract reference)"><input required minLength={5} maxLength={200} value={consentEvidence} onChange={e=>setConsentEvidence(e.target.value)}/></Field>
-          <div className="form-actions">
-            <Button type="submit" variant="primary" disabled={toggling!==null||consentEvidence.trim().length<5}>Attest consent</Button>
-            {consentFor.summary?.consent?.attested&&<Button type="button" variant="danger" disabled={toggling!==null} onClick={()=>void saveConsent(consentFor,false)}>Withdraw attestation</Button>}
-            <Button type="button" onClick={()=>setConsentFor(null)}>Cancel</Button>
-          </div>
-        </form>
-      </Modal>}
       {form === 'choose-lead-list' && <Modal title="Add a new lead" onClose={close}>
         {activeRows.length ? <label className="field">Add the lead to list<select defaultValue="" onChange={event=>{
             const target=activeRows.find(item=>item.id===Number(event.target.value))
@@ -371,16 +342,8 @@ export function Leads() {
           }}><option value="">Choose a list</option>{activeRows.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
           : <><p>Create a list before adding a lead.</p><Button onClick={()=>setForm('list')}>New list</Button></>}
       </Modal>}
-      {form === 'choose-import-list' && <Modal title="Import leads" onClose={close}>
-        {activeRows.length ? <label className="field">Destination list<select defaultValue="" onChange={event=>{
-            const target=activeRows.find(item=>item.id===Number(event.target.value))
-            if(target){setList(target);setForm('import')}
-          }}><option value="">Choose a list</option>{activeRows.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-          : <><p>Create a destination list before importing leads.</p><Button onClick={()=>setForm('list')}>New list</Button></>}
-      </Modal>}
       {(form==='paste'||form==='file')&&<BulkLoad kind={form} base={base} lists={activeRows.map(row=>({id:row.id,name:row.name}))} initialList={list?.id}
         onClose={close} onDone={()=>void changed('Numbers loaded')}/>}
-      {form==='import'&&list&&<LeadImport url={listUrl+'/imports'} close={close} saved={()=>changed('Leads imported')}/>}
       {(form === 'archive' || form === 'archiveList') && (
         <ActionForm
           title={form === 'archiveList' ? 'Archive this list?' : 'Archive this record?'}
@@ -394,6 +357,21 @@ export function Leads() {
             })
             if (form === 'archiveList') setList(null)
             await changed('Archived')
+          }}
+        />
+      )}
+      {form === 'deleteList' && list && (
+        <ActionForm
+          title={'Delete the list ' + (list.name || '#' + list.id) + ' for good?'}
+          description={'This removes the list and its ' + (list.summary?.leads ?? 'all') + ' leads, with their callbacks and dispositions. It cannot be undone. A list that is switched on (Active) cannot be deleted. Type DELETE to confirm.'}
+          fields={[{ name: 'confirm', label: 'Type DELETE' }]}
+          submitLabel="Delete list"
+          schema={z.object({ confirm: z.literal('DELETE', { message: 'Type DELETE in capital letters.' }) })}
+          onClose={close}
+          onSave={async (values) => {
+            await apiRequest(listUrl + '/permanent', { method: 'DELETE', body: JSON.stringify({ confirm: values.confirm }) })
+            setList(null)
+            await changed('List deleted')
           }}
         />
       )}
@@ -411,41 +389,7 @@ export function Leads() {
       )}
     </div>
 }
-function LeadImport({url,close,saved}:{url:string;close:()=>void;saved:()=>Promise<void>}) {
-  const [csv,setCsv]=useState('')
-  const [report,setReport]=useState<ImportReport|null>(null)
-  const [busy,setBusy]=useState(false)
-  const [error,setError]=useState('')
-  async function submit(mode:'preview'|'apply') {
-    setBusy(true)
-    setError('')
-    try {
-      const {data}=await apiRequest<ImportReport>(url,{method:'POST',body:JSON.stringify({mode,csv,provenance:'authorized-import'})})
-      setReport(data)
-      if(data.applied)await saved()
-    } catch(cause) {setError(cause instanceof Error?cause.message:'Could not import leads')}
-    finally {setBusy(false)}
-  }
-  return <Modal title="Import leads" onClose={()=>{if(!busy)close()}}>
-    <form className="grid gap-3" onSubmit={event=>{event.preventDefault();void submit(report?'apply':'preview')}}>
-      {!report?<><p>Start the CSV with subject_ref, followed by the list’s declared field names.</p>
-        <Field label="CSV file"><input type="file" accept=".csv,text/csv" disabled={busy} onChange={async event=>{
-          const file=event.target.files?.[0]
-          if(!file)return
-          if(file.size>65536){setError('Choose a CSV under 64 KiB.');return}
-          try {setCsv(await file.text());setError('')} catch {setError('Could not read the CSV.')}
-        }}/></Field>
-        <Field label="CSV data"><textarea required maxLength={65536} rows={6} disabled={busy} value={csv} onChange={e=>setCsv(e.target.value)}/></Field></>:
-      <><p role="status">{report.applied?'Import complete · ':''}{report.accepted} accepted · {report.duplicates} duplicates · {report.quarantined.length} quarantined</p>
-        {report.quarantined.length>0&&<ul>{report.quarantined.map(row=><li key={row.row}>Row {row.row} · {row.reason}</li>)}</ul>}</>}
-      {error&&<ErrorState message={error}/>}
-      <div className="actions"><Button disabled={busy} onClick={close}>{report?.applied?'Close':'Cancel'}</Button>
-        {report&&!report.applied&&<Button disabled={busy} onClick={()=>setReport(null)}>Back</Button>}
-        {!report?.applied&&<Button type="submit" variant="primary" disabled={busy||!csv.trim()||(report?.accepted===0)}>{report?'Apply import':'Preview import'}</Button>}
-      </div>
-    </form>
-  </Modal>
-}
+
 export default [
   {
     path: '/leads',
@@ -459,5 +403,4 @@ export default [
   },
   { path: '/lists/add', title: 'Add A New List', group: 'Lists', icon: ListPlus, requiresOrg: true, authenticated: true, permission: 'leads.manage' as const,
     Component: () => <Navigate to={(useLocation().pathname.startsWith('/tools/') ? '/tools' : '/admin') + '/leads?action=new-list'} replace /> },
-  { path: '/lists/load-leads', title: 'Add Lead', group: 'Lists', icon: Upload, requiresOrg: true, authenticated: true, permission: 'leads.manage' as const, Component: LeadLoader },
 ] satisfies WorkspacePage[]

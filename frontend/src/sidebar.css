@@ -107,3 +107,11 @@
 .menu-list .profile-who strong { margin: 0; }
 
 
+
+/* Every menu icon has its own tinted tile, so no entry looks bare; colours set per page above still win */
+:root .sidebar .nav-tile[data-tone], :root .mobile-nav .nav-tile[data-tone] { color: var(--tile); background: color-mix(in srgb, var(--tile) 14%, transparent); border-radius: 8px; }
+/* Same icon size for every top-level entry (single links and group headers); entries inside an open group are a little smaller */
+:root .shell .sidebar nav .nav-group > .group-switch .nav-tile, :root .shell .sidebar nav > .nav-link .nav-tile { width: 26px; height: 26px; }
+:root .shell .sidebar nav .nav-group > .group-switch .nav-tile svg, :root .shell .sidebar nav > .nav-link .nav-tile svg { width: 17px; height: 17px; }
+:root .shell .sidebar nav .nav-group > .nav-link .nav-tile { width: 22px; height: 22px; }
+:root .shell .sidebar nav .nav-group > .nav-link .nav-tile svg { width: 15px; height: 15px; }

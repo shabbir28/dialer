@@ -17,6 +17,7 @@ import {
 import { z } from 'zod'
 import definitions from '../../../../backend/resources/configuration-catalog.json'
 import { LocalMedia } from './LocalMedia'
+import { HoldMusicPlay } from './HoldMusicPlay'
 import { canViewDispositionActivity, DispositionActivityPage, DispositionMetrics } from './DispositionActivity'
 import { TelephonyPreview } from './TelephonyPreview'
 import { CidResponsePreview } from './CidResponsePreview'
@@ -130,6 +131,8 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
   const [message,setMessage] = useState<number|null>(null)
   const hasMedia =
     (kind === 'audio-library' || kind === 'soundboards') && session?.permissions.includes('recordings.read')
+  const canListen = kind === 'music-on-hold' && !!orgId && !!session?.permissions.includes('recordings.read')
+    && !!session?.permissions.includes('settings.read')
   const cache = useQueryClient()
   const base = '/api/v1/organizations/' + orgId + '/configuration/' + kind
   const prefix = useLocation().pathname.startsWith('/tools/') ? '/tools' : '/admin'
@@ -415,7 +418,7 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
     if (kind === 'extension-profiles') await cache.invalidateQueries({queryKey:['softphone',orgId]})
     if (kind === 'disposition-codes') await cache.invalidateQueries({queryKey:['softphone-dispositions',orgId]})
     if (conference) await cache.invalidateQueries({queryKey:['inbound',orgId,'number-targets']})
-    notify(archive ? 'Record archived' : 'Record saved')
+    notify(archive ? 'Record deleted' : 'Record saved')
   }
   const canCreate = !defaults || (collection.isSuccess && collection.data.length === 0)
   if (writable && editingId && collection.isPending) return <Skeleton />
@@ -506,7 +509,7 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
                         <Button disabled={mark.isPending} onClick={() => mark.mutate(r)}>
                           Mark {r.fields.state === 'Heard' ? 'unheard' : 'heard'}
                         </Button>
-                        <Button onClick={() => setEditor({ mode: 'archive', row: r })}>Archive</Button>
+                        <Button onClick={() => setEditor({ mode: 'archive', row: r })}>Delete</Button>
                       </>
                     )
                   : undefined
@@ -549,7 +552,7 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
               {writable&&(item.apiMapping?<Link className="btn btn-quiet" to={prefix+'/cid-apis?edit='+item.id+'&version='+(item as Row).version}>Edit</Link>:<>
                 <Button onClick={()=>setEditor({mode:'edit',row:item as Row})}>Edit</Button>
                 {kind==='transfer-destinations'&&<Button onClick={()=>setEditor({mode:'create',copy:item as Row})}>Duplicate</Button>}
-                <Button onClick={()=>setEditor({mode:'archive',row:item as Row})}>Archive</Button>
+                <Button onClick={()=>setEditor({mode:'archive',row:item as Row})}>Delete</Button>
               </>)}
             </>:undefined}/>
         </>
@@ -580,6 +583,8 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
           })()}
           columns={[
             { id: 'name', label: d.nameLabel ?? 'Name', value: (r) => r.name },
+            ...(canListen ? [{ id: 'listen', label: 'Listen', value: (r: Row) => r.name,
+              render: (r: Row) => <HoldMusicPlay orgId={orgId!} classId={r.id} name={r.name} clips={String(r.fields.clips ?? '')} /> }] : []),
             ...d.fields.filter(f => summaryColumns ? summaryColumns.includes(f.key) : !f.control && !f.reference && !(d.sections && f.optional && !['status','description','shortcut'].includes(f.key))).map((f) => ({
               id: f.key,
               label: f.label,
@@ -612,7 +617,7 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
                     {writable && (
                       <>
                         <Button onClick={() => setEditor({ mode: 'edit', row: r })}>Edit</Button>
-                        <Button onClick={() => setEditor({ mode: 'archive', row: r })}>Archive</Button>
+                        <Button onClick={() => setEditor({ mode: 'archive', row: r })}>Delete</Button>
                       </>
                     )}
                   </>
@@ -636,7 +641,7 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
       )}
       {editor?.mode === 'archive' && (
         <ActionForm
-          title={'Archive ' + row!.name + '?'} fields={[]} schema={z.object({})} submitLabel="Archive"
+          title={'Delete ' + row!.name + '? It is removed from the lists and can no longer be used. Calls already saved keep their record.'} fields={[]} schema={z.object({})} submitLabel="Delete"
           onClose={() => setEditor(null)}
           onSave={save}
         />

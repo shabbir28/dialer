@@ -26819,6 +26819,363 @@
         "description": "Read-only. latency_ms is the round-trip time of one SIP OPTIONS probe to each trunk (null when it did not answer); no call is placed. errors lists recent calls on a trunk that did not connect, newest first, with masked numbers."
       }
     },
+    "/api/v1/organizations/{organization}/dashboard/kpis": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Overview"
+        ],
+        "operationId": "getDashboardKpis",
+        "summary": "Read the dashboard key numbers for one campaign and date range",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "campaign_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "range",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "today",
+                "yesterday",
+                "7d",
+                "30d",
+                "month",
+                "custom"
+              ],
+              "default": "today"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "First day (YYYY-MM-DD) of a custom range, in the organization's time zone.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "description": "Last day (YYYY-MM-DD, inclusive) of a custom range; at most 93 days after from.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dashboard key numbers",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "observed_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        },
+                        "scope": {
+                          "type": "object",
+                          "properties": {
+                            "campaign_id": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
+                            "label": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "campaign_id",
+                            "label"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "window": {
+                          "type": "object",
+                          "properties": {
+                            "range": {
+                              "type": "string",
+                              "enum": [
+                                "today",
+                                "yesterday",
+                                "7d",
+                                "30d",
+                                "month",
+                                "custom"
+                              ]
+                            },
+                            "from": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "to": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "label": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "range",
+                            "from",
+                            "to",
+                            "label"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "campaigns": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "parent_id": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "parent_id"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "live": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "active_calls": {
+                                  "type": "integer"
+                                },
+                                "ringing": {
+                                  "type": "integer"
+                                },
+                                "waiting": {
+                                  "type": "integer"
+                                },
+                                "connected": {
+                                  "type": "integer"
+                                },
+                                "agents": {
+                                  "type": "object",
+                                  "properties": {
+                                    "total": {
+                                      "type": "integer"
+                                    },
+                                    "ready": {
+                                      "type": "integer"
+                                    },
+                                    "on_call": {
+                                      "type": "integer"
+                                    },
+                                    "wrap_up": {
+                                      "type": "integer"
+                                    },
+                                    "paused": {
+                                      "type": "integer"
+                                    }
+                                  },
+                                  "required": [
+                                    "total",
+                                    "ready",
+                                    "on_call",
+                                    "wrap_up",
+                                    "paused"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "active_calls",
+                                "ringing",
+                                "waiting",
+                                "connected",
+                                "agents"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "totals": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "calls": {
+                                  "type": "integer"
+                                },
+                                "answered": {
+                                  "type": "integer"
+                                },
+                                "previous_calls": {
+                                  "type": "integer"
+                                },
+                                "change_percent": {
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ]
+                                },
+                                "answer_rate": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "dialer_calls": {
+                                  "type": "integer"
+                                },
+                                "manual_calls": {
+                                  "type": "integer"
+                                },
+                                "inbound_calls": {
+                                  "type": "integer"
+                                },
+                                "inbound_missed": {
+                                  "type": "integer"
+                                },
+                                "drop_rate": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "talk_calls": {
+                                  "type": "integer"
+                                },
+                                "avg_talk_seconds": {
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "calls",
+                                "answered",
+                                "previous_calls",
+                                "change_percent",
+                                "answer_rate",
+                                "dialer_calls",
+                                "manual_calls",
+                                "inbound_calls",
+                                "inbound_missed",
+                                "drop_rate",
+                                "talk_calls",
+                                "avg_talk_seconds"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "observed_at",
+                        "timezone",
+                        "scope",
+                        "window",
+                        "campaigns",
+                        "live",
+                        "totals"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
     "/api/v1/organizations/{organization}/areacode-caller-ids": {
       "parameters": [
         {
@@ -44303,6 +44660,137 @@
         }
       }
     },
+    "/api/v1/organizations/{organization}/lead-lists/{list}/permanent": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        },
+        {
+          "name": "list",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "delete": {
+        "tags": [
+          "Leads"
+        ],
+        "operationId": "deleteLeadList",
+        "summary": "Delete a list for good with its leads, callbacks and dispositions (the member types DELETE; a list that is switched on for dialing is refused)",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Archive a local list",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "deleted": {
+                          "type": "boolean"
+                        },
+                        "leads": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "deleted",
+                        "leads"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "confirm"
+                ],
+                "properties": {
+                  "confirm": {
+                    "type": "string",
+                    "enum": [
+                      "DELETE"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/organizations/{organization}/audio-library/{record}/clip": {
       "parameters": [
         {
@@ -56762,7 +57250,7 @@
         ],
         "summary": "Transfer my current call to another extension in the workspace",
         "operationId": "transferSoftphoneCall",
-        "description": "The customer is moved out of my call and the chosen extension rings. Only extensions of the same workspace are accepted. Without live calling the request is recorded as a simulation and dispatched is false.",
+        "description": "The customer is moved out of my call and rings the chosen extension of the same workspace, or an outside number through the carrier trunk. 409 when the call server does not have the outside-transfer dialplan yet. Without live calling the request is recorded as a simulation and dispatched is false.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
@@ -56778,8 +57266,17 @@
               "schema": {
                 "$ref": "#/components/schemas/SoftphoneTransferInput"
               },
-              "example": {
-                "extension": "1002"
+              "examples": {
+                "extension": {
+                  "value": {
+                    "extension": "1002"
+                  }
+                },
+                "outside": {
+                  "value": {
+                    "number": "15550102030"
+                  }
+                }
               }
             }
           }
@@ -56808,8 +57305,7 @@
                       "required": [
                         "id",
                         "mode",
-                        "dispatched",
-                        "extension"
+                        "dispatched"
                       ],
                       "properties": {
                         "id": {
@@ -56822,7 +57318,12 @@
                           "type": "boolean"
                         },
                         "extension": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "The extension the customer was sent to."
+                        },
+                        "number": {
+                          "type": "string",
+                          "description": "The outside number that was dialed (digits, with the campaign's dial prefix)."
                         }
                       }
                     },
@@ -56966,7 +57467,7 @@
         ],
         "summary": "Start a warm transfer: consult another extension while the customer waits",
         "operationId": "startSoftphoneWarmTransfer",
-        "description": "The customer waits with hold music, the agent talks to the chosen extension, and either joins all three (merge) or returns to the customer (cancel). Needs a connected call; without live calling nothing is moved and dispatched is false.",
+        "description": "The customer waits with hold music, the agent talks to the chosen extension or an outside number (rung through the carrier trunk), and either joins all three (merge) or returns to the customer (cancel). Needs a connected call; without live calling nothing is moved and dispatched is false.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
@@ -57018,6 +57519,14 @@
                             "none",
                             "consulting"
                           ]
+                        },
+                        "connect": {
+                          "type": "string",
+                          "enum": [
+                            "RINGING",
+                            "DIRECT"
+                          ],
+                          "description": "Whether the consulted extension rings or connects by itself; an outside number always rings."
                         }
                       }
                     },
@@ -57055,8 +57564,17 @@
               "schema": {
                 "$ref": "#/components/schemas/SoftphoneWarmTransferInput"
               },
-              "example": {
-                "extension": "1002"
+              "examples": {
+                "extension": {
+                  "value": {
+                    "extension": "1002"
+                  }
+                },
+                "outside": {
+                  "value": {
+                    "number": "15550102030"
+                  }
+                }
               }
             }
           }
@@ -82264,6 +82782,11 @@
                   "null"
                 ]
               },
+              "dialed": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Leads of the list the dialer put a call through to, or an agent called by hand."
+              },
               "dial_order": {
                 "type": "string",
                 "enum": [
@@ -85548,28 +86071,56 @@
       "SoftphoneTransferInput": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "extension"
-        ],
+        "description": "Either an extension of the workspace or an outside number (a mobile or landline), never both. An outside number is rung through the carrier trunk with the caller id of the agent's manual calls; it needs manual dialing and is refused when suppressed (Do Not Call).",
         "properties": {
           "extension": {
             "type": "string",
             "pattern": "^[0-9]{2,8}$"
+          },
+          "number": {
+            "type": "string",
+            "pattern": "^\\+?[0-9]{7,20}$"
           }
-        }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "extension"
+            ]
+          },
+          {
+            "required": [
+              "number"
+            ]
+          }
+        ]
       },
       "SoftphoneWarmTransferInput": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "extension"
-        ],
+        "description": "Either an extension of the workspace or an outside number (a mobile or landline), never both. An outside number is rung through the carrier trunk with the caller id of the agent's manual calls; it needs manual dialing and is refused when suppressed (Do Not Call).",
         "properties": {
           "extension": {
             "type": "string",
             "pattern": "^[0-9]{2,8}$"
+          },
+          "number": {
+            "type": "string",
+            "pattern": "^\\+?[0-9]{7,20}$"
           }
-        }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "extension"
+            ]
+          },
+          {
+            "required": [
+              "number"
+            ]
+          }
+        ]
       },
       "SoftphoneQueueTransferInput": {
         "type": "object",

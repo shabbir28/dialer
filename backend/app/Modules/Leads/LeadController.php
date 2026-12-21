@@ -67,19 +67,14 @@ final class LeadController
             ->whereIn('id',$preferences->map(fn($row)=>$row->fields['campaign_id']??null)->filter())->whereNull('archived_at')->pluck('name','id') : collect();
         $callTimes=ConfigurationRecord::where('organization_id',$organization)->where('kind','list-vicidial')
             ->whereIn('name',$ids->map(fn($id)=>(string)$id))->get()->keyBy('name');
-        $lastCalls=$ids->isEmpty()?collect():DB::table('lead_records as r')->join('softphone_calls as c',function ($join): void {
-                $norm=fn(string $column)=>"(CASE WHEN length(regexp_replace($column,'[^0-9]','','g'))=10 THEN '1' ELSE '' END || regexp_replace($column,'[^0-9]','','g'))";
-                $join->on('c.organization_id','=','r.organization_id')->where('c.direction','outbound')
-                    ->whereRaw($norm("c.number").' = '.$norm("r.attributes->>'phone_number'"));
-            })->where('r.organization_id',$organization)->whereIn('r.list_id',$ids)->whereNull('r.deleted_at')
-            ->groupBy('r.list_id')->selectRaw('r.list_id, max(c.started_at) as last_call')->pluck('last_call','list_id');
+        $dials=app(ListDialStats::class)->read($organization,$ids);
         $consents=$ids->isEmpty()?collect():ConfigurationRecord::where('organization_id',$organization)->where('kind',ListConsent::KIND)
             ->whereIn('name',$ids->map(fn($id)=>(string)$id))->get()->keyBy('name');
-        return ApiResponse::page($request,$page,function ($list) use ($counts,$preferences,$campaigns,$callTimes,$lastCalls,$consents) {
+        return ApiResponse::page($request,$page,function ($list) use ($counts,$preferences,$campaigns,$callTimes,$dials,$consents) {
             $fields=$preferences->get($list->id)?->fields??[];
             return [...$list->toArray(),'summary'=>['leads'=>(int)$counts->get($list->id,0),'active'=>$fields['active']??null,'dial_order'=>$fields['pick_order']??'top','consent'=>ListConsent::summary($consents->get((string)$list->id)),
                 'archived'=>$list->trashed(),'call_time'=>$callTimes->get($list->id)?->fields['local_call_time']??'campaign',
-                'last_call_at'=>($lastCalls->get($list->id)?\Carbon\CarbonImmutable::parse($lastCalls->get($list->id))->toIso8601String():null),'description'=>$fields['description']??null,'timezone_from'=>$fields['timezone_from']??null,
+                'dialed'=>min((int)$counts->get($list->id,0),$dials[$list->id]['dialed']??0),'last_call_at'=>$dials[$list->id]['last_call']??null,'description'=>$fields['description']??null,'timezone_from'=>$fields['timezone_from']??null,
                 'timezone'=>$fields['timezone']??null,'campaign'=>$campaigns->get($fields['campaign_id']??0),
                 'campaign_id'=>$campaigns->has($fields['campaign_id']??0) ? $fields['campaign_id'] : null]];
         });
@@ -142,6 +137,41 @@ final class LeadController
             ) {
                 $this->listIn($organization, $list)->delete();
                 return ['id' => $list, 'archived' => true];
+            }),
+        );
+    }
+
+    /**
+     * Deletes a list for good, with its leads, callbacks, dispositions and settings. Only a list that is not being dialed (Active off) can go;
+     * calls already made keep their history, only their link to the removed leads is cleared.
+     */
+    public function destroyList(LeadsRequest $request, int $organization, int $list): JsonResponse
+    {
+        return ApiResponse::success(
+            $request,
+            $this->access->change($request, $organization, 'manage', 'leads.list.deleted', function () use ($organization, $list): array {
+                $model = LeadList::withTrashed()->where('organization_id', $organization)->findOrFail($list);
+                $campaign = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'list-preferences')->where('name', (string) $list)->value('fields->campaign_id');
+                abort_unless(app(CampaignAccess::class)->allows(request()->user(), $organization, $campaign), 404);
+                $dialing = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'list-preferences')->where('name', (string) $list)->get()
+                    ->contains(fn ($row): bool => is_numeric($row->fields['campaign_id'] ?? null) && ($row->fields['active'] ?? true) !== false);
+                if ($dialing) {
+                    throw ValidationException::withMessages(['confirm' => ['Switch the list off (Active) before deleting it.']]);
+                }
+                $leads = DB::transaction(function () use ($organization, $list, $model): int {
+                    DB::table('requested_callbacks')->where('organization_id', $organization)->where('list_id', $list)->delete();
+                    DB::table('call_dispositions')->where('organization_id', $organization)->where('list_id', $list)->delete();
+                    DB::table('lead_import_reviews')->where('list_id', $list)->delete();
+                    // Dial attempts keep their row for the history of calls; only the link to the removed lead goes.
+                    DB::table('auto_dial_attempts')->where('organization_id', $organization)->whereIn('lead_record_id', DB::table('lead_records')->where('list_id', $list)->select('id'))->update(['lead_record_id' => null]);
+                    $count = DB::table('lead_records')->where('organization_id', $organization)->where('list_id', $list)->delete();
+                    ConfigurationRecord::where('organization_id', $organization)->where('kind', 'like', 'list-%')->where('name', (string) $list)->forceDelete();
+                    $model->forceDelete();
+
+                    return $count;
+                });
+
+                return ['id' => $list, 'deleted' => true, 'leads' => $leads];
             }),
         );
     }
