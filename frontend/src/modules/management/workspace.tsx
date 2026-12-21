@@ -1,5 +1,6 @@
 import { LeadsHub } from '../leads/LeadsHub'
-import { lazy, useState } from 'react'
+import { useState } from 'react'
+import { Softphone } from './Softphone'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Eye, Pencil, Phone, Plus, Search, Settings, ShieldCheck, Trash2 } from 'lucide-react'
@@ -18,7 +19,6 @@ import { platformRolesPath, usePlatformRoles } from './platform-roles'
 import { PlatformRoleDetails, displayRole, portalName, type RoleRecord } from './PlatformRoleDetails'
 
 type RoleAction = { type: 'create' } | { type: 'edit' | 'delete'; record: RoleRecord }
-const Softphone = lazy(() => import('./Softphone').then(module => ({ default: module.Softphone })))
 
 function Roles() {
   const { orgId, organizations, session, notify } = useWorkspace()
