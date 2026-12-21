@@ -224,25 +224,23 @@ export function Leads() {
       <DataTable title="Lists" rows={rows} rowId={row=>row.id} pageSize={25} empty="No lead lists"
         searchPlaceholder="Search list, description or campaign" searchValue={row=>[row.name,row.summary?.description,row.summary?.campaign].join(' ')}
         filter={{label:'Status',segmented:true,options:['Enabled','Disabled','Archived'].map(value=>({value,label:value})),match:(row,value)=>listStatus(row)===value}}
-        initialSort={{id:'name',direction:'asc'}} actionLabel={row=>row.name}
+        initialSort={{id:'id',direction:'asc'}} actionLabel={row=>row.name}
         columns={[
-          {id:'id',label:'List ID',value:row=>row.id,render:row=><Button className="text-link" variant="quiet" onClick={()=>setList(row)}>{row.id}</Button>},
-          {id:'name',label:'List name',value:row=>row.name},
-          {id:'description',label:'Description',value:row=>row.summary?.description??'—'},
+          {id:'id',label:'List',value:row=>row.id,render:row=><div className="ll-name"><Button className="ll-id" variant="quiet" title="Open this list" onClick={()=>setList(row)}>#{row.id}</Button><span><b>{row.name}</b>{row.summary?.description&&<small>{row.summary.description}</small>}</span></div>},
           {id:'leads',label:'Leads count',value:row=>row.summary?.leads??0},
           {id:'call_time',label:'Call time',value:row=>row.summary?.call_time??'campaign'},
-          {id:'active',label:'Active',value:row=>row.summary?.active!==false?'Y':'N',render:row=><label className="checkbox-row">
-            <input type="checkbox" aria-label={'Dial from '+row.name} checked={row.summary?.active!==false}
+          {id:'active',label:'Dialing',value:row=>row.summary?.active!==false?'Y':'N',render:row=><label className={'ll-switch'+(row.summary?.active!==false?' on':'')} title={row.summary?.active!==false?'Agents dial from this list':'This list is paused'}>
+            <input type="checkbox" role="switch" aria-label={'Dial from '+row.name} checked={row.summary?.active!==false}
               disabled={!canManage||listStatus(row)==='Archived'||toggling===row.id} onChange={event=>void setDialing(row,event.target.checked)}/>
-            {' '}{row.summary?.active!==false?'Y':'N'}</label>},
+            <i aria-hidden="true"/><span>{row.summary?.active!==false?'On':'Paused'}</span></label>},
           {id:'dial_order',label:'Dial order',value:row=>row.summary?.dial_order==='random'?'Random':'Top to bottom',render:row=><select aria-label={'Dial order for '+row.name}
             value={row.summary?.dial_order??'top'} disabled={!canManage||listStatus(row)==='Archived'||toggling===row.id} onChange={event=>void setDialOrder(row,event.target.value as 'top'|'random')}>
             <option value="top">Top to bottom</option><option value="random">Random</option></select>},
           {id:'consent',label:'Consent',value:row=>row.summary?.consent?.attested?'Attested':'Not attested',render:row=><span className="nowrap">
-            {row.summary?.consent?.attested?<span title={row.summary.consent.evidence??''}>Attested</span>:'Not attested'}
+            {row.summary?.consent?.attested?<span className="ll-chip ok" title={row.summary.consent.evidence??''}>Attested</span>:<span className="ll-chip warn">Not attested</span>}
             {isSuperAdmin&&listStatus(row)!=='Archived'&&<>{' '}<Button className="text-link" variant="quiet" disabled={toggling===row.id} onClick={()=>{setConsentEvidence(row.summary?.consent?.evidence??'');setConsentFor(row)}}>{row.summary?.consent?.attested?'CHANGE':'ATTEST'}</Button></>}
           </span>},
-          {id:'last_call',label:'Last call date',value:row=>row.summary?.last_call_at??'',render:row=>row.summary?.last_call_at?new Date(row.summary.last_call_at).toLocaleString():'—'},
+          {id:'last_call',label:'Last call date',value:row=>row.summary?.last_call_at??'',render:row=>row.summary?.last_call_at?new Date(row.summary.last_call_at).toLocaleString(undefined,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'—'},
           {id:'campaign',label:'Campaign',value:row=>row.summary?.campaign??'Not on a campaign',render:row=>canPickCampaign&&listStatus(row)!=='Archived'?
             <select aria-label={'Campaign for '+row.name} value={row.summary?.campaign_id??''} disabled={assigning===row.id||campaigns.isPending}
               onChange={event=>void setCampaign(row,event.target.value)}>
@@ -253,8 +251,6 @@ export function Leads() {
               </optgroup>)}
             </select>:(row.summary?.campaign??'Not on a campaign')},
           {id:'modify',label:'Modify',value:()=>'',render:row=>canManage&&listStatus(row)!=='Archived'?<Button className="text-link nowrap" variant="quiet" onClick={()=>{setList(row);setForm('settings')}}>MODIFY</Button>:<Button className="text-link" variant="quiet" onClick={()=>setList(row)}>VIEW</Button>},
-          {id:'download',label:'Download',value:()=>'',render:row=><button type="button" className="icon-btn" aria-label={'Download leads of '+row.name} title="Download leads (CSV)"
-            disabled={exporting} onClick={()=>void exportLeads(row)}><Download aria-hidden="true" size={16}/></button>},
         ]} actions={row=><>
           <Button onClick={()=>setList(row)}>Open</Button>
           {canManage&&listStatus(row)!=='Archived'&&<>

@@ -12,6 +12,7 @@ import { Leads } from './workspace'
 import '../reports/vicidial-reports.css'
 import './lists-ui.css'
 import './lists-compact.css'
+import './lists-polish.css'
 
 type Permission = 'leads.read' | 'leads.manage' | 'compliance.read' | null
 type Item = { key: string; label: string; permission: Permission; action?: string; view: () => ReactNode }
