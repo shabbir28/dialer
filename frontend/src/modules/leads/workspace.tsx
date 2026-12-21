@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ResourceSettingsEditor } from '../ResourceSettingsEditor'
-import { ClipboardList, Download, FilePlus2, ListPlus, Upload } from 'lucide-react'
+import { ClipboardList, Download, FilePlus2, ListPlus } from 'lucide-react'
 import { z } from 'zod'
 import { useQueryClient, useQuery } from '@tanstack/react-query'
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
@@ -11,7 +11,6 @@ import { useWorkspace } from '../../workspace-context'
 import { Button, EmptyState, ErrorState, Field, Modal, PageHeader, RegisterSummary, Skeleton, Status, Tabs } from '../../ui'
 import '../call-times/call-times.css'
 import { DataTable } from '../../DataTable'
-import { LeadLoader } from './LeadLoader'
 import { downloadInventory } from '../inventory-csv'
 import { ListReset, ListSettings, ListStatistics } from './ListVicidialPanels'
 import { BulkLoad } from './BulkLoad'
@@ -388,3 +387,18 @@ export function Leads() {
       )}
     </div>
 }
+
+export default [
+  {
+    path: '/leads',
+    title: 'Show Lists',
+    group: 'Lists',
+    icon: ClipboardList,
+    requiresOrg: true,
+    authenticated: true,
+    permission: 'leads.read',
+    Component: Leads,
+  },
+  { path: '/lists/add', title: 'Add A New List', group: 'Lists', icon: ListPlus, requiresOrg: true, authenticated: true, permission: 'leads.manage' as const,
+    Component: () => <Navigate to={(useLocation().pathname.startsWith('/tools/') ? '/tools' : '/admin') + '/leads?action=new-list'} replace /> },
+] satisfies WorkspacePage[]
