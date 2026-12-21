@@ -1,5 +1,5 @@
 import { usePlatformRoles } from '../management/platform-roles'
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { ChevronDown, ChevronRight } from 'lucide-react'
@@ -11,6 +11,7 @@ import { UserEditor, type PlatformUser } from '../../identity'
 import catalog from '../../../../backend/resources/user-vicidial.json'
 import { TimeSheet, UserStats, UserStatus } from './UserActivity'
 import '../campaigns/campaigns.css'
+import './users.css'
 
 type Field = { key: string; label: string; type: 'choice' | 'text'; options?: string[]; max?: number; default: string; note?: string }
 type Section = { name: string; fields: Field[]; min_level?: number; note?: string }
@@ -32,6 +33,16 @@ const levelRole = (level: number) => BUILT_IN_ROLE[level] ?? ''
 const levelName = (level: number) => LEVEL_NAMES[level - 1] ?? 'Agent'
 /** The level a custom role stands for, from its name (QA, Campaign Admin, Operations Admin); undefined for any other role. */
 const customLevel = (name: string) => Number(Object.entries(NAMED_ROLE).find(([, key]) => key === name.trim().toLowerCase())?.[0]) || undefined
+/** One Add button per role, in the role cards' order: each opens the Add form with that role chosen. */
+const ADD_ROLES = [
+  { key: 'agent', label: 'Agent', level: 1 },
+  { key: 'team_lead', label: 'Team Lead', level: 2 },
+  { key: 'qa', label: 'QA', level: 4 },
+  { key: 'campaign_admin', label: 'Campaign Admin', level: 5 },
+  { key: 'operations_admin', label: 'Operations Admin', level: 6 },
+  { key: 'admin', label: 'Admin', level: 7 },
+  { key: 'super_admin', label: 'Super Admin', level: 8 },
+] as const
 const errorText = (error: unknown) => error instanceof ApiError ? (Object.values(error.fields)[0] ?? error.message) : 'The change could not be saved.'
 
 export function UsersModule() {
@@ -51,21 +62,36 @@ export function UsersModule() {
   const rows = users.data ?? []
   const selected = rows.find((r) => String(r.id) === params.get('user'))
   const refresh = () => cache.invalidateQueries({ queryKey: ['identity'] })
+  const platformRoles = usePlatformRoles(canCreate)
+  // QA, Campaign Admin and Operations Admin are roles made under Roles: their Add button shows once the role exists.
+  const addRoles = ADD_ROLES.filter((r) => r.key === 'super_admin' ? session?.role === 'super_admin'
+    : r.level >= 4 && r.level <= 6 ? (platformRoles.data ?? []).some((role) => customLevel(role.name) === r.level) : true)
+  const preset = ADD_ROLES.find((r) => r.key === params.get('role')) ?? ADD_ROLES[0]
 
   return (
     <section className="vc-page" aria-label="Users">
-      <header className="vc-head">
+      <header className="vc-head users-head">
         <h1>Users</h1>
-        <nav className="vc-nav" aria-label="User screens">
-          <button type="button" className={view === '' ? 'on' : ''} onClick={() => go({})}>Show Users</button>
-          {canCreate && <button type="button" className={view === 'add' ? 'on' : ''} onClick={() => go({ view: 'add' })}>Add A New User</button>}
-          {canCreate && <button type="button" className={view === 'copy' ? 'on' : ''} onClick={() => go({ view: 'copy' })}>Copy User</button>}
-          <button type="button" className={view === 'search' ? 'on' : ''} onClick={() => go({ view: 'search' })}>Search For A User</button>
-        </nav>
+        <div className="users-toolbar">
+          <nav className="vc-nav" aria-label="User screens">
+            <button type="button" className={view === '' ? 'on' : ''} onClick={() => go({})}>Show Users</button>
+            {canCreate && <button type="button" className={view === 'copy' ? 'on' : ''} onClick={() => go({ view: 'copy' })}>Copy User</button>}
+            <button type="button" className={view === 'search' ? 'on' : ''} onClick={() => go({ view: 'search' })}>Search For A User</button>
+          </nav>
+          {canCreate && (
+            <div className="users-add" role="group" aria-label="Add a user">
+              {addRoles.map((r) => (
+                <button key={r.key} type="button" className={'users-add-btn is-' + r.key} aria-pressed={view === 'add' && preset.key === r.key} onClick={() => go({ view: 'add', role: r.key })} title={'Add a new ' + r.label}>
+                  {r.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </header>
       {users.isPending ? <Skeleton label="Loading users" />
         : users.isError ? <ErrorState message="Users could not be loaded." retry={() => void users.refetch()} />
-        : view === 'add' && canCreate ? <AddUser teams={teams.data ?? []} onDone={async (id) => { await refresh(); go({ view: 'modify', user: String(id) }) }} />
+        : view === 'add' && canCreate ? <AddUser key={preset.key} preset={preset} teams={teams.data ?? []} onDone={async (id) => { await refresh(); go({ view: 'modify', user: String(id) }) }} />
         : view === 'copy' && canCreate ? <CopyUser rows={rows} onDone={async (id) => { await refresh(); go({ view: 'modify', user: String(id) }) }} />
         : view === 'search' ? <SearchUsers rows={rows} groupOf={groupOf} teams={teams.data ?? []} onOpen={(id, screen) => go({ view: screen, user: String(id) })} />
         : view === 'stats' && selected ? <UserStats key={selected.id} id={selected.id} name={selected.name} />
@@ -106,13 +132,43 @@ function UserTable({ rows, groupOf, onOpen }: { rows: Row[]; groupOf: (id: numbe
   )
 }
 
+/** The role a level stands for, as the role cards group users (levels 2 and 3 are both Team Lead). */
+const ROLE_CARDS = [
+  { key: 'super_admin', label: 'Super Admin', levels: [8] },
+  { key: 'admin', label: 'Admin', levels: [7] },
+  { key: 'operations_admin', label: 'Operations Admin', levels: [6] },
+  { key: 'campaign_admin', label: 'Campaign Admin', levels: [5] },
+  { key: 'qa', label: 'QA', levels: [4] },
+  { key: 'team_lead', label: 'Team Lead', levels: [2, 3] },
+  { key: 'agent', label: 'Agent', levels: [1] },
+] as const
+type RoleKey = (typeof ROLE_CARDS)[number]['key']
+const roleOfLevel = (level: number | undefined): RoleKey => ROLE_CARDS.find((card) => (card.levels as readonly number[]).includes(level ?? 1))?.key ?? 'agent'
+
 function UserList({ rows, groupOf, onOpen }: { rows: Row[]; groupOf: (id: number) => string; onOpen: Open }) {
   const [all, setAll] = useState(false)
+  const [role, setRole] = useState<RoleKey | ''>('')
+  const listed = rows.filter((r) => all || r.active)
+  const counts: Partial<Record<RoleKey, number>> = {}
+  for (const r of listed) { const key = roleOfLevel(r.user_level); counts[key] = (counts[key] ?? 0) + 1 }
+  const cards = ROLE_CARDS.filter((card) => (counts[card.key] ?? 0) > 0 || card.key === role)
+  const shown = role ? listed.filter((r) => roleOfLevel(r.user_level) === role) : listed
+  const title = role ? ROLE_CARDS.find((card) => card.key === role)?.label : null
   return (
     <div className="vc-card">
-      <div className="vc-card-head"><h2>User listings</h2>
+      <div className="vc-card-head"><h2>User listings{title ? ' · ' + title : ''}</h2>
         <label className="vc-check"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />show all users (including inactive)</label></div>
-      <UserTable rows={rows.filter((r) => all || r.active)} groupOf={groupOf} onOpen={onOpen} />
+      <div className="user-roles" role="group" aria-label="Show users by role">
+        <button type="button" className="user-role is-all" aria-pressed={role === ''} onClick={() => setRole('')}>
+          <b>{listed.length}</b><span>All users</span>
+        </button>
+        {cards.map((card) => (
+          <button key={card.key} type="button" className={'user-role is-' + card.key} aria-pressed={role === card.key} onClick={() => setRole(role === card.key ? '' : card.key)}>
+            <b>{counts[card.key] ?? 0}</b><span>{card.label}</span>
+          </button>
+        ))}
+      </div>
+      <UserTable rows={shown} groupOf={groupOf} onOpen={onOpen} />
     </div>
   )
 }
@@ -163,11 +219,11 @@ function useCreateUser(onDone: (id: number) => void) {
   })
 }
 
-function AddUser({ teams, onDone }: { teams: Team[]; onDone: (id: number) => void }) {
+function AddUser({ teams, onDone, preset }: { teams: Team[]; onDone: (id: number) => void; preset: (typeof ADD_ROLES)[number] }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
-  const [level, setLevel] = useState('1')
+  const [level, setLevel] = useState(String(preset.level))
   const [team, setTeam] = useState('')
   const [campaign, setCampaign] = useState('')
   const [did, setDid] = useState('')
@@ -184,6 +240,8 @@ function AddUser({ teams, onDone }: { teams: Team[]; onDone: (id: number) => voi
   const ownLevel = customRole ? customLevel(roleName(customRole)) : Number(level)   // undefined: a role made by hand, which has no level of its own
   const works = !customRole && (levelRole(Number(level)) === 'agent' || levelRole(Number(level)) === 'team_lead')
   const roleForLevel = (value: number) => levelRole(value) ? '' : (customRoles.data ?? []).find((r) => customLevel(r.name) === value)?.role ?? ''
+  // A QA, Campaign Admin or Operations Admin button: pick that role as soon as the roles are loaded.
+  useEffect(() => { if (!customRole && !levelRole(Number(level))) setCustomRole(roleForLevel(Number(level))) }, [customRoles.data]) // eslint-disable-line react-hooks/exhaustive-deps
   const pickLevel = (value: string) => { setLevel(value); setCustomRole(roleForLevel(Number(value))) }
   const pickRole = (value: string) => {
     if (value.startsWith('custom:')) { setCustomRole(value); const own = customLevel(roleName(value)); if (own) setLevel(String(own)); return }
@@ -195,7 +253,7 @@ function AddUser({ teams, onDone }: { teams: Team[]; onDone: (id: number) => voi
   }
   return (
     <form className="vc-card vc-form" onSubmit={submit}>
-      <div className="vc-card-head"><h2>Add a new user</h2></div>
+      <div className="vc-card-head"><h2>Add a new {preset.label}</h2></div>
       <div className="vc-grid">
         <label className="vc-row"><span className="vc-label">User (sign-in email)</span><input aria-label="User (sign-in email)" type="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} /></label>
         <label className="vc-row"><span className="vc-label">Password</span><input aria-label="Password" type="password" autoComplete="new-password" required minLength={8} maxLength={72} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
