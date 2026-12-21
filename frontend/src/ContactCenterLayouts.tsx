@@ -1,4 +1,6 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import Monitor from './modules/monitoring/Monitor'
+import reportPages from './modules/reports/workspace'
 import { BrandMark } from './BrandMark'
 import { AsciiBackdrop } from './AsciiBackdrop'
 import { RadioTower, ClipboardList, PhoneIncoming, LogOut } from 'lucide-react'
@@ -10,10 +12,10 @@ import { useWorkspace } from './workspace-context'
 import { isCustomRole } from './workspace-types'
 import { Button, EmptyState, ErrorState, PageHeader, Skeleton, ThemeButton } from './ui'
 
-const Monitor = lazy(() => import('./modules/monitoring/Monitor'))
-const Reports = lazy(() =>
-  import('./modules/reports/workspace').then((m) => ({ default: m.default[0]!.Component })),
-)
+const Reports = () => {
+  const Page = reportPages[0]!.Component
+  return <Page />
+}
 export function Brand() {
   return (
     <div className="product-brand brand-logo" aria-label="Dialvora">
@@ -251,7 +253,7 @@ export function SupervisorLayout() {
         )}
       </nav>
       {allowed ? (
-        <Suspense fallback={<Skeleton />}>{reports ? <Reports /> : <Monitor />}</Suspense>
+        reports ? <Reports /> : <Monitor />
       ) : (
         <ErrorState message="You do not have permission to view this report." />
       )}

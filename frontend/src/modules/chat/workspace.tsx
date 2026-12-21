@@ -1,9 +1,7 @@
-import { lazy, Suspense } from 'react'
 import { Bot } from 'lucide-react'
-import { Skeleton } from '../../ui'
+import Assistant from './Assistant'
 import type { WorkspacePage } from '../../workspace-types'
 
-const Assistant = lazy(() => import('./Assistant'))
 export default [
   {
     path: '/assistant',
@@ -12,10 +10,6 @@ export default [
     icon: Bot,
     permission: 'campaigns.read',
     requiresOrg: true,
-    Component: () => (
-      <Suspense fallback={<Skeleton label="Loading assistant" />}>
-        <Assistant />
-      </Suspense>
-    ),
+    Component: Assistant,
   },
 ] satisfies WorkspacePage[]

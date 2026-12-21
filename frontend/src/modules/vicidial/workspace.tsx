@@ -1,4 +1,6 @@
-import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
+import { useEffect, useMemo, useState, type ComponentType } from 'react'
+import { UsersPage } from '../../identity'
+import { modulePages } from '../../workspace-pages'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { BarChart3, CalendarClock, Cable, Clock as ClockIcon, Cog, Container, ExternalLink, Files, Filter, Hash, LayoutTemplate, Layers, List, ListChecks, ListTree, Mailbox, Megaphone, Monitor, Music, Network, Palette, Phone, PhoneIncoming, Presentation, ScrollText, Server, Settings, Tags, UserCog, Users, UsersRound, Voicemail, Grid3x3, type LucideIcon } from 'lucide-react'
@@ -71,8 +73,6 @@ function ServerLink() {
   </div>
 }
 
-const UsersPage = lazy(() => import('../../identity').then(module => ({ default: module.UsersPage })))
-
 type Registry = Record<string, { Component: ComponentType; permission?: string }>
 
 const icons: Record<string, LucideIcon> = {
@@ -86,12 +86,12 @@ function Body({ path, label, registry, back }: { path: string; label: string; re
   const report = reportPath(path)
   if (report) return <VdReport spec={report} label={label} back={back} />
   if (path === '/vicidial-link') return <ServerLink />
-  if (path === '/identity/users') return session?.permissions.includes('identity.users.read') ? <Suspense fallback={<Skeleton variant="table" />}><UsersPage /></Suspense> : <ErrorState message="You do not have access to this page." />
+  if (path === '/identity/users') return session?.permissions.includes('identity.users.read') ? <UsersPage /> : <ErrorState message="You do not have access to this page." />
   if (!registry) return <Skeleton variant="table" />
   const page = registry[path]
   if (!page) return <p className="vd-note">This page is part of the main app. <Link to={'/admin' + path}>Open {label}</Link></p>
   if (page.permission && !session?.permissions.includes(page.permission)) return <ErrorState message="You do not have access to this page." />
-  return <Suspense fallback={<Skeleton variant="table" />}><page.Component /></Suspense>
+  return <page.Component />
 }
 
 function Clock() {
@@ -135,14 +135,7 @@ function VicidialAdmin() {
   const { session } = useWorkspace()
   const [section, setSection] = useState('reports')
   const [open, setOpen] = useState<Open>(null)
-  const [registry, setRegistry] = useState<Registry | null>(null)
-  useEffect(() => {
-    let live = true
-    void import('../../workspace-pages').then(({ modulePages }) => {
-      if (live) setRegistry(Object.fromEntries(modulePages.filter(page => page.path !== '/vicidial').map(page => [page.path, { Component: page.Component, permission: page.permission }])))
-    })
-    return () => { live = false }
-  }, [])
+  const registry = useMemo<Registry>(() => Object.fromEntries(modulePages.filter(page => page.path !== '/vicidial').map(page => [page.path, { Component: page.Component, permission: page.permission }])), [])
   const current: MenuSection = vicidialMenu.find(item => item.id === section) ?? vicidialMenu[0]!
   const Icon = icons[current.id] ?? List
   const go = (id: string) => { setSection(id); setOpen(null) }
