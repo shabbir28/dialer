@@ -577,17 +577,19 @@ function AdminLayout({
         Skip to content
       </a>
       <aside className="sidebar">{navContent()}</aside>
+      <button
+        type="button"
+        className="sidebar-toggle"
+        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        aria-expanded={!collapsed}
+        title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        onClick={() => setCollapsed(!collapsed)}
+      >
+        {collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
+      </button>
       <div className="workspace-body">
         <header className="topbar">
           <div className="top-leading">
-            <span className="desktop-toggle">
-              <IconButton
-                label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                onClick={() => setCollapsed(!collapsed)}
-              >
-                {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
-              </IconButton>
-            </span>
             <span className="mobile-toggle">
               <IconButton label="Open navigation" onClick={() => setOverlay('nav')}>
                 <Menu />
