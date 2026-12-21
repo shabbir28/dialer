@@ -1,0 +1,8 @@
+.tp-ping { display: inline-grid; grid-template-columns: auto auto; column-gap: 6px; align-items: center; white-space: nowrap; }
+.tp-ping i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.tp-ping.up i { background: #2f9e6a; box-shadow: 0 0 0 3px rgba(47, 158, 106, .18); }
+.tp-ping.down i { background: #b42318; box-shadow: 0 0 0 3px rgba(180, 35, 24, .15); }
+.tp-ping.down b { color: #b42318; }
+.tp-ping small { grid-column: 2; color: var(--muted); font-size: 11px; }
+.tp-ping small.off { color: #b54708; }
+.tp-wait { color: var(--muted); font-size: 12px; }
