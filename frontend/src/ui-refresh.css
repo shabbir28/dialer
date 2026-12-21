@@ -14,7 +14,7 @@
   :root .shell > .workspace-body { grid-column: 2; }
 }
 @media (min-width: 1561px) { :root .shell:not(.is-collapsed) { --sidebar: 268px; } }
-:root .shell .sidebar > nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-bottom: 8px; }
+:root .shell .sidebar > nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable; padding-bottom: 8px; }
 :root .shell .sidebar .rail-foot { flex: none; position: sticky; bottom: 0; background: inherit; }
 :root .shell .sidebar :is(.nav-link, .group-switch) > span:not(.nav-tile) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 :root .shell .sidebar .nav-link { min-width: 0; }

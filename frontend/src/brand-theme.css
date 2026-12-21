@@ -111,9 +111,8 @@
 :root :is(.btn, .btn-primary, .phone-call, .mantine-Button-root) { border-radius: 10px; }
 :root :is(.btn-primary, .phone-call) { box-shadow: 0 4px 14px rgba(52, 157, 175, .28); }
 /* Sidebar: frosted look with gradient wash */
-:root .sidebar { background: linear-gradient(180deg, rgba(52, 157, 175, .08), rgba(31, 116, 144, .05)) , var(--surface, transparent); backdrop-filter: blur(8px); }
-:root .sidebar .nav-link { border-radius: 10px; transition: background .15s, transform .15s; }
-:root .sidebar .nav-link:hover { transform: translateX(2px); }
+:root .sidebar { background: linear-gradient(180deg, rgba(52, 157, 175, .08), rgba(31, 116, 144, .05)) , var(--surface, transparent); }
+:root .sidebar .nav-link { border-radius: 10px; transition: background .12s, color .12s; }
 /* Page background: faint aurora */
 :root body { background-image: radial-gradient(900px 420px at 0% -10%, rgba(52, 157, 175, .10), transparent 65%), radial-gradient(800px 380px at 100% -10%, rgba(31, 116, 144, .09), transparent 65%); background-attachment: fixed; }
 /* Header icon buttons */
@@ -269,8 +268,7 @@
 /* ---- Coloured sidebar icons, full-height rail ---- */
 :root .shell .sidebar { top: 0; height: 100dvh; padding: 12px 10px 0; border-radius: 0; }
 :root .sidebar > nav { padding-bottom: 12px; }
-:root .sidebar .nav-tile { transition: transform .15s, background .15s; border-radius: 8px; }
-:root .sidebar .nav-link:hover .nav-tile, :root .sidebar .group-switch:hover .nav-tile { transform: scale(1.12); }
+:root .sidebar .nav-tile { transition: color .12s; border-radius: 8px; }
 :root .sidebar a.nav-link[href$='/dashboard'] .nav-tile { color: #349daf; background: color-mix(in srgb, #349daf 14%, transparent); }
 :root .sidebar  a.nav-link[href$='/NONE'] .nav-tile { color: #349daf; background: color-mix(in srgb, #349daf 14%, transparent); }
 :root .sidebar a.nav-link[href$='/monitoring'] .nav-tile { color: #e5584f; background: color-mix(in srgb, #e5584f 14%, transparent); }
