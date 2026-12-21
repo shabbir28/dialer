@@ -17,14 +17,13 @@ import {
   Bell,
   Building2,
   Check,
+  ChevronLeft,
   ChevronRight,
   FolderOpen,
   LayoutDashboard,
   LogIn,
   LogOut,
   Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
   Search,
   ShieldCheck,
   Users,
@@ -585,7 +584,7 @@ function AdminLayout({
         title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         onClick={() => setCollapsed(!collapsed)}
       >
-        {collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
+        {collapsed ? <ChevronRight aria-hidden="true" /> : <ChevronLeft aria-hidden="true" />}
       </button>
       <div className="workspace-body">
         <header className="topbar">
