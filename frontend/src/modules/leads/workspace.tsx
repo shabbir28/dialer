@@ -18,7 +18,7 @@ import '../list-register.css'
 import type { WorkspacePage } from '../../workspace-types'
 
 interface List {
-  summary?:{consent?:{attested:boolean;evidence:string|null;attested_at:string|null};dial_order?:'top'|'random';campaign_id?:number|null;leads:number;active:boolean|null;timezone:string|null;campaign:string|null;archived:boolean;description:string|null;timezone_from:string|null;call_time?:string;last_call_at?:string|null}
+  summary?:{consent?:{attested:boolean;evidence:string|null;attested_at:string|null};dial_order?:'top'|'random';campaign_id?:number|null;leads:number;active:boolean|null;timezone:string|null;campaign:string|null;archived:boolean;description:string|null;timezone_from:string|null;call_time?:string;last_call_at?:string|null;dialed?:number}
   id: number
   name: string
   fields: string[]
@@ -213,6 +213,8 @@ export function Leads() {
         columns={[
           {id:'id',label:'List',value:row=>row.id,render:row=><div className="ll-name"><Button className="ll-id" variant="quiet" title="Open this list" onClick={()=>setList(row)}>#{row.id}</Button><span><b>{row.name}</b>{row.summary?.description&&<small>{row.summary.description}</small>}</span></div>},
           {id:'leads',label:'Leads count',value:row=>row.summary?.leads??0},
+          {id:'dialed',label:'Dialed',value:row=>row.summary?.dialed??0,render:row=>{const dialed=row.summary?.dialed??0,total=row.summary?.leads??0
+            return <span className="nowrap" title={dialed+' of '+total+' leads have been called'}>{dialed.toLocaleString()} <small className="muted">{total>0?Math.round(dialed/total*100)+'%':'—'}</small></span>}},
           {id:'call_time',label:'Call time',value:row=>row.summary?.call_time??'campaign'},
           {id:'active',label:'Dialing',value:row=>row.summary?.active!==false?'Y':'N',render:row=><label className={'ll-switch'+(row.summary?.active!==false?' on':'')} title={row.summary?.active!==false?'Agents dial from this list':'This list is paused'}>
             <input type="checkbox" role="switch" aria-label={'Dial from '+row.name} checked={row.summary?.active!==false}
@@ -251,8 +253,8 @@ export function Leads() {
         tabs={[{id:'Overview',label:'Overview'},{id:'Leads',label:'Leads · '+(list.summary?.leads??0)},
           {id:'Statistics',label:'Statuses & counts'},{id:'Settings',label:'Modify list'},{id:'Reset',label:'Reset'}]}/>
       {tab==='Overview'&&<>
-        <RegisterSummary metrics={[{label:'Total leads',value:list.summary?.leads??0},{label:'Dialled',value:'—'},
-          {label:'Remaining',value:'—'},{label:'Sales',value:'—'}]}/>
+        <RegisterSummary metrics={[{label:'Total leads',value:list.summary?.leads??0},{label:'Dialled',value:list.summary?.dialed??0},
+          {label:'Remaining',value:Math.max(0,(list.summary?.leads??0)-(list.summary?.dialed??0))},{label:'Sales',value:'—'}]}/>
         {preferences.isError?<ErrorState message={preferences.error.message} retry={()=>void preferences.refetch()}/>:preferences.isPending?<Skeleton/>:
         <div className="list-detail-panels">
           {Object.entries({

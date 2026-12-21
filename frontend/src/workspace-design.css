@@ -211,3 +211,12 @@
 /* Destructive menu item stays apart from the routine ones. */
 .record-actions .btn-danger { margin-top: 4px; background: transparent; border-color: transparent; color: var(--error); }
 .record-actions .btn-danger:not(:disabled):hover { background: var(--error-bg); box-shadow: none; }
+
+/* Row actions as icons */
+.row-icons { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.btn.btn-icon { width: 32px; min-width: 32px; height: 32px; min-height: 32px; padding: 0; display: inline-grid; place-items: center; border-radius: 7px; }
+.btn.btn-icon svg { color: var(--muted); }
+.btn.btn-icon:hover svg { color: var(--ink); }
+.btn.btn-icon-danger svg { color: var(--error); }
+.btn.btn-icon-danger:not(:disabled):hover { background: var(--error-bg); }
+:root td .btn-icon + .btn-icon, :root .row-actions .btn-icon + .btn-icon { margin-left: 0; }

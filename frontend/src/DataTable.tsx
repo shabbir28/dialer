@@ -1,6 +1,6 @@
-import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, ArrowUpDown, Columns3, Ellipsis, Search } from 'lucide-react'
-import { Button, EmptyState, IconButton, Modal, Select, Tabs } from './ui'
+import { useId, useMemo, useState, type ReactNode } from 'react'
+import { ArrowDown, ArrowUp, ArrowUpDown, Columns3, Search } from 'lucide-react'
+import { Button, EmptyState, IconButton, Modal, RowIconActions, Select, Tabs } from './ui'
 import { pageRows, projectRows, type Direction } from './table-data'
 import { Pagination } from './Pagination'
 import { DateFilter } from './DateFilter'
@@ -13,24 +13,9 @@ export interface Column<T> {
   render?: (item: T) => ReactNode
 }
 
+/** A row's actions side by side as icons (hover for the word); no pop-up menu to open first. */
 export function RowActions({name,children}:{name:string;children:ReactNode}) {
-  const id=useId()
-  const menu=useRef<HTMLDivElement>(null)
-  return <>
-    <button className="icon-btn" type="button" aria-label={'Actions for '+name} popoverTarget={id}
-      onClick={event=>{
-        const el=menu.current
-        if(!el)return
-        const rect=event.currentTarget.getBoundingClientRect()
-        el.style.left=Math.max(8,Math.min(innerWidth-188,rect.right-180))+'px'
-        if(innerHeight-rect.bottom<175){el.style.bottom=innerHeight-rect.top+3+'px';el.style.top='auto'}
-        else{el.style.top=rect.bottom+3+'px';el.style.bottom='auto'}
-      }}><Ellipsis size={16}/></button>
-    <div ref={menu} id={id} popover="auto" aria-label={'Actions for '+name} className="record-actions"
-      onClick={event=>{if(event.target instanceof Element && event.target.closest('button,a'))menu.current?.hidePopover()}}>
-      {children}
-    </div>
-  </>
+  return <RowIconActions.Provider value={true}><div className="row-icons" role="group" aria-label={'Actions for '+name}>{children}</div></RowIconActions.Provider>
 }
 export interface TableFilter<T> {
   segmented?: boolean
@@ -343,7 +328,7 @@ export function DataTable<T>({
                   ))}
                   {actions && (
                     <td data-column="row-actions">
-                      <div className="row-actions">{actionLabel ? <RowActions name={actionLabel(r)}>{actions(r)}</RowActions> : actions(r)}</div>
+                      <div className="row-actions"><RowIconActions.Provider value={true}>{actionLabel ? <RowActions name={actionLabel(r)}>{actions(r)}</RowActions> : actions(r)}</RowIconActions.Provider></div>
                     </td>
                   )}
                 </tr>

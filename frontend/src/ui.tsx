@@ -1,13 +1,27 @@
-import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
-import { AlertCircle, ChevronDown, Inbox, Moon, Sun, X } from 'lucide-react'
+import { createContext, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { AlertCircle, Archive, ChevronDown, Copy, Download, Eye, Inbox, Moon, Pencil, RotateCcw, Sun, Trash2, X, type LucideIcon } from 'lucide-react'
 import { setAppScheme, useAppScheme } from './theme'
 import { Link, useBlocker } from 'react-router-dom'
+
+/** Inside a table row's actions a plain-word button (Edit, Delete, View…) shows as an icon with the word as its tooltip. */
+export const RowIconActions = createContext(false)
+const rowIcons: [RegExp, LucideIcon][] = [
+  [/^(edit|modify)$/i, Pencil], [/^delete$/i, Trash2], [/^archive$/i, Archive], [/^(duplicate|copy)$/i, Copy],
+  [/^(view|open|details)$/i, Eye], [/^restore$/i, RotateCcw], [/^(download|export)$/i, Download],
+]
 
 export function Button({
   variant = 'secondary',
   className = '',
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'quiet' | 'danger' }) {
+  const inRow = useContext(RowIconActions)
+  const word = typeof props.children === 'string' ? props.children.trim() : ''
+  const Icon = inRow && word ? rowIcons.find(([pattern]) => pattern.test(word))?.[1] : undefined
+  if (Icon) {
+    const { children: _word, ...rest } = props
+    return <button type="button" className={`btn btn-${variant} btn-icon ${word.toLowerCase() === 'delete' ? 'btn-icon-danger' : ''} ${className}`} aria-label={word} title={word} {...rest}><Icon size={15} aria-hidden="true" /></button>
+  }
   return <button type="button" className={`btn btn-${variant} ${className}`} {...props} />
 }
 export function IconButton({

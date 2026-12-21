@@ -122,6 +122,30 @@ final class ListVicidialTest extends WorkspaceTestCase
         $this->assertNotNull($row['summary']['last_call_at']);
     }
 
+    public function test_the_list_table_counts_dialed_leads_from_the_dialer_and_from_hand_calls_once_each(): void
+    {
+        $list = $this->boot();
+        $leads = [];
+        foreach (['+15550104001', '+15550104002', '+15550104003', '+15550104004'] as $number) {
+            $this->lead($list, $number);
+            $leads[] = (int) DB::table('lead_records')->where('list_id', $list)->whereRaw("attributes->>'phone_number' = ?", [$number])->value('id');
+        }
+        $campaign = DB::table('campaigns')->insertGetId(['organization_id' => $this->org, 'code' => 'DL', 'name' => 'DL', 'kind' => 'outreach', 'current_version' => 0, 'created_at' => now(), 'updated_at' => now()]);
+        $attempt = fn (int $lead, string $outcome) => DB::table('auto_dial_attempts')->insert(['organization_id' => $this->org, 'campaign_id' => $campaign,
+            'lead_record_id' => $lead, 'number' => '15550104000', 'outcome' => $outcome, 'created_at' => now()->subMinutes(5)]);
+        $attempt($leads[0], 'no_answer');
+        $attempt($leads[0], 'answered');   // two attempts on one lead still count it once
+        $attempt($leads[1], 'refused');    // refused numbers were never dialed
+        $this->dialed('+15550104001', 'NI', now()->subHour()); // the same lead called by hand too: still once
+        $this->dialed('+15550104003', 'NI', now()->subHour());
+        \Illuminate\Support\Facades\Cache::flush();
+
+        $row = collect($this->getJson('/api/v1/organizations/'.$this->org.'/lead-lists')->assertOk()->json('data'))->firstWhere('id', $list);
+        $this->assertSame(4, $row['summary']['leads']);
+        $this->assertSame(2, $row['summary']['dialed']);
+        $this->assertNotNull($row['summary']['last_call_at']);
+    }
+
     public function test_a_list_of_another_workspace_is_missing_and_a_viewer_cannot_change_it(): void
     {
         $list = $this->boot();

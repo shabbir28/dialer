@@ -67,19 +67,14 @@ final class LeadController
             ->whereIn('id',$preferences->map(fn($row)=>$row->fields['campaign_id']??null)->filter())->whereNull('archived_at')->pluck('name','id') : collect();
         $callTimes=ConfigurationRecord::where('organization_id',$organization)->where('kind','list-vicidial')
             ->whereIn('name',$ids->map(fn($id)=>(string)$id))->get()->keyBy('name');
-        $lastCalls=$ids->isEmpty()?collect():DB::table('lead_records as r')->join('softphone_calls as c',function ($join): void {
-                $norm=fn(string $column)=>"(CASE WHEN length(regexp_replace($column,'[^0-9]','','g'))=10 THEN '1' ELSE '' END || regexp_replace($column,'[^0-9]','','g'))";
-                $join->on('c.organization_id','=','r.organization_id')->where('c.direction','outbound')
-                    ->whereRaw($norm("c.number").' = '.$norm("r.attributes->>'phone_number'"));
-            })->where('r.organization_id',$organization)->whereIn('r.list_id',$ids)->whereNull('r.deleted_at')
-            ->groupBy('r.list_id')->selectRaw('r.list_id, max(c.started_at) as last_call')->pluck('last_call','list_id');
+        $dials=app(ListDialStats::class)->read($organization,$ids);
         $consents=$ids->isEmpty()?collect():ConfigurationRecord::where('organization_id',$organization)->where('kind',ListConsent::KIND)
             ->whereIn('name',$ids->map(fn($id)=>(string)$id))->get()->keyBy('name');
-        return ApiResponse::page($request,$page,function ($list) use ($counts,$preferences,$campaigns,$callTimes,$lastCalls,$consents) {
+        return ApiResponse::page($request,$page,function ($list) use ($counts,$preferences,$campaigns,$callTimes,$dials,$consents) {
             $fields=$preferences->get($list->id)?->fields??[];
             return [...$list->toArray(),'summary'=>['leads'=>(int)$counts->get($list->id,0),'active'=>$fields['active']??null,'dial_order'=>$fields['pick_order']??'top','consent'=>ListConsent::summary($consents->get((string)$list->id)),
                 'archived'=>$list->trashed(),'call_time'=>$callTimes->get($list->id)?->fields['local_call_time']??'campaign',
-                'last_call_at'=>($lastCalls->get($list->id)?\Carbon\CarbonImmutable::parse($lastCalls->get($list->id))->toIso8601String():null),'description'=>$fields['description']??null,'timezone_from'=>$fields['timezone_from']??null,
+                'dialed'=>min((int)$counts->get($list->id,0),$dials[$list->id]['dialed']??0),'last_call_at'=>$dials[$list->id]['last_call']??null,'description'=>$fields['description']??null,'timezone_from'=>$fields['timezone_from']??null,
                 'timezone'=>$fields['timezone']??null,'campaign'=>$campaigns->get($fields['campaign_id']??0),
                 'campaign_id'=>$campaigns->has($fields['campaign_id']??0) ? $fields['campaign_id'] : null]];
         });

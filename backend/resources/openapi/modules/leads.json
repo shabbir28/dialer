@@ -3261,6 +3261,11 @@
                   "null"
                 ]
               },
+              "dialed": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Leads of the list the dialer put a call through to, or an agent called by hand."
+              },
               "dial_order": {
                 "type": "string",
                 "enum": [

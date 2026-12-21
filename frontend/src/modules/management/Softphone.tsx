@@ -1,3 +1,4 @@
+import { setCallActive } from '../../call-guard'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { CallbackScheduler, callbackError, toUtc, useCallbacks, type CallbackDraft, type CallbackItem } from './Callbacks'
@@ -278,6 +279,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const inboundAllowed = allows('inbound_calls') && assignment.data?.data.can_receive === true
   const canReceive = inboundAllowed && ready
   const [phase, setPhase] = useState<Phase>('idle')
+  useEffect(() => { setCallActive(phase !== 'idle'); return () => setCallActive(false) }, [phase])
   const [number, setNumber] = useState('')
   const presets = useQuery({ queryKey: ['softphone-presets', org], enabled: !!org, retry: false, queryFn: ({ signal }) => apiRequest<{ id: number; name: string; number: string }[]>(base + '/presets', { signal }) })
   const [call, setCall] = useState<ActiveCall | null>(null)
@@ -1250,9 +1252,14 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                 <CallbackScheduler settings={callbacks.data.settings} value={draft} onChange={setDraft} error={callbackProblem} />
               )}
               {dispoMax > 0 && <p className="phone-note-hint" role="status">Saves automatically in {Math.max(0, dispoMax - inWrap)}s.</p>}
-              {disposition && dispoMode === 'DISPO_ENABLED' && <Button type="button" variant="quiet" disabled={saving} onClick={() => setDisposition('')}>Clear disposition</Button>}
               {wrapupChoices.isError && <ErrorState message="Could not load dispositions." retry={() => void wrapupChoices.refetch()}/>}
-              {notesOn && <p className="phone-note-hint">{notes.trim() ? 'Your notes (side panel) will be saved with this call.' : 'Add notes in the side panel before saving.'}</p>}
+              {notesOn && (
+                <label className="dispo-notes">
+                  <span className="dispo-label">Notes</span>
+                  <textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} rows={3} disabled={saving} placeholder="Add notes for this call (saved with it)" />
+                  <small>{notes.length}/500</small>
+                </label>
+              )}
               {error && <p role="alert">{error}</p>}
               <div className="phone-pair">
                 <Button type="submit" variant="primary" disabled={saving}>{saving ? 'Saving…' : 'Save call'}</Button>
