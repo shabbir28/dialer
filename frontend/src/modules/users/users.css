@@ -55,3 +55,8 @@
 :root:root .user-role span { color: var(--muted); font-size: 12.5px; }
 :root:root .user-role[aria-pressed='true'] b { background: none; color: var(--tone); }
 :root:root .user-role[aria-pressed='true'] span { color: var(--tone); }
+
+/* Search box beside "show all users" in the listing header */
+.user-list-tools { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-left: auto; }
+.user-search { width: 280px; max-width: 100%; min-height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
+.user-search:focus { outline: 2px solid var(--focus, var(--accent)); outline-offset: 1px; }
