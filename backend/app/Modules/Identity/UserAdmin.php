@@ -96,6 +96,10 @@ final class UserAdmin
                     if ($outbound !== null && $pickOut === null) {
                         throw ValidationException::withMessages([isset($values['outbound_did']) ? 'outbound_did' : 'did' => ['This number is already used by '.$inventory->holder($organization->id, SoftphoneDids::national((string) $outbound)).'. Choose a number from the list or a number nobody uses.']]);
                     }
+                    if ($values['role'] === 'team_lead' && $extensionNumber === null && $extension === null) {
+                        // A Team Lead gets a line of their own automatically, so they can listen to calls on Live monitoring.
+                        $extensionNumber = app(\App\Modules\Carriers\NextExtension::class)->number($organization->id);
+                    }
                     if ($extensionNumber !== null) {
                         $extension = $this->extensionForNumber($organization->id, $extensionNumber, $user);
                     } elseif ($did !== null) {

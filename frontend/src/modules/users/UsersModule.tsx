@@ -471,7 +471,7 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
         <section className="au-section" aria-label="Phone">
           <h3>Phone</h3>
           <div className="au-grid">
-            <Field label="Extension" hint="Optional. The line this Team Lead listens to calls with on Live monitoring. The next free extension is filled in; clear it to skip.">
+            <Field label="Extension" hint="The line this Team Lead listens to calls with on Live monitoring. The next free extension is given automatically; type another number to use it.">
               <input inputMode="numeric" pattern="[0-9]{3,8}" maxLength={8} value={extension} placeholder={nextExtension.isPending ? 'Loading…' : 'e.g. 1010'} autoComplete="off"
                 onChange={(e) => { setExtensionTouched(true); setExtension(e.target.value.replace(/\D/g, '')) }} />
             </Field>

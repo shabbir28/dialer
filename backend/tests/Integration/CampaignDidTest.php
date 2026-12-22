@@ -211,6 +211,12 @@ final class CampaignDidTest extends WorkspaceTestCase
         $this->assertNotNull($line);
         $this->assertSame($created, (int) $line->fields['assigned_user_id']);
         $this->assertSame('Yes', $line->fields['softphone']);
+        // Without a typed number the next free extension is given automatically.
+        unset($lead['extension_number']);
+        $auto = $this->postJson('/api/v1/identity/users', ['email' => 'auto.'.Str::lower(Str::random(6)).'@goconnectivo.com', 'name' => 'Auto Lead'] + $lead)->assertCreated()->json('data.id');
+        $given = \App\Modules\Workspace\ConfigurationRecord::where('organization_id', $this->org)->where('kind', 'extension-profiles')->where('fields->assigned_user_id', $auto)->first();
+        $this->assertNotNull($given);
+        $this->assertSame('3202', $given->fields['number']);
     }
 
     public function test_a_new_agent_gets_its_own_inbound_and_outbound_numbers_and_a_new_extension_number(): void
