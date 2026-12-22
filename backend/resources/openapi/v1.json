@@ -32966,6 +32966,11 @@
                     "minimum": 1,
                     "description": "Optional group ID in the assigned workspace. This field applies when creating an Agent."
                   },
+                  "team_lead_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Optional Team Lead of the workspace the new Agent reports to."
+                  },
                   "inbound_did": {
                     "type": "string",
                     "pattern": "^[0-9]{7,15}$",
@@ -73052,6 +73057,42 @@
             ],
             "format": "date-time"
           },
+          "user_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "team_lead_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "team_lead": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "campaign": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_group": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "extension": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "source": {
             "enum": [
               "synthetic"
@@ -73096,11 +73137,16 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100
+          },
+          "team_lead_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
           }
         },
-        "required": [
-          "name"
-        ],
+        "minProperties": 1,
         "additionalProperties": false
       },
       "AgentStateInput": {

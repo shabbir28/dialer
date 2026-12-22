@@ -578,6 +578,11 @@
                     "minimum": 1,
                     "description": "Optional group ID in the assigned workspace. This field applies when creating an Agent."
                   },
+                  "team_lead_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Optional Team Lead of the workspace the new Agent reports to."
+                  },
                   "inbound_did": {
                     "type": "string",
                     "pattern": "^[0-9]{7,15}$",

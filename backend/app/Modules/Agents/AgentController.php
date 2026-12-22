@@ -25,7 +25,60 @@ final class AgentController
             ->orderBy("name")
             ->orderBy("id")
             ->paginate($request->integer("per_page", 25));
-        return ApiResponse::page($request, $rows, fn(RegisteredAgent $row) => $row->summary());
+        $leads = \Illuminate\Support\Facades\DB::table("users")
+            ->whereIn("id", collect($rows->items())->pluck("team_lead_id")->filter()->all())
+            ->pluck("name", "id")
+            ->all();
+        $place = $this->placement($organization, collect($rows->items())->pluck("user_id")->filter()->all());
+        return ApiResponse::page(
+            $request,
+            $rows,
+            fn(RegisteredAgent $row) => $row->summary() + [
+                "campaign" => $place[$row->user_id]["campaign"] ?? null,
+                "user_group" => $place[$row->user_id]["user_group"] ?? null,
+                "extension" => $place[$row->user_id]["extension"] ?? null,
+                "team_lead" => $leads[$row->team_lead_id] ?? null,
+            ],
+        );
+    }
+
+    /** @return array<int, array{campaign: ?string, user_group: ?string, extension: ?string}> by account id */
+    private function placement(int $organization, array $users): array
+    {
+        if ($users === []) {
+            return [];
+        }
+        $out = [];
+        $campaigns = \Illuminate\Support\Facades\DB::table("campaign_assignments as a")
+            ->join("campaigns as c", "c.id", "=", "a.campaign_id")
+            ->leftJoin("campaigns as p", "p.id", "=", "c.parent_id")
+            ->where("a.organization_id", $organization)
+            ->whereIn("a.user_id", $users)
+            ->orderBy("c.name")
+            ->get(["a.user_id", "c.name", "p.name as parent"]);
+        foreach ($campaigns as $row) {
+            $slot = &$out[(int) $row->user_id];
+            $slot ??= ["campaign" => null, "user_group" => null, "extension" => null];
+            if ($row->parent !== null) {
+                $slot["campaign"] = $row->parent;
+                $slot["user_group"] = $slot["user_group"] === null ? $row->name : $slot["user_group"] . ", " . $row->name;
+            } else {
+                $slot["campaign"] ??= $row->name;
+            }
+            unset($slot);
+        }
+        $profiles = \App\Modules\Workspace\ConfigurationRecord::where("organization_id", $organization)
+            ->where("kind", "extension-profiles")
+            ->get();
+        foreach ($profiles as $profile) {
+            $id = (int) ($profile->fields["assigned_user_id"] ?? 0);
+            if (!in_array($id, $users, true)) {
+                continue;
+            }
+            $out[$id] ??= ["campaign" => null, "user_group" => null, "extension" => null];
+            $out[$id]["extension"] = (string) ($profile->fields["number"] ?? "");
+        }
+        return $out;
     }
 
     public function show(AgentRequest $request, int $organization, int $agent): JsonResponse
@@ -60,7 +113,24 @@ final class AgentController
             $agent,
         ): array {
             $record = $this->row($organization, $agent);
-            $record->update($request->validated());
+            $values = $request->validated();
+            if (($values["team_lead_id"] ?? null) !== null) {
+                // Only an active Team Lead of this organization can be chosen.
+                $isLead = \Illuminate\Support\Facades\DB::table("users")
+                    ->join("organization_memberships as m", "m.user_id", "=", "users.id")
+                    ->where("m.organization_id", $organization)
+                    ->where("users.id", $values["team_lead_id"])
+                    ->where("users.platform_role", "team_lead")
+                    ->where("users.active", true)
+                    ->whereNull("users.deleted_at")
+                    ->exists();
+                if (!$isLead) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        "team_lead_id" => ["Choose a Team Lead of this organization."],
+                    ]);
+                }
+            }
+            $record->update($values);
             \Illuminate\Support\Facades\DB::afterCommit(
                 fn() => event("agents.observations.changed", [$organization]),
             );

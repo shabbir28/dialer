@@ -567,6 +567,42 @@
             ],
             "format": "date-time"
           },
+          "user_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "team_lead_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "team_lead": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "campaign": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_group": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "extension": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "source": {
             "enum": [
               "synthetic"
@@ -611,11 +647,16 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100
+          },
+          "team_lead_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
           }
         },
-        "required": [
-          "name"
-        ],
+        "minProperties": 1,
         "additionalProperties": false
       },
       "AgentStateInput": {

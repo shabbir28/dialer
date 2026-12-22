@@ -226,5 +226,8 @@ final class CampaignDidTest extends WorkspaceTestCase
         self::assertSame($line->id, json_decode($routes[0]->fields, true)['route_id']);
         $this->getJson($base.'/unassigned-dids')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.number', '5550100913');
         $this->getJson($base.'/next-extension')->assertOk()->assertJsonPath('data.number', '3003');
+        // The new agent is also listed under Manage Agents, with its extension.
+        $listed = collect($this->getJson($base.'/agents')->assertOk()->json('data'))->firstWhere('user_id', $created);
+        self::assertSame(['Typed Agent', 'mock:'.$this->org.':user-'.$created, '3002'], [$listed['name'], $listed['provider_id'], $listed['extension']]);
     }
 }

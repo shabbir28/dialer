@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
-import { Headset, Plus } from 'lucide-react'
+import { FlaskConical, Headset, Pencil, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { DataTable } from '../../DataTable'
 import { Button, ErrorState, Field, Modal, PageHeader, Skeleton, Status, formatStamp } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
@@ -9,12 +9,26 @@ import { apiRequest } from '../../workspace-api'
 import type { WorkspacePage } from '../../workspace-types'
 import { readDirectory } from '../organizations/directory'
 
+interface Lead {
+  id: number
+  name: string
+  active: boolean
+  role?: string
+  memberships?: { organization_id: number }[]
+}
+
 interface Agent {
   id: number
   name: string
   provider_id: string
   state: string
   observed_at: string | null
+  user_id?: number | null
+  campaign?: string | null
+  user_group?: string | null
+  extension?: string | null
+  team_lead_id?: number | null
+  team_lead?: string | null
 }
 const stateTones = {
   available: 'good',
@@ -26,10 +40,11 @@ const stateTones = {
 } as const
 const actionLabels = {
   rename: 'Rename',
-  simulate: 'Simulate state',
-  replay: 'Replay events',
-  archive: 'Archive…',
+  simulate: 'Simulate state (test a state change)',
+  replay: 'Replay events (re-run the provider fixture)',
+  archive: 'Delete',
 } as const
+const actionIcons = { rename: Pencil, simulate: FlaskConical, replay: RotateCw, archive: Trash2 } as const
 type Action = 'register' | 'rename' | 'simulate' | 'archive' | 'replay'
 interface Target {
   action: Action
@@ -40,12 +55,34 @@ function AgentRegistry() {
   const { orgId, organizations, session, notify } = useWorkspace()
   const client = useQueryClient()
   const [target, setTarget] = useState<Target | null>(null)
+  const [campaign, setCampaign] = useState('')
+  const [group, setGroup] = useState('')
   const prefix = '/api/v1/organizations/' + orgId + '/agents'
   const rows = useQuery({
     queryKey: ['agents', orgId],
     enabled: !!orgId,
     queryFn: ({ signal }) => readDirectory<Agent>(prefix, signal),
   })
+  const leads = useQuery({
+    queryKey: ['agents', 'team-leads', orgId],
+    enabled: !!orgId,
+    retry: false,
+    queryFn: ({ signal }) => readDirectory<Lead>('/api/v1/identity/users', signal),
+  })
+  const teamLeads = (leads.data ?? []).filter((u) => u.role === 'team_lead' && u.active && (u.memberships ?? []).some((m) => m.organization_id === orgId))
+  const setLead = useMutation({
+    mutationFn: ({ id, lead }: { id: number; lead: number | null }) =>
+      apiRequest(prefix + '/' + id, { method: 'PATCH', body: JSON.stringify({ team_lead_id: lead }) }),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ['agents', orgId] })
+      notify('Team Lead saved')
+    },
+    onError: (error) => notify(error instanceof Error ? error.message : 'The Team Lead could not be saved.'),
+  })
+  const all = rows.data ?? []
+  const campaigns = [...new Set(all.map((r) => r.campaign).filter((c): c is string => !!c))].sort()
+  const groups = [...new Set(all.filter((r) => !campaign || r.campaign === campaign).flatMap((r) => (r.user_group ?? '').split(', ')).filter(Boolean))].sort()
+  const shown = all.filter((r) => (!campaign || r.campaign === campaign) && (!group || (r.user_group ?? '').split(', ').includes(group)))
   const allowed =
     session?.permissions.includes('agents.manage') &&
     ['manager', 'owner'].includes(organizations.find((org) => org.id === orgId)?.role ?? '')
@@ -67,9 +104,18 @@ function AgentRegistry() {
       ) : rows.isError ? (
         <ErrorState message={rows.error.message} retry={() => void rows.refetch()} />
       ) : (
+        <>
+        <div className="flex flex-wrap items-center gap-3 pb-3">
+          <label className="flex items-center gap-2 text-sm">Campaign
+            <select value={campaign} onChange={(e) => { setCampaign(e.target.value); setGroup('') }}><option value="">All campaigns</option>{campaigns.map((c) => <option key={c}>{c}</option>)}</select>
+          </label>
+          <label className="flex items-center gap-2 text-sm">User group
+            <select value={group} onChange={(e) => setGroup(e.target.value)}><option value="">All groups</option>{groups.map((g) => <option key={g}>{g}</option>)}</select>
+          </label>
+        </div>
         <DataTable
           title="Registered agents"
-          rows={rows.data ?? []}
+          rows={shown}
           rowId={(r) => r.id}
           empty="No agents yet"
           emptyDescription="An agent links a name to a provider reference. Register one to see its state here once the provider reports it."
@@ -83,6 +129,30 @@ function AgentRegistry() {
           }
           columns={[
             { id: 'name', label: 'Agent', value: (r) => r.name },
+            {
+              id: 'lead',
+              label: 'Team Lead',
+              value: (r) => r.team_lead ?? '',
+              render: (r) =>
+                allowed ? (
+                  <select
+                    aria-label={'Team Lead of ' + r.name}
+                    value={r.team_lead_id ?? ''}
+                    disabled={setLead.isPending}
+                    onChange={(e) => setLead.mutate({ id: r.id, lead: e.target.value ? Number(e.target.value) : null })}
+                  >
+                    <option value="">{teamLeads.length ? 'No Team Lead' : 'No Team Lead yet'}</option>
+                    {teamLeads.map((u) => (
+                      <option key={u.id} value={u.id}>{u.name}</option>
+                    ))}
+                  </select>
+                ) : (
+                  r.team_lead ?? '—'
+                ),
+            },
+            { id: 'campaign', label: 'Campaign', value: (r) => r.campaign ?? '', render: (r) => r.campaign ?? '—' },
+            { id: 'group', label: 'User group', value: (r) => r.user_group ?? '', render: (r) => r.user_group ?? '—' },
+            { id: 'extension', label: 'Extension', value: (r) => r.extension ?? '', render: (r) => r.extension ?? '—' },
             { id: 'mapping', label: 'Provider ID', value: (r) => r.provider_id },
             {
               id: 'state',
@@ -106,20 +176,27 @@ function AgentRegistry() {
             allowed
               ? (row) => (
                   <>
-                    {(['rename', 'simulate', 'replay', 'archive'] as const).map((action) => (
-                      <Button
-                        key={action}
-                        variant={action === 'archive' ? 'danger' : 'quiet'}
-                        onClick={() => setTarget({ action, row })}
-                      >
-                        {actionLabels[action]}
-                      </Button>
-                    ))}
+                    {(['rename', 'simulate', 'replay', 'archive'] as const).map((action) => {
+                      const Icon = actionIcons[action]
+                      return (
+                        <Button
+                          key={action}
+                          variant={action === 'archive' ? 'danger' : 'quiet'}
+                          title={actionLabels[action]}
+                          className={'btn-icon ' + (action === 'archive' ? 'btn-icon-danger' : '')}
+                          aria-label={actionLabels[action] + ': ' + row.name}
+                          onClick={() => setTarget({ action, row })}
+                        >
+                          <Icon size={15} aria-hidden="true" />
+                        </Button>
+                      )
+                    })}
                   </>
                 )
               : undefined
           }
         />
+        </>
       )}
       {target && (
         <AgentAction
@@ -172,7 +249,7 @@ function AgentAction({
       }
       if (action === 'archive') {
         await apiRequest(path, { method: 'DELETE' })
-        return 'Agent archived'
+        return 'Agent deleted'
       }
       const res = await apiRequest<{ outcome: string }>(
         path + (action === 'replay' ? '/replay' : '/simulations'),
@@ -192,7 +269,7 @@ function AgentAction({
     rename: 'Rename agent',
     simulate: 'Simulate agent state',
     replay: 'Replay provider fixture',
-    archive: 'Archive agent',
+    archive: 'Delete agent',
   }
   return (
     <Modal
@@ -202,7 +279,7 @@ function AgentAction({
       }}
     >
       <form className="space-y-4" onSubmit={handleSubmit((fields) => mutation.mutate(fields))}>
-        {action === 'archive' && <p>Archive {row?.name} and retain its observation history?</p>}
+        {action === 'archive' && <p>Delete {row?.name} from Manage Agents? Its sign-in account stays; delete that under Users if the person has left.</p>}
         {action === 'replay' && <p>Replay synthetic source events for {row?.name}?</p>}
         {(action === 'register' || action === 'rename') && (
           <Field label="Name">

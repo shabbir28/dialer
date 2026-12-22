@@ -27,7 +27,7 @@ final class AgentRequest extends ApiRequest
                     "regex:/^mock:" . (int) $this->route("organization") . ':[a-z0-9_.-]+$/D',
                 ],
             ],
-            "agents.update" => ["name" => $name],
+            "agents.update" => ["name" => ["sometimes", ...$name], "team_lead_id" => ["sometimes", "nullable", "integer:strict", "min:1"]],
             "agents.simulate" => [
                 "event_id" => ["required", "string", "max:120", 'regex:/^[A-Za-z0-9_.:-]+$/D'],
                 "observed_at" => ["required", "date_format:Y-m-d\TH:i:sP,Y-m-d\TH:i:s\Z"],

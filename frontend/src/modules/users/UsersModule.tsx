@@ -10,7 +10,7 @@ import { readDirectory } from '../organizations/directory'
 import { usePaging } from '../../usePaging'
 import { UserEditor, type PlatformUser } from '../../identity'
 import catalog from '../../../../backend/resources/user-vicidial.json'
-import { TimeSheet, UserStats, UserStatus } from './UserActivity'
+import { UserActivity } from './UserActivity'
 import '../campaigns/campaigns.css'
 import './users.css'
 
@@ -90,9 +90,7 @@ export function UsersModule() {
       </header>
       {users.isPending ? <Skeleton label="Loading users" />
         : users.isError ? <ErrorState message="Users could not be loaded." retry={() => void users.refetch()} />
-        : view === 'stats' && selected ? <UserStats key={selected.id} id={selected.id} name={selected.name} />
-        : view === 'status' && selected ? <UserStatus key={selected.id} id={selected.id} name={selected.name} />
-        : view === 'time' && selected ? <TimeSheet key={selected.id} id={selected.id} name={selected.name} />
+        : (view === 'activity' || view === 'stats' || view === 'status' || view === 'time') && selected ? <UserActivity key={selected.id} id={selected.id} name={selected.name} onBack={() => go({})} />
         : view === 'modify' && selected ? <ModifyUser key={selected.id} user={selected} canEdit={canEdit} canLevel={canCreate} group={groupOf(selected.id)} onChanged={refresh} go={go} />
         : <UserList rows={rows} groupOf={groupOf} canDelete={canCreate} selfId={session?.id} onDeleted={refresh} onOpen={(id, screen) => go({ view: screen, user: String(id) })} />}
       {view === 'add' && canCreate && (
@@ -104,10 +102,10 @@ export function UsersModule() {
   )
 }
 
-type Open = (id: number, screen: 'modify' | 'stats' | 'status' | 'time') => void
+type Open = (id: number, screen: 'modify' | 'activity') => void
 
 function UserTable({ rows, groupOf, onOpen, canDelete, selfId, onDeleted }: { rows: Row[]; groupOf: (id: number) => string; onOpen: Open; canDelete: boolean; selfId?: number; onDeleted: () => Promise<unknown> | void }) {
-  const paging = usePaging(rows, 10, 'users')
+  const paging = usePaging(rows, 10, 'users', true)
   if (rows.length === 0) return <EmptyState title="No users found" />
   return (
     <>
@@ -132,6 +130,11 @@ function UserTable({ rows, groupOf, onOpen, canDelete, selfId, onDeleted }: { ro
       {paging.pager}
     </>
   )
+}
+
+/** The (i) beside a menu entry; hover it to read what the entry does. */
+function MenuInfo({ text }: { text: string }) {
+  return <span className="user-menu-info" title={text} aria-label={text} role="img"><Info aria-hidden="true" /></span>
 }
 
 /** One Actions button per row; its menu holds Edit, Stats, Status, Time sheet and Delete. A Super Admin can never be deleted. */
@@ -166,14 +169,12 @@ function UserActions({ row, onOpen, canDelete, selfId, onDeleted }: { row: Row; 
       </button>
       {at && (
         <div className="user-menu" role="menu" style={{ top: at.top, right: at.right }}>
-          <button type="button" role="menuitem" onClick={() => pick('modify')}>Edit</button>
-          <button type="button" role="menuitem" onClick={() => pick('stats')}>Stats</button>
-          <button type="button" role="menuitem" onClick={() => pick('status')}>Status</button>
-          <button type="button" role="menuitem" onClick={() => pick('time')}>Time sheet</button>
+          <button type="button" role="menuitem" onClick={() => pick('modify')}>Edit<MenuInfo text="Change the name, user level, campaign ranks and the other settings of this user." /></button>
+          <button type="button" role="menuitem" onClick={() => pick('activity')}>Activity<MenuInfo text="Status, time sheet, total logins and logouts, talk time and calls for a date range, with CSV export." /></button>
           {canDelete && (
             <button type="button" role="menuitem" className="danger" disabled={!mayDelete} onClick={() => { setAt(null); setConfirm(true) }}
               title={locked ? 'Super Admin accounts are locked and cannot be deleted' : row.id === selfId ? 'You cannot delete your own account' : undefined}>
-              {locked ? 'Delete (locked)' : 'Delete'}
+              {locked ? 'Delete (locked)' : 'Delete'}<MenuInfo text={locked ? 'Super Admin accounts are locked and can never be deleted.' : 'Removes the user: access, campaign assignments and workspace membership are released. Call history stays. You are asked to confirm first.'} />
             </button>
           )}
         </div>
@@ -242,12 +243,12 @@ function UserList({ rows, groupOf, onOpen, canDelete, selfId, onDeleted }: { row
 function useCreateUser(onDone: (id: number) => void) {
   const { orgId } = useWorkspace()
   return useMutation({
-    mutationFn: async ({ name, email, password, level, team, settings, campaigns, inboundDid, outboundDid, extensionNumber, customRole, sendLevel }: { customRole?: string; sendLevel?: boolean; name: string; email: string; password: string; level: number; team?: string; settings?: Omit<Settings, 'id' | 'user_level'>; campaigns?: number[]; inboundDid?: string; outboundDid?: string; extensionNumber?: string }) => {
+    mutationFn: async ({ name, email, password, level, team, settings, campaigns, inboundDid, outboundDid, extensionNumber, teamLeadId, customRole, sendLevel }: { teamLeadId?: number; customRole?: string; sendLevel?: boolean; name: string; email: string; password: string; level: number; team?: string; settings?: Omit<Settings, 'id' | 'user_level'>; campaigns?: number[]; inboundDid?: string; outboundDid?: string; extensionNumber?: string }) => {
       // A custom role (Campaign Admin, QA, ...) is chosen by name; otherwise the User Level decides.
       const role = customRole || levelRole(level)
       if (!role) throw new Error('The ' + levelName(level) + ' role does not exist yet. Create it under Roles first.')
       const created = (await apiRequest<{ id: number }>('/api/v1/identity/users', { method: 'POST', body: JSON.stringify({
-        name, email, password, role, ...(orgId && (role === 'agent' || role === 'team_lead' || customRole) ? { organization_id: orgId } : {}), ...(role === 'agent' && team ? { team_id: Number(team) } : {}), ...(orgId && (role === 'agent' || role === 'team_lead') ? { ...(inboundDid ? { inbound_did: inboundDid } : {}), ...(outboundDid ? { outbound_did: outboundDid } : {}), ...(extensionNumber ? { extension_number: extensionNumber } : {}) } : {}) }) })).data
+        name, email, password, role, ...(orgId && (role === 'agent' || role === 'team_lead' || customRole) ? { organization_id: orgId } : {}), ...(role === 'agent' && team ? { team_id: Number(team) } : {}), ...(role === 'agent' && teamLeadId ? { team_lead_id: teamLeadId } : {}), ...(orgId && (role === 'agent' || role === 'team_lead') ? { ...(inboundDid ? { inbound_did: inboundDid } : {}), ...(outboundDid ? { outbound_did: outboundDid } : {}), ...(extensionNumber ? { extension_number: extensionNumber } : {}) } : {}) }) })).data
       // An Admin joins the current workspace as a manager after the account exists.
       if (orgId && role === 'admin') {
         await apiRequest('/api/v1/organizations/' + orgId + '/memberships', { method: 'POST', body: JSON.stringify({ user_id: created.id, role: 'manager' }) })
@@ -285,6 +286,28 @@ function PasswordInput({ value, onChange, ...rest }: { value: string; onChange: 
         {shown ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
       </button>
     </span>
+  )
+}
+
+/** A dropdown with a tick box per user group: none ticked covers the whole campaign. */
+function GroupPicker({ groups, chosen, onChange, campaign, who }: { groups: Campaign[]; chosen: number[]; onChange: (ids: number[]) => void; campaign: boolean; who: string }) {
+  const [open, setOpen] = useState(false)
+  const disabled = !campaign || groups.length === 0
+  const names = groups.filter((g) => chosen.includes(g.id)).map((g) => g.name)
+  const text = !campaign ? 'Choose a campaign first' : groups.length === 0 ? 'No groups: ' + who + ' covers the whole campaign' : names.length ? names.join(', ') : 'Whole campaign (no group)'
+  return (
+    <div className="au-multi">
+      <button type="button" className="au-multi-btn" disabled={disabled} aria-expanded={open && !disabled} aria-haspopup="listbox" onClick={() => setOpen(!open)}>
+        <span>{text}</span><ChevronDown aria-hidden="true" size={14} />
+      </button>
+      {open && !disabled && (
+        <div className="au-multi-list" role="listbox" aria-multiselectable="true">
+          {groups.map((c) => (
+            <label key={c.id} className="au-check"><input type="checkbox" checked={chosen.includes(c.id)} onChange={(e) => onChange(e.target.checked ? [...chosen, c.id] : chosen.filter((id) => id !== c.id))} />{c.name}</label>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -327,6 +350,10 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
   const groups = allCampaigns.filter((c) => !!campaign && c.parent_id === Number(campaign))
   const teamLeads = rows.filter((r) => r.active && roleOfLevel(r.user_level) === 'team_lead')
   const isLead = !customRole && levelRole(Number(level)) === 'team_lead'
+  // QA is limited to the campaign, or to some of its user groups, chosen here.
+  const isQa = !!customRole && ownLevel === 4
+  const picksGroups = isLead || isQa
+  const groupHint = isQa ? 'QA sees only the agents, call history, recordings and dispositions of the groups ticked here. Tick none to cover the whole campaign.' : 'The Team Lead sees only the agents, calls and live status of the groups ticked here. Tick none to cover the whole campaign.'
   const pickCampaign = (value: string) => { setCampaign(value); setGroup(''); setLeadGroups([]) }
   // Choosing a Team Lead puts the agent in that lead's campaign and user group, which is what lets the lead see the agent.
   const pickTeamLead = (value: string) => {
@@ -339,9 +366,9 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
   const submit = (event: FormEvent) => {
     event.preventDefault()
     // A Team Lead handles one or more groups of the campaign (none ticked: the whole campaign); an agent sits in one group.
-    const targets = isLead ? (leadGroups.length ? leadGroups : campaign ? [Number(campaign)] : []) : (group || campaign) ? [Number(group || campaign)] : []
-    create.mutate({ name: name.trim(), email: email.trim(), password, level: Number(level), ...(customRole ? { customRole, sendLevel: ownLevel !== undefined } : {}),
-      ...(works && targets.length ? { campaigns: targets } : {}), ...(works && !isLead && inboundDid.trim() ? { inboundDid: inboundDid.replace(/\D/g, '') } : {}),
+    const targets = picksGroups ? (leadGroups.length ? leadGroups : campaign ? [Number(campaign)] : []) : (group || campaign) ? [Number(group || campaign)] : []
+    create.mutate({ name: name.trim(), email: email.trim(), password, level: Number(level), ...(works && !isLead && teamLead ? { teamLeadId: Number(teamLead) } : {}), ...(customRole ? { customRole, sendLevel: ownLevel !== undefined } : {}),
+      ...((works || isQa) && targets.length ? { campaigns: targets } : {}), ...(works && !isLead && inboundDid.trim() ? { inboundDid: inboundDid.replace(/\D/g, '') } : {}),
       ...(works && !isLead && outboundDid.trim() ? { outboundDid: outboundDid.replace(/\D/g, '') } : {}), ...(works && !isLead && extension.trim() ? { extensionNumber: extension.trim() } : {}) })
   }
   return (
@@ -361,29 +388,25 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
         {customRole && ownLevel === undefined && <p className="au-note">This role decides what the account may do; it has no level number.</p>}
         {!customRole && !levelRole(Number(level)) && <p className="au-note warn">The {levelName(Number(level))} role does not exist yet. Create it under Roles first.</p>}
       </section>
-      {works && (
+      {(works || isQa) && (
         <section className="au-section" aria-label="Campaign">
           <h3>Campaign</h3>
           <div className="au-grid">
             {!customRole && levelRole(Number(level)) === 'agent' && (
               <Field label="Team Lead" hint="Picking a Team Lead puts the agent in that lead's campaign and user group, so the lead can see them.">
-                <select value={teamLead} onChange={(e) => pickTeamLead(e.target.value)}><option value="">None</option>{teamLeads.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
+                <select value={teamLead} required={teamLeads.length > 0} onChange={(e) => pickTeamLead(e.target.value)}><option value="">{teamLeads.length ? 'Choose a Team Lead' : 'No Team Lead yet'}</option>{teamLeads.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
               </Field>
             )}
             <Field label="Campaign">
-              <select value={campaign} onChange={(e) => pickCampaign(e.target.value)}><option value="">None</option>{topCampaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+              <select value={campaign} required onChange={(e) => pickCampaign(e.target.value)}><option value="">None</option>{topCampaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
             </Field>
-            {isLead && (
-              <fieldset className="au-field wide au-groups">
-                <legend className="au-label">User groups to handle<span className="au-hint" tabIndex={0} role="img" aria-label="The Team Lead sees only the agents, calls and live status of the groups ticked here. Tick none to cover the whole campaign." data-hint="The Team Lead sees only the agents, calls and live status of the groups ticked here. Tick none to cover the whole campaign."><Info aria-hidden="true" /></span></legend>
-                {!campaign ? <span className="au-note">Choose a campaign first.</span>
-                  : groups.length === 0 ? <span className="au-note">No groups in this campaign: the Team Lead covers the whole campaign.</span>
-                  : groups.map((c) => (
-                    <label key={c.id} className="au-check"><input type="checkbox" checked={leadGroups.includes(c.id)} onChange={(e) => setLeadGroups(e.target.checked ? [...leadGroups, c.id] : leadGroups.filter((id) => id !== c.id))} />{c.name}</label>
-                  ))}
-              </fieldset>
+            {picksGroups && (
+              <div className="au-field wide">
+                <span className="au-label">User groups to handle<span className="au-hint" tabIndex={0} role="img" aria-label={groupHint} data-hint={groupHint}><Info aria-hidden="true" /></span></span>
+                <GroupPicker groups={groups} chosen={leadGroups} onChange={setLeadGroups} campaign={!!campaign} who={isQa ? 'QA' : 'the Team Lead'} />
+              </div>
             )}
-            {!isLead && (
+            {!picksGroups && (
               <Field label="User group" hint="User groups are made inside a campaign. Leave it on the whole campaign to give no group.">
                 <select value={group} disabled={!campaign} onChange={(e) => setGroup(e.target.value)}>
                   <option value="">{!campaign ? 'Choose a campaign first' : groups.length ? 'Whole campaign (no group)' : 'No groups in this campaign'}</option>{groups.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -398,15 +421,15 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
           <h3>Phone</h3>
           <div className="au-grid">
             <Field label="Extension" hint="The next free extension is filled in. Type another number to use it; one that belongs to another user is refused.">
-              <input inputMode="numeric" pattern="[0-9]{3,8}" maxLength={8} value={extension} placeholder={nextExtension.isPending ? 'Loading…' : 'e.g. 1006'} autoComplete="off"
+              <input required inputMode="numeric" pattern="[0-9]{3,8}" maxLength={8} value={extension} placeholder={nextExtension.isPending ? 'Loading…' : 'e.g. 1006'} autoComplete="off"
                 onChange={(e) => { setExtensionTouched(true); setExtension(e.target.value.replace(/\D/g, '')) }} />
             </Field>
-            <Field label="Inbound DID" hint="Calls to this number ring the extension. Choose a number from the DID inventory that nobody uses yet.">
-              <input list="free-dids-in" inputMode="tel" maxLength={20} value={inboundDid} placeholder={freeDids.isPending ? 'Loading…' : 'Optional'} autoComplete="off" onChange={(e) => setInboundDid(e.target.value)} />
+            <Field label="Inbound DID *" hint="Required. Calls to this number ring the extension. Choose a number from the DID inventory that nobody uses yet.">
+              <input required list="free-dids-in" inputMode="tel" maxLength={20} value={inboundDid} placeholder={freeDids.isPending ? 'Loading…' : 'Choose a number'} autoComplete="off" onChange={(e) => setInboundDid(e.target.value)} />
               <datalist id="free-dids-in">{(freeDids.data ?? []).map((d) => <option key={d.number} value={d.number}>{d.display}{d.label ? ' · ' + d.label : ''}</option>)}</datalist>
             </Field>
-            <Field label="Outbound DID" hint="The caller ID shown when this extension dials out. Choose a number from the DID inventory that nobody uses yet.">
-              <input list="free-dids-out" inputMode="tel" maxLength={20} value={outboundDid} placeholder={freeDids.isPending ? 'Loading…' : 'Optional'} autoComplete="off" onChange={(e) => setOutboundDid(e.target.value)} />
+            <Field label="Outbound DID *" hint="Required. The caller ID shown when this extension dials out. Choose a number from the DID inventory that nobody uses yet.">
+              <input required list="free-dids-out" inputMode="tel" maxLength={20} value={outboundDid} placeholder={freeDids.isPending ? 'Loading…' : 'Choose a number'} autoComplete="off" onChange={(e) => setOutboundDid(e.target.value)} />
               <datalist id="free-dids-out">{(freeDids.data ?? []).map((d) => <option key={d.number} value={d.number}>{d.display}{d.label ? ' · ' + d.label : ''}</option>)}</datalist>
             </Field>
           </div>

@@ -281,4 +281,17 @@ final class SoftphoneLiveTest extends TestCase
         self::assertSame('paused', collect($this->getJson($this->url('transfer-targets'))->json('data.extensions'))->firstWhere('number', '1002')['status']);
         $this->postJson($this->url('transfer'), ['extension' => '1002'])->assertUnprocessable();
     }
+
+    public function test_an_outbound_call_keeps_the_number_the_agent_dialed_as_its_customer_number(): void
+    {
+        $this->event(['Event' => 'DialBegin', 'Channel' => 'PJSIP/1001-0000000a', 'DestChannel' => 'PJSIP/connectivo-0000000b', 'Exten' => '12092592594']);
+        self::assertSame('12092592594', DB::table('call_records')->where('correlation_id', 'L1')->value('customer_number'));
+
+        $this->event(['Event' => 'DialBegin', 'Channel' => 'PJSIP/1001-0000000c', 'DestChannel' => 'PJSIP/connectivo-0000000d', 'DialString' => '1125612092592595@connectivo', 'Linkedid' => 'L2']);
+        self::assertSame('12092592595', DB::table('call_records')->where('correlation_id', 'L2')->value('customer_number'));
+
+        // An internal extension is not a customer.
+        $this->app->make(LiveCallTracker::class)->handle(['Event' => 'DialBegin', 'Channel' => 'PJSIP/1001-0000000e', 'DestChannel' => 'PJSIP/1002-0000000f', 'Exten' => '1002', 'Linkedid' => 'L3']);
+        self::assertNull(DB::table('call_records')->where('correlation_id', 'L3')->value('customer_number'));
+    }
 }

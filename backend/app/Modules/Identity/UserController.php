@@ -56,6 +56,7 @@ final class UserController
             'outbound_did' => ['sometimes', 'string', 'regex:/\A[0-9]{7,15}\z/'],
             'extension_number' => ['sometimes', 'string', 'regex:/\A[0-9]{3,8}\z/'],
             'team_id' => ['sometimes', 'integer:strict', 'min:1'],
+            'team_lead_id' => ['sometimes', 'integer:strict', 'min:1'],
         ]);
 
         return ApiResponse::success($request, $this->admin->create($request, $values)->summary(), 201);

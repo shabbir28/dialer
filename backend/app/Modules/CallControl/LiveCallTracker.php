@@ -92,9 +92,29 @@ final class LiveCallTracker
         if ($this->isTrunk($from) && $caller !== '') {
             DB::table('call_records')->where('id', $call)->whereNull('customer_number')->update(['customer_number' => substr($caller, 0, 16)]);
         }
+        if (! $this->isTrunk($from) && ($dialed = $this->dialedNumber($event)) !== '') {
+            // An outbound call keeps the number the agent dialed as its customer number, like an inbound call keeps the caller's.
+            DB::table('call_records')->where('id', $call)->whereNull('customer_number')->update(['customer_number' => $dialed]);
+        }
         $this->leg($call, $event['Channel'], false);
         $this->leg($call, $event['DestChannel'], false);
         $this->touch($organization, $call);
+    }
+
+    /** The number dialed on an outbound call: the dialed extension, or the dial string without the carrier prefix. Short internal numbers are not customers. */
+    private function dialedNumber(array $event): string
+    {
+        $digits = preg_replace('/\D/', '', (string) ($event['Exten'] ?? '')) ?? '';
+        if (strlen($digits) < 7) {
+            $string = (string) ($event['DialString'] ?? '');
+            $string = basename(explode('@', $string)[0]);
+            $digits = preg_replace('/\D/', '', $string) ?? '';
+            if (str_starts_with($digits, '11256') && strlen($digits) >= 12) {
+                $digits = substr($digits, 5);
+            }
+        }
+
+        return strlen($digits) >= 7 ? substr($digits, 0, 16) : '';
     }
 
     /** @param array<string, string> $event */

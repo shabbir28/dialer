@@ -86,18 +86,17 @@ function ExtensionPicker({ options, value, onChange, query: typed, onQuery }: { 
   const shown = options.filter((option) => (option.number + ' ' + option.name).toLowerCase().includes(needle))
   return (
     <div className="phone-picker">
-      <input role="searchbox" aria-label="Search extensions" placeholder="Search extension or name" value={query} onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault() }} onChange={(e) => setQuery(e.target.value)} />
       <ul role="listbox" aria-label="Extensions">
         {shown.map((option) => (
           <li key={option.number} role="option" aria-selected={value === option.number}>
-            <button type="button" aria-pressed={value === option.number} disabled={option.available === false && option.status !== 'on_call'} className={'phone-target is-' + (option.status ?? 'available')} onClick={() => onChange(option.number)}>
+            <button type="button" aria-pressed={value === option.number} disabled={option.available === false} className={'phone-target is-' + (option.status ?? 'available')} onClick={() => onChange(option.number)}>
               <span className="phone-target-dot" aria-hidden="true" />
               <span><b>{option.number}</b> · {option.name}</span>
               <em>{targetStatus[option.status ?? 'available']}</em>
             </button>
           </li>
         ))}
-        {shown.length === 0 && <li className="text-muted">No extension matches.</li>}
+        {shown.length === 0 && <li className="text-muted">{needle ? 'No user matches ' + needle + '.' : 'No users.'}</li>}
       </ul>
     </div>
   )
@@ -510,7 +509,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   function typeTransfer(text: string) {
     setTransferQuery(text)
     const exact = targets.data?.data.extensions.find((row) => row.number === text.trim())
-    setTransfer(exact && (exact.available !== false || exact.status === 'on_call') ? exact.number : '')
+    setTransfer(exact && exact.available !== false ? exact.number : '')
   }
   const play = useTones(sound)
 
@@ -1038,7 +1037,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
             <span className="phone-availability">
               <Status tone={state === 'Ready' ? 'good' : 'warn'}>{state}</Status>
             </span>
-            {extension && assignment.isSuccess && <div className="phone-numbers">
+            {extension && assignment.isSuccess && !((live || phase === 'incoming') && call) && <div className="phone-numbers">
               <div className="phone-number-card"><small>Inbound number</small>
                 {canChangeNumbers
                   ? <select aria-label="Inbound number" value={inboundNumbers[0]?.number ?? ''} disabled={changeNumbers.isPending} onChange={event => { if (event.target.value) changeNumbers.mutate({ inbound: event.target.value }) }}>
@@ -1111,11 +1110,16 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
 
           {(live || phase === 'incoming') && call && (
             <div className={'phone-body phone-active' + (call.direction === 'inbound' ? ' phone-incoming' : '')}>
+              {extension && (
+                <div className="phone-numbers-top" aria-label="Your numbers">
+                  <span><small>Inbound</small><b>{inboundNumbers.length ? inboundNumbers.map(item => item.display || item.number).join(', ') : 'not assigned'}</b><em>→ ext {extension.number}</em></span>
+                  <span><small>Outbound</small><b>{outbound || 'not set'}</b></span>
+                </div>
+              )}
               <p className="phone-direction">{call.direction === 'inbound' ? 'Incoming' : 'Outgoing'}</p>
               <p className="phone-number">{call.number}</p>
               {statusLine && <p className="phone-note-hint">{statusLine}</p>}
               {rules?.comments_all_tabs === 'ENABLED' && leadComments && <p className="phone-note-hint" role="note">Lead comments: {leadComments}</p>}
-              {call.direction === 'inbound' && <p className="phone-inbound-number">Inbound number: {inboundNumbers.length ? inboundNumbers.map(item => item.display || item.number).join(', ') : 'not assigned'}</p>}
               <p className="phone-timer" role="status">{phase === 'connected' ? state + ' · ' + clock(seconds) : state}</p>
               {phase === 'incoming' && (
                 <div className="phone-pair">
@@ -1182,7 +1186,6 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                         <div className="phone-pair" role="group" aria-label="Transfer type">
                           {blindAllowed && <Button className="xfer xfer-blind" aria-pressed={transferMode === 'blind'} onClick={() => setTransferMode('blind')}>Blind transfer</Button>}
                           {warmAllowed && allows('threeway') && <Button className="xfer xfer-warm" aria-pressed={transferMode === 'warm'} onClick={() => setTransferMode('warm')}>Warm transfer</Button>}
-                          <Button className="xfer xfer-queue" aria-pressed={transferMode === 'queue'} onClick={() => setTransferMode('queue')}>To queue</Button>
                           {call?.direction === 'outbound' && targets.data?.data.bot && <Button className="xfer xfer-bot" aria-pressed={transferMode === 'bot'} onClick={() => setTransferMode('bot')}>To bot</Button>}
                         </div>
                       )}
@@ -1197,18 +1200,31 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                         ? <p>{targets.data?.data.bot ? 'The customer talks to the bot ' + targets.data.data.bot.name + ' first. You leave the call; the bot hands the customer to an agent when they want one.' : 'No bot is set up for outbound call transfer.'}</p>
                         : transferMode === 'queue' && liveMode
                         ? <p>{targets.data?.data.queues[0] ? 'The customer waits in the ' + targets.data.data.queues[0].name + ' with music until an agent who is not on another call is free.' : 'No queue is available.'}</p>
-                        : targets.data?.data.extensions.length
-                          ? <Field label="Transfer to"><ExtensionPicker options={targets.data.data.extensions} value={transfer} onChange={setTransfer} query={transferQuery} onQuery={typeTransfer} /></Field>
-                          : <Field label="Transfer to"><input value={transfer} maxLength={36} onChange={(e) => setTransfer(e.target.value.trim())} placeholder={targets.isPending && targets.fetchStatus !== 'idle' ? 'Loading extensions…' : 'Extension or number'} /></Field>}
-                      {call?.direction === 'outbound' && !((transferMode === 'queue' || transferMode === 'bot') && liveMode) && (
-                        <TransferPad
-                          onDigit={(digit) => targets.data?.data.extensions.length
-                            ? typeTransfer((transferQuery + digit).slice(0, 20))
-                            : setTransfer((value) => (value + digit).slice(0, 36))}
-                          onBack={() => targets.data?.data.extensions.length ? typeTransfer(transferQuery.slice(0, -1)) : setTransfer((value) => value.slice(0, -1))}
-                          onClear={() => { setTransferQuery(''); setTransfer('') }}
-                        />
-                      )}
+                        : (
+                          <div className={'xfer-split' + (targets.data?.data.extensions.length ? '' : ' is-pad-only')}>
+                            {!!targets.data?.data.extensions.length && (
+                              <section className="xfer-users" aria-label="Users">
+                                <h4>Users</h4>
+                                <ExtensionPicker options={targets.data.data.extensions} value={transfer} onChange={setTransfer} query={transferQuery} onQuery={typeTransfer} />
+                              </section>
+                            )}
+                            <section className="xfer-dial" aria-label="Keypad">
+                              <h4>Transfer to</h4>
+                              <output className="xfer-number" aria-label="Number to transfer to">{transfer || transferQuery || 'Tap a user or dial a number'}</output>
+                              <TransferPad
+                                onDigit={(digit) => {
+                                  if (!targets.data?.data.extensions.length) { setTransfer((value) => (value + digit).slice(0, 36)); return }
+                                  // A user picked from the list is replaced by the digits typed on the keypad.
+                                  const start = pickedTarget ? '' : transferQuery
+                                  if (pickedTarget) setTransfer('')
+                                  typeTransfer((start + digit).slice(0, 20))
+                                }}
+                                onBack={() => transfer ? setTransfer('') : targets.data?.data.extensions.length ? typeTransfer(transferQuery.slice(0, -1)) : setTransfer((value) => value.slice(0, -1))}
+                                onClear={() => { setTransferQuery(''); setTransfer('') }}
+                              />
+                            </section>
+                          </div>
+                        )}
                       {outsideTarget && transferMode !== 'queue' && transferMode !== 'bot' && (
                         <p className="xfer-outside" role="status">
                           {outsideTarget} is an outside number. {transferMode === 'warm' && liveMode ? 'You talk to them first, then join the customer.' : 'The customer is sent to this number.'}
