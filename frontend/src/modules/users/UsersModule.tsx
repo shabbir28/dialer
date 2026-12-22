@@ -295,6 +295,7 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
   const [level, setLevel] = useState(String(preset.level))
   const [campaign, setCampaign] = useState('')
   const [group, setGroup] = useState('')
+  const [leadGroups, setLeadGroups] = useState<number[]>([])
   const [teamLead, setTeamLead] = useState('')
   const [inboundDid, setInboundDid] = useState('')
   const [outboundDid, setOutboundDid] = useState('')
@@ -325,7 +326,8 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
   const topCampaigns = allCampaigns.filter((c) => !c.parent_id)
   const groups = allCampaigns.filter((c) => !!campaign && c.parent_id === Number(campaign))
   const teamLeads = rows.filter((r) => r.active && roleOfLevel(r.user_level) === 'team_lead')
-  const pickCampaign = (value: string) => { setCampaign(value); setGroup('') }
+  const isLead = !customRole && levelRole(Number(level)) === 'team_lead'
+  const pickCampaign = (value: string) => { setCampaign(value); setGroup(''); setLeadGroups([]) }
   // Choosing a Team Lead puts the agent in that lead's campaign and user group, which is what lets the lead see the agent.
   const pickTeamLead = (value: string) => {
     setTeamLead(value)
@@ -336,10 +338,11 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
   }
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    const target = group || campaign
+    // A Team Lead handles one or more groups of the campaign (none ticked: the whole campaign); an agent sits in one group.
+    const targets = isLead ? (leadGroups.length ? leadGroups : campaign ? [Number(campaign)] : []) : (group || campaign) ? [Number(group || campaign)] : []
     create.mutate({ name: name.trim(), email: email.trim(), password, level: Number(level), ...(customRole ? { customRole, sendLevel: ownLevel !== undefined } : {}),
-      ...(works && target ? { campaigns: [Number(target)] } : {}), ...(works && inboundDid.trim() ? { inboundDid: inboundDid.replace(/\D/g, '') } : {}),
-      ...(works && outboundDid.trim() ? { outboundDid: outboundDid.replace(/\D/g, '') } : {}), ...(works && extension.trim() ? { extensionNumber: extension.trim() } : {}) })
+      ...(works && targets.length ? { campaigns: targets } : {}), ...(works && !isLead && inboundDid.trim() ? { inboundDid: inboundDid.replace(/\D/g, '') } : {}),
+      ...(works && !isLead && outboundDid.trim() ? { outboundDid: outboundDid.replace(/\D/g, '') } : {}), ...(works && !isLead && extension.trim() ? { extensionNumber: extension.trim() } : {}) })
   }
   return (
     <form className="au-form" onSubmit={submit} autoComplete="off">
@@ -370,7 +373,16 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
             <Field label="Campaign">
               <select value={campaign} onChange={(e) => pickCampaign(e.target.value)}><option value="">None</option>{topCampaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
             </Field>
-            {!!campaign && (
+            {!!campaign && isLead && (
+              <fieldset className="au-field wide au-groups">
+                <legend className="au-label">User groups to handle<span className="au-hint" tabIndex={0} role="img" aria-label="The Team Lead sees only the agents, calls and live status of the groups ticked here. Tick none to cover the whole campaign." data-hint="The Team Lead sees only the agents, calls and live status of the groups ticked here. Tick none to cover the whole campaign."><Info aria-hidden="true" /></span></legend>
+                {groups.length === 0 ? <span className="au-note">No groups in this campaign: the Team Lead covers the whole campaign.</span>
+                  : groups.map((c) => (
+                    <label key={c.id} className="au-check"><input type="checkbox" checked={leadGroups.includes(c.id)} onChange={(e) => setLeadGroups(e.target.checked ? [...leadGroups, c.id] : leadGroups.filter((id) => id !== c.id))} />{c.name}</label>
+                  ))}
+              </fieldset>
+            )}
+            {!!campaign && !isLead && (
               <Field label="User group" hint="User groups are made inside a campaign. Leave it on the whole campaign to give no group.">
                 <select value={group} onChange={(e) => setGroup(e.target.value)}>
                   <option value="">{groups.length ? 'Whole campaign (no group)' : 'No groups in this campaign'}</option>{groups.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -380,7 +392,7 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
           </div>
         </section>
       )}
-      {works && (
+      {works && !isLead && (
         <section className="au-section" aria-label="Phone">
           <h3>Phone</h3>
           <div className="au-grid">
