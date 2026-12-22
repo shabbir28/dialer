@@ -137,3 +137,9 @@
 .ua-facts i { font-style: normal; font-size: 11.5px; color: var(--muted); }
 .ua-empty { padding: 12px 16px; }
 .ua-page { display: flex; flex-direction: column; gap: 12px; }
+
+/* Multi-select dropdown for user groups */
+.au-multi-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.au-multi-btn:disabled { opacity: .6; cursor: not-allowed; }
+.au-multi-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.au-multi-list { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }

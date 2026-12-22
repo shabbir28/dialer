@@ -289,6 +289,28 @@ function PasswordInput({ value, onChange, ...rest }: { value: string; onChange: 
   )
 }
 
+/** A dropdown with a tick box per user group: none ticked covers the whole campaign. */
+function GroupPicker({ groups, chosen, onChange, campaign, who }: { groups: Campaign[]; chosen: number[]; onChange: (ids: number[]) => void; campaign: boolean; who: string }) {
+  const [open, setOpen] = useState(false)
+  const disabled = !campaign || groups.length === 0
+  const names = groups.filter((g) => chosen.includes(g.id)).map((g) => g.name)
+  const text = !campaign ? 'Choose a campaign first' : groups.length === 0 ? 'No groups: ' + who + ' covers the whole campaign' : names.length ? names.join(', ') : 'Whole campaign (no group)'
+  return (
+    <div className="au-multi">
+      <button type="button" className="au-multi-btn" disabled={disabled} aria-expanded={open && !disabled} aria-haspopup="listbox" onClick={() => setOpen(!open)}>
+        <span>{text}</span><ChevronDown aria-hidden="true" size={14} />
+      </button>
+      {open && !disabled && (
+        <div className="au-multi-list" role="listbox" aria-multiselectable="true">
+          {groups.map((c) => (
+            <label key={c.id} className="au-check"><input type="checkbox" checked={chosen.includes(c.id)} onChange={(e) => onChange(e.target.checked ? [...chosen, c.id] : chosen.filter((id) => id !== c.id))} />{c.name}</label>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) => void; preset: (typeof ADD_ROLES)[number] }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -379,14 +401,10 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
               <select value={campaign} required onChange={(e) => pickCampaign(e.target.value)}><option value="">None</option>{topCampaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
             </Field>
             {picksGroups && (
-              <fieldset className="au-field wide au-groups">
-                <legend className="au-label">User groups to handle<span className="au-hint" tabIndex={0} role="img" aria-label={groupHint} data-hint={groupHint}><Info aria-hidden="true" /></span></legend>
-                {!campaign ? <span className="au-note">Choose a campaign first.</span>
-                  : groups.length === 0 ? <span className="au-note">No groups in this campaign: {isQa ? 'QA' : 'the Team Lead'} covers the whole campaign.</span>
-                  : groups.map((c) => (
-                    <label key={c.id} className="au-check"><input type="checkbox" checked={leadGroups.includes(c.id)} onChange={(e) => setLeadGroups(e.target.checked ? [...leadGroups, c.id] : leadGroups.filter((id) => id !== c.id))} />{c.name}</label>
-                  ))}
-              </fieldset>
+              <div className="au-field wide">
+                <span className="au-label">User groups to handle<span className="au-hint" tabIndex={0} role="img" aria-label={groupHint} data-hint={groupHint}><Info aria-hidden="true" /></span></span>
+                <GroupPicker groups={groups} chosen={leadGroups} onChange={setLeadGroups} campaign={!!campaign} who={isQa ? 'QA' : 'the Team Lead'} />
+              </div>
             )}
             {!picksGroups && (
               <Field label="User group" hint="User groups are made inside a campaign. Leave it on the whole campaign to give no group.">
