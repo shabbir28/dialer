@@ -647,7 +647,7 @@ try {
       await mobile.close()
     }
     await page.getByRole('link', { name: 'Manage user groups' }).click()
-    await page.getByRole('button', { name: 'New group', exact: true }).click()
+    await page.getByRole('button', { name: 'New team', exact: true }).click()
     await dialog.getByLabel('Name', { exact: true }).fill('Inbound desk')
     await dialog.getByLabel('What it is for').fill('Synthetic inbound training')
     await dialog.getByLabel('Branch').selectOption({ label: 'Training branch' })

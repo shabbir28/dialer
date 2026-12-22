@@ -65,4 +65,22 @@ final class TrunkHealthTest extends WorkspaceTestCase
         $this->asMember($outsider);
         $this->getJson($url)->assertNotFound();
     }
+
+    public function test_extension_presence_is_offline_until_the_owner_is_signed_in_and_hidden_from_outsiders(): void
+    {
+        [$user, $org] = $this->member('owner', 'admin');
+        [$outsider] = $this->member();
+        foreach (['1001', '1002'] as $number) {
+            ConfigurationRecord::forceCreate(['organization_id' => $org->id, 'kind' => 'extension-profiles', 'name' => 'Line '.$number, 'version' => 1,
+                'fields' => ['number' => $number, 'status' => 'Active', 'softphone' => 'Yes', 'asset_code' => 'EXT-'.$number, 'assigned_user_id' => $number === '1001' ? $user->id : null]]);
+        }
+        $this->asMember($user);
+        $url = '/api/v1/organizations/'.$org->id.'/carrier-assets/extension-presence';
+        $this->getJson($url)->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+            ->assertJsonPath('data.extensions.1001', 'offline')->assertJsonPath('data.extensions.1002', 'offline');
+        \Illuminate\Support\Facades\DB::table('sessions')->insert(['id' => 'presence-test', 'user_id' => $user->id, 'payload' => '', 'last_activity' => now()->timestamp]);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.extensions.1001', 'available')->assertJsonPath('data.extensions.1002', 'offline');
+        $this->asMember($outsider);
+        $this->getJson($url)->assertNotFound();
+    }
 }

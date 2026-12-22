@@ -586,12 +586,12 @@
                   "inbound_did": {
                     "type": "string",
                     "pattern": "^[0-9]{7,15}$",
-                    "description": "Optional unassigned number from the DID inventory that rings the user's extension. Overrides did for the inbound side."
+                    "description": "Optional number that rings the user's extension: an unassigned number from the DID inventory, or a new number, which is added to the inventory as approved. Overrides did for the inbound side."
                   },
                   "outbound_did": {
                     "type": "string",
                     "pattern": "^[0-9]{7,15}$",
-                    "description": "Optional unassigned number from the DID inventory that becomes the caller ID of the user's extension. Overrides did for the outbound side."
+                    "description": "Optional number that becomes the caller ID of the user's extension: an unassigned number from the DID inventory, or a new number, which is added to the inventory as approved. Overrides did for the outbound side."
                   },
                   "extension_number": {
                     "type": "string",

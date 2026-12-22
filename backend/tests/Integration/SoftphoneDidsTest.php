@@ -137,6 +137,12 @@ final class SoftphoneDidsTest extends TestCase
         // Used as the outbound number of extension 1001 and added to a campaign: refused with the reason.
         $caller = $this->number('did_14425293660', 'Caller ID', []);
         $this->deleteJson($base.$caller)->assertUnprocessable()->assertJsonFragment(['number' => ['This number cannot be removed yet: it is the outbound number of extension 1001.']]);
+        // The person can choose to clear the number from the extension and remove it in one step; the extension stays.
+        $this->deleteJson($base.$caller, ['release' => true])->assertOk();
+        $this->assertFalse(DB::table('inbound_destinations')->where('id', $caller)->exists());
+        $line = ConfigurationRecord::where('organization_id', $this->org->id)->where('kind', 'extension-profiles')->where('fields->number', '1001')->first();
+        $this->assertNotNull($line);
+        $this->assertArrayNotHasKey('caller_id', $line->fields);
         $campaign = DB::table('campaigns')->insertGetId(['organization_id' => $this->org->id, 'code' => 'RM'.Str::upper(Str::random(5)), 'name' => 'Removal', 'kind' => 'outreach', 'created_at' => now(), 'updated_at' => now()]);
         DB::table('campaign_dids')->insert(['organization_id' => $this->org->id, 'campaign_id' => $campaign, 'did' => '2054600276', 'scope' => 'campaign', 'carrier_codes' => '[]', 'created_at' => now(), 'updated_at' => now()]);
         $this->deleteJson($base.$id('did_12054600276'))->assertUnprocessable();

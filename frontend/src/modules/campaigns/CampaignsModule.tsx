@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router-dom'
-import { ChevronDown, ChevronRight, Pencil, PhoneCall, PhoneIncoming, Search, X } from 'lucide-react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { ChevronDown, ChevronRight, Pencil, PhoneCall, PhoneIncoming, Plus, Search, X } from 'lucide-react'
 import { Button, EmptyState, ErrorState, Modal, Skeleton } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
 import { ApiError, apiRequest } from '../../workspace-api'
@@ -47,6 +47,24 @@ export function CampaignsModule() {
   return orgId ? <Campaigns key={orgId} orgId={orgId} /> : <EmptyState title="Select an organization" />
 }
 
+/** The user groups of the campaigns, for the User Groups page; Modify opens the group's campaign settings. */
+export function CampaignUserGroups({ orgId }: { orgId: number }) {
+  const context = useWorkspace()
+  const navigate = useNavigate()
+  const membership = context.organizations.find((o) => o.id === orgId)
+  const canEdit = !!membership && ['manager', 'owner'].includes(membership.role) && !!context.session?.permissions.includes('campaigns.manage')
+  const base = '/api/v1/organizations/' + orgId + '/campaigns'
+  const registry = useQuery({ queryKey: ['registry', base], queryFn: ({ signal }) => readDirectory<CampaignRow>(base, signal) })
+  if (registry.isPending) return <Skeleton label="Loading user groups" />
+  if (registry.isError) return <ErrorState message="User groups could not be loaded." retry={() => void registry.refetch()} />
+  return (
+    <section className="vc-page" aria-label="Campaign user groups">
+      <CampaignList base={base} canEdit={canEdit} rows={registry.data.filter((r) => !r.archived_at)} groups
+        onModify={(id) => navigate('/campaigns?view=modify&campaign=' + id)} />
+    </section>
+  )
+}
+
 function Campaigns({ orgId }: { orgId: number }) {
   const context = useWorkspace()
   const membership = context.organizations.find((o) => o.id === orgId)
@@ -86,7 +104,11 @@ function Campaigns({ orgId }: { orgId: number }) {
   )
 }
 
-function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit: boolean; rows: CampaignRow[]; onModify: (id: number) => void }) {
+/**
+ * The campaign listing. The Campaigns page lists the campaigns; the User Groups page (groups) lists the user groups made inside
+ * them, with a campaign to filter by, in the same table: numbers, active, bot, users and actions work the same way.
+ */
+function CampaignList({ base, canEdit, rows, onModify, groups = false }: { base: string; canEdit: boolean; rows: CampaignRow[]; onModify: (id: number) => void; groups?: boolean }) {
   const cache = useQueryClient()
   const { notify } = useWorkspace()
   const setActive = useMutation({
@@ -135,16 +157,67 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
   const [editing, setEditing] = useState<DidRow | null>(null)
   const inboundDids = (dids.data ?? []).filter((d) => d.scope === 'inbound')
   const [activeOnly, setActiveOnly] = useState(false)
-  const ordered = rows.filter((r) => !r.parent_id).flatMap((parent) => [parent, ...rows.filter((r) => r.parent_id === parent.id)])
-  const shown = ordered.filter((r) => !activeOnly || readSettings(optionsOf(r)).active === 'Y')
-  const paged = usePaging(shown, 10, 'campaigns')
+  const campaigns = rows.filter((r) => !r.parent_id)
+  // User Groups: each campaign is a row that opens to show its user groups.
+  const [opened, setOpened] = useState<Set<number>>(() => new Set())
+  const [addingGroup, setAddingGroup] = useState<string | null>(null)
+  const isShown = (r: CampaignRow) => !activeOnly || readSettings(optionsOf(r)).active === 'Y'
+  const groupsOf = (campaign: CampaignRow) => rows.filter((r) => r.parent_id === campaign.id && isShown(r))
+  const toggleCampaign = (id: number) => setOpened((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next })
+  const shown = groups ? campaigns : campaigns.filter(isShown)
+  const paged = usePaging(shown, 10, groups ? 'user-groups' : 'campaigns')
+  const renderRow = (r: CampaignRow) => {
+    const s = readSettings(optionsOf(r))
+    return (
+      <tr key={r.id} className={groups ? 'vc-group-row' : undefined}>
+        <td className="vc-name"><b>{r.name}</b><small>{r.code}</small></td>
+        {!groups && <td className="vc-dids">
+          {(dids.data ?? []).filter((d) => d.scope === 'campaign' && d.campaign_id === r.id).map((d) => (
+            <div key={d.id} className="vc-did">
+              <PhoneCall size={13} aria-hidden="true" /><b>{d.name || showDid(d.did)}</b>{d.name && <span className="vc-did-num">{showDid(d.did)}</span>}
+              {codesOf(d).map((c) => <small key={c}>{trunkLine(trunkOf(c)) || c}</small>)}
+              {canEdit && <button type="button" className="vc-did-edit" aria-label={'Edit ' + d.did} onClick={() => setEditing(d)}><Pencil size={12} /></button>}
+              {canEdit && <button type="button" aria-label={'Remove ' + d.did} onClick={() => removeDid.mutate(d.id)}><X size={12} /></button>}
+            </div>
+          ))}
+          {canEdit && ((dids.data ?? []).some((d) => d.scope === 'campaign' && d.campaign_id === r.id)
+            ? <button type="button" className="vc-mini vc-plus" aria-label={'Add another number to ' + r.name} title="Add another number" onClick={() => setAdding({ campaign: r, scope: 'campaign' })}>+</button>
+            : <span className="vc-didbtns">
+              <button type="button" className="vc-mini" title="Calls to this number reach only this campaign's agents" onClick={() => setAdding({ campaign: r, scope: 'campaign' })}><PhoneCall size={12} aria-hidden="true" />Campaign DID</button>
+              <button type="button" className="vc-mini" title="Calls to this number reach the agents of every campaign" onClick={() => setAdding({ campaign: r, scope: 'inbound' })}><PhoneIncoming size={12} aria-hidden="true" />Inbound DID</button>
+            </span>)}
+        </td>}
+        {!groups && <td>{canEdit
+          ? <select className={'vc-yn-select ' + (s.active === 'Y' ? 'y' : 'n')} aria-label={'Active for ' + r.code} value={s.active} disabled={setActive.isPending} onChange={(e) => setActive.mutate({ row: r, value: e.target.value })}><option value="Y">Y</option><option value="N">N</option></select>
+          : <span className={'vc-yn ' + (s.active === 'Y' ? 'y' : 'n')}>{s.active}</span>}</td>}
+        {!groups && <td className="vc-bot">{botsOf(r).length === 0 ? <span className="vc-muted">—</span> : (
+          <select className={'vc-bot-select' + (botValue(r) !== '' ? ' on' : '')} aria-label={'Bot for ' + r.name} value={botValue(r)} disabled={!canEdit || setBot.isPending} onChange={(e) => setBot.mutate({ row: r, value: e.target.value })}>
+            <option value="">No bot</option>
+            {botsOf(r).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>)}</td>}
+        {!groups && <><td>{s.user_group || '---ALL---'}</td>
+        <td>{s.dial_method}</td>
+        <td>{s.auto_dial_level}</td>
+        <td>{s.lead_order}</td>
+        <td className="vc-statuses">{s.dial_statuses}</td></>}
+        {!groups && <td className="vc-users"><CampaignUsersButton row={r} rows={rows} /></td>}
+        <td className="vc-actions"><RowActions name={r.name}>
+          {groups && <CampaignUsersButton row={r} rows={rows} />}
+          <Button onClick={() => onModify(r.id)}>Settings</Button>
+          {canEdit && <Button onClick={() => { setNewName(r.name); setRenaming(r) }}>Rename</Button>}
+          {canEdit && <Button variant="danger" onClick={() => setDeleting(r)}>Delete</Button>}
+        </RowActions></td>
+      </tr>
+    )
+  }
   return (
     <div className="vc-card">
       <div className="vc-card-head">
-        <h2>Campaign listings</h2>
-        <label className="vc-check"><input type="checkbox" checked={activeOnly} onChange={(e) => setActiveOnly(e.target.checked)} />show only active campaigns</label>
+        <h2>{groups ? 'User group listings' : 'Campaign listings'}</h2>
+        {!groups && <label className="vc-check"><input type="checkbox" checked={activeOnly} onChange={(e) => setActiveOnly(e.target.checked)} />show only active campaigns</label>}
+        {groups && canEdit && <Button className="vc-head-right" variant="primary" onClick={() => setAddingGroup('')} disabled={campaigns.length === 0}>Add a user group</Button>}
       </div>
-      {inboundDids.length > 0 && (
+      {!groups && inboundDids.length > 0 && (
         <div className="vc-didbar"><PhoneIncoming size={14} aria-hidden="true" /><b>Inbound numbers (ring every campaign):</b>
           {inboundDids.map((d) => <span key={d.id} className="vc-chip inbound" title={codesOf(d).map((c) => trunkLine(trunkOf(c)) || c).join('\n')}>{showDid(d.did)}{codesOf(d).map((c) => <em key={c}>{trunkLine(trunkOf(c)) || c}</em>)}{canEdit && <button type="button" aria-label={'Edit ' + d.did} onClick={() => setEditing(d)}><Pencil size={11} /></button>}{canEdit && <button type="button" aria-label={'Remove ' + d.did} onClick={() => removeDid.mutate(d.id)}><X size={12} /></button>}</span>)}
         </div>
@@ -152,56 +225,34 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
       {shown.length === 0 ? <EmptyState title="No campaigns yet" /> : (
         <div className="vc-scroll">
           <table className="vc-table">
-            <thead><tr><th>Campaign</th><th>Numbers</th><th>Active</th><th>Bot</th><th>Group</th><th>Dial method</th><th>Level</th><th>Lead order</th><th>Dial statuses</th><th>View users</th><th>Actions</th></tr></thead>
+            <thead>{groups
+              ? <tr><th>Campaign / user group</th><th className="vc-th-actions">Actions</th></tr>
+              : <tr><th>Campaign</th><th>Numbers</th><th>Active</th><th>Bot</th><th>Group</th><th>Dial method</th><th>Level</th><th>Lead order</th><th>Dial statuses</th><th>View users</th><th>Actions</th></tr>}</thead>
             <tbody>
-              {paged.rows.map((r) => {
-                const s = readSettings(optionsOf(r))
-                return (
-                  <tr key={r.id}>
-                    <td className="vc-name">{r.parent_id ? '↳ ' : ''}<b>{r.name}</b><small>{r.code}</small></td>
-                    <td className="vc-dids">
-                      {(dids.data ?? []).filter((d) => d.scope === 'campaign' && d.campaign_id === r.id).map((d) => (
-                        <div key={d.id} className="vc-did">
-                          <PhoneCall size={13} aria-hidden="true" /><b>{d.name || showDid(d.did)}</b>{d.name && <span className="vc-did-num">{showDid(d.did)}</span>}
-                          {codesOf(d).map((c) => <small key={c}>{trunkLine(trunkOf(c)) || c}</small>)}
-                          {canEdit && <button type="button" className="vc-did-edit" aria-label={'Edit ' + d.did} onClick={() => setEditing(d)}><Pencil size={12} /></button>}
-                          {canEdit && <button type="button" aria-label={'Remove ' + d.did} onClick={() => removeDid.mutate(d.id)}><X size={12} /></button>}
-                        </div>
-                      ))}
-                      {canEdit && ((dids.data ?? []).some((d) => d.scope === 'campaign' && d.campaign_id === r.id)
-                        ? <button type="button" className="vc-mini vc-plus" aria-label={'Add another number to ' + r.name} title="Add another number" onClick={() => setAdding({ campaign: r, scope: 'campaign' })}>+</button>
-                        : <span className="vc-didbtns">
-                          <button type="button" className="vc-mini" title="Calls to this number reach only this campaign's agents" onClick={() => setAdding({ campaign: r, scope: 'campaign' })}><PhoneCall size={12} aria-hidden="true" />Campaign DID</button>
-                          <button type="button" className="vc-mini" title="Calls to this number reach the agents of every campaign" onClick={() => setAdding({ campaign: r, scope: 'inbound' })}><PhoneIncoming size={12} aria-hidden="true" />Inbound DID</button>
-                        </span>)}
+              {groups ? campaigns.flatMap((campaign) => {
+                const list = groupsOf(campaign)
+                const open = opened.has(campaign.id)
+                return [
+                  <tr key={'campaign:' + campaign.id} className="vc-camp-row">
+                    <td colSpan={2}>
+                      <div className="vc-camp-line">
+                        <button type="button" className="vc-camp-toggle" aria-expanded={open} onClick={() => toggleCampaign(campaign.id)}>
+                          {open ? <ChevronDown size={15} aria-hidden="true" /> : <ChevronRight size={15} aria-hidden="true" />}<b>{campaign.name}</b>
+                          <span className="vc-muted">{list.length} user group{list.length === 1 ? '' : 's'}</span>
+                        </button>
+                        {canEdit && <button type="button" className="vc-mini vc-camp-add" onClick={() => setAddingGroup(String(campaign.id))}><Plus size={12} aria-hidden="true" />Add user group</button>}
+                      </div>
                     </td>
-                    <td>{canEdit
-                      ? <select className={'vc-yn-select ' + (s.active === 'Y' ? 'y' : 'n')} aria-label={'Active for ' + r.code} value={s.active} disabled={setActive.isPending} onChange={(e) => setActive.mutate({ row: r, value: e.target.value })}><option value="Y">Y</option><option value="N">N</option></select>
-                      : <span className={'vc-yn ' + (s.active === 'Y' ? 'y' : 'n')}>{s.active}</span>}</td>
-                    <td className="vc-bot">{botsOf(r).length === 0 ? <span className="vc-muted">—</span> : (
-                      <select className={'vc-bot-select' + (botValue(r) !== '' ? ' on' : '')} aria-label={'Bot for ' + r.name} value={botValue(r)} disabled={!canEdit || setBot.isPending} onChange={(e) => setBot.mutate({ row: r, value: e.target.value })}>
-                        <option value="">No bot</option>
-                        {botsOf(r).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-                      </select>)}</td>
-                    <td>{s.user_group || '---ALL---'}</td>
-                    <td>{s.dial_method}</td>
-                    <td>{s.auto_dial_level}</td>
-                    <td>{s.lead_order}</td>
-                    <td className="vc-statuses">{s.dial_statuses}</td>
-                    <td className="vc-users"><CampaignUsersButton row={r} rows={rows} /></td>
-                    <td className="vc-actions"><RowActions name={r.name}>
-                      <Button onClick={() => onModify(r.id)}>Modify</Button>
-                      {canEdit && <Button onClick={() => { setNewName(r.name); setRenaming(r) }}>Edit</Button>}
-                      {canEdit && <Button variant="danger" onClick={() => setDeleting(r)}>Delete</Button>}
-                    </RowActions></td>
-                  </tr>
-                )
-              })}
+                  </tr>,
+                  ...(!open ? [] : list.length ? list.map(renderRow)
+                    : [<tr key={'empty:' + campaign.id}><td colSpan={2} className="vc-muted vc-camp-empty">No user groups in {campaign.name} yet.</td></tr>]),
+                ]
+              }) : paged.rows.map(renderRow)}
             </tbody>
           </table>
         </div>
       )}
-      {paged.pager}
+      {!groups && paged.pager}
       {renaming && (
         <Modal title={'Edit ' + renaming.name} onClose={() => { if (!rename.isPending) setRenaming(null) }}>
           <form className="vc-didform" onSubmit={(e) => { e.preventDefault(); if (newName.trim()) rename.mutate(renaming) }}>
@@ -223,8 +274,40 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
         </Modal>
       )}
       {adding && <AddDid orgBase={orgBase} trunks={trunks} campaign={adding.campaign} initial={adding.scope} onClose={() => setAdding(null)} />}
+      {addingGroup !== null && <AddUserGroup base={base} campaigns={campaigns} initial={addingGroup} onClose={(id) => { if (id) setOpened((current) => new Set(current).add(id)); setAddingGroup(null) }} />}
       {editing && <AddDid orgBase={orgBase} trunks={trunks} edit={editing} initial={editing.scope} onClose={() => setEditing(null)} />}
     </div>
+  )
+}
+
+/** A new user group: a group made inside a campaign, with the campaign's kind and the usual new-campaign settings. */
+function AddUserGroup({ base, campaigns, initial, onClose }: { base: string; campaigns: CampaignRow[]; initial: string; onClose: (openCampaign?: number) => void }) {
+  const cache = useQueryClient()
+  const { notify } = useWorkspace()
+  const [campaign, setCampaign] = useState(initial || (campaigns.length === 1 && campaigns[0] ? String(campaigns[0].id) : ''))
+  const [name, setName] = useState('')
+  const create = useMutation({
+    mutationFn: () => {
+      const parent = campaigns.find((c) => String(c.id) === campaign)
+      return apiRequest(base, { method: 'POST', body: JSON.stringify({ code: 'C-' + crypto.randomUUID().slice(0, 12).toUpperCase(), name: name.trim(),
+        kind: parent?.kind ?? 'outreach', options: writeSettings({}, defaultSettings()), parent_id: Number(campaign) }) })
+    },
+    onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['registry', base] }); notify('User group added'); onClose(Number(campaign)) },
+  })
+  return (
+    <Modal title="Add a user group" onClose={() => { if (!create.isPending) onClose() }}>
+      <form className="vc-didform" onSubmit={(e) => { e.preventDefault(); if (campaign && name.trim()) create.mutate() }}>
+        <label className="vc-row"><span className="vc-label">Campaign</span>
+          <select aria-label="Campaign of the user group" required value={campaign} onChange={(e) => setCampaign(e.target.value)}>
+            <option value="">Choose a campaign</option>
+            {campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select></label>
+        <label className="vc-row"><span className="vc-label">User group name</span>
+          <input aria-label="User group name" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} /></label>
+        {create.isError && <p className="vc-error" role="alert">{errorText(create.error)}</p>}
+        <div className="actions"><Button type="submit" variant="primary" disabled={create.isPending || !campaign || !name.trim()}>{create.isPending ? 'Saving…' : 'Add user group'}</Button><Button type="button" onClick={() => onClose()} disabled={create.isPending}>Cancel</Button></div>
+      </form>
+    </Modal>
   )
 }
 

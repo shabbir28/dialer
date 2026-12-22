@@ -26902,6 +26902,103 @@
         "description": "Read-only. latency_ms is the round-trip time of one SIP OPTIONS probe to each trunk (null when it did not answer); no call is placed. errors lists recent calls on a trunk that did not connect, newest first, with masked numbers."
       }
     },
+    "/api/v1/organizations/{organization}/carrier-assets/extension-presence": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "readExtensionPresence",
+        "tags": [
+          "Carrier registry"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Read the live state of every extension",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Local configuration registry result",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "extensions",
+                        "checked_at"
+                      ],
+                      "properties": {
+                        "extensions": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string",
+                            "enum": [
+                              "offline",
+                              "available",
+                              "paused",
+                              "on_call"
+                            ]
+                          }
+                        },
+                        "checked_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "description": "Read-only. latency_ms is the round-trip time of one SIP OPTIONS probe to each trunk (null when it did not answer); no call is placed. errors lists recent calls on a trunk that did not connect, newest first, with masked numbers."
+      }
+    },
     "/api/v1/organizations/{organization}/dashboard/kpis": {
       "parameters": [
         {
@@ -32974,12 +33071,12 @@
                   "inbound_did": {
                     "type": "string",
                     "pattern": "^[0-9]{7,15}$",
-                    "description": "Optional unassigned number from the DID inventory that rings the user's extension. Overrides did for the inbound side."
+                    "description": "Optional number that rings the user's extension: an unassigned number from the DID inventory, or a new number, which is added to the inventory as approved. Overrides did for the inbound side."
                   },
                   "outbound_did": {
                     "type": "string",
                     "pattern": "^[0-9]{7,15}$",
-                    "description": "Optional unassigned number from the DID inventory that becomes the caller ID of the user's extension. Overrides did for the outbound side."
+                    "description": "Optional number that becomes the caller ID of the user's extension: an unassigned number from the DID inventory, or a new number, which is added to the inventory as approved. Overrides did for the outbound side."
                   },
                   "extension_number": {
                     "type": "string",
@@ -39943,7 +40040,7 @@
           "Inbound and IVR"
         ],
         "operationId": "removeInboundNumber",
-        "summary": "Remove a number from the number inventory (refused while it is in use)",
+        "summary": "Remove a number from the number inventory (refused while it is in use; release clears it from the extensions that carry it as outbound number)",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
@@ -40007,6 +40104,23 @@
           },
           "422": {
             "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "release": {
+                    "type": "boolean",
+                    "description": "Clear the number from the outbound number of the extensions that carry it before removing it."
+                  }
+                }
+              }
+            }
           }
         },
         "security": [

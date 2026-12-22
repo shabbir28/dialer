@@ -200,6 +200,25 @@ final class CampaignDidTest extends WorkspaceTestCase
         $this->postJson('/api/v1/identity/users', $again + ['did' => '5550100901'])->assertUnprocessable();
     }
 
+    public function test_a_new_team_lead_can_get_a_line_of_their_own_to_listen_with(): void
+    {
+        [$super, $organization] = $this->member();
+        $this->org = $organization->id;
+        $this->asMember($super);
+        $lead = ['name' => 'Lead Line', 'email' => 'lead.'.Str::lower(Str::random(6)).'@goconnectivo.com', 'password' => 'Lead-12345678', 'role' => 'team_lead', 'organization_id' => $this->org, 'extension_number' => '3201'];
+        $created = $this->postJson('/api/v1/identity/users', $lead)->assertCreated()->json('data.id');
+        $line = \App\Modules\Workspace\ConfigurationRecord::where('organization_id', $this->org)->where('kind', 'extension-profiles')->where('fields->number', '3201')->first();
+        $this->assertNotNull($line);
+        $this->assertSame($created, (int) $line->fields['assigned_user_id']);
+        $this->assertSame('Yes', $line->fields['softphone']);
+        // Without a typed number the next free extension is given automatically.
+        unset($lead['extension_number']);
+        $auto = $this->postJson('/api/v1/identity/users', ['email' => 'auto.'.Str::lower(Str::random(6)).'@goconnectivo.com', 'name' => 'Auto Lead'] + $lead)->assertCreated()->json('data.id');
+        $given = \App\Modules\Workspace\ConfigurationRecord::where('organization_id', $this->org)->where('kind', 'extension-profiles')->where('fields->assigned_user_id', $auto)->first();
+        $this->assertNotNull($given);
+        $this->assertSame('3202', $given->fields['number']);
+    }
+
     public function test_a_new_agent_gets_its_own_inbound_and_outbound_numbers_and_a_new_extension_number(): void
     {
         [$super, $organization] = $this->member();
@@ -214,6 +233,8 @@ final class CampaignDidTest extends WorkspaceTestCase
         $user = ['name' => 'Typed Agent', 'email' => 'did.'.Str::lower(Str::random(6)).'@goconnectivo.com', 'password' => 'Agent-12345678', 'role' => 'agent', 'organization_id' => $this->org];
         // 3001 belongs to somebody; a number that is not in the inventory is refused for the outbound side.
         $this->postJson('/api/v1/identity/users', $user + ['extension_number' => '3001'])->assertUnprocessable()->assertJsonValidationErrors('extension_number', 'error.details');
+        // A number that is in the inventory but not approved is refused too.
+        DB::table('inbound_destinations')->insert(['organization_id' => $this->org, 'kind' => 'did', 'code' => 'did_5550199999', 'name' => '+5550199999', 'status' => 'draft']);
         $this->postJson('/api/v1/identity/users', $user + ['extension_number' => '3002', 'outbound_did' => '5550199999'])->assertUnprocessable()->assertJsonValidationErrors('outbound_did', 'error.details');
         self::assertSame(0, DB::table('carrier_assets')->where('organization_id', $this->org)->where('code', 'EXT-3002')->count());
         $created = $this->postJson('/api/v1/identity/users', $user + ['extension_number' => '3002', 'inbound_did' => '5550100911', 'outbound_did' => '5550100912'])->assertCreated()->json('data.id');
@@ -229,5 +250,26 @@ final class CampaignDidTest extends WorkspaceTestCase
         // The new agent is also listed under Manage Agents, with its extension.
         $listed = collect($this->getJson($base.'/agents')->assertOk()->json('data'))->firstWhere('user_id', $created);
         self::assertSame(['Typed Agent', 'mock:'.$this->org.':user-'.$created, '3002'], [$listed['name'], $listed['provider_id'], $listed['extension']]);
+    }
+
+    public function test_a_number_typed_for_a_new_agent_is_added_to_the_inventory_and_can_serve_both_directions(): void
+    {
+        [$super, $organization] = $this->member();
+        $this->org = $organization->id;
+        $this->asMember($super);
+        $base = '/api/v1/organizations/'.$this->org;
+        $user = ['name' => 'Same Number', 'email' => 'same.'.Str::lower(Str::random(6)).'@goconnectivo.com', 'password' => 'Agent-12345678', 'role' => 'agent', 'organization_id' => $this->org];
+        self::assertSame(0, DB::table('inbound_destinations')->where('organization_id', $this->org)->count());
+        $created = $this->postJson('/api/v1/identity/users', $user + ['extension_number' => '3101', 'inbound_did' => '17609579620', 'outbound_did' => '17609579620'])->assertCreated()->json('data.id');
+        $row = DB::table('inbound_destinations')->where('organization_id', $this->org)->first();
+        self::assertSame(['did_7609579620', 'approved', 'did'], [$row->code, $row->status, $row->kind]);
+        $line = DB::table('configuration_records')->where('organization_id', $this->org)->where('kind', 'extension-profiles')->where('fields->number', '3101')->first();
+        self::assertSame([$created, '7609579620'], [json_decode($line->fields, true)['assigned_user_id'], json_decode($line->fields, true)['caller_id']]);
+        $route = DB::table('configuration_records')->where('organization_id', $this->org)->where('kind', 'did-preferences')->first();
+        self::assertSame($line->id, json_decode($route->fields, true)['route_id']);
+        // Now that somebody uses it, another agent cannot take the same number.
+        $this->postJson('/api/v1/identity/users', ['email' => 'again.'.Str::lower(Str::random(6)).'@goconnectivo.com'] + $user + ['extension_number' => '3102', 'inbound_did' => '17609579620'])
+            ->assertUnprocessable()->assertJsonValidationErrors('inbound_did', 'error.details');
+        self::assertSame(1, DB::table('inbound_destinations')->where('organization_id', $this->org)->count());
     }
 }

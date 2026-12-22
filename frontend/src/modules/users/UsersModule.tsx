@@ -106,19 +106,51 @@ type Open = (id: number, screen: 'modify' | 'activity') => void
 
 function UserTable({ rows, groupOf, onOpen, canDelete, selfId, onDeleted }: { rows: Row[]; groupOf: (id: number) => string; onOpen: Open; canDelete: boolean; selfId?: number; onDeleted: () => Promise<unknown> | void }) {
   const paging = usePaging(rows, 10, 'users', true)
+  const { orgId, session, notify } = useWorkspace()
+  const cache = useQueryClient()
+  const canMove = !!session?.permissions.includes('identity.users.manage')
+  const campaignsQ = useQuery({ queryKey: ['identity', 'rank-campaigns', orgId], enabled: !!orgId, retry: false,
+    queryFn: ({ signal }) => readDirectory<Campaign>('/api/v1/organizations/' + orgId + '/campaigns', signal) })
+  const assignQ = useQuery({ queryKey: ['identity', 'campaign-assignments', orgId], enabled: !!orgId, retry: false,
+    queryFn: async ({ signal }) => (await apiRequest<{ user_id: number; campaign_id: number }[]>('/api/v1/organizations/' + orgId + '/campaign-assignments', { signal })).data })
+  const live = (campaignsQ.data ?? []).filter((c) => !c.archived_at)
+  const byId = new Map(live.map((c) => [c.id, c]))
+  const placement = (id: number) => {
+    const ids = (assignQ.data ?? []).filter((a) => a.user_id === id).map((a) => a.campaign_id).filter((c) => byId.has(c))
+    if (ids.length === 0) return ''
+    return ids.map((c) => { const x = byId.get(c)!; const parent = x.parent_id ? byId.get(x.parent_id) : undefined; return parent ? parent.name + ' › ' + x.name : x.name + ' (whole campaign)' }).join(', ')
+  }
+  const currentTarget = (id: number) => { const ids = (assignQ.data ?? []).filter((a) => a.user_id === id).map((a) => a.campaign_id).filter((c) => byId.has(c)); const pick = ids.find((c) => byId.get(c)?.parent_id) ?? ids[0]; return pick ? String(pick) : '' }
+  const move = useMutation({
+    mutationFn: ({ user, campaign }: { user: number; campaign: number }) => apiRequest('/api/v1/organizations/' + orgId + '/campaign-assignments/' + user, { method: 'PUT', body: JSON.stringify({ campaign_ids: [campaign] }) }),
+    onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['identity', 'campaign-assignments'] }); await cache.invalidateQueries({ queryKey: ['campaign-assignments'] }); notify('Moved to the new group') },
+    onError: (error) => notify(errorText(error)),
+  })
+  const parents = live.filter((c) => !c.parent_id)
   if (rows.length === 0) return <EmptyState title="No users found" />
   return (
     <>
       <div className="vc-scroll">
         <table className="vc-table">
-          <thead><tr><th>User ID</th><th>Full name</th><th>Level</th><th>Group</th><th>Active</th><th>Email</th><th className="user-actions-col">Actions</th></tr></thead>
+          <thead><tr><th>User ID</th><th>Full name</th><th>Level</th><th>Current group</th>{canMove && <th>Move to group</th>}<th>Active</th><th>Email</th><th className="user-actions-col">Actions</th></tr></thead>
           <tbody>
             {paging.rows.map((r) => (
               <tr key={r.id}>
                 <td className="vc-code">{r.id}</td>
                 <td>{r.name}</td>
                 <td title={levelName(r.user_level ?? 1)}>{r.user_level ?? '—'}</td>
-                <td>{groupOf(r.id) || '---ALL---'}</td>
+                <td>{placement(r.id) || groupOf(r.id) || '---ALL---'}</td>
+                {canMove && <td>{r.role === 'agent'
+                  ? <select className="user-move" aria-label={'Move ' + r.name + ' to group'} value={currentTarget(r.id)} disabled={move.isPending || !assignQ.data} onChange={(e) => { if (e.target.value) move.mutate({ user: r.id, campaign: Number(e.target.value) }) }}>
+                    <option value="" disabled>Choose a group</option>
+                    {parents.map((c) => (
+                      <optgroup key={c.id} label={c.name}>
+                        <option value={c.id}>{c.name} (whole campaign)</option>
+                        {live.filter((g) => g.parent_id === c.id).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                      </optgroup>
+                    ))}
+                  </select>
+                  : <span className="vc-muted">—</span>}</td>}
                 <td><span className={'vc-yn ' + (r.active ? 'y' : 'n')}>{r.active ? 'Y' : 'N'}</span></td>
                 <td className="vc-statuses">{r.email}</td>
                 <td className="user-actions-col"><UserActions row={r} onOpen={onOpen} canDelete={canDelete} selfId={selfId} onDeleted={onDeleted} /></td>
@@ -337,7 +369,7 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
     queryFn: async ({ signal }) => (await apiRequest<{ number: string }>('/api/v1/organizations/' + orgId + '/next-extension', { signal })).data.number })
   useEffect(() => { if (nextExtension.data && !extensionTouched) setExtension(nextExtension.data) }, [nextExtension.data, extensionTouched])
   const assignments = useQuery({ queryKey: ['identity', 'campaign-assignments', orgId], enabled: !!orgId, retry: false,
-    queryFn: ({ signal }) => readDirectory<{ user_id: number; campaign_id: number }>('/api/v1/organizations/' + orgId + '/campaign-assignments', signal) })
+    queryFn: async ({ signal }) => (await apiRequest<{ user_id: number; campaign_id: number }[]>('/api/v1/organizations/' + orgId + '/campaign-assignments', { signal })).data })
   const create = useCreateUser(onDone)
   const roleName = (code: string) => customRoles.data?.find((r) => r.role === code)?.name ?? ''
   const ownLevel = customRole ? customLevel(roleName(customRole)) : Number(level)   // undefined: a role made by hand, which has no level of its own
@@ -369,7 +401,7 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
     const targets = picksGroups ? (leadGroups.length ? leadGroups : campaign ? [Number(campaign)] : []) : (group || campaign) ? [Number(group || campaign)] : []
     create.mutate({ name: name.trim(), email: email.trim(), password, level: Number(level), ...(works && !isLead && teamLead ? { teamLeadId: Number(teamLead) } : {}), ...(customRole ? { customRole, sendLevel: ownLevel !== undefined } : {}),
       ...((works || isQa) && targets.length ? { campaigns: targets } : {}), ...(works && !isLead && inboundDid.trim() ? { inboundDid: inboundDid.replace(/\D/g, '') } : {}),
-      ...(works && !isLead && outboundDid.trim() ? { outboundDid: outboundDid.replace(/\D/g, '') } : {}), ...(works && !isLead && extension.trim() ? { extensionNumber: extension.trim() } : {}) })
+      ...(works && !isLead && outboundDid.trim() ? { outboundDid: outboundDid.replace(/\D/g, '') } : {}), ...(works && extension.trim() ? { extensionNumber: extension.trim() } : {}) })
   }
   return (
     <form className="au-form" onSubmit={submit} autoComplete="off">
@@ -424,13 +456,24 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
               <input required inputMode="numeric" pattern="[0-9]{3,8}" maxLength={8} value={extension} placeholder={nextExtension.isPending ? 'Loading…' : 'e.g. 1006'} autoComplete="off"
                 onChange={(e) => { setExtensionTouched(true); setExtension(e.target.value.replace(/\D/g, '')) }} />
             </Field>
-            <Field label="Inbound DID *" hint="Required. Calls to this number ring the extension. Choose a number from the DID inventory that nobody uses yet.">
-              <input required list="free-dids-in" inputMode="tel" maxLength={20} value={inboundDid} placeholder={freeDids.isPending ? 'Loading…' : 'Choose a number'} autoComplete="off" onChange={(e) => setInboundDid(e.target.value)} />
+            <Field label="Inbound DID *" hint="Required. Calls to this number ring the extension. Choose a free number from the DID inventory, or type a new one: it is added to the inventory. The same number can be used for outbound.">
+              <input required list="free-dids-in" inputMode="tel" maxLength={20} value={inboundDid} placeholder={freeDids.isPending ? 'Loading…' : 'Choose or type a number'} autoComplete="off" onChange={(e) => setInboundDid(e.target.value)} />
               <datalist id="free-dids-in">{(freeDids.data ?? []).map((d) => <option key={d.number} value={d.number}>{d.display}{d.label ? ' · ' + d.label : ''}</option>)}</datalist>
             </Field>
-            <Field label="Outbound DID *" hint="Required. The caller ID shown when this extension dials out. Choose a number from the DID inventory that nobody uses yet.">
-              <input required list="free-dids-out" inputMode="tel" maxLength={20} value={outboundDid} placeholder={freeDids.isPending ? 'Loading…' : 'Choose a number'} autoComplete="off" onChange={(e) => setOutboundDid(e.target.value)} />
+            <Field label="Outbound DID *" hint="Required. The caller ID shown when this extension dials out. Choose a free number from the DID inventory, or type a new one: it is added to the inventory.">
+              <input required list="free-dids-out" inputMode="tel" maxLength={20} value={outboundDid} placeholder={freeDids.isPending ? 'Loading…' : 'Choose or type a number'} autoComplete="off" onChange={(e) => setOutboundDid(e.target.value)} />
               <datalist id="free-dids-out">{(freeDids.data ?? []).map((d) => <option key={d.number} value={d.number}>{d.display}{d.label ? ' · ' + d.label : ''}</option>)}</datalist>
+            </Field>
+          </div>
+        </section>
+      )}
+      {isLead && (
+        <section className="au-section" aria-label="Phone">
+          <h3>Phone</h3>
+          <div className="au-grid">
+            <Field label="Extension" hint="The line this Team Lead listens to calls with on Live monitoring. The next free extension is given automatically; type another number to use it.">
+              <input inputMode="numeric" pattern="[0-9]{3,8}" maxLength={8} value={extension} placeholder={nextExtension.isPending ? 'Loading…' : 'e.g. 1010'} autoComplete="off"
+                onChange={(e) => { setExtensionTouched(true); setExtension(e.target.value.replace(/\D/g, '')) }} />
             </Field>
           </div>
         </section>

@@ -74,14 +74,31 @@ final class UserAdmin
                         // The new agent also shows under Manage Agents.
                         \App\Modules\Agents\RegisteredAgent::forAccount($organization->id, $user->id, $user->name, $teamLead);
                     }
-                    $free = collect(app(\App\Modules\Campaigns\UnassignedDids::class)->list($organization->id));
+                    $inventory = app(\App\Modules\Campaigns\UnassignedDids::class);
+                    $free = collect($inventory->list($organization->id));
+                    // A number typed here that is not in the inventory yet is added to it (approved) and given to this agent.
+                    // A number somebody already uses, or one that is in the inventory in another state, is still refused.
+                    foreach (array_unique(array_filter([(string) $inbound, (string) $outbound])) as $given) {
+                        $national = SoftphoneDids::national($given);
+                        if ($national === '' || $free->firstWhere('number', $national) !== null || $inventory->known($organization->id, $national) || isset($inventory->used($organization->id)[$national])) {
+                            continue;
+                        }
+                        abort_unless($actor->hasPermission('inbound.manage', $organization->id), 403);
+                        $entry = $inventory->register($organization->id, $national, $actor->id);
+                        $free->push($entry);
+                        AuditTrail::record($request, 'inbound.destination_registered', 'organization:'.$organization->id, $entry['destination_id']);
+                    }
                     $pickIn = $inbound === null ? null : $free->firstWhere('number', SoftphoneDids::national((string) $inbound));
                     $pickOut = $outbound === null ? null : $free->firstWhere('number', SoftphoneDids::national((string) $outbound));
                     if ($inbound !== null && $pickIn === null) {
-                        throw ValidationException::withMessages([isset($values['inbound_did']) ? 'inbound_did' : 'did' => ['Choose a number that is not assigned yet.']]);
+                        throw ValidationException::withMessages([isset($values['inbound_did']) ? 'inbound_did' : 'did' => ['This number is already used by '.$inventory->holder($organization->id, SoftphoneDids::national((string) $inbound)).'. Choose a number from the list or a number nobody uses.']]);
                     }
                     if ($outbound !== null && $pickOut === null) {
-                        throw ValidationException::withMessages([isset($values['outbound_did']) ? 'outbound_did' : 'did' => ['Choose a number that is not assigned yet.']]);
+                        throw ValidationException::withMessages([isset($values['outbound_did']) ? 'outbound_did' : 'did' => ['This number is already used by '.$inventory->holder($organization->id, SoftphoneDids::national((string) $outbound)).'. Choose a number from the list or a number nobody uses.']]);
+                    }
+                    if ($values['role'] === 'team_lead' && $extensionNumber === null && $extension === null) {
+                        // A Team Lead gets a line of their own automatically, so they can listen to calls on Live monitoring.
+                        $extensionNumber = app(\App\Modules\Carriers\NextExtension::class)->number($organization->id);
                     }
                     if ($extensionNumber !== null) {
                         $extension = $this->extensionForNumber($organization->id, $extensionNumber, $user);

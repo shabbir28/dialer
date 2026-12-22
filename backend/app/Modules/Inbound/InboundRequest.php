@@ -18,6 +18,9 @@ final class InboundRequest extends ApiRequest
         if ($this->routeIs('inbound.destinations.import')) {
             return ['csv'=>['required','string','max:32768'], 'apply'=>['required','boolean:strict']];
         }
+        if ($this->routeIs('inbound.destinations.remove')) {
+            return ['release'=>'sometimes|boolean:strict'];
+        }
         if ($this->routeIs('inbound.destinations.index')) {
             return self::paginationRules() + ['with_settings'=>'sometimes|in:1'];
         }
