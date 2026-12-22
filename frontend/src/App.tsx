@@ -403,9 +403,10 @@ function AdminLayout({
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('dialer.nav') === 'collapsed')
   const [overlay, setOverlay] = useState<null | 'search' | 'alerts' | 'profile' | 'org' | 'nav'>(null)
   const notifRef = useRef<HTMLDivElement>(null)
+  const profileRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (overlay !== 'alerts') return
-    const away = (event: MouseEvent) => { if (!notifRef.current?.contains(event.target as Node)) setOverlay(null) }
+    if (overlay !== 'alerts' && overlay !== 'profile') return
+    const away = (event: MouseEvent) => { if (!(overlay === 'alerts' ? notifRef : profileRef).current?.contains(event.target as Node)) setOverlay(null) }
     const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setOverlay(null) }
     document.addEventListener('mousedown', away)
     document.addEventListener('keydown', escape)
@@ -655,7 +656,8 @@ function AdminLayout({
                 </div>
               )}
             </div>
-            <button className="profile-trigger top-profile" onClick={() => setOverlay('profile')} aria-label="User profile">
+            <div className="notif-wrap" ref={profileRef}>
+            <button className="profile-trigger top-profile" onClick={() => setOverlay(overlay === 'profile' ? null : 'profile')} aria-label="User profile" aria-haspopup="dialog" aria-expanded={overlay === 'profile'}>
               <span className="top-greeting">Hi, {session ? session.name.trim().split(/\s+/)[0] : 'Guest'}</span>
               <Indicator inline disabled={!session} color="teal" size={9} offset={3} position="bottom-end" withBorder>
                 <Avatar className="top-avatar" src="/branding/profile-avatar.svg" alt="Smiling headset avatar" radius="xl" size={40} color="blue" variant="light">
@@ -663,6 +665,52 @@ function AdminLayout({
                 </Avatar>
               </Indicator>
             </button>
+            {overlay === 'profile' && (
+          <div className="menu-list profile-menu" role="dialog" aria-label="User profile">
+            {session ? (
+              <>
+                <div className="profile-card">
+                  <Indicator inline color="teal" size={12} offset={6} position="bottom-end" withBorder>
+                    <Avatar src="/branding/profile-avatar.svg" alt="Smiling headset avatar" radius="xl" size={64} color="blue" variant="light"><IconUser size={32} stroke={1.6} /></Avatar>
+                  </Indicator>
+                  <div className="profile-who">
+                    <strong>{session.name}</strong>
+                    <small>{session.email}</small>
+                    <div className="profile-tags">
+                      <span className="profile-tag">{platformRoleLabel(session)}</span>
+                      {organizations.find((o) => o.id === orgId)?.name && <span className="profile-tag subtle">{organizations.find((o) => o.id === orgId)?.name}</span>}
+                      <span className="profile-tag online">Online</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="profile-section">Account</div>
+                <Link to="/admin/access" className="profile-item">
+                  <UserRound /><span><b>My Access</b><small>Your roles and permissions</small></span>
+                </Link>
+                {organizations.length > 1 && (
+                  <button className="profile-item" onClick={() => setOverlay('org')}>
+                    <Building2 /><span><b>Switch workspace</b><small>{organizations.length} workspaces available</small></span>
+                  </button>
+                )}
+                <Link to="/tools" className="profile-item"><FolderOpen /><span><b>All workspace tools</b><small>Every module you can open</small></span></Link>
+                <button className="profile-signout" onClick={() => void logout()} disabled={busy}>
+                  <LogOut />
+                  Sign out
+                </button>
+                {accountError && <ErrorState message={accountError} />}
+              </>
+            ) : (
+              <>
+                <p>You are viewing the local fixture workspace.</p>
+                <Link to="/sign-in">
+                  <LogIn />
+                  Sign in to the local API
+                </Link>
+              </>
+            )}
+          </div>
+            )}
+            </div>
           </div>
         </header>
         <main
@@ -735,53 +783,6 @@ function AdminLayout({
                 </Link>
               ))}
             {!searchResults.length && <EmptyState title="No matching pages" />}
-          </div>
-        </Modal>
-      )}
-      {overlay === 'profile' && (
-        <Modal title="User profile" onClose={close}>
-          <div className="menu-list">
-            {session ? (
-              <>
-                <div className="profile-card">
-                  <Indicator inline color="teal" size={12} offset={6} position="bottom-end" withBorder>
-                    <Avatar src="/branding/profile-avatar.svg" alt="Smiling headset avatar" radius="xl" size={64} color="blue" variant="light"><IconUser size={32} stroke={1.6} /></Avatar>
-                  </Indicator>
-                  <div className="profile-who">
-                    <strong>{session.name}</strong>
-                    <small>{session.email}</small>
-                    <div className="profile-tags">
-                      <span className="profile-tag">{platformRoleLabel(session)}</span>
-                      {organizations.find((o) => o.id === orgId)?.name && <span className="profile-tag subtle">{organizations.find((o) => o.id === orgId)?.name}</span>}
-                      <span className="profile-tag online">Online</span>
-                    </div>
-                  </div>
-                </div>
-                <div className="profile-section">Account</div>
-                <Link to="/admin/access" className="profile-item">
-                  <UserRound /><span><b>My Access</b><small>Your roles and permissions</small></span>
-                </Link>
-                {organizations.length > 1 && (
-                  <button className="profile-item" onClick={() => setOverlay('org')}>
-                    <Building2 /><span><b>Switch workspace</b><small>{organizations.length} workspaces available</small></span>
-                  </button>
-                )}
-                <Link to="/tools" className="profile-item"><FolderOpen /><span><b>All workspace tools</b><small>Every module you can open</small></span></Link>
-                <button className="profile-signout" onClick={() => void logout()} disabled={busy}>
-                  <LogOut />
-                  Sign out
-                </button>
-                {accountError && <ErrorState message={accountError} />}
-              </>
-            ) : (
-              <>
-                <p>You are viewing the local fixture workspace.</p>
-                <Link to="/sign-in">
-                  <LogIn />
-                  Sign in to the local API
-                </Link>
-              </>
-            )}
           </div>
         </Modal>
       )}
