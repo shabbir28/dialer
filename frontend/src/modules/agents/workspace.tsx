@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
-import { Headset, Plus } from 'lucide-react'
+import { FlaskConical, Headset, Pencil, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { DataTable } from '../../DataTable'
 import { Button, ErrorState, Field, Modal, PageHeader, Skeleton, Status, formatStamp } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
@@ -40,10 +40,11 @@ const stateTones = {
 } as const
 const actionLabels = {
   rename: 'Rename',
-  simulate: 'Simulate state',
-  replay: 'Replay events',
-  archive: 'Archive…',
+  simulate: 'Simulate state (test a state change)',
+  replay: 'Replay events (re-run the provider fixture)',
+  archive: 'Delete',
 } as const
+const actionIcons = { rename: Pencil, simulate: FlaskConical, replay: RotateCw, archive: Trash2 } as const
 type Action = 'register' | 'rename' | 'simulate' | 'archive' | 'replay'
 interface Target {
   action: Action
@@ -175,15 +176,21 @@ function AgentRegistry() {
             allowed
               ? (row) => (
                   <>
-                    {(['rename', 'simulate', 'replay', 'archive'] as const).map((action) => (
-                      <Button
-                        key={action}
-                        variant={action === 'archive' ? 'danger' : 'quiet'}
-                        onClick={() => setTarget({ action, row })}
-                      >
-                        {actionLabels[action]}
-                      </Button>
-                    ))}
+                    {(['rename', 'simulate', 'replay', 'archive'] as const).map((action) => {
+                      const Icon = actionIcons[action]
+                      return (
+                        <Button
+                          key={action}
+                          variant={action === 'archive' ? 'danger' : 'quiet'}
+                          title={actionLabels[action]}
+                          className={'btn-icon ' + (action === 'archive' ? 'btn-icon-danger' : '')}
+                          aria-label={actionLabels[action] + ': ' + row.name}
+                          onClick={() => setTarget({ action, row })}
+                        >
+                          <Icon size={15} aria-hidden="true" />
+                        </Button>
+                      )
+                    })}
                   </>
                 )
               : undefined
@@ -242,7 +249,7 @@ function AgentAction({
       }
       if (action === 'archive') {
         await apiRequest(path, { method: 'DELETE' })
-        return 'Agent archived'
+        return 'Agent deleted'
       }
       const res = await apiRequest<{ outcome: string }>(
         path + (action === 'replay' ? '/replay' : '/simulations'),
@@ -262,7 +269,7 @@ function AgentAction({
     rename: 'Rename agent',
     simulate: 'Simulate agent state',
     replay: 'Replay provider fixture',
-    archive: 'Archive agent',
+    archive: 'Delete agent',
   }
   return (
     <Modal
@@ -272,7 +279,7 @@ function AgentAction({
       }}
     >
       <form className="space-y-4" onSubmit={handleSubmit((fields) => mutation.mutate(fields))}>
-        {action === 'archive' && <p>Archive {row?.name} and retain its observation history?</p>}
+        {action === 'archive' && <p>Delete {row?.name} from Manage Agents? Its sign-in account stays; delete that under Users if the person has left.</p>}
         {action === 'replay' && <p>Replay synthetic source events for {row?.name}?</p>}
         {(action === 'register' || action === 'rename') && (
           <Field label="Name">
