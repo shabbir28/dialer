@@ -200,6 +200,19 @@ final class CampaignDidTest extends WorkspaceTestCase
         $this->postJson('/api/v1/identity/users', $again + ['did' => '5550100901'])->assertUnprocessable();
     }
 
+    public function test_a_new_team_lead_can_get_a_line_of_their_own_to_listen_with(): void
+    {
+        [$super, $organization] = $this->member();
+        $this->org = $organization->id;
+        $this->asMember($super);
+        $lead = ['name' => 'Lead Line', 'email' => 'lead.'.Str::lower(Str::random(6)).'@goconnectivo.com', 'password' => 'Lead-12345678', 'role' => 'team_lead', 'organization_id' => $this->org, 'extension_number' => '3201'];
+        $created = $this->postJson('/api/v1/identity/users', $lead)->assertCreated()->json('data.id');
+        $line = \App\Modules\Workspace\ConfigurationRecord::where('organization_id', $this->org)->where('kind', 'extension-profiles')->where('fields->number', '3201')->first();
+        $this->assertNotNull($line);
+        $this->assertSame($created, (int) $line->fields['assigned_user_id']);
+        $this->assertSame('Yes', $line->fields['softphone']);
+    }
+
     public function test_a_new_agent_gets_its_own_inbound_and_outbound_numbers_and_a_new_extension_number(): void
     {
         [$super, $organization] = $this->member();

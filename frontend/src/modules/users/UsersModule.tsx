@@ -401,7 +401,7 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
     const targets = picksGroups ? (leadGroups.length ? leadGroups : campaign ? [Number(campaign)] : []) : (group || campaign) ? [Number(group || campaign)] : []
     create.mutate({ name: name.trim(), email: email.trim(), password, level: Number(level), ...(works && !isLead && teamLead ? { teamLeadId: Number(teamLead) } : {}), ...(customRole ? { customRole, sendLevel: ownLevel !== undefined } : {}),
       ...((works || isQa) && targets.length ? { campaigns: targets } : {}), ...(works && !isLead && inboundDid.trim() ? { inboundDid: inboundDid.replace(/\D/g, '') } : {}),
-      ...(works && !isLead && outboundDid.trim() ? { outboundDid: outboundDid.replace(/\D/g, '') } : {}), ...(works && !isLead && extension.trim() ? { extensionNumber: extension.trim() } : {}) })
+      ...(works && !isLead && outboundDid.trim() ? { outboundDid: outboundDid.replace(/\D/g, '') } : {}), ...(works && extension.trim() ? { extensionNumber: extension.trim() } : {}) })
   }
   return (
     <form className="au-form" onSubmit={submit} autoComplete="off">
@@ -463,6 +463,17 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
             <Field label="Outbound DID *" hint="Required. The caller ID shown when this extension dials out. Choose a free number from the DID inventory, or type a new one: it is added to the inventory.">
               <input required list="free-dids-out" inputMode="tel" maxLength={20} value={outboundDid} placeholder={freeDids.isPending ? 'Loading…' : 'Choose or type a number'} autoComplete="off" onChange={(e) => setOutboundDid(e.target.value)} />
               <datalist id="free-dids-out">{(freeDids.data ?? []).map((d) => <option key={d.number} value={d.number}>{d.display}{d.label ? ' · ' + d.label : ''}</option>)}</datalist>
+            </Field>
+          </div>
+        </section>
+      )}
+      {isLead && (
+        <section className="au-section" aria-label="Phone">
+          <h3>Phone</h3>
+          <div className="au-grid">
+            <Field label="Extension" hint="Optional. The line this Team Lead listens to calls with on Live monitoring. The next free extension is filled in; clear it to skip.">
+              <input inputMode="numeric" pattern="[0-9]{3,8}" maxLength={8} value={extension} placeholder={nextExtension.isPending ? 'Loading…' : 'e.g. 1010'} autoComplete="off"
+                onChange={(e) => { setExtensionTouched(true); setExtension(e.target.value.replace(/\D/g, '')) }} />
             </Field>
           </div>
         </section>
