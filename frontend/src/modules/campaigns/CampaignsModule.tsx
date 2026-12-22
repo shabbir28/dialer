@@ -171,7 +171,7 @@ function CampaignList({ base, canEdit, rows, onModify, groups = false }: { base:
     return (
       <tr key={r.id} className={groups ? 'vc-group-row' : undefined}>
         <td className="vc-name"><b>{r.name}</b><small>{r.code}</small></td>
-        <td className="vc-dids">
+        {!groups && <td className="vc-dids">
           {(dids.data ?? []).filter((d) => d.scope === 'campaign' && d.campaign_id === r.id).map((d) => (
             <div key={d.id} className="vc-did">
               <PhoneCall size={13} aria-hidden="true" /><b>{d.name || showDid(d.did)}</b>{d.name && <span className="vc-did-num">{showDid(d.did)}</span>}
@@ -186,20 +186,20 @@ function CampaignList({ base, canEdit, rows, onModify, groups = false }: { base:
               <button type="button" className="vc-mini" title="Calls to this number reach only this campaign's agents" onClick={() => setAdding({ campaign: r, scope: 'campaign' })}><PhoneCall size={12} aria-hidden="true" />Campaign DID</button>
               <button type="button" className="vc-mini" title="Calls to this number reach the agents of every campaign" onClick={() => setAdding({ campaign: r, scope: 'inbound' })}><PhoneIncoming size={12} aria-hidden="true" />Inbound DID</button>
             </span>)}
-        </td>
-        <td>{canEdit
+        </td>}
+        {!groups && <td>{canEdit
           ? <select className={'vc-yn-select ' + (s.active === 'Y' ? 'y' : 'n')} aria-label={'Active for ' + r.code} value={s.active} disabled={setActive.isPending} onChange={(e) => setActive.mutate({ row: r, value: e.target.value })}><option value="Y">Y</option><option value="N">N</option></select>
-          : <span className={'vc-yn ' + (s.active === 'Y' ? 'y' : 'n')}>{s.active}</span>}</td>
-        <td className="vc-bot">{botsOf(r).length === 0 ? <span className="vc-muted">—</span> : (
+          : <span className={'vc-yn ' + (s.active === 'Y' ? 'y' : 'n')}>{s.active}</span>}</td>}
+        {!groups && <td className="vc-bot">{botsOf(r).length === 0 ? <span className="vc-muted">—</span> : (
           <select className={'vc-bot-select' + (botValue(r) !== '' ? ' on' : '')} aria-label={'Bot for ' + r.name} value={botValue(r)} disabled={!canEdit || setBot.isPending} onChange={(e) => setBot.mutate({ row: r, value: e.target.value })}>
             <option value="">No bot</option>
             {botsOf(r).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-          </select>)}</td>
-        <td>{s.user_group || '---ALL---'}</td>
+          </select>)}</td>}
+        {!groups && <><td>{s.user_group || '---ALL---'}</td>
         <td>{s.dial_method}</td>
         <td>{s.auto_dial_level}</td>
         <td>{s.lead_order}</td>
-        <td className="vc-statuses">{s.dial_statuses}</td>
+        <td className="vc-statuses">{s.dial_statuses}</td></>}
         <td className="vc-users"><CampaignUsersButton row={r} rows={rows} /></td>
         <td className="vc-actions"><RowActions name={r.name}>
           <Button onClick={() => onModify(r.id)}>Settings</Button>
@@ -213,8 +213,8 @@ function CampaignList({ base, canEdit, rows, onModify, groups = false }: { base:
     <div className="vc-card">
       <div className="vc-card-head">
         <h2>{groups ? 'User group listings' : 'Campaign listings'}</h2>
-        <label className="vc-check"><input type="checkbox" checked={activeOnly} onChange={(e) => setActiveOnly(e.target.checked)} />{groups ? 'show only active user groups' : 'show only active campaigns'}</label>
-        {groups && canEdit && <Button variant="primary" onClick={() => setAddingGroup('')} disabled={campaigns.length === 0}>Add a user group</Button>}
+        {!groups && <label className="vc-check"><input type="checkbox" checked={activeOnly} onChange={(e) => setActiveOnly(e.target.checked)} />show only active campaigns</label>}
+        {groups && canEdit && <Button className="vc-head-right" variant="primary" onClick={() => setAddingGroup('')} disabled={campaigns.length === 0}>Add a user group</Button>}
       </div>
       {!groups && inboundDids.length > 0 && (
         <div className="vc-didbar"><PhoneIncoming size={14} aria-hidden="true" /><b>Inbound numbers (ring every campaign):</b>
@@ -224,23 +224,27 @@ function CampaignList({ base, canEdit, rows, onModify, groups = false }: { base:
       {shown.length === 0 ? <EmptyState title="No campaigns yet" /> : (
         <div className="vc-scroll">
           <table className="vc-table">
-            <thead><tr><th>{groups ? 'Campaign / user group' : 'Campaign'}</th><th>Numbers</th><th>Active</th><th>Bot</th><th>Group</th><th>Dial method</th><th>Level</th><th>Lead order</th><th>Dial statuses</th><th>View users</th><th>Actions</th></tr></thead>
+            <thead>{groups
+              ? <tr><th>Campaign / user group</th><th>View users</th><th>Actions</th></tr>
+              : <tr><th>Campaign</th><th>Numbers</th><th>Active</th><th>Bot</th><th>Group</th><th>Dial method</th><th>Level</th><th>Lead order</th><th>Dial statuses</th><th>View users</th><th>Actions</th></tr>}</thead>
             <tbody>
               {groups ? campaigns.flatMap((campaign) => {
                 const list = groupsOf(campaign)
                 const open = opened.has(campaign.id)
                 return [
                   <tr key={'campaign:' + campaign.id} className="vc-camp-row">
-                    <td colSpan={11}>
-                      <button type="button" className="vc-camp-toggle" aria-expanded={open} onClick={() => toggleCampaign(campaign.id)}>
-                        {open ? <ChevronDown size={15} aria-hidden="true" /> : <ChevronRight size={15} aria-hidden="true" />}<b>{campaign.name}</b>
-                        <span className="vc-muted">{list.length} user group{list.length === 1 ? '' : 's'}</span>
-                      </button>
-                      {canEdit && <button type="button" className="vc-mini" onClick={() => setAddingGroup(String(campaign.id))}><Plus size={12} aria-hidden="true" />Add user group</button>}
+                    <td colSpan={3}>
+                      <div className="vc-camp-line">
+                        <button type="button" className="vc-camp-toggle" aria-expanded={open} onClick={() => toggleCampaign(campaign.id)}>
+                          {open ? <ChevronDown size={15} aria-hidden="true" /> : <ChevronRight size={15} aria-hidden="true" />}<b>{campaign.name}</b>
+                          <span className="vc-muted">{list.length} user group{list.length === 1 ? '' : 's'}</span>
+                        </button>
+                        {canEdit && <button type="button" className="vc-mini vc-camp-add" onClick={() => setAddingGroup(String(campaign.id))}><Plus size={12} aria-hidden="true" />Add user group</button>}
+                      </div>
                     </td>
                   </tr>,
                   ...(!open ? [] : list.length ? list.map(renderRow)
-                    : [<tr key={'empty:' + campaign.id}><td colSpan={11} className="vc-muted vc-camp-empty">No user groups in {campaign.name} yet.</td></tr>]),
+                    : [<tr key={'empty:' + campaign.id}><td colSpan={3} className="vc-muted vc-camp-empty">No user groups in {campaign.name} yet.</td></tr>]),
                 ]
               }) : paged.rows.map(renderRow)}
             </tbody>

@@ -201,3 +201,8 @@
 .vc-camp-toggle .vc-muted { font-size: 11.5px; padding: 0; }
 .vc-camp-empty { padding-left: 34px !important; font-style: normal; }
 :root:root .vc-table .vc-group-row td.vc-name { padding-left: 34px; }
+
+/* User Groups: campaign name on the left, its Add button on the right; Add a user group at the top right */
+.vc-card-head .vc-head-right { margin-left: auto; }
+.vc-camp-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.vc-camp-line .vc-camp-add { margin-left: auto; }
