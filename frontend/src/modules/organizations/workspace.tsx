@@ -122,7 +122,7 @@ function Directory({ tab, parent, role, groups=false }: { tab: DirectoryTab; par
     { id: 'numbers', label: 'Numbers', value: row => (row.dids ?? []).map(item => item.name + ' ' + item.number).join(', ') || '—',
       render: row => row.dids?.length ? <span>{row.dids.map(item => <span key={item.id} className="block"><strong>{item.name}</strong> <span className="text-muted">{item.number}</span></span>)}</span> : <span>—</span> },
     { id: 'routing', label: 'Routing', value: row => callRouting.find(([value]) => value === row.call_routing)?.[1] ?? '—' },
-    { id: 'active', label: 'Status', value: row => row.active === false ? 'Inactive' : 'Active',
+    { id: 'status', label: 'Status', value: row => row.active === false ? 'Inactive' : 'Active',
       render: row => <Status tone={row.active === false ? 'neutral' : 'good'}>{row.active === false ? 'Inactive' : 'Active'}</Status> },
   )
   if (tab === 'memberships' || tab === 'organizations')
