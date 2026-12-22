@@ -9,6 +9,14 @@ import { apiRequest } from '../../workspace-api'
 import type { WorkspacePage } from '../../workspace-types'
 import { readDirectory } from '../organizations/directory'
 
+interface Lead {
+  id: number
+  name: string
+  active: boolean
+  role?: string
+  memberships?: { organization_id: number }[]
+}
+
 interface Agent {
   id: number
   name: string
@@ -19,6 +27,8 @@ interface Agent {
   campaign?: string | null
   user_group?: string | null
   extension?: string | null
+  team_lead_id?: number | null
+  team_lead?: string | null
 }
 const stateTones = {
   available: 'good',
@@ -51,6 +61,22 @@ function AgentRegistry() {
     queryKey: ['agents', orgId],
     enabled: !!orgId,
     queryFn: ({ signal }) => readDirectory<Agent>(prefix, signal),
+  })
+  const leads = useQuery({
+    queryKey: ['agents', 'team-leads', orgId],
+    enabled: !!orgId,
+    retry: false,
+    queryFn: ({ signal }) => readDirectory<Lead>('/api/v1/identity/users', signal),
+  })
+  const teamLeads = (leads.data ?? []).filter((u) => u.role === 'team_lead' && u.active && (u.memberships ?? []).some((m) => m.organization_id === orgId))
+  const setLead = useMutation({
+    mutationFn: ({ id, lead }: { id: number; lead: number | null }) =>
+      apiRequest(prefix + '/' + id, { method: 'PATCH', body: JSON.stringify({ team_lead_id: lead }) }),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ['agents', orgId] })
+      notify('Team Lead saved')
+    },
+    onError: (error) => notify(error instanceof Error ? error.message : 'The Team Lead could not be saved.'),
   })
   const all = rows.data ?? []
   const campaigns = [...new Set(all.map((r) => r.campaign).filter((c): c is string => !!c))].sort()
@@ -102,6 +128,27 @@ function AgentRegistry() {
           }
           columns={[
             { id: 'name', label: 'Agent', value: (r) => r.name },
+            {
+              id: 'lead',
+              label: 'Team Lead',
+              value: (r) => r.team_lead ?? '',
+              render: (r) =>
+                allowed ? (
+                  <select
+                    aria-label={'Team Lead of ' + r.name}
+                    value={r.team_lead_id ?? ''}
+                    disabled={setLead.isPending}
+                    onChange={(e) => setLead.mutate({ id: r.id, lead: e.target.value ? Number(e.target.value) : null })}
+                  >
+                    <option value="">{teamLeads.length ? 'No Team Lead' : 'No Team Lead yet'}</option>
+                    {teamLeads.map((u) => (
+                      <option key={u.id} value={u.id}>{u.name}</option>
+                    ))}
+                  </select>
+                ) : (
+                  r.team_lead ?? '—'
+                ),
+            },
             { id: 'campaign', label: 'Campaign', value: (r) => r.campaign ?? '', render: (r) => r.campaign ?? '—' },
             { id: 'group', label: 'User group', value: (r) => r.user_group ?? '', render: (r) => r.user_group ?? '—' },
             { id: 'extension', label: 'Extension', value: (r) => r.extension ?? '', render: (r) => r.extension ?? '—' },

@@ -65,9 +65,14 @@ final class UserAdmin
                 if ($organization !== null) {
                     $organization->members()->attach($user->id, ['role' => 'viewer', 'team_id' => $team]);
                     AuditTrail::record($request, 'membership.created', 'organization:'.$organization->id, $user->id);
+                    $teamLead = $values['team_lead_id'] ?? null;
+                    if ($teamLead !== null && ! DB::table('users')->join('organization_memberships as m', 'm.user_id', '=', 'users.id')->where('m.organization_id', $organization->id)
+                        ->where('users.id', $teamLead)->where('users.platform_role', 'team_lead')->where('users.active', true)->whereNull('users.deleted_at')->exists()) {
+                        throw ValidationException::withMessages(['team_lead_id' => ['Choose a Team Lead of this workspace.']]);
+                    }
                     if ($values['role'] === 'agent') {
                         // The new agent also shows under Manage Agents.
-                        \App\Modules\Agents\RegisteredAgent::forAccount($organization->id, $user->id, $user->name);
+                        \App\Modules\Agents\RegisteredAgent::forAccount($organization->id, $user->id, $user->name, $teamLead);
                     }
                     $free = collect(app(\App\Modules\Campaigns\UnassignedDids::class)->list($organization->id));
                     $pickIn = $inbound === null ? null : $free->firstWhere('number', SoftphoneDids::national((string) $inbound));

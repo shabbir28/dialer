@@ -68,4 +68,27 @@ final class QaCallScopeTest extends WorkspaceTestCase
         DB::table('campaign_assignments')->where('user_id', $qa->id)->delete();
         self::assertSame([], $this->numbers($org->id));
     }
+
+    public function test_an_agent_reports_to_a_team_lead_chosen_on_creation_or_on_manage_agents(): void
+    {
+        [$super, $org] = $this->member();
+        $this->asMember($super);
+        $base = '/api/v1/organizations/'.$org->id;
+        $lead = (int) $this->postJson('/api/v1/identity/users', ['name' => 'Lead One', 'email' => 'lead.'.Str::lower(Str::random(6)).'@goconnectivo.com',
+            'password' => 'Lead-12345678', 'role' => 'team_lead', 'organization_id' => $org->id])->assertCreated()->json('data.id');
+        $made = $this->postJson('/api/v1/identity/users', ['name' => 'Reports', 'email' => 'rep.'.Str::lower(Str::random(6)).'@goconnectivo.com',
+            'password' => 'Agent-12345678', 'role' => 'agent', 'organization_id' => $org->id, 'team_lead_id' => $lead])->assertCreated()->json('data.id');
+        $row = collect($this->getJson($base.'/agents')->assertOk()->json('data'))->firstWhere('user_id', $made);
+        self::assertSame([$lead, 'Lead One'], [$row['team_lead_id'], $row['team_lead']]);
+
+        // Change it on the Manage Agents table, clear it, and refuse somebody who is not a Team Lead.
+        $other = (int) $this->postJson('/api/v1/identity/users', ['name' => 'Lead Two', 'email' => 'lead2.'.Str::lower(Str::random(6)).'@goconnectivo.com',
+            'password' => 'Lead-12345678', 'role' => 'team_lead', 'organization_id' => $org->id])->assertCreated()->json('data.id');
+        $this->patchJson($base.'/agents/'.$row['id'], ['team_lead_id' => $other])->assertOk()->assertJsonPath('data.team_lead_id', $other);
+        $this->patchJson($base.'/agents/'.$row['id'], ['team_lead_id' => $made])->assertUnprocessable();
+        $this->patchJson($base.'/agents/'.$row['id'], ['team_lead_id' => null])->assertOk()->assertJsonPath('data.team_lead_id', null);
+        $this->patchJson($base.'/agents/'.$row['id'], ['name' => 'Reports Renamed'])->assertOk();
+        $this->postJson('/api/v1/identity/users', ['name' => 'Bad', 'email' => 'bad.'.Str::lower(Str::random(6)).'@goconnectivo.com',
+            'password' => 'Agent-12345678', 'role' => 'agent', 'organization_id' => $org->id, 'team_lead_id' => $made])->assertUnprocessable();
+    }
 }

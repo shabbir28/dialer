@@ -243,12 +243,12 @@ function UserList({ rows, groupOf, onOpen, canDelete, selfId, onDeleted }: { row
 function useCreateUser(onDone: (id: number) => void) {
   const { orgId } = useWorkspace()
   return useMutation({
-    mutationFn: async ({ name, email, password, level, team, settings, campaigns, inboundDid, outboundDid, extensionNumber, customRole, sendLevel }: { customRole?: string; sendLevel?: boolean; name: string; email: string; password: string; level: number; team?: string; settings?: Omit<Settings, 'id' | 'user_level'>; campaigns?: number[]; inboundDid?: string; outboundDid?: string; extensionNumber?: string }) => {
+    mutationFn: async ({ name, email, password, level, team, settings, campaigns, inboundDid, outboundDid, extensionNumber, teamLeadId, customRole, sendLevel }: { teamLeadId?: number; customRole?: string; sendLevel?: boolean; name: string; email: string; password: string; level: number; team?: string; settings?: Omit<Settings, 'id' | 'user_level'>; campaigns?: number[]; inboundDid?: string; outboundDid?: string; extensionNumber?: string }) => {
       // A custom role (Campaign Admin, QA, ...) is chosen by name; otherwise the User Level decides.
       const role = customRole || levelRole(level)
       if (!role) throw new Error('The ' + levelName(level) + ' role does not exist yet. Create it under Roles first.')
       const created = (await apiRequest<{ id: number }>('/api/v1/identity/users', { method: 'POST', body: JSON.stringify({
-        name, email, password, role, ...(orgId && (role === 'agent' || role === 'team_lead' || customRole) ? { organization_id: orgId } : {}), ...(role === 'agent' && team ? { team_id: Number(team) } : {}), ...(orgId && (role === 'agent' || role === 'team_lead') ? { ...(inboundDid ? { inbound_did: inboundDid } : {}), ...(outboundDid ? { outbound_did: outboundDid } : {}), ...(extensionNumber ? { extension_number: extensionNumber } : {}) } : {}) }) })).data
+        name, email, password, role, ...(orgId && (role === 'agent' || role === 'team_lead' || customRole) ? { organization_id: orgId } : {}), ...(role === 'agent' && team ? { team_id: Number(team) } : {}), ...(role === 'agent' && teamLeadId ? { team_lead_id: teamLeadId } : {}), ...(orgId && (role === 'agent' || role === 'team_lead') ? { ...(inboundDid ? { inbound_did: inboundDid } : {}), ...(outboundDid ? { outbound_did: outboundDid } : {}), ...(extensionNumber ? { extension_number: extensionNumber } : {}) } : {}) }) })).data
       // An Admin joins the current workspace as a manager after the account exists.
       if (orgId && role === 'admin') {
         await apiRequest('/api/v1/organizations/' + orgId + '/memberships', { method: 'POST', body: JSON.stringify({ user_id: created.id, role: 'manager' }) })
@@ -367,7 +367,7 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
     event.preventDefault()
     // A Team Lead handles one or more groups of the campaign (none ticked: the whole campaign); an agent sits in one group.
     const targets = picksGroups ? (leadGroups.length ? leadGroups : campaign ? [Number(campaign)] : []) : (group || campaign) ? [Number(group || campaign)] : []
-    create.mutate({ name: name.trim(), email: email.trim(), password, level: Number(level), ...(customRole ? { customRole, sendLevel: ownLevel !== undefined } : {}),
+    create.mutate({ name: name.trim(), email: email.trim(), password, level: Number(level), ...(works && !isLead && teamLead ? { teamLeadId: Number(teamLead) } : {}), ...(customRole ? { customRole, sendLevel: ownLevel !== undefined } : {}),
       ...((works || isQa) && targets.length ? { campaigns: targets } : {}), ...(works && !isLead && inboundDid.trim() ? { inboundDid: inboundDid.replace(/\D/g, '') } : {}),
       ...(works && !isLead && outboundDid.trim() ? { outboundDid: outboundDid.replace(/\D/g, '') } : {}), ...(works && !isLead && extension.trim() ? { extensionNumber: extension.trim() } : {}) })
   }
