@@ -129,6 +129,8 @@ final class AgentCallbacksTest extends WorkspaceTestCase
 
     public function test_hours_block_display_days_calltime_block_and_a_suppressed_number_shape_the_list(): void
     {
+        // Display Days counts calendar days: run at midday so "+1 hour" is still today whenever the suite runs.
+        $this->travelTo(now()->utc()->setTime(12, 0));
         [$super, $org] = $this->member();
         $this->asMember($super);
         $base = '/api/v1/organizations/'.$org->id;
