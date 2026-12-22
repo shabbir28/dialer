@@ -6,7 +6,7 @@ export const managementMenu = [
     name: 'Reports',
     links: [['/reports', 'Reports']],
   },
-  { name: 'Real-Time', links: [['/monitoring', 'Real-Time']] },
+  { name: 'Call Monitoring', links: [['/monitoring', 'Call Monitoring']] },
   { name: 'Call History', links: [['/call-history', 'Call History']] },
   {
     name: 'Campaigns',
