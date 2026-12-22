@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ChevronDown, ChevronRight, Pencil, PhoneCall, PhoneIncoming, Search, X } from 'lucide-react'
 import { Button, EmptyState, ErrorState, Modal, Skeleton } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
@@ -47,6 +47,24 @@ export function CampaignsModule() {
   return orgId ? <Campaigns key={orgId} orgId={orgId} /> : <EmptyState title="Select an organization" />
 }
 
+/** The user groups of the campaigns, for the User Groups page; Modify opens the group's campaign settings. */
+export function CampaignUserGroups({ orgId }: { orgId: number }) {
+  const context = useWorkspace()
+  const navigate = useNavigate()
+  const membership = context.organizations.find((o) => o.id === orgId)
+  const canEdit = !!membership && ['manager', 'owner'].includes(membership.role) && !!context.session?.permissions.includes('campaigns.manage')
+  const base = '/api/v1/organizations/' + orgId + '/campaigns'
+  const registry = useQuery({ queryKey: ['registry', base], queryFn: ({ signal }) => readDirectory<CampaignRow>(base, signal) })
+  if (registry.isPending) return <Skeleton label="Loading user groups" />
+  if (registry.isError) return <ErrorState message="User groups could not be loaded." retry={() => void registry.refetch()} />
+  return (
+    <section className="vc-page" aria-label="Campaign user groups">
+      <CampaignList base={base} canEdit={canEdit} rows={registry.data.filter((r) => !r.archived_at)} groups
+        onModify={(id) => navigate('/campaigns?view=modify&campaign=' + id)} />
+    </section>
+  )
+}
+
 function Campaigns({ orgId }: { orgId: number }) {
   const context = useWorkspace()
   const membership = context.organizations.find((o) => o.id === orgId)
@@ -86,7 +104,11 @@ function Campaigns({ orgId }: { orgId: number }) {
   )
 }
 
-function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit: boolean; rows: CampaignRow[]; onModify: (id: number) => void }) {
+/**
+ * The campaign listing. The Campaigns page lists the campaigns; the User Groups page (groups) lists the user groups made inside
+ * them, with a campaign to filter by, in the same table: numbers, active, bot, users and actions work the same way.
+ */
+function CampaignList({ base, canEdit, rows, onModify, groups = false }: { base: string; canEdit: boolean; rows: CampaignRow[]; onModify: (id: number) => void; groups?: boolean }) {
   const cache = useQueryClient()
   const { notify } = useWorkspace()
   const setActive = useMutation({
@@ -135,30 +157,43 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
   const [editing, setEditing] = useState<DidRow | null>(null)
   const inboundDids = (dids.data ?? []).filter((d) => d.scope === 'inbound')
   const [activeOnly, setActiveOnly] = useState(false)
-  const ordered = rows.filter((r) => !r.parent_id).flatMap((parent) => [parent, ...rows.filter((r) => r.parent_id === parent.id)])
+  const campaigns = rows.filter((r) => !r.parent_id)
+  const [campaignFilter, setCampaignFilter] = useState('')
+  const [addingGroup, setAddingGroup] = useState(false)
+  const parentOf = (row: CampaignRow) => campaigns.find((c) => c.id === row.parent_id)
+  const ordered = groups
+    ? campaigns.filter((c) => !campaignFilter || String(c.id) === campaignFilter).flatMap((parent) => rows.filter((r) => r.parent_id === parent.id))
+    : campaigns
   const shown = ordered.filter((r) => !activeOnly || readSettings(optionsOf(r)).active === 'Y')
-  const paged = usePaging(shown, 10, 'campaigns')
+  const paged = usePaging(shown, 10, groups ? 'user-groups' : 'campaigns')
   return (
     <div className="vc-card">
       <div className="vc-card-head">
-        <h2>Campaign listings</h2>
-        <label className="vc-check"><input type="checkbox" checked={activeOnly} onChange={(e) => setActiveOnly(e.target.checked)} />show only active campaigns</label>
+        <h2>{groups ? 'User group listings' : 'Campaign listings'}</h2>
+        {groups && <label className="vc-check">Campaign
+          <select aria-label="Campaign" value={campaignFilter} onChange={(e) => setCampaignFilter(e.target.value)}>
+            <option value="">All campaigns</option>
+            {campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select></label>}
+        <label className="vc-check"><input type="checkbox" checked={activeOnly} onChange={(e) => setActiveOnly(e.target.checked)} />{groups ? 'show only active user groups' : 'show only active campaigns'}</label>
+        {groups && canEdit && <Button variant="primary" onClick={() => setAddingGroup(true)} disabled={campaigns.length === 0}>Add a user group</Button>}
       </div>
-      {inboundDids.length > 0 && (
+      {!groups && inboundDids.length > 0 && (
         <div className="vc-didbar"><PhoneIncoming size={14} aria-hidden="true" /><b>Inbound numbers (ring every campaign):</b>
           {inboundDids.map((d) => <span key={d.id} className="vc-chip inbound" title={codesOf(d).map((c) => trunkLine(trunkOf(c)) || c).join('\n')}>{showDid(d.did)}{codesOf(d).map((c) => <em key={c}>{trunkLine(trunkOf(c)) || c}</em>)}{canEdit && <button type="button" aria-label={'Edit ' + d.did} onClick={() => setEditing(d)}><Pencil size={11} /></button>}{canEdit && <button type="button" aria-label={'Remove ' + d.did} onClick={() => removeDid.mutate(d.id)}><X size={12} /></button>}</span>)}
         </div>
       )}
-      {shown.length === 0 ? <EmptyState title="No campaigns yet" /> : (
+      {shown.length === 0 ? <EmptyState title={groups ? (campaignFilter ? 'No user groups in this campaign yet' : 'No user groups yet') : 'No campaigns yet'} /> : (
         <div className="vc-scroll">
           <table className="vc-table">
-            <thead><tr><th>Campaign</th><th>Numbers</th><th>Active</th><th>Bot</th><th>Group</th><th>Dial method</th><th>Level</th><th>Lead order</th><th>Dial statuses</th><th>View users</th><th>Actions</th></tr></thead>
+            <thead><tr><th>{groups ? 'User group' : 'Campaign'}</th>{groups && <th>Campaign</th>}<th>Numbers</th><th>Active</th><th>Bot</th><th>Group</th><th>Dial method</th><th>Level</th><th>Lead order</th><th>Dial statuses</th><th>View users</th><th>Actions</th></tr></thead>
             <tbody>
               {paged.rows.map((r) => {
                 const s = readSettings(optionsOf(r))
                 return (
                   <tr key={r.id}>
-                    <td className="vc-name">{r.parent_id ? '↳ ' : ''}<b>{r.name}</b><small>{r.code}</small></td>
+                    <td className="vc-name"><b>{r.name}</b><small>{r.code}</small></td>
+                    {groups && <td>{parentOf(r)?.name ?? '—'}</td>}
                     <td className="vc-dids">
                       {(dids.data ?? []).filter((d) => d.scope === 'campaign' && d.campaign_id === r.id).map((d) => (
                         <div key={d.id} className="vc-did">
@@ -223,8 +258,40 @@ function CampaignList({ base, canEdit, rows, onModify }: { base: string; canEdit
         </Modal>
       )}
       {adding && <AddDid orgBase={orgBase} trunks={trunks} campaign={adding.campaign} initial={adding.scope} onClose={() => setAdding(null)} />}
+      {addingGroup && <AddUserGroup base={base} campaigns={campaigns} initial={campaignFilter} onClose={() => setAddingGroup(false)} />}
       {editing && <AddDid orgBase={orgBase} trunks={trunks} edit={editing} initial={editing.scope} onClose={() => setEditing(null)} />}
     </div>
+  )
+}
+
+/** A new user group: a group made inside a campaign, with the campaign's kind and the usual new-campaign settings. */
+function AddUserGroup({ base, campaigns, initial, onClose }: { base: string; campaigns: CampaignRow[]; initial: string; onClose: () => void }) {
+  const cache = useQueryClient()
+  const { notify } = useWorkspace()
+  const [campaign, setCampaign] = useState(initial || (campaigns.length === 1 && campaigns[0] ? String(campaigns[0].id) : ''))
+  const [name, setName] = useState('')
+  const create = useMutation({
+    mutationFn: () => {
+      const parent = campaigns.find((c) => String(c.id) === campaign)
+      return apiRequest(base, { method: 'POST', body: JSON.stringify({ code: 'C-' + crypto.randomUUID().slice(0, 12).toUpperCase(), name: name.trim(),
+        kind: parent?.kind ?? 'outreach', options: writeSettings({}, defaultSettings()), parent_id: Number(campaign) }) })
+    },
+    onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['registry', base] }); notify('User group added'); onClose() },
+  })
+  return (
+    <Modal title="Add a user group" onClose={() => { if (!create.isPending) onClose() }}>
+      <form className="vc-didform" onSubmit={(e) => { e.preventDefault(); if (campaign && name.trim()) create.mutate() }}>
+        <label className="vc-row"><span className="vc-label">Campaign</span>
+          <select aria-label="Campaign of the user group" required value={campaign} onChange={(e) => setCampaign(e.target.value)}>
+            <option value="">Choose a campaign</option>
+            {campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select></label>
+        <label className="vc-row"><span className="vc-label">User group name</span>
+          <input aria-label="User group name" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} /></label>
+        {create.isError && <p className="vc-error" role="alert">{errorText(create.error)}</p>}
+        <div className="actions"><Button type="submit" variant="primary" disabled={create.isPending || !campaign || !name.trim()}>{create.isPending ? 'Saving…' : 'Add user group'}</Button><Button type="button" onClick={onClose} disabled={create.isPending}>Cancel</Button></div>
+      </form>
+    </Modal>
   )
 }
 

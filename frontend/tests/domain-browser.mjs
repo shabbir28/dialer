@@ -305,7 +305,7 @@ export async function verifyDomains({page,origin,organizationId,observer,confere
   await dialog.getByLabel('Name',{exact:true}).fill('Service branch')
   await submit()
   await go('/admin/user-groups','User Groups')
-  await page.getByRole('button',{name:'New group',exact:true}).click()
+  await page.getByRole('button',{name:'New team',exact:true}).click()
   await dialog.getByLabel('Name',{exact:true}).fill('Service group')
   await dialog.getByLabel('Branch').selectOption({label:'Service branch'})
   await submit('Create group')

@@ -13,6 +13,7 @@ import { labels, readDirectory, type DirectoryRow, type DirectoryTab } from './d
 import { OrganizationSettings } from './settings'
 import { AgentGroupEditor, callRouting, type CampaignChoice, type NumberChoice, type UserGroup } from './AgentGroupEditor'
 import { BulkGroupChange } from './BulkGroupChange'
+import { CampaignUserGroups } from '../campaigns/CampaignsModule'
 
 type Section = 'branches' | 'teams' | 'memberships' | 'settings'
 interface Edit {
@@ -72,7 +73,10 @@ function UserGroups() {
   const {orgId,organizations}=useWorkspace()
   const scope=organizations.find(item=>item.id===orgId)
   const [bulk,setBulk]=useState(false)
+  const {session}=useWorkspace()
   return scope?<>
+    <PageHeader title="User Groups" description="The user groups made inside each campaign. Pick a campaign to see only its user groups." />
+    {session?.permissions.includes('campaigns.read')&&<CampaignUserGroups key={'groups:'+scope.id} orgId={scope.id}/>}
     <Directory key={scope.id} tab="teams" parent={scope.id} role={scope.role} groups/>
     <div className="mt-4"><Button onClick={()=>setBulk(!bulk)} aria-expanded={bulk}>Bulk Group Change</Button></div>
     {bulk&&<BulkGroupChange orgId={scope.id} canChange={scope.role==='owner'}/>}
@@ -111,7 +115,7 @@ function Directory({ tab, parent, role, groups=false }: { tab: DirectoryTab; par
       ? session?.permissions.includes('organizations.create')
       : canManage && (role === 'owner' || (tab !== 'memberships' && role === 'manager'))
   const editable = (row: DirectoryRow) => (tab === 'organizations' ? canManage && row.role === 'owner' : canCreate)
-  const columns: Column<UserGroup>[] = [{ id: 'name', label: groups?'Group':'Name', value: (row) => row.name }]
+  const columns: Column<UserGroup>[] = [{ id: 'name', label: groups?'Team':'Name', value: (row) => row.name }]
   const activeAgents = members.data?.filter(member => member.is_agent && member.active) ?? []
   if (groups) columns.push(
     { id: 'description', label: 'What it is for', value: row => row.description ?? '—' },
@@ -150,14 +154,17 @@ function Directory({ tab, parent, role, groups=false }: { tab: DirectoryTab; par
   }
   return (
     <section className={groups?'outbound-register':'space-y-4'}>
-      {groups&&<PageHeader title="User Groups" description="Assign agents to groups and control their dialer actions.">
-        <Button onClick={()=>{void list.refetch();void members.refetch()}} disabled={list.isFetching||members.isFetching}>Refresh</Button>
-        {canCreate&&<Button variant="primary" onClick={()=>setEditing({kind:'create'})}>New group</Button>}
-      </PageHeader>}
+      {groups&&<div className="mt-6 flex flex-wrap items-end justify-between gap-3">
+        <div><h2 className="text-lg font-semibold">Agent teams</h2><p className="text-muted">Assign agents to teams and control their dialer actions.</p></div>
+        <div className="flex gap-2">
+          <Button onClick={()=>{void list.refetch();void members.refetch()}} disabled={list.isFetching||members.isFetching}>Refresh</Button>
+          {canCreate&&<Button variant="primary" onClick={()=>setEditing({kind:'create'})}>New team</Button>}
+        </div>
+      </div>}
       {groups && list.isSuccess && <RegisterSummary metrics={[
-        { label: 'Groups', value: list.data.length },
-        { label: 'Agents in a group', value: members.data ? activeAgents.filter(member => member.team_id !== null).length : '—' },
-        { label: 'Active groups', value: list.data.filter(group => group.active !== false).length },
+        { label: 'Teams', value: list.data.length },
+        { label: 'Agents in a team', value: members.data ? activeAgents.filter(member => member.team_id !== null).length : '—' },
+        { label: 'Active teams', value: list.data.filter(group => group.active !== false).length },
       ]} />}
       {!groups&&canCreate && (
         <div className="flex justify-end">
@@ -173,7 +180,7 @@ function Directory({ tab, parent, role, groups=false }: { tab: DirectoryTab; par
         <ErrorState message={list.error.message} retry={() => void list.refetch()} />
       ) : (
         <DataTable
-          title={groups?'User Groups':titles[tab]} className={groups?'outbound-table':undefined}
+          title={groups?'Agent teams':titles[tab]} className={groups?'outbound-table':undefined}
           searchPlaceholder={groups?'Search group name or purpose':undefined}
           searchValue={groups ? row => `${row.name} ${row.description ?? ''}` : undefined}
           actionLabel={groups?row=>row.name:undefined}
