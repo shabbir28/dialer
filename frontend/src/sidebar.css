@@ -127,7 +127,11 @@
   }
   :root .shell > .sidebar-toggle:hover { background: var(--accent-tint); color: var(--accent); }
   :root .shell > .sidebar-toggle:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 2px; }
-  :root .shell > .sidebar-toggle svg { width: 16px; height: 16px; }
+  :root .shell > .sidebar-toggle svg { width: 18px; height: 18px; stroke-width: 2.4; }
 }
 /* A collapsed rail is too narrow for a scrollbar gutter */
 :root .shell.is-collapsed .sidebar > nav { scrollbar-gutter: auto; overflow-x: hidden; }
+
+/* The menu list scrolls vertically only; nothing inside it may push the sidebar sideways */
+:root .shell .sidebar > nav { overflow-x: hidden; }
+:root .shell > .sidebar { overflow: clip; }

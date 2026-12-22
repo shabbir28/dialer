@@ -34,3 +34,41 @@
 .users-add-btn.is-qa { --tone: #db2777; }
 .users-add-btn.is-team_lead { --tone: #d97706; }
 .users-add-btn.is-agent { --tone: #16a34a; }
+
+/* Header: "Users" on the left, every button on the right, each one its own separate button */
+:root:root .users-head { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+:root:root .users-head h1 { margin: 0; flex: none; }
+:root:root .users-head .users-toolbar { margin-left: auto; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+:root:root .users-head .users-toolbar .vc-nav:not(.vc-subnav) { margin-left: 0; flex-wrap: wrap; gap: 8px; }
+:root:root .users-add { display: contents; padding: 0; border: 0; background: none; box-shadow: none; }
+:root:root .users-add-btn {
+  padding: 7px 14px 7px 9px; border: 1px solid var(--btn-edge, var(--line)); border-radius: 9px; background: var(--btn-face, var(--surface));
+  color: var(--ink); font-size: 12.5px; font-weight: 650; box-shadow: 0 1px 2px rgb(0 0 0 / .16);
+}
+:root:root .users-add-btn:hover { border-color: var(--tone); color: var(--tone); background: var(--btn-face, var(--surface)); }
+:root:root .users-add-btn[aria-pressed='true'] { border-color: var(--tone); color: var(--tone); background: color-mix(in srgb, var(--tone) 12%, var(--surface)); box-shadow: 0 0 0 1px var(--tone); }
+
+/* KPI tiles: an even grid, one tile per role, number on top of the label */
+:root:root .user-roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; padding: 14px 16px; }
+:root:root .user-role { flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px; min-height: 76px; padding: 12px 16px; border-left-width: 1px; border-top: 3px solid var(--tone); border-radius: 12px; box-shadow: 0 1px 2px rgb(0 0 0 / .06); text-align: left; }
+:root:root .user-role b { min-width: 0; height: auto; padding: 0; background: none; color: var(--ink); font-size: 26px; line-height: 1; }
+:root:root .user-role span { color: var(--muted); font-size: 12.5px; }
+:root:root .user-role[aria-pressed='true'] b { background: none; color: var(--tone); }
+:root:root .user-role[aria-pressed='true'] span { color: var(--tone); }
+
+/* Search box beside "show all users" in the listing header */
+.user-list-tools { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-left: auto; }
+.user-search { width: 280px; max-width: 100%; min-height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
+.user-search:focus { outline: 2px solid var(--focus, var(--accent)); outline-offset: 1px; }
+
+/* Per-row Actions button and its menu (Edit, Stats, Status, Time sheet, Delete) */
+.user-actions-col { width: 1%; white-space: nowrap; text-align: right; }
+.user-actions-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.user-actions-btn svg { width: 16px; height: 16px; }
+.user-actions-btn:hover, .user-actions-btn[aria-expanded='true'] { border-color: var(--accent); color: var(--accent); }
+.user-menu { position: fixed; z-index: 1000; min-width: 168px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: 0 10px 28px rgb(0 0 0 / .22); display: grid; }
+.user-menu button { text-align: left; padding: 8px 12px; border: 0; border-radius: 7px; background: none; color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.user-menu button:hover:not(:disabled) { background: var(--subtle); }
+.user-menu button.danger { color: var(--error); }
+.user-menu button.danger:hover:not(:disabled) { background: var(--error-bg); }
+.user-menu button:disabled { opacity: .5; cursor: not-allowed; }

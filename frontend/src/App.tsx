@@ -17,14 +17,13 @@ import {
   Bell,
   Building2,
   Check,
+  ChevronLeft,
   ChevronRight,
   FolderOpen,
   LayoutDashboard,
   LogIn,
   LogOut,
   Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
   Search,
   ShieldCheck,
   Users,
@@ -444,7 +443,10 @@ function AdminLayout({
       ((!p.authenticated && !p.permission && !p.requiresOrg) ||
         (session && canOpenPage(p, session))),
   )
-  const visibleGroups = session ? managementMenu.filter(group => sidebarLinks(group).some(([path]) => nav.some(p => p.path === path))).map(g => g.name)
+  const visibleGroups = session ? managementMenu.filter(group => sidebarLinks(group).some(([path]) => nav.some(p => p.path === path)))
+      // Dashboard first, then every dropdown group, then the single links
+      .map((group, index) => ({ name: group.name, index, rank: group.name === 'Dashboard' ? 0 : sidebarLinks(group).length > 1 && group.name !== 'Settings' && group.name !== 'Admin' ? 1 : 2 }))
+      .sort((x, y) => x.rank - y.rank || x.index - y.index).map(g => g.name)
     : Object.keys(sections).filter(group => nav.some(p => sections[group]?.includes(p.path)))
   const onSettingsHub = !!session && adminPath === '/settings'
   const onAdminHub = !!session && adminPath === '/administration'
@@ -523,7 +525,12 @@ function AdminLayout({
                     const opening = !isOpen(group)
                     setGroupOverrides({ path: location.pathname, open: Object.fromEntries(visibleGroups.map((g) => [g, g === group ? opening : false])) })
                     const section = event.currentTarget.closest('section')
-                    if (opening && section) requestAnimationFrame(() => section.scrollIntoView({ block: 'nearest' }))
+                    const scroller = section?.closest('nav')
+                    // Scroll only the menu list itself; scrollIntoView could also shift the fixed sidebar sideways
+                    if (opening && section && scroller) requestAnimationFrame(() => {
+                      const over = section.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom
+                      if (over > 0) scroller.scrollTop += over + 8
+                    })
                   }}
                 >
                   <GroupIcon group={group} fallback={fallbackIcon} />
@@ -585,7 +592,7 @@ function AdminLayout({
         title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         onClick={() => setCollapsed(!collapsed)}
       >
-        {collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
+        {collapsed ? <ChevronRight aria-hidden="true" /> : <ChevronLeft aria-hidden="true" />}
       </button>
       <div className="workspace-body">
         <header className="topbar">
