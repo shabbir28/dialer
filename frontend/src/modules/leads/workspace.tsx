@@ -18,7 +18,7 @@ import '../list-register.css'
 import type { WorkspacePage } from '../../workspace-types'
 
 interface List {
-  summary?:{consent?:{attested:boolean;evidence:string|null;attested_at:string|null};dial_order?:'top'|'random';campaign_id?:number|null;leads:number;active:boolean|null;timezone:string|null;campaign:string|null;archived:boolean;description:string|null;timezone_from:string|null;call_time?:string;last_call_at?:string|null;dialed?:number}
+  summary?:{consent?:{attested:boolean;evidence:string|null;attested_at:string|null};dial_order?:'top'|'random';campaign_id?:number|null;vendor?:string|null;vendor_id?:number|null;leads:number;active:boolean|null;timezone:string|null;campaign:string|null;archived:boolean;description:string|null;timezone_from:string|null;call_time?:string;last_call_at?:string|null;dialed?:number}
   id: number
   name: string
   fields: string[]
@@ -114,6 +114,19 @@ export function Leads() {
   const byName=(a:{name:string},b:{name:string})=>a.name.localeCompare(b.name)
   const campaignParents=liveCampaigns.filter(item=>!item.parent_id).sort(byName)
   const campaignGroups=liveCampaigns.filter(item=>item.parent_id).sort(byName)
+  const [vendoring,setVendoring]=useState<number|null>(null)
+  const canPickVendor=!!canManage&&session?.permissions.includes('leads.read')===true
+  const vendors=useQuery({queryKey:['preference-directory','/api/v1/organizations/'+orgId+'/configuration/lead-vendors'],enabled:canPickVendor,
+    queryFn:({signal})=>readDirectory<{id:number;name:string;archived_at?:string|null}>('/api/v1/organizations/'+orgId+'/configuration/lead-vendors',signal)})
+  const liveVendors=(vendors.data??[]).filter(item=>!item.archived_at).sort(byName)
+  async function setVendor(row:List,value:string) {
+    setVendoring(row.id)
+    try {
+      await apiRequest(base+'/'+row.id+'/vendor',{method:'PUT',body:JSON.stringify({vendor_id:value===''?null:Number(value)})})
+      await changed(value===''?row.name+' is no longer linked to a vendor':row.name+' linked to its vendor')
+    } catch (cause) { notify(cause instanceof Error ? cause.message : 'Could not change the vendor') }
+    finally { setVendoring(null) }
+  }
   async function setCampaign(row:List,value:string) {
     setAssigning(row.id)
     try {
@@ -236,6 +249,12 @@ export function Leads() {
                 {campaignGroups.filter(group=>group.parent_id===parent.id).map(group=><option key={group.id} value={group.id}>{parent.name} › {group.name}</option>)}
               </optgroup>)}
             </select>:(row.summary?.campaign??'Not on a campaign')},
+          {id:'vendor',label:'Lead vendor',value:row=>row.summary?.vendor??'No vendor',render:row=>canPickVendor&&listStatus(row)!=='Archived'?
+            <select aria-label={'Lead vendor for '+row.name} value={row.summary?.vendor_id??''} disabled={vendoring===row.id||vendors.isPending}
+              onChange={event=>void setVendor(row,event.target.value)}>
+              <option value="">No vendor</option>
+              {liveVendors.map(vendor=><option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}
+            </select>:(row.summary?.vendor??'No vendor')},
           {id:'modify',label:'Modify',value:()=>'',render:row=>canManage&&listStatus(row)!=='Archived'?<Button className="text-link nowrap" variant="quiet" onClick={()=>{setList(row);setForm('settings')}}>MODIFY</Button>:<Button className="text-link" variant="quiet" onClick={()=>setList(row)}>VIEW</Button>},
         ]} actions={row=><>
           <Button onClick={()=>setList(row)}>Open</Button>
@@ -258,7 +277,7 @@ export function Leads() {
         {preferences.isError?<ErrorState message={preferences.error.message} retry={()=>void preferences.refetch()}/>:preferences.isPending?<Skeleton/>:
         <div className="list-detail-panels">
           {Object.entries({
-            'List information': {Status:listStatus(list),Campaign:list.summary?.campaign??'Not on a campaign','Bought on':prefs?.bought_on??'—',
+            'List information': {Status:listStatus(list),Campaign:list.summary?.campaign??'Not on a campaign','Lead vendor':list.summary?.vendor??'No vendor','Bought on':prefs?.bought_on??'—',
               'Total cost':prefs?.total_cost_cents===undefined?'—':String(prefs.total_cost_cents)+' cents','Expires':prefs?.expires_on??'Never'},
             'Calling rules': {'Timezone from':prefs?.timezone_from??prefs?.timezone??'—',
               'Calling window':prefs?.opens?String(prefs.opens)+'–'+String(prefs.closes)+' '+String(prefs.timezone):'Use campaign window',
