@@ -31,14 +31,18 @@ export function MyClock({ base }: { base: string }) {
   })
   const current = state.data?.data
   return <section className="panel p-6" aria-labelledby="clock-title">
-    <h2 id="clock-title">My time clock</h2>
+    <h2 id="clock-title" className="mb-3 text-lg font-bold">My time clock</h2>
     {state.isError ? <ErrorState message={state.error.message} retry={() => void state.refetch()} /> : !current ? <Skeleton /> : <>
-      <p><Status tone={current.open ? 'good' : 'neutral'}>{current.open ? 'Clocked in since ' + when(current.open.clocked_in_at) : 'Clocked out'}</Status></p>
-      <p>Today: <strong>{hms(current.today_seconds)}</strong></p>
-      <Button variant="primary" disabled={change.isPending} onClick={() => change.mutate(current.open ? 'clock-out' : 'clock-in')}>{current.open ? 'Clock out' : 'Clock in'}</Button>
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--line)] px-4 py-3">
+        <div className="grid gap-1.5">
+          <p><Status tone={current.open ? 'good' : 'neutral'}>{current.open ? 'Clocked in since ' + when(current.open.clocked_in_at) : 'Clocked out'}</Status></p>
+          <p className="text-sm text-[var(--quiet)]">Today <strong className="ml-1 text-xl font-bold tabular-nums text-[var(--ink)]">{hms(current.today_seconds)}</strong></p>
+        </div>
+        <Button variant="primary" className="min-w-28" disabled={change.isPending} onClick={() => change.mutate(current.open ? 'clock-out' : 'clock-in')}>{current.open ? 'Clock out' : 'Clock in'}</Button>
+      </div>
       {change.isError && <ErrorState message={change.error.message} />}
     </>}
-    <h3>Recent entries</h3>
+    <h3 className="mb-2 mt-6 text-base font-bold">Recent entries</h3>
     {entries.data?.length ? <table><thead><tr><th>Clock in</th><th>Clock out</th><th>Time</th></tr></thead><tbody>
       {entries.data.map(entry => <tr key={entry.id}><td>{when(entry.clocked_in_at)}</td><td>{when(entry.clocked_out_at)}</td><td>{hms(seconds(entry))}</td></tr>)}
     </tbody></table> : <EmptyState title="No entries yet" />}
