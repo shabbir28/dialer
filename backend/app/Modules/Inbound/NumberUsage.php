@@ -36,6 +36,24 @@ final class NumberUsage
         return $uses;
     }
 
+    /** Clears the number from the extensions that use it as their outbound number; the extensions themselves stay. */
+    public function releaseFromExtensions(int $organization, object $destination): void
+    {
+        $national = SoftphoneDids::national(substr((string) $destination->code, 4));
+        if ($national === '') {
+            return;
+        }
+        foreach (ConfigurationRecord::where('organization_id', $organization)->where('kind', 'extension-profiles')->get() as $line) {
+            if (SoftphoneDids::national((string) ($line->fields['caller_id'] ?? '')) === $national) {
+                $fields = $line->fields;
+                unset($fields['caller_id']);
+                $line->fields = $fields;
+                $line->version = $line->version + 1;
+                $line->save();
+            }
+        }
+    }
+
     /** Renumbers every place that uses the number (campaign numbers, extension outbound numbers); call flows follow by id. */
     public function moveTo(int $organization, object $destination, string $newCode): void
     {

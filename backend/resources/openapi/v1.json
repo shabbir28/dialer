@@ -40040,7 +40040,7 @@
           "Inbound and IVR"
         ],
         "operationId": "removeInboundNumber",
-        "summary": "Remove a number from the number inventory (refused while it is in use)",
+        "summary": "Remove a number from the number inventory (refused while it is in use; release clears it from the extensions that carry it as outbound number)",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
@@ -40104,6 +40104,23 @@
           },
           "422": {
             "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "release": {
+                    "type": "boolean",
+                    "description": "Clear the number from the outbound number of the extensions that carry it before removing it."
+                  }
+                }
+              }
+            }
           }
         },
         "security": [

@@ -6,7 +6,7 @@ import { GitBranch } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import type { WorkspacePage } from '../../workspace-types'
 import { useWorkspace } from '../../workspace-context'
-import { apiRequest } from '../../workspace-api'
+import { ApiError, apiRequest } from '../../workspace-api'
 import { Button, ErrorState, Field, Modal, PageHeader, RegisterSummary, Skeleton, Status, Tabs } from '../../ui'
 import { DataTable } from '../../DataTable'
 import { readDirectory } from '../organizations/directory'
@@ -90,7 +90,7 @@ function InboundPage({ view }: { view?: 'Numbers' | 'IVR' | 'Queues' }) {
     await Promise.all([client.invalidateQueries({queryKey:['inbound',orgId]}),client.invalidateQueries({queryKey:['preference-directory',base+'/destinations']})])
     notify(message)
   }
-  const removeNumber=useMutation({mutationFn:(id:number)=>apiRequest(base+'/destinations/'+id,{method:'DELETE'}),
+  const removeNumber=useMutation({mutationFn:({id,release}:{id:number;release?:boolean})=>apiRequest(base+'/destinations/'+id,{method:'DELETE',...(release?{body:JSON.stringify({release:true})}:{})}),
     onSuccess:()=>saved('Number removed')})
   const lifecycle=useMutation({mutationFn:async({id,enabled}:{id:number;enabled:boolean})=>{
     const url=base+'/destinations/'+id+'/settings'
@@ -122,9 +122,11 @@ function InboundPage({ view }: { view?: 'Numbers' | 'IVR' | 'Queues' }) {
       {editor?.kind==='remove'&&editor.row&&<Modal title={'Remove '+number(editor.row)} onClose={()=>{if(!removeNumber.isPending)setEditor(null)}}>
         <div className="grid gap-3">
           <p>This takes the number out of the number inventory with its routing settings. Calls to it will no longer be routed. A number that is still added to a campaign, is an extension's outbound number or is used in a call flow cannot be removed until it is released there.</p>
-          {removeNumber.isError&&<ErrorState message={removeNumber.error instanceof Error?removeNumber.error.message:'The number could not be removed.'}/>}
+          {removeNumber.isError&&<ErrorState message={removeNumber.error instanceof ApiError?(Object.values(removeNumber.error.fields)[0]??removeNumber.error.message):removeNumber.error instanceof Error?removeNumber.error.message:'The number could not be removed.'}/>}
+          {removeNumber.error instanceof ApiError&&/outbound number of extension/.test(String(Object.values(removeNumber.error.fields)[0]??''))&&<p>If that extension no longer needs this number, you can clear it from the extension and remove the number in one step. The extension stays; it just has no outbound number until you give it another.</p>}
           <div className="flex gap-2">
-            <Button variant="danger" disabled={removeNumber.isPending} onClick={()=>removeNumber.mutate(editor.row!.id)}>{removeNumber.isPending?'Removing…':'Remove number'}</Button>
+            <Button variant="danger" disabled={removeNumber.isPending} onClick={()=>removeNumber.mutate({id:editor.row!.id})}>{removeNumber.isPending?'Removing…':'Remove number'}</Button>
+            {removeNumber.error instanceof ApiError&&/outbound number of extension/.test(String(Object.values(removeNumber.error.fields)[0]??''))&&<Button variant="danger" disabled={removeNumber.isPending} onClick={()=>removeNumber.mutate({id:editor.row!.id,release:true})}>Clear from extension and remove</Button>}
             <Button disabled={removeNumber.isPending} onClick={()=>setEditor(null)}>Cancel</Button>
           </div>
         </div>

@@ -131,10 +131,15 @@ final class InboundController
      */
     public function remove(InboundRequest $r, int $organization, int $destination): JsonResponse
     {
-        $output = $this->access->change($r, $organization, 'manage', 'inbound.number_removed', function () use ($organization, $destination): array {
+        $output = $this->access->change($r, $organization, 'manage', 'inbound.number_removed', function () use ($r, $organization, $destination): array {
             $row = DB::table('inbound_destinations')->where('organization_id', $organization)->where('id', $destination)->where('kind', 'did')->lockForUpdate()->first();
             abort_if($row === null, 404);
-            $uses = app(NumberUsage::class)->reasons($organization, $row);
+            $usage = app(NumberUsage::class);
+            if ($r->input('release') === true) {
+                // The person chose to take the number off the extensions that still carry it as outbound number.
+                $usage->releaseFromExtensions($organization, $row);
+            }
+            $uses = $usage->reasons($organization, $row);
             if ($uses !== []) {
                 throw ValidationException::withMessages(['number' => ['This number cannot be removed yet: '.implode('; ', $uses).'.']]);
             }
