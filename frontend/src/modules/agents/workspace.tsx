@@ -15,6 +15,10 @@ interface Agent {
   provider_id: string
   state: string
   observed_at: string | null
+  user_id?: number | null
+  campaign?: string | null
+  user_group?: string | null
+  extension?: string | null
 }
 const stateTones = {
   available: 'good',
@@ -40,12 +44,18 @@ function AgentRegistry() {
   const { orgId, organizations, session, notify } = useWorkspace()
   const client = useQueryClient()
   const [target, setTarget] = useState<Target | null>(null)
+  const [campaign, setCampaign] = useState('')
+  const [group, setGroup] = useState('')
   const prefix = '/api/v1/organizations/' + orgId + '/agents'
   const rows = useQuery({
     queryKey: ['agents', orgId],
     enabled: !!orgId,
     queryFn: ({ signal }) => readDirectory<Agent>(prefix, signal),
   })
+  const all = rows.data ?? []
+  const campaigns = [...new Set(all.map((r) => r.campaign).filter((c): c is string => !!c))].sort()
+  const groups = [...new Set(all.filter((r) => !campaign || r.campaign === campaign).flatMap((r) => (r.user_group ?? '').split(', ')).filter(Boolean))].sort()
+  const shown = all.filter((r) => (!campaign || r.campaign === campaign) && (!group || (r.user_group ?? '').split(', ').includes(group)))
   const allowed =
     session?.permissions.includes('agents.manage') &&
     ['manager', 'owner'].includes(organizations.find((org) => org.id === orgId)?.role ?? '')
@@ -67,9 +77,18 @@ function AgentRegistry() {
       ) : rows.isError ? (
         <ErrorState message={rows.error.message} retry={() => void rows.refetch()} />
       ) : (
+        <>
+        <div className="flex flex-wrap items-center gap-3 pb-3">
+          <label className="flex items-center gap-2 text-sm">Campaign
+            <select value={campaign} onChange={(e) => { setCampaign(e.target.value); setGroup('') }}><option value="">All campaigns</option>{campaigns.map((c) => <option key={c}>{c}</option>)}</select>
+          </label>
+          <label className="flex items-center gap-2 text-sm">User group
+            <select value={group} onChange={(e) => setGroup(e.target.value)}><option value="">All groups</option>{groups.map((g) => <option key={g}>{g}</option>)}</select>
+          </label>
+        </div>
         <DataTable
           title="Registered agents"
-          rows={rows.data ?? []}
+          rows={shown}
           rowId={(r) => r.id}
           empty="No agents yet"
           emptyDescription="An agent links a name to a provider reference. Register one to see its state here once the provider reports it."
@@ -83,6 +102,9 @@ function AgentRegistry() {
           }
           columns={[
             { id: 'name', label: 'Agent', value: (r) => r.name },
+            { id: 'campaign', label: 'Campaign', value: (r) => r.campaign ?? '', render: (r) => r.campaign ?? '—' },
+            { id: 'group', label: 'User group', value: (r) => r.user_group ?? '', render: (r) => r.user_group ?? '—' },
+            { id: 'extension', label: 'Extension', value: (r) => r.extension ?? '', render: (r) => r.extension ?? '—' },
             { id: 'mapping', label: 'Provider ID', value: (r) => r.provider_id },
             {
               id: 'state',
@@ -120,6 +142,7 @@ function AgentRegistry() {
               : undefined
           }
         />
+        </>
       )}
       {target && (
         <AgentAction

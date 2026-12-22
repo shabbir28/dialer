@@ -65,6 +65,10 @@ final class UserAdmin
                 if ($organization !== null) {
                     $organization->members()->attach($user->id, ['role' => 'viewer', 'team_id' => $team]);
                     AuditTrail::record($request, 'membership.created', 'organization:'.$organization->id, $user->id);
+                    if ($values['role'] === 'agent') {
+                        // The new agent also shows under Manage Agents.
+                        \App\Modules\Agents\RegisteredAgent::forAccount($organization->id, $user->id, $user->name);
+                    }
                     $free = collect(app(\App\Modules\Campaigns\UnassignedDids::class)->list($organization->id));
                     $pickIn = $inbound === null ? null : $free->firstWhere('number', SoftphoneDids::national((string) $inbound));
                     $pickOut = $outbound === null ? null : $free->firstWhere('number', SoftphoneDids::national((string) $outbound));
@@ -213,6 +217,7 @@ final class UserAdmin
                 $user->email = 'deleted-'.$user->id.'-'.now()->format('YmdHis').'@deleted.invalid';
                 DB::table('campaign_assignments')->where('user_id', $id)->delete();
                 DB::table('organization_memberships')->where('user_id', $id)->delete();
+                DB::table('agent_registrations')->where('user_id', $id)->whereNull('deleted_at')->update(['deleted_at' => now()]);
                 DB::table('chat_conversations')->where('user_id', $id)->delete();
                 DB::table('personal_access_tokens')->where('tokenable_type', User::class)->where('tokenable_id', $id)->delete();
             }

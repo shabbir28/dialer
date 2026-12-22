@@ -73052,6 +73052,30 @@
             ],
             "format": "date-time"
           },
+          "user_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "campaign": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_group": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "extension": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "source": {
             "enum": [
               "synthetic"

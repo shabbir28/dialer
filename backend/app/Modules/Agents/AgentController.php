@@ -25,7 +25,55 @@ final class AgentController
             ->orderBy("name")
             ->orderBy("id")
             ->paginate($request->integer("per_page", 25));
-        return ApiResponse::page($request, $rows, fn(RegisteredAgent $row) => $row->summary());
+        $place = $this->placement($organization, collect($rows->items())->pluck("user_id")->filter()->all());
+        return ApiResponse::page(
+            $request,
+            $rows,
+            fn(RegisteredAgent $row) => $row->summary() + [
+                "campaign" => $place[$row->user_id]["campaign"] ?? null,
+                "user_group" => $place[$row->user_id]["user_group"] ?? null,
+                "extension" => $place[$row->user_id]["extension"] ?? null,
+            ],
+        );
+    }
+
+    /** @return array<int, array{campaign: ?string, user_group: ?string, extension: ?string}> by account id */
+    private function placement(int $organization, array $users): array
+    {
+        if ($users === []) {
+            return [];
+        }
+        $out = [];
+        $campaigns = \Illuminate\Support\Facades\DB::table("campaign_assignments as a")
+            ->join("campaigns as c", "c.id", "=", "a.campaign_id")
+            ->leftJoin("campaigns as p", "p.id", "=", "c.parent_id")
+            ->where("a.organization_id", $organization)
+            ->whereIn("a.user_id", $users)
+            ->orderBy("c.name")
+            ->get(["a.user_id", "c.name", "p.name as parent"]);
+        foreach ($campaigns as $row) {
+            $slot = &$out[(int) $row->user_id];
+            $slot ??= ["campaign" => null, "user_group" => null, "extension" => null];
+            if ($row->parent !== null) {
+                $slot["campaign"] = $row->parent;
+                $slot["user_group"] = $slot["user_group"] === null ? $row->name : $slot["user_group"] . ", " . $row->name;
+            } else {
+                $slot["campaign"] ??= $row->name;
+            }
+            unset($slot);
+        }
+        $profiles = \App\Modules\Workspace\ConfigurationRecord::where("organization_id", $organization)
+            ->where("kind", "extension-profiles")
+            ->get();
+        foreach ($profiles as $profile) {
+            $id = (int) ($profile->fields["assigned_user_id"] ?? 0);
+            if (!in_array($id, $users, true)) {
+                continue;
+            }
+            $out[$id] ??= ["campaign" => null, "user_group" => null, "extension" => null];
+            $out[$id]["extension"] = (string) ($profile->fields["number"] ?? "");
+        }
+        return $out;
     }
 
     public function show(AgentRequest $request, int $organization, int $agent): JsonResponse

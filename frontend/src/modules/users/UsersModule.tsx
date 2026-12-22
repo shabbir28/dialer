@@ -10,7 +10,7 @@ import { readDirectory } from '../organizations/directory'
 import { usePaging } from '../../usePaging'
 import { UserEditor, type PlatformUser } from '../../identity'
 import catalog from '../../../../backend/resources/user-vicidial.json'
-import { TimeSheet, UserStats, UserStatus } from './UserActivity'
+import { UserActivity } from './UserActivity'
 import '../campaigns/campaigns.css'
 import './users.css'
 
@@ -90,9 +90,7 @@ export function UsersModule() {
       </header>
       {users.isPending ? <Skeleton label="Loading users" />
         : users.isError ? <ErrorState message="Users could not be loaded." retry={() => void users.refetch()} />
-        : view === 'stats' && selected ? <UserStats key={selected.id} id={selected.id} name={selected.name} />
-        : view === 'status' && selected ? <UserStatus key={selected.id} id={selected.id} name={selected.name} />
-        : view === 'time' && selected ? <TimeSheet key={selected.id} id={selected.id} name={selected.name} />
+        : (view === 'activity' || view === 'stats' || view === 'status' || view === 'time') && selected ? <UserActivity key={selected.id} id={selected.id} name={selected.name} onBack={() => go({})} />
         : view === 'modify' && selected ? <ModifyUser key={selected.id} user={selected} canEdit={canEdit} canLevel={canCreate} group={groupOf(selected.id)} onChanged={refresh} go={go} />
         : <UserList rows={rows} groupOf={groupOf} canDelete={canCreate} selfId={session?.id} onDeleted={refresh} onOpen={(id, screen) => go({ view: screen, user: String(id) })} />}
       {view === 'add' && canCreate && (
@@ -104,10 +102,10 @@ export function UsersModule() {
   )
 }
 
-type Open = (id: number, screen: 'modify' | 'stats' | 'status' | 'time') => void
+type Open = (id: number, screen: 'modify' | 'activity') => void
 
 function UserTable({ rows, groupOf, onOpen, canDelete, selfId, onDeleted }: { rows: Row[]; groupOf: (id: number) => string; onOpen: Open; canDelete: boolean; selfId?: number; onDeleted: () => Promise<unknown> | void }) {
-  const paging = usePaging(rows, 10, 'users')
+  const paging = usePaging(rows, 10, 'users', true)
   if (rows.length === 0) return <EmptyState title="No users found" />
   return (
     <>
@@ -132,6 +130,11 @@ function UserTable({ rows, groupOf, onOpen, canDelete, selfId, onDeleted }: { ro
       {paging.pager}
     </>
   )
+}
+
+/** The (i) beside a menu entry; hover it to read what the entry does. */
+function MenuInfo({ text }: { text: string }) {
+  return <span className="user-menu-info" title={text} aria-label={text} role="img"><Info aria-hidden="true" /></span>
 }
 
 /** One Actions button per row; its menu holds Edit, Stats, Status, Time sheet and Delete. A Super Admin can never be deleted. */
@@ -166,14 +169,12 @@ function UserActions({ row, onOpen, canDelete, selfId, onDeleted }: { row: Row; 
       </button>
       {at && (
         <div className="user-menu" role="menu" style={{ top: at.top, right: at.right }}>
-          <button type="button" role="menuitem" onClick={() => pick('modify')}>Edit</button>
-          <button type="button" role="menuitem" onClick={() => pick('stats')}>Stats</button>
-          <button type="button" role="menuitem" onClick={() => pick('status')}>Status</button>
-          <button type="button" role="menuitem" onClick={() => pick('time')}>Time sheet</button>
+          <button type="button" role="menuitem" onClick={() => pick('modify')}>Edit<MenuInfo text="Change the name, user level, campaign ranks and the other settings of this user." /></button>
+          <button type="button" role="menuitem" onClick={() => pick('activity')}>Activity<MenuInfo text="Status, time sheet, total logins and logouts, talk time and calls for a date range, with CSV export." /></button>
           {canDelete && (
             <button type="button" role="menuitem" className="danger" disabled={!mayDelete} onClick={() => { setAt(null); setConfirm(true) }}
               title={locked ? 'Super Admin accounts are locked and cannot be deleted' : row.id === selfId ? 'You cannot delete your own account' : undefined}>
-              {locked ? 'Delete (locked)' : 'Delete'}
+              {locked ? 'Delete (locked)' : 'Delete'}<MenuInfo text={locked ? 'Super Admin accounts are locked and can never be deleted.' : 'Removes the user: access, campaign assignments and workspace membership are released. Call history stays. You are asked to confirm first.'} />
             </button>
           )}
         </div>
@@ -367,11 +368,11 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
           <div className="au-grid">
             {!customRole && levelRole(Number(level)) === 'agent' && (
               <Field label="Team Lead" hint="Picking a Team Lead puts the agent in that lead's campaign and user group, so the lead can see them.">
-                <select value={teamLead} onChange={(e) => pickTeamLead(e.target.value)}><option value="">None</option>{teamLeads.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
+                <select value={teamLead} required={teamLeads.length > 0} onChange={(e) => pickTeamLead(e.target.value)}><option value="">{teamLeads.length ? 'Choose a Team Lead' : 'No Team Lead yet'}</option>{teamLeads.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
               </Field>
             )}
             <Field label="Campaign">
-              <select value={campaign} onChange={(e) => pickCampaign(e.target.value)}><option value="">None</option>{topCampaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+              <select value={campaign} required onChange={(e) => pickCampaign(e.target.value)}><option value="">None</option>{topCampaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
             </Field>
             {isLead && (
               <fieldset className="au-field wide au-groups">
@@ -398,15 +399,15 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
           <h3>Phone</h3>
           <div className="au-grid">
             <Field label="Extension" hint="The next free extension is filled in. Type another number to use it; one that belongs to another user is refused.">
-              <input inputMode="numeric" pattern="[0-9]{3,8}" maxLength={8} value={extension} placeholder={nextExtension.isPending ? 'Loading…' : 'e.g. 1006'} autoComplete="off"
+              <input required inputMode="numeric" pattern="[0-9]{3,8}" maxLength={8} value={extension} placeholder={nextExtension.isPending ? 'Loading…' : 'e.g. 1006'} autoComplete="off"
                 onChange={(e) => { setExtensionTouched(true); setExtension(e.target.value.replace(/\D/g, '')) }} />
             </Field>
-            <Field label="Inbound DID" hint="Calls to this number ring the extension. Choose a number from the DID inventory that nobody uses yet.">
-              <input list="free-dids-in" inputMode="tel" maxLength={20} value={inboundDid} placeholder={freeDids.isPending ? 'Loading…' : 'Optional'} autoComplete="off" onChange={(e) => setInboundDid(e.target.value)} />
+            <Field label="Inbound DID *" hint="Required. Calls to this number ring the extension. Choose a number from the DID inventory that nobody uses yet.">
+              <input required list="free-dids-in" inputMode="tel" maxLength={20} value={inboundDid} placeholder={freeDids.isPending ? 'Loading…' : 'Choose a number'} autoComplete="off" onChange={(e) => setInboundDid(e.target.value)} />
               <datalist id="free-dids-in">{(freeDids.data ?? []).map((d) => <option key={d.number} value={d.number}>{d.display}{d.label ? ' · ' + d.label : ''}</option>)}</datalist>
             </Field>
-            <Field label="Outbound DID" hint="The caller ID shown when this extension dials out. Choose a number from the DID inventory that nobody uses yet.">
-              <input list="free-dids-out" inputMode="tel" maxLength={20} value={outboundDid} placeholder={freeDids.isPending ? 'Loading…' : 'Optional'} autoComplete="off" onChange={(e) => setOutboundDid(e.target.value)} />
+            <Field label="Outbound DID *" hint="Required. The caller ID shown when this extension dials out. Choose a number from the DID inventory that nobody uses yet.">
+              <input required list="free-dids-out" inputMode="tel" maxLength={20} value={outboundDid} placeholder={freeDids.isPending ? 'Loading…' : 'Choose a number'} autoComplete="off" onChange={(e) => setOutboundDid(e.target.value)} />
               <datalist id="free-dids-out">{(freeDids.data ?? []).map((d) => <option key={d.number} value={d.number}>{d.display}{d.label ? ' · ' + d.label : ''}</option>)}</datalist>
             </Field>
           </div>
