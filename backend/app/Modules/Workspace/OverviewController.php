@@ -21,6 +21,15 @@ final class OverviewController
             ->orderByDesc('version')->value('timezone') ?? 'UTC';
         $localNow = $now->setTimezone($zone);
         $agents = DB::table('agent_registrations')->where('organization_id', $organization)->whereNull('deleted_at');
+        // QA and Team Lead see only the agents of their campaigns or user groups. The call records of the workspace
+        // are not tied to a campaign, so they are not shown to them; the dashboard KPIs carry their campaign numbers.
+        $scoped = ! $actor->isSuperAdmin() && ($actor->isTeamLead()
+            || ($actor->isCustomRole() && strtolower((string) $actor->customPlatformRole?->name) === 'qa'));
+        if ($scoped) {
+            $ids = app(\App\Modules\Campaigns\CampaignAccess::class)->ids($actor, $organization) ?? [];
+            $agents->whereIn('user_id', DB::table('campaign_assignments')->where('organization_id', $organization)
+                ->whereIn('campaign_id', $ids === [] ? [0] : $ids)->select('user_id'));
+        }
         $calls = DB::table('call_records')->where('organization_id', $organization);
         $campaigns = app(\App\Modules\Campaigns\CampaignAccess::class)->scope(
             DB::table('campaigns')->where('organization_id', $organization)->whereNull('archived_at'), $actor, $organization);
@@ -28,7 +37,7 @@ final class OverviewController
         $activity = DB::table('identity_audit_events')->where('scope', 'organization:'.$organization)
             ->orderByDesc('created_at')->orderByDesc('id')->limit(8);
         $history = $recentCalls = $callsToday = $callsThisMonth = $averageTalk = null;
-        if ($actor->hasPermission('calls.read')) {
+        if (! $scoped && $actor->hasPermission('calls.read')) {
             $observed = (clone $calls)->whereIn('direction', ['inbound','outbound'])->where('started_at', '<=', $now);
             $today = (clone $observed)->where('started_at', '>=', $localNow->startOfDay()->utc());
             $callsToday = $today->count();
@@ -77,8 +86,8 @@ final class OverviewController
         $campaignCounts = $actor->hasPermission('campaigns.read')
             ? $campaigns->selectRaw('count(*) as total, count(*) filter (where current_version > 0) as published')->first()
             : null;
-        $readCalls = $actor->hasPermission('calls.read');
-        $readInbound = $actor->hasPermission('inbound.read');
+        $readCalls = ! $scoped && $actor->hasPermission('calls.read');
+        $readInbound = ! $scoped && $actor->hasPermission('inbound.read');
         $inboundCount = null;
         $callCount = null;
         if ($readCalls && $readInbound) {

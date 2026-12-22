@@ -63,6 +63,11 @@ final class QaCallScopeTest extends WorkspaceTestCase
         DB::table('campaign_assignments')->where('user_id', $qa->id)->delete();
         DB::table('campaign_assignments')->insert(['organization_id' => $org->id, 'user_id' => $qa->id, 'campaign_id' => $closer, 'created_at' => now()]);
         self::assertSame(['15550000001'], $this->numbers($org->id));
+        // The dashboard overview counts only the agents of that group and shows no workspace-wide call figures.
+        $overview = $this->getJson($base.'/overview')->assertOk()->json('data');
+        self::assertSame(1, $overview['metrics']['agents']);
+        self::assertNull($overview['metrics']['calls']);
+        self::assertNull($overview['recent_calls']);
 
         // No assignment, no calls.
         DB::table('campaign_assignments')->where('user_id', $qa->id)->delete();
