@@ -120,7 +120,7 @@ function UserTable({ rows, groupOf, onOpen, canDelete, selfId, onDeleted }: { ro
     if (ids.length === 0) return ''
     return ids.map((c) => { const x = byId.get(c)!; const parent = x.parent_id ? byId.get(x.parent_id) : undefined; return parent ? parent.name + ' › ' + x.name : x.name + ' (whole campaign)' }).join(', ')
   }
-  const currentTarget = (id: number) => { const ids = (assignQ.data ?? []).filter((a) => a.user_id === id).map((a) => a.campaign_id).filter((c) => byId.has(c)); return ids.length === 1 ? String(ids[0]) : '' }
+  const currentTarget = (id: number) => { const ids = (assignQ.data ?? []).filter((a) => a.user_id === id).map((a) => a.campaign_id).filter((c) => byId.has(c)); const pick = ids.find((c) => byId.get(c)?.parent_id) ?? ids[0]; return pick ? String(pick) : '' }
   const move = useMutation({
     mutationFn: ({ user, campaign }: { user: number; campaign: number }) => apiRequest('/api/v1/organizations/' + orgId + '/campaign-assignments/' + user, { method: 'PUT', body: JSON.stringify({ campaign_ids: [campaign] }) }),
     onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['identity', 'campaign-assignments'] }); await cache.invalidateQueries({ queryKey: ['campaign-assignments'] }); notify('Moved to the new group') },
