@@ -373,19 +373,20 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
             <Field label="Campaign">
               <select value={campaign} onChange={(e) => pickCampaign(e.target.value)}><option value="">None</option>{topCampaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
             </Field>
-            {!!campaign && isLead && (
+            {isLead && (
               <fieldset className="au-field wide au-groups">
                 <legend className="au-label">User groups to handle<span className="au-hint" tabIndex={0} role="img" aria-label="The Team Lead sees only the agents, calls and live status of the groups ticked here. Tick none to cover the whole campaign." data-hint="The Team Lead sees only the agents, calls and live status of the groups ticked here. Tick none to cover the whole campaign."><Info aria-hidden="true" /></span></legend>
-                {groups.length === 0 ? <span className="au-note">No groups in this campaign: the Team Lead covers the whole campaign.</span>
+                {!campaign ? <span className="au-note">Choose a campaign first.</span>
+                  : groups.length === 0 ? <span className="au-note">No groups in this campaign: the Team Lead covers the whole campaign.</span>
                   : groups.map((c) => (
                     <label key={c.id} className="au-check"><input type="checkbox" checked={leadGroups.includes(c.id)} onChange={(e) => setLeadGroups(e.target.checked ? [...leadGroups, c.id] : leadGroups.filter((id) => id !== c.id))} />{c.name}</label>
                   ))}
               </fieldset>
             )}
-            {!!campaign && !isLead && (
+            {!isLead && (
               <Field label="User group" hint="User groups are made inside a campaign. Leave it on the whole campaign to give no group.">
-                <select value={group} onChange={(e) => setGroup(e.target.value)}>
-                  <option value="">{groups.length ? 'Whole campaign (no group)' : 'No groups in this campaign'}</option>{groups.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                <select value={group} disabled={!campaign} onChange={(e) => setGroup(e.target.value)}>
+                  <option value="">{!campaign ? 'Choose a campaign first' : groups.length ? 'Whole campaign (no group)' : 'No groups in this campaign'}</option>{groups.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </Field>
             )}
