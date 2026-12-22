@@ -49,6 +49,23 @@ final class UnassignedDids
         return $used;
     }
 
+    /** Who holds the number now: an extension (caller ID or inbound route) or a campaign; empty when nobody does. */
+    public function holder(int $organization, string $national): string
+    {
+        foreach (ConfigurationRecord::where('organization_id', $organization)->where('kind', 'extension-profiles')->get() as $row) {
+            if (SoftphoneDids::national((string) ($row->fields['caller_id'] ?? '')) === $national) {
+                return 'extension '.($row->fields['number'] ?? $row->name).' ('.$row->name.')';
+            }
+        }
+        foreach (DB::table('campaign_dids')->where('organization_id', $organization)->get(['did', 'campaign_id']) as $row) {
+            if (SoftphoneDids::national((string) $row->did) === $national) {
+                return 'a campaign';
+            }
+        }
+
+        return 'an inbound route';
+    }
+
     /** Whether the number is in the DID inventory already, in any state. */
     public function known(int $organization, string $national): bool
     {

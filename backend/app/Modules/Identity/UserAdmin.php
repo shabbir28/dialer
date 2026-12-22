@@ -91,10 +91,10 @@ final class UserAdmin
                     $pickIn = $inbound === null ? null : $free->firstWhere('number', SoftphoneDids::national((string) $inbound));
                     $pickOut = $outbound === null ? null : $free->firstWhere('number', SoftphoneDids::national((string) $outbound));
                     if ($inbound !== null && $pickIn === null) {
-                        throw ValidationException::withMessages([isset($values['inbound_did']) ? 'inbound_did' : 'did' => ['Choose a number that is not assigned yet.']]);
+                        throw ValidationException::withMessages([isset($values['inbound_did']) ? 'inbound_did' : 'did' => ['This number is already used by '.$inventory->holder($organization->id, SoftphoneDids::national((string) $inbound)).'. Choose a number from the list or a number nobody uses.']]);
                     }
                     if ($outbound !== null && $pickOut === null) {
-                        throw ValidationException::withMessages([isset($values['outbound_did']) ? 'outbound_did' : 'did' => ['Choose a number that is not assigned yet.']]);
+                        throw ValidationException::withMessages([isset($values['outbound_did']) ? 'outbound_did' : 'did' => ['This number is already used by '.$inventory->holder($organization->id, SoftphoneDids::national((string) $outbound)).'. Choose a number from the list or a number nobody uses.']]);
                     }
                     if ($extensionNumber !== null) {
                         $extension = $this->extensionForNumber($organization->id, $extensionNumber, $user);
