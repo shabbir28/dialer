@@ -194,6 +194,42 @@ final class MonitoringRealtimeTest extends WorkspaceTestCase
         $this->getJson($path)->assertOk()->assertJsonPath('data.agents.0.status', 'READY');
     }
 
+    public function test_a_call_the_call_server_reports_and_the_agents_softphone_reports_counts_once(): void
+    {
+        [$super, $org] = $this->member();
+        $agent = User::create(['email' => Str::uuid().'@example.test', 'name' => 'Talker', 'password' => Str::random(36), 'platform_role' => 'agent'])->refresh();
+        DB::table('organization_memberships')->insert(['organization_id' => $org->id, 'user_id' => $agent->id, 'role' => 'viewer', 'agent_paused' => false]);
+        DB::table('sessions')->insert(['id' => Str::random(40), 'user_id' => $agent->id, 'payload' => '', 'last_activity' => now()->timestamp]);
+        DB::table('configuration_records')->insert(['organization_id' => $org->id, 'kind' => 'extension-profiles', 'name' => 'Line 1004', 'version' => 1, 'created_at' => now(), 'updated_at' => now(),
+            'fields' => json_encode(['assigned_user_id' => $agent->id, 'number' => '1004', 'status' => 'Active', 'softphone' => 'Yes'])]);
+        $path = '/api/v1/organizations/'.$org->id.'/monitoring/realtime';
+
+        // The call server rings the agent's extension; the browser has not reported anything yet.
+        $call = DB::table('call_records')->insertGetId(['organization_id' => $org->id, 'correlation_id' => 'in1', 'state' => 'active', 'direction' => 'inbound', 'customer_number' => '15550102594',
+            'started_at' => now()->subSeconds(5), 'last_event_at' => now(), 'leg_count' => 2, 'has_gaps' => false]);
+        DB::table('call_legs')->insert([
+            ['call_id' => $call, 'leg_ref' => 'PJSIP/trk-1-2-3-4-000000b4', 'state' => 'active', 'started_at' => now()->subSeconds(5), 'answered_at' => null],
+            ['call_id' => $call, 'leg_ref' => 'PJSIP/1004-000000b5', 'state' => 'active', 'started_at' => now()->subSeconds(3), 'answered_at' => null],
+        ]);
+        $this->asMember($super);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.agents.0.status', 'RINGING')
+            ->assertJsonPath('data.live.active_calls', 1)->assertJsonPath('data.live.ringing', 1);
+
+        // The agent answers: the call server and the softphone both report the same call.
+        DB::table('call_legs')->where('leg_ref', 'PJSIP/1004-000000b5')->update(['answered_at' => now()->subSeconds(30)]);
+        $this->asMember($agent);
+        $this->putJson('/api/v1/organizations/'.$org->id.'/softphone/call-state', ['phase' => 'connected'])->assertOk();
+        $this->asMember($super);
+        $row = $this->getJson($path)->assertOk()->assertJsonPath('data.live.active_calls', 1)->assertJsonPath('data.live.ringing', 0)
+            ->assertJsonPath('data.live.agents_in_calls', 1)->json('data.agents.0');
+        $this->assertSame('••••2594', $row['customer']);
+        $this->assertArrayNotHasKey('call_id', $row);
+
+        // A long call the call server has been quiet about still counts once, from the softphone.
+        DB::table('call_records')->where('id', $call)->update(['last_event_at' => now()->subMinutes(5)]);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.live.active_calls', 1)->assertJsonPath('data.live.ringing', 0);
+    }
+
     public function test_the_ready_timer_counts_from_the_last_call_end_or_saved_disposition(): void
     {
         [$super, $org] = $this->member();

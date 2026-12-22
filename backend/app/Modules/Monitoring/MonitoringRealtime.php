@@ -44,17 +44,29 @@ final class MonitoringRealtime
         $agents = $this->agents($organization, $selected, $scopeIds, $allowed, $team?->id, $hidePaused, $now);
         $agentCounts = array_count_values(array_column($agents, 'status'));
         $calls = $this->calls($organization, $now);
-        // Browser softphone calls leave no provider observation, so the agents' reported phases add to the live counts.
-        $phases = array_count_values(array_filter(array_column($agents, 'phase')));
-        $softphone = ($phases['dialing'] ?? 0) + ($phases['ringing'] ?? 0) + ($phases['connected'] ?? 0);
-        $calls['live']['active_calls'] += $softphone;
-        $calls['live']['ringing'] += ($phases['dialing'] ?? 0) + ($phases['ringing'] ?? 0);
+        // The agents' reported phases add the softphone calls the call server has not reported (or not recently) to the live counts.
+        // A call already counted from its call record is counted once: the agent's phase only corrects whether it is still ringing.
+        foreach ($agents as $agent) {
+            if (! in_array($agent['phase'], ['dialing', 'ringing', 'connected'], true)) {
+                continue;
+            }
+            $ringingNow = $agent['phase'] !== 'connected';
+            $counted = $agent['call_id'] === null ? null : ($calls['counted'][$agent['call_id']] ?? null);
+            if ($counted === null) {
+                $calls['live']['active_calls']++;
+                $calls['live']['ringing'] += (int) $ringingNow;
+            } elseif ($ringingNow && ! in_array($counted, ['ringing', 'waiting'], true)) {
+                $calls['live']['ringing']++;
+            } elseif (! $ringingNow && in_array($counted, ['ringing', 'waiting'], true)) {
+                $calls['live'][$counted]--;
+            }
+        }
         // Calls the auto dialer placed that are still ringing at the customer: they have no call record until the customer answers.
         $ringingCalls = $this->ringingCalls($organization, $scopeIds, $now);
         $calls['live']['ringing'] += count($ringingCalls);
         $calls['live']['active_calls'] += count($ringingCalls);
         $agents = array_map(function (array $row): array {
-            unset($row['phase']);
+            unset($row['phase'], $row['call_id']);
             return $row;
         }, $agents);
 
@@ -193,6 +205,8 @@ final class MonitoringRealtime
             ->get(['call_id', 'answered_at', 'ended_at'])->groupBy('call_id');
         $today = ['calls' => $records->count(), 'answered' => 0, 'dropped' => 0, 'talk_seconds' => 0];
         $live = ['active_calls' => 0, 'ringing' => 0, 'waiting' => 0, 'connecting' => 0];
+        /** @var array<int, string> $counted How each call counted as live is counted: ringing, waiting, connecting or talking. */
+        $counted = [];
         foreach ($records as $record) {
             $callLegs = $legs->get($record->id, collect());
             $answered = $callLegs->contains(fn ($leg): bool => $leg->answered_at !== null);
@@ -210,15 +224,18 @@ final class MonitoringRealtime
             $live['active_calls']++;
             $justAnswered = $callLegs->contains(fn ($leg): bool => $leg->answered_at !== null && $leg->ended_at === null
                 && Carbon::parse($leg->answered_at)->gte($now->copy()->subSeconds(10)));
-            if ($justAnswered) {
-                $live['connecting']++;
-            } elseif (!$answered) {
-                $record->direction === 'inbound' && $record->queue_code ? $live['waiting']++ : $live['ringing']++;
+            $counted[(int) $record->id] = match (true) {
+                $justAnswered => 'connecting',
+                !$answered => $record->direction === 'inbound' && $record->queue_code ? 'waiting' : 'ringing',
+                default => 'talking',
+            };
+            if ($counted[(int) $record->id] !== 'talking') {
+                $live[$counted[(int) $record->id]]++;
             }
         }
         $today['drop_percent'] = $today['calls'] === 0 ? 0.0 : round(100 * $today['dropped'] / $today['calls'], 1);
 
-        return ['today' => $today, 'live' => $live];
+        return ['today' => $today, 'live' => $live, 'counted' => $counted];
     }
 
     private function trunks(array $options): array
@@ -287,6 +304,14 @@ final class MonitoringRealtime
                 $onCall[$m[1]] ??= ['call' => (int) $leg->call_id, 'customer' => $leg->customer_number];
             }
         }
+        // The active call each extension has an open leg on, answered or not, so the live counts never count a call twice.
+        $openCall = [];
+        foreach (DB::table('call_legs as l')->join('call_records as c', 'c.id', '=', 'l.call_id')->where('c.organization_id', $organization)->where('c.state', 'active')
+            ->whereNull('l.ended_at')->where('l.leg_ref', 'like', 'PJSIP/%')->orderByDesc('c.id')->limit(300)->get(['l.call_id', 'l.leg_ref']) as $leg) {
+            if (preg_match('/^PJSIP\/(?:sa-[0-9]+-[0-9]+-)?([0-9]{2,8})-[0-9a-f]{8}$/D', $leg->leg_ref, $m) === 1) {
+                $openCall[$m[1]] ??= (int) $leg->call_id;
+            }
+        }
         $handovers = DB::table('bot_handovers')->where('organization_id', $organization)->where('created_at', '>=', $now->copy()->subHours(3))->orderBy('id')->get(['bot_name', 'call_id', 'customer_tail']);
         $botOf = function (array $call) use ($handovers): ?string {
             $tail = substr((string) $call['customer'], -10);
@@ -321,6 +346,7 @@ final class MonitoringRealtime
                 'bot' => $phase !== null && $station !== null && isset($onCall[$station]) ? $botOf($onCall[$station]) : null,
                 'in_groups' => null, 'source' => 'session',
                 'pause_code' => $phase === null && $member->agent_paused ? $member->agent_pause_code : null,
+                'call_id' => $station !== null ? ($openCall[$station] ?? null) : null,
             ];
         }
         // Agents reported by the provider (fresh observations only) appear beside signed-in members.
@@ -331,7 +357,7 @@ final class MonitoringRealtime
                 $rows[] = ['id' => 'agent:'.$agent->id, 'station' => null, 'user' => $agent->name, 'team' => null,
                     'status' => match ($agent->state) { 'connected' => 'INCALL', 'paused' => 'PAUSED', 'wrap_up' => 'DISPO', default => 'READY' },
                     'seconds' => max(0, (int) Carbon::parse($agent->observed_at)->diffInSeconds($now)),
-                    'campaign' => null, 'calls' => 0, 'customer' => null, 'bot' => null, 'in_groups' => null, 'source' => 'provider'];
+                    'campaign' => null, 'calls' => 0, 'customer' => null, 'bot' => null, 'in_groups' => null, 'source' => 'provider', 'phase' => null, 'call_id' => null];
             }
         }
         if ($hidePaused) {
