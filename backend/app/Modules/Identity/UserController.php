@@ -52,6 +52,9 @@ final class UserController
             'organization_id' => ['sometimes', 'integer:strict', 'min:1'],
             'extension_id' => ['sometimes', 'integer:strict', 'min:1'],
             'did' => ['sometimes', 'string', 'regex:/\A[0-9]{7,15}\z/'],
+            'inbound_did' => ['sometimes', 'string', 'regex:/\A[0-9]{7,15}\z/'],
+            'outbound_did' => ['sometimes', 'string', 'regex:/\A[0-9]{7,15}\z/'],
+            'extension_number' => ['sometimes', 'string', 'regex:/\A[0-9]{3,8}\z/'],
             'team_id' => ['sometimes', 'integer:strict', 'min:1'],
         ]);
 

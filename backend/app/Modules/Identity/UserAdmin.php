@@ -27,12 +27,19 @@ final class UserAdmin
                 $assignment = PlatformRole::assignment($values['role']);
                 $organization = null;
                 $extension = $values['extension_id'] ?? null;
-                $did = $values['did'] ?? null;
+                // One number for both directions (did), or an inbound and an outbound number of their own.
+                $inbound = $values['inbound_did'] ?? $values['did'] ?? null;
+                $outbound = $values['outbound_did'] ?? $values['did'] ?? null;
+                $did = $inbound ?? $outbound;
+                $extensionNumber = $values['extension_number'] ?? null;
+                if ($extension !== null && $extensionNumber !== null) {
+                    throw ValidationException::withMessages(['extension_number' => ['Choose an existing extension or type a number, not both.']]);
+                }
                 $team = $values['team_id'] ?? null;
                 if ($team !== null && $values['role'] !== 'agent') {
                     throw ValidationException::withMessages(['team_id' => ['Choose the Agent role to set a user group during creation.']]);
                 }
-                if ($values['role'] === 'agent' || $values['role'] === 'team_lead' || $assignment['platform_role_id'] !== null || $extension !== null || $did !== null) {
+                if ($values['role'] === 'agent' || $values['role'] === 'team_lead' || $assignment['platform_role_id'] !== null || $extension !== null || $extensionNumber !== null || $did !== null) {
                     if (! isset($values['organization_id'])) {
                         throw ValidationException::withMessages(['organization_id' => ['Choose a workspace for this user.']]);
                     }
@@ -40,7 +47,7 @@ final class UserAdmin
                     if ($team !== null && !$organization->teams()->whereKey($team)->exists()) {
                         throw ValidationException::withMessages(['team_id' => ['Choose a user group in this workspace.']]);
                     }
-                    if ($extension !== null || $did !== null) {
+                    if ($extension !== null || $extensionNumber !== null || $did !== null) {
                         abort_unless($actor->hasPermission('carriers.manage', $organization->id), 403);
                         abort_unless($actor->hasPermission('organizations.read', $organization->id), 403);
                     }
@@ -58,11 +65,18 @@ final class UserAdmin
                 if ($organization !== null) {
                     $organization->members()->attach($user->id, ['role' => 'viewer', 'team_id' => $team]);
                     AuditTrail::record($request, 'membership.created', 'organization:'.$organization->id, $user->id);
-                    if ($did !== null) {
-                        $pick = collect(app(\App\Modules\Campaigns\UnassignedDids::class)->list($organization->id))->firstWhere('number', SoftphoneDids::national((string) $did));
-                        if ($pick === null) {
-                            throw ValidationException::withMessages(['did' => ['Choose a number that is not assigned yet.']]);
-                        }
+                    $free = collect(app(\App\Modules\Campaigns\UnassignedDids::class)->list($organization->id));
+                    $pickIn = $inbound === null ? null : $free->firstWhere('number', SoftphoneDids::national((string) $inbound));
+                    $pickOut = $outbound === null ? null : $free->firstWhere('number', SoftphoneDids::national((string) $outbound));
+                    if ($inbound !== null && $pickIn === null) {
+                        throw ValidationException::withMessages([isset($values['inbound_did']) ? 'inbound_did' : 'did' => ['Choose a number that is not assigned yet.']]);
+                    }
+                    if ($outbound !== null && $pickOut === null) {
+                        throw ValidationException::withMessages([isset($values['outbound_did']) ? 'outbound_did' : 'did' => ['Choose a number that is not assigned yet.']]);
+                    }
+                    if ($extensionNumber !== null) {
+                        $extension = $this->extensionForNumber($organization->id, $extensionNumber, $user);
+                    } elseif ($did !== null) {
                         // A number needs an extension to ring: the chosen one, or the first free softphone extension.
                         $extension ??= ConfigurationRecord::where('organization_id', $organization->id)->where('kind', 'extension-profiles')
                             ->where('fields->status', 'Active')->where('fields->softphone', 'Yes')->whereNull('fields->assigned_user_id')->orderBy('id')->value('id');
@@ -75,17 +89,22 @@ final class UserAdmin
                         AuditTrail::record($request, 'configuration.extension-profiles.updated', 'organization:'.$organization->id, $extension);
                     }
                     if ($did !== null) {
-                        // The number becomes the extension's caller ID (outbound) and rings the extension (inbound).
                         $profile = ConfigurationRecord::where('organization_id', $organization->id)->where('kind', 'extension-profiles')->lockForUpdate()->findOrFail($extension);
-                        $profile->fields = [...$profile->fields, 'caller_id' => $pick['number']];
-                        $profile->version++;
-                        $profile->save();
-                        $preference = ConfigurationRecord::where('organization_id', $organization->id)->where('kind', 'did-preferences')->where('name', (string) $pick['destination_id'])->first()
-                            ?? (new ConfigurationRecord())->forceFill(['organization_id' => $organization->id, 'kind' => 'did-preferences', 'name' => (string) $pick['destination_id']]);
-                        $preference->fields = [...($preference->exists ? $preference->fields : []), 'active' => true, 'route_type' => 'extension', 'route_id' => $profile->id, 'description' => $pick['display']];
-                        $preference->version = ($preference->version ?? 0) + 1;
-                        $preference->save();
-                        AuditTrail::record($request, 'configuration.did-preferences.updated', 'organization:'.$organization->id, $pick['destination_id']);
+                        if ($pickOut !== null) {
+                            // The outbound number is the extension's caller ID.
+                            $profile->fields = [...$profile->fields, 'caller_id' => $pickOut['number']];
+                            $profile->version++;
+                            $profile->save();
+                        }
+                        if ($pickIn !== null) {
+                            // The inbound number rings the extension.
+                            $preference = ConfigurationRecord::where('organization_id', $organization->id)->where('kind', 'did-preferences')->where('name', (string) $pickIn['destination_id'])->first()
+                                ?? (new ConfigurationRecord())->forceFill(['organization_id' => $organization->id, 'kind' => 'did-preferences', 'name' => (string) $pickIn['destination_id']]);
+                            $preference->fields = [...($preference->exists ? $preference->fields : []), 'active' => true, 'route_type' => 'extension', 'route_id' => $profile->id, 'description' => $pickIn['display']];
+                            $preference->version = ($preference->version ?? 0) + 1;
+                            $preference->save();
+                            AuditTrail::record($request, 'configuration.did-preferences.updated', 'organization:'.$organization->id, $pickIn['destination_id']);
+                        }
                     }
                 }
 
@@ -94,6 +113,37 @@ final class UserAdmin
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['email' => ['Email is already in use.']]);
         }
+    }
+
+    /**
+     * The extension profile for a typed number: an unassigned one that exists is reused, a free number gets a new
+     * inventory entry (EXT-<number>), and one that belongs to somebody else is refused. Asterisk's own endpoint is the operator's.
+     */
+    private function extensionForNumber(int $organization, string $number, User $user): int
+    {
+        $existing = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'extension-profiles')->where('fields->number', $number)->lockForUpdate()->first();
+        if ($existing !== null) {
+            if (isset($existing->fields['assigned_user_id'])) {
+                throw ValidationException::withMessages(['extension_number' => ['Extension '.$number.' is already assigned to another user.']]);
+            }
+
+            return (int) $existing->id;
+        }
+        $code = 'EXT-'.$number;
+        $asset = \App\Modules\Carriers\CarrierAsset::where('organization_id', $organization)->where('code', $code)->first();
+        if ($asset !== null && $asset->archived_at !== null) {
+            throw ValidationException::withMessages(['extension_number' => ['Extension '.$number.' is archived. Choose another number.']]);
+        }
+        $asset ??= \App\Modules\Carriers\CarrierAsset::create(['organization_id' => $organization, 'code' => $code, 'name' => $user->name, 'kind' => 'endpoint']);
+        $profile = new ConfigurationRecord();
+        $profile->organization_id = $organization;
+        $profile->kind = 'extension-profiles';
+        $profile->name = $user->name;
+        $profile->fields = ['asset_code' => $code, 'number' => $number, 'status' => 'Active', 'override' => 'No', 'softphone' => 'Yes', 'voicemail' => 'Yes', 'ring_seconds' => 30];
+        $profile->version = 1;
+        $profile->save();
+
+        return (int) $profile->id;
     }
 
     public function change(Request $request, int $id, string $ability, array $changes = []): User

@@ -199,4 +199,32 @@ final class CampaignDidTest extends WorkspaceTestCase
         $again = ['email' => 'did.'.Str::lower(Str::random(6)).'@goconnectivo.com'] + $user;
         $this->postJson('/api/v1/identity/users', $again + ['did' => '5550100901'])->assertUnprocessable();
     }
+
+    public function test_a_new_agent_gets_its_own_inbound_and_outbound_numbers_and_a_new_extension_number(): void
+    {
+        [$super, $organization] = $this->member();
+        $this->org = $organization->id;
+        $this->asMember($super);
+        $base = '/api/v1/organizations/'.$this->org;
+        foreach (['5550100911', '5550100912', '5550100913'] as $number) {
+            DB::table('inbound_destinations')->insert(['organization_id' => $this->org, 'kind' => 'did', 'code' => 'did_'.$number, 'name' => '+'.$number, 'status' => 'approved']);
+        }
+        $this->agent('agent', '3001', null);
+        $this->getJson($base.'/next-extension')->assertOk()->assertJsonPath('data.number', '3002');
+        $user = ['name' => 'Typed Agent', 'email' => 'did.'.Str::lower(Str::random(6)).'@goconnectivo.com', 'password' => 'Agent-12345678', 'role' => 'agent', 'organization_id' => $this->org];
+        // 3001 belongs to somebody; a number that is not in the inventory is refused for the outbound side.
+        $this->postJson('/api/v1/identity/users', $user + ['extension_number' => '3001'])->assertUnprocessable()->assertJsonValidationErrors('extension_number', 'error.details');
+        $this->postJson('/api/v1/identity/users', $user + ['extension_number' => '3002', 'outbound_did' => '5550199999'])->assertUnprocessable()->assertJsonValidationErrors('outbound_did', 'error.details');
+        self::assertSame(0, DB::table('carrier_assets')->where('organization_id', $this->org)->where('code', 'EXT-3002')->count());
+        $created = $this->postJson('/api/v1/identity/users', $user + ['extension_number' => '3002', 'inbound_did' => '5550100911', 'outbound_did' => '5550100912'])->assertCreated()->json('data.id');
+        $line = DB::table('configuration_records')->where('organization_id', $this->org)->where('kind', 'extension-profiles')->where('fields->number', '3002')->first();
+        $fields = json_decode($line->fields, true);
+        self::assertSame([$created, '5550100912', 'EXT-3002'], [$fields['assigned_user_id'], $fields['caller_id'], $fields['asset_code']]);
+        self::assertSame(1, DB::table('carrier_assets')->where('organization_id', $this->org)->where('code', 'EXT-3002')->where('kind', 'endpoint')->count());
+        $routes = DB::table('configuration_records')->where('organization_id', $this->org)->where('kind', 'did-preferences')->get();
+        self::assertCount(1, $routes);
+        self::assertSame($line->id, json_decode($routes[0]->fields, true)['route_id']);
+        $this->getJson($base.'/unassigned-dids')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.number', '5550100913');
+        $this->getJson($base.'/next-extension')->assertOk()->assertJsonPath('data.number', '3003');
+    }
 }
