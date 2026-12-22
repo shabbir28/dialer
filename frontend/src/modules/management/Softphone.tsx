@@ -1100,11 +1100,13 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                 <button type="submit" className="phone-call" disabled={!number || requestingAction || changingControls || wrapLeft > 0}><Phone size={18} />Call</button>
               </> : <p className="text-muted">{paused ? 'Resume availability to start new calls.' : !ready ? 'Waiting for softphone availability.' : rules?.manual_dial_allowed === 'N' ? 'Manual dialing is turned off for your account.' : 'Manual dial is disabled for your group.'}</p>}
               {error && <p role="alert">{error}</p>}
-              <div className="phone-options">
-                <Button aria-pressed={sound} onClick={() => setSound(!sound)}>{sound ? <Volume2 /> : <VolumeX />}Tones</Button>
-                <Button aria-pressed={noise} onClick={toggleNoise}><AudioLines />Noise reduction: {noise ? 'on' : 'off'}</Button>
+              <div className="phone-toolbar">
+                <div className="phone-options">
+                  <Button aria-pressed={sound} onClick={() => setSound(!sound)}>{sound ? <Volume2 /> : <VolumeX />}Tones</Button>
+                  <Button aria-pressed={noise} onClick={toggleNoise}><AudioLines />Noise reduction: {noise ? 'on' : 'off'}</Button>
+                </div>
+                <MicrophoneCheck muted={false} />
               </div>
-              <MicrophoneCheck muted={false} />
             </form>
           )}
 
@@ -1116,11 +1118,13 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                   <span><small>Outbound</small><b>{outbound || 'not set'}</b></span>
                 </div>
               )}
-              <p className="phone-direction">{call.direction === 'inbound' ? 'Incoming' : 'Outgoing'}</p>
-              <p className="phone-number">{call.number}</p>
+              <div className="phone-callhead">
+                <span className="phone-chip phone-direction">{call.direction === 'inbound' ? 'Incoming' : 'Outgoing'}</span>
+                <span className="phone-chip phone-number">{call.number}</span>
+                <span className="phone-chip phone-timer" role="status">{phase === 'connected' ? state + ' · ' + clock(seconds) : state}</span>
+              </div>
               {statusLine && <p className="phone-note-hint">{statusLine}</p>}
               {rules?.comments_all_tabs === 'ENABLED' && leadComments && <p className="phone-note-hint" role="note">Lead comments: {leadComments}</p>}
-              <p className="phone-timer" role="status">{phase === 'connected' ? state + ' · ' + clock(seconds) : state}</p>
               {phase === 'incoming' && (
                 <div className="phone-pair">
                   <button type="button" className="phone-call" onClick={answer}><Phone size={18} />Answer</button>
@@ -1163,7 +1167,6 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                     {canTransfer && warm === 'none' && <button type="button" aria-pressed={panel === 'transfer'} onClick={() => setPanel(panel === 'transfer' ? 'none' : 'transfer')}><PhoneForwarded />Transfer</button>}
                   </div>
                   {panel === 'keypad' && <><div className="phone-sent"><output aria-label="Digits sent">{sent || 'Press a key to send a tone'}</output>{sent && <><button type="button" aria-label="Erase last digit" onClick={() => setSent(value => value.slice(0, -1))}><Delete size={18} /></button><button type="button" onClick={() => setSent('')}>Clear</button></>}</div>{keypad}</>}
-                  {liveMode && recordingOn && <p role="status" className="phone-live"><CircleDot size={14} /> {recording === 'paused' ? 'Recording paused: nothing is being recorded.' : 'This call is being recorded.'}</p>}
                   {warm === 'consulting' && (
                     <div className="phone-transfer" role="group" aria-label="Warm transfer">
                       <p role="status">{consultJoined ? 'You are talking to ' + warmWith + '. The customer is on hold.' : 'Calling ' + warmWith + '… the customer is on hold.'}</p>
@@ -1175,7 +1178,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                   )}
                   {warm === 'conference' && <p role="status" className="phone-live"><Users size={14} /> Three-way call with {warmWith}. When you leave, they and the customer stay connected.</p>}
                   {panel === 'transfer' && canTransfer && warm === 'none' && (
-                    <form className="phone-transfer" onSubmit={(e) => {
+                    <form id="xfer-form" className="phone-transfer" onSubmit={(e) => {
                       e.preventDefault()
                       // Only the confirm button transfers: pressing Enter in the search box or choosing an extension never does.
                       const by = (e.nativeEvent as SubmitEvent).submitter as HTMLElement | null
@@ -1205,12 +1208,12 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                             {!!targets.data?.data.extensions.length && (
                               <section className="xfer-users" aria-label="Users">
                                 <h4>Users</h4>
-                                <ExtensionPicker options={targets.data.data.extensions} value={transfer} onChange={setTransfer} query={transferQuery} onQuery={typeTransfer} />
+                                <ExtensionPicker options={targets.data.data.extensions} value={transfer} onChange={setTransfer} query="" />
                               </section>
                             )}
                             <section className="xfer-dial" aria-label="Keypad">
                               <h4>Transfer to</h4>
-                              <output className="xfer-number" aria-label="Number to transfer to">{transfer || transferQuery || 'Tap a user or dial a number'}</output>
+                              <output className={'xfer-number' + (transfer || transferQuery ? '' : ' is-empty')} aria-label="Number to transfer to">{transfer || transferQuery || 'Dial a number'}</output>
                               <TransferPad
                                 onDigit={(digit) => {
                                   if (!targets.data?.data.extensions.length) { setTransfer((value) => (value + digit).slice(0, 36)); return }
@@ -1222,6 +1225,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                                 onBack={() => transfer ? setTransfer('') : targets.data?.data.extensions.length ? typeTransfer(transferQuery.slice(0, -1)) : setTransfer((value) => value.slice(0, -1))}
                                 onClear={() => { setTransferQuery(''); setTransfer('') }}
                               />
+                              <Button type="submit" className="xfer-send" data-confirm-transfer="yes" variant="primary" disabled={!outsideTarget || requestingAction}>{transferMode === 'warm' && liveMode ? 'Call this number first' : 'Transfer to this number'}</Button>
                             </section>
                           </div>
                         )}
@@ -1230,23 +1234,32 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                           {outsideTarget} is an outside number. {transferMode === 'warm' && liveMode ? 'You talk to them first, then join the customer.' : 'The customer is sent to this number.'}
                         </p>
                       )}
-                      {transferMode === 'bot' && liveMode
-                        ? <Button type="submit" data-confirm-transfer="yes" variant="primary" disabled={!targets.data?.data.bot || requestingAction}>Send to bot</Button>
-                        : transferMode === 'queue' && liveMode
-                        ? <Button type="submit" data-confirm-transfer="yes" variant="primary" disabled={!targets.data?.data.queues[0] || requestingAction}>Transfer to queue</Button>
-                        : <Button type="submit" data-confirm-transfer="yes" variant="primary" disabled={!NUMBER.test(transferTarget) || (!outsideTarget && ((!pickedReady && !pickedBusy) || (!!targets.data?.data.extensions.length && !pickedTarget))) || requestingAction}>{pickedBusy ? 'Send to queue (' + transfer + ' is on a call)' : outsideTarget ? (transferMode === 'warm' && liveMode ? 'Call ' + outsideTarget + ' first' : 'Transfer to ' + outsideTarget) : transferMode === 'warm' && liveMode ? 'Start consult' : transferMode === 'blind' && liveMode ? 'Blind transfer' : 'Transfer call'}</Button>}
                     </form>
                   )}
-                  <MicrophoneCheck muted={muted || held} live={liveMode} />
                 </>
               )}
-              {live && allows('hangup') && warm !== 'consulting' && (
-                <button type="button" className="phone-hangup" disabled={requestingAction} onClick={() => void authorized('hangup', () => { endedByAgent.current = true;
-                  if (liveMode) { liveRef.current = false; setLiveMode(false); browser.hangup() }
-                  finish(phase === 'connected' ? 'completed' : 'cancelled')
-                })}>
-                  <PhoneOff size={18} />{warm === 'conference' ? 'Leave call' : phase === 'connected' ? 'Hang up' : 'Cancel call'}
-                </button>
+              {(phase === 'connected' || (live && allows('hangup') && warm !== 'consulting')) && (
+                <div className="phone-footer">
+                  {phase === 'connected' && panel === 'transfer' && canTransfer && warm === 'none' && (
+                    <>
+                            {transferMode === 'bot' && liveMode
+                              ? <Button type="submit" form="xfer-form" className="phone-send" data-confirm-transfer="yes" variant="primary" disabled={!targets.data?.data.bot || requestingAction}>Send to bot</Button>
+                              : transferMode === 'queue' && liveMode
+                              ? <Button type="submit" form="xfer-form" className="phone-send" data-confirm-transfer="yes" variant="primary" disabled={!targets.data?.data.queues[0] || requestingAction}>Transfer to queue</Button>
+                              : <Button type="submit" form="xfer-form" className="phone-send" data-confirm-transfer="yes" variant="primary" disabled={!NUMBER.test(transferTarget) || (!outsideTarget && ((!pickedReady && !pickedBusy) || (!!targets.data?.data.extensions.length && !pickedTarget))) || requestingAction}>{pickedBusy ? 'Send to queue (' + transfer + ' is on a call)' : outsideTarget ? (transferMode === 'warm' && liveMode ? 'Call ' + outsideTarget + ' first' : 'Transfer to ' + outsideTarget) : transferMode === 'warm' && liveMode ? 'Start consult' : transferMode === 'blind' && liveMode ? 'Blind transfer' : 'Transfer call'}</Button>}
+
+                    </>
+                  )}
+                  {phase === 'connected' && <MicrophoneCheck muted={muted || held} live={liveMode} />}
+                  {live && allows('hangup') && warm !== 'consulting' && (
+                  <button type="button" className="phone-hangup" disabled={requestingAction} onClick={() => void authorized('hangup', () => { endedByAgent.current = true;
+                    if (liveMode) { liveRef.current = false; setLiveMode(false); browser.hangup() }
+                    finish(phase === 'connected' ? 'completed' : 'cancelled')
+                  })}>
+                    <PhoneOff size={18} />{warm === 'conference' ? 'Leave call' : phase === 'connected' ? 'Hang up' : 'Cancel call'}
+                  </button>
+                  )}
+                </div>
               )}
               {error && <p role="alert">{error}</p>}
             </div>
