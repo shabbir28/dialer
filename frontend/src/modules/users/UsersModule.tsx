@@ -424,12 +424,12 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
               <input required inputMode="numeric" pattern="[0-9]{3,8}" maxLength={8} value={extension} placeholder={nextExtension.isPending ? 'Loading…' : 'e.g. 1006'} autoComplete="off"
                 onChange={(e) => { setExtensionTouched(true); setExtension(e.target.value.replace(/\D/g, '')) }} />
             </Field>
-            <Field label="Inbound DID *" hint="Required. Calls to this number ring the extension. Choose a number from the DID inventory that nobody uses yet.">
-              <input required list="free-dids-in" inputMode="tel" maxLength={20} value={inboundDid} placeholder={freeDids.isPending ? 'Loading…' : 'Choose a number'} autoComplete="off" onChange={(e) => setInboundDid(e.target.value)} />
+            <Field label="Inbound DID *" hint="Required. Calls to this number ring the extension. Choose a free number from the DID inventory, or type a new one: it is added to the inventory. The same number can be used for outbound.">
+              <input required list="free-dids-in" inputMode="tel" maxLength={20} value={inboundDid} placeholder={freeDids.isPending ? 'Loading…' : 'Choose or type a number'} autoComplete="off" onChange={(e) => setInboundDid(e.target.value)} />
               <datalist id="free-dids-in">{(freeDids.data ?? []).map((d) => <option key={d.number} value={d.number}>{d.display}{d.label ? ' · ' + d.label : ''}</option>)}</datalist>
             </Field>
-            <Field label="Outbound DID *" hint="Required. The caller ID shown when this extension dials out. Choose a number from the DID inventory that nobody uses yet.">
-              <input required list="free-dids-out" inputMode="tel" maxLength={20} value={outboundDid} placeholder={freeDids.isPending ? 'Loading…' : 'Choose a number'} autoComplete="off" onChange={(e) => setOutboundDid(e.target.value)} />
+            <Field label="Outbound DID *" hint="Required. The caller ID shown when this extension dials out. Choose a free number from the DID inventory, or type a new one: it is added to the inventory.">
+              <input required list="free-dids-out" inputMode="tel" maxLength={20} value={outboundDid} placeholder={freeDids.isPending ? 'Loading…' : 'Choose or type a number'} autoComplete="off" onChange={(e) => setOutboundDid(e.target.value)} />
               <datalist id="free-dids-out">{(freeDids.data ?? []).map((d) => <option key={d.number} value={d.number}>{d.display}{d.label ? ' · ' + d.label : ''}</option>)}</datalist>
             </Field>
           </div>

@@ -74,7 +74,20 @@ final class UserAdmin
                         // The new agent also shows under Manage Agents.
                         \App\Modules\Agents\RegisteredAgent::forAccount($organization->id, $user->id, $user->name, $teamLead);
                     }
-                    $free = collect(app(\App\Modules\Campaigns\UnassignedDids::class)->list($organization->id));
+                    $inventory = app(\App\Modules\Campaigns\UnassignedDids::class);
+                    $free = collect($inventory->list($organization->id));
+                    // A number typed here that is not in the inventory yet is added to it (approved) and given to this agent.
+                    // A number somebody already uses, or one that is in the inventory in another state, is still refused.
+                    foreach (array_unique(array_filter([(string) $inbound, (string) $outbound])) as $given) {
+                        $national = SoftphoneDids::national($given);
+                        if ($national === '' || $free->firstWhere('number', $national) !== null || $inventory->known($organization->id, $national) || isset($inventory->used($organization->id)[$national])) {
+                            continue;
+                        }
+                        abort_unless($actor->hasPermission('inbound.manage', $organization->id), 403);
+                        $entry = $inventory->register($organization->id, $national, $actor->id);
+                        $free->push($entry);
+                        AuditTrail::record($request, 'inbound.destination_registered', 'organization:'.$organization->id, $entry['destination_id']);
+                    }
                     $pickIn = $inbound === null ? null : $free->firstWhere('number', SoftphoneDids::national((string) $inbound));
                     $pickOut = $outbound === null ? null : $free->firstWhere('number', SoftphoneDids::national((string) $outbound));
                     if ($inbound !== null && $pickIn === null) {
