@@ -78,6 +78,12 @@ export function OutboundInventory({kind}:{kind:Kind}){
   const health=useQuery({queryKey:['trunk-health',orgId],enabled:!!orgId&&trunk,refetchInterval:60000,
     queryFn:({signal})=>apiRequest<TrunkHealthData>(base+'/carrier-assets/health',{signal})})
   const pingCell=useTrunkPing(base,!!orgId&&trunk)
+  const live=useQuery({queryKey:['extension-presence',orgId],enabled:!!orgId&&!trunk,refetchInterval:30000,
+    queryFn:({signal})=>apiRequest<{extensions:Record<string,string>}>(base+'/carrier-assets/extension-presence',{signal})})
+  // The owner being signed in on the browser phone is what registers an extension; presence is what that owner is doing now.
+  const liveOf=(entry:Entry)=>{const number=String(entry.profile?.fields.number??'');return number?live.data?.data.extensions[number]:undefined}
+  const sipLabel=(entry:Entry)=>{const state=liveOf(entry);return state===undefined?(live.isError?'—':'Checking…'):state==='offline'?'Not registered':'Registered'}
+  const presenceLabel=(entry:Entry)=>{const state=liveOf(entry);return state===undefined?(live.isError?'—':'Checking…'):({offline:'Offline',available:'Available',paused:'Paused',on_call:'On a call'} as Record<string,string>)[state]??'—'}
   const profileByCode=new Map(profiles.data?.map(profile=>[profile.fields.asset_code,profile]))
   const entries:Entry[]=(inventory.data??[]).filter(item=>item.kind===kind).map(item=>({...item,profile:profileByCode.get(item.code)}))
   const current=entries.filter(entry=>!entry.archived_at)
@@ -133,9 +139,9 @@ export function OutboundInventory({kind}:{kind:Kind}){
     ]:[
       {id:'caller',label:'Caller ID',value:(entry:Entry)=>profileValue(entry,'caller_id')},
       statusColumn,
-      {id:'registered',label:'SIP',value:()=> 'Unverified'},
+      {id:'registered',label:'SIP',value:sipLabel},
       {id:'voicemail',label:'Voicemail',value:(entry:Entry)=>entry.profile?.fields.voicemail==='Yes'?'On':entry.profile?.fields.voicemail==='No'?'Off':'—'},
-      {id:'presence',label:'Presence',value:()=> 'Unverified'},
+      {id:'presence',label:'Presence',value:presenceLabel},
       {id:'toll',label:'Toll allow',value:(entry:Entry)=>profileValue(entry,'toll_allow')},
       {id:'created',label:'Profile created',value:(entry:Entry)=>entry.profile?.created_at??'',
         render:(entry:Entry)=>entry.profile?.created_at?profileDate.format(new Date(entry.profile.created_at)):'—'},
@@ -161,7 +167,7 @@ export function OutboundInventory({kind}:{kind:Kind}){
             Address:hostname(row),Transport:profileValue(row,'transport'),Authentication:profileValue(row,'auth'),
             'Remote peer':profileValue(row,'peer'),'Tech prefix':profileValue(row,'tech_prefix'),Registration:'Unverified',
           }:
-            {'Caller ID':row.profile?.fields.caller_id??'—',Registration:'Unverified','Local voicemail preference':row.profile?.fields.voicemail??'—'})})
+            {'Caller ID':row.profile?.fields.caller_id??'—',Registration:sipLabel(row),Presence:presenceLabel(row),'Local voicemail preference':row.profile?.fields.voicemail??'—'})})
             .map(([key,value])=><div key={key}><dt>{key}</dt><dd>{String(value)}</dd></div>)}</dl>
         </section>}
     </>:<>
