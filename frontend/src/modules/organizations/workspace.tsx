@@ -75,7 +75,7 @@ function UserGroups() {
   const [bulk,setBulk]=useState(false)
   const {session}=useWorkspace()
   return scope?<>
-    <PageHeader title="User Groups" description="The user groups made inside each campaign. Pick a campaign to see only its user groups." />
+    <PageHeader title="User Groups" description="The user groups made inside each campaign. Open a campaign to see its user groups." />
     {session?.permissions.includes('campaigns.read')&&<CampaignUserGroups key={'groups:'+scope.id} orgId={scope.id}/>}
     <Directory key={scope.id} tab="teams" parent={scope.id} role={scope.role} groups/>
     <div className="mt-4"><Button onClick={()=>setBulk(!bulk)} aria-expanded={bulk}>Bulk Group Change</Button></div>

@@ -1,12 +1,12 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
-import { AlertCircle, Archive, ChevronDown, Copy, Download, Eye, Inbox, Moon, Pencil, RotateCcw, Sun, Trash2, X, type LucideIcon } from 'lucide-react'
+import { AlertCircle, Archive, ChevronDown, Copy, Download, Eye, Inbox, Moon, Pencil, RotateCcw, SlidersHorizontal, Sun, Trash2, X, type LucideIcon } from 'lucide-react'
 import { setAppScheme, useAppScheme } from './theme'
 import { Link, useBlocker } from 'react-router-dom'
 
 /** Inside a table row's actions a plain-word button (Edit, Delete, View…) shows as an icon with the word as its tooltip. */
 export const RowIconActions = createContext(false)
 const rowIcons: [RegExp, LucideIcon][] = [
-  [/^(edit|modify)$/i, Pencil], [/^delete( list)?…?$/i, Trash2], [/^archive( list)?…?$/i, Archive], [/^(duplicate|copy)$/i, Copy],
+  [/^(edit|modify|rename)$/i, Pencil], [/^settings$/i, SlidersHorizontal], [/^delete( list)?…?$/i, Trash2], [/^archive( list)?…?$/i, Archive], [/^(duplicate|copy)$/i, Copy],
   [/^(view|open|details)$/i, Eye], [/^restore$/i, RotateCcw], [/^(download|export)( leads)?$/i, Download],
 ]
 

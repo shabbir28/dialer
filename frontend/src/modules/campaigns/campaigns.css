@@ -187,3 +187,17 @@
 .vc-table td.vc-dids .vc-did > button svg { width: 11px; height: 11px; }
 .vc-table td.vc-dids .vc-did > small { order: 3; flex: 1 0 100%; padding-left: 16px; font-size: 10px; line-height: 1.25; }
 .vc-table td.vc-dids .vc-plus { min-width: 22px; height: 20px; padding: 0 6px; font-size: 12px; margin: 0; }
+
+/* Row actions stay on one line. */
+.vc-actions .row-icons { flex-wrap: nowrap; }
+/* User Groups: a campaign row opens to show its user groups. */
+.vc-table tbody tr.vc-camp-row, .vc-table tbody tr.vc-camp-row:hover { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+.vc-camp-row td { padding: 4px 10px; }
+.vc-camp-row td > * { vertical-align: middle; }
+.vc-camp-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px; margin-right: 10px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: 6px; }
+.vc-camp-toggle:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.vc-camp-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.vc-camp-toggle b { font-size: 13px; }
+.vc-camp-toggle .vc-muted { font-size: 11.5px; padding: 0; }
+.vc-camp-empty { padding-left: 34px !important; font-style: normal; }
+:root:root .vc-table .vc-group-row td.vc-name { padding-left: 34px; }
