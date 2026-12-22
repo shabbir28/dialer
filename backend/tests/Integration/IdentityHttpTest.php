@@ -60,6 +60,7 @@ final class IdentityHttpTest extends TestCase
             $ids = User::query()->whereIn('email', array_merge(array_map(fn ($n) => $n.'@'.$this->suffix, ['admin','auditor','operator']), [$this->fixtureEmail('new'), $this->fixtureEmail('new-super')]))->pluck('id');
             DB::table('identity_audit_events')->whereIn('actor_id', $ids)->delete();
             DB::table('sessions')->whereIn('user_id', $ids)->delete();
+            DB::table('organization_memberships')->whereIn('user_id', $ids)->delete();
             DB::table('sessions')->where('user_agent', 'dialer-identity-test/'.$this->suffix)->delete();
             User::query()->whereIn('id', $ids)->delete();
         }

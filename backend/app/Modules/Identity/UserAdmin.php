@@ -117,6 +117,10 @@ final class UserAdmin
                     }
                 }
 
+                if ($values['role'] === 'super_admin') {
+                    SuperAdminWorkspaces::join($request, $actor, $user->id);
+                }
+
                 return $user;
             }, 3);
         } catch (UniqueConstraintViolationException) {
@@ -195,6 +199,9 @@ final class UserAdmin
                             ['from' => self::roleCode($user), 'to' => $assignment['platform_role'] === 'custom' ? 'custom:'.$assignment['platform_role_id'] : $assignment['platform_role']]);
                         $user->fill($assignment);
                         $invalidate = true;
+                        if ($user->isSuperAdmin()) {
+                            SuperAdminWorkspaces::join($request, $actor, $user->id);
+                        }
                     }
                 }
                 $user->name = $changes['name'] ?? $user->name;
