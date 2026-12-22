@@ -73,13 +73,16 @@ final class CallHistoryController
         $everyone = ! $actor->isAgent() && ! $actor->isCustomRole() && $actor->hasPermission('agents.read', $organization);
         $calls = SoftphoneCall::query()->where('softphone_calls.organization_id', $organization)
             ->join('users', 'users.id', '=', 'softphone_calls.user_id')->select('softphone_calls.*', 'users.name as agent_name');
-        if ($actor->isTeamLead()) {
-            // A Team Lead sees the calls of the agents who share one of their campaigns, and their own.
-            $calls->where(fn ($query) => $query->where('softphone_calls.user_id', $actor->getKey())
-                ->orWhereIn('softphone_calls.user_id', DB::table('campaign_assignments as theirs')
-                    ->join('campaign_assignments as mine', fn ($join) => $join->on('mine.campaign_id', '=', 'theirs.campaign_id')
-                        ->on('mine.organization_id', '=', 'theirs.organization_id'))
-                    ->where('mine.organization_id', $organization)->where('mine.user_id', $actor->getKey())->select('theirs.user_id')));
+        $qa = $actor->isCustomRole() && strtolower((string) $actor->customPlatformRole?->name) === 'qa' && $actor->hasPermission('calls.read', $organization);
+        if ($actor->isTeamLead() || $qa) {
+            // A Team Lead or QA sees the calls of the agents in their campaigns: a whole campaign covers its user groups,
+            // a user group covers only that group. A Team Lead also sees their own calls.
+            $ids = app(\App\Modules\Campaigns\CampaignAccess::class)->ids($actor, $organization) ?? [];
+            $calls->where(fn ($query) => $query->when($actor->isTeamLead(), fn ($q) => $q->where('softphone_calls.user_id', $actor->getKey()))
+                ->orWhereIn('softphone_calls.user_id', DB::table('campaign_assignments')
+                    ->where('organization_id', $organization)->whereIn('campaign_id', $ids === [] ? [0] : $ids)->select('user_id')));
+            // QA may also listen to and review those calls.
+            $everyone = $everyone || $qa;
         }
         $mine = $this->extensions->resolve($organization, $actor)?->fields['number'] ?? null;
         if (! $everyone) {
