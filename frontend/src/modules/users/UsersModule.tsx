@@ -112,7 +112,7 @@ function UserTable({ rows, groupOf, onOpen, canDelete, selfId, onDeleted }: { ro
   const campaignsQ = useQuery({ queryKey: ['identity', 'rank-campaigns', orgId], enabled: !!orgId, retry: false,
     queryFn: ({ signal }) => readDirectory<Campaign>('/api/v1/organizations/' + orgId + '/campaigns', signal) })
   const assignQ = useQuery({ queryKey: ['identity', 'campaign-assignments', orgId], enabled: !!orgId, retry: false,
-    queryFn: ({ signal }) => readDirectory<{ user_id: number; campaign_id: number }>('/api/v1/organizations/' + orgId + '/campaign-assignments', signal) })
+    queryFn: async ({ signal }) => (await apiRequest<{ user_id: number; campaign_id: number }[]>('/api/v1/organizations/' + orgId + '/campaign-assignments', { signal })).data })
   const live = (campaignsQ.data ?? []).filter((c) => !c.archived_at)
   const byId = new Map(live.map((c) => [c.id, c]))
   const placement = (id: number) => {
@@ -369,7 +369,7 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
     queryFn: async ({ signal }) => (await apiRequest<{ number: string }>('/api/v1/organizations/' + orgId + '/next-extension', { signal })).data.number })
   useEffect(() => { if (nextExtension.data && !extensionTouched) setExtension(nextExtension.data) }, [nextExtension.data, extensionTouched])
   const assignments = useQuery({ queryKey: ['identity', 'campaign-assignments', orgId], enabled: !!orgId, retry: false,
-    queryFn: ({ signal }) => readDirectory<{ user_id: number; campaign_id: number }>('/api/v1/organizations/' + orgId + '/campaign-assignments', signal) })
+    queryFn: async ({ signal }) => (await apiRequest<{ user_id: number; campaign_id: number }[]>('/api/v1/organizations/' + orgId + '/campaign-assignments', { signal })).data })
   const create = useCreateUser(onDone)
   const roleName = (code: string) => customRoles.data?.find((r) => r.role === code)?.name ?? ''
   const ownLevel = customRole ? customLevel(roleName(customRole)) : Number(level)   // undefined: a role made by hand, which has no level of its own
