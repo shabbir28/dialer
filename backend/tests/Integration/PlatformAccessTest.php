@@ -196,4 +196,33 @@ final class PlatformAccessTest extends WorkspaceTestCase
         $this->postJson($users, $duplicate + ['organization_id' => $workspace->id, 'extension_id' => $profile])->assertUnprocessable();
         $this->assertDatabaseMissing('users', ['email' => $duplicate['email']]);
     }
+
+    public function test_a_super_admin_owns_the_workspaces_of_whoever_made_them_so_the_dashboard_opens(): void
+    {
+        [$super, $mine] = $this->member();
+        [, $other] = $this->member();
+        $owned = fn (int $user): array => DB::table('organization_memberships')->where('user_id', $user)->where('role', 'owner')
+            ->whereIn('organization_id', [$mine->id, $other->id])->orderBy('organization_id')->pluck('organization_id')->map(fn ($o): int => (int) $o)->all();
+        $this->asMember($super);
+
+        // A new Super Admin account.
+        $id = $this->postJson('/api/v1/identity/users', ['name' => 'New super', 'email' => 'super.'.Str::lower(Str::random(6)).'@goconnectivo.com',
+            'password' => 'Admin-12345678', 'role' => 'super_admin'])->assertCreated()->json('data.id');
+        $this->assertSame([$mine->id], $owned($id), 'Only the creator\'s workspaces, never another tenant\'s.');
+        $this->asMember(User::findOrFail($id));
+        $this->getJson('/api/v1/organizations/'.$mine->id.'/dashboard/kpis')->assertOk();
+
+        // An agent made a Super Admin: their workspace membership becomes an owner's.
+        $this->asMember($super);
+        $agent = $this->postJson('/api/v1/identity/users', ['name' => 'Promoted', 'email' => 'agent.'.Str::lower(Str::random(6)).'@goconnectivo.com',
+            'password' => 'Agent-12345678', 'role' => 'agent', 'organization_id' => $mine->id])->assertCreated()->json('data.id');
+        $this->patchJson('/api/v1/identity/users/'.$agent, ['role' => 'super_admin'])->assertOk();
+        $this->assertSame([$mine->id], $owned($agent));
+        $this->assertSame(1, DB::table('organization_memberships')->where('user_id', $agent)->count());
+
+        // An Admin still joins a workspace only when a manager adds them.
+        $admin = $this->postJson('/api/v1/identity/users', ['name' => 'New admin', 'email' => 'admin.'.Str::lower(Str::random(6)).'@goconnectivo.com',
+            'password' => 'Admin-12345678', 'role' => 'admin'])->assertCreated()->json('data.id');
+        $this->assertDatabaseMissing('organization_memberships', ['user_id' => $admin]);
+    }
 }
