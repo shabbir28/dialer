@@ -28,12 +28,23 @@ final class DoNotCallDispositionTest extends WorkspaceTestCase
         $this->assertDatabaseMissing('dnc_numbers', ['organization_id' => $org->id, 'phone' => '15550100101']);
         $this->postJson($base.'/softphone/dial', ['destination' => '+15550100101'])->assertOk()->assertJsonPath('data.eligibility.reason', 'no_subject_record'); // not suppressed: only a missing lead record
 
+        // The lead that carries the number is suppressed as well, so callbacks and the lead queue never offer it again.
+        $list = DB::table('lead_lists')->insertGetId(['organization_id' => $org->id, 'name' => 'DNC list', 'fields' => '{}']);
+        DB::table('lead_records')->insert(['organization_id' => $org->id, 'list_id' => $list, 'subject_ref' => 'lead-dnc-1', 'attributes' => json_encode(['phone_number' => '(555) 010-0102']), 'provenance' => 'lab']);
+        DB::table('lead_records')->insert(['organization_id' => $org->id, 'list_id' => $list, 'subject_ref' => 'lead-other-1', 'attributes' => json_encode(['phone_number' => '5550100999']), 'provenance' => 'lab']);
         $save('+15550100102', $dnc)->assertCreated()->assertJsonPath('data.disposition_label', 'Do Not Call');
         $this->assertDatabaseHas('dnc_numbers', ['organization_id' => $org->id, 'phone' => '15550100102', 'campaign_id' => null]);
         $this->assertDatabaseHas('identity_audit_events', ['action' => 'compliance.dnc.added_by_disposition']);
         $this->postJson($base.'/softphone/dial', ['destination' => '+15550100102'])->assertUnprocessable()->assertSee('suppressed'); // refused outright, never handed to the call server
         $this->getJson($base.'/call-history')->assertOk()->assertJsonFragment(['disposition_label' => 'Do Not Call']);
 
+        $this->assertTrue(DB::table('contact_suppressions')->where('organization_id', $org->id)->where('subject_ref', 'lead-dnc-1')->where('source', 'dnc_disposition')->exists());
+        $this->assertFalse(DB::table('contact_suppressions')->where('organization_id', $org->id)->where('subject_ref', 'lead-other-1')->exists());
+        // A Do not call disposition made for one campaign is offered in every campaign.
+        $campaign = DB::table('campaigns')->insertGetId(['organization_id' => $org->id, 'code' => 'DNCX', 'name' => 'Elsewhere', 'kind' => 'outreach', 'created_at' => now(), 'updated_at' => now()]);
+        $scoped = $this->postJson($base.'/configuration/disposition-codes', ['name' => 'DNC scoped', 'fields' => ['category' => 'Do not call', 'position' => 3, 'code' => 'DNC2', 'campaign_id' => $campaign]])->json('data.id');
+        $offered = \App\Modules\Agents\SoftphoneDispositions::available($org->id, true, false, [999999])->pluck('configuration_records.id')->all();
+        $this->assertContains($scoped, $offered);
         $save('+15550100102', $dnc)->assertCreated(); // saving it again does not duplicate the DNC row
         self::assertSame(1, DB::table('dnc_numbers')->where('organization_id', $org->id)->where('phone', '15550100102')->count());
     }

@@ -48,11 +48,12 @@ final class SoftphoneDispositions
         } elseif ($campaigns) {
             $ids = array_map('intval', $campaigns);
             // A disposition is offered when it is shared, belongs to one of the member's campaigns, or lists one of them as an extra campaign.
-            $query->where(fn (Builder $scope) => $scope->whereNull('fields->campaign_id')
+            // A Do not call disposition is offered in every campaign: an agent must always be able to stop a number being called again.
+            $query->where(fn (Builder $scope) => $scope->whereNull('fields->campaign_id')->orWhere('fields->category', 'Do not call')
                 ->orWhereRaw("(configuration_records.fields->>'campaign_id')::bigint in (".implode(',', $ids).')')
                 ->orWhereRaw('('.implode(' or ', array_map(static fn (int $id): string => "configuration_records.fields->'campaign_ids' @> '[{$id}]'::jsonb", $ids)).')'));
         } else {
-            $query->whereNull('fields->campaign_id');
+            $query->where(fn (Builder $scope) => $scope->whereNull('fields->campaign_id')->orWhere('fields->category', 'Do not call'));
         }
         if (! $allowCallbacks) {
             $query->where('fields->category', '!=', 'Callback')

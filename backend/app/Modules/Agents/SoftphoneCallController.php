@@ -141,5 +141,11 @@ final class SoftphoneCallController
         if ($added > 0) {
             \App\Modules\Identity\AuditTrail::record($request, 'compliance.dnc.added_by_disposition', 'organization:'.$organization, $call->id);
         }
+        // The lead records that carry this number are suppressed too, so callbacks, the hopper and the lead queue never offer them again.
+        $subjects = DB::table('lead_records')->where('organization_id', $organization)->whereNull('deleted_at')
+            ->whereRaw("right(regexp_replace(coalesce(attributes->>'phone_number', ''), '\\D', '', 'g'), 10) = ?", [substr($phone, -10)])->pluck('subject_ref')->all();
+        if ($subjects !== []) {
+            app(\App\Modules\Compliance\ContactEligibility::class)->suppress($organization, $subjects, 'dnc_disposition');
+        }
     }
 }
