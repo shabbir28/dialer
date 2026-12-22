@@ -1,12 +1,13 @@
 import { usePlatformRoles } from '../management/platform-roles'
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { ChevronDown, ChevronRight, MoreHorizontal } from 'lucide-react'
 import { Button, EmptyState, ErrorState, Modal, Skeleton } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
 import { ApiError, apiRequest } from '../../workspace-api'
 import { readDirectory } from '../organizations/directory'
+import { usePaging } from '../../usePaging'
 import { UserEditor, type PlatformUser } from '../../identity'
 import catalog from '../../../../backend/resources/user-vicidial.json'
 import { TimeSheet, UserStats, UserStatus } from './UserActivity'
@@ -46,7 +47,7 @@ const ADD_ROLES = [
 const errorText = (error: unknown) => error instanceof ApiError ? (Object.values(error.fields)[0] ?? error.message) : 'The change could not be saved.'
 
 export function UsersModule() {
-  const { session, orgId } = useWorkspace()
+  const { session, orgId, notify } = useWorkspace()
   const cache = useQueryClient()
   const [params, setParams] = useSearchParams()
   const view = params.get('view') ?? ''
@@ -89,42 +90,105 @@ export function UsersModule() {
       </header>
       {users.isPending ? <Skeleton label="Loading users" />
         : users.isError ? <ErrorState message="Users could not be loaded." retry={() => void users.refetch()} />
-        : view === 'add' && canCreate ? <AddUser key={preset.key} preset={preset} teams={teams.data ?? []} onDone={async (id) => { await refresh(); go({ view: 'modify', user: String(id) }) }} />
         : view === 'stats' && selected ? <UserStats key={selected.id} id={selected.id} name={selected.name} />
         : view === 'status' && selected ? <UserStatus key={selected.id} id={selected.id} name={selected.name} />
         : view === 'time' && selected ? <TimeSheet key={selected.id} id={selected.id} name={selected.name} />
         : view === 'modify' && selected ? <ModifyUser key={selected.id} user={selected} canEdit={canEdit} canLevel={canCreate} group={groupOf(selected.id)} onChanged={refresh} go={go} />
-        : <UserList rows={rows} groupOf={groupOf} onOpen={(id, screen) => go({ view: screen, user: String(id) })} />}
+        : <UserList rows={rows} groupOf={groupOf} canDelete={canCreate} selfId={session?.id} onDeleted={refresh} onOpen={(id, screen) => go({ view: screen, user: String(id) })} />}
+      {view === 'add' && canCreate && (
+        <Modal title={'Add a new ' + preset.label} editor onClose={() => go({})}>
+          <AddUser key={preset.key} preset={preset} teams={teams.data ?? []} onDone={async () => { await refresh(); go({}); notify(preset.label + ' created') }} />
+        </Modal>
+      )}
     </section>
   )
 }
 
 type Open = (id: number, screen: 'modify' | 'stats' | 'status' | 'time') => void
 
-function UserTable({ rows, groupOf, onOpen }: { rows: Row[]; groupOf: (id: number) => string; onOpen: Open }) {
+function UserTable({ rows, groupOf, onOpen, canDelete, selfId, onDeleted }: { rows: Row[]; groupOf: (id: number) => string; onOpen: Open; canDelete: boolean; selfId?: number; onDeleted: () => Promise<unknown> | void }) {
+  const paging = usePaging(rows, 10, 'users')
   if (rows.length === 0) return <EmptyState title="No users found" />
   return (
-    <div className="vc-scroll">
-      <table className="vc-table">
-        <thead><tr><th>User ID</th><th>Full name</th><th>Level</th><th>Group</th><th>Active</th><th>Email</th><th>Modify</th><th>Stats</th><th>Status</th><th>Time</th></tr></thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.id}>
-              <td className="vc-code">{r.id}</td>
-              <td>{r.name}</td>
-              <td title={levelName(r.user_level ?? 1)}>{r.user_level ?? '—'}</td>
-              <td>{groupOf(r.id) || '---ALL---'}</td>
-              <td><span className={'vc-yn ' + (r.active ? 'y' : 'n')}>{r.active ? 'Y' : 'N'}</span></td>
-              <td className="vc-statuses">{r.email}</td>
-              <td><button type="button" className="vc-link" onClick={() => onOpen(r.id, 'modify')}>Modify</button></td>
-              <td><button type="button" className="vc-link" onClick={() => onOpen(r.id, 'stats')}>Stats</button></td>
-              <td><button type="button" className="vc-link" onClick={() => onOpen(r.id, 'status')}>Status</button></td>
-              <td><button type="button" className="vc-link" onClick={() => onOpen(r.id, 'time')}>Time</button></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <>
+      <div className="vc-scroll">
+        <table className="vc-table">
+          <thead><tr><th>User ID</th><th>Full name</th><th>Level</th><th>Group</th><th>Active</th><th>Email</th><th className="user-actions-col">Actions</th></tr></thead>
+          <tbody>
+            {paging.rows.map((r) => (
+              <tr key={r.id}>
+                <td className="vc-code">{r.id}</td>
+                <td>{r.name}</td>
+                <td title={levelName(r.user_level ?? 1)}>{r.user_level ?? '—'}</td>
+                <td>{groupOf(r.id) || '---ALL---'}</td>
+                <td><span className={'vc-yn ' + (r.active ? 'y' : 'n')}>{r.active ? 'Y' : 'N'}</span></td>
+                <td className="vc-statuses">{r.email}</td>
+                <td className="user-actions-col"><UserActions row={r} onOpen={onOpen} canDelete={canDelete} selfId={selfId} onDeleted={onDeleted} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {paging.pager}
+    </>
+  )
+}
+
+/** One Actions button per row; its menu holds Edit, Stats, Status, Time sheet and Delete. A Super Admin can never be deleted. */
+function UserActions({ row, onOpen, canDelete, selfId, onDeleted }: { row: Row; onOpen: Open; canDelete: boolean; selfId?: number; onDeleted: () => Promise<unknown> | void }) {
+  const { notify } = useWorkspace()
+  const [at, setAt] = useState<{ top: number; right: number } | null>(null)
+  const [confirm, setConfirm] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
+  const locked = row.role === 'super_admin'
+  const mayDelete = canDelete && !locked && row.id !== selfId
+  const remove = useMutation({
+    mutationFn: () => apiRequest('/api/v1/identity/users/' + row.id + '/account', { method: 'DELETE' }),
+    onSuccess: async () => { setConfirm(false); await onDeleted(); notify('User deleted') },
+  })
+  useEffect(() => {
+    if (!at) return
+    const close = () => setAt(null)
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { close(); button.current?.focus() } }
+    const away = (event: MouseEvent) => { if (!(event.target as Element).closest('.user-menu, .user-actions-btn')) close() }
+    document.addEventListener('mousedown', away)
+    document.addEventListener('keydown', escape)
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('resize', close)
+    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', escape); window.removeEventListener('scroll', close, true); window.removeEventListener('resize', close) }
+  }, [at])
+  const pick = (screen: Parameters<Open>[1]) => { setAt(null); onOpen(row.id, screen) }
+  return (
+    <>
+      <button ref={button} type="button" className="user-actions-btn" aria-haspopup="menu" aria-expanded={!!at} aria-label={'Actions for ' + row.name}
+        onClick={() => { const r = button.current?.getBoundingClientRect(); setAt(at || !r ? null : { top: r.bottom + 4, right: window.innerWidth - r.right }) }}>
+        <MoreHorizontal aria-hidden="true" /><span>Actions</span>
+      </button>
+      {at && (
+        <div className="user-menu" role="menu" style={{ top: at.top, right: at.right }}>
+          <button type="button" role="menuitem" onClick={() => pick('modify')}>Edit</button>
+          <button type="button" role="menuitem" onClick={() => pick('stats')}>Stats</button>
+          <button type="button" role="menuitem" onClick={() => pick('status')}>Status</button>
+          <button type="button" role="menuitem" onClick={() => pick('time')}>Time sheet</button>
+          {canDelete && (
+            <button type="button" role="menuitem" className="danger" disabled={!mayDelete} onClick={() => { setAt(null); setConfirm(true) }}
+              title={locked ? 'Super Admin accounts are locked and cannot be deleted' : row.id === selfId ? 'You cannot delete your own account' : undefined}>
+              {locked ? 'Delete (locked)' : 'Delete'}
+            </button>
+          )}
+        </div>
+      )}
+      {confirm && (
+        <Modal title="Delete user?" onClose={() => { if (!remove.isPending) setConfirm(false) }}>
+          <p>Delete <strong>{row.name}</strong> ({row.email})? They lose access, their campaign assignments and workspace membership. Their call history stays.</p>
+          {remove.isError && <p className="vc-error" role="alert">{errorText(remove.error)}</p>}
+          <div className="vc-actions">
+            <Button type="button" onClick={() => setConfirm(false)} disabled={remove.isPending}>Cancel</Button>
+            <Button type="button" variant="danger" onClick={() => remove.mutate()} disabled={remove.isPending}>{remove.isPending ? 'Deleting…' : 'Delete user'}</Button>
+          </div>
+        </Modal>
+      )}
+    </>
   )
 }
 
@@ -141,7 +205,7 @@ const ROLE_CARDS = [
 type RoleKey = (typeof ROLE_CARDS)[number]['key']
 const roleOfLevel = (level: number | undefined): RoleKey => ROLE_CARDS.find((card) => (card.levels as readonly number[]).includes(level ?? 1))?.key ?? 'agent'
 
-function UserList({ rows, groupOf, onOpen }: { rows: Row[]; groupOf: (id: number) => string; onOpen: Open }) {
+function UserList({ rows, groupOf, onOpen, canDelete, selfId, onDeleted }: { rows: Row[]; groupOf: (id: number) => string; onOpen: Open; canDelete: boolean; selfId?: number; onDeleted: () => Promise<unknown> | void }) {
   const [all, setAll] = useState(false)
   const [role, setRole] = useState<RoleKey | ''>('')
   const [query, setQuery] = useState('')
@@ -170,7 +234,7 @@ function UserList({ rows, groupOf, onOpen }: { rows: Row[]; groupOf: (id: number
           </button>
         ))}
       </div>
-      <UserTable rows={shown} groupOf={groupOf} onOpen={onOpen} />
+      <UserTable rows={shown} groupOf={groupOf} onOpen={onOpen} canDelete={canDelete} selfId={selfId} onDeleted={onDeleted} />
     </div>
   )
 }

@@ -60,3 +60,15 @@
 .user-list-tools { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-left: auto; }
 .user-search { width: 280px; max-width: 100%; min-height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
 .user-search:focus { outline: 2px solid var(--focus, var(--accent)); outline-offset: 1px; }
+
+/* Per-row Actions button and its menu (Edit, Stats, Status, Time sheet, Delete) */
+.user-actions-col { width: 1%; white-space: nowrap; text-align: right; }
+.user-actions-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.user-actions-btn svg { width: 16px; height: 16px; }
+.user-actions-btn:hover, .user-actions-btn[aria-expanded='true'] { border-color: var(--accent); color: var(--accent); }
+.user-menu { position: fixed; z-index: 1000; min-width: 168px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: 0 10px 28px rgb(0 0 0 / .22); display: grid; }
+.user-menu button { text-align: left; padding: 8px 12px; border: 0; border-radius: 7px; background: none; color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.user-menu button:hover:not(:disabled) { background: var(--subtle); }
+.user-menu button.danger { color: var(--error); }
+.user-menu button.danger:hover:not(:disabled) { background: var(--error-bg); }
+.user-menu button:disabled { opacity: .5; cursor: not-allowed; }
