@@ -97,7 +97,7 @@ export function UsersModule() {
         : <UserList rows={rows} groupOf={groupOf} canDelete={canCreate} selfId={session?.id} onDeleted={refresh} onOpen={(id, screen) => go({ view: screen, user: String(id) })} />}
       {view === 'add' && canCreate && (
         <Modal title={'Add a new ' + preset.label} editor onClose={() => go({})}>
-          <AddUser key={preset.key} preset={preset} teams={teams.data ?? []} onDone={async () => { await refresh(); go({}); notify(preset.label + ' created') }} />
+          <AddUser key={preset.key} preset={preset} rows={rows} onDone={async () => { await refresh(); go({}); notify(preset.label + ' created') }} />
         </Modal>
       )}
     </section>
@@ -242,12 +242,12 @@ function UserList({ rows, groupOf, onOpen, canDelete, selfId, onDeleted }: { row
 function useCreateUser(onDone: (id: number) => void) {
   const { orgId } = useWorkspace()
   return useMutation({
-    mutationFn: async ({ name, email, password, level, team, settings, campaigns, did, customRole, sendLevel }: { customRole?: string; sendLevel?: boolean; name: string; email: string; password: string; level: number; team?: string; settings?: Omit<Settings, 'id' | 'user_level'>; campaigns?: number[]; did?: string }) => {
+    mutationFn: async ({ name, email, password, level, team, settings, campaigns, inboundDid, outboundDid, extensionNumber, customRole, sendLevel }: { customRole?: string; sendLevel?: boolean; name: string; email: string; password: string; level: number; team?: string; settings?: Omit<Settings, 'id' | 'user_level'>; campaigns?: number[]; inboundDid?: string; outboundDid?: string; extensionNumber?: string }) => {
       // A custom role (Campaign Admin, QA, ...) is chosen by name; otherwise the User Level decides.
       const role = customRole || levelRole(level)
       if (!role) throw new Error('The ' + levelName(level) + ' role does not exist yet. Create it under Roles first.')
       const created = (await apiRequest<{ id: number }>('/api/v1/identity/users', { method: 'POST', body: JSON.stringify({
-        name, email, password, role, ...(orgId && (role === 'agent' || role === 'team_lead' || customRole) ? { organization_id: orgId } : {}), ...(role === 'agent' && team ? { team_id: Number(team) } : {}), ...(orgId && did && (role === 'agent' || role === 'team_lead') ? { did } : {}) }) })).data
+        name, email, password, role, ...(orgId && (role === 'agent' || role === 'team_lead' || customRole) ? { organization_id: orgId } : {}), ...(role === 'agent' && team ? { team_id: Number(team) } : {}), ...(orgId && (role === 'agent' || role === 'team_lead') ? { ...(inboundDid ? { inbound_did: inboundDid } : {}), ...(outboundDid ? { outbound_did: outboundDid } : {}), ...(extensionNumber ? { extension_number: extensionNumber } : {}) } : {}) }) })).data
       // An Admin joins the current workspace as a manager after the account exists.
       if (orgId && role === 'admin') {
         await apiRequest('/api/v1/organizations/' + orgId + '/memberships', { method: 'POST', body: JSON.stringify({ user_id: created.id, role: 'manager' }) })
@@ -264,14 +264,18 @@ function useCreateUser(onDone: (id: number) => void) {
   })
 }
 
-function AddUser({ teams, onDone, preset }: { teams: Team[]; onDone: (id: number) => void; preset: (typeof ADD_ROLES)[number] }) {
+function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) => void; preset: (typeof ADD_ROLES)[number] }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
   const [level, setLevel] = useState(String(preset.level))
-  const [team, setTeam] = useState('')
   const [campaign, setCampaign] = useState('')
-  const [did, setDid] = useState('')
+  const [group, setGroup] = useState('')
+  const [teamLead, setTeamLead] = useState('')
+  const [inboundDid, setInboundDid] = useState('')
+  const [outboundDid, setOutboundDid] = useState('')
+  const [extension, setExtension] = useState('')
+  const [extensionTouched, setExtensionTouched] = useState(false)
   const [customRole, setCustomRole] = useState('')
   const customRoles = usePlatformRoles()
   const { orgId, session } = useWorkspace()
@@ -280,6 +284,12 @@ function AddUser({ teams, onDone, preset }: { teams: Team[]; onDone: (id: number
   // Numbers nobody uses yet: not an extension's caller ID, not routed anywhere, not added to a campaign.
   const freeDids = useQuery({ queryKey: ['unassigned-dids', orgId], enabled: !!orgId, retry: false,
     queryFn: async ({ signal }) => (await apiRequest<{ number: string; display: string; label: string }[]>('/api/v1/organizations/' + orgId + '/unassigned-dids', { signal })).data })
+  // The next free extension number is offered in the box; typing another one replaces it.
+  const nextExtension = useQuery({ queryKey: ['next-extension', orgId], enabled: !!orgId, retry: false, staleTime: 0, gcTime: 0,
+    queryFn: async ({ signal }) => (await apiRequest<{ number: string }>('/api/v1/organizations/' + orgId + '/next-extension', { signal })).data.number })
+  useEffect(() => { if (nextExtension.data && !extensionTouched) setExtension(nextExtension.data) }, [nextExtension.data, extensionTouched])
+  const assignments = useQuery({ queryKey: ['identity', 'campaign-assignments', orgId], enabled: !!orgId, retry: false,
+    queryFn: ({ signal }) => readDirectory<{ user_id: number; campaign_id: number }>('/api/v1/organizations/' + orgId + '/campaign-assignments', signal) })
   const create = useCreateUser(onDone)
   const roleName = (code: string) => customRoles.data?.find((r) => r.role === code)?.name ?? ''
   const ownLevel = customRole ? customLevel(roleName(customRole)) : Number(level)   // undefined: a role made by hand, which has no level of its own
@@ -292,9 +302,25 @@ function AddUser({ teams, onDone, preset }: { teams: Team[]; onDone: (id: number
     if (value.startsWith('custom:')) { setCustomRole(value); const own = customLevel(roleName(value)); if (own) setLevel(String(own)); return }
     setCustomRole(''); setLevel(String(BUILT_IN_LEVEL[value] ?? 1))
   }
+  const allCampaigns = (campaigns.data ?? []).filter((c) => !c.archived_at)
+  const topCampaigns = allCampaigns.filter((c) => !c.parent_id)
+  const groups = allCampaigns.filter((c) => !!campaign && c.parent_id === Number(campaign))
+  const teamLeads = rows.filter((r) => r.active && roleOfLevel(r.user_level) === 'team_lead')
+  const pickCampaign = (value: string) => { setCampaign(value); setGroup('') }
+  // Choosing a Team Lead puts the agent in that lead's campaign and user group, which is what lets the lead see the agent.
+  const pickTeamLead = (value: string) => {
+    setTeamLead(value)
+    const ids = (assignments.data ?? []).filter((a) => String(a.user_id) === value).map((a) => a.campaign_id)
+    const child = allCampaigns.find((c) => ids.includes(c.id) && !!c.parent_id)
+    const whole = allCampaigns.find((c) => ids.includes(c.id) && !c.parent_id)
+    if (child) { setCampaign(String(child.parent_id)); setGroup(String(child.id)) } else if (whole) { setCampaign(String(whole.id)); setGroup('') }
+  }
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    create.mutate({ name: name.trim(), email: email.trim(), password, level: Number(level), team, ...(customRole ? { customRole, sendLevel: ownLevel !== undefined } : {}), ...(works && campaign ? { campaigns: [Number(campaign)] } : {}), ...(works && did ? { did } : {}) })
+    const target = group || campaign
+    create.mutate({ name: name.trim(), email: email.trim(), password, level: Number(level), ...(customRole ? { customRole, sendLevel: ownLevel !== undefined } : {}),
+      ...(works && target ? { campaigns: [Number(target)] } : {}), ...(works && inboundDid.trim() ? { inboundDid: inboundDid.replace(/\D/g, '') } : {}),
+      ...(works && outboundDid.trim() ? { outboundDid: outboundDid.replace(/\D/g, '') } : {}), ...(works && extension.trim() ? { extensionNumber: extension.trim() } : {}) })
   }
   return (
     <form className="vc-card vc-form" onSubmit={submit}>
@@ -313,16 +339,33 @@ function AddUser({ teams, onDone, preset }: { teams: Team[]; onDone: (id: number
           {customRole && ownLevel === undefined && <small>This role decides what the account may do; it has no level number.</small>}
           {!customRole && !levelRole(Number(level)) && <small>The {levelName(Number(level))} role does not exist yet. Create it under Roles first.</small>}</label>
         {!customRole && levelRole(Number(level)) === 'agent' && (
-          <label className="vc-row"><span className="vc-label">User Group</span><select aria-label="User Group" value={team} onChange={(e) => setTeam(e.target.value)}><option value="">None</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+          <label className="vc-row"><span className="vc-label">Team Lead</span><select aria-label="Team Lead" value={teamLead} onChange={(e) => pickTeamLead(e.target.value)}>
+            <option value="">None</option>{teamLeads.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
         )}
         {works && (
-          <label className="vc-row"><span className="vc-label">Campaign</span><select aria-label="Campaign" value={campaign} onChange={(e) => setCampaign(e.target.value)}>
-            <option value="">None</option>{(campaigns.data ?? []).filter((c) => !c.archived_at).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+          <label className="vc-row"><span className="vc-label">Campaign</span><select aria-label="Campaign" value={campaign} onChange={(e) => pickCampaign(e.target.value)}>
+            <option value="">None</option>{topCampaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        )}
+        {works && !!campaign && (
+          <label className="vc-row"><span className="vc-label">User Group</span><select aria-label="User Group" value={group} onChange={(e) => setGroup(e.target.value)}>
+            <option value="">{groups.length ? 'Whole campaign (no group)' : 'No groups in this campaign'}</option>{groups.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
         )}
         {works && (
-          <label className="vc-row"><span className="vc-label">DID (inbound + outbound)</span><select aria-label="DID" value={did} onChange={(e) => setDid(e.target.value)}>
-            <option value="">{freeDids.isPending ? 'Loading…' : (freeDids.data ?? []).length ? 'None' : 'No unassigned numbers'}</option>
-            {(freeDids.data ?? []).map((d) => <option key={d.number} value={d.number}>{d.display}{d.label ? ' · ' + d.label : ''}</option>)}</select></label>
+          <label className="vc-row"><span className="vc-label">Extension</span>
+            <input aria-label="Extension" inputMode="numeric" pattern="[0-9]{3,8}" maxLength={8} value={extension} placeholder={nextExtension.isPending ? 'Loading…' : 'e.g. 1006'}
+              onChange={(e) => { setExtensionTouched(true); setExtension(e.target.value.replace(/\D/g, '')) }} />
+            <small>The next free extension is filled in. An extension that already belongs to another user is refused.</small></label>
+        )}
+        {works && (
+          <label className="vc-row"><span className="vc-label">Inbound DID</span>
+            <input aria-label="Inbound DID" list="free-dids-in" inputMode="tel" maxLength={20} value={inboundDid} placeholder={freeDids.isPending ? 'Loading…' : 'Number that rings this extension'} onChange={(e) => setInboundDid(e.target.value)} />
+            <datalist id="free-dids-in">{(freeDids.data ?? []).map((d) => <option key={d.number} value={d.number}>{d.display}{d.label ? ' · ' + d.label : ''}</option>)}</datalist></label>
+        )}
+        {works && (
+          <label className="vc-row"><span className="vc-label">Outbound DID</span>
+            <input aria-label="Outbound DID" list="free-dids-out" inputMode="tel" maxLength={20} value={outboundDid} placeholder={freeDids.isPending ? 'Loading…' : 'Caller ID for this extension'} onChange={(e) => setOutboundDid(e.target.value)} />
+            <datalist id="free-dids-out">{(freeDids.data ?? []).map((d) => <option key={d.number} value={d.number}>{d.display}{d.label ? ' · ' + d.label : ''}</option>)}</datalist>
+            <small>Only numbers from the DID inventory that nobody uses yet are accepted.</small></label>
         )}
       </div>
       {create.isError && <p className="vc-error" role="alert">{errorText(create.error)}</p>}

@@ -39,6 +39,14 @@ final class CampaignDidController
         return ApiResponse::success($request, $pool->list($organization));
     }
 
+    /** The extension number the Add Agent form offers: the next one above the inventory's highest. */
+    public function nextExtension(CampaignDidRequest $request, int $organization, \App\Modules\Carriers\NextExtension $next): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization);
+
+        return ApiResponse::success($request, ['number' => $next->number($organization)]);
+    }
+
     public function store(CampaignDidRequest $request, int $organization): JsonResponse
     {
         $data = $this->access->change($request, $organization, 'manage', 'campaign.did.added', function () use ($request, $organization): array {
