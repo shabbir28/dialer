@@ -6,8 +6,8 @@ import { Link, useBlocker } from 'react-router-dom'
 /** Inside a table row's actions a plain-word button (Edit, Delete, View…) shows as an icon with the word as its tooltip. */
 export const RowIconActions = createContext(false)
 const rowIcons: [RegExp, LucideIcon][] = [
-  [/^(edit|modify)$/i, Pencil], [/^delete$/i, Trash2], [/^archive$/i, Archive], [/^(duplicate|copy)$/i, Copy],
-  [/^(view|open|details)$/i, Eye], [/^restore$/i, RotateCcw], [/^(download|export)$/i, Download],
+  [/^(edit|modify)$/i, Pencil], [/^delete( list)?…?$/i, Trash2], [/^archive( list)?…?$/i, Archive], [/^(duplicate|copy)$/i, Copy],
+  [/^(view|open|details)$/i, Eye], [/^restore$/i, RotateCcw], [/^(download|export)( leads)?$/i, Download],
 ]
 
 export function Button({
@@ -20,7 +20,7 @@ export function Button({
   const Icon = inRow && word ? rowIcons.find(([pattern]) => pattern.test(word))?.[1] : undefined
   if (Icon) {
     const { children: _word, ...rest } = props
-    return <button type="button" className={`btn btn-${variant} btn-icon ${word.toLowerCase() === 'delete' ? 'btn-icon-danger' : ''} ${className}`} aria-label={word} title={word} {...rest}><Icon size={15} aria-hidden="true" /></button>
+    return <button type="button" className={`btn btn-${variant} btn-icon ${/^delete/i.test(word) ? 'btn-icon-danger' : ''} ${className}`} aria-label={word} title={word} {...rest}><Icon size={15} aria-hidden="true" /></button>
   }
   return <button type="button" className={`btn btn-${variant} ${className}`} {...props} />
 }

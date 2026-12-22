@@ -31,9 +31,9 @@ export function useTrunkPing(base: string, enabled: boolean) {
     return (
       <span className={'tp-ping ' + (now.status === 'up' ? 'up' : 'down')} title="Ping (ICMP) of the trunk's server; the SIP line is a SIP OPTIONS ping to its port">
         <i aria-hidden="true" />
-        <b>{now.status === 'up' ? now.ms?.toFixed(0) + ' ms' : 'No answer'}</b>
-        <small>{answered.length > 0 ? 'avg ' + Math.round(answered.reduce((a, v) => a + v, 0) / answered.length) + ' ms · ' : ''}lost {last.length - answered.length}/{last.length}</small>
-        {now.status === 'up' && <small className={now.sip_ms === null ? 'off' : ''}>{now.sip_ms === null ? 'SIP: no reply to OPTIONS' : 'SIP ' + now.sip_ms.toFixed(0) + ' ms'}</small>}
+        <b>{now.status === 'up' ? now.ms?.toFixed(1) + ' ms' : 'No answer'}</b>
+        <small>{answered.length > 0 ? 'avg ' + (answered.reduce((a, v) => a + v, 0) / answered.length).toFixed(1) + ' ms · ' : ''}lost {last.length - answered.length}/{last.length}</small>
+        {now.status === 'up' && <small className={now.sip_ms === null ? 'off' : ''}>{now.sip_ms === null ? 'SIP: no reply to OPTIONS' : 'SIP ' + now.sip_ms.toFixed(1) + ' ms'}</small>}
       </span>
     )
   }
