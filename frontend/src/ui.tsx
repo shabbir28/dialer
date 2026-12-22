@@ -123,8 +123,7 @@ export function ErrorState({ message, retry }: { message: string; retry?: () => 
 }
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="state-box">
-      <Inbox aria-hidden="true" />
+    <div className="state-box state-plain">
       <div>
         <h3>{title}</h3>
         {children && <p>{children}</p>}

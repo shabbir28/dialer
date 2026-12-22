@@ -612,3 +612,9 @@ tbody tr:hover {
 
 /* Native dropdown lists follow the theme (readable in dark mode). */
 select option, select optgroup { background-color: var(--surface); color: var(--ink); }
+
+/* Empty states are plain text: no box, no icon, no colour, nothing bold */
+:root:root:root .state-box.state-plain { display: block; padding: 10px 2px; margin: 0; border: 0 !important; border-radius: 0; background: none !important; box-shadow: none !important; }
+:root:root:root .state-box.state-plain > svg { display: none; }
+:root:root:root .state-box.state-plain h3 { margin: 0; font-size: 14px; font-weight: 400; color: var(--ink); }
+:root:root:root .state-box.state-plain p { margin: 4px 0 0; font-size: 13px; font-weight: 400; color: var(--quiet); }
