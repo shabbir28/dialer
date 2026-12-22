@@ -578,6 +578,21 @@
                     "minimum": 1,
                     "description": "Optional group ID in the assigned workspace. This field applies when creating an Agent."
                   },
+                  "inbound_did": {
+                    "type": "string",
+                    "pattern": "^[0-9]{7,15}$",
+                    "description": "Optional unassigned number from the DID inventory that rings the user's extension. Overrides did for the inbound side."
+                  },
+                  "outbound_did": {
+                    "type": "string",
+                    "pattern": "^[0-9]{7,15}$",
+                    "description": "Optional unassigned number from the DID inventory that becomes the caller ID of the user's extension. Overrides did for the outbound side."
+                  },
+                  "extension_number": {
+                    "type": "string",
+                    "pattern": "^[0-9]{3,8}$",
+                    "description": "Optional extension number for the user. An unassigned extension with this number is reused; a free number gets a new inventory entry. Not combined with extension_id."
+                  },
                   "level": {
                     "type": "integer",
                     "minimum": 1,

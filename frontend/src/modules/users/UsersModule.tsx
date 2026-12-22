@@ -1,8 +1,8 @@
 import { usePlatformRoles } from '../management/platform-roles'
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { ChevronDown, ChevronRight, MoreHorizontal } from 'lucide-react'
+import { ChevronDown, ChevronRight, Eye, EyeOff, Info, MoreHorizontal } from 'lucide-react'
 import { Button, EmptyState, ErrorState, Modal, Skeleton } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
 import { ApiError, apiRequest } from '../../workspace-api'
@@ -97,7 +97,7 @@ export function UsersModule() {
         : <UserList rows={rows} groupOf={groupOf} canDelete={canCreate} selfId={session?.id} onDeleted={refresh} onOpen={(id, screen) => go({ view: screen, user: String(id) })} />}
       {view === 'add' && canCreate && (
         <Modal title={'Add a new ' + preset.label} editor onClose={() => go({})}>
-          <AddUser key={preset.key} preset={preset} teams={teams.data ?? []} onDone={async () => { await refresh(); go({}); notify(preset.label + ' created') }} />
+          <AddUser key={preset.key} preset={preset} rows={rows} onDone={async () => { await refresh(); go({}); notify(preset.label + ' created') }} />
         </Modal>
       )}
     </section>
@@ -242,12 +242,12 @@ function UserList({ rows, groupOf, onOpen, canDelete, selfId, onDeleted }: { row
 function useCreateUser(onDone: (id: number) => void) {
   const { orgId } = useWorkspace()
   return useMutation({
-    mutationFn: async ({ name, email, password, level, team, settings, campaigns, did, customRole, sendLevel }: { customRole?: string; sendLevel?: boolean; name: string; email: string; password: string; level: number; team?: string; settings?: Omit<Settings, 'id' | 'user_level'>; campaigns?: number[]; did?: string }) => {
+    mutationFn: async ({ name, email, password, level, team, settings, campaigns, inboundDid, outboundDid, extensionNumber, customRole, sendLevel }: { customRole?: string; sendLevel?: boolean; name: string; email: string; password: string; level: number; team?: string; settings?: Omit<Settings, 'id' | 'user_level'>; campaigns?: number[]; inboundDid?: string; outboundDid?: string; extensionNumber?: string }) => {
       // A custom role (Campaign Admin, QA, ...) is chosen by name; otherwise the User Level decides.
       const role = customRole || levelRole(level)
       if (!role) throw new Error('The ' + levelName(level) + ' role does not exist yet. Create it under Roles first.')
       const created = (await apiRequest<{ id: number }>('/api/v1/identity/users', { method: 'POST', body: JSON.stringify({
-        name, email, password, role, ...(orgId && (role === 'agent' || role === 'team_lead' || customRole) ? { organization_id: orgId } : {}), ...(role === 'agent' && team ? { team_id: Number(team) } : {}), ...(orgId && did && (role === 'agent' || role === 'team_lead') ? { did } : {}) }) })).data
+        name, email, password, role, ...(orgId && (role === 'agent' || role === 'team_lead' || customRole) ? { organization_id: orgId } : {}), ...(role === 'agent' && team ? { team_id: Number(team) } : {}), ...(orgId && (role === 'agent' || role === 'team_lead') ? { ...(inboundDid ? { inbound_did: inboundDid } : {}), ...(outboundDid ? { outbound_did: outboundDid } : {}), ...(extensionNumber ? { extension_number: extensionNumber } : {}) } : {}) }) })).data
       // An Admin joins the current workspace as a manager after the account exists.
       if (orgId && role === 'admin') {
         await apiRequest('/api/v1/organizations/' + orgId + '/memberships', { method: 'POST', body: JSON.stringify({ user_id: created.id, role: 'manager' }) })
@@ -264,14 +264,43 @@ function useCreateUser(onDone: (id: number) => void) {
   })
 }
 
-function AddUser({ teams, onDone, preset }: { teams: Team[]; onDone: (id: number) => void; preset: (typeof ADD_ROLES)[number] }) {
+const EMAIL_DOMAIN = '@goconnectivo.com'
+
+/** One labelled field of the Add form; the (i) icon next to the label explains it on hover or focus. */
+function Field({ label, hint, wide, children }: { label: string; hint?: string; wide?: boolean; children: ReactNode }) {
+  return (
+    <label className={'au-field' + (wide ? ' wide' : '')}>
+      <span className="au-label">{label}{hint && <span className="au-hint" tabIndex={0} role="img" aria-label={hint} data-hint={hint}><Info aria-hidden="true" /></span>}</span>
+      {children}
+    </label>
+  )
+}
+
+function PasswordInput({ value, onChange, ...rest }: { value: string; onChange: (value: string) => void; required?: boolean; minLength?: number; maxLength?: number }) {
+  const [shown, setShown] = useState(false)
+  return (
+    <span className="au-password">
+      <input {...rest} type={shown ? 'text' : 'password'} value={value} autoComplete="new-password" placeholder="Minimum 8 characters" onChange={(e) => onChange(e.target.value)} />
+      <button type="button" className="au-eye" aria-label={shown ? 'Hide password' : 'Show password'} aria-pressed={shown} title={shown ? 'Hide password' : 'Show password'} onClick={() => setShown(!shown)}>
+        {shown ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+      </button>
+    </span>
+  )
+}
+
+function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) => void; preset: (typeof ADD_ROLES)[number] }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
   const [level, setLevel] = useState(String(preset.level))
-  const [team, setTeam] = useState('')
   const [campaign, setCampaign] = useState('')
-  const [did, setDid] = useState('')
+  const [group, setGroup] = useState('')
+  const [leadGroups, setLeadGroups] = useState<number[]>([])
+  const [teamLead, setTeamLead] = useState('')
+  const [inboundDid, setInboundDid] = useState('')
+  const [outboundDid, setOutboundDid] = useState('')
+  const [extension, setExtension] = useState('')
+  const [extensionTouched, setExtensionTouched] = useState(false)
   const [customRole, setCustomRole] = useState('')
   const customRoles = usePlatformRoles()
   const { orgId, session } = useWorkspace()
@@ -280,6 +309,12 @@ function AddUser({ teams, onDone, preset }: { teams: Team[]; onDone: (id: number
   // Numbers nobody uses yet: not an extension's caller ID, not routed anywhere, not added to a campaign.
   const freeDids = useQuery({ queryKey: ['unassigned-dids', orgId], enabled: !!orgId, retry: false,
     queryFn: async ({ signal }) => (await apiRequest<{ number: string; display: string; label: string }[]>('/api/v1/organizations/' + orgId + '/unassigned-dids', { signal })).data })
+  // The next free extension number is offered in the box; typing another one replaces it.
+  const nextExtension = useQuery({ queryKey: ['next-extension', orgId], enabled: !!orgId, retry: false, staleTime: 0, gcTime: 0,
+    queryFn: async ({ signal }) => (await apiRequest<{ number: string }>('/api/v1/organizations/' + orgId + '/next-extension', { signal })).data.number })
+  useEffect(() => { if (nextExtension.data && !extensionTouched) setExtension(nextExtension.data) }, [nextExtension.data, extensionTouched])
+  const assignments = useQuery({ queryKey: ['identity', 'campaign-assignments', orgId], enabled: !!orgId, retry: false,
+    queryFn: ({ signal }) => readDirectory<{ user_id: number; campaign_id: number }>('/api/v1/organizations/' + orgId + '/campaign-assignments', signal) })
   const create = useCreateUser(onDone)
   const roleName = (code: string) => customRoles.data?.find((r) => r.role === code)?.name ?? ''
   const ownLevel = customRole ? customLevel(roleName(customRole)) : Number(level)   // undefined: a role made by hand, which has no level of its own
@@ -287,46 +322,98 @@ function AddUser({ teams, onDone, preset }: { teams: Team[]; onDone: (id: number
   const roleForLevel = (value: number) => levelRole(value) ? '' : (customRoles.data ?? []).find((r) => customLevel(r.name) === value)?.role ?? ''
   // A QA, Campaign Admin or Operations Admin button: pick that role as soon as the roles are loaded.
   useEffect(() => { if (!customRole && !levelRole(Number(level))) setCustomRole(roleForLevel(Number(level))) }, [customRoles.data]) // eslint-disable-line react-hooks/exhaustive-deps
-  const pickLevel = (value: string) => { setLevel(value); setCustomRole(roleForLevel(Number(value))) }
-  const pickRole = (value: string) => {
-    if (value.startsWith('custom:')) { setCustomRole(value); const own = customLevel(roleName(value)); if (own) setLevel(String(own)); return }
-    setCustomRole(''); setLevel(String(BUILT_IN_LEVEL[value] ?? 1))
+  const allCampaigns = (campaigns.data ?? []).filter((c) => !c.archived_at)
+  const topCampaigns = allCampaigns.filter((c) => !c.parent_id)
+  const groups = allCampaigns.filter((c) => !!campaign && c.parent_id === Number(campaign))
+  const teamLeads = rows.filter((r) => r.active && roleOfLevel(r.user_level) === 'team_lead')
+  const isLead = !customRole && levelRole(Number(level)) === 'team_lead'
+  const pickCampaign = (value: string) => { setCampaign(value); setGroup(''); setLeadGroups([]) }
+  // Choosing a Team Lead puts the agent in that lead's campaign and user group, which is what lets the lead see the agent.
+  const pickTeamLead = (value: string) => {
+    setTeamLead(value)
+    const ids = (assignments.data ?? []).filter((a) => String(a.user_id) === value).map((a) => a.campaign_id)
+    const child = allCampaigns.find((c) => ids.includes(c.id) && !!c.parent_id)
+    const whole = allCampaigns.find((c) => ids.includes(c.id) && !c.parent_id)
+    if (child) { setCampaign(String(child.parent_id)); setGroup(String(child.id)) } else if (whole) { setCampaign(String(whole.id)); setGroup('') }
   }
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    create.mutate({ name: name.trim(), email: email.trim(), password, level: Number(level), team, ...(customRole ? { customRole, sendLevel: ownLevel !== undefined } : {}), ...(works && campaign ? { campaigns: [Number(campaign)] } : {}), ...(works && did ? { did } : {}) })
+    // A Team Lead handles one or more groups of the campaign (none ticked: the whole campaign); an agent sits in one group.
+    const targets = isLead ? (leadGroups.length ? leadGroups : campaign ? [Number(campaign)] : []) : (group || campaign) ? [Number(group || campaign)] : []
+    create.mutate({ name: name.trim(), email: email.trim(), password, level: Number(level), ...(customRole ? { customRole, sendLevel: ownLevel !== undefined } : {}),
+      ...(works && targets.length ? { campaigns: targets } : {}), ...(works && !isLead && inboundDid.trim() ? { inboundDid: inboundDid.replace(/\D/g, '') } : {}),
+      ...(works && !isLead && outboundDid.trim() ? { outboundDid: outboundDid.replace(/\D/g, '') } : {}), ...(works && !isLead && extension.trim() ? { extensionNumber: extension.trim() } : {}) })
   }
   return (
-    <form className="vc-card vc-form" onSubmit={submit}>
-      <div className="vc-card-head"><h2>Add a new {preset.label}</h2></div>
-      <div className="vc-grid">
-        <label className="vc-row"><span className="vc-label">User (sign-in email)</span><input aria-label="User (sign-in email)" type="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-        <label className="vc-row"><span className="vc-label">Password</span><input aria-label="Password" type="password" autoComplete="new-password" required minLength={8} maxLength={72} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
-        <label className="vc-row"><span className="vc-label">Full Name</span><input aria-label="Full Name" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} /></label>
-        <label className="vc-row"><span className="vc-label">Role</span>
-          <select aria-label="Role" value={customRole || levelRole(Number(level))} onChange={(e) => pickRole(e.target.value)}>
-            <option value="agent">Agent (level 1)</option><option value="team_lead">Team Lead (level 2)</option>
-            {(customRoles.data ?? []).filter((r) => customLevel(r.name) !== undefined).sort((x, y) => (customLevel(x.name) ?? 0) - (customLevel(y.name) ?? 0)).map((r) => <option key={r.role} value={r.role}>{r.name}{customLevel(r.name) ? ' (level ' + customLevel(r.name) + ')' : ''}</option>)}
-            <option value="admin">Admin (level 7)</option>
-            {session?.role === 'super_admin' && <option value="super_admin">Super Admin (level 8)</option>}
-            {(customRoles.data ?? []).filter((r) => customLevel(r.name) === undefined).map((r) => <option key={r.role} value={r.role}>{r.name}</option>)}</select>
-          {customRole && ownLevel === undefined && <small>This role decides what the account may do; it has no level number.</small>}
-          {!customRole && !levelRole(Number(level)) && <small>The {levelName(Number(level))} role does not exist yet. Create it under Roles first.</small>}</label>
-        {!customRole && levelRole(Number(level)) === 'agent' && (
-          <label className="vc-row"><span className="vc-label">User Group</span><select aria-label="User Group" value={team} onChange={(e) => setTeam(e.target.value)}><option value="">None</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
-        )}
-        {works && (
-          <label className="vc-row"><span className="vc-label">Campaign</span><select aria-label="Campaign" value={campaign} onChange={(e) => setCampaign(e.target.value)}>
-            <option value="">None</option>{(campaigns.data ?? []).filter((c) => !c.archived_at).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-        )}
-        {works && (
-          <label className="vc-row"><span className="vc-label">DID (inbound + outbound)</span><select aria-label="DID" value={did} onChange={(e) => setDid(e.target.value)}>
-            <option value="">{freeDids.isPending ? 'Loading…' : (freeDids.data ?? []).length ? 'None' : 'No unassigned numbers'}</option>
-            {(freeDids.data ?? []).map((d) => <option key={d.number} value={d.number}>{d.display}{d.label ? ' · ' + d.label : ''}</option>)}</select></label>
-        )}
-      </div>
+    <form className="au-form" onSubmit={submit} autoComplete="off">
+      <section className="au-section" aria-label="Account">
+        <h3>Account</h3>
+        <div className="au-grid">
+          <Field label="Full name" wide><input required maxLength={100} value={name} placeholder="e.g. Ayesha Khan" autoComplete="off" onChange={(e) => setName(e.target.value)} /></Field>
+          <Field label="Sign-in email" hint={'The address this person signs in with. It must end with ' + EMAIL_DOMAIN + '.'}>
+            <input type="email" required maxLength={254} value={email} placeholder={'name' + EMAIL_DOMAIN} autoComplete="off" pattern={'[^@\\s]+' + EMAIL_DOMAIN.replace('.', '\\.')} title={'Use an address that ends with ' + EMAIL_DOMAIN}
+              onChange={(e) => setEmail(e.target.value.trim().toLowerCase())} />
+          </Field>
+          <Field label="Password" hint="At least 8 characters. Share it with the user; they can change it after signing in.">
+            <PasswordInput required minLength={8} maxLength={72} value={password} onChange={setPassword} />
+          </Field>
+        </div>
+        {customRole && ownLevel === undefined && <p className="au-note">This role decides what the account may do; it has no level number.</p>}
+        {!customRole && !levelRole(Number(level)) && <p className="au-note warn">The {levelName(Number(level))} role does not exist yet. Create it under Roles first.</p>}
+      </section>
+      {works && (
+        <section className="au-section" aria-label="Campaign">
+          <h3>Campaign</h3>
+          <div className="au-grid">
+            {!customRole && levelRole(Number(level)) === 'agent' && (
+              <Field label="Team Lead" hint="Picking a Team Lead puts the agent in that lead's campaign and user group, so the lead can see them.">
+                <select value={teamLead} onChange={(e) => pickTeamLead(e.target.value)}><option value="">None</option>{teamLeads.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
+              </Field>
+            )}
+            <Field label="Campaign">
+              <select value={campaign} onChange={(e) => pickCampaign(e.target.value)}><option value="">None</option>{topCampaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+            </Field>
+            {isLead && (
+              <fieldset className="au-field wide au-groups">
+                <legend className="au-label">User groups to handle<span className="au-hint" tabIndex={0} role="img" aria-label="The Team Lead sees only the agents, calls and live status of the groups ticked here. Tick none to cover the whole campaign." data-hint="The Team Lead sees only the agents, calls and live status of the groups ticked here. Tick none to cover the whole campaign."><Info aria-hidden="true" /></span></legend>
+                {!campaign ? <span className="au-note">Choose a campaign first.</span>
+                  : groups.length === 0 ? <span className="au-note">No groups in this campaign: the Team Lead covers the whole campaign.</span>
+                  : groups.map((c) => (
+                    <label key={c.id} className="au-check"><input type="checkbox" checked={leadGroups.includes(c.id)} onChange={(e) => setLeadGroups(e.target.checked ? [...leadGroups, c.id] : leadGroups.filter((id) => id !== c.id))} />{c.name}</label>
+                  ))}
+              </fieldset>
+            )}
+            {!isLead && (
+              <Field label="User group" hint="User groups are made inside a campaign. Leave it on the whole campaign to give no group.">
+                <select value={group} disabled={!campaign} onChange={(e) => setGroup(e.target.value)}>
+                  <option value="">{!campaign ? 'Choose a campaign first' : groups.length ? 'Whole campaign (no group)' : 'No groups in this campaign'}</option>{groups.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </Field>
+            )}
+          </div>
+        </section>
+      )}
+      {works && !isLead && (
+        <section className="au-section" aria-label="Phone">
+          <h3>Phone</h3>
+          <div className="au-grid">
+            <Field label="Extension" hint="The next free extension is filled in. Type another number to use it; one that belongs to another user is refused.">
+              <input inputMode="numeric" pattern="[0-9]{3,8}" maxLength={8} value={extension} placeholder={nextExtension.isPending ? 'Loading…' : 'e.g. 1006'} autoComplete="off"
+                onChange={(e) => { setExtensionTouched(true); setExtension(e.target.value.replace(/\D/g, '')) }} />
+            </Field>
+            <Field label="Inbound DID" hint="Calls to this number ring the extension. Choose a number from the DID inventory that nobody uses yet.">
+              <input list="free-dids-in" inputMode="tel" maxLength={20} value={inboundDid} placeholder={freeDids.isPending ? 'Loading…' : 'Optional'} autoComplete="off" onChange={(e) => setInboundDid(e.target.value)} />
+              <datalist id="free-dids-in">{(freeDids.data ?? []).map((d) => <option key={d.number} value={d.number}>{d.display}{d.label ? ' · ' + d.label : ''}</option>)}</datalist>
+            </Field>
+            <Field label="Outbound DID" hint="The caller ID shown when this extension dials out. Choose a number from the DID inventory that nobody uses yet.">
+              <input list="free-dids-out" inputMode="tel" maxLength={20} value={outboundDid} placeholder={freeDids.isPending ? 'Loading…' : 'Optional'} autoComplete="off" onChange={(e) => setOutboundDid(e.target.value)} />
+              <datalist id="free-dids-out">{(freeDids.data ?? []).map((d) => <option key={d.number} value={d.number}>{d.display}{d.label ? ' · ' + d.label : ''}</option>)}</datalist>
+            </Field>
+          </div>
+        </section>
+      )}
       {create.isError && <p className="vc-error" role="alert">{errorText(create.error)}</p>}
-      <div className="vc-actions"><Button type="submit" variant="primary" disabled={create.isPending}>{create.isPending ? 'Saving…' : 'Submit'}</Button></div>
+      <div className="au-actions"><Button type="submit" variant="primary" disabled={create.isPending}>{create.isPending ? 'Saving…' : 'Create ' + preset.label}</Button></div>
     </form>
   )
 }

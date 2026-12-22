@@ -7,6 +7,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('organizations/{organization}/unassigned-dids', [CampaignDidController::class, 'unassigned'])->whereNumber('organization')->name('campaign-dids.unassigned');
 
+Route::get('organizations/{organization}/next-extension', [CampaignDidController::class, 'nextExtension'])->whereNumber('organization')->name('campaign-dids.next-extension');
+
 Route::controller(CampaignDidController::class)->prefix('organizations/{organization}/campaign-dids')->whereNumber('organization')->group(function (): void {
     Route::get('', 'index')->name('campaign-dids.index');
     Route::post('', 'store')->name('campaign-dids.store');
