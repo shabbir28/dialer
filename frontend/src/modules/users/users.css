@@ -143,3 +143,5 @@
 .au-multi-btn:disabled { opacity: .6; cursor: not-allowed; }
 .au-multi-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .au-multi-list { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+
+.user-move { min-width: 190px; max-width: 240px; font-size: 12.5px; padding: 5px 8px; border-radius: 8px; }

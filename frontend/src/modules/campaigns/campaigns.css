@@ -206,3 +206,9 @@
 .vc-card-head .vc-head-right { margin-left: auto; }
 .vc-camp-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .vc-camp-line .vc-camp-add { margin-left: auto; }
+
+/* User groups: all row icons sit together at the right edge */
+.vc-table .vc-th-actions { text-align: right; width: 1%; white-space: nowrap; }
+.vc-table .vc-group-row td.vc-actions { text-align: right; width: 1%; white-space: nowrap; }
+.vc-table .vc-group-row .vc-actions .row-icons { justify-content: flex-end; align-items: center; gap: 6px; }
+.vc-group-row .cu-eye { display: inline-flex; align-items: center; justify-content: center; }

@@ -12,7 +12,6 @@ import type { WorkspacePage } from '../../workspace-types'
 import { labels, readDirectory, type DirectoryRow, type DirectoryTab } from './directory'
 import { OrganizationSettings } from './settings'
 import { AgentGroupEditor, callRouting, type CampaignChoice, type NumberChoice, type UserGroup } from './AgentGroupEditor'
-import { BulkGroupChange } from './BulkGroupChange'
 import { CampaignUserGroups } from '../campaigns/CampaignsModule'
 
 type Section = 'branches' | 'teams' | 'memberships' | 'settings'
@@ -72,13 +71,10 @@ function OrganizationPage() {
 function UserGroups() {
   const {orgId,organizations}=useWorkspace()
   const scope=organizations.find(item=>item.id===orgId)
-  const [bulk,setBulk]=useState(false)
   const {session}=useWorkspace()
   return scope?<>
     <PageHeader title="User Groups" description="The user groups made inside each campaign. Open a campaign to see its user groups." />
     {session?.permissions.includes('campaigns.read')&&<CampaignUserGroups key={'groups:'+scope.id} orgId={scope.id}/>}
-    <div className="mt-4"><Button onClick={()=>setBulk(!bulk)} aria-expanded={bulk}>Bulk Group Change</Button></div>
-    {bulk&&<BulkGroupChange orgId={scope.id} canChange={scope.role==='owner'}/>}
   </>:
     <EmptyState title="Select an organization">Choose a workspace to see its user groups.</EmptyState>
 }

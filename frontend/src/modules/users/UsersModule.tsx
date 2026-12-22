@@ -106,19 +106,51 @@ type Open = (id: number, screen: 'modify' | 'activity') => void
 
 function UserTable({ rows, groupOf, onOpen, canDelete, selfId, onDeleted }: { rows: Row[]; groupOf: (id: number) => string; onOpen: Open; canDelete: boolean; selfId?: number; onDeleted: () => Promise<unknown> | void }) {
   const paging = usePaging(rows, 10, 'users', true)
+  const { orgId, session, notify } = useWorkspace()
+  const cache = useQueryClient()
+  const canMove = !!session?.permissions.includes('identity.users.manage')
+  const campaignsQ = useQuery({ queryKey: ['identity', 'rank-campaigns', orgId], enabled: !!orgId, retry: false,
+    queryFn: ({ signal }) => readDirectory<Campaign>('/api/v1/organizations/' + orgId + '/campaigns', signal) })
+  const assignQ = useQuery({ queryKey: ['identity', 'campaign-assignments', orgId], enabled: !!orgId, retry: false,
+    queryFn: ({ signal }) => readDirectory<{ user_id: number; campaign_id: number }>('/api/v1/organizations/' + orgId + '/campaign-assignments', signal) })
+  const live = (campaignsQ.data ?? []).filter((c) => !c.archived_at)
+  const byId = new Map(live.map((c) => [c.id, c]))
+  const placement = (id: number) => {
+    const ids = (assignQ.data ?? []).filter((a) => a.user_id === id).map((a) => a.campaign_id).filter((c) => byId.has(c))
+    if (ids.length === 0) return ''
+    return ids.map((c) => { const x = byId.get(c)!; const parent = x.parent_id ? byId.get(x.parent_id) : undefined; return parent ? parent.name + ' › ' + x.name : x.name + ' (whole campaign)' }).join(', ')
+  }
+  const currentTarget = (id: number) => { const ids = (assignQ.data ?? []).filter((a) => a.user_id === id).map((a) => a.campaign_id).filter((c) => byId.has(c)); return ids.length === 1 ? String(ids[0]) : '' }
+  const move = useMutation({
+    mutationFn: ({ user, campaign }: { user: number; campaign: number }) => apiRequest('/api/v1/organizations/' + orgId + '/campaign-assignments/' + user, { method: 'PUT', body: JSON.stringify({ campaign_ids: [campaign] }) }),
+    onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['identity', 'campaign-assignments'] }); await cache.invalidateQueries({ queryKey: ['campaign-assignments'] }); notify('Moved to the new group') },
+    onError: (error) => notify(errorText(error)),
+  })
+  const parents = live.filter((c) => !c.parent_id)
   if (rows.length === 0) return <EmptyState title="No users found" />
   return (
     <>
       <div className="vc-scroll">
         <table className="vc-table">
-          <thead><tr><th>User ID</th><th>Full name</th><th>Level</th><th>Group</th><th>Active</th><th>Email</th><th className="user-actions-col">Actions</th></tr></thead>
+          <thead><tr><th>User ID</th><th>Full name</th><th>Level</th><th>Current group</th>{canMove && <th>Move to group</th>}<th>Active</th><th>Email</th><th className="user-actions-col">Actions</th></tr></thead>
           <tbody>
             {paging.rows.map((r) => (
               <tr key={r.id}>
                 <td className="vc-code">{r.id}</td>
                 <td>{r.name}</td>
                 <td title={levelName(r.user_level ?? 1)}>{r.user_level ?? '—'}</td>
-                <td>{groupOf(r.id) || '---ALL---'}</td>
+                <td>{placement(r.id) || groupOf(r.id) || '---ALL---'}</td>
+                {canMove && <td>{r.role === 'agent'
+                  ? <select className="user-move" aria-label={'Move ' + r.name + ' to group'} value={currentTarget(r.id)} disabled={move.isPending || !assignQ.data} onChange={(e) => { if (e.target.value) move.mutate({ user: r.id, campaign: Number(e.target.value) }) }}>
+                    <option value="" disabled>Choose a group</option>
+                    {parents.map((c) => (
+                      <optgroup key={c.id} label={c.name}>
+                        <option value={c.id}>{c.name} (whole campaign)</option>
+                        {live.filter((g) => g.parent_id === c.id).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                      </optgroup>
+                    ))}
+                  </select>
+                  : <span className="vc-muted">—</span>}</td>}
                 <td><span className={'vc-yn ' + (r.active ? 'y' : 'n')}>{r.active ? 'Y' : 'N'}</span></td>
                 <td className="vc-statuses">{r.email}</td>
                 <td className="user-actions-col"><UserActions row={r} onOpen={onOpen} canDelete={canDelete} selfId={selfId} onDeleted={onDeleted} /></td>

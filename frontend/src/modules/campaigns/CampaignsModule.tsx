@@ -200,8 +200,9 @@ function CampaignList({ base, canEdit, rows, onModify, groups = false }: { base:
         <td>{s.auto_dial_level}</td>
         <td>{s.lead_order}</td>
         <td className="vc-statuses">{s.dial_statuses}</td></>}
-        <td className="vc-users"><CampaignUsersButton row={r} rows={rows} /></td>
+        {!groups && <td className="vc-users"><CampaignUsersButton row={r} rows={rows} /></td>}
         <td className="vc-actions"><RowActions name={r.name}>
+          {groups && <CampaignUsersButton row={r} rows={rows} />}
           <Button onClick={() => onModify(r.id)}>Settings</Button>
           {canEdit && <Button onClick={() => { setNewName(r.name); setRenaming(r) }}>Rename</Button>}
           {canEdit && <Button variant="danger" onClick={() => setDeleting(r)}>Delete</Button>}
@@ -225,7 +226,7 @@ function CampaignList({ base, canEdit, rows, onModify, groups = false }: { base:
         <div className="vc-scroll">
           <table className="vc-table">
             <thead>{groups
-              ? <tr><th>Campaign / user group</th><th>View users</th><th>Actions</th></tr>
+              ? <tr><th>Campaign / user group</th><th className="vc-th-actions">Actions</th></tr>
               : <tr><th>Campaign</th><th>Numbers</th><th>Active</th><th>Bot</th><th>Group</th><th>Dial method</th><th>Level</th><th>Lead order</th><th>Dial statuses</th><th>View users</th><th>Actions</th></tr>}</thead>
             <tbody>
               {groups ? campaigns.flatMap((campaign) => {
@@ -233,7 +234,7 @@ function CampaignList({ base, canEdit, rows, onModify, groups = false }: { base:
                 const open = opened.has(campaign.id)
                 return [
                   <tr key={'campaign:' + campaign.id} className="vc-camp-row">
-                    <td colSpan={3}>
+                    <td colSpan={2}>
                       <div className="vc-camp-line">
                         <button type="button" className="vc-camp-toggle" aria-expanded={open} onClick={() => toggleCampaign(campaign.id)}>
                           {open ? <ChevronDown size={15} aria-hidden="true" /> : <ChevronRight size={15} aria-hidden="true" />}<b>{campaign.name}</b>
@@ -244,7 +245,7 @@ function CampaignList({ base, canEdit, rows, onModify, groups = false }: { base:
                     </td>
                   </tr>,
                   ...(!open ? [] : list.length ? list.map(renderRow)
-                    : [<tr key={'empty:' + campaign.id}><td colSpan={3} className="vc-muted vc-camp-empty">No user groups in {campaign.name} yet.</td></tr>]),
+                    : [<tr key={'empty:' + campaign.id}><td colSpan={2} className="vc-muted vc-camp-empty">No user groups in {campaign.name} yet.</td></tr>]),
                 ]
               }) : paged.rows.map(renderRow)}
             </tbody>
