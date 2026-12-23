@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The dialer settings of a whole campaign (its groups follow it). Dial level 1 to 25 decides how many calls ring together:
- * level 1 rings 1 call, level 2 rings 10, level 3 rings 20 and every level after that adds 10 (level n rings (n - 1) x 10).
+ * level 1 rings 1 call, level 2 rings 15, level 3 rings 20, level 4 rings 30, level 5 rings 45, level 6 rings 60 and the
+ * levels after that climb to 600 calls at level 25 (see CALLS).
  */
 final class CampaignDialerSettings
 {
@@ -19,11 +20,14 @@ final class CampaignDialerSettings
     public const MIN_TIMEOUT = 10;
     public const MAX_TIMEOUT = 90;
 
+    /** Calls that ring together at each dial level, level 1 first. */
+    private const CALLS = [1, 15, 20, 30, 45, 60, 80, 100, 125, 150, 175, 200, 230, 260, 290, 320, 350, 380, 410, 440, 470, 500, 530, 560, 600];
+
     public static function hopperTarget(int $level): int
     {
         $level = max(self::MIN_LEVEL, min(self::MAX_LEVEL, $level));
 
-        return $level === 1 ? 1 : ($level - 1) * 10;
+        return self::CALLS[$level - 1];
     }
 
     /** The campaign the settings live on: a group follows the campaign it belongs to. */

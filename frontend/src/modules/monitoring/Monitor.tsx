@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Headphones, Square } from 'lucide-react'
 import { apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 import { ErrorState, Skeleton } from '../../ui'
-import { readDirectory } from '../organizations/directory'
+import { DialerTune } from './DialerTune'
 import { useMonitoringStream } from './useMonitoringStream'
 import { useListenPhone } from './useListenPhone'
 import type { BrowserPhoneDetails } from '../management/browserPhone'
@@ -13,8 +13,6 @@ import type { AgentStatus, MainReport } from './types'
 import './realtime.css'
 
 const REFRESH_CHOICES = [1, 3, 5, 10, 30, 0]
-const DIAL_LEVELS = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 8, 10, 15, 20, 25, 30, 40]
-type CampaignRow = { id: number; parent_id?: number | null; configuration: { revision: number; options: Record<string, unknown> } }
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const clock = (seconds: number) => `${pad(Math.floor(seconds / 60))}:${pad(seconds % 60)}`
@@ -89,7 +87,6 @@ export default function Monitor() {
   useEffect(() => { if (report?.campaigns) setCampaignList(report.campaigns) }, [report?.campaigns])
   const elapsed = Math.max(0, Math.floor((now - query.dataUpdatedAt) / 1000))
 
-  const canTune = !!session?.permissions.includes('campaigns.manage')
   // Live listening: the supervisor's own softphone rings, and this page answers it silently.
   const canListen = !!session?.permissions.includes('monitoring.listen')
   const phoneDetails = useQuery({ queryKey: ['listen-phone', orgId, session?.id], enabled: canListen && !!orgId, retry: false,
@@ -126,36 +123,6 @@ export default function Monitor() {
     if (phoneDetails.data && !phoneDetails.data.available) { setListenNote('Listening needs an extension of your own with live calling on. Ask an administrator to assign one.'); return }
     setWantListen(true); setWaitingFor(agentId)
   }
-  const [level, setLevel] = useState('')
-  useEffect(() => {
-    setLevel(report?.settings.dial_level == null ? '' : String(report.settings.dial_level))
-  }, [report?.settings.dial_level, campaign])
-  const levels = useMemo(() => {
-    const current = report?.settings.dial_level
-    return current != null && !DIAL_LEVELS.includes(current) ? [...DIAL_LEVELS, current].sort((a, b) => a - b) : DIAL_LEVELS
-  }, [report?.settings.dial_level])
-  const apply = useMutation({
-    mutationFn: async () => {
-      const ids = (report?.campaigns ?? []).filter((c) => !campaign || c.id === Number(campaign) || c.parent_id === Number(campaign)).map((c) => c.id)
-      const rows = await readDirectory<CampaignRow>(base + '/campaigns', new AbortController().signal)
-      for (const id of ids) {
-        const row = rows.find((r) => r.id === id)
-        if (!row) continue
-        await apiRequest(base + '/campaigns/' + id, {
-          method: 'PATCH',
-          body: JSON.stringify({ expected_revision: row.configuration.revision, options: { ...row.configuration.options, dial_level: Number(level) } }),
-        })
-      }
-    },
-    onSuccess: () => cache.invalidateQueries({ queryKey: ['monitoring-main', session?.id, orgId] }),
-  })
-  const scopedCount = (report?.campaigns ?? []).filter((c) => !campaign || c.id === Number(campaign) || c.parent_id === Number(campaign)).length
-  const confirmApply = () => {
-    if (!level) return
-    if (scopedCount > 1 && !window.confirm(`Set the dial level to ${level} on ${scopedCount} campaigns?`)) return
-    apply.mutate()
-  }
-
   if (!orgId) return <Skeleton label="Loading live monitoring" />
   if (query.isPending) return <Skeleton label="Loading live monitoring" />
   if (query.isError && !report) return <ErrorState message="The live report could not be loaded." retry={() => void query.refetch()} />
@@ -186,13 +153,7 @@ export default function Monitor() {
             {groups.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </label>
-        <label className="rt-inline">Dial Level:
-          <select aria-label="Dial level" value={level} onChange={(e) => setLevel(e.target.value)} disabled={!canTune}>
-            {level === '' && <option value="">—</option>}
-            {levels.map((v) => <option key={v} value={v}>{v}</option>)}
-          </select>
-        </label>
-        <button type="button" className="rt-apply" onClick={confirmApply} disabled={!canTune || !level || apply.isPending}>{apply.isPending ? 'Applying…' : 'Apply'}</button>
+        <DialerTune campaignId={parentCampaign} />
         <span className="rt-dialer"><i className={report.settings.dialer === 'ON' ? 'on' : ''} />DIALLER {report.settings.dialer}</span>
         <span className="rt-spacer" />
         <button type="button" className="rt-reload" onClick={() => void query.refetch()} disabled={query.isFetching}>RELOAD NOW</button>
@@ -205,7 +166,6 @@ export default function Monitor() {
           {socketLive ? 'Live updates connected' : 'Waiting for the live connection'} <i className={socketLive ? 'on' : 'warn'} />
         </span>
       </section>
-      {apply.isError && <p className="rt-error" role="alert">The dial level could not be saved. Reload and try again.</p>}
 
       <section className="rt-options">
         <div className="rt-scope"><b>Report options</b> · {report.scope.campaign_id ? report.scope.label : 'all campaigns'} · {report.scope.team ?? 'all user groups'} · all in-groups</div>

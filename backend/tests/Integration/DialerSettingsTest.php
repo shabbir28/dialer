@@ -36,7 +36,9 @@ final class DialerSettingsTest extends WorkspaceTestCase
 
     public function test_the_dial_level_ladder_gives_ten_calls_for_level_one_and_grows_to_level_25(): void
     {
-        self::assertSame([1, 10, 20, 30, 40, 50, 60, 70], array_map(fn (int $l): int => CampaignDialerSettings::hopperTarget($l), range(1, 8)));
+        self::assertSame([1, 15, 20, 30, 45, 60, 80, 100], array_map(fn (int $l): int => CampaignDialerSettings::hopperTarget($l), range(1, 8)));
+        self::assertSame(600, CampaignDialerSettings::hopperTarget(25));
+        self::assertCount(25, array_unique(array_map(fn (int $l): int => CampaignDialerSettings::hopperTarget($l), range(1, 25))));
         self::assertGreaterThan(CampaignDialerSettings::hopperTarget(24), CampaignDialerSettings::hopperTarget(25));
     }
 

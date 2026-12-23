@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { Button, EmptyState, ErrorState, PageHeader, Skeleton, Status } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
 import { apiRequest } from '../../workspace-api'
@@ -76,8 +76,6 @@ function CampaignRow({ campaign, options, url }: { campaign: CampaignSettings; o
     },
     onError: (cause) => notify(cause instanceof Error ? cause.message : 'Could not save the dialer settings'),
   })
-  const seconds = Number(timeout),
-    timeoutOk = /^\d+$/.test(timeout) && seconds >= options.timeout.min && seconds <= options.timeout.max
   const zoneShort = (key: string) => options.time_zones.find((z) => z.key === key)?.label.replace(/ \(.*\)/, '') ?? key
   return (
     <>
@@ -91,38 +89,6 @@ function CampaignRow({ campaign, options, url }: { campaign: CampaignSettings; o
           </div>
         </td>
         <td>
-          <select className="dset-select" aria-label={campaign.name + ' dial level'} value={level} onChange={(event) => setLevel(Number(event.target.value))}>
-            {options.dial_levels.map((l) => (
-              <option key={l.level} value={l.level}>
-                Level {l.level} · {l.calls} {l.calls === 1 ? 'call' : 'calls'}
-              </option>
-            ))}
-          </select>
-        </td>
-        <td>
-          <label className="dset-timeout" title={'Unanswered calls become NA after this many seconds (' + options.timeout.min + '–' + options.timeout.max + ')'}>
-            <input
-              type="text"
-              inputMode="numeric"
-              autoComplete="off"
-              maxLength={2}
-              aria-label={campaign.name + ' dial timeout in seconds'}
-              aria-invalid={!timeoutOk}
-              value={timeout}
-              onChange={(event) => setTimeoutValue(event.target.value.replace(/\D/g, ''))}
-            />
-            <span>sec</span>
-            <span className="dset-arrows">
-              <button type="button" tabIndex={-1} aria-label="Longer timeout" onClick={() => setTimeoutValue(String(Math.min(options.timeout.max, (timeoutOk ? seconds : options.timeout.default) + 1)))}>
-                <ChevronUp size={12} aria-hidden="true" />
-              </button>
-              <button type="button" tabIndex={-1} aria-label="Shorter timeout" onClick={() => setTimeoutValue(String(Math.max(options.timeout.min, (timeoutOk ? seconds : options.timeout.default) - 1)))}>
-                <ChevronDown size={12} aria-hidden="true" />
-              </button>
-            </span>
-          </label>
-        </td>
-        <td>
           <button type="button" className="dset-cover" aria-expanded={open} onClick={() => setOpen(!open)}>
             <span>
               <b>{summarize(zones, 'All zones', zoneShort)}</b>
@@ -132,14 +98,14 @@ function CampaignRow({ campaign, options, url }: { campaign: CampaignSettings; o
           </button>
         </td>
         <td className="dset-act">
-          <Button variant="primary" disabled={save.isPending || !timeoutOk} onClick={() => save.mutate()}>
+          <Button variant="primary" disabled={save.isPending} onClick={() => save.mutate()}>
             {save.isPending ? 'Saving…' : 'Save'}
           </Button>
         </td>
       </tr>
       {open && (
         <tr className="dset-row-open">
-          <td colSpan={5}>
+          <td colSpan={3}>
             <div className="dset-picker">
               <div>
                 <h3>
@@ -173,8 +139,7 @@ function CampaignRow({ campaign, options, url }: { campaign: CampaignSettings; o
                 </div>
               </div>
               <p className="dset-hint">
-                Level {level} rings <b>{calls}</b> {calls === 1 ? 'call' : 'calls'} together while agents are ready. Nobody picking up within the timeout is disposed as NA.
-                {!timeoutOk && <b className="dset-bad"> Timeout must be {options.timeout.min}–{options.timeout.max} seconds.</b>}
+                This campaign rings <b>{calls}</b> {calls === 1 ? 'call' : 'calls'} together (level {level}) and gives up after {timeout} seconds. Change the dial level and dial timeout on Call Monitoring.
               </p>
             </div>
           </td>
@@ -273,7 +238,7 @@ export function DialerSettings() {
   if (!orgId) return <EmptyState title="Select an organization" />
   return (
     <div className="sc dset-page">
-      <PageHeader title="Dialer Settings" description="Dial level, dial timeout, time zones and states for each whole campaign, and the live hopper." />
+      <PageHeader title="Dialer Settings" description="Time zones and states for each whole campaign, and the live hopper. Dial level and dial timeout are on Call Monitoring." />
       <nav className="sc-tabs" aria-label="Dialer settings screens">
         <button type="button" className={tab === 'settings' ? 'on' : ''} onClick={() => setParams({})}>Campaign settings</button>
         <button type="button" className={tab === 'hopper' ? 'on' : ''} onClick={() => setParams({ tab: 'hopper' })}>Hopper (live)</button>
@@ -292,8 +257,6 @@ export function DialerSettings() {
             <thead>
               <tr>
                 <th>Campaign</th>
-                <th>Dial level</th>
-                <th>Timeout</th>
                 <th>Calls only to</th>
                 <th />
               </tr>

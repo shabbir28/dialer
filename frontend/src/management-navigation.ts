@@ -110,6 +110,7 @@ export const managementMenu = [
       ['/global-settings', 'Global Settings'],
     ],
   },
+  { name: 'Messages', links: [['/messages', 'Messages']] },
 ] satisfies { name: string; links: [string, string][] }[]
 
 export const menuLabels = new Map(managementMenu.flatMap((group) => group.links))
