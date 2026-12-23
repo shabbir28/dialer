@@ -19,6 +19,10 @@ final class TrunkHealth
     /** Calls read per request, and how far back. */
     private const SCAN = 500;
     private const DAYS = 7;
+    /** A call still in progress is only listed for this long (a call that never got an end event stays out of the list after that). */
+    private const LIVE_MINUTES = 30;
+    /** An outbound call with no ringing or answer after this many seconds is reported while it is still going. */
+    private const LIVE_SILENT_SECONDS = 8;
 
     public function __construct(private readonly SipOptionsProbe $probe) {}
 
@@ -44,13 +48,16 @@ final class TrunkHealth
      * The recent calls on a trunk that did not reach the other party, newest first, each with the side to look at (carrier,
      * server, customer, number or agent) and why, from what the call server reported for the call's legs.
      *
-     * @return list<array{at: string, direction: string, trunk: string, result: string, seconds: int, number: ?string, side: string, reason: string, cause: ?string, ringing: ?bool, ping_ms: ?int}>
+     * @return list<array{at: string, direction: string, trunk: string, result: string, seconds: int, number: ?string, side: string, reason: string, cause: ?string, ringing: ?bool, ping_ms: ?int, live: bool}>
      */
     public function errors(int $organization): array
     {
-        $calls = DB::table('call_records')->where('organization_id', $organization)->where('state', 'completed')
-            ->where('started_at', '>=', now()->subDays(self::DAYS))->orderByDesc('started_at')->orderByDesc('id')->limit(self::SCAN)
-            ->get(['id', 'direction', 'started_at', 'customer_number']);
+        // Finished calls of the last days, and the calls still in progress, so a call with a problem shows up while it is happening.
+        $calls = DB::table('call_records')->where('organization_id', $organization)
+            ->where(fn ($query) => $query->where(fn ($done) => $done->where('state', 'completed')->where('started_at', '>=', now()->subDays(self::DAYS))
+                ->orWhere(fn ($live) => $live->where('state', '!=', 'completed')->where('started_at', '>=', now()->subMinutes(self::LIVE_MINUTES))))
+            )->orderByDesc('started_at')->orderByDesc('id')->limit(self::SCAN)
+            ->get(['id', 'direction', 'started_at', 'customer_number', 'state']);
         $legs = DB::table('call_legs')->whereIn('call_id', $calls->pluck('id')->all() ?: [0])->get()->groupBy('call_id');
         $errors = [];
         $pings = [];
@@ -73,11 +80,12 @@ final class TrunkHealth
             if ($trunk === null) {
                 continue;   // an internal call between extensions: not a trunk error
             }
-            $why = CallFailure::explain($trunk[1], $agent, (string) $call->direction, $call->customer_number);
+            $live = $call->state !== 'completed';
+            $why = $live ? $this->liveProblem($trunk[1], (string) $call->direction) : CallFailure::explain($trunk[1], $agent, (string) $call->direction, $call->customer_number);
             if ($why === null) {
                 continue;
             }
-            $errors[] = ['at' => \Carbon\CarbonImmutable::parse($call->started_at)->utc()->toISOString(), 'direction' => (string) $call->direction, 'trunk' => $trunk[0],
+            $errors[] = ['live' => $live, 'at' => \Carbon\CarbonImmutable::parse($call->started_at)->utc()->toISOString(), 'direction' => (string) $call->direction, 'trunk' => $trunk[0],
                 'number' => $call->customer_number ? MonitoringReport::mask((string) $call->customer_number) : null] + $why
                 + ['ping_ms' => $pings[$this->hostOf($trunk[0]) ?? ''] ?? null];
             if (count($errors) >= self::ERRORS) {
@@ -86,6 +94,35 @@ final class TrunkHealth
         }
 
         return $errors;
+    }
+
+    /**
+     * A problem with an outbound call that is still going: the trunk leg has been up for a while with no ringing and no answer,
+     * or the carrier's own equipment answered at once. Nothing is reported for a call that is ringing or talking normally.
+     *
+     * @return array{result: string, side: string, reason: string, cause: ?string, ringing: ?bool, seconds: int}|null
+     */
+    private function liveProblem(object $trunk, string $direction): ?array
+    {
+        if ($direction !== 'outbound' || $trunk->started_at === null) {
+            return null;
+        }
+        $start = \Carbon\CarbonImmutable::parse((string) $trunk->started_at);
+        $seconds = max(0, (int) $start->diffInSeconds(now(), true));
+        if ($trunk->answered_at !== null) {
+            $delay = (int) $start->diffInSeconds(\Carbon\CarbonImmutable::parse((string) $trunk->answered_at), true);
+
+            return $delay <= CallFailure::EARLY_ANSWER_SECONDS
+                ? ['result' => 'answered by carrier', 'side' => 'carrier', 'cause' => null, 'ringing' => null, 'seconds' => $seconds,
+                    'reason' => 'In progress: the carrier answered '.$delay.' s after the call left us, too fast for a person. An announcement or intercept on the carrier side answered, not the customer.']
+                : null;
+        }
+        if ($trunk->ringing_at !== null || $trunk->progress_at !== null || $seconds < self::LIVE_SILENT_SECONDS) {
+            return null;
+        }
+
+        return ['result' => 'no ringing', 'side' => 'carrier', 'cause' => null, 'ringing' => false, 'seconds' => $seconds,
+            'reason' => 'In progress: the carrier has sent no ringing for '.$seconds.' s. The call may not be reaching the customer.'];
     }
 
     /** The address a call-server trunk name stands for: a generated trunk (trk-66-135-28-68) names its address, the carrier trunk is set in config. */

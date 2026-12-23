@@ -5,7 +5,7 @@ import { Button, ErrorState, Status } from '../../ui'
 export type TrunkHealthData = {
   trunks: { name: string; code: string | null; host: string | null; port: number | null; status: string | null; latency_ms: number | null; reachable: boolean | null }[]
   errors: { at: string; direction: 'inbound' | 'outbound'; trunk: string; result: string; seconds: number; number: string | null
-    side: 'carrier' | 'server' | 'customer' | 'number' | 'agent' | 'unknown'; reason: string; cause: string | null; ringing: boolean | null; ping_ms?: number | null }[]
+    side: 'carrier' | 'server' | 'customer' | 'number' | 'agent' | 'unknown'; reason: string; cause: string | null; ringing: boolean | null; ping_ms?: number | null; live?: boolean }[]
   checked_at: string
 }
 
@@ -61,7 +61,7 @@ export function TrunkHealthPanel({ health }: { health: UseQueryResult<{ data: Tr
             {data.errors.map((error, index) => <tr key={error.at + index}>
               <td className="th-when">{when.format(new Date(error.at))}<small>{error.direction === 'inbound' ? 'Inbound' : 'Outbound'} · {error.trunk}</small></td>
               <td className="th-nowrap">{error.number ?? '—'}</td>
-              <td className="th-nowrap">{error.result}</td>
+              <td className="th-nowrap">{error.result}{error.live && <span className="th-live">Live</span>}</td>
               <td><span className={'th-side th-side-' + SIDES[error.side][1]}>{SIDES[error.side][0]}</span></td>
               <td className="th-why">{error.reason}{(error.cause || error.ringing !== null) && <small>
                 {[error.cause, error.ringing === null ? null : error.ringing ? 'Ringing was reported' : 'No ringing reported'].filter(Boolean).join(' · ')}</small>}</td>

@@ -25575,6 +25575,10 @@
                                 ],
                                 "description": "Whether the far end reported ringing or early media; null for calls from before this was recorded."
                               },
+                              "live": {
+                                "type": "boolean",
+                                "description": "True while the call is still in progress (a problem found as it happens); false for a finished call."
+                              },
                               "ping_ms": {
                                 "type": [
                                   "integer",

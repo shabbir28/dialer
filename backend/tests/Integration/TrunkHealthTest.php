@@ -9,6 +9,27 @@ use App\Modules\Workspace\ConfigurationRecord;
 
 final class TrunkHealthTest extends WorkspaceTestCase
 {
+    public function test_a_call_with_a_problem_is_listed_while_it_is_still_going(): void
+    {
+        [$user, $org] = $this->member('owner', 'admin');
+        ConfigurationRecord::forceCreate(['organization_id' => $org->id, 'kind' => 'extension-profiles', 'name' => 'Line 1002', 'version' => 1,
+            'fields' => ['number' => '1002', 'status' => 'Active', 'softphone' => 'Yes']]);
+        $tracker = app(\App\Modules\CallControl\LiveCallTracker::class);
+        $this->travelTo(now()->startOfMinute());
+        $tracker->handle(['Event' => 'DialBegin', 'Channel' => 'PJSIP/1002-00000002', 'DestChannel' => 'PJSIP/carrier-00000003', 'Linkedid' => 'live1', 'Exten' => '12025550101']);
+        $this->asMember($user);
+        $url = '/api/v1/organizations/'.$org->id.'/carrier-assets/health';
+        $this->getJson($url)->assertOk()->assertJsonCount(0, 'data.errors');   // only just dialed: nothing to report yet
+        $this->travelTo(now()->addSeconds(12));
+        $row = $this->getJson($url)->assertOk()->assertJsonCount(1, 'data.errors')->json('data.errors.0');
+        self::assertTrue($row['live']);
+        self::assertSame(['no ringing', 'carrier'], [$row['result'], $row['side']]);
+        self::assertStringContainsString('In progress', $row['reason']);
+        $tracker->handle(['Event' => 'DialState', 'DialStatus' => 'RINGING', 'Channel' => 'PJSIP/carrier-00000003', 'DestChannel' => 'PJSIP/carrier-00000003']);
+        $this->getJson($url)->assertOk()->assertJsonCount(0, 'data.errors');   // ringing: the call is going normally
+        $this->travelBack();
+    }
+
     public function test_trunk_latency_and_call_errors_with_their_reason_are_listed_read_only_and_scoped_to_members(): void
     {
         [$user, $org] = $this->member('owner', 'admin');
