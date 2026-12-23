@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarClock, ChevronLeft, ChevronRight, Copy, Download, Layers, Megaphone, Minus, MoreHorizontal, PhoneOff, Plus, Search, ShieldCheck, Trash2, X } from 'lucide-react'
+import { Ban, CalendarPlus, ChevronLeft, ChevronRight, Copy, Download, MoreHorizontal, Plus, Search, ShieldCheck, Trash2, X } from 'lucide-react'
 import { Button, EmptyState, Modal } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
 import { ApiError, apiRequest } from '../../workspace-api'
@@ -128,9 +128,9 @@ export function DncNumbers() {
 
       <div className="dnc-stats" role="group" aria-label="Show">
         <button type="button" className={'dnc-stat' + (filter === ALL && !todayOnly ? ' on' : '')} aria-pressed={filter === ALL && !todayOnly} onClick={() => choose(ALL)}>
-          <span className="dnc-stat-icon red"><PhoneOff aria-hidden="true" /></span><span className="dnc-stat-text"><small>Total blocked</small><i>never dialed</i></span><b>{value(allTotal?.data)}</b></button>
+          <span className="dnc-stat-icon red"><Ban aria-hidden="true" /></span><span className="dnc-stat-text"><small>Total blocked</small><i>never dialed</i></span><b>{value(allTotal?.data)}</b></button>
         <button type="button" className={'dnc-stat' + (todayOnly ? ' on' : '')} aria-pressed={todayOnly} onClick={() => choose(ALL, !todayOnly)}>
-          <span className="dnc-stat-icon green"><CalendarClock aria-hidden="true" /></span><span className="dnc-stat-text"><small>Added today</small><i>since midnight</i></span><b>{today?.data === undefined ? '—' : today.data > 0 ? '+' + today.data.toLocaleString() : '0'}</b></button>
+          <span className="dnc-stat-icon green"><CalendarPlus aria-hidden="true" /></span><span className="dnc-stat-text"><small>Added today</small><i>since midnight</i></span><b>{today?.data === undefined ? '—' : today.data > 0 ? '+' + today.data.toLocaleString() : '0'}</b></button>
         <button type="button" className={'dnc-stat' + (filter === '' && !todayOnly ? ' on' : '')} aria-pressed={filter === '' && !todayOnly} onClick={() => choose('')}>
           <span className="dnc-stat-icon blue"><ShieldCheck aria-hidden="true" /></span><span className="dnc-stat-text"><small>Internal list</small><i>blocks every campaign</i></span><b>{value(perList[0]?.data)}</b></button>
       </div>
@@ -138,10 +138,10 @@ export function DncNumbers() {
       <section className="dnc-panel" aria-label="DNC numbers">
         <div className="dnc-panel-bar">
           <div className="dnc-filter" role="tablist" aria-label="Show the numbers of">
-            <button type="button" role="tab" aria-selected={filter === ALL} className={filter === ALL ? 'on' : ''} onClick={() => choose(ALL, todayOnly)}><Layers aria-hidden="true" />All<em>{value(allTotal?.data)}</em></button>
+            <button type="button" role="tab" aria-selected={filter === ALL} className={filter === ALL ? 'on' : ''} onClick={() => choose(ALL, todayOnly)}>All<em>{value(allTotal?.data)}</em></button>
             {tops.map((l, index) => (
               <button key={l.id || 'internal'} type="button" role="tab" aria-selected={filter === l.id} className={filter === l.id ? 'on' : ''} onClick={() => choose(l.id, todayOnly)}>
-                {l.id ? <Megaphone aria-hidden="true" /> : <ShieldCheck aria-hidden="true" />}{l.name}<em>{value(perList[index]?.data)}</em></button>
+                {l.name}<em>{value(perList[index]?.data)}</em></button>
             ))}
           </div>
           {todayOnly && <button type="button" className="dnc-chip" onClick={() => choose(filter)} aria-label="Show every day, not only today">Added today<X aria-hidden="true" /></button>}
@@ -179,7 +179,7 @@ export function DncNumbers() {
                   <tr key={key(row)} className={(isNew ? 'is-new ' : '') + (on ? 'is-picked' : '')}>
                     {canEdit && <td className="dnc-check"><input type="checkbox" aria-label={'Select ' + showPhone(row.phone)} checked={on}
                       onChange={() => setPicked(on ? picked.filter((p) => key(p) !== key(row)) : [...picked, row])} /></td>}
-                    <td><span className="dnc-number"><span className="dnc-dot" aria-hidden="true"><PhoneOff /></span><b>{showPhone(row.phone)}</b>{isNew && <span className="dnc-new">New</span>}</span></td>
+                    <td><span className="dnc-number"><b>{showPhone(row.phone)}</b>{isNew && <span className="dnc-new">New</span>}</span></td>
                     <td><span className={'dnc-badge' + (row.campaign_id === null ? ' internal' : '')}>{row.campaign_id === null ? 'Internal' : nameOf(rowList(row))}</span></td>
                     <td className="dnc-muted" title={new Date(row.added_at).toLocaleString()}>{ago(row.added_at)}</td>
                     <td className="dnc-act"><RowMenu name={showPhone(row.phone)} items={[
@@ -283,8 +283,8 @@ function NumbersEditor({ base, lists, initialList, onClose, onAdded }: {
     <Modal title={mode === 'add' ? 'Add numbers to DNC' : 'Remove numbers from DNC'} onClose={() => { if (!save.isPending) onClose() }}>
       <form className="dnc-editor" onSubmit={submit}>
         <div className="dnc-seg" role="radiogroup" aria-label="Add or remove">
-          <label><input type="radio" name="dnc-mode" checked={mode === 'add'} onChange={() => setMode('add')} /><span><Plus aria-hidden="true" />Add</span></label>
-          <label><input type="radio" name="dnc-mode" checked={mode === 'delete'} onChange={() => setMode('delete')} /><span><Minus aria-hidden="true" />Remove</span></label>
+          <label><input type="radio" name="dnc-mode" checked={mode === 'add'} onChange={() => setMode('add')} /><span>Add</span></label>
+          <label><input type="radio" name="dnc-mode" checked={mode === 'delete'} onChange={() => setMode('delete')} /><span>Remove</span></label>
         </div>
         <label className="dnc-field"><span>{mode === 'add' ? 'Add to' : 'Remove from'}</span>
           <select value={target} onChange={(e) => setTarget(e.target.value)}>
