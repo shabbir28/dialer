@@ -8,9 +8,6 @@ import '../scripts/scripts.css'
 import '../call-times/call-times.css'
 import './dnc.css'
 
-/** VICIdial's choices that change several campaign DNC lists at once (add or remove only). */
-const SEVERAL: [string, string][] = [['ALL_CAMPAIGNS', 'Every campaign list'], ['ALL_ACTIVE_CAMPAIGNS', 'Lists of active campaigns'],
-  ['ALL_DNC_CAMPAIGNS', 'Campaigns with Use Campaign DNC on'], ['ALL_ACTIVE_DNC_CAMPAIGNS', 'Active campaigns with Use Campaign DNC on']]
 const PAGE = 25
 const ALL = 'all'
 interface Result { mode: 'add' | 'delete'; lists?: number; added?: number; already_listed?: number; deleted?: number; not_listed?: number; invalid: number }
@@ -205,7 +202,7 @@ export function DncNumbers() {
         </div>}
       </section>
 
-      {adding && <NumbersEditor base={base} lists={lists} initialList={filter === ALL ? '' : filter} onClose={() => setAdding(false)}
+      {adding && <NumbersEditor base={base} lists={tops} initialList={filter === ALL ? '' : filter} onClose={() => setAdding(false)}
         onAdded={(phones, listId) => {
           setFresh(phones.map(lastTen)); setPicked([])
           if (filter !== ALL && filter !== listId && !groupsOf(filter).includes(listId)) { setFilter(ALL); setTodayOnly(false) }
@@ -256,7 +253,7 @@ function RowMenu({ name, items }: { name: string; items: { label: string; icon: 
   </>
 }
 
-/** Add or remove several numbers: on one list, or on several campaign lists at once. */
+/** Add or remove numbers on the internal list or one campaign's list. */
 function NumbersEditor({ base, lists, initialList, onClose, onAdded }: {
   base: string; lists: DncList[]; initialList: string; onClose: () => void; onAdded: (phones: string[], listId: string) => void
 }) {
@@ -267,18 +264,17 @@ function NumbersEditor({ base, lists, initialList, onClose, onAdded }: {
   const [text, setText] = useState('')
   const entered = text.split(/[\r\n,;]+/).map((n) => n.trim()).filter(Boolean)
   const valid = entered.filter(isPhone)
-  const several = SEVERAL.some(([k]) => k === target)
-  const targetName = several ? SEVERAL.find(([k]) => k === target)![1] : target ? lists.find((l) => l.id === target)?.name + ' DNC list' : 'Internal DNC list'
+  const targetName = target ? lists.find((l) => l.id === target)?.name + ' DNC list' : 'Internal DNC list'
   const save = useMutation({
     mutationFn: async () => (await apiRequest<Result>(base, { method: 'POST', body: JSON.stringify({
-      mode, ...(several ? { list: target } : target ? { campaign_id: Number(target) } : {}), numbers: entered }) })).data,
+      mode, ...(target ? { campaign_id: Number(target) } : {}), numbers: entered }) })).data,
     onSuccess: async (result) => {
       await cache.invalidateQueries({ queryKey: ['dnc'] })
       const skipped = result.invalid > 0 ? ', ' + result.invalid + ' skipped' : ''
       notify(mode === 'add'
         ? plural(result.added ?? 0, 'number') + ' added to ' + targetName + (result.already_listed ? ', ' + result.already_listed + ' already there' : '') + skipped
         : plural(result.deleted ?? 0, 'number') + ' removed from ' + targetName + (result.not_listed ? ', ' + result.not_listed + ' were not on it' : '') + skipped)
-      if (mode === 'add' && !several) onAdded(valid, target)
+      if (mode === 'add') onAdded(valid, target)
       onClose()
     },
   })
@@ -292,8 +288,7 @@ function NumbersEditor({ base, lists, initialList, onClose, onAdded }: {
         </div>
         <label className="dnc-field"><span>{mode === 'add' ? 'Add to' : 'Remove from'}</span>
           <select value={target} onChange={(e) => setTarget(e.target.value)}>
-            {lists.map((l) => <option key={l.id || 'internal'} value={l.id}>{l.id ? l.name + ' DNC list' : 'Internal DNC list (every campaign)'}</option>)}
-            <optgroup label="Several campaign lists at once">{SEVERAL.map(([k, label]) => <option key={k} value={k}>{label}</option>)}</optgroup>
+            {lists.map((l) => <option key={l.id || 'internal'} value={l.id}>{l.id ? l.name : 'Internal DNC list (every campaign)'}</option>)}
           </select></label>
         <label className="dnc-field"><span>Phone numbers</span>
           <textarea rows={7} value={text} autoFocus placeholder={'One per line, or separated by commas\n(209) 259-2594\n2095550123'} onChange={(e) => setText(e.target.value)} /></label>

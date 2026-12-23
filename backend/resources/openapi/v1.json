@@ -25544,6 +25544,36 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "side": {
+                                "type": "string",
+                                "enum": [
+                                  "carrier",
+                                  "server",
+                                  "customer",
+                                  "number",
+                                  "agent",
+                                  "unknown"
+                                ],
+                                "description": "Where the call stopped: the carrier, our call server, the customer, the dialed number or the agent."
+                              },
+                              "reason": {
+                                "type": "string",
+                                "description": "Why the call did not reach the other party, in plain words."
+                              },
+                              "cause": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "description": "The hangup cause the call server reported, such as Q.850 17 · User busy · SIP 486."
+                              },
+                              "ringing": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ],
+                                "description": "Whether the far end reported ringing or early media; null for calls from before this was recorded."
                               }
                             }
                           }

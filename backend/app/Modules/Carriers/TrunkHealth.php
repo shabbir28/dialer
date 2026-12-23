@@ -10,12 +10,15 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Read-only health of the SIP trunks: how quickly each answers (milliseconds) and the recent calls that did not connect.
- * Latency comes from one SIP OPTIONS probe per trunk; call errors come from the call server's own call detail log.
+ * Latency comes from one SIP OPTIONS probe per trunk; call errors come from the workspace's own call records and the reasons
+ * the call server gave for them (see CallFailure).
  */
 final class TrunkHealth
 {
     private const ERRORS = 50;
-    private const TAIL_BYTES = 262144;
+    /** Calls read per request, and how far back. */
+    private const SCAN = 500;
+    private const DAYS = 7;
 
     public function __construct(private readonly SipOptionsProbe $probe) {}
 
@@ -37,35 +40,39 @@ final class TrunkHealth
         return $trunks;
     }
 
-    /** @return list<array{at: string, direction: string, trunk: string, result: string, seconds: int, number: ?string}> newest first */
-    public function errors(): array
+    /**
+     * The recent calls on a trunk that did not reach the other party, newest first, each with the side to look at (carrier,
+     * server, customer, number or agent) and why, from what the call server reported for the call's legs.
+     *
+     * @return list<array{at: string, direction: string, trunk: string, result: string, seconds: int, number: ?string, side: string, reason: string, cause: ?string, ringing: ?bool}>
+     */
+    public function errors(int $organization): array
     {
-        $file = (string) config('dialer.asterisk.cdr_file');
-        if ($file === '' || ! is_file($file) || ! is_readable($file)) {
-            return [];
-        }
-        $handle = fopen($file, 'rb');
-        $size = (int) filesize($file);
-        fseek($handle, max(0, $size - self::TAIL_BYTES));
-        $text = (string) stream_get_contents($handle);
-        fclose($handle);
-        $lines = preg_split('/\r?\n/', trim($text)) ?: [];
-        if ($size > self::TAIL_BYTES) {
-            array_shift($lines); // the first line is probably cut in half
-        }
+        $calls = DB::table('call_records')->where('organization_id', $organization)->where('state', 'completed')
+            ->where('started_at', '>=', now()->subDays(self::DAYS))->orderByDesc('started_at')->orderByDesc('id')->limit(self::SCAN)
+            ->get(['id', 'direction', 'started_at', 'customer_number']);
+        $legs = DB::table('call_legs')->whereIn('call_id', $calls->pluck('id')->all() ?: [0])->get()->groupBy('call_id');
         $errors = [];
-        foreach (array_reverse($lines) as $line) {
-            $c = str_getcsv($line);
-            if (count($c) < 15 || $c[14] === 'ANSWERED' || $c[14] === '') {
-                continue;
+        foreach ($calls as $call) {
+            $trunk = null;
+            $agent = null;
+            foreach ($legs->get($call->id, collect()) as $leg) {
+                $name = $this->trunkOf((string) $leg->leg_ref);
+                if ($name !== null) {
+                    $trunk ??= [$name, $leg];
+                } else {
+                    $agent ??= $leg;
+                }
             }
-            $trunk = $this->trunkOf($c[5].' '.$c[6]);
             if ($trunk === null) {
+                continue;   // an internal call between extensions: not a trunk error
+            }
+            $why = CallFailure::explain($trunk[1], $agent, (string) $call->direction, $call->customer_number);
+            if ($why === null) {
                 continue;
             }
-            $inbound = str_starts_with($c[3], 'from-trunk');
-            $errors[] = ['at' => \Carbon\CarbonImmutable::parse($c[9], 'UTC')->toISOString(), 'direction' => $inbound ? 'inbound' : 'outbound', 'trunk' => $trunk,
-                'result' => strtolower(str_replace('_', ' ', $c[14])), 'seconds' => (int) $c[12], 'number' => MonitoringReport::mask($inbound ? $c[1] : $c[2])];
+            $errors[] = ['at' => \Carbon\CarbonImmutable::parse($call->started_at)->utc()->toISOString(), 'direction' => (string) $call->direction, 'trunk' => $trunk[0],
+                'number' => $call->customer_number ? MonitoringReport::mask((string) $call->customer_number) : null] + $why;
             if (count($errors) >= self::ERRORS) {
                 break;
             }
@@ -75,15 +82,12 @@ final class TrunkHealth
     }
 
     /** The trunk named in a call's channels: anything that is not an extension or a browser line. */
-    private function trunkOf(string $channels): ?string
+    private function trunkOf(string $channel): ?string
     {
-        preg_match_all('#PJSIP/([A-Za-z0-9_.]+)-[0-9a-f]+#', $channels, $m);
-        foreach ($m[1] as $name) {
-            if (! ctype_digit($name) && ! str_starts_with($name, 'sa')) {
-                return $name;
-            }
+        if (preg_match('#^PJSIP/([A-Za-z0-9_.-]+)-[0-9a-f]{6,}$#D', $channel, $m) !== 1) {
+            return null;
         }
 
-        return null;
+        return ctype_digit($m[1]) || str_starts_with($m[1], 'sa-') ? null : $m[1];
     }
 }
