@@ -119,10 +119,11 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
               // Any other ring (a call to this extension, or a transfer): let the member choose.
               audio.muted = false
               const autoCall = invitation.request.getHeader('X-Auto-Dial') === '1' || invitation.remoteIdentity.displayName === 'AutoDial'
-              void callbacks.current.confirmOffer(autoCall).catch(() => false).then(allowed => {
+              void callbacks.current.confirmOffer(autoCall || forceAuto).catch(() => false).then(allowed => {
                 if (stopped || session.current !== invitation || invitation.state !== SessionState.Initial) return
                 if (allowed) confirmedAt.current = Date.now()
-                if (!allowed || !callbacks.current.canOffer() || !callbacks.current.acceptsInvites()) {
+                // A waiting call the member accepted (forceAuto) is kept while the call that just ended is being saved: it is answered as soon as the phone is free.
+                if (!allowed || (!forceAuto && !callbacks.current.canOffer()) || !callbacks.current.acceptsInvites()) {
                   void invitation.reject({ statusCode: 486 }).catch(() => undefined)
                   return
                 }
