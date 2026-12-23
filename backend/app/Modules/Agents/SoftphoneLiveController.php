@@ -106,6 +106,9 @@ final class SoftphoneLiveController
         $call = $calls->active($organization, SoftphoneExtension::browserEndpoint($line, $request->user()));
         $channel = $call === null ? null : $calls->customerChannel((int) $call->id);
         $input += ['channel' => (string) $channel];
+        if ($operation === 'transfer-out') {
+            $input = OutsideTransfer::showingCustomer($input, $call->customer_number ?? null) + $input;
+        }
         if ($operation === 'transfer' && ! empty($call->customer_number)) {
             $input['customer_number'] = (string) $call->customer_number;   // the extension that gets the call sees the customer's number
         }

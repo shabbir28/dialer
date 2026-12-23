@@ -9,6 +9,8 @@ return [
     'call_provider' => env('DIALER_CALL_PROVIDER', 'mock'),
     // The address of the carrier trunk the call server dials through (its name there is "connectivo"); used to show that trunk's ping on each call.
     'carrier_trunk_host' => env('DIALER_CARRIER_TRUNK_HOST', '108.61.203.154'),
+    // A transfer to an outside number shows the customer's number to the person who gets the call (false: the agent's own manual-call number).
+    'transfer_shows_customer' => filter_var(env('DIALER_TRANSFER_SHOWS_CUSTOMER', true), FILTER_VALIDATE_BOOL),
     'lab_destinations' => array_values(array_filter(array_map('trim', explode(',', (string) env('DIALER_LAB_DESTINATIONS', ''))))),
     // Where the call server writes call recordings. Empty means calls are not recorded and no recording is listed.
     'recordings' => [

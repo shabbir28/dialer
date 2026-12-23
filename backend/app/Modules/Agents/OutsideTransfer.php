@@ -19,6 +19,26 @@ use Illuminate\Validation\ValidationException;
  */
 final class OutsideTransfer
 {
+    /**
+     * The outside person sees the customer's number as the caller id (10 digits for a US number) instead of the agent's own manual-call
+     * number. Turned off with DIALER_TRANSFER_SHOWS_CUSTOMER=false when the carrier refuses calls whose caller id is not one of ours.
+     *
+     * @param array{destination: string, caller_id: string} $outside
+     * @return array{destination: string, caller_id: string}
+     */
+    public static function showingCustomer(array $outside, ?string $customer): array
+    {
+        $digits = PhoneNumber::digits((string) $customer);
+        if (! config('dialer.transfer_shows_customer', true) || preg_match('/^[0-9]{10,15}$/D', $digits) !== 1) {
+            return $outside;
+        }
+        if (strlen($digits) === 11 && $digits[0] === '1') {
+            $digits = substr($digits, 1);
+        }
+
+        return ['caller_id' => $digits] + $outside;
+    }
+
     public function __construct(
         private readonly CampaignSettings $settings,
         private readonly SoftphoneDids $dids,

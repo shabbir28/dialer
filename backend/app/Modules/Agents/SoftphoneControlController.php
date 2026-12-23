@@ -37,7 +37,7 @@ final class SoftphoneControlController
         $number = $request->validated('number');
         if ($number !== null) {
             // An outside number: the carrier trunk rings it into the consult room, showing the agent's manual-call caller id.
-            $outside = app(OutsideTransfer::class)->prepare($request->user(), $organization, $line, (string) $number);
+            $outside = OutsideTransfer::showingCustomer(app(OutsideTransfer::class)->prepare($request->user(), $organization, $line, (string) $number), $call->customer_number ?? null);
             abort_if($call !== null && Cache::has($this->key($organization, (int) $call->id)), 409, 'A warm transfer is already in progress.');
             $target = $outside['destination'];
             $logged = ['number' => $target];
