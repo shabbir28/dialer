@@ -16,7 +16,8 @@ final class DncRequest extends ApiRequest
     public function rules(): array
     {
         return match ($this->route()->getActionMethod()) {
-            'index' => self::paginationRules() + ['campaign_id' => ['sometimes', 'nullable', 'integer', 'min:1'],'search' => ['sometimes', 'nullable', 'string', 'max:20', 'regex:/^[0-9+() .-]*$/D']],
+            'index' => self::paginationRules() + ['campaign_id' => ['sometimes', 'nullable', 'integer', 'min:1'],'search' => ['sometimes', 'nullable', 'string', 'max:20', 'regex:/^[0-9+() .-]*$/D'],
+                'all' => ['sometimes', 'boolean', 'prohibits:campaign_id'], 'added_since' => ['sometimes', 'date']],
             'download' => ['campaign_id' => ['sometimes', 'nullable', 'integer', 'min:1']],
             'change' => ['campaign_id' => ['sometimes', 'nullable', 'integer:strict', 'min:1'], 'list' => ['sometimes', 'in:ALL_CAMPAIGNS,ALL_ACTIVE_CAMPAIGNS,ALL_DNC_CAMPAIGNS,ALL_ACTIVE_DNC_CAMPAIGNS', 'prohibits:campaign_id'], 'mode' => ['required', 'in:add,delete'], 'numbers' => ['required', 'array', 'min:1', 'max:5000'], 'numbers.*' => ['required', 'string', 'max:40']],
             default => [],

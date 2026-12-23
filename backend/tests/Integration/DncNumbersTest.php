@@ -84,4 +84,30 @@ final class DncNumbersTest extends WorkspaceTestCase
         $this->assertSame([], \App\Modules\Compliance\DncNumbers::forCampaign($org->id, $a, ['use_campaign_dnc' => 'N']), 'Use Campaign DNC List N ignores it');
         $this->assertCount(1, \App\Modules\Compliance\DncNumbers::forCampaign($org->id, $b, ['use_campaign_dnc' => 'N', 'use_other_campaign_dnc' => 'CAMPA']), 'Other Campaign DNC borrows another campaign\'s list');
     }
+
+    public function test_every_list_at_once_shows_each_number_with_its_list_newest_first(): void
+    {
+        [$user, $org] = $this->member();
+        [, $other] = $this->member();
+        $this->asMember($user);
+        $base = '/api/v1/organizations/'.$org->id;
+        $a = $this->postJson($base.'/campaigns', ['code' => 'EVRA', 'name' => 'A', 'kind' => 'outreach'])->assertCreated()->json('data.id');
+        $gone = $this->postJson($base.'/campaigns', ['code' => 'EVRB', 'name' => 'B', 'kind' => 'outreach'])->assertCreated()->json('data.id');
+        DB::table('dnc_numbers')->insert([
+            ['organization_id' => $org->id, 'campaign_id' => null, 'phone' => '12145550001', 'added_by' => $user->id, 'created_at' => now()->subDays(3)],
+            ['organization_id' => $org->id, 'campaign_id' => $a, 'phone' => '12145550002', 'added_by' => $user->id, 'created_at' => now()->subHour()],
+            ['organization_id' => $org->id, 'campaign_id' => $gone, 'phone' => '12145550003', 'added_by' => $user->id, 'created_at' => now()],
+            ['organization_id' => $other->id, 'campaign_id' => null, 'phone' => '12145550004', 'added_by' => $user->id, 'created_at' => now()],
+        ]);
+        DB::table('campaigns')->where('id', $gone)->update(['archived_at' => now()]);
+        $url = $base.'/dnc-numbers?all=1';
+        $this->getJson($url)->assertOk()->assertJsonPath('meta.total', 2)
+            ->assertJsonPath('data.0.phone', '12145550002')->assertJsonPath('data.0.campaign_id', $a)
+            ->assertJsonPath('data.1.phone', '12145550001')->assertJsonPath('data.1.campaign_id', null);
+        $this->getJson($url.'&added_since='.urlencode(now()->subDay()->toIso8601String()))->assertOk()->assertJsonPath('meta.total', 1);
+        $this->getJson($url.'&search=0001')->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.campaign_id', null);
+        $this->getJson($base.'/dnc-numbers?campaign_id='.$a)->assertOk()->assertJsonPath('data.0.campaign_id', $a);
+        $this->getJson($url.'&campaign_id='.$a)->assertUnprocessable();
+        $this->getJson($base.'/dnc-numbers?added_since=yesterday-ish')->assertUnprocessable();
+    }
 }

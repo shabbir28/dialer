@@ -1,89 +1,101 @@
-/* DNC Numbers: the Lead Lists look — page header, one card with a toolbar, a dense table and a pager. */
-.sc.dnc { display: grid; gap: 10px; min-width: 0; }
+/* DNC Numbers, dashboard style: header, three stat cards, one table of every list's numbers. */
+.sc.dnc { --dnc-shadow: 0 1px 2px rgb(16 24 40 / .05), 0 1px 3px rgb(16 24 40 / .06); --dnc-red: #d92d20; --dnc-green: #12a150; --dnc-blue: #2e6be6;
+  display: grid; gap: 12px; min-width: 0; }
 
-.dnc-card { min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; }
+/* Header */
+.dnc-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.dnc-top h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.015em; }
+.dnc-top p { margin: 3px 0 0; font-size: 12.5px; color: var(--quiet); max-width: 72ch; }
+.dnc-top-actions { display: flex; gap: 8px; flex: none; }
+:root:root .sc.dnc .dnc-top-actions .btn { min-height: 32px; height: 32px; padding: 0 12px; gap: 6px; border-radius: 8px; }
 
-/* Split view: the lists on the left, the open list on the right */
-.dnc-split { display: grid; grid-template-columns: 188px minmax(0, 1fr); gap: 10px; align-items: start; }
-.dnc-lists { display: grid; gap: 1px; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
-.dnc-lists h2 { margin: 2px 8px 6px; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--quiet); }
-.dnc-lists button { position: relative; display: flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 8px 0 10px; border: 0; border-radius: 7px; background: none;
-  color: var(--ink); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
-.dnc-lists button span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.dnc-lists button svg { width: 14px; height: 14px; flex: none; color: var(--accent); }
-.dnc-lists button em { flex: none; min-width: 22px; padding: 1px 6px; border-radius: 5px; background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--quiet);
-  font-style: normal; font-size: 11px; font-weight: 650; text-align: center; font-variant-numeric: tabular-nums; }
-.dnc-lists button:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
-.dnc-lists button.on { background: color-mix(in srgb, var(--accent) 12%, transparent); font-weight: 650; }
-.dnc-lists button.on::before { content: ''; position: absolute; left: 0; top: 7px; bottom: 7px; width: 3px; border-radius: 3px; background: var(--accent); }
-.dnc-lists button.on em { background: var(--accent); color: #fff; }
-.dnc-lists button:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+/* Stat cards */
+.dnc-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.dnc-stat { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--dnc-shadow); }
+.dnc-stat > div { display: grid; min-width: 0; }
+.dnc-stat small { font-size: 12px; font-weight: 500; color: var(--quiet); }
+.dnc-stat b { font-size: 22px; line-height: 1.2; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--ink); }
+.dnc-stat em { font-style: normal; font-size: 11.5px; color: var(--quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dnc-stat-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px; }
+.dnc-stat-icon svg { width: 18px; height: 18px; }
+.dnc-stat-icon.red { background: color-mix(in srgb, var(--dnc-red) 11%, transparent); color: var(--dnc-red); }
+.dnc-stat-icon.green { background: color-mix(in srgb, var(--dnc-green) 12%, transparent); color: var(--dnc-green); }
+.dnc-stat-icon.blue { background: color-mix(in srgb, var(--dnc-blue) 11%, transparent); color: var(--dnc-blue); }
 
-/* The open list: name and what it blocks, download and bulk */
-.dnc-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
-.dnc-head h2 { margin: 0; font-size: 14px; font-weight: 700; }
-.dnc-head small { display: block; margin-top: 1px; font-size: 11.5px; color: var(--quiet); }
-.dnc-head-actions { display: flex; align-items: center; gap: 6px; }
-:root:root .sc.dnc .dnc-head-actions .btn { min-height: 30px; height: 30px; padding: 0 10px; gap: 5px; }
-.dnc-icon-btn { display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--ink); cursor: pointer; }
-.dnc-icon-btn svg { width: 15px; height: 15px; }
-.dnc-icon-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
-.dnc-icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* The table card */
+.dnc-panel { min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--dnc-shadow); overflow: hidden; }
+.dnc-panel-bar { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.dnc-filter { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; flex: 1; }
+.dnc-filter button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid transparent; border-radius: 7px; background: none;
+  color: var(--quiet); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.dnc-filter button em { font-style: normal; font-size: 11px; font-weight: 650; padding: 0 6px; border-radius: 5px; background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--quiet); font-variant-numeric: tabular-nums; }
+.dnc-filter button:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.dnc-filter button.on { color: var(--ink); background: var(--surface); border-color: var(--line); box-shadow: var(--dnc-shadow); }
+.dnc-filter button.on em { background: var(--accent); color: #fff; }
+.dnc-filter button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+:root:root .sc.dnc .dnc-panel-bar .dnc-search { flex: 0 0 230px; min-width: 0; }
+:root:root .sc.dnc .dnc-panel-bar .dnc-search input { height: 30px; padding: 0 10px 0 30px; border-radius: 8px; font-size: 12.5px; }
+:root:root .sc.dnc .dnc-panel-bar .dnc-search svg { left: 9px; width: 14px; pointer-events: none; }
 
-/* Toolbar: add one number (or act on the selection), find */
-.dnc-toolbar { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 7px 12px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--ink) 1.5%, var(--surface)); }
-.dnc-quick { position: relative; display: flex; align-items: center; flex: 1 1 auto; max-width: 380px; margin: 0; }
-.dnc-quick > svg { position: absolute; left: 9px; width: 14px; height: 14px; color: var(--accent); pointer-events: none; }
-:root:root .sc.dnc .dnc-toolbar .dnc-quick input { flex: 1; min-width: 0; height: 30px; padding: 0 10px 0 30px; border-radius: 7px 0 0 7px; font-size: 12.5px; }
-:root:root .sc.dnc .dnc-toolbar .dnc-quick .btn { min-height: 30px; height: 30px; margin-left: -1px; padding: 0 14px; border-radius: 0 7px 7px 0; }
-.dnc-inline-error { margin: 0; padding: 6px 12px; border-bottom: 1px solid var(--line); color: var(--error, #c0392b); font-size: 12px; }
-:root:root .sc.dnc .dnc-toolbar .dnc-search { margin-left: auto; flex: 0 1 220px; min-width: 0; }
-:root:root .sc.dnc .dnc-toolbar .dnc-search input { height: 30px; padding: 0 10px 0 30px; font-size: 12.5px; }
-:root:root .sc.dnc .dnc-toolbar .dnc-search svg { left: 9px; width: 14px; pointer-events: none; }
-.dnc-bulk { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; font-size: 12.5px; font-weight: 600; }
-:root:root .sc.dnc .dnc-bulk .btn { min-height: 28px; height: 28px; padding: 0 10px; gap: 5px; }
-.dnc-link { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.dnc-selection { display: flex; align-items: center; gap: 12px; padding: 7px 12px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); font-size: 12.5px; }
+:root:root .sc.dnc .dnc-selection .btn { margin-left: auto; min-height: 28px; height: 28px; padding: 0 10px; gap: 5px; }
+.dnc-link { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .dnc-link:hover { text-decoration: underline; }
 
-/* Table */
-.dnc-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-.dnc-table th { height: 32px; padding: 0 12px; text-align: left; font-size: 11px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--quiet);
-  background: color-mix(in srgb, var(--ink) 3.5%, var(--surface)); border-bottom: 1px solid var(--line); }
-.dnc-table td { height: 36px; padding: 0 12px; border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent); }
+.dnc-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.dnc-table th { height: 34px; padding: 0 14px; text-align: left; font-size: 11.5px; font-weight: 600; color: var(--quiet); background: color-mix(in srgb, var(--ink) 2.5%, var(--surface)); border-bottom: 1px solid var(--line); }
+.dnc-table td { height: 46px; padding: 0 14px; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
 .dnc-table tbody tr:last-child td { border-bottom: 0; }
-.dnc-table tbody tr:hover td { background: color-mix(in srgb, var(--accent) 5%, transparent); }
-.dnc-table tbody tr.is-picked td { background: color-mix(in srgb, var(--accent) 9%, transparent); }
-.dnc-table tbody tr.is-new td { background: color-mix(in srgb, #2f9e6a 9%, transparent); }
-.dnc-check { width: 36px; padding-right: 0 !important; }
-.dnc-check input { width: 14px; height: 14px; accent-color: var(--accent); cursor: pointer; }
-.dnc-phone { font-weight: 600; font-variant-numeric: tabular-nums; }
-.dnc-muted { color: var(--quiet); white-space: nowrap; }
-.dnc-new { margin-left: 8px; padding: 1px 6px; border-radius: 4px; background: color-mix(in srgb, #2f9e6a 15%, transparent); color: #2f9e6a; font-size: 10.5px; font-weight: 700; }
-.dnc-act { width: 44px; text-align: right; }
-.dnc-remove { display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--quiet); cursor: pointer; }
-.dnc-remove svg { width: 14px; height: 14px; }
-.dnc-remove:hover { border-color: var(--line); color: var(--error, #c0392b); background: var(--surface); }
-.dnc-remove:focus-visible, .dnc-pager button:focus-visible, .dnc-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.dnc-empty { height: 72px !important; text-align: center; color: var(--quiet); }
+.dnc-table tbody tr:hover td { background: color-mix(in srgb, var(--ink) 2.5%, transparent); }
+.dnc-table tbody tr.is-picked td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.dnc-table tbody tr.is-new td { background: color-mix(in srgb, var(--dnc-green) 8%, transparent); }
+.dnc-check { width: 40px; padding-right: 0 !important; }
+.dnc-check input { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; vertical-align: middle; }
+.dnc-number { display: inline-flex; align-items: center; gap: 10px; }
+.dnc-number b { font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+.dnc-dot { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: color-mix(in srgb, var(--dnc-red) 9%, transparent); color: var(--dnc-red); }
+.dnc-dot svg { width: 13px; height: 13px; }
+.is-new .dnc-dot { background: color-mix(in srgb, var(--dnc-green) 13%, transparent); color: var(--dnc-green); }
+.dnc-new { padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--dnc-green) 14%, transparent); color: var(--dnc-green); font-size: 11px; font-weight: 650; }
+.dnc-badge { display: inline-flex; align-items: center; gap: 5px; max-width: 220px; padding: 2px 9px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--dnc-blue) 25%, transparent);
+  background: color-mix(in srgb, var(--dnc-blue) 8%, transparent); color: var(--dnc-blue); font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dnc-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+.dnc-badge.internal { border-color: color-mix(in srgb, var(--dnc-red) 25%, transparent); background: color-mix(in srgb, var(--dnc-red) 7%, transparent); color: var(--dnc-red); }
+.dnc-muted { color: var(--quiet); white-space: nowrap; font-size: 12.5px; }
+.dnc-act { width: 48px; text-align: right; }
+.dnc-more { display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--quiet); cursor: pointer; }
+.dnc-more svg { width: 17px; height: 17px; }
+.dnc-more:hover, .dnc-more[aria-expanded=true] { border-color: var(--line); background: var(--surface); color: var(--ink); box-shadow: var(--dnc-shadow); }
+.dnc-more:focus-visible, .dnc-pager button:focus-visible, .dnc-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.dnc-menu { position: fixed; z-index: 1000; display: grid; min-width: 190px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: 0 12px 28px rgb(16 24 40 / .16); }
+.dnc-menu button { display: flex; align-items: center; gap: 9px; padding: 7px 10px; border: 0; border-radius: 7px; background: none; color: var(--ink); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+.dnc-menu button svg { width: 14px; height: 14px; color: var(--quiet); flex: none; }
+.dnc-menu button:hover, .dnc-menu button:focus-visible { background: color-mix(in srgb, var(--ink) 5%, transparent); outline: none; }
+.dnc-menu button.danger, .dnc-menu button.danger svg { color: var(--dnc-red); }
+.dnc-menu button.danger:hover { background: color-mix(in srgb, var(--dnc-red) 8%, transparent); }
+.dnc-empty { height: auto !important; padding: 34px 16px !important; text-align: center; color: var(--quiet); }
+.dnc-empty b { display: block; margin-top: 8px; color: var(--ink); font-size: 13.5px; }
+.dnc-empty span:last-child { display: block; margin-top: 2px; font-size: 12.5px; }
+.dnc-empty-icon { display: inline-grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--quiet); }
+.dnc-empty-icon svg { width: 20px; height: 20px; }
 
-/* Footer */
-.dnc-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 38px; padding: 0 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--quiet); font-variant-numeric: tabular-nums; }
-.dnc-pager { display: inline-flex; align-items: center; gap: 6px; }
-.dnc-pager button { display: inline-grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); cursor: pointer; }
+.dnc-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 42px; padding: 0 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.dnc-pager { display: inline-flex; align-items: center; gap: 8px; }
+.dnc-pager button { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--ink); cursor: pointer; box-shadow: var(--dnc-shadow); }
 .dnc-pager button svg { width: 14px; height: 14px; }
-.dnc-pager button:disabled { opacity: .4; cursor: not-allowed; }
+.dnc-pager button:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; }
 
-/* Add / remove several (popup) */
-.dnc-editor { display: grid; gap: 10px; min-width: min(440px, 80vw); }
-.dnc-editor .seg { display: inline-flex; width: max-content; padding: 2px; gap: 2px; border: 1px solid var(--line); border-radius: 8px; }
-.dnc-editor .seg label { margin: 0; }
-.dnc-editor .seg input { position: absolute; opacity: 0; pointer-events: none; }
-.dnc-editor .seg span { display: block; padding: 4px 14px; border-radius: 6px; font-size: 12.5px; font-weight: 600; color: var(--quiet); cursor: pointer; }
-.dnc-editor .seg input:checked + span { background: var(--accent); color: #fff; }
-.dnc-editor .seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
-.dnc-field { display: grid; gap: 4px; margin: 0; font-size: 12px; font-weight: 600; color: var(--quiet); }
-.dnc-field :is(select, textarea) { width: 100%; box-sizing: border-box; font-weight: 400; color: var(--ink); }
-.dnc-field textarea { min-height: 140px; padding: 8px 10px; font-family: var(--mono, ui-monospace, Consolas, monospace); font-size: 12.5px; line-height: 1.6; resize: vertical; }
+/* Add / remove popup */
+.dnc-editor { display: grid; gap: 12px; min-width: min(460px, 80vw); }
+.dnc-seg { display: inline-flex; width: max-content; padding: 3px; gap: 2px; border-radius: 9px; background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.dnc-seg label { margin: 0; }
+.dnc-seg input { position: absolute; opacity: 0; pointer-events: none; }
+.dnc-seg span { display: block; padding: 4px 16px; border-radius: 7px; font-size: 12.5px; font-weight: 600; color: var(--quiet); cursor: pointer; }
+.dnc-seg input:checked + span { background: var(--surface); color: var(--ink); box-shadow: var(--dnc-shadow); }
+.dnc-seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+.dnc-field { display: grid; gap: 5px; margin: 0; font-size: 12px; font-weight: 600; color: var(--ink); }
+.dnc-field :is(select, textarea) { width: 100%; box-sizing: border-box; font-weight: 400; }
+.dnc-field textarea { min-height: 140px; padding: 9px 11px; border-radius: 9px; font-family: var(--mono, ui-monospace, Consolas, monospace); font-size: 12.5px; line-height: 1.6; resize: vertical; }
 .dnc-ready { margin: 0; font-size: 12px; color: var(--quiet); }
 .dnc-ready em { font-style: normal; color: #b54708; }
 .dnc-editor .actions { justify-content: flex-end; }
@@ -94,5 +106,5 @@
 .ll-confirm .actions { justify-content: flex-end; }
 .ll-confirm-error { margin: 0; color: var(--error, #c0392b); font-size: 12.5px; }
 
-@media (max-width: 1240px) { .dnc-date { display: none; } }
-@media (max-width: 900px) { .dnc-split { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1000px) { .dnc-stats { grid-template-columns: minmax(0, 1fr); } .dnc-panel-bar { flex-wrap: wrap; } :root:root .sc.dnc .dnc-panel-bar .dnc-search { flex: 1 1 100%; } }
+@media (max-width: 720px) { .dnc-top { flex-direction: column; align-items: stretch; } }
