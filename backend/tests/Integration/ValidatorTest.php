@@ -54,4 +54,24 @@ final class ValidatorTest extends WorkspaceTestCase
         $numbers = collect($this->getJson($base.'/softphone/transfer-targets')->assertOk()->json('data.extensions'))->pluck('number')->sort()->values()->all();
         $this->assertSame(['4001', '4003', '4004'], $numbers);
     }
+
+    public function test_a_validator_is_not_a_member_of_any_queue_but_still_rings_on_their_own_number(): void
+    {
+        [$super, $organization] = $this->member();
+        $org = $organization->id;
+        $this->asMember($super);
+        $base = '/api/v1/organizations/'.$org;
+        $campaign = $this->postJson($base.'/campaigns', ['code' => 'MED', 'name' => 'Medicare', 'kind' => 'outreach'])->assertCreated()->json('data.id');
+        $group = $this->postJson($base.'/campaigns', ['code' => 'VAL', 'name' => 'Validators', 'kind' => 'outreach', 'parent_id' => $campaign])->assertCreated()->json('data.id');
+        $this->person($org, 'Valid', 'agent', $group, '4001');
+        $this->person($org, 'Plain', 'agent', $campaign, '4002');
+        $queues = tempnam(sys_get_temp_dir(), 'q');
+        $routes = tempnam(sys_get_temp_dir(), 'r');
+        config(['dialer.softphone.queues_file' => $queues, 'dialer.softphone.did_routes_file' => $routes, 'dialer.softphone.endpoints_file' => tempnam(sys_get_temp_dir(), 'e'), 'dialer.softphone.secret' => 'synthetic-secret']);
+        app(\App\Modules\Agents\ExtensionRouting::class)->sync();
+        $text = (string) file_get_contents($queues);
+        self::assertStringNotContainsString('member => PJSIP/4001', $text, 'a validator is never rung by a queue');
+        self::assertStringContainsString('member => PJSIP/4002', $text);
+        array_map('unlink', [$queues, $routes]);
+    }
 }

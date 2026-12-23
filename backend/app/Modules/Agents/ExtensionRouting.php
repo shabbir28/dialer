@@ -38,13 +38,19 @@ final class ExtensionRouting
             // Team leads are not part of the agent queues either.
             $superAdmins = DB::table('users')->whereIn('platform_role', ['admin', 'team_lead'])->pluck('id')->flip();
             $extensionOf = [];
+            // Validators never take queue calls (auto-dialed customers or campaign lines): they get only calls to their own number and transfers.
+            $validators = [];
+            foreach ($rows->pluck('organization_id')->unique() as $organizationId) {
+                $validators[(int) $organizationId] = array_flip(Validators::ids((int) $organizationId));
+            }
             foreach ($rows as $row) {
                 $number = (string) ($row->fields['number'] ?? '');
                 $softphone = ($row->fields['softphone'] ?? '') === 'Yes';
                 if ($softphone && $this->endpoints->supports($number)) {
                     $this->endpoints->ensure($number, $number);
                 }
-                if ($softphone && preg_match('/^[0-9]{2,8}$/D', $number) === 1 && ! isset($superAdmins[(int) ($row->fields['assigned_user_id'] ?? 0)])) {
+                if ($softphone && preg_match('/^[0-9]{2,8}$/D', $number) === 1 && ! isset($superAdmins[(int) ($row->fields['assigned_user_id'] ?? 0)])
+                    && ! isset($validators[(int) $row->organization_id][(int) ($row->fields['assigned_user_id'] ?? 0)])) {
                     $members[(int) $row->organization_id][] = $number;
                     $extensionOf[(int) ($row->fields['assigned_user_id'] ?? 0)] = $number;
                 }
@@ -180,9 +186,10 @@ final class ExtensionRouting
             // The carrier side is recorded from the moment the call arrives, so ringing is kept as well.
             $record = $this->recordingsDirectory === '' ? '' : ' same => n,MixMonitor('.$this->recordingsDirectory.'/rec-${CHANNEL(linkedid)}.wav)'."\n";
             if (isset($waiting[$number])) {
-                // Every call from outside waits in the workspace queue (with music); nobody's phone rings by itself.
-                // The agent sees it in the Queue list and presses Answer, which connects the caller at once.
-                $text .= 'exten => '.$did.',1,NoOp(DID '.$did.' from ${CALLERID(num)} to queue '.$waiting[$number].')'."\n".$record
+                // A call to an agent's own number rings that agent first. If they do not answer (busy, paused, away) the caller waits in the
+                // workspace queue with music, and the agents see it in the Queue list.
+                $text .= 'exten => '.$did.',1,NoOp(DID '.$did.' from ${CALLERID(num)} to extension '.$number.', then queue '.$waiting[$number].')'."\n".$record
+                    .' same => n,Dial(PJSIP/'.$number.",30)\n"
                     .' same => n,Queue('.$waiting[$number].",,,,60)\n same => n,Hangup()\n";
             } else {
                 $text .= 'exten => '.$did.',1,NoOp(DID '.$did.' from ${CALLERID(num)})'."\n".$record
