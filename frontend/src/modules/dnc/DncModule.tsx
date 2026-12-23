@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarPlus, ChevronLeft, ChevronRight, Copy, Download, MoreHorizontal, Phone, Plus, Search, ShieldBan, ShieldCheck, Trash2, X } from 'lucide-react'
+import { CalendarClock, ChevronLeft, ChevronRight, Copy, Download, Layers, Megaphone, Minus, MoreHorizontal, PhoneOff, Plus, Search, ShieldCheck, Trash2, X } from 'lucide-react'
 import { Button, EmptyState, Modal } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
 import { ApiError, apiRequest } from '../../workspace-api'
@@ -8,9 +8,6 @@ import '../scripts/scripts.css'
 import '../call-times/call-times.css'
 import './dnc.css'
 
-/** VICIdial's choices that change several campaign DNC lists at once (add or remove only). */
-const SEVERAL: [string, string][] = [['ALL_CAMPAIGNS', 'Every campaign list'], ['ALL_ACTIVE_CAMPAIGNS', 'Lists of active campaigns'],
-  ['ALL_DNC_CAMPAIGNS', 'Campaigns with Use Campaign DNC on'], ['ALL_ACTIVE_DNC_CAMPAIGNS', 'Active campaigns with Use Campaign DNC on']]
 const PAGE = 25
 const ALL = 'all'
 interface Result { mode: 'add' | 'delete'; lists?: number; added?: number; already_listed?: number; deleted?: number; not_listed?: number; invalid: number }
@@ -131,20 +128,20 @@ export function DncNumbers() {
 
       <div className="dnc-stats" role="group" aria-label="Show">
         <button type="button" className={'dnc-stat' + (filter === ALL && !todayOnly ? ' on' : '')} aria-pressed={filter === ALL && !todayOnly} onClick={() => choose(ALL)}>
-          <span className="dnc-stat-icon red"><ShieldBan aria-hidden="true" /></span><small>Total blocked</small><b>{value(allTotal?.data)}</b></button>
+          <span className="dnc-stat-icon red"><PhoneOff aria-hidden="true" /></span><span className="dnc-stat-text"><small>Total blocked</small><i>never dialed</i></span><b>{value(allTotal?.data)}</b></button>
         <button type="button" className={'dnc-stat' + (todayOnly ? ' on' : '')} aria-pressed={todayOnly} onClick={() => choose(ALL, !todayOnly)}>
-          <span className="dnc-stat-icon green"><CalendarPlus aria-hidden="true" /></span><small>Added today</small><b>{today?.data === undefined ? '—' : today.data > 0 ? '+' + today.data.toLocaleString() : '0'}</b></button>
+          <span className="dnc-stat-icon green"><CalendarClock aria-hidden="true" /></span><span className="dnc-stat-text"><small>Added today</small><i>since midnight</i></span><b>{today?.data === undefined ? '—' : today.data > 0 ? '+' + today.data.toLocaleString() : '0'}</b></button>
         <button type="button" className={'dnc-stat' + (filter === '' && !todayOnly ? ' on' : '')} aria-pressed={filter === '' && !todayOnly} onClick={() => choose('')}>
-          <span className="dnc-stat-icon blue"><ShieldCheck aria-hidden="true" /></span><small>Internal list</small><b>{value(perList[0]?.data)}</b></button>
+          <span className="dnc-stat-icon blue"><ShieldCheck aria-hidden="true" /></span><span className="dnc-stat-text"><small>Internal list</small><i>blocks every campaign</i></span><b>{value(perList[0]?.data)}</b></button>
       </div>
 
       <section className="dnc-panel" aria-label="DNC numbers">
         <div className="dnc-panel-bar">
           <div className="dnc-filter" role="tablist" aria-label="Show the numbers of">
-            <button type="button" role="tab" aria-selected={filter === ALL} className={filter === ALL ? 'on' : ''} onClick={() => choose(ALL, todayOnly)}>All<em>{value(allTotal?.data)}</em></button>
+            <button type="button" role="tab" aria-selected={filter === ALL} className={filter === ALL ? 'on' : ''} onClick={() => choose(ALL, todayOnly)}><Layers aria-hidden="true" />All<em>{value(allTotal?.data)}</em></button>
             {tops.map((l, index) => (
               <button key={l.id || 'internal'} type="button" role="tab" aria-selected={filter === l.id} className={filter === l.id ? 'on' : ''} onClick={() => choose(l.id, todayOnly)}>
-                {l.name}<em>{value(perList[index]?.data)}</em></button>
+                {l.id ? <Megaphone aria-hidden="true" /> : <ShieldCheck aria-hidden="true" />}{l.name}<em>{value(perList[index]?.data)}</em></button>
             ))}
           </div>
           {todayOnly && <button type="button" className="dnc-chip" onClick={() => choose(filter)} aria-label="Show every day, not only today">Added today<X aria-hidden="true" /></button>}
@@ -171,7 +168,7 @@ export function DncNumbers() {
             {numbers.isError ? <tr><td colSpan={5} className="dnc-empty"><span className="sc-error" role="alert">{errorText(numbers.error)}</span> <button type="button" className="dnc-link" onClick={() => void numbers.refetch()}>Try again</button></td></tr>
               : numbers.isPending ? <tr><td colSpan={5} className="dnc-empty">Loading numbers…</td></tr>
               : rows.length === 0 ? <tr><td colSpan={5} className="dnc-empty">
-                  <span className="dnc-empty-icon" aria-hidden="true"><ShieldBan /></span>
+                  <span className="dnc-empty-icon" aria-hidden="true">{typed ? <Search /> : <ShieldCheck />}</span>
                   <b>{typed.length >= 3 ? 'No matching number' : typed ? 'Keep typing' : todayOnly ? 'Nothing added today' : 'No blocked numbers'}</b>
                   <span>{typed.length >= 3 ? 'Nothing here contains ' + typed + '.' : typed ? 'Type at least 3 digits.' : todayOnly ? 'Numbers added since midnight show up here.' : canEdit ? 'Add numbers to keep them from being dialed.' : 'Nothing is on this list.'}</span>
                 </td></tr>
@@ -182,7 +179,7 @@ export function DncNumbers() {
                   <tr key={key(row)} className={(isNew ? 'is-new ' : '') + (on ? 'is-picked' : '')}>
                     {canEdit && <td className="dnc-check"><input type="checkbox" aria-label={'Select ' + showPhone(row.phone)} checked={on}
                       onChange={() => setPicked(on ? picked.filter((p) => key(p) !== key(row)) : [...picked, row])} /></td>}
-                    <td><span className="dnc-number"><span className="dnc-dot" aria-hidden="true"><Phone /></span><b>{showPhone(row.phone)}</b>{isNew && <span className="dnc-new">New</span>}</span></td>
+                    <td><span className="dnc-number"><span className="dnc-dot" aria-hidden="true"><PhoneOff /></span><b>{showPhone(row.phone)}</b>{isNew && <span className="dnc-new">New</span>}</span></td>
                     <td><span className={'dnc-badge' + (row.campaign_id === null ? ' internal' : '')}>{row.campaign_id === null ? 'Internal' : nameOf(rowList(row))}</span></td>
                     <td className="dnc-muted" title={new Date(row.added_at).toLocaleString()}>{ago(row.added_at)}</td>
                     <td className="dnc-act"><RowMenu name={showPhone(row.phone)} items={[
@@ -205,7 +202,7 @@ export function DncNumbers() {
         </div>}
       </section>
 
-      {adding && <NumbersEditor base={base} lists={lists} initialList={filter === ALL ? '' : filter} onClose={() => setAdding(false)}
+      {adding && <NumbersEditor base={base} lists={tops} initialList={filter === ALL ? '' : filter} onClose={() => setAdding(false)}
         onAdded={(phones, listId) => {
           setFresh(phones.map(lastTen)); setPicked([])
           if (filter !== ALL && filter !== listId && !groupsOf(filter).includes(listId)) { setFilter(ALL); setTodayOnly(false) }
@@ -256,7 +253,7 @@ function RowMenu({ name, items }: { name: string; items: { label: string; icon: 
   </>
 }
 
-/** Add or remove several numbers: on one list, or on several campaign lists at once. */
+/** Add or remove numbers on the internal list or one campaign's list. */
 function NumbersEditor({ base, lists, initialList, onClose, onAdded }: {
   base: string; lists: DncList[]; initialList: string; onClose: () => void; onAdded: (phones: string[], listId: string) => void
 }) {
@@ -267,18 +264,17 @@ function NumbersEditor({ base, lists, initialList, onClose, onAdded }: {
   const [text, setText] = useState('')
   const entered = text.split(/[\r\n,;]+/).map((n) => n.trim()).filter(Boolean)
   const valid = entered.filter(isPhone)
-  const several = SEVERAL.some(([k]) => k === target)
-  const targetName = several ? SEVERAL.find(([k]) => k === target)![1] : target ? lists.find((l) => l.id === target)?.name + ' DNC list' : 'Internal DNC list'
+  const targetName = target ? lists.find((l) => l.id === target)?.name + ' DNC list' : 'Internal DNC list'
   const save = useMutation({
     mutationFn: async () => (await apiRequest<Result>(base, { method: 'POST', body: JSON.stringify({
-      mode, ...(several ? { list: target } : target ? { campaign_id: Number(target) } : {}), numbers: entered }) })).data,
+      mode, ...(target ? { campaign_id: Number(target) } : {}), numbers: entered }) })).data,
     onSuccess: async (result) => {
       await cache.invalidateQueries({ queryKey: ['dnc'] })
       const skipped = result.invalid > 0 ? ', ' + result.invalid + ' skipped' : ''
       notify(mode === 'add'
         ? plural(result.added ?? 0, 'number') + ' added to ' + targetName + (result.already_listed ? ', ' + result.already_listed + ' already there' : '') + skipped
         : plural(result.deleted ?? 0, 'number') + ' removed from ' + targetName + (result.not_listed ? ', ' + result.not_listed + ' were not on it' : '') + skipped)
-      if (mode === 'add' && !several) onAdded(valid, target)
+      if (mode === 'add') onAdded(valid, target)
       onClose()
     },
   })
@@ -287,13 +283,12 @@ function NumbersEditor({ base, lists, initialList, onClose, onAdded }: {
     <Modal title={mode === 'add' ? 'Add numbers to DNC' : 'Remove numbers from DNC'} onClose={() => { if (!save.isPending) onClose() }}>
       <form className="dnc-editor" onSubmit={submit}>
         <div className="dnc-seg" role="radiogroup" aria-label="Add or remove">
-          <label><input type="radio" name="dnc-mode" checked={mode === 'add'} onChange={() => setMode('add')} /><span>Add</span></label>
-          <label><input type="radio" name="dnc-mode" checked={mode === 'delete'} onChange={() => setMode('delete')} /><span>Remove</span></label>
+          <label><input type="radio" name="dnc-mode" checked={mode === 'add'} onChange={() => setMode('add')} /><span><Plus aria-hidden="true" />Add</span></label>
+          <label><input type="radio" name="dnc-mode" checked={mode === 'delete'} onChange={() => setMode('delete')} /><span><Minus aria-hidden="true" />Remove</span></label>
         </div>
         <label className="dnc-field"><span>{mode === 'add' ? 'Add to' : 'Remove from'}</span>
           <select value={target} onChange={(e) => setTarget(e.target.value)}>
-            {lists.map((l) => <option key={l.id || 'internal'} value={l.id}>{l.id ? l.name + ' DNC list' : 'Internal DNC list (every campaign)'}</option>)}
-            <optgroup label="Several campaign lists at once">{SEVERAL.map(([k, label]) => <option key={k} value={k}>{label}</option>)}</optgroup>
+            {lists.map((l) => <option key={l.id || 'internal'} value={l.id}>{l.id ? l.name : 'Internal DNC list (every campaign)'}</option>)}
           </select></label>
         <label className="dnc-field"><span>Phone numbers</span>
           <textarea rows={7} value={text} autoFocus placeholder={'One per line, or separated by commas\n(209) 259-2594\n2095550123'} onChange={(e) => setText(e.target.value)} /></label>
