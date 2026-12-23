@@ -130,13 +130,18 @@ function UserTable({ rows, all, groupOf, onOpen, canDelete, selfId, onDeleted }:
     onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['identity', 'campaign-assignments'] }); await cache.invalidateQueries({ queryKey: ['campaign-assignments'] }); notify('Moved to the new group') },
     onError: (error) => notify(errorText(error)),
   })
+  const answer = useMutation({
+    mutationFn: ({ user, value }: { user: number; value: 'direct' | 'ring' }) => apiRequest('/api/v1/identity/users/' + user, { method: 'PATCH', body: JSON.stringify({ inbound_answer: value }) }),
+    onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['identity'] }); notify('Inbound call setting saved') },
+    onError: (error) => notify(errorText(error)),
+  })
   const parents = live.filter((c) => !c.parent_id)
   if (rows.length === 0) return <EmptyState title="No users found" />
   return (
     <>
       <div className="vc-scroll">
         <table className="vc-table">
-          <thead><tr><th>User ID</th><th>Full name</th><th>Level</th><th>Current group</th><th>Team Lead</th>{canMove && <th>Move to group</th>}<th>Active</th><th>Email</th><th className="user-actions-col">Actions</th></tr></thead>
+          <thead><tr><th>User ID</th><th>Full name</th><th>Level</th><th>Current group</th><th>Team Lead</th>{canMove && <th>Inbound calls</th>}{canMove && <th>Move to group</th>}<th>Active</th><th>Email</th><th className="user-actions-col">Actions</th></tr></thead>
           <tbody>
             {paging.rows.map((r) => (
               <tr key={r.id}>
@@ -145,6 +150,12 @@ function UserTable({ rows, all, groupOf, onOpen, canDelete, selfId, onDeleted }:
                 <td title={levelName(r.user_level ?? 1)}>{r.user_level ?? '—'}</td>
                 <td>{placement(r.id) || groupOf(r.id) || '---ALL---'}</td>
                 <td>{people.teamLeadsOf(r) || <span className="vc-muted">—</span>}</td>
+                {canMove && <td>{r.role === 'agent'
+                  ? <select className="user-move" aria-label={'How ' + r.name + ' gets inbound calls'} title="Direct: a call connects at once. Ring first: the agent presses Accept or Reject." value={r.inbound_answer ?? 'direct'} disabled={answer.isPending}
+                    onChange={(e) => answer.mutate({ user: r.id, value: e.target.value as 'direct' | 'ring' })}>
+                    <option value="direct">Direct connect</option><option value="ring">Ring first</option>
+                  </select>
+                  : <span className="vc-muted">—</span>}</td>}
                 {canMove && <td>{r.role === 'agent'
                   ? <select className="user-move" aria-label={'Move ' + r.name + ' to group'} value={currentTarget(r.id)} disabled={move.isPending || !assignQ.data} onChange={(e) => { if (e.target.value) move.mutate({ user: r.id, campaign: Number(e.target.value) }) }}>
                     <option value="" disabled>Choose a group</option>

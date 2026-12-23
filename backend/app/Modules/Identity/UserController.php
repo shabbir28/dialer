@@ -66,10 +66,11 @@ final class UserController
     {
         abort_unless($request->user()->hasPermission('identity.users.manage') || $request->user()->hasPermission('identity.users.manage_team') || $request->user()->hasPermission(User::CAMPAIGN_ADMIN_PERMISSION), 403);
         $changes = IdentityInput::read($request, [
-            'name' => ['required_without_all:role,level,receives_queue_calls', 'string', 'max:100'],
-            'role' => ['required_without_all:name,level,receives_queue_calls', 'string', PlatformRole::CODE_PATTERN],
-            'level' => ['required_without_all:name,role,receives_queue_calls', 'integer:strict', 'between:1,8'],
-            'receives_queue_calls' => ['required_without_all:name,role,level', 'boolean:strict'],
+            'name' => ['required_without_all:role,level,receives_queue_calls,inbound_answer', 'string', 'max:100'],
+            'role' => ['required_without_all:name,level,receives_queue_calls,inbound_answer', 'string', PlatformRole::CODE_PATTERN],
+            'level' => ['required_without_all:name,role,receives_queue_calls,inbound_answer', 'integer:strict', 'between:1,8'],
+            'receives_queue_calls' => ['required_without_all:name,role,level,inbound_answer', 'boolean:strict'],
+            'inbound_answer' => ['required_without_all:name,role,level,receives_queue_calls', 'string', 'in:direct,ring'],
         ]);
 
         return ApiResponse::success($request, $this->admin->change($request, $user, 'update', $changes)->summary());

@@ -231,7 +231,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const campaignRules = useQuery({
     queryKey: ['softphone-campaign-settings', org, session?.id],
     enabled: assignment.isSuccess,
-    queryFn: async ({ signal }) => (await apiRequest<{ settings: Record<string, string> | null; group: Record<string, string> | null; validator?: boolean }>(base + '/campaign-settings', { signal })).data,
+    queryFn: async ({ signal }) => (await apiRequest<{ settings: Record<string, string> | null; group: Record<string, string> | null; validator?: boolean; inbound_answer?: 'direct' | 'ring' }>(base + '/campaign-settings', { signal })).data,
   })
   const rules = campaignRules.data?.settings ?? null
   // The user group's transfer options (null: the group was not set up on the VICIdial screens, so nothing is hidden).
@@ -536,11 +536,13 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   }, [browser.state, browser.peer, phase]) // eslint-disable-line react-hooks/exhaustive-deps
   // A call that rings this extension (a customer on our number, or a transfer) is offered for answer or decline.
   const incomingFrom = browser.incoming?.from
+  // Set per person on the Users page: a call that rings this extension connects at once (no Accept or Reject) or rings first.
+  const directAnswer = campaignRules.data?.inbound_answer === 'direct'
   const incomingAuto = browser.incoming?.auto ?? false
   useEffect(() => {
     if (!incomingFrom || !offerReady || pauseRequested.current) return
     liveRef.current = true; setLiveMode(true)
-    if (incomingAuto || queueCallRef.current) {
+    if (incomingAuto || queueCallRef.current || directAnswer) {
       // A call the auto dialer hands to a ready agent connects by itself. No ring screen, no sound, no Answer button:
       // the call appears, with its timer, only once it is connected.
       pendingAuto.current = incomingFrom; directionRef.current = 'inbound'; customerAnswered.current = false; transferRef.current = null

@@ -3048,11 +3048,19 @@
                         "campaign",
                         "settings",
                         "validator",
+                        "inbound_answer",
                         "group"
                       ],
                       "properties": {
                         "validator": {
                           "type": "boolean"
+                        },
+                        "inbound_answer": {
+                          "type": "string",
+                          "enum": [
+                            "direct",
+                            "ring"
+                          ]
                         },
                         "campaign": {
                           "type": [

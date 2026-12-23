@@ -714,6 +714,14 @@
                   },
                   "receives_queue_calls": {
                     "type": "boolean"
+                  },
+                  "inbound_answer": {
+                    "type": "string",
+                    "enum": [
+                      "direct",
+                      "ring"
+                    ],
+                    "description": "direct: a call that rings the person's extension connects at once. ring: it rings first and waits for Accept or Reject."
                   }
                 },
                 "required": [],
@@ -6466,6 +6474,13 @@
           "receives_queue_calls": {
             "type": "boolean"
           },
+          "inbound_answer": {
+            "type": "string",
+            "enum": [
+              "direct",
+              "ring"
+            ]
+          },
           "dids": {
             "type": "array",
             "items": {
@@ -6782,6 +6797,13 @@
           },
           "receives_queue_calls": {
             "type": "boolean"
+          },
+          "inbound_answer": {
+            "type": "string",
+            "enum": [
+              "direct",
+              "ring"
+            ]
           },
           "dids": {
             "type": "array",

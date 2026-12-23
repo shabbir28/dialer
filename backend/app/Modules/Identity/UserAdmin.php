@@ -228,6 +228,10 @@ final class UserAdmin
                     AuditTrail::record($request, 'identity.user.queue_calls.changed', 'platform', $id, ['from' => (int) $user->receives_queue_calls, 'to' => (int) $changes['receives_queue_calls']]);
                     $user->receives_queue_calls = $changes['receives_queue_calls'];
                 }
+                if (isset($changes['inbound_answer']) && $changes['inbound_answer'] !== (string) $user->inbound_answer) {
+                    AuditTrail::record($request, 'identity.user.inbound_answer.changed', 'platform', $id, ['from' => (string) $user->inbound_answer, 'to' => $changes['inbound_answer']]);
+                    $user->inbound_answer = $changes['inbound_answer'];
+                }
                 if (isset($changes['level']) && $changes['level'] !== UserLevels::for($user)) {
                     if (! UserLevels::mayAssign($actor, $user, $changes['level'])) {
                         throw ValidationException::withMessages(['level' => ['You can only set levels below your own, for people below your level.']]);

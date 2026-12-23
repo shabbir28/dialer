@@ -91,6 +91,7 @@ final class UserDirectory
         return $users->map(fn (User $user) => [
             ...$user->summary(),
             'receives_queue_calls' => (bool) $user->receives_queue_calls,
+            'inbound_answer' => (string) ($user->inbound_answer ?? 'direct'),
             'dids' => $numbers[$user->id] ?? [],
             'two_factor' => $user->two_factor_confirmed_at !== null,
             'last_login_at' => isset($last[$user->id]) ? \Illuminate\Support\Carbon::parse($last[$user->id])->toISOString() : null,

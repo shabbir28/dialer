@@ -63,7 +63,7 @@ const newUser = z.object({
 function needsWorkspace(role: string) {
   return role === 'agent' || role === 'team_lead' || isCustomRole(role)
 }
-export type PlatformUser = Omit<SessionUser, 'permissions'> & { active: boolean; two_factor?: boolean; receives_queue_calls?: boolean; dids?: { id: number; name: string; number: string; via: 'group' | 'extension' }[]; last_login_at?: string | null; memberships?: { organization_id: number; organization: string; team_id: number | null; team: string | null }[] }
+export type PlatformUser = Omit<SessionUser, 'permissions'> & { active: boolean; two_factor?: boolean; receives_queue_calls?: boolean; inbound_answer?: 'direct' | 'ring'; dids?: { id: number; name: string; number: string; via: 'group' | 'extension' }[]; last_login_at?: string | null; memberships?: { organization_id: number; organization: string; team_id: number | null; team: string | null }[] }
 const levelNames = ['Agent', 'Team Lead', 'Team Lead', 'QA', 'Campaign Admin', 'Operations Admin', 'Admin', 'Super Admin']
 const statusOf = (user: PlatformUser) => user.status ?? (user.active ? 'active' : 'inactive')
 type Audit = {

@@ -71,4 +71,22 @@ final class QueueCallsAndNumbersTest extends WorkspaceTestCase
         $this->asMember($outsider);
         $this->getJson('/api/v1/organizations/'.$org->id.'/softphone/queue')->assertNotFound();
     }
+
+    public function test_how_an_inbound_call_is_answered_is_set_per_person_and_new_people_connect_directly(): void
+    {
+        [$super, $org] = $this->member('owner', 'admin');
+        $tag = 'ia'.Str::lower(Str::random(6));
+        $agent = User::create(['name' => 'Agent '.$tag, 'email' => $tag.'@example.test', 'password' => Str::random(40), 'platform_role' => 'agent'])->refresh();
+        DB::table('organization_memberships')->insert(['organization_id' => $org->id, 'user_id' => $agent->id, 'role' => 'viewer']);
+        $this->asMember($super);
+        $row = collect($this->getJson('/api/v1/identity/users?search='.$tag)->assertOk()->json('data'))->firstWhere('id', $agent->id);
+        self::assertSame('direct', $row['inbound_answer'], 'a new person connects calls directly by default');
+        $this->patchJson('/api/v1/identity/users/'.$agent->id, ['inbound_answer' => 'sometimes'])->assertUnprocessable();
+        $this->patchJson('/api/v1/identity/users/'.$agent->id, ['inbound_answer' => 'ring'])->assertOk();
+        $this->assertDatabaseHas('identity_audit_events', ['action' => 'identity.user.inbound_answer.changed', 'resource_id' => (string) $agent->id]);
+        $row = collect($this->getJson('/api/v1/identity/users?search='.$tag)->json('data'))->firstWhere('id', $agent->id);
+        self::assertSame('ring', $row['inbound_answer']);
+        $this->asMember($agent->refresh());
+        $this->getJson('/api/v1/organizations/'.$org->id.'/softphone/campaign-settings')->assertOk()->assertJsonPath('data.inbound_answer', 'ring');
+    }
 }
