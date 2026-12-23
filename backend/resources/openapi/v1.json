@@ -30669,6 +30669,7 @@
             "name": "search",
             "in": "query",
             "required": false,
+            "description": "A whole phone number finds that number; three or more digits find every number that contains them, such as its last four.",
             "schema": {
               "type": "string",
               "maxLength": 20,

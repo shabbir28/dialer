@@ -22,7 +22,7 @@ const MENU: { group: string; items: Item[] }[] = [
     { key: 'add-list', label: 'Add A New List', permission: 'leads.manage', action: 'new-list', view: () => <Leads /> },
     { key: 'search', label: 'Search For A Lead', permission: 'leads.read', view: () => <SearchLead /> },
     { key: 'add-lead', label: 'Add A New Lead', permission: 'leads.manage', action: 'new-lead', view: () => <Leads /> },
-    { key: 'dnc', label: 'Add-Delete DNC Number', permission: 'compliance.read', view: () => <DncNumbers /> },
+    { key: 'dnc', label: 'DNC Numbers', permission: 'compliance.read', view: () => <DncNumbers /> },
   ] },
   { group: 'More', items: [
     { key: 'callbacks', label: 'Callbacks', permission: null, view: () => <Records kind="callbacks" /> },

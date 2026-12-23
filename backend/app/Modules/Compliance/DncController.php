@@ -21,9 +21,14 @@ final class DncController
         DirectoryAccess::scope($request->user(), $organization);
         $campaign = $this->campaign($request, $organization);
         $query = $this->list($organization, $campaign)->orderBy('phone');
-        if (($search = DncNumbers::normalize((string) $request->query('search', ''))) !== null) {
-            $query->where('phone', $search);
-        } elseif ($request->query('search')) {
+        // A whole number finds that number; three or more digits find every number that contains them (such as its last four).
+        $typed = (string) $request->query('search', '');
+        $digits = preg_replace('/\D+/', '', $typed) ?? '';
+        if (($search = DncNumbers::normalize($typed)) !== null) {
+            $query->where(fn ($q) => $q->where('phone', $search)->orWhere('phone', 'like', '%'.$digits.'%'));
+        } elseif (strlen($digits) >= 3) {
+            $query->where('phone', 'like', '%'.$digits.'%');
+        } elseif ($typed !== '') {
             $query->whereRaw('false');
         }
         $page = $query->paginate($request->integer('per_page', 25), ['phone', 'created_at']);

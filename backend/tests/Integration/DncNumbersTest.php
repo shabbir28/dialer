@@ -18,6 +18,9 @@ final class DncNumbersTest extends WorkspaceTestCase
         $this->getJson($url)->assertOk()->assertJsonCount(2, 'data');
         $this->getJson($url.'?search=214-555-0001')->assertJsonCount(1, 'data')->assertJsonPath('data.0.phone', '12145550001');
         $this->getJson($url.'?search=999')->assertJsonCount(0, 'data');
+        $this->getJson($url.'?search=0002')->assertJsonCount(1, 'data')->assertJsonPath('data.0.phone', '13105550002');
+        $this->getJson($url.'?search=555')->assertJsonCount(2, 'data');
+        $this->getJson($url.'?search=55')->assertJsonCount(0, 'data');
         $this->getJson($url.'/download')->assertOk()->assertJsonPath('data.total', 2)->assertJsonPath('data.numbers.1', '13105550002');
         $this->postJson($url, ['mode' => 'delete', 'numbers' => ['2145550001', '2125550009']])->assertOk()->assertJsonPath('data.deleted', 1)->assertJsonPath('data.not_listed', 1);
         $this->getJson($url)->assertJsonCount(1, 'data');
