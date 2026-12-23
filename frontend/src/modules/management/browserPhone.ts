@@ -30,6 +30,8 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
   // A call that is ringing this extension and waits for the member to answer or decline.
   // auto: a call the server's auto dialer (or a Take call) hands over; the member does not press Answer for it.
   const [incoming, setIncoming] = useState<{ from: string; auto: boolean } | null>(null)
+  // The other party of the call that is up now (so the screen can show a call it missed the start of).
+  const [peer, setPeer] = useState('')
   // A second call that rings while this one is up: the member can accept it (ending the current call) or reject it.
   const [waiting, setWaiting] = useState<{ from: string } | null>(null)
   const waitingInv = useRef<Invitation | null>(null)
@@ -90,6 +92,7 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
                   if (handler.peerConnection) attachCallAudio(handler.peerConnection, audio)
                 }
                 setIncoming(null)
+                setPeer(invitation.remoteIdentity.uri.user ?? '')
                 setState('in-call')
                 callbacks.current.onAnswered()
               } else if (next === SessionState.Terminated) {
@@ -334,5 +337,5 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
     return true
   }, [])
 
-  return { state, problem, pingMs, sendDtmf, incoming, waiting, acceptWaiting, rejectWaiting, listen, answerIncoming, declineIncoming, expectCall, hangup, mute, hold, applyNoiseReduction }
+  return { state, problem, pingMs, sendDtmf, peer, incoming, waiting, acceptWaiting, rejectWaiting, listen, answerIncoming, declineIncoming, expectCall, hangup, mute, hold, applyNoiseReduction }
 }

@@ -483,6 +483,21 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     }, 37_000)
     return () => window.clearTimeout(limit)
   }, [validator, liveMode, phase]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Safety net: if the phone is in a call but this screen still shows idle (the start of the call was missed), show the call now.
+  const phaseRef = useRef(phase); phaseRef.current = phase
+  useEffect(() => {
+    if (browser.state !== 'in-call' || phase !== 'idle') return
+    const timer = window.setTimeout(() => {
+      if (phaseRef.current !== 'idle') return
+      const from = browser.peer || 'Unknown'
+      liveRef.current = true; setLiveMode(true)
+      pendingAuto.current = null
+      directionRef.current = 'inbound'; customerAnswered.current = true; endedByAgent.current = false
+      setCall({ ref: crypto.randomUUID(), direction: 'inbound', number: from, startedAt: stamp(), answeredAt: Date.now(), outcome: null, duration: 0, transferredTo: null })
+      setSeconds(0); setPhase('connected'); setLiveNote('')
+    }, 1500)
+    return () => window.clearTimeout(timer)
+  }, [browser.state, browser.peer, phase]) // eslint-disable-line react-hooks/exhaustive-deps
   // A call that rings this extension (a customer on our number, or a transfer) is offered for answer or decline.
   const incomingFrom = browser.incoming?.from
   const incomingAuto = browser.incoming?.auto ?? false
