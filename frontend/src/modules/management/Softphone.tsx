@@ -473,6 +473,15 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       }
     } else silentSince.current = 0
   }, [progress.data, progress.dataUpdatedAt, progress.isError, liveMode, phase]) // eslint-disable-line react-hooks/exhaustive-deps
+  // A validator's outbound call rings the customer for 37 seconds at most; unanswered by then, it is cancelled as No answer.
+  useEffect(() => {
+    if (!validator || !liveMode || phase !== 'ringing' || directionRef.current !== 'outbound') return
+    const limit = window.setTimeout(() => {
+      endedByAgent.current = true; liveRef.current = false; setLiveMode(false); browser.hangup()
+      finish('no_answer'); setLiveNote('The customer did not answer within 37 seconds, so the call was cancelled.')
+    }, 37_000)
+    return () => window.clearTimeout(limit)
+  }, [validator, liveMode, phase]) // eslint-disable-line react-hooks/exhaustive-deps
   // A call that rings this extension (a customer on our number, or a transfer) is offered for answer or decline.
   const incomingFrom = browser.incoming?.from
   const incomingAuto = browser.incoming?.auto ?? false
