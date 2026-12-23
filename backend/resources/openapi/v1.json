@@ -29479,8 +29479,8 @@
                   },
                   "dial_timeout": {
                     "type": "integer",
-                    "minimum": 10,
-                    "maximum": 90
+                    "minimum": 1,
+                    "maximum": 60
                   },
                   "time_zones": {
                     "type": "array",

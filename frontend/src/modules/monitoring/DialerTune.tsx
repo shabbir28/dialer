@@ -25,7 +25,8 @@ export function DialerTune({ campaignId }: { campaignId: string }) {
   if (!allowed || settings.isError) return null
   const campaign = settings.data?.campaigns.find((c) => String(c.id) === campaignId)
   const options = settings.data?.options
-  const timeouts = options ? Array.from(new Set([...Array.from({ length: Math.floor((options.timeout.max - options.timeout.min) / 5) + 1 }, (_, i) => options.timeout.min + i * 5), options.timeout.default, ...(campaign ? [campaign.dial_timeout] : [])])).sort((a, b) => a - b) : []
+  // Every second from the smallest to the largest allowed timeout.
+  const timeouts = options ? Array.from({ length: options.timeout.max - options.timeout.min + 1 }, (_, i) => options.timeout.min + i) : []
   const off = !campaign || !options || save.isPending
   return (
     <>

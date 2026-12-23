@@ -17,8 +17,8 @@ final class CampaignDialerSettings
     public const MIN_LEVEL = 1;
     public const MAX_LEVEL = 25;
     public const DEFAULT_TIMEOUT = 37;
-    public const MIN_TIMEOUT = 10;
-    public const MAX_TIMEOUT = 90;
+    public const MIN_TIMEOUT = 1;
+    public const MAX_TIMEOUT = 60;
 
     /** Calls that ring together at each dial level, level 1 first. */
     private const CALLS = [1, 15, 20, 30, 45, 60, 80, 100, 125, 150, 175, 200, 230, 260, 290, 320, 350, 380, 410, 440, 470, 500, 530, 560, 600];
@@ -61,7 +61,7 @@ final class CampaignDialerSettings
     {
         $level = (int) $row->dial_level;
 
-        return ['campaign_id' => (int) $row->campaign_id, 'dial_level' => $level, 'dial_timeout' => (int) $row->dial_timeout,
+        return ['campaign_id' => (int) $row->campaign_id, 'dial_level' => $level, 'dial_timeout' => max(self::MIN_TIMEOUT, min(self::MAX_TIMEOUT, (int) $row->dial_timeout)),
             'time_zones' => array_values((array) (json_decode((string) $row->time_zones, true) ?: [])), 'states' => array_values((array) (json_decode((string) $row->states, true) ?: [])),
             'hopper_target' => self::hopperTarget($level)];
     }
