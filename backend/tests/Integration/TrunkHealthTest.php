@@ -9,6 +9,37 @@ use App\Modules\Workspace\ConfigurationRecord;
 
 final class TrunkHealthTest extends WorkspaceTestCase
 {
+    public function test_a_trunk_is_marked_not_reachable_for_calls_when_its_real_calls_fail(): void
+    {
+        [$user, $org] = $this->member('owner', 'admin');
+        ConfigurationRecord::forceCreate(['organization_id' => $org->id, 'kind' => 'sip-profiles', 'name' => 'Carrier', 'version' => 1,
+            'fields' => ['asset_code' => 'TRNK1', 'host' => '203.0.113.77', 'port' => 5060, 'transport' => 'UDP', 'status' => 'Active']]);
+        ConfigurationRecord::forceCreate(['organization_id' => $org->id, 'kind' => 'extension-profiles', 'name' => 'Line 1002', 'version' => 1,
+            'fields' => ['number' => '1002', 'status' => 'Active', 'softphone' => 'Yes']]);
+        config(['dialer.carrier_trunk_host' => '203.0.113.77']);
+        $this->app->instance(SipOptionsProbe::class, new class extends SipOptionsProbe {
+            public function milliseconds(string $host, int $port): ?int
+            {
+                return 40;
+            }
+        });
+        $tracker = app(\App\Modules\CallControl\LiveCallTracker::class);
+        $this->asMember($user);
+        $url = '/api/v1/organizations/'.$org->id.'/carrier-assets/health';
+        $this->getJson($url)->assertOk()->assertJsonPath('data.trunks.0.outbound.state', 'unknown')->assertJsonPath('data.trunks.0.inbound.state', 'unknown');
+        $this->travelTo(now()->startOfMinute());
+        foreach ([1, 2] as $n) {
+            $tracker->handle(['Event' => 'DialBegin', 'Channel' => 'PJSIP/1002-0000000'.$n, 'DestChannel' => 'PJSIP/connectivo-0000001'.$n, 'Linkedid' => 'out'.$n, 'Exten' => '1202555010'.$n]);
+        }
+        $this->travelTo(now()->addSeconds(12));
+        $trunk = $this->getJson($url)->assertOk()->json('data.trunks.0');
+        self::assertSame('failing', $trunk['outbound']['state']);
+        self::assertStringContainsString('carrier side', $trunk['outbound']['reason']);
+        self::assertSame('unknown', $trunk['inbound']['state']);
+        self::assertTrue($trunk['reachable']);   // the SIP check answers, yet calls fail: the status says so
+        $this->travelBack();
+    }
+
     public function test_a_call_with_a_problem_is_listed_while_it_is_still_going(): void
     {
         [$user, $org] = $this->member('owner', 'admin');

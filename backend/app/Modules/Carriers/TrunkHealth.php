@@ -26,8 +26,61 @@ final class TrunkHealth
 
     public function __construct(private readonly SipOptionsProbe $probe) {}
 
-    /** @return list<array{name: string, code: ?string, host: ?string, port: ?int, status: ?string, latency_ms: ?int, reachable: ?bool}> */
+    /** Calls older than this do not say anything about how the trunk carries calls now. */
+    private const RECENT_MINUTES = 60;
+    /** What each trunk's last calls say, per request: [organization => ['errors' => list, 'outcomes' => host => direction => list<string>]]. */
+    private array $scans = [];
+
+    /**
+     * Each trunk with its probe result (reachable, ms) and what its real calls of the last hour say: outbound and inbound are each
+     * ok, degraded (the last call failed), failing (the last two failed) or unknown (no recent call), with a sentence that says why.
+     *
+     * @return list<array{name: string, code: ?string, host: ?string, port: ?int, status: ?string, latency_ms: ?int, reachable: ?bool, outbound: array{state: string, reason: string}, inbound: array{state: string, reason: string}}>
+     */
     public function trunks(int $organization): array
+    {
+        $outcomes = $this->scan($organization)['outcomes'];
+        $trunks = [];
+        foreach ($this->probes($organization) as $trunk) {
+            $seen = $trunk['host'] !== null ? ($outcomes[$trunk['host']] ?? []) : [];
+            $trunks[] = $trunk + ['outbound' => $this->carried($seen['outbound'] ?? [], 'outbound', $trunk['reachable']), 'inbound' => $this->carried($seen['inbound'] ?? [], 'inbound', $trunk['reachable'])];
+        }
+
+        return $trunks;
+    }
+
+    /**
+     * @param list<string> $outcomes newest first: ok, carrier (the carrier side failed) or unanswered (an inbound call no agent answered)
+     * @return array{state: string, reason: string}
+     */
+    private function carried(array $outcomes, string $direction, ?bool $reachable): array
+    {
+        if ($reachable === false) {
+            return ['state' => 'failing', 'reason' => 'The trunk does not answer SIP checks, so '.$direction.' calls cannot be carried.'];
+        }
+        if ($outcomes === []) {
+            return ['state' => 'unknown', 'reason' => 'No '.$direction.' call on this trunk in the last hour.'];
+        }
+        $bad = $direction === 'outbound' ? 'carrier' : 'unanswered';
+        $failed = 0;
+        foreach ($outcomes as $outcome) {
+            if ($outcome !== $bad) {
+                break;
+            }
+            $failed++;
+        }
+        if ($failed === 0) {
+            return ['state' => 'ok', 'reason' => 'The last '.$direction.' call on this trunk went through.'];
+        }
+        $reason = $direction === 'outbound'
+            ? 'Outbound calls are not reaching the customer from the carrier side: the last '.$failed.' call'.($failed === 1 ? '' : 's').' got no ringing or were answered by the carrier itself.'
+            : 'Inbound calls reach our server but no agent answers them: the last '.$failed.' call'.($failed === 1 ? '' : 's').' ended unanswered.';
+
+        return ['state' => $failed >= 2 ? 'failing' : 'degraded', 'reason' => $reason];
+    }
+
+    /** @return list<array{name: string, code: ?string, host: ?string, port: ?int, status: ?string, latency_ms: ?int, reachable: ?bool}> */
+    private function probes(int $organization): array
     {
         $rows = DB::table('configuration_records')->where('organization_id', $organization)->where('kind', 'sip-profiles')->orderBy('name')->get(['name', 'fields']);
         $trunks = [];
@@ -52,6 +105,18 @@ final class TrunkHealth
      */
     public function errors(int $organization): array
     {
+        return $this->scan($organization)['errors'];
+    }
+
+    /** @return array{errors: list<array<string, mixed>>, outcomes: array<string, array<string, list<string>>>} */
+    private function scan(int $organization): array
+    {
+        return $this->scans[$organization] ??= $this->read($organization);
+    }
+
+    /** @return array{errors: list<array<string, mixed>>, outcomes: array<string, array<string, list<string>>>} */
+    private function read(int $organization): array
+    {
         // Finished calls of the last days, and the calls still in progress, so a call with a problem shows up while it is happening.
         $calls = DB::table('call_records')->where('organization_id', $organization)
             ->where(fn ($query) => $query->where(fn ($done) => $done->where('state', 'completed')->where('started_at', '>=', now()->subDays(self::DAYS))
@@ -60,8 +125,9 @@ final class TrunkHealth
             ->get(['id', 'direction', 'started_at', 'customer_number', 'state']);
         $legs = DB::table('call_legs')->whereIn('call_id', $calls->pluck('id')->all() ?: [0])->get()->groupBy('call_id');
         $errors = [];
+        $outcomes = [];
         $pings = [];
-        foreach ($this->trunks($organization) as $known) {
+        foreach ($this->probes($organization) as $known) {
             if ($known['host'] !== null && $known['latency_ms'] !== null) {
                 $pings[$known['host']] = (int) $known['latency_ms'];
             }
@@ -82,18 +148,23 @@ final class TrunkHealth
             }
             $live = $call->state !== 'completed';
             $why = $live ? $this->liveProblem($trunk[1], (string) $call->direction) : CallFailure::explain($trunk[1], $agent, (string) $call->direction, $call->customer_number);
-            if ($why === null) {
+            $host = $this->hostOf($trunk[0]);
+            if ($host !== null && \Carbon\CarbonImmutable::parse($call->started_at)->greaterThan(now()->subMinutes(self::RECENT_MINUTES)) && ! ($live && $why === null)) {
+                // What this call says about the trunk: it went through, the carrier side failed it, or no agent answered it. Busy, no answer and the like say nothing about the trunk.
+                $outcome = $why === null ? 'ok' : ($why['side'] === 'carrier' ? 'carrier' : ($why['result'] === 'not answered' ? 'unanswered' : null));
+                if ($outcome !== null) {
+                    $outcomes[$host][(string) $call->direction][] = $outcome;
+                }
+            }
+            if ($why === null || count($errors) >= self::ERRORS) {
                 continue;
             }
             $errors[] = ['live' => $live, 'at' => \Carbon\CarbonImmutable::parse($call->started_at)->utc()->toISOString(), 'direction' => (string) $call->direction, 'trunk' => $trunk[0],
                 'number' => $call->customer_number ? MonitoringReport::mask((string) $call->customer_number) : null] + $why
                 + ['ping_ms' => $pings[$this->hostOf($trunk[0]) ?? ''] ?? null];
-            if (count($errors) >= self::ERRORS) {
-                break;
-            }
         }
 
-        return $errors;
+        return ['errors' => $errors, 'outcomes' => $outcomes];
     }
 
     /**

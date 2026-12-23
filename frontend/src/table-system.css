@@ -59,3 +59,6 @@
 
 :root:root .trunk-health .th-live { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; animation: th-live-pulse 1.4s ease-in-out infinite; }
 @keyframes th-live-pulse { 50% { opacity: .45; } }
+
+:root:root .trunk-health td.th-status { display: table-cell; } :root:root .trunk-health td.th-status > * { margin: 0 6px 4px 0; vertical-align: middle; }
+:root:root .trunk-health td.th-status small { display: block; max-width: 420px; color: var(--quiet); font-size: 11.5px; line-height: 1.35; }

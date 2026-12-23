@@ -25509,6 +25509,42 @@
                                   "boolean",
                                   "null"
                                 ]
+                              },
+                              "outbound": {
+                                "type": "object",
+                                "description": "What this trunk's real outbound calls of the last hour say: ok, degraded (the last call failed), failing (the last two failed) or unknown (no recent call).",
+                                "properties": {
+                                  "state": {
+                                    "type": "string",
+                                    "enum": [
+                                      "ok",
+                                      "degraded",
+                                      "failing",
+                                      "unknown"
+                                    ]
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "inbound": {
+                                "type": "object",
+                                "description": "What this trunk's real inbound calls of the last hour say: ok, degraded (the last call failed), failing (the last two failed) or unknown (no recent call).",
+                                "properties": {
+                                  "state": {
+                                    "type": "string",
+                                    "enum": [
+                                      "ok",
+                                      "degraded",
+                                      "failing",
+                                      "unknown"
+                                    ]
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  }
+                                }
                               }
                             }
                           }
