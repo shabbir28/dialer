@@ -8,7 +8,7 @@ import { SuppressionRegister } from '../compliance/SuppressionRegister'
 import { DncNumbers } from '../dnc/DncModule'
 import { SearchLead } from './SearchLead'
 import { Leads } from './workspace'
-import { AddLead } from './AddLead'
+import { UploadLeads } from './UploadLeads'
 import '../reports/vicidial-reports.css'
 import './lists-ui.css'
 import './lists-compact.css'
@@ -52,7 +52,7 @@ export function LeadsHub() {
         ))}
       </nav>
       <section className="vr-main" key={item.key}>{item.key === 'add-lead'
-        ? <AddLead onOpenList={(id) => { setChosen('lists'); setParams({ list: String(id) }) }} />
+        ? <UploadLeads onOpenList={(id) => { setChosen('lists'); setParams({ list: String(id) }) }} onNewList={() => { setChosen('add-list'); setParams({ action: 'new-list' }) }} />
         : item.view()}</section>
     </div>
   )
