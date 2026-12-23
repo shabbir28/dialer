@@ -16,7 +16,7 @@ export const TARGETS: { value: Target; label: string }[] = [
   { value: 'custom', label: 'Other field (keep column name)' }, { value: 'ignore', label: 'Do not import' },
 ]
 export const CHUNK = 2000
-export const MAX_FILE_BYTES = 25 * 1024 * 1024
+export const MAX_FILE_BYTES = 100 * 1024 * 1024
 
 /** Same rule as the server: digits only, ten digits are North American, 11 to 15 digits are accepted. */
 export function normalisePhone(raw: string): string | null {
@@ -72,7 +72,7 @@ const text = (cell: Cell): string => cell === null || cell === undefined ? '' : 
 
 /** Reads a .csv, .xlsx or .xls file. The first row is the header. */
 export async function readSheetFile(file: File): Promise<ParsedSheet> {
-  if (file.size > MAX_FILE_BYTES) throw new Error('Choose a file under 25 MB.')
+  if (file.size > MAX_FILE_BYTES) throw new Error('Choose a file under 100 MB.')
   const name = file.name.toLowerCase()
   let grid: Cell[][]
   if (name.endsWith('.xlsx')) {
@@ -119,4 +119,52 @@ export function mapRows(sheet: ParsedSheet, targets: Target[]): Record<string, s
     if (out.phone_number === undefined) out.phone_number = ''
     return out
   })
+}
+
+/** The web server refuses request bodies over 1 MB, so a part stays well under it as well as under CHUNK rows. */
+const PART_BYTES = 600 * 1024
+/** Parts sent at the same time: fast, while leaving the server's other workers free for the rest of the app. */
+export const PARALLEL = 3
+
+/** Splits the rows into parts of at most CHUNK rows and about PART_BYTES of JSON each. */
+export function partsOf<T>(rows: T[]): T[][] {
+  const parts: T[][] = []
+  let part: T[] = []
+  let bytes = 0
+  for (const row of rows) {
+    const size = JSON.stringify(row).length + 1
+    if (part.length > 0 && (part.length >= CHUNK || bytes + size > PART_BYTES)) { parts.push(part); part = []; bytes = 0 }
+    part.push(row); bytes += size
+  }
+  if (part.length) parts.push(part)
+  return parts
+}
+
+/** One row per phone number (the first one wins), for when repeats are skipped anyway: less to send, and parts sent side by side never race on the same number. */
+export function uniqueByPhone(rows: Record<string, string>[]): Record<string, string>[] {
+  const seen = new Set<string>()
+  return rows.filter(row => {
+    const key = (row.phone_number ?? '').replace(/\D+/g, '').replace(/^1(?=\d{10}$)/, '')
+    if (!key) return true
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
+/**
+ * Sends the parts PARALLEL at a time. onPart reports each finished part's rows; after a failure no new part starts,
+ * the parts already running finish, and the first error is thrown.
+ */
+export async function sendParts<T, R>(parts: T[][], send: (part: T[]) => Promise<R>, onPart: (rows: number, result: R) => void): Promise<void> {
+  let next = 0
+  let failure: unknown = null
+  const worker = async () => {
+    while (failure === null && next < parts.length) {
+      const part = parts[next++]!
+      try { onPart(part.length, await send(part)) } catch (cause) { failure ??= cause }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(PARALLEL, parts.length) }, worker))
+  if (failure !== null) throw failure
 }

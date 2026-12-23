@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Button, ErrorState, Field, Modal } from '../../ui'
 import { apiRequest } from '../../workspace-api'
-import { CHUNK, TARGETS, guessTarget, mapRows, parsePasted, readSheetFile, type ParsedSheet, type Target } from './bulk-load'
+import { TARGETS, guessTarget, mapRows, parsePasted, partsOf, readSheetFile, sendParts, uniqueByPhone, type ParsedSheet, type Target } from './bulk-load'
 
 interface Totals { accepted: number; duplicates: number; quarantined: number }
 interface BulkResult { accepted: number; duplicates: number; quarantined_total: number }
@@ -63,13 +63,18 @@ export function BulkLoad({ kind, base, lists, initialList, onClose, onDone }: {
         const created = await apiRequest<{ id: number }>(base, { method: 'POST', body: JSON.stringify({ name: name.trim(), fields: [] }) })
         list = String(created.data.id)
       }
-      const rows = kind === 'paste' ? (duplicates ? pasted.all : pasted.unique).map(phone_number => ({ phone_number })) : mapped
-      for (let from = 0; from < rows.length; from += CHUNK) {
-        setProgress('Loading ' + Math.min(from + CHUNK, rows.length).toLocaleString() + ' of ' + rows.length.toLocaleString() + '…')
-        const { data } = await apiRequest<BulkResult>(base + '/' + list + '/bulk-imports', { method: 'POST',
-          body: JSON.stringify({ mode: 'apply', provenance: 'authorized-import', allow_duplicates: duplicates, rows: rows.slice(from, from + CHUNK) }) })
+      const all = kind === 'paste' ? (duplicates ? pasted.all : pasted.unique).map(phone_number => ({ phone_number })) : mapped
+      // Repeats are dropped here when they would be skipped anyway; the parts go up three at a time.
+      const rows = duplicates ? all : uniqueByPhone(all)
+      sum.duplicates = all.length - rows.length
+      let done = 0
+      setProgress('Loading 0 of ' + rows.length.toLocaleString() + '…')
+      await sendParts(partsOf(rows), part => apiRequest<BulkResult>(base + '/' + list + '/bulk-imports', { method: 'POST',
+        body: JSON.stringify({ mode: 'apply', provenance: 'authorized-import', allow_duplicates: duplicates, rows: part }) }).then(r => r.data),
+      (count, data) => {
         sum.accepted += data.accepted; sum.duplicates += data.duplicates; sum.quarantined += data.quarantined_total
-      }
+        done += count; setProgress('Loading ' + done.toLocaleString() + ' of ' + rows.length.toLocaleString() + '…')
+      })
       if (order !== 'keep' || destination === 'new') {
         await apiRequest(base + '/' + list + '/dial-order', { method: 'PUT', body: JSON.stringify({ order: order === 'keep' ? 'top' : order }) })
       }

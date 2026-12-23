@@ -1,0 +1,86 @@
+/* Add a new lead (file upload): one card, three numbered steps. */
+.ul { --ul-shadow: 0 1px 2px rgb(16 24 40 / .05), 0 1px 3px rgb(16 24 40 / .06); display: grid; gap: 10px; max-width: 900px; min-width: 0; }
+.ul-head h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.015em; }
+.ul-head p { margin: 2px 0 0; font-size: 12.5px; color: var(--quiet); }
+
+.ul-card { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--ul-shadow); overflow: hidden; }
+.ul-step { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.ul-num { display: grid; place-items: center; width: 22px; height: 22px; margin-top: 20px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-size: 11.5px; font-weight: 750; }
+.ul-step:nth-child(2) .ul-num, .ul-step:nth-child(3) .ul-num { margin-top: 2px; }
+.ul-grow { min-width: 0; }
+.ul-row { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px; }
+
+.ul-field { display: grid; gap: 4px; margin: 0; min-width: 0; }
+.ul-field > span { font-size: 12px; font-weight: 600; color: var(--ink); }
+:root:root .leads-hub .ul .ul-field select, :root:root .leads-hub .ul .ul-map select { width: 100%; height: 32px; padding: 0 28px 0 10px; border: 1px solid var(--line); border-radius: 8px;
+  background-color: var(--surface); color: var(--ink); font-size: 12.5px; }
+:root:root .leads-hub .ul .ul-field select:focus, :root:root .leads-hub .ul .ul-map select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
+.ul-id { width: 110px; }
+.ul-name { width: 300px; max-width: 100%; }
+.ul-listinfo { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 10px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 8%, transparent); font-size: 12px; color: var(--quiet); white-space: nowrap; }
+.ul-listinfo svg { width: 15px; height: 15px; color: var(--accent); }
+.ul-listinfo b { color: var(--ink); }
+.ul-listinfo span + span::before { content: '·'; margin-right: 10px; }
+
+/* Drop zone */
+.ul-drop { position: relative; display: grid; justify-items: center; gap: 3px; padding: 16px; border: 1.5px dashed color-mix(in srgb, var(--accent) 40%, var(--line)); border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 4%, var(--surface)); text-align: center; cursor: pointer; transition: border-color .15s, background .15s; }
+.ul-drop svg { width: 24px; height: 24px; color: var(--accent); }
+.ul-drop span { font-size: 13px; color: var(--quiet); }
+.ul-drop b { color: var(--accent); }
+.ul-drop small { font-size: 11.5px; color: var(--quiet); }
+.ul-drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.ul-drop:hover, .ul-drop.is-over, .ul-drop:focus-within { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
+.ul-drop.is-off { opacity: .55; cursor: not-allowed; }
+.ul-drop.is-off input { cursor: not-allowed; }
+.ul-drop.is-off b { color: var(--ink); }
+
+/* The chosen file and its columns */
+.ul-file { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.ul-file-head { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: color-mix(in srgb, var(--ink) 2.5%, var(--surface)); border-bottom: 1px solid var(--line); }
+.ul-file-head > svg { width: 20px; height: 20px; color: #12a150; flex: none; }
+.ul-file-head span { display: grid; min-width: 0; flex: 1; }
+.ul-file-head b { font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ul-file-head small { font-size: 11.5px; color: var(--quiet); }
+.ul-x { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--quiet); cursor: pointer; }
+.ul-x svg { width: 15px; height: 15px; }
+.ul-x:hover { color: var(--error, #c0392b); }
+.ul-map { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.ul-map th { padding: 6px 10px; text-align: left; font-size: 11px; font-weight: 600; color: var(--quiet); border-bottom: 1px solid var(--line); }
+.ul-map td { padding: 4px 10px; border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent); }
+.ul-map tr:last-child td { border-bottom: 0; }
+.ul-map td:last-child { width: 210px; }
+.ul-map tr.is-off td:not(:last-child) { color: var(--quiet); opacity: .65; }
+.ul-map tr.is-phone td:first-child b { color: var(--accent); }
+.ul-sample { max-width: 220px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.ul-file .ul-map { display: block; max-height: 260px; overflow: auto; }
+.ul-file .ul-map thead, .ul-file .ul-map tbody { display: table; width: 100%; table-layout: fixed; }
+
+/* Options */
+.ul-options { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 20px; }
+.ul-options .ul-field { width: 220px; }
+.ul-check { display: inline-flex; align-items: center; gap: 7px; margin: 0; font-size: 12.5px; cursor: pointer; }
+.ul-check input { width: 15px; height: 15px; accent-color: var(--accent); }
+
+.ul-err { margin: 6px 0 0; font-size: 12px; color: var(--error, #c0392b); }
+.ul-err-box { margin: 10px 14px 0; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--error, #c0392b) 8%, transparent); }
+.ul-muted { margin: 0; font-size: 12px; color: var(--quiet); }
+.ul-progress { position: relative; height: 26px; margin: 10px 14px 0; border-radius: 8px; background: color-mix(in srgb, var(--accent) 10%, transparent); overflow: hidden; }
+.ul-progress i { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--accent) 30%, transparent); transition: width .3s; }
+.ul-progress span { position: relative; display: block; padding: 0 10px; line-height: 26px; font-size: 12px; font-weight: 600; }
+.ul-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; }
+:root:root .leads-hub .ul .ul-foot .btn, :root:root .leads-hub .ul .ul-done-actions .btn, :root:root .leads-hub .ul .ul-row .btn { min-height: 32px; height: 32px; padding: 0 14px; gap: 6px; border-radius: 8px; }
+
+/* Done */
+.ul-done { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 14px; }
+.ul-done-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: color-mix(in srgb, #12a150 13%, transparent); color: #12a150; }
+.ul-done-icon svg { width: 22px; height: 22px; }
+.ul-done h2 { margin: 0; font-size: 14.5px; font-weight: 700; }
+.ul-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
+.ul-chips span { padding: 2px 9px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 6%, transparent); font-size: 11.5px; font-weight: 600; color: var(--quiet); }
+.ul-chips .ok { background: color-mix(in srgb, #12a150 13%, transparent); color: #12a150; }
+.ul-chips .bad { background: color-mix(in srgb, var(--error, #c0392b) 10%, transparent); color: var(--error, #c0392b); }
+.ul-done-actions { display: flex; gap: 8px; }
+
+@media (max-width: 760px) { .ul-done { grid-template-columns: minmax(0, 1fr); } .ul-id, .ul-name, .ul-options .ul-field { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .ul-drop, .ul-progress i { transition: none; } }

@@ -1,0 +1,52 @@
+/* Add a new lead: a short form in cards, the same look as DNC Numbers. */
+.al { --al-shadow: 0 1px 2px rgb(16 24 40 / .05), 0 1px 3px rgb(16 24 40 / .06); display: grid; gap: 10px; max-width: 880px; min-width: 0; }
+
+.al-head { display: flex; align-items: center; gap: 12px; }
+.al-head-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 13%, transparent); color: var(--accent); }
+.al-head-icon svg { width: 18px; height: 18px; }
+.al-head h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.015em; }
+.al-head p { margin: 2px 0 0; font-size: 12.5px; color: var(--quiet); }
+
+.al-card { padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--al-shadow); }
+.al-card h2 { margin: 0 0 10px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--quiet); }
+.al-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+.al-grid-address { grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, .6fr) minmax(0, .8fr); }
+.al-wide { grid-column: 1 / -1; }
+
+.al-field { display: grid; gap: 4px; align-content: start; margin: 0; min-width: 0; }
+.al-field > span { font-size: 12px; font-weight: 600; color: var(--ink); }
+.al-field > span i { margin-left: 4px; font-style: normal; font-size: 10.5px; font-weight: 600; color: var(--quiet); }
+:root:root .leads-hub .al .al-field :is(input, select, textarea) { width: 100%; box-sizing: border-box; border: 1px solid var(--line); background-color: var(--surface); color: var(--ink);
+  box-shadow: inset 0 1px 1px rgb(16 24 40 / .04); transition: border-color .15s, box-shadow .15s; }
+:root:root .leads-hub .al .al-field :is(input, select) { height: 34px; padding: 0 10px; border-radius: 8px; font-size: 13px; }
+:root:root .leads-hub .al .al-field select { padding-right: 30px; }
+:root:root .leads-hub .al .al-field :is(input, select, textarea):hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+:root:root .leads-hub .al .al-field :is(input, select, textarea):focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
+:root:root .leads-hub .al .al-field :is(input, textarea)::placeholder { color: color-mix(in srgb, var(--quiet) 70%, transparent); }
+:root:root .leads-hub .al .al-field textarea { min-height: 56px; padding: 7px 10px; border-radius: 8px; font-size: 13px; resize: vertical; }
+.al-field small { font-size: 11.5px; color: var(--quiet); }
+.al-field.is-bad :is(input, select) { border-color: var(--error, #c0392b) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--error, #c0392b) 12%, transparent); }
+.al-field small.al-err { color: var(--error, #c0392b); }
+.al-field small.al-warn { color: #b54708; font-weight: 600; }
+.al-hint { display: block; margin-top: 8px; font-size: 11.5px; color: var(--quiet); }
+.al-note { margin: 0; font-size: 12.5px; color: var(--quiet); }
+
+.al-ok, .al-bad { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; font-size: 13px; }
+.al-ok svg, .al-bad svg { width: 18px; height: 18px; flex: none; }
+.al-ok { border: 1px solid color-mix(in srgb, #12a150 30%, transparent); background: color-mix(in srgb, #12a150 9%, var(--surface)); }
+.al-ok svg { color: #12a150; }
+.al-bad { border: 1px solid color-mix(in srgb, var(--error, #c0392b) 30%, transparent); background: color-mix(in srgb, var(--error, #c0392b) 7%, var(--surface)); }
+.al-bad svg { color: var(--error, #c0392b); }
+.al-link { margin-left: auto; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 650; cursor: pointer; white-space: nowrap; }
+.al-link:hover { text-decoration: underline; }
+.al-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.al-foot { display: flex; justify-content: flex-end; gap: 8px; padding-top: 2px; }
+:root:root .leads-hub .al .al-foot .btn { min-height: 34px; height: 34px; padding: 0 16px; border-radius: 8px; }
+
+/* Inside a popup: no page header, tighter cards, a little wider */
+.al-bare { min-width: min(660px, 86vw); gap: 8px; }
+.al-bare .al-card { padding: 10px 12px 12px; box-shadow: none; }
+.al-bare .al-card h2 { margin-bottom: 8px; }
+
+@media (max-width: 760px) { .al-grid, .al-grid-address { grid-template-columns: minmax(0, 1fr); } }

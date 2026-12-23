@@ -19,16 +19,35 @@ final class DncController
     public function index(DncRequest $request, int $organization): JsonResponse
     {
         DirectoryAccess::scope($request->user(), $organization);
-        $campaign = $this->campaign($request, $organization);
-        $query = $this->list($organization, $campaign)->orderBy('phone');
-        if (($search = DncNumbers::normalize((string) $request->query('search', ''))) !== null) {
-            $query->where('phone', $search);
-        } elseif ($request->query('search')) {
+        // all=1: every list the member may see (the internal list and their campaigns' lists), each number with its list.
+        $query = $request->boolean('all')
+            ? DB::table('dnc_numbers')->where('organization_id', $organization)
+                ->where(fn ($q) => $q->whereNull('campaign_id')->orWhereIn('campaign_id', $this->visibleCampaigns($request, $organization) ?: [0]))
+            : $this->list($organization, $this->campaign($request, $organization));
+        // with_groups=1: a campaign's list together with the lists of the user groups made inside it.
+        if ($request->boolean('with_groups') && ($campaign = $this->campaign($request, $organization)) !== null) {
+            $groups = array_values(array_intersect($this->visibleCampaigns($request, $organization),
+                DB::table('campaigns')->where('organization_id', $organization)->where('parent_id', $campaign)->pluck('id')->map(fn ($id): int => (int) $id)->all()));
+            $query = DB::table('dnc_numbers')->where('organization_id', $organization)->whereIn('campaign_id', [$campaign, ...$groups]);
+        }
+        $query->orderByDesc('created_at')->orderBy('phone');
+        if ($request->filled('added_since')) {
+            $query->where('created_at', '>=', \Carbon\CarbonImmutable::parse((string) $request->query('added_since')));
+        }
+        // A whole number finds that number; three or more digits find every number that contains them (such as its last four).
+        $typed = (string) $request->query('search', '');
+        $digits = preg_replace('/\D+/', '', $typed) ?? '';
+        if (($search = DncNumbers::normalize($typed)) !== null) {
+            $query->where(fn ($q) => $q->where('phone', $search)->orWhere('phone', 'like', '%'.$digits.'%'));
+        } elseif (strlen($digits) >= 3) {
+            $query->where('phone', 'like', '%'.$digits.'%');
+        } elseif ($typed !== '') {
             $query->whereRaw('false');
         }
-        $page = $query->paginate($request->integer('per_page', 25), ['phone', 'created_at']);
+        $page = $query->paginate($request->integer('per_page', 25), ['phone', 'created_at', 'campaign_id']);
 
-        return ApiResponse::page($request, $page, fn ($row): array => ['phone' => $row->phone, 'added_at' => \Carbon\CarbonImmutable::parse($row->created_at)->toIso8601String()]);
+        return ApiResponse::page($request, $page, fn ($row): array => ['phone' => $row->phone, 'added_at' => \Carbon\CarbonImmutable::parse($row->created_at)->toIso8601String(),
+            'campaign_id' => $row->campaign_id === null ? null : (int) $row->campaign_id]);
     }
 
     public function download(DncRequest $request, int $organization): JsonResponse
@@ -110,6 +129,15 @@ final class DncController
         }
 
         return $ids;
+    }
+
+    /** @return list<int> the organization's live campaigns this member may use */
+    private function visibleCampaigns(DncRequest $request, int $organization): array
+    {
+        $access = app(\App\Modules\Campaigns\CampaignAccess::class);
+
+        return DB::table('campaigns')->where('organization_id', $organization)->whereNull('archived_at')->orderBy('id')->pluck('id')
+            ->map(fn ($id): int => (int) $id)->filter(fn (int $id): bool => $access->allows($request->user(), $organization, $id))->values()->all();
     }
 
     /** The campaign whose DNC list is meant (null: the internal list); a campaign outside the organization or the member's campaigns is not found. */

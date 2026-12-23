@@ -17,7 +17,7 @@
           "DNC"
         ],
         "operationId": "listDncNumbers",
-        "summary": "List or search the internal DNC list",
+        "summary": "List or search a DNC list, or every list at once, newest first",
         "security": [
           {
             "WorkspaceSession": []
@@ -37,6 +37,7 @@
             "name": "search",
             "in": "query",
             "required": false,
+            "description": "A whole phone number finds that number; three or more digits find every number that contains them, such as its last four.",
             "schema": {
               "type": "string",
               "maxLength": 20,
@@ -51,6 +52,34 @@
             "schema": {
               "type": "integer",
               "minimum": 1
+            }
+          },
+          {
+            "name": "all",
+            "in": "query",
+            "required": false,
+            "description": "1: every list the member may see at once (the internal list and their campaigns' lists). Not with campaign_id.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "with_groups",
+            "in": "query",
+            "required": false,
+            "description": "1 with campaign_id: the campaign's list together with the lists of the user groups made inside it.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "added_since",
+            "in": "query",
+            "required": false,
+            "description": "Only numbers added at or after this time.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
             }
           }
         ],
@@ -356,7 +385,8 @@
         "type": "object",
         "required": [
           "phone",
-          "added_at"
+          "added_at",
+          "campaign_id"
         ],
         "properties": {
           "phone": {
@@ -365,6 +395,13 @@
           "added_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "campaign_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The campaign whose list holds the number; null for the internal list."
           }
         }
       }
