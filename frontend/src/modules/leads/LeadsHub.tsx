@@ -8,6 +8,7 @@ import { SuppressionRegister } from '../compliance/SuppressionRegister'
 import { DncNumbers } from '../dnc/DncModule'
 import { SearchLead } from './SearchLead'
 import { Leads } from './workspace'
+import { AddLead } from './AddLead'
 import '../reports/vicidial-reports.css'
 import './lists-ui.css'
 import './lists-compact.css'
@@ -21,7 +22,7 @@ const MENU: { group: string; items: Item[] }[] = [
     { key: 'lists', label: 'Show Lists', permission: 'leads.read', view: () => <Leads /> },
     { key: 'add-list', label: 'Add A New List', permission: 'leads.manage', action: 'new-list', view: () => <Leads /> },
     { key: 'search', label: 'Search For A Lead', permission: 'leads.read', view: () => <SearchLead /> },
-    { key: 'add-lead', label: 'Add A New Lead', permission: 'leads.manage', action: 'new-lead', view: () => <Leads /> },
+    { key: 'add-lead', label: 'Add A New Lead', permission: 'leads.manage', view: () => null },
     { key: 'dnc', label: 'DNC Numbers', permission: 'compliance.read', view: () => <DncNumbers /> },
   ] },
   { group: 'More', items: [
@@ -50,7 +51,9 @@ export function LeadsHub() {
           </div>
         ))}
       </nav>
-      <section className="vr-main" key={item.key}>{item.view()}</section>
+      <section className="vr-main" key={item.key}>{item.key === 'add-lead'
+        ? <AddLead onOpenList={(id) => { setChosen('lists'); setParams({ list: String(id) }) }} />
+        : item.view()}</section>
     </div>
   )
 }

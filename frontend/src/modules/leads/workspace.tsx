@@ -14,6 +14,7 @@ import { DataTable } from '../../DataTable'
 import { downloadInventory } from '../inventory-csv'
 import { ListReset, ListSettings, ListStatistics } from './ListVicidialPanels'
 import { BulkLoad } from './BulkLoad'
+import { AddLead } from './AddLead'
 import '../list-register.css'
 import type { WorkspacePage } from '../../workspace-types'
 
@@ -370,7 +371,10 @@ export function Leads() {
           />
       </>}
     </>}
-      {(form === 'lead' || form === 'edit') && (definitions.isPending?<Skeleton/>:definitions.isError?
+      {(form === 'lead' || form === 'choose-lead-list') && <Modal title="Add a new lead" onClose={close}>
+        <AddLead bare initialList={list?.id} onDone={() => void lists.refetch()} />
+      </Modal>}
+      {form === 'edit' && (definitions.isPending?<Skeleton/>:definitions.isError?
         <ErrorState message={definitions.error.message} retry={()=>void definitions.refetch()}/>:(
         <ActionForm
           title={editing ? 'Edit lead' : 'Add lead'}
@@ -395,13 +399,6 @@ export function Leads() {
           }}
         />
       ))}
-      {form === 'choose-lead-list' && <Modal title="Add a new lead" onClose={close}>
-        {activeRows.length ? <label className="field">Add the lead to list<select defaultValue="" onChange={event=>{
-            const target=activeRows.find(item=>item.id===Number(event.target.value))
-            if(target){setList(target);setForm('lead')}
-          }}><option value="">Choose a list</option>{activeRows.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-          : <><p>Create a list before adding a lead.</p><Button onClick={()=>setForm('list')}>New list</Button></>}
-      </Modal>}
       {(form==='paste'||form==='file')&&<BulkLoad kind={form} base={base} lists={activeRows.map(row=>({id:row.id,name:row.name}))} initialList={list?.id}
         onClose={close} onDone={()=>void changed('Numbers loaded')}/>}
       {(form === 'archive' || form === 'archiveList') && (
