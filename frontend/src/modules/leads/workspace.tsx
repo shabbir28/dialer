@@ -3,7 +3,7 @@ import { ResourceSettingsEditor } from '../ResourceSettingsEditor'
 import { ClipboardList, Download, Eye, FilePlus2, ListPlus, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
 import { z } from 'zod'
 import { useQueryClient, useQuery } from '@tanstack/react-query'
-import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { readDirectory } from '../organizations/directory'
 import { ActionForm, Register, type InputField } from '../RegisterTools'
 import { apiRequest, ApiError } from '../../workspace-api'
@@ -97,7 +97,6 @@ export function Leads() {
     if (action === 'new-lead') setForm(list ? 'lead' : 'choose-lead-list')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [action, lists.isSuccess])
-  const prefix = useLocation().pathname.startsWith('/tools/') ? '/tools' : '/admin'
   const [editing, setEditing] = useState<Lead | null>(null)
   const [result, setResult] = useState<{ title: string; summary: string; rows: string[] } | null>(null)
   const cache = useQueryClient()
@@ -240,13 +239,10 @@ export function Leads() {
     <PageHeader title={list?.name??'Lead Lists'} description={list?
       (list.summary?.leads??0)+' leads · '+(list.summary?.campaign??'No campaign'):
       count(activeRows.length,'list','lists')+' · '+count(activeTotal,'lead','leads')+' · '+dialingCount+' dialing'}>
-      {!list&&<Button disabled={lists.isFetching} onClick={()=>void lists.refetch()}>Refresh</Button>}
-      {!list&&<Link to={prefix+'/search-lead'} className="btn btn-secondary">Search leads</Link>}
       {list&&editable&&<Button onClick={()=>setForm('settings')}>Edit</Button>}
       {editable&&<Button onClick={()=>setForm('paste')}>Paste numbers</Button>}
       {editable&&<Button onClick={()=>setForm('file')}>Import file</Button>}
       {list&&<Button disabled={exporting} onClick={()=>void exportLeads(list)}>Export</Button>}
-      {!list&&canManage&&<Button variant="primary" onClick={()=>setForm('list')}>New list</Button>}
     </PageHeader>
     {!list ? <>
       <section className="panel list-source" aria-label="Dialer source">
@@ -285,21 +281,30 @@ export function Leads() {
           {id:'consent',label:'Consent',value:row=>row.summary?.consent?.attested?'Attested':'Not attested',render:row=><span className="nowrap">
             {row.summary?.consent?.attested?<span className="ll-chip ok" title={row.summary.consent.evidence??''}>Attested</span>:<span className="ll-chip warn">Not attested</span>}
           </span>},
-          {id:'campaign',label:'Campaign · vendor',value:row=>row.summary?.campaign??'Not on a campaign',render:row=>{const open=listStatus(row)!=='Archived'
+          {id:'campaign',label:'Campaign · group · vendor',value:row=>row.summary?.campaign??'Not on a campaign',render:row=>{const open=listStatus(row)!=='Archived'
+            // The list's campaign, and under it a user group of that campaign only (or the whole campaign).
+            const chosen=liveCampaigns.find(item=>item.id===row.summary?.campaign_id)
+            const parentId=chosen?(chosen.parent_id??chosen.id):null
+            const groups=parentId===null?[]:campaignGroups.filter(group=>group.parent_id===parentId)
+            const busy=assigning===row.id||campaigns.isPending
             return <div className="ll-stack">
-              {canPickCampaign&&open?<select aria-label={'Campaign for '+row.name} value={row.summary?.campaign_id??''} disabled={assigning===row.id||campaigns.isPending}
+              {canPickCampaign&&open?<select aria-label={'Campaign for '+row.name} value={parentId??''} disabled={busy}
                 onChange={event=>void setCampaign(row,event.target.value)}>
                 <option value="">No campaign</option>
-                {campaignParents.map(parent=><optgroup key={parent.id} label={parent.name}>
-                  <option value={parent.id}>{parent.name} (whole campaign)</option>
-                  {campaignGroups.filter(group=>group.parent_id===parent.id).map(group=><option key={group.id} value={group.id}>{parent.name} › {group.name}</option>)}
-                </optgroup>)}
+                {campaignParents.map(parent=><option key={parent.id} value={parent.id}>{parent.name}</option>)}
               </select>:<span>{row.summary?.campaign??<span className="muted">No campaign</span>}</span>}
-              {canPickVendor&&open?<select className="ll-subselect" aria-label={'Lead vendor for '+row.name} title="Lead vendor" value={row.summary?.vendor_id??''} disabled={vendoring===row.id||vendors.isPending}
-                onChange={event=>void setVendor(row,event.target.value)}>
-                <option value="">No vendor</option>
-                {liveVendors.map(vendor=><option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}
-              </select>:<small className="muted">{row.summary?.vendor??'No vendor'}</small>}
+              <span className="ll-subrow">
+                {canPickCampaign&&open&&parentId!==null&&<select className="ll-subselect" aria-label={'User group for '+row.name} title="User group"
+                  value={chosen?.parent_id?chosen.id:''} disabled={busy||groups.length===0} onChange={event=>void setCampaign(row,event.target.value||String(parentId))}>
+                  <option value="">{groups.length?'All groups':'No groups'}</option>
+                  {groups.map(group=><option key={group.id} value={group.id}>{group.name}</option>)}
+                </select>}
+                {canPickVendor&&open?<select className="ll-subselect" aria-label={'Lead vendor for '+row.name} title="Lead vendor" value={row.summary?.vendor_id??''} disabled={vendoring===row.id||vendors.isPending}
+                  onChange={event=>void setVendor(row,event.target.value)}>
+                  <option value="">No vendor</option>
+                  {liveVendors.map(vendor=><option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}
+                </select>:<small className="muted">{row.summary?.vendor??'No vendor'}</small>}
+              </span>
             </div>}},
           {id:'actions',label:'Actions',sortable:false,value:()=>'',render:row=><ListActions name={row.name} items={[
             {label:'Open list',icon:Eye,run:()=>setList(row)},
