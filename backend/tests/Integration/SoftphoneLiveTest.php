@@ -172,6 +172,45 @@ final class SoftphoneLiveTest extends TestCase
         self::assertSame(2, DB::table('call_control_actions')->where('organization_id', $this->org->id)->where('operation', 'transfer')->count());
     }
 
+    public function test_a_transfer_to_one_of_our_own_numbers_goes_straight_to_the_extension_it_rings(): void
+    {
+        $this->getJson($this->url('transfer-targets'))->assertOk();
+        $line = ConfigurationRecord::where('organization_id', $this->org->id)->where('kind', 'extension-profiles')->where('fields->number', '1002')->firstOrFail();
+        $mine = ConfigurationRecord::where('organization_id', $this->org->id)->where('kind', 'extension-profiles')->where('fields->number', '1001')->firstOrFail();
+        foreach ([['did_19895753187', $line], ['did_12565550100', $mine]] as [$code, $target]) {
+            $id = DB::table('inbound_destinations')->insertGetId(['organization_id' => $this->org->id, 'name' => $code, 'code' => $code, 'kind' => 'did', 'status' => 'approved']);
+            ConfigurationRecord::forceCreate(['organization_id' => $this->org->id, 'kind' => 'did-preferences', 'name' => (string) $id, 'version' => 1,
+                'fields' => ['active' => true, 'route_type' => 'extension', 'route_id' => $target->id]]);
+        }
+        $moved = new \ArrayObject();
+        $this->app->bind(CallProvider::class, fn () => new class($moved) implements CallProvider {
+            public function __construct(private \ArrayObject $moved) {}
+
+            public function supports(string $operation): bool
+            {
+                return true;
+            }
+
+            public function perform(int $organizationId, string $operation, array $parameters): array
+            {
+                $this->moved->append([$operation, $parameters]);
+
+                return ['mode' => 'live', 'dispatched' => true, 'provider_ref' => 'test'];
+            }
+        });
+        $this->event(['Event' => 'DialBegin', 'Channel' => 'PJSIP/1001-0000000a', 'DestChannel' => 'PJSIP/connectivo-0000000b']);
+        $this->event(['Event' => 'DialEnd', 'Channel' => 'PJSIP/1001-0000000a', 'DestChannel' => 'PJSIP/connectivo-0000000b', 'DialStatus' => 'ANSWER']);
+        // Our own number that rings extension 1002 is an internal transfer: no trip through the carrier and back.
+        $this->postJson($this->url('transfer'), ['number' => '(989) 575-3187'])->assertUnprocessable();   // formatted text is not a number the API accepts
+        $this->postJson($this->url('transfer'), ['number' => '9895753187'])->assertOk()->assertJsonPath('data.dispatched', true)->assertJsonPath('data.extension', '1002');
+        self::assertSame('transfer', $moved[0][0]);
+        self::assertSame('1002', $moved[0][1]['extension']);
+        self::assertArrayNotHasKey('destination', $moved[0][1]);
+        // A number that rings the agent's own extension is refused.
+        $this->postJson($this->url('transfer'), ['number' => '2565550100'])->assertUnprocessable();
+        self::assertCount(1, $moved);
+    }
+
     public function test_transfer_to_an_outside_number_sends_the_customer_out_through_the_trunk(): void
     {
         $this->event(['Event' => 'DialBegin', 'Channel' => 'PJSIP/1001-0000000a', 'DestChannel' => 'PJSIP/connectivo-0000000b']);

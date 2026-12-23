@@ -79,6 +79,12 @@ final class SoftphoneLiveController
         $line = $extensions->resolve($organization, $request->user());
         abort_if($line === null, 422, 'No active softphone extension is assigned to you.');
         $number = $request->validated('number');
+        // One of this workspace's own numbers that rings an extension: the call goes straight to that extension, not out to the carrier and back in.
+        $own = $number === null ? null : OwnNumbers::extensionFor($organization, (string) $number);
+        abort_if($own !== null && $own === (string) $line->fields['number'], 422, 'That number rings your own extension.');
+        if ($own !== null) {
+            $number = null;
+        }
         if ($number !== null) {
             // An outside number: the customer leaves the agent and the carrier trunk rings that number.
             $outside = app(OutsideTransfer::class)->prepare($request->user(), $organization, $line, (string) $number);
@@ -86,7 +92,7 @@ final class SoftphoneLiveController
             $target = ['number' => $outside['destination']];
             $input = $outside;
         } else {
-            $extension = (string) $request->validated('extension');
+            $extension = $own ?? (string) $request->validated('extension');
             $known = collect($extensions->directory($organization))->pluck('number')->all();
             if (\App\Modules\Agents\Validators::is($organization, (int) $request->user()->getKey())) {
                 $known = array_values(array_diff($known, \App\Modules\Agents\Validators::hiddenExtensions($organization)));

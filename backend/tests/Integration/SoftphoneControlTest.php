@@ -158,6 +158,22 @@ final class SoftphoneControlTest extends TestCase
         self::assertSame([], Cache::get('confbridge:'.$room));
     }
 
+    public function test_a_consult_to_one_of_our_own_numbers_rings_its_extension_directly(): void
+    {
+        $this->connect();
+        $line = ConfigurationRecord::where('organization_id', $this->org->id)->where('kind', 'extension-profiles')->where('fields->number', '1002')->firstOrFail();
+        $id = DB::table('inbound_destinations')->insertGetId(['organization_id' => $this->org->id, 'name' => 'Own', 'code' => 'did_19895753187', 'kind' => 'did', 'status' => 'approved']);
+        ConfigurationRecord::forceCreate(['organization_id' => $this->org->id, 'kind' => 'did-preferences', 'name' => (string) $id, 'version' => 1,
+            'fields' => ['active' => true, 'route_type' => 'extension', 'route_id' => $line->id]]);
+        config(['dialer.outside_transfer_dialplan' => true]);
+        $this->postJson($this->url('warm-transfer'), ['number' => '9895753187'])->assertOk()->assertJsonPath('data.state', 'consulting');
+        [$operation, $input] = $this->sent[0];
+        self::assertSame('warm-start', $operation);
+        self::assertSame('1002', $input['extension']);
+        self::assertArrayNotHasKey('destination', $input, 'no trip out through the carrier and back');
+        $this->getJson($this->url('warm-transfer'))->assertJsonPath('data.extension', '1002');
+    }
+
     public function test_cancelling_while_the_consulted_extension_still_rings_ends_only_that_ringing_leg(): void
     {
         $this->connect();
