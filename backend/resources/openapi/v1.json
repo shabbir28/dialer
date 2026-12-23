@@ -59712,9 +59712,13 @@
                       "required": [
                         "campaign",
                         "settings",
+                        "validator",
                         "group"
                       ],
                       "properties": {
+                        "validator": {
+                          "type": "boolean"
+                        },
                         "campaign": {
                           "type": [
                             "object",
@@ -84485,6 +84489,7 @@
                 "id",
                 "campaign",
                 "number",
+                "bot",
                 "seconds"
               ],
               "properties": {
@@ -84496,6 +84501,12 @@
                 },
                 "number": {
                   "type": "string"
+                },
+                "bot": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "seconds": {
                   "type": "integer",

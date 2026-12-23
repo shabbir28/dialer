@@ -58,6 +58,10 @@ final class LeadQueue
     /** @return list<array{id: int, number: string, status: string}> */
     public function queue(User $user, int $organization, ?array $campaignIds): array
     {
+        // A validator is never given a lead from the list.
+        if (Validators::is($organization, (int) $user->getKey())) {
+            return [];
+        }
         $engine = $this->settings->engine($user, $organization);
         if ($engine === null) {
             return [];

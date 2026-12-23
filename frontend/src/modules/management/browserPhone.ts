@@ -60,6 +60,21 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
     const constraints = () => ({ audio: { echoCancellation: true, autoGainControl: true, noiseSuppression: noise.current }, video: false })
     const blocked = () => { setProblem('The microphone was blocked, so the call could not be answered. Allow it in the browser and try again.') }
     audioEl.current = audio
+    // The customer's voice: every incoming audio track goes to the speaker, also one that arrives after the call is established (a
+    // transfer, a queue or a re-negotiation adds it later). If the browser refuses to play without a click, the next click or key press starts it.
+    const attachCallAudio = (pc: RTCPeerConnection, element: HTMLAudioElement) => {
+      const stream = new MediaStream()
+      const sync = () => pc.getReceivers().forEach((receiver) => { if (receiver.track && !stream.getTracks().includes(receiver.track)) stream.addTrack(receiver.track) })
+      const play = () => {
+        element.muted = false; element.volume = 1
+        void element.play().catch(() => {
+          const retry = () => { void element.play().catch(() => undefined) }
+          document.addEventListener('pointerdown', retry, { once: true }); document.addEventListener('keydown', retry, { once: true })
+        })
+      }
+      sync(); element.srcObject = stream; play()
+      pc.addEventListener('track', () => { sync(); play() })
+    }
     const adopt = (invitation: Invitation, expected: boolean, forceAuto: boolean) => {
             session.current = invitation
             let offered = false
@@ -70,10 +85,7 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
                 answered = true
                 const handler = invitation.sessionDescriptionHandler
                 if (handler instanceof SessionDescriptionHandler) {
-                  const stream = new MediaStream()
-                  handler.peerConnection?.getReceivers().forEach((receiver) => { if (receiver.track) stream.addTrack(receiver.track) })
-                  audio.srcObject = stream
-                  void audio.play().catch(() => undefined)
+                  if (handler.peerConnection) attachCallAudio(handler.peerConnection, audio)
                 }
                 setIncoming(null)
                 setState('in-call')

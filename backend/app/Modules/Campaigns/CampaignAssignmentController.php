@@ -47,7 +47,7 @@ final class CampaignAssignmentController
             'campaign_ids' => ['present', 'array', 'list', 'max:200'],
             'campaign_ids.*' => ['required', 'integer:strict', 'min:1', 'distinct'],
         ]);
-        $result = $this->directory->change($request, $organization, 'manage', 'campaign.assignments.updated',
+        $result = $this->directory->change($request, $organization, $request->user()->hasPermission(User::CAMPAIGN_ADMIN_PERMISSION) ? 'view' : 'manage', 'campaign.assignments.updated',
             function () use ($request, $organization, $user, $input): array {
                 abort_unless(DB::table('organization_memberships')->where('organization_id', $organization)->where('user_id', $user)->exists(), 404);
                 $wanted = array_values(array_unique($input['campaign_ids']));

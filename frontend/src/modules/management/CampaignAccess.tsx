@@ -27,7 +27,8 @@ export function useCampaignAssignments() {
 /** Super Admin assigns anyone; an Admin assigns the agent and custom-role users they may create. */
 export function canAssignCampaigns(permissions: string[], target: Target) {
   return target.active && target.role !== 'super_admin' && (permissions.includes('identity.users.manage')
-    || (permissions.includes('identity.users.create_custom') && (target.role === 'agent' || isCustomRole(target.role))))
+    || (permissions.includes('identity.users.create_custom') && (target.role === 'agent' || isCustomRole(target.role)))
+    || (permissions.includes('identity.users.manage_campaign') && (target.role === 'agent' || target.role === 'team_lead')))
 }
 
 /** Users table cell: the campaigns a member is assigned to. */

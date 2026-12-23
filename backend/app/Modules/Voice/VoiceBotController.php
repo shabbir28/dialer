@@ -6,6 +6,7 @@ namespace App\Modules\Voice;
 
 use App\Modules\Campaigns\CampaignAccess;
 use App\Modules\Foundation\Http\ApiResponse;
+use App\Modules\Identity\User;
 use App\Modules\Carriers\TrunkAllowlist;
 use App\Modules\Organizations\DirectoryAccess;
 use App\Modules\Provider\AsteriskCallProvider;
@@ -93,7 +94,8 @@ final class VoiceBotController
     /** Chooses the bot (or none) that takes the answered calls of one campaign or group. */
     public function assign(VoiceBotRequest $request, int $organization, int $campaign): JsonResponse
     {
-        $data = $this->access->change($request, $organization, 'manage', 'bot.assigned', function () use ($request, $organization, $campaign): array {
+        // A Campaign Admin chooses the bot of their own campaign (campaign access is checked below); everyone else needs workspace management.
+        $data = $this->access->change($request, $organization, $request->user()->hasPermission(User::CAMPAIGN_ADMIN_PERMISSION) ? 'view' : 'manage', 'bot.assigned', function () use ($request, $organization, $campaign): array {
             $input = $request->validated();
             $visible = $this->campaigns->scope(DB::table('campaigns')->where('organization_id', $organization)->whereNull('archived_at')->where('id', $campaign), $request->user(), $organization)->first(['id', 'parent_id']);
             if ($visible === null) {

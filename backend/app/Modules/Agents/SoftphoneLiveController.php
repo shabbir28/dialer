@@ -45,6 +45,11 @@ final class SoftphoneLiveController
         $mine = (string) ($extensions->resolve($organization, $request->user())?->fields['number'] ?? '');
 
         $everyone = $extensions->directory($organization);
+        // A validator is not offered agents or Super Admins to transfer to.
+        if (\App\Modules\Agents\Validators::is($organization, (int) $request->user()->getKey())) {
+            $hidden = \App\Modules\Agents\Validators::hiddenExtensions($organization);
+            $everyone = array_values(array_filter($everyone, fn (array $row): bool => ! in_array((string) $row['number'], $hidden, true)));
+        }
 
         return ApiResponse::success($request, [
             'extensions' => $this->withPresence($organization, $extensions, array_values(array_filter($everyone, fn (array $row): bool => $row['number'] !== $mine))),
@@ -83,6 +88,9 @@ final class SoftphoneLiveController
         } else {
             $extension = (string) $request->validated('extension');
             $known = collect($extensions->directory($organization))->pluck('number')->all();
+            if (\App\Modules\Agents\Validators::is($organization, (int) $request->user()->getKey())) {
+                $known = array_values(array_diff($known, \App\Modules\Agents\Validators::hiddenExtensions($organization)));
+            }
             abort_unless(in_array($extension, $known, true) && $extension !== (string) $line->fields['number'], 422, 'Choose another extension in this workspace.');
             $status = $extensions->presence($organization, [$extension])[$extension] ?? 'offline';
             abort_unless($status === 'available', 422, match ($status) {

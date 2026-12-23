@@ -132,6 +132,33 @@ export default function Monitor() {
   const groups = report.campaigns.filter((c) => parentCampaign !== '' && String(c.parent_id ?? '') === parentCampaign)
   const agentsLabel = report.scope.team ? report.scope.team : 'All teams'
   const socketLive = stream === 'live'
+  // Agents of a user group called Validators get a panel of their own beside the main table.
+  const isValidator = (a: { in_groups: string | null }) => /validator/i.test(a.in_groups ?? '')
+  const validators = report.agents.filter(isValidator)
+  const mainAgents = report.agents.filter((a) => !isValidator(a))
+  const ringBots = [...new Set(report.ringing_calls.map((c) => c.bot).filter((b): b is string => !!b))]
+  const agentTable = (rows: typeof report.agents, empty: string) => (
+    <table>
+      <thead><tr>{[...['STATION', 'USER', 'TEAM', 'STATUS', 'MM:SS', 'CAMPAIGN', 'CALLS', 'CUSTOMER', 'BOT', 'USER GROUP'], ...(canListen ? ['LISTEN'] : [])].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+      <tbody>
+        {rows.length === 0 && empty && <tr><td className="rt-empty" colSpan={canListen ? 11 : 10}>{empty}</td></tr>}
+        {rows.map((a) => {
+          const seconds = a.seconds + elapsed
+          return (
+            <tr key={a.id} className={'tone-' + tone(a.status, seconds)}>
+              <td>{a.station ?? '—'}</td><td>{a.user}</td><td>{a.team ?? '—'}</td><td>{a.status}{a.pause_code ? ' · ' + a.pause_code : ''}</td><td>{clock(seconds)}</td>
+              <td>{a.campaign ?? '—'}</td><td>{a.calls}</td><td>{a.customer ?? '—'}</td><td>{a.bot ?? '—'}</td><td>{a.in_groups ?? '—'}</td>
+              {canListen && <td className="rt-listen-cell">{a.status === 'INCALL' && a.id.startsWith('user:')
+                ? <button type="button" className="rt-listen-btn" title={'Listen to ' + a.user} aria-label={'Listen to ' + a.user}
+                    disabled={listen.isPending || wantListen || listenPhone.state === 'listening' || phoneDetails.isPending}
+                    onClick={() => startListen(Number(a.id.slice(5)))}><Headphones size={14} aria-hidden /></button>
+                : null}</td>}
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
+  )
   const metric = (value: number, label: string) => (
     <div className="rt-metric"><b>{value}</b><span>{label}</span></div>
   )
@@ -207,7 +234,7 @@ export default function Monitor() {
       <section className="rt-live" aria-label="Live counts">
         <div className="rt-grid">
           {metric(live.active_calls, 'current active calls')}
-          {metric(live.ringing, 'calls ringing')}
+          {metric(live.ringing, 'calls ringing' + (ringBots.length ? ' · bot ' + ringBots.join(', ') : ''))}
           {!hideWaiting && metric(live.waiting, 'calls waiting for agents')}
           {metric(live.connecting, 'calls being connected')}
           {metric(live.agents_logged_in, 'agents logged in')}
@@ -227,26 +254,15 @@ export default function Monitor() {
           </div>
         )}
         <p className="rt-caption">Agents Time On Calls · {agentsLabel} · {new Date(now).toLocaleString()}</p>
-        <table>
-          <thead><tr>{[...['STATION', 'USER', 'TEAM', 'STATUS', 'MM:SS', 'CAMPAIGN', 'CALLS', 'CUSTOMER', 'BOT', 'IN-GROUPS'], ...(canListen ? ['LISTEN'] : [])].map((h) => <th key={h}>{h}</th>)}</tr></thead>
-          <tbody>
-            {report.agents.length === 0 && <tr><td className="rt-empty" colSpan={canListen ? 11 : 10}>No agents are logged in.</td></tr>}
-            {report.agents.map((a) => {
-              const seconds = a.seconds + elapsed
-              return (
-                <tr key={a.id} className={'tone-' + tone(a.status, seconds)}>
-                  <td>{a.station ?? '—'}</td><td>{a.user}</td><td>{a.team ?? '—'}</td><td>{a.status}{a.pause_code ? ' · ' + a.pause_code : ''}</td><td>{clock(seconds)}</td>
-                  <td>{a.campaign ?? '—'}</td><td>{a.calls}</td><td>{a.customer ?? '—'}</td><td>{a.bot ?? '—'}</td><td>{a.in_groups ?? '—'}</td>
-                  {canListen && <td className="rt-listen-cell">{a.status === 'INCALL' && a.id.startsWith('user:')
-                    ? <button type="button" className="rt-listen-btn" title={'Listen to ' + a.user} aria-label={'Listen to ' + a.user}
-                        disabled={listen.isPending || wantListen || listenPhone.state === 'listening' || phoneDetails.isPending}
-                        onClick={() => startListen(Number(a.id.slice(5)))}><Headphones size={14} aria-hidden /></button>
-                    : null}</td>}
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
+        <div className={validators.length ? 'rt-split' : undefined}>
+          {agentTable(mainAgents, 'No agents are logged in.')}
+          {validators.length > 0 && (
+            <div className="rt-side">
+              <p className="rt-caption">Validators · {validators.length} logged in</p>
+              {agentTable(validators, '')}
+            </div>
+          )}
+        </div>
         <p className="rt-foot">{report.agents.length} agents logged in on all servers</p>
       </section>
 

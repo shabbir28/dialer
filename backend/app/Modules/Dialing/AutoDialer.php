@@ -152,6 +152,8 @@ final class AutoDialer
             ->join('organization_memberships as m', fn ($j) => $j->on('m.user_id', '=', 'a.user_id')->on('m.organization_id', '=', 'a.organization_id'))
             ->where('a.organization_id', $organization)->whereIn('a.campaign_id', $ids)
             ->whereNotIn('a.user_id', DB::table('users')->where('platform_role', 'admin')->select('id'))
+            // Validators never take auto-dialed customers; they only receive calls that agents transfer to them.
+            ->whereNotIn('a.user_id', \App\Modules\Agents\Validators::ids($organization) ?: [0])
             ->whereIn('a.user_id', DB::table('sessions')->where('last_activity', '>', $since)->whereNotNull('user_id')->select('user_id'))
             ->get(['a.user_id', 'm.agent_paused', 'm.agent_call_state', 'm.agent_call_seen_at', 'm.agent_mode', 'm.agent_mode_seen_at'])->unique('user_id');
         $extensions = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'extension-profiles')->where('fields->status', 'Active')

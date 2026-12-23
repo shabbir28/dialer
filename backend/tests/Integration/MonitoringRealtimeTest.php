@@ -251,4 +251,33 @@ final class MonitoringRealtimeTest extends WorkspaceTestCase
             'duration_seconds' => 5, 'started_at' => now()->subMinute(), 'created_at' => now()->subSeconds(3)]);
         $this->assertLessThan(10, $this->getJson($path)->assertOk()->json('data.agents.0.seconds'));
     }
+
+    public function test_managers_are_not_listed_agents_show_their_user_group_and_a_ringing_call_names_its_bot(): void
+    {
+        [$super, $org] = $this->member();
+        $this->asMember($super);
+        $path = '/api/v1/organizations/'.$org->id.'/monitoring/realtime';
+        $med = $this->postJson('/api/v1/organizations/'.$org->id.'/campaigns', ['code' => 'MED', 'name' => 'Medicare', 'kind' => 'outreach'])->assertCreated()->json('data.id');
+        $group = $this->postJson('/api/v1/organizations/'.$org->id.'/campaigns', ['code' => 'JR', 'name' => 'JR verifier', 'kind' => 'outreach', 'parent_id' => $med])->assertCreated()->json('data.id');
+        $role = \App\Modules\Identity\PlatformRole::query()->firstOrNew(['name_key' => 'campaign admin']);
+        $role->name = 'Campaign Admin';
+        $role->save();
+        $join = function (string $name, array $attributes, int $campaign) use ($org): void {
+            $user = User::create(['email' => Str::uuid().'@example.test', 'name' => $name, 'password' => Str::random(36), ...$attributes])->refresh();
+            DB::table('organization_memberships')->insert(['organization_id' => $org->id, 'user_id' => $user->id, 'role' => 'viewer', 'agent_paused' => false]);
+            DB::table('campaign_assignments')->insert(['organization_id' => $org->id, 'user_id' => $user->id, 'campaign_id' => $campaign, 'created_at' => now()]);
+            DB::table('sessions')->insert(['id' => Str::random(40), 'user_id' => $user->id, 'payload' => '', 'last_activity' => now()->timestamp]);
+        };
+        $join('Steve', ['platform_role' => 'custom', 'platform_role_id' => $role->id], $med);
+        $join('Ali', ['platform_role' => 'agent'], $group);
+
+        $rows = $this->getJson($path)->assertOk()->assertJsonPath('data.live.agents_logged_in', 1)->json('data.agents');
+        $this->assertSame(['Ali'], array_column($rows, 'user'));
+        $this->assertSame('Medicare', $rows[0]['campaign']);
+        $this->assertSame('JR verifier', $rows[0]['in_groups']);
+
+        DB::table('voice_bots')->insert(['organization_id' => $org->id, 'campaign_id' => $med, 'name' => 'Ava bot', 'mode' => 'auto_dial', 'did' => '15550001234', 'ip' => '203.0.113.9', 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('auto_dial_attempts')->insert(['organization_id' => $org->id, 'campaign_id' => $med, 'number' => '15551230000', 'outcome' => 'placed', 'created_at' => now()]);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.ringing_calls.0.bot', 'Ava bot');
+    }
 }
