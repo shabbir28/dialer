@@ -46,21 +46,48 @@ const stamp = () => new Date().toISOString().slice(0, 19) + 'Z'
 function useTones(enabled: boolean) {
   const context = useRef<AudioContext | null>(null)
   useEffect(() => () => { void context.current?.close() }, [])
-  return (frequencies: number[], milliseconds: number) => {
-    if (!enabled || typeof AudioContext === 'undefined') return
-    const audio = (context.current ??= new AudioContext())
-    void audio.resume()
-    const gain = audio.createGain()
+  const audio = () => {
+    if (!enabled || typeof AudioContext === 'undefined') return null
+    const made = (context.current ??= new AudioContext())
+    void made.resume()
+    return made
+  }
+  const play = (frequencies: number[], milliseconds: number) => {
+    const ctx = audio()
+    if (!ctx) return
+    const gain = ctx.createGain()
     gain.gain.value = 0.04
-    gain.connect(audio.destination)
+    gain.connect(ctx.destination)
     for (const frequency of frequencies) {
-      const oscillator = audio.createOscillator()
+      const oscillator = ctx.createOscillator()
       oscillator.frequency.value = frequency
       oscillator.connect(gain)
       oscillator.start()
-      oscillator.stop(audio.currentTime + milliseconds / 1000)
+      oscillator.stop(ctx.currentTime + milliseconds / 1000)
     }
   }
+  /** One soft note with a smooth start and a long fade, like a marimba or a gentle chime. */
+  const note = (frequency: number, delayMs: number, milliseconds: number, volume: number) => {
+    const ctx = audio()
+    if (!ctx) return
+    const start = ctx.currentTime + delayMs / 1000
+    const gain = ctx.createGain()
+    gain.gain.setValueAtTime(0.0001, start)
+    gain.gain.exponentialRampToValueAtTime(volume, start + 0.012)
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + milliseconds / 1000)
+    gain.connect(ctx.destination)
+    for (const [ratio, level] of [[1, 1], [2, 0.25]] as const) {
+      const oscillator = ctx.createOscillator()
+      const part = ctx.createGain()
+      part.gain.value = level
+      oscillator.type = 'sine'
+      oscillator.frequency.value = frequency * ratio
+      oscillator.connect(part); part.connect(gain)
+      oscillator.start(start)
+      oscillator.stop(start + milliseconds / 1000 + 0.05)
+    }
+  }
+  return Object.assign(play, { note })
 }
 
 /** A small dial pad for the transfer panel (shown on outbound calls only): the digits narrow the extension list (or fill the number box), so no keyboard is needed. */
@@ -572,6 +599,9 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       finish('completed')
     })
   }
+  function declineRinging() {
+    return authorized('hangup', () => { endedByAgent.current = true; if (liveRef.current) { liveRef.current = false; setLiveMode(false); browser.declineIncoming() } finish('declined') })
+  }
   function answer() {
     if (liveRef.current) { browser.answerIncoming(); return }
     setCall((current) => current && { ...current, answeredAt: Date.now() })
@@ -776,10 +806,12 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     // A call coming in has its own ringtone (a short melody); a call going out plays the usual ringing-back tone.
     const tone = () => {
       if (phase !== 'incoming') { play([440, 480], 1000); return }
-      for (const [frequency, at] of [[784, 0], [988, 170], [784, 340], [988, 510]] as const) window.setTimeout(() => play([frequency], 130), at)
+      // A marimba-style arpeggio, repeated: soft, round notes (a pleasant phone ringtone, written for this app).
+      const tune = [1319, 988, 1175, 880, 1319, 988, 1175, 1568, 1319, 988, 1175, 880]
+      tune.forEach((frequency, index) => play.note(frequency, index * 135 + (index > 7 ? 90 : 0) + (index > 3 && index <= 7 ? 40 : 0), 520, 0.16))
     }
     tone()
-    const ring = window.setInterval(tone, 3000)
+    const ring = window.setInterval(tone, phase === 'incoming' ? 3200 : 3000)
     return () => window.clearInterval(ring)
   }, [liveMode, phase, sound]) // eslint-disable-line react-hooks/exhaustive-deps
   // One small beep when a call ends, and one when another call starts waiting during a call (never a ring).
@@ -789,7 +821,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     lastPhase.current = phase
   }, [phase]) // eslint-disable-line react-hooks/exhaustive-deps
   const waitingFrom = browser.waiting?.from
-  useEffect(() => { if (waitingFrom) play([880], 130) }, [waitingFrom]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Very quiet and slow, so the agent on the call is not disturbed.
+  useEffect(() => { if (waitingFrom) play.note(523, 0, 900, 0.035) }, [waitingFrom]) // eslint-disable-line react-hooks/exhaustive-deps
   const answeredAt = call?.answeredAt
   useEffect(() => {
     if (phase !== 'connected' || !answeredAt) return
@@ -1033,7 +1066,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       {assignment.isError && <ErrorState message={assignment.error.message} retry={() => void assignment.refetch()} />}
       <div className="phone-layout">
         <SoftphoneQueue org={org} onTake={() => { takeAt.current = Date.now() }} auto={offerReady && !pauseRequested.current} manual={validator} ready={offerReady && !pauseRequested.current}
-          incoming={phase === 'connected' && browser.waiting ? { from: maskNumber(browser.waiting.from), busy: requestingAction, onReject: () => browser.rejectWaiting(), onAccept: () => void acceptWaitingCall() } : undefined} />
+          incoming={phase === 'connected' && browser.waiting ? { from: maskNumber(browser.waiting.from), busy: requestingAction, onReject: () => browser.rejectWaiting(), onAccept: () => void acceptWaitingCall() } : undefined}
+          ringing={phase === 'incoming' && call ? { from: maskNumber(call.number), onAccept: answer, onReject: () => void declineRinging() } : undefined} />
         <section className="panel phone" aria-label="Phone">
           <header>
             <div className="phone-line">
@@ -1188,7 +1222,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
               {phase === 'incoming' && (
                 <div className="phone-pair">
                   <button type="button" className="phone-call" onClick={answer}><Phone size={18} />{validator ? 'Accept' : 'Answer'}</button>
-                  {allows('hangup') && <button type="button" className="phone-hangup" disabled={requestingAction} onClick={() => void authorized('hangup', () => { endedByAgent.current = true; if (liveRef.current) { liveRef.current = false; setLiveMode(false); browser.declineIncoming() } finish('declined') })}><PhoneOff size={18} />{validator ? 'Reject' : 'Decline'}</button>}
+                  {allows('hangup') && <button type="button" className="phone-hangup" disabled={requestingAction} onClick={() => void declineRinging()}><PhoneOff size={18} />{validator ? 'Reject' : 'Decline'}</button>}
                 </div>
               )}
               {(phase === 'connected' || phase === 'dialing') && lead.data && (
