@@ -15,6 +15,7 @@
 .user-role.is-qa { --tone: #db2777; }
 .user-role.is-team_lead { --tone: #d97706; }
 .user-role.is-agent { --tone: #16a34a; }
+.user-role.is-validator { --tone: #7c3aed; }
 
 /* Header: the title, then one toolbar row with the screens and an Add button per role. */
 .users-head { flex-direction: column; align-items: stretch; gap: 10px; }
@@ -150,3 +151,5 @@
 .modal { overflow-x: hidden; }
 .modal > p, .modal p { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; font-size: 14px; }
 .modal > .vc-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 0; margin-top: 14px; flex-wrap: wrap; }
+
+.user-badge { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #ede9fe; color: #6d28d9; vertical-align: middle; }
