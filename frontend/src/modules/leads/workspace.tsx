@@ -233,31 +233,33 @@ export function Leads() {
             return <span className="ll-progress" title={dialed.toLocaleString()+' of '+total.toLocaleString()+' leads have been called'}>
               <span><b>{dialed.toLocaleString()}</b> / {total.toLocaleString()}<small>{total>0?percent+'%':''}</small></span>
               <i aria-hidden="true"><i style={{width:percent+'%'}}/></i></span>}},
-          {id:'active',label:'Dialing',value:row=>row.summary?.active!==false?'Y':'N',render:row=><label className={'ll-switch'+(row.summary?.active!==false?' on':'')} title={row.summary?.active!==false?'Agents dial from this list':'This list is paused'}>
-            <input type="checkbox" role="switch" aria-label={'Dial from '+row.name} checked={row.summary?.active!==false}
-              disabled={!canManage||listStatus(row)==='Archived'||toggling===row.id} onChange={event=>void setDialing(row,event.target.checked)}/>
-            <i aria-hidden="true"/><span>{row.summary?.active!==false?'On':'Paused'}</span></label>},
-          {id:'dial_order',label:'Dial order',value:row=>row.summary?.dial_order==='random'?'Random':'Top to bottom',render:row=><select aria-label={'Dial order for '+row.name}
-            value={row.summary?.dial_order??'top'} disabled={!canManage||listStatus(row)==='Archived'||toggling===row.id} onChange={event=>void setDialOrder(row,event.target.value as 'top'|'random')}>
-            <option value="top" title="Top to bottom, as uploaded">In order</option><option value="random">Random</option></select>},
+          {id:'active',label:'Dialing',value:row=>row.summary?.active!==false?'Y':'N',render:row=><div className="ll-stack">
+            <label className={'ll-switch'+(row.summary?.active!==false?' on':'')} title={row.summary?.active!==false?'Agents dial from this list':'This list is paused'}>
+              <input type="checkbox" role="switch" aria-label={'Dial from '+row.name} checked={row.summary?.active!==false}
+                disabled={!canManage||listStatus(row)==='Archived'||toggling===row.id} onChange={event=>void setDialing(row,event.target.checked)}/>
+              <i aria-hidden="true"/><span>{row.summary?.active!==false?'On':'Paused'}</span></label>
+            <select className="ll-subselect" aria-label={'Dial order for '+row.name} title="Dial order"
+              value={row.summary?.dial_order??'top'} disabled={!canManage||listStatus(row)==='Archived'||toggling===row.id} onChange={event=>void setDialOrder(row,event.target.value as 'top'|'random')}>
+              <option value="top">In order</option><option value="random">Random</option></select></div>},
           {id:'consent',label:'Consent',value:row=>row.summary?.consent?.attested?'Attested':'Not attested',render:row=><span className="nowrap">
             {row.summary?.consent?.attested?<span className="ll-chip ok" title={row.summary.consent.evidence??''}>Attested</span>:<span className="ll-chip warn">Not attested</span>}
           </span>},
-          {id:'campaign',label:'Campaign',value:row=>row.summary?.campaign??'Not on a campaign',render:row=>canPickCampaign&&listStatus(row)!=='Archived'?
-            <select aria-label={'Campaign for '+row.name} value={row.summary?.campaign_id??''} disabled={assigning===row.id||campaigns.isPending}
-              onChange={event=>void setCampaign(row,event.target.value)}>
-              <option value="">No campaign</option>
-              {campaignParents.map(parent=><optgroup key={parent.id} label={parent.name}>
-                <option value={parent.id}>{parent.name} (whole campaign)</option>
-                {campaignGroups.filter(group=>group.parent_id===parent.id).map(group=><option key={group.id} value={group.id}>{parent.name} › {group.name}</option>)}
-              </optgroup>)}
-            </select>:(row.summary?.campaign??<span className="muted">No campaign</span>)},
-          {id:'vendor',label:'Lead vendor',value:row=>row.summary?.vendor??'No vendor',render:row=>canPickVendor&&listStatus(row)!=='Archived'?
-            <select aria-label={'Lead vendor for '+row.name} value={row.summary?.vendor_id??''} disabled={vendoring===row.id||vendors.isPending}
-              onChange={event=>void setVendor(row,event.target.value)}>
-              <option value="">No vendor</option>
-              {liveVendors.map(vendor=><option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}
-            </select>:(row.summary?.vendor??<span className="muted">No vendor</span>)},
+          {id:'campaign',label:'Campaign · vendor',value:row=>row.summary?.campaign??'Not on a campaign',render:row=>{const open=listStatus(row)!=='Archived'
+            return <div className="ll-stack">
+              {canPickCampaign&&open?<select aria-label={'Campaign for '+row.name} value={row.summary?.campaign_id??''} disabled={assigning===row.id||campaigns.isPending}
+                onChange={event=>void setCampaign(row,event.target.value)}>
+                <option value="">No campaign</option>
+                {campaignParents.map(parent=><optgroup key={parent.id} label={parent.name}>
+                  <option value={parent.id}>{parent.name} (whole campaign)</option>
+                  {campaignGroups.filter(group=>group.parent_id===parent.id).map(group=><option key={group.id} value={group.id}>{parent.name} › {group.name}</option>)}
+                </optgroup>)}
+              </select>:<span>{row.summary?.campaign??<span className="muted">No campaign</span>}</span>}
+              {canPickVendor&&open?<select className="ll-subselect" aria-label={'Lead vendor for '+row.name} title="Lead vendor" value={row.summary?.vendor_id??''} disabled={vendoring===row.id||vendors.isPending}
+                onChange={event=>void setVendor(row,event.target.value)}>
+                <option value="">No vendor</option>
+                {liveVendors.map(vendor=><option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}
+              </select>:<small className="muted">{row.summary?.vendor??'No vendor'}</small>}
+            </div>}},
         ]} actions={row=><>
           {canManage&&listStatus(row)!=='Archived'?<Button onClick={()=>{setList(row);setForm('settings')}}>Edit</Button>:<Button onClick={()=>setList(row)}>Open</Button>}
           <Button disabled={exporting} onClick={()=>void exportLeads(row)}>Export leads</Button>
