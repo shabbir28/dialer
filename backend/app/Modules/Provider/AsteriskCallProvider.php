@@ -196,7 +196,7 @@ final class AsteriskCallProvider implements CallProvider
                 $this->ok($this->manager->action('Redirect', ['Channel' => $channel, 'Context' => 'dialer-bot-transfer', 'Exten' => 's', 'Priority' => '1']));
                 break;
             case 'warm-start':
-                // The agent and the customer leave their call together: the agent waits in the consult room, the customer waits with music.
+                // The agent and the customer leave their call together and both go into the consult room: the customer stays on the line (no hold, no music) and hears and speaks with the consulted person as soon as they join.
                 $agent = (string) ($parameters['agent_channel'] ?? '');
                 $destination = (string) ($parameters['destination'] ?? '');
                 $callerId = (string) ($parameters['caller_id'] ?? '');
@@ -207,7 +207,7 @@ final class AsteriskCallProvider implements CallProvider
                 }
                 $this->ok($this->manager->action('Redirect', [
                     'Channel' => $agent, 'Context' => 'dialer-conf', 'Exten' => 'c-'.substr($room, 2), 'Priority' => '1',
-                    'ExtraChannel' => $channel, 'ExtraContext' => 'dialer-conf', 'ExtraExten' => 'w-'.substr($room, 2), 'ExtraPriority' => '1',
+                    'ExtraChannel' => $channel, 'ExtraContext' => 'dialer-conf', 'ExtraExten' => 'c-'.substr($room, 2), 'ExtraPriority' => '1',
                 ]));
                 // The consulted person is rung into the consult room: an extension directly, an outside number through the trunk.
                 $this->ok($this->manager->action('Originate', $outside ? [

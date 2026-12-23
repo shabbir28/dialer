@@ -145,7 +145,7 @@
 .phone-queue-take { flex: none; min-height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--accent, #2563eb); color: #fff; font-weight: 700; cursor: pointer; }
 .phone-queue-take:disabled { opacity: .6; cursor: default; }
 .phone { display: flex; flex-direction: column; }
-.phone-incoming { order: -1; border-bottom: 1px solid var(--line); background: var(--selected); }
+.phone-incoming { border-bottom: 1px solid var(--line); background: var(--selected); }
 .phone-inbound-number { margin: 0; color: var(--quiet); font-size: 13px; }
 .phone-wait { margin: 0; padding: 18px 12px; text-align: center; color: var(--ink); font-weight: 600; }
 /* Level-1 web phone page: the whole phone fits the screen height without a scrollbar, on any screen and in dark mode. */

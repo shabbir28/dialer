@@ -632,7 +632,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
         const started = await apiRequest<{ dispatched: boolean }>(base + '/warm-transfer', { method: 'POST', body })
         if (started.data.dispatched) {
           setWarm('consulting'); setWarmWith(target); setPanel('none')
-          setLiveNote('Calling ' + target + '. The customer is on hold until you join the three of you or cancel.')
+          setLiveNote('Calling ' + target + '. The customer stays on the line with you; when they answer, all three of you can talk.')
         } else setError('The call server did not start the consult, so the call stays with you.')
         return
       }
@@ -1209,9 +1209,9 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                   </div>
                   {warm === 'consulting' && (
                     <div className="phone-transfer" role="group" aria-label="Warm transfer">
-                      <p role="status">{consultJoined ? 'You are talking to ' + warmWith + '. The customer is on hold.' : 'Calling ' + warmWith + '… the customer is on hold.'}</p>
+                      <p role="status">{consultJoined ? 'You, the customer and ' + warmWith + ' are on the line together.' : 'Calling ' + warmWith + '… the customer is still on the line with you.'}</p>
                       <div className="phone-pair">
-                        <Button variant="primary" disabled={!consultJoined || requestingAction} onClick={() => void warmStep('merge')}><Users />3-way call</Button>
+                        <Button variant="primary" disabled={!consultJoined || requestingAction} onClick={() => void warmStep('merge')}><Users />Keep 3-way</Button>
                         <Button disabled={requestingAction} onClick={() => void warmStep('cancel')}>Cancel consult</Button>
                       </div>
                     </div>
