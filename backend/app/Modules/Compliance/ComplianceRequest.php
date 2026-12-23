@@ -29,6 +29,13 @@ final class ComplianceRequest extends ApiRequest
     {
         $subject = ['required', 'string', 'regex:' . self::SUBJECT_PATTERN];
         $scope = ['required', Rule::in(self::SCOPES)];
+        // The blacklist also takes plain phone numbers (kept as digits), not only synthetic sub_ references.
+        $blacklisted = $this->route()->getActionMethod() === 'importBlacklist' || $this->routeIs('compliance.blacklist.remove');
+        $listed = ['required', 'string', static function (string $attribute, mixed $value, \Closure $fail): void {
+            if (! is_string($value) || (preg_match(self::SUBJECT_PATTERN, $value) !== 1 && DncNumbers::normalize($value) === null)) {
+                $fail('Enter a phone number or a sub_ reference.');
+            }
+        }];
 
         return match ($this->route()->getActionMethod()) {
             'suppressions', 'removals' => self::paginationRules(),
@@ -43,7 +50,7 @@ final class ComplianceRequest extends ApiRequest
             ],
             'import','importBlacklist' => [
                 'subjects' => ['required', 'array', 'list', 'min:1', 'max:250'],
-                'subjects.*' => $subject,
+                'subjects.*' => $blacklisted ? $listed : $subject,
                 'reason' => [$this->route()->getActionMethod()==='importBlacklist'?'required':'sometimes','string','max:160'],
                 'source' => 'sometimes|in:operator,import',
             ],
@@ -51,7 +58,7 @@ final class ComplianceRequest extends ApiRequest
                 'entries' => 'required|array|list|min:1|max:250',
                 'entries.*' => 'required|array:id,subject,recorded_at',
                 'entries.*.id' => 'required|integer:strict|min:1|distinct',
-                'entries.*.subject' => $subject,
+                'entries.*.subject' => $blacklisted ? $listed : $subject,
                 'entries.*.recorded_at' => 'required|string|max:48',
                 'reason' => 'required|string|max:160',
             ],

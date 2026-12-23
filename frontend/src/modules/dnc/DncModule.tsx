@@ -26,10 +26,20 @@ export function DncNumbers() {
   const [mode, setMode] = useState<'add' | 'delete'>('add')
   const [search, setSearch] = useState('')
   const [looked, setLooked] = useState('')
+  const [page, setPage] = useState(1)
+  const PER_PAGE = 25
   const total = useQuery({ queryKey: ['dnc', orgId, 'total', listId], enabled: !!orgId && !several, queryFn: async ({ signal }) => (await apiRequest<Row[]>(base + '?per_page=1&' + scope, { signal })).meta?.total as number | undefined })
   const found = useQuery({
     queryKey: ['dnc', orgId, 'search', looked, listId], enabled: !!orgId && looked !== '' && !several,
     queryFn: async ({ signal }) => (await apiRequest<Row[]>(base + '?per_page=5&' + scope + '&search=' + encodeURIComponent(looked), { signal })).data,
+  })
+  const table = useQuery({
+    queryKey: ['dnc', orgId, 'table', listId, page], enabled: !!orgId && !several,
+    queryFn: async ({ signal }) => { const r = await apiRequest<Row[]>(base + '?per_page=' + PER_PAGE + '&page=' + page + '&' + scope, { signal }); return { rows: r.data, total: (r.meta?.total as number | undefined) ?? r.data.length } },
+  })
+  const removeOne = useMutation({
+    mutationFn: async (phone: string) => (await apiRequest<Result>(base, { method: 'POST', body: JSON.stringify({ mode: 'delete', ...(listId && !several ? { campaign_id: Number(listId) } : {}), numbers: [phone] }) })).data,
+    onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['dnc'] }) },
   })
   const change = useMutation({
     mutationFn: async () => (await apiRequest<Result>(base, { method: 'POST', body: JSON.stringify({ mode, ...(several ? { list: listId } : listId ? { campaign_id: Number(listId) } : {}), numbers: numbers.split(/\r?\n/).map((n) => n.trim()).filter(Boolean) }) })).data,
@@ -57,7 +67,7 @@ export function DncNumbers() {
           <div className="panel-head"><h2>Change a DNC list</h2><span>One number per line</span></div>
           <div className="panel-body">
             <label><span>List</span>
-              <select value={listId} onChange={(e) => setListId(e.target.value)}>
+              <select value={listId} onChange={(e) => { setListId(e.target.value); setPage(1) }}>
                 <option value="">SYSTEM_INTERNAL - INTERNAL DNC LIST</option>
                 {ALL_LISTS.map(([key, text]) => <option key={key} value={key}>{key} - {text}</option>)}
                 {campaigns.data?.map((c) => <option key={c.id} value={c.id}>{c.code} - {c.name} CAMPAIGN DNC LIST</option>)}
@@ -103,6 +113,26 @@ export function DncNumbers() {
           </div>
         </div>
       </div>
+      {!several && <div className="sc-form dnc-table">
+        <div className="panel-head"><h2>Numbers on this list</h2><span>{table.data ? table.data.total + ' numbers' : ''}</span></div>
+        <div className="panel-body">
+          {table.isPending ? <p className="dnc-note">Loading...</p> : table.isError ? <p className="sc-error" role="alert">The list could not be loaded.</p> : table.data.rows.length === 0 ? <p className="dnc-note">No numbers on this list.</p> : (
+            <table className="data-table">
+              <thead><tr><th>Phone number</th><th>Added</th>{canEdit && <th aria-label="Actions" />}</tr></thead>
+              <tbody>{table.data.rows.map((row) => (
+                <tr key={row.phone}><td>{row.phone}</td><td>{new Date(row.added_at).toLocaleString()}</td>
+                  {canEdit && <td><Button variant="danger" disabled={removeOne.isPending} onClick={() => removeOne.mutate(row.phone)}>Remove</Button></td>}</tr>
+              ))}</tbody>
+            </table>
+          )}
+          {removeOne.isError && <p className="sc-error" role="alert">{errorText(removeOne.error)}</p>}
+          {table.data && table.data.total > PER_PAGE && <div className="dnc-inline">
+            <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
+            <span>Page {page} of {Math.ceil(table.data.total / PER_PAGE)}</span>
+            <Button disabled={page * PER_PAGE >= table.data.total} onClick={() => setPage(page + 1)}>Next</Button>
+          </div>}
+        </div>
+      </div>}
     </div>
   )
 }

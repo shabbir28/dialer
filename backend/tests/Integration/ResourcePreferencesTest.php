@@ -65,6 +65,19 @@ final class ResourcePreferencesTest extends WorkspaceTestCase
         $this->getJson('/api/v1/organizations/'.$org->id.'/configuration/blacklist')->assertOk()->assertJsonCount(1,'data')->assertJsonStructure(['data'=>[['recorded_at']]]);
     }
 
+    public function test_a_phone_number_can_be_blacklisted_listed_blocked_and_removed(): void
+    {
+        [$admin,$org] = $this->member();
+        $this->asMember($admin);
+        $base='/api/v1/organizations/'.$org->id.'/compliance/blacklist';
+        $this->postJson($base.'/import',['subjects'=>['(209) 259-2594','2092592594'],'reason'=>'Asked not to be called'])->assertOk()->assertJsonPath('data.added',1);
+        $row=$this->getJson('/api/v1/organizations/'.$org->id.'/configuration/blacklist')->assertOk()->assertJsonCount(1,'data')->assertJsonPath('data.0.fields.subject_ref','12092592594')->json('data.0');
+        $this->assertTrue(\App\Modules\Compliance\DncNumbers::contains($org->id,'209-259-2594'));
+        $this->assertFalse(\App\Modules\Compliance\DncNumbers::contains($org->id,'2095550000'));
+        $this->postJson($base.'/removals',['entries'=>[['id'=>$row['id'],'subject'=>'12092592594','recorded_at'=>$row['recorded_at']]],'reason'=>'Mistake'])->assertOk()->assertJsonPath('data.removed',1);
+        $this->assertFalse(\App\Modules\Compliance\DncNumbers::contains($org->id,'2092592594'));
+    }
+
     public function test_lead_settings_are_atomic_versioned_and_scoped(): void
     {
         [$owner,$org] = $this->member();

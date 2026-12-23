@@ -36,6 +36,7 @@ interface Removal {
 type Operation = 'single' | 'add' | 'remove'
 type ReviewedEntry = { id: number; subject: string; recorded_at: string }
 const reference = /^sub_[a-z0-9][a-z0-9_-]{0,74}$/
+const phoneNumber = (text: string) => /^\+?[\d\s().-]{7,20}$/.test(text) && text.replace(/\D/g, '').length >= 7
 const sourceNames: Record<string, string> = { operator: 'Added by hand', import: 'File or paste', disposition: 'Call disposition' }
 const formatTime = (date: string) => new Date(date).toLocaleString()
 
@@ -173,7 +174,9 @@ function SuppressionIntake({ mode, title, sourceRows, base, initial, close, save
   const [reviewedEntries, setReviewedEntries] = useState<ReviewedEntry[]>([])
   const remove = mode === 'remove'
   const single = mode === 'single'
-  const refs = [...new Set(input.replace(/^\uFEFF/, '').split(/[\n,]/).map(text => text.trim().replace(/^"|"$/g, '')).filter(Boolean))]
+  // The blacklist keeps phone numbers as digits (a ten digit number with the leading 1), like the DNC list.
+  const keep = (text: string) => { if (title !== 'Blacklist' || !phoneNumber(text)) return text; const d = text.replace(/\D/g, ''); return d.length === 10 ? '1' + d : d }
+  const refs = [...new Set(input.replace(/^\uFEFF/, '').split(/[\n,]/).map(text => text.trim().replace(/^"|"$/g, '')).filter(Boolean).map(keep))]
   if (refs[0] === 'subject_ref' || refs[0] === 'Subject reference') refs.shift()
   const selected = refs.flatMap(ref => {
     const found = sourceRows.find(row => row.subject_ref === ref)
@@ -182,8 +185,8 @@ function SuppressionIntake({ mode, title, sourceRows, base, initial, close, save
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (busy) return
-    if (!refs.length || refs.length > 250 || refs.some(ref => !reference.test(ref)) || (single && refs.length !== 1)) {
-      setError('Enter valid synthetic references beginning with sub_. The batch limit is 250 unique references.')
+    if (!refs.length || refs.length > 250 || refs.some(ref => !(reference.test(ref) || (title === 'Blacklist' && phoneNumber(ref)))) || (single && refs.length !== 1)) {
+      setError(title === 'Blacklist' ? 'Enter phone numbers (or sub_ references), one per line. The batch limit is 250.' : 'Enter valid synthetic references beginning with sub_. The batch limit is 250 unique references.')
       return
     }
     if ((!single || remove) && !reviewed) {
@@ -213,11 +216,11 @@ function SuppressionIntake({ mode, title, sourceRows, base, initial, close, save
   }
   const heading = fullPage && !single ? 'Import DNC numbers' : (remove ? 'Remove numbers from ' : single ? 'Add a number to ' : 'Add numbers to ') + title
   const form = <form className={fullPage ? 'panel list-detail-panel grid gap-3' : 'grid gap-3'} onSubmit={submit}>
-      <p className="list-note">Use synthetic subject references such as sub_demo. Scope is every campaign in this organization.</p>
+      <p className="list-note">{title === 'Blacklist' ? 'Type phone numbers, one per line. A blacklisted number is never dialed, in any campaign of this organization.' : 'Use synthetic subject references such as sub_demo. Scope is every campaign in this organization.'}</p>
       {!reviewed && <>
         <Field label={single ? 'Subject reference' : 'Subject references'}>{single ?
-          <input value={input} onChange={e => setInput(e.target.value)} required maxLength={80}/> :
-          <textarea rows={5} value={input} onChange={e => setInput(e.target.value)} required maxLength={65536} placeholder="sub_demo"/>}</Field>
+          <input value={input} onChange={e => setInput(e.target.value)} required maxLength={80} placeholder={title === 'Blacklist' ? '2092592594' : undefined}/> :
+          <textarea rows={5} value={input} onChange={e => setInput(e.target.value)} required maxLength={65536} placeholder={title === 'Blacklist' ? '2092592594' : 'sub_demo'}/>}</Field>
         {!single && <Field label="CSV or text file"><input type="file" accept=".csv,.txt,text/plain,text/csv" onChange={async event => {
           const file = event.target.files?.[0]
           if (!file) return

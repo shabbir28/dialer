@@ -45,10 +45,19 @@ final class DncNumbers
         return $ids === [] ? [] : array_fill_keys(DB::table('dnc_numbers')->where('organization_id', $organization)->whereIn('campaign_id', $ids)->pluck('phone')->all(), true);
     }
 
+    /** @return array<string, true> the phone numbers on the organization's blacklist (entries kept as digits), keyed by digits */
+    public static function blacklisted(int $organization): array
+    {
+        return array_fill_keys(DB::table('configuration_records')->where('organization_id', $organization)->where('kind', 'blacklist')->whereNull('deleted_at')
+            ->whereRaw("fields->>'subject_ref' ~ '^[0-9]{7,15}$'")->selectRaw("fields->>'subject_ref' AS phone")->pluck('phone')->all(), true);
+    }
+
+    /** True when the number is on the internal DNC list or the blacklist. */
     public static function contains(int $organization, string $number): bool
     {
         $digits = self::normalize($number);
 
-        return $digits !== null && DB::table('dnc_numbers')->where('organization_id', $organization)->where('phone', $digits)->exists();
+        return $digits !== null && (DB::table('dnc_numbers')->where('organization_id', $organization)->where('phone', $digits)->exists()
+            || isset(self::blacklisted($organization)[$digits]));
     }
 }
