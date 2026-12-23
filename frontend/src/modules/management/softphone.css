@@ -151,7 +151,7 @@
 /* Level-1 web phone page: the whole phone fits the screen height without a scrollbar, on any screen and in dark mode. */
 .phone-inbound-line { color: var(--ink); opacity: .9; line-height: 1.4; }
 .phone-call:disabled { opacity: .7; }
-.phone-fit .phone-keys { --k: clamp(34px, calc((100dvh - 500px) / 4), 68px); grid-template-columns: repeat(3, var(--k)); gap: clamp(4px, 1dvh, 12px) clamp(10px, 2.2dvh, 18px); }
+.phone-fit .phone-keys { --k: clamp(32px, calc((100dvh - 640px) / 4), 68px); grid-template-columns: repeat(3, var(--k)); gap: clamp(4px, 1dvh, 12px) clamp(10px, 2.2dvh, 18px); }
 .phone-fit .phone-keys button { width: var(--k); height: var(--k); }
 .phone-fit .phone-keys b { font-size: clamp(15px, calc(var(--k) * .33), 22px); }
 .phone-fit .phone-keys small { font-size: 8px; min-height: 0; line-height: 1; }
@@ -389,3 +389,27 @@
 
 /* Call button: shorter, centred pill */
 :root:root form.phone-body > .phone-call { justify-self: center; width: min(100%, 220px); min-height: 44px; border-radius: 999px; }
+
+/* Responsive: the queue, phone and notes cards share the width, and the Call button is never cut off at the bottom. */
+.phone-fit .phone { display: flex; flex-direction: column; }
+.phone-fit .phone-body { flex: 1 1 auto; align-content: start; }
+@media (min-width: 761px) and (max-width: 1100px) {
+  .phone-fit .phone-layout, .phone-fit .phone-layout:has(.phone-queue) { height: auto; min-height: 0; grid-template-columns: minmax(0, 1fr) minmax(220px, 320px); align-items: start; }
+  .phone-fit .phone, .phone-fit .phone-notes { max-height: none; overflow: visible; }
+  .phone-fit .phone-queue { grid-column: 1 / -1; max-height: 220px; }
+  .phone-fit .phone-notes { position: static; }
+  .phone-fit .phone-keys { --k: clamp(46px, 8vw, 62px); }
+  .phone-fit .phone-notes textarea { min-height: 220px; }
+}
+@media (min-width: 1101px) and (max-width: 1360px) {
+  .phone-layout:has(.phone-queue), .phone-fit .phone-layout:has(.phone-queue) { grid-template-columns: minmax(180px, 240px) minmax(0, 480px) minmax(200px, 280px); gap: 14px; }
+}
+@media (min-width: 1101px) and (max-height: 700px) {
+  .phone-fit .phone-layout { height: auto; min-height: calc(100dvh - 96px); }
+  .phone-fit .phone, .phone-fit .phone-queue, .phone-fit .phone-notes { max-height: none; overflow: visible; }
+  .phone-fit .phone-keys { --k: 44px; }
+}
+@media (max-width: 760px) {
+  .phone-fit .phone { overflow-y: auto; }
+  .phone-fit .phone-keys { --k: clamp(36px, calc((100dvh - 560px) / 4), 62px); }
+}
