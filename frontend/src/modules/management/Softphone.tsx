@@ -230,6 +230,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const [idleNow, setIdleNow] = useState(() => Date.now())
   const [inWrap, setInWrap] = useState(0)
   const autoSaved = useRef('')
+  const switching = useRef(false)
   const [pausePicking, setPausePicking] = useState(false)
   const [pauseCode, setPauseCode] = useState('')
   const [activePauseCode, setActivePauseCode] = useState('')   // the reason of the current pause (Agent Pause Max Exceptions)
@@ -563,6 +564,14 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     })
     setPhase('wrapup'); setPanel('none')
   }
+  /** Accept the call that waits while this one is up: this call is saved at once (no disposition screen in between) and the waiting one connects. */
+  function acceptWaitingCall() {
+    return authorized('hangup', () => {
+      browser.acceptWaiting(); endedByAgent.current = true; switching.current = true
+      if (liveMode) { liveRef.current = false; setLiveMode(false); browser.hangup() }
+      finish('completed')
+    })
+  }
   function answer() {
     if (liveRef.current) { browser.answerIncoming(); return }
     setCall((current) => current && { ...current, answeredAt: Date.now() })
@@ -775,10 +784,10 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     return () => window.clearInterval(timer)
   }, [phase, answeredAt])
 
-  async function save(autoStatus?: string) {
+  async function save(autoStatus?: string, force = false) {
     if (!call?.outcome || saving) return
     // A disposition is required whenever the campaign has the disposition screen on and offers choices.
-    if (!autoStatus && dispoMode === 'DISPO_ENABLED' && wrapupChoices.data?.length && !disposition) { setError('Select a disposition to save this call.'); return }
+    if (!autoStatus && !force && dispoMode === 'DISPO_ENABLED' && wrapupChoices.data?.length && !disposition) { setError('Select a disposition to save this call.'); return }
     setSaving(true); setError('')
     // Without a chosen disposition, the campaign may set the status (Disable Dispo Status / Dispo Call Max Status).
     const fallback = autoStatus || (dispoMode !== 'DISPO_ENABLED' ? rules?.disable_dispo_status : '') || ''
@@ -889,6 +898,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   }, [phase, call?.ref, call?.outcome]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (phase !== 'wrapup' || !call?.outcome || saving || autoSaved.current === call.ref) return
+    // The agent took the waiting call: this one is saved now so the next one connects at once.
+    if (switching.current) { switching.current = false; autoSaved.current = call.ref; void save(rules?.dispo_max_dispo || rules?.disable_dispo_status || undefined, true); return }
     if (dispoMode === 'DISPO_DISABLED') { autoSaved.current = call.ref; void save() }
     else if (dispoMax > 0 && inWrap >= dispoMax) { autoSaved.current = call.ref; void save(rules?.dispo_max_dispo || undefined) }
   }, [phase, call?.ref, call?.outcome, dispoMode, dispoMax, inWrap, saving]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -1008,7 +1019,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       </PageHeader>}
       {assignment.isError && <ErrorState message={assignment.error.message} retry={() => void assignment.refetch()} />}
       <div className="phone-layout">
-        <SoftphoneQueue org={org} onTake={() => { takeAt.current = Date.now() }} auto={offerReady && !pauseRequested.current} manual={validator} ready={offerReady && !pauseRequested.current} />
+        <SoftphoneQueue org={org} onTake={() => { takeAt.current = Date.now() }} auto={offerReady && !pauseRequested.current} manual={validator} ready={offerReady && !pauseRequested.current}
+          incoming={phase === 'connected' && browser.waiting ? { from: maskNumber(browser.waiting.from), busy: requestingAction, onReject: () => browser.rejectWaiting(), onAccept: () => void acceptWaitingCall() } : undefined} />
         <section className="panel phone" aria-label="Phone">
           <header>
             <div className="phone-line">
@@ -1183,19 +1195,6 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                   <div className="phone-sent"><output aria-label="Digits sent">{sent || 'Press a key to send a tone'}</output>{sent && <><button type="button" aria-label="Erase last digit" onClick={() => setSent(value => value.slice(0, -1))}><Delete size={18} /></button><button type="button" onClick={() => setSent('')}>Clear</button></>}</div>
                   {keypad}
                 </section>
-              )}
-              {phase === 'connected' && browser.waiting && (
-                <div className="phone-waiting" role="alert">
-                  <p><PhoneIncoming size={16} /> Another call is waiting: <strong>{maskNumber(browser.waiting.from)}</strong></p>
-                  <div className="phone-waiting-actions">
-                    <button type="button" className="phone-accept-waiting" disabled={requestingAction} onClick={() => void authorized('hangup', () => {
-                      browser.acceptWaiting(); endedByAgent.current = true
-                      if (liveMode) { liveRef.current = false; setLiveMode(false); browser.hangup() }
-                      finish('completed')
-                    })}>Accept incoming, end current call</button>
-                    <button type="button" className="phone-reject-waiting" onClick={() => browser.rejectWaiting()}>Reject incoming call</button>
-                  </div>
-                </div>
               )}
               {phase === 'connected' && (
                 <>

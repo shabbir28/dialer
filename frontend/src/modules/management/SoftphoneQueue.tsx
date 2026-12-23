@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, ListOrdered, X } from 'lucide-react'
+import { Check, ListOrdered, PhoneIncoming, X } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
@@ -11,7 +11,7 @@ type QueueState = { receives: boolean; total: number; calls: QueueCall[] }
  * Calls waiting in a queue, oldest first. The agent does not see the list: as soon as the phone is free (the last call is over and
  * its disposition saved) the oldest waiting call is connected by itself. Refreshes every few seconds.
  */
-export function SoftphoneQueue({ org, auto = false, onTake, manual = false, ready = false }: {
+export function SoftphoneQueue({ org, auto = false, onTake, manual = false, ready = false, incoming }: {
   org: number
   /** The phone is free: not on a call, not in wrap-up, not paused, and able to receive. The oldest waiting call is taken. */
   auto?: boolean
@@ -21,6 +21,8 @@ export function SoftphoneQueue({ org, auto = false, onTake, manual = false, read
   manual?: boolean
   /** The phone can take a call now (the Accept button is enabled). */
   ready?: boolean
+  /** Another call rings while the agent is on a call: it is shown here, and accepted (the current call ends) or rejected. */
+  incoming?: { from: string; busy: boolean; onAccept: () => void; onReject: () => void }
 }) {
   const { session } = useWorkspace()
   const queue = useQuery({
@@ -48,7 +50,7 @@ export function SoftphoneQueue({ org, auto = false, onTake, manual = false, read
     }, 1200 + Math.floor(Math.random() * 800))
     return () => window.clearTimeout(timer)
   }, [manual, auto, nextId, take.isPending]) // eslint-disable-line react-hooks/exhaustive-deps
-  if (!manual) return null
+  if (!manual && !incoming) return null
   const waiting = (queue.data?.calls ?? []).filter(call => !rejected.includes(call.id))
   return (
     <aside className="phone-notes phone-queue" aria-label="Queue">
@@ -57,7 +59,16 @@ export function SoftphoneQueue({ org, auto = false, onTake, manual = false, read
         <h2>Queue</h2>
         <small role="status">{waiting.length} waiting</small>
       </header>
-      {waiting.length === 0 ? <p>No calls are waiting. A call rings here first; you accept or reject it.</p> : (
+      {incoming && (
+        <div className="phone-waiting" role="alert">
+          <p><PhoneIncoming size={16} /> Another call is waiting: <strong>{incoming.from}</strong></p>
+          <div className="phone-waiting-actions">
+            <button type="button" className="phone-accept-waiting" disabled={incoming.busy} onClick={incoming.onAccept}>Accept incoming, end current call</button>
+            <button type="button" className="phone-reject-waiting" onClick={incoming.onReject}>Reject incoming call</button>
+          </div>
+        </div>
+      )}
+      {!manual ? null : waiting.length === 0 ? <p>No calls are waiting. A call rings here first; you accept or reject it.</p> : (
         <ul className="phone-queue-list">
           {waiting.map(call => (
             <li key={call.id}>
