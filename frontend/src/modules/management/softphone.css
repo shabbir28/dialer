@@ -51,8 +51,17 @@
 .phone-transfer { display: grid; gap: 10px; text-align: left; }
 .phone-pair { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 .phone-row { display: inline-flex; align-items: center; gap: 8px; }
+/* A validator's queue card sits on the left: queue | phone | notes. */
+.phone-layout:has(.phone-queue) { grid-template-columns: minmax(220px, 300px) minmax(0, 540px) minmax(240px, 340px); }
+.phone-queue { position: static; overflow-y: auto; align-self: stretch; }
+.phone-queue p { margin: 0; color: var(--quiet); font-size: 13px; }
+.phone-queue-list li { flex-wrap: wrap; }
+.phone-queue-list li .phone-queue-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.phone-queue-list li .phone-queue-actions button { min-height: 34px; padding: 0 12px; font-size: 13px; }
+.phone-queue-list li b { overflow-wrap: anywhere; }
+.phone-queue-list li small { color: var(--quiet); font-size: 12px; }
 /* Wide: queue | phone | notes, all the same height. Medium: queue across the top. Narrow: one column. */
-@media (max-width: 1100px) { .phone-layout { grid-template-columns: minmax(0, 440px) minmax(240px, 1fr); min-height: 0; } .phone-queue { grid-column: 1 / -1; max-height: 260px; } }
+@media (max-width: 1100px) { .phone-layout, .phone-layout:has(.phone-queue) { grid-template-columns: minmax(0, 440px) minmax(240px, 1fr); min-height: 0; } .phone-queue { grid-column: 1 / -1; max-height: 260px; } }
 @media (max-width: 760px) { .phone-layout { grid-template-columns: minmax(0, 1fr); } .phone { max-width: none; } .phone-notes textarea { min-height: 180px; } }
 .phone-live { margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font-size: 13px; }
 

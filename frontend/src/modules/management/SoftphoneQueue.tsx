@@ -51,18 +51,18 @@ export function SoftphoneQueue({ org, auto = false, onTake, manual = false, read
   if (!manual) return null
   const waiting = (queue.data?.calls ?? []).filter(call => !rejected.includes(call.id))
   return (
-    <aside className="phone-notes phone-queue" aria-label="Queue" style={{ gridColumn: '1 / -1', position: 'static' }}>
+    <aside className="phone-notes phone-queue" aria-label="Queue">
       <header>
         <ListOrdered aria-hidden="true" size={18} />
         <h2>Queue</h2>
         <small role="status">{waiting.length} waiting</small>
       </header>
       {waiting.length === 0 ? <p>No calls are waiting. A call rings here first; you accept or reject it.</p> : (
-        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>
+        <ul className="phone-queue-list">
           {waiting.map(call => (
-            <li key={call.id} style={{ display: 'flex', alignItems: 'center', gap: 10, justifyContent: 'space-between' }}>
-              <span>{call.queue} · {call.number ?? 'Unknown number'} · waiting {call.waiting_seconds}s</span>
-              <span style={{ display: 'flex', gap: 6 }}>
+            <li key={call.id}>
+              <span><b>{call.number ?? 'Unknown number'}</b><small>{call.queue} · waiting {call.waiting_seconds}s</small></span>
+              <span className="phone-queue-actions">
                 <button type="button" className="phone-call" disabled={!ready || take.isPending} onClick={() => take.mutate(call.id)}><Check size={16} />Accept</button>
                 <button type="button" className="phone-hangup" onClick={() => setRejected(list => [...list, call.id])}><X size={16} />Reject</button>
               </span>
