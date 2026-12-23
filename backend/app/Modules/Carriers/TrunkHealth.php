@@ -44,7 +44,7 @@ final class TrunkHealth
      * The recent calls on a trunk that did not reach the other party, newest first, each with the side to look at (carrier,
      * server, customer, number or agent) and why, from what the call server reported for the call's legs.
      *
-     * @return list<array{at: string, direction: string, trunk: string, result: string, seconds: int, number: ?string, side: string, reason: string, cause: ?string, ringing: ?bool}>
+     * @return list<array{at: string, direction: string, trunk: string, result: string, seconds: int, number: ?string, side: string, reason: string, cause: ?string, ringing: ?bool, ping_ms: ?int}>
      */
     public function errors(int $organization): array
     {
@@ -53,6 +53,12 @@ final class TrunkHealth
             ->get(['id', 'direction', 'started_at', 'customer_number']);
         $legs = DB::table('call_legs')->whereIn('call_id', $calls->pluck('id')->all() ?: [0])->get()->groupBy('call_id');
         $errors = [];
+        $pings = [];
+        foreach ($this->trunks($organization) as $known) {
+            if ($known['host'] !== null && $known['latency_ms'] !== null) {
+                $pings[$known['host']] = (int) $known['latency_ms'];
+            }
+        }
         foreach ($calls as $call) {
             $trunk = null;
             $agent = null;
@@ -72,13 +78,24 @@ final class TrunkHealth
                 continue;
             }
             $errors[] = ['at' => \Carbon\CarbonImmutable::parse($call->started_at)->utc()->toISOString(), 'direction' => (string) $call->direction, 'trunk' => $trunk[0],
-                'number' => $call->customer_number ? MonitoringReport::mask((string) $call->customer_number) : null] + $why;
+                'number' => $call->customer_number ? MonitoringReport::mask((string) $call->customer_number) : null] + $why
+                + ['ping_ms' => $pings[$this->hostOf($trunk[0]) ?? ''] ?? null];
             if (count($errors) >= self::ERRORS) {
                 break;
             }
         }
 
         return $errors;
+    }
+
+    /** The address a call-server trunk name stands for: a generated trunk (trk-66-135-28-68) names its address, the carrier trunk is set in config. */
+    private function hostOf(string $trunk): ?string
+    {
+        if (preg_match('/^trk-([0-9]{1,3})-([0-9]{1,3})-([0-9]{1,3})-([0-9]{1,3})$/D', $trunk, $m) === 1) {
+            return $m[1].'.'.$m[2].'.'.$m[3].'.'.$m[4];
+        }
+
+        return $trunk === \App\Modules\Provider\AsteriskCallProvider::TRUNK ? (config('dialer.carrier_trunk_host') ?: null) : null;
     }
 
     /** The trunk named in a call's channels: anything that is not an extension or a browser line. */

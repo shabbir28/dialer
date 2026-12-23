@@ -82,6 +82,15 @@ final class TrunkHealthTest extends WorkspaceTestCase
         self::assertSame([true, 12], [$errors[4]['ringing'], $errors[4]['seconds']]);
         self::assertSame(['outbound'], array_values(array_unique(array_column($errors, 'direction'))));
         self::assertSame('carrier', $errors[0]['trunk']);
+        self::assertArrayHasKey('ping_ms', $errors[0]);
+        self::assertNull($errors[0]['ping_ms']);   // the trunk 'carrier' has no known address
+        // The carrier trunk's address comes from config; a generated trunk names its own address.
+        config(['dialer.carrier_trunk_host' => '203.0.113.9']);
+        $host = new \ReflectionMethod(\App\Modules\Carriers\TrunkHealth::class, 'hostOf');
+        $health = app(\App\Modules\Carriers\TrunkHealth::class);
+        self::assertSame('203.0.113.9', $host->invoke($health, 'connectivo'));
+        self::assertSame('66.135.28.68', $host->invoke($health, 'trk-66-135-28-68'));
+        self::assertNull($host->invoke($health, 'other'));
         self::assertStringNotContainsString('12025550101', json_encode($data), 'numbers are masked');
 
         $this->asMember($outsider);

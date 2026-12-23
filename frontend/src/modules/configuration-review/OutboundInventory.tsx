@@ -75,7 +75,7 @@ export function OutboundInventory({kind}:{kind:Kind}){
     queryFn:({signal})=>readDirectory<RecordRow>(assetUrl,signal)})
   const profiles=useQuery({queryKey:['register',profileUrl,'all'],enabled:!!orgId,
     queryFn:({signal})=>readDirectory<Profile>(profileUrl,signal)})
-  const health=useQuery({queryKey:['trunk-health',orgId],enabled:!!orgId&&trunk,refetchInterval:60000,
+  const health=useQuery({queryKey:['trunk-health',orgId],enabled:!!orgId&&trunk,refetchInterval:15000,
     queryFn:({signal})=>apiRequest<TrunkHealthData>(base+'/carrier-assets/health',{signal})})
   const pingCell=useTrunkPing(base,!!orgId&&trunk)
   const live=useQuery({queryKey:['extension-presence',orgId],enabled:!!orgId&&!trunk,refetchInterval:30000,

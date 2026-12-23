@@ -1268,6 +1268,13 @@
                                   "null"
                                 ],
                                 "description": "Whether the far end reported ringing or early media; null for calls from before this was recorded."
+                              },
+                              "ping_ms": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ],
+                                "description": "The trunk's latest ping in milliseconds (one SIP OPTIONS probe); null when the trunk's address is not known or it did not answer."
                               }
                             }
                           }
