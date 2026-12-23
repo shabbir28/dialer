@@ -26,7 +26,7 @@ final class DoNotCallDispositionTest extends WorkspaceTestCase
 
         $save('+15550100101', $plain)->assertCreated();
         $this->assertDatabaseMissing('dnc_numbers', ['organization_id' => $org->id, 'phone' => '15550100101']);
-        $this->postJson($base.'/softphone/dial', ['destination' => '+15550100101'])->assertOk()->assertJsonPath('data.eligibility.reason', 'no_subject_record'); // not suppressed: only a missing lead record
+        $this->postJson($base.'/softphone/dial', ['destination' => '+15550100101'])->assertOk()->assertJsonPath('data.eligibility.reason', 'manual_unlisted'); // not suppressed: a manual dial may call a number that is on no list
 
         // The lead that carries the number is suppressed as well, so callbacks and the lead queue never offer it again.
         $list = DB::table('lead_lists')->insertGetId(['organization_id' => $org->id, 'name' => 'DNC list', 'fields' => '{}']);

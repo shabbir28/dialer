@@ -194,8 +194,11 @@ final class SoftphoneDialTest extends TestCase
         });
         config(['dialer.lab_destinations' => ['+15550100000']]);
         $this->dial('+15550100000')->assertOk()->assertJsonPath('data.mode', 'live')->assertJsonPath('data.dispatched', true);
-        $this->dial('+15550199999')->assertOk()->assertJsonPath('data.mode', 'simulation')->assertJsonPath('data.dispatched', false)
-            ->assertJsonPath('data.eligibility.reason', 'no_subject_record');
+        // A number on no list is still dialed by hand (live), as long as it is not on the DNC list or the blacklist.
+        $this->dial('+15550199999')->assertOk()->assertJsonPath('data.mode', 'live')->assertJsonPath('data.dispatched', true)
+            ->assertJsonPath('data.eligibility.reason', 'manual_unlisted');
+        \Illuminate\Support\Facades\DB::table('dnc_numbers')->insert(['organization_id' => $this->org->id, 'campaign_id' => null, 'phone' => '15550188888', 'created_at' => now()]);
+        $this->dial('+15550188888')->assertUnprocessable();
         $list = \App\Modules\Leads\LeadList::forceCreate(['name' => 'L', 'fields' => [], 'organization_id' => $this->org->id]);
         \App\Modules\Leads\LeadRecord::forceCreate(['organization_id' => $this->org->id, 'list_id' => $list->id, 'subject_ref' => 'sub_x', 'provenance' => 'lab',
             'attributes' => ['phone_number' => '15550100000']]);
