@@ -806,12 +806,12 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     // A call coming in has its own ringtone (a short melody); a call going out plays the usual ringing-back tone.
     const tone = () => {
       if (phase !== 'incoming') { play([440, 480], 1000); return }
-      // A marimba-style arpeggio, repeated: soft, round notes (a pleasant phone ringtone, written for this app).
-      const tune = [1319, 988, 1175, 880, 1319, 988, 1175, 1568, 1319, 988, 1175, 880]
-      tune.forEach((frequency, index) => play.note(frequency, index * 135 + (index > 7 ? 90 : 0) + (index > 3 && index <= 7 ? 40 : 0), 520, 0.16))
+      // A soft music-box style melody (new, written for this app): gentle notes that ring out and fade, then a pause.
+      const tune: [number, number][] = [[1047, 0], [1319, 220], [1568, 440], [1319, 660], [1175, 1000], [1397, 1220], [1760, 1440], [1397, 1660], [1047, 2000], [1319, 2220], [1568, 2440], [2093, 2660]]
+      for (const [frequency, at] of tune) play.note(frequency, at, 900, 0.09)
     }
     tone()
-    const ring = window.setInterval(tone, phase === 'incoming' ? 3200 : 3000)
+    const ring = window.setInterval(tone, phase === 'incoming' ? 4600 : 3000)
     return () => window.clearInterval(ring)
   }, [liveMode, phase, sound, !!browser.waiting]) // eslint-disable-line react-hooks/exhaustive-deps
   // One small beep when a call ends (never a ring).
@@ -820,7 +820,9 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     if (phase === 'wrapup' && lastPhase.current !== 'wrapup') play([620], 110)
     lastPhase.current = phase
   }, [phase]) // eslint-disable-line react-hooks/exhaustive-deps
-  // A call that waits while the agent is on a call makes no sound at all: the Queue card shows it, and the call in progress is never disturbed.
+  // A call that waits while the agent is on a call: one very short, soft beep and nothing else (no ringing of any kind).
+  const waitingFrom = browser.waiting?.from
+  useEffect(() => { if (waitingFrom) play.note(988, 0, 160, 0.03) }, [waitingFrom]) // eslint-disable-line react-hooks/exhaustive-deps
   const answeredAt = call?.answeredAt
   useEffect(() => {
     if (phase !== 'connected' || !answeredAt) return
