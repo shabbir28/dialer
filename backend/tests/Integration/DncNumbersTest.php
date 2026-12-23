@@ -108,6 +108,13 @@ final class DncNumbersTest extends WorkspaceTestCase
         $this->getJson($url.'&search=0001')->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.campaign_id', null);
         $this->getJson($base.'/dnc-numbers?campaign_id='.$a)->assertOk()->assertJsonPath('data.0.campaign_id', $a);
         $this->getJson($url.'&campaign_id='.$a)->assertUnprocessable();
+        // A campaign together with its user groups' lists.
+        $group = $this->postJson($base.'/campaigns', ['code' => 'EVRAG', 'name' => 'A group', 'kind' => 'outreach', 'parent_id' => $a])->assertCreated()->json('data.id');
+        DB::table('dnc_numbers')->insert(['organization_id' => $org->id, 'campaign_id' => $group, 'phone' => '12145550005', 'added_by' => $user->id, 'created_at' => now()]);
+        $this->getJson($base.'/dnc-numbers?campaign_id='.$a)->assertOk()->assertJsonPath('meta.total', 1);
+        $this->getJson($base.'/dnc-numbers?campaign_id='.$a.'&with_groups=1')->assertOk()->assertJsonPath('meta.total', 2)
+            ->assertJsonPath('data.0.campaign_id', $group)->assertJsonPath('data.1.campaign_id', $a);
+        $this->getJson($base.'/dnc-numbers?with_groups=1')->assertUnprocessable();
         $this->getJson($base.'/dnc-numbers?added_since=yesterday-ish')->assertUnprocessable();
     }
 }

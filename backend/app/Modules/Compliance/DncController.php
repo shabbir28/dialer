@@ -24,6 +24,12 @@ final class DncController
             ? DB::table('dnc_numbers')->where('organization_id', $organization)
                 ->where(fn ($q) => $q->whereNull('campaign_id')->orWhereIn('campaign_id', $this->visibleCampaigns($request, $organization) ?: [0]))
             : $this->list($organization, $this->campaign($request, $organization));
+        // with_groups=1: a campaign's list together with the lists of the user groups made inside it.
+        if ($request->boolean('with_groups') && ($campaign = $this->campaign($request, $organization)) !== null) {
+            $groups = array_values(array_intersect($this->visibleCampaigns($request, $organization),
+                DB::table('campaigns')->where('organization_id', $organization)->where('parent_id', $campaign)->pluck('id')->map(fn ($id): int => (int) $id)->all()));
+            $query = DB::table('dnc_numbers')->where('organization_id', $organization)->whereIn('campaign_id', [$campaign, ...$groups]);
+        }
         $query->orderByDesc('created_at')->orderBy('phone');
         if ($request->filled('added_since')) {
             $query->where('created_at', '>=', \Carbon\CarbonImmutable::parse((string) $request->query('added_since')));

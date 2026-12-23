@@ -64,6 +64,15 @@
             }
           },
           {
+            "name": "with_groups",
+            "in": "query",
+            "required": false,
+            "description": "1 with campaign_id: the campaign's list together with the lists of the user groups made inside it.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "added_since",
             "in": "query",
             "required": false,

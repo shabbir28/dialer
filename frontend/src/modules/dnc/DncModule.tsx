@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarPlus, ChevronLeft, ChevronRight, Copy, Download, Layers, MoreHorizontal, Phone, Plus, Search, ShieldBan, Trash2, X } from 'lucide-react'
+import { CalendarPlus, ChevronLeft, ChevronRight, Copy, Download, MoreHorizontal, Phone, Plus, Search, ShieldBan, ShieldCheck, Trash2, X } from 'lucide-react'
 import { Button, EmptyState, Modal } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
 import { ApiError, apiRequest } from '../../workspace-api'
@@ -33,7 +33,8 @@ const ago = (iso: string) => {
   return 'just now'
 }
 const plural = (n: number, word: string) => n.toLocaleString() + ' ' + word + (n === 1 ? '' : 's')
-const listParam = (id: string) => id === ALL ? '&all=1' : id ? '&campaign_id=' + id : ''
+/** The numbers of a filter: every list, the internal list, or a campaign together with its user groups. */
+const listParam = (id: string) => id === ALL ? '&all=1' : id ? '&campaign_id=' + id + '&with_groups=1' : ''
 const rowList = (row: Row) => row.campaign_id === null ? '' : String(row.campaign_id)
 
 export function DncNumbers() {
@@ -48,20 +49,25 @@ export function DncNumbers() {
     const parent = campaigns.find((p) => p.id === c.parent_id)
     return { id: String(c.id), name: (parent ? parent.name + ' › ' : '') + c.name }
   })]
+  // The filter shows the campaigns only; a campaign's user groups count and show under it.
+  const tops = lists.filter((l) => !l.id || !campaigns.find((c) => String(c.id) === l.id)?.parent_id)
+  const groupsOf = (id: string) => campaigns.filter((c) => String(c.parent_id) === id).map((c) => String(c.id))
   const nameOf = (id: string) => lists.find((l) => l.id === id)?.name ?? 'Campaign'
   const fullName = (id: string) => id === ALL ? 'every DNC list' : id ? 'the ' + nameOf(id) + ' DNC list' : 'the internal DNC list'
   const count = (key: string, param: string) => ({ queryKey: ['dnc', orgId, 'count', key], enabled: !!orgId,
     queryFn: async ({ signal }: { signal: AbortSignal }) => Number((await apiRequest<Row[]>(base + '?per_page=1' + param, { signal })).meta?.total ?? 0) })
   const midnight = new Date(); midnight.setHours(0, 0, 0, 0)
   const [allTotal, today, ...perList] = useQueries({ queries: [count('all', '&all=1'), count('today', '&all=1&added_since=' + encodeURIComponent(midnight.toISOString())),
-    ...lists.map((l) => count(l.id || 'internal', listParam(l.id)))] })
+    ...tops.map((l) => count(l.id || 'internal', listParam(l.id)))] })
   const [filter, setFilter] = useState(ALL)
+  const [todayOnly, setTodayOnly] = useState(false)
+  const since = todayOnly ? '&added_since=' + encodeURIComponent(midnight.toISOString()) : ''
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const typed = search.replace(/\D/g, '')
   const numbers = useQuery({
-    queryKey: ['dnc', orgId, 'numbers', filter, typed.length >= 3 ? typed : '', page], enabled: !!orgId, placeholderData: keepPreviousData,
-    queryFn: async ({ signal }) => { const r = await apiRequest<Row[]>(base + '?per_page=' + PAGE + '&page=' + page + listParam(filter) + (typed.length >= 3 ? '&search=' + typed : ''), { signal }); return { rows: r.data, total: Number(r.meta?.total ?? r.data.length) } },
+    queryKey: ['dnc', orgId, 'numbers', filter, todayOnly, typed.length >= 3 ? typed : '', page], enabled: !!orgId, placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => { const r = await apiRequest<Row[]>(base + '?per_page=' + PAGE + '&page=' + page + listParam(filter) + since + (typed.length >= 3 ? '&search=' + typed : ''), { signal }); return { rows: r.data, total: Number(r.meta?.total ?? r.data.length) } },
   })
   const rows = numbers.data?.rows ?? []
   const total = numbers.data?.total ?? 0
@@ -71,7 +77,7 @@ export function DncNumbers() {
   const [fresh, setFresh] = useState<string[]>([])
   const [confirm, setConfirm] = useState<Row[] | null>(null)
   const [adding, setAdding] = useState(false)
-  const choose = (id: string) => { setFilter(id); setPage(1); setPicked([]) }
+  const choose = (id: string, today = false) => { setFilter(id); setTodayOnly(today); setPage(1); setPicked([]) }
   const remove = useMutation({
     mutationFn: async (gone: Row[]) => {
       let removed = 0
@@ -89,7 +95,7 @@ export function DncNumbers() {
   })
   const download = useMutation({
     mutationFn: async () => {
-      const wanted = filter === ALL ? lists : lists.filter((l) => l.id === filter)
+      const wanted = filter === ALL ? lists : lists.filter((l) => l.id === filter || (filter !== '' && groupsOf(filter).includes(l.id)))
       const lines = ['phone,list']
       for (const l of wanted) {
         const { data } = await apiRequest<{ numbers: string[] }>(base + '/download?' + listParam(l.id).slice(1))
@@ -123,21 +129,25 @@ export function DncNumbers() {
       </header>
       {download.isError && <p className="sc-error" role="alert">{errorText(download.error)}</p>}
 
-      <div className="dnc-stats">
-        <div className="dnc-stat"><span className="dnc-stat-icon red"><ShieldBan aria-hidden="true" /></span><div><small>Total blocked</small><b>{value(allTotal?.data)}</b><em>numbers that are never dialed</em></div></div>
-        <div className="dnc-stat"><span className="dnc-stat-icon green"><CalendarPlus aria-hidden="true" /></span><div><small>Added today</small><b>{today?.data === undefined ? '—' : '+' + today.data.toLocaleString()}</b><em>since midnight</em></div></div>
-        <div className="dnc-stat"><span className="dnc-stat-icon blue"><Layers aria-hidden="true" /></span><div><small>DNC lists</small><b>{lists.length}</b><em>internal + {plural(campaigns.length, 'campaign')}</em></div></div>
+      <div className="dnc-stats" role="group" aria-label="Show">
+        <button type="button" className={'dnc-stat' + (filter === ALL && !todayOnly ? ' on' : '')} aria-pressed={filter === ALL && !todayOnly} onClick={() => choose(ALL)}>
+          <span className="dnc-stat-icon red"><ShieldBan aria-hidden="true" /></span><small>Total blocked</small><b>{value(allTotal?.data)}</b></button>
+        <button type="button" className={'dnc-stat' + (todayOnly ? ' on' : '')} aria-pressed={todayOnly} onClick={() => choose(ALL, !todayOnly)}>
+          <span className="dnc-stat-icon green"><CalendarPlus aria-hidden="true" /></span><small>Added today</small><b>{today?.data === undefined ? '—' : today.data > 0 ? '+' + today.data.toLocaleString() : '0'}</b></button>
+        <button type="button" className={'dnc-stat' + (filter === '' && !todayOnly ? ' on' : '')} aria-pressed={filter === '' && !todayOnly} onClick={() => choose('')}>
+          <span className="dnc-stat-icon blue"><ShieldCheck aria-hidden="true" /></span><small>Internal list</small><b>{value(perList[0]?.data)}</b></button>
       </div>
 
       <section className="dnc-panel" aria-label="DNC numbers">
         <div className="dnc-panel-bar">
           <div className="dnc-filter" role="tablist" aria-label="Show the numbers of">
-            <button type="button" role="tab" aria-selected={filter === ALL} className={filter === ALL ? 'on' : ''} onClick={() => choose(ALL)}>All<em>{value(allTotal?.data)}</em></button>
-            {lists.map((l, index) => (
-              <button key={l.id || 'internal'} type="button" role="tab" aria-selected={filter === l.id} className={filter === l.id ? 'on' : ''} onClick={() => choose(l.id)}>
+            <button type="button" role="tab" aria-selected={filter === ALL} className={filter === ALL ? 'on' : ''} onClick={() => choose(ALL, todayOnly)}>All<em>{value(allTotal?.data)}</em></button>
+            {tops.map((l, index) => (
+              <button key={l.id || 'internal'} type="button" role="tab" aria-selected={filter === l.id} className={filter === l.id ? 'on' : ''} onClick={() => choose(l.id, todayOnly)}>
                 {l.name}<em>{value(perList[index]?.data)}</em></button>
             ))}
           </div>
+          {todayOnly && <button type="button" className="dnc-chip" onClick={() => choose(filter)} aria-label="Show every day, not only today">Added today<X aria-hidden="true" /></button>}
           <label className="search-input dnc-search"><Search aria-hidden="true" />
             <input value={search} inputMode="tel" maxLength={20} placeholder="Search number or last 4 digits" aria-label="Search numbers"
               onChange={(e) => { setSearch(e.target.value); setPage(1); setPicked([]) }} /></label>
@@ -162,8 +172,8 @@ export function DncNumbers() {
               : numbers.isPending ? <tr><td colSpan={5} className="dnc-empty">Loading numbers…</td></tr>
               : rows.length === 0 ? <tr><td colSpan={5} className="dnc-empty">
                   <span className="dnc-empty-icon" aria-hidden="true"><ShieldBan /></span>
-                  <b>{typed.length >= 3 ? 'No matching number' : typed ? 'Keep typing' : 'No blocked numbers'}</b>
-                  <span>{typed.length >= 3 ? 'Nothing here contains ' + typed + '.' : typed ? 'Type at least 3 digits.' : canEdit ? 'Add numbers to keep them from being dialed.' : 'Nothing is on this list.'}</span>
+                  <b>{typed.length >= 3 ? 'No matching number' : typed ? 'Keep typing' : todayOnly ? 'Nothing added today' : 'No blocked numbers'}</b>
+                  <span>{typed.length >= 3 ? 'Nothing here contains ' + typed + '.' : typed ? 'Type at least 3 digits.' : todayOnly ? 'Numbers added since midnight show up here.' : canEdit ? 'Add numbers to keep them from being dialed.' : 'Nothing is on this list.'}</span>
                 </td></tr>
               : rows.map((row) => {
                 const isNew = fresh.includes(lastTen(row.phone))
@@ -198,7 +208,7 @@ export function DncNumbers() {
       {adding && <NumbersEditor base={base} lists={lists} initialList={filter === ALL ? '' : filter} onClose={() => setAdding(false)}
         onAdded={(phones, listId) => {
           setFresh(phones.map(lastTen)); setPicked([])
-          if (filter !== ALL && filter !== listId) setFilter(ALL)
+          if (filter !== ALL && filter !== listId && !groupsOf(filter).includes(listId)) { setFilter(ALL); setTodayOnly(false) }
           if (phones.length === 1) setSearch(lastTen(phones[0]!))
           setPage(1)
         }} />}
