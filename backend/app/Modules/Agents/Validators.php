@@ -29,10 +29,12 @@ final class Validators
     public static function hiddenExtensions(int $organization): array
     {
         $owners = DB::table('users')->whereIn('platform_role', ['agent', 'admin'])->pluck('id')->map(fn ($id): int => (int) $id)->all();
+        // A Super Admin who picked an unassigned line holds it through their membership, not through the line's own owner.
+        $picked = DB::table('organization_memberships')->where('organization_id', $organization)->whereIn('user_id', $owners ?: [0])->whereNotNull('softphone_profile_id')->pluck('softphone_profile_id')->map(fn ($id): int => (int) $id)->all();
         $numbers = [];
-        foreach (DB::table('configuration_records')->where('organization_id', $organization)->where('kind', 'extension-profiles')->get(['fields']) as $row) {
+        foreach (DB::table('configuration_records')->where('organization_id', $organization)->where('kind', 'extension-profiles')->get(['id', 'fields']) as $row) {
             $fields = json_decode((string) $row->fields, true) ?: [];
-            if (in_array((int) ($fields['assigned_user_id'] ?? 0), $owners, true) && ($fields['number'] ?? '') !== '') {
+            if ((in_array((int) ($fields['assigned_user_id'] ?? 0), $owners, true) || in_array((int) $row->id, $picked, true)) && ($fields['number'] ?? '') !== '') {
                 $numbers[] = (string) $fields['number'];
             }
         }
