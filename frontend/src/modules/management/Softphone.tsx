@@ -773,10 +773,23 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   // Ringing tone made in this browser every 3 seconds for as long as the call is not connected: until the customer picks up.
   useEffect(() => {
     if (!liveMode || (phase !== 'ringing' && phase !== 'dialing' && phase !== 'incoming')) return
-    play([440, 480], 1000)
-    const ring = window.setInterval(() => play([440, 480], 1000), 3000)
+    // A call coming in has its own ringtone (a short melody); a call going out plays the usual ringing-back tone.
+    const tone = () => {
+      if (phase !== 'incoming') { play([440, 480], 1000); return }
+      for (const [frequency, at] of [[784, 0], [988, 170], [784, 340], [988, 510]] as const) window.setTimeout(() => play([frequency], 130), at)
+    }
+    tone()
+    const ring = window.setInterval(tone, 3000)
     return () => window.clearInterval(ring)
   }, [liveMode, phase, sound]) // eslint-disable-line react-hooks/exhaustive-deps
+  // One small beep when a call ends, and one when another call starts waiting during a call (never a ring).
+  const lastPhase = useRef<Phase>('idle')
+  useEffect(() => {
+    if (phase === 'wrapup' && lastPhase.current !== 'wrapup') play([620], 110)
+    lastPhase.current = phase
+  }, [phase]) // eslint-disable-line react-hooks/exhaustive-deps
+  const waitingFrom = browser.waiting?.from
+  useEffect(() => { if (waitingFrom) play([880], 130) }, [waitingFrom]) // eslint-disable-line react-hooks/exhaustive-deps
   const answeredAt = call?.answeredAt
   useEffect(() => {
     if (phase !== 'connected' || !answeredAt) return
@@ -1192,7 +1205,11 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
               {/* The keypad stays on for the whole call, ringing or connected, in Manual and in Active: it is how a menu (IVR) on the other side is answered. */}
               {live && panel !== 'transfer' && warm !== 'consulting' && (
                 <section className="phone-dtmf" aria-label="Keypad for the call">
-                  <div className="phone-sent"><output aria-label="Digits sent">{sent || 'Press a key to send a tone'}</output>{sent && <><button type="button" aria-label="Erase last digit" onClick={() => setSent(value => value.slice(0, -1))}><Delete size={18} /></button><button type="button" onClick={() => setSent('')}>Clear</button></>}</div>
+                  <div className="phone-sent"><input aria-label="Digits sent" readOnly value={sent} placeholder="Send tones" inputMode="none" autoComplete="off"
+                    onKeyDown={(event) => {
+                      if (/^[0-9*#]$/.test(event.key)) { event.preventDefault(); press(event.key) }
+                      else if (event.key === 'Backspace') { event.preventDefault(); setSent(value => value.slice(0, -1)) }
+                    }} />{sent && <><button type="button" aria-label="Erase last digit" onClick={() => setSent(value => value.slice(0, -1))}><Delete size={18} /></button><button type="button" onClick={() => setSent('')}>Clear</button></>}</div>
                   {keypad}
                 </section>
               )}

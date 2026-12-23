@@ -51,7 +51,9 @@ export function SoftphoneQueue({ org, auto = false, onTake, manual = false, read
     return () => window.clearTimeout(timer)
   }, [manual, auto, nextId, take.isPending]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!manual && !incoming) return null
-  const waiting = (queue.data?.calls ?? []).filter(call => !rejected.includes(call.id))
+  // The call that is already shown as "waiting" above is not listed a second time.
+  const same = (value: string | null | undefined) => (value ?? '').replace(/\D/g, '')
+  const waiting = (queue.data?.calls ?? []).filter(call => !rejected.includes(call.id) && !(incoming && same(call.number) !== '' && same(call.number) === same(incoming.from)))
   return (
     <aside className="phone-notes phone-queue" aria-label="Queue">
       <header>
@@ -61,10 +63,10 @@ export function SoftphoneQueue({ org, auto = false, onTake, manual = false, read
       </header>
       {incoming && (
         <div className="phone-waiting" role="alert">
-          <p><PhoneIncoming size={16} /> Another call is waiting: <strong>{incoming.from}</strong></p>
+          <p><PhoneIncoming size={15} /><span>Another call is waiting</span><strong>{incoming.from}</strong></p>
           <div className="phone-waiting-actions">
-            <button type="button" className="phone-accept-waiting" disabled={incoming.busy} onClick={incoming.onAccept}>Accept incoming, end current call</button>
-            <button type="button" className="phone-reject-waiting" onClick={incoming.onReject}>Reject incoming call</button>
+            <button type="button" className="phone-accept-waiting" title="Accepting ends the call you are on" disabled={incoming.busy} onClick={incoming.onAccept}><Check size={14} />Accept &amp; end current</button>
+            <button type="button" className="phone-reject-waiting" onClick={incoming.onReject}><X size={14} />Reject</button>
           </div>
         </div>
       )}

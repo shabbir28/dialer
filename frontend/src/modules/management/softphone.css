@@ -446,3 +446,18 @@ input.xfer-number::placeholder { color: var(--quiet); font-weight: 400; letter-s
 .phone-dtmf .phone-sent button:hover { background: #eaf1f5; }
 .phone-dtmf .phone-keys button { box-shadow: 0 1px 2px rgba(15, 42, 58, 0.12); border: 1px solid #dbe5ec; background: #fff; }
 .phone-dtmf .phone-keys button:active { transform: scale(0.94); background: #e6f3f6; }
+
+/* Waiting call on the Queue card: one compact row, small buttons. */
+.phone-queue .phone-waiting { margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; }
+.phone-queue .phone-waiting p { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 6px; margin: 0 0 6px; font-size: 12px; font-weight: 600; }
+.phone-queue .phone-waiting p strong { grid-column: 2; font-size: 13px; font-variant-numeric: tabular-nums; }
+.phone-queue .phone-waiting p svg { grid-row: 1 / span 2; }
+.phone-queue .phone-waiting-actions { display: flex; flex-wrap: nowrap; gap: 6px; }
+.phone-queue .phone-waiting-actions button { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; padding: 6px 8px; border-radius: 8px; border: 0; font-size: 12px; font-weight: 700; color: #fff; white-space: nowrap; cursor: pointer; }
+.phone-queue .phone-accept-waiting { background: #0f8a5f; }
+.phone-queue .phone-reject-waiting { background: #c8423d; }
+.phone-queue .phone-accept-waiting:disabled { opacity: .55; cursor: default; }
+/* The tone box: a real input that also takes the keyboard. */
+.phone-dtmf .phone-sent input { flex: 1; min-width: 0; border: 0; background: transparent; text-align: center; font-size: 18px; font-weight: 700; letter-spacing: 0.14em; color: #0f2a3a; outline: none; cursor: text; }
+.phone-dtmf .phone-sent input::placeholder { font-size: 12px; font-weight: 500; letter-spacing: 0; color: #7b8d99; }
+.phone-dtmf .phone-sent:focus-within { border-color: var(--accent, #2563eb); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #2563eb) 20%, transparent); }
