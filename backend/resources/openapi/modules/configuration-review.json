@@ -1203,6 +1203,32 @@
                                   "boolean",
                                   "null"
                                 ]
+                              },
+                              "outbound": {
+                                "type": "object",
+                                "description": "What this trunk's real outbound calls of the last hour say: ok, degraded (the last call failed), failing (the last two failed) or unknown (no recent call).",
+                                "properties": {
+                                  "state": {
+                                    "type": "string",
+                                    "enum": ["ok", "degraded", "failing", "unknown"]
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "inbound": {
+                                "type": "object",
+                                "description": "What this trunk's real inbound calls of the last hour say: ok, degraded (the last call failed), failing (the last two failed) or unknown (no recent call).",
+                                "properties": {
+                                  "state": {
+                                    "type": "string",
+                                    "enum": ["ok", "degraded", "failing", "unknown"]
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  }
+                                }
                               }
                             }
                           }
@@ -1238,6 +1264,47 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "side": {
+                                "type": "string",
+                                "enum": [
+                                  "carrier",
+                                  "server",
+                                  "customer",
+                                  "number",
+                                  "agent",
+                                  "unknown"
+                                ],
+                                "description": "Where the call stopped: the carrier, our call server, the customer, the dialed number or the agent."
+                              },
+                              "reason": {
+                                "type": "string",
+                                "description": "Why the call did not reach the other party, in plain words."
+                              },
+                              "cause": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "description": "The hangup cause the call server reported, such as Q.850 17 · User busy · SIP 486."
+                              },
+                              "ringing": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ],
+                                "description": "Whether the far end reported ringing or early media; null for calls from before this was recorded."
+                              },
+                              "live": {
+                                "type": "boolean",
+                                "description": "True while the call is still in progress (a problem found as it happens); false for a finished call."
+                              },
+                              "ping_ms": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ],
+                                "description": "The trunk's latest ping in milliseconds (one SIP OPTIONS probe); null when the trunk's address is not known or it did not answer."
                               }
                             }
                           }

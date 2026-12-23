@@ -7,6 +7,8 @@ return [
     // Call control: 'mock' records simulations. 'asterisk' also places click-to-call through a loopback Asterisk,
     // and only to the numbers listed in DIALER_LAB_DESTINATIONS.
     'call_provider' => env('DIALER_CALL_PROVIDER', 'mock'),
+    // The address of the carrier trunk the call server dials through (its name there is "connectivo"); used to show that trunk's ping on each call.
+    'carrier_trunk_host' => env('DIALER_CARRIER_TRUNK_HOST', '108.61.203.154'),
     'lab_destinations' => array_values(array_filter(array_map('trim', explode(',', (string) env('DIALER_LAB_DESTINATIONS', ''))))),
     // Where the call server writes call recordings. Empty means calls are not recorded and no recording is listed.
     'recordings' => [

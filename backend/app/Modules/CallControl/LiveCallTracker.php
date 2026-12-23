@@ -29,7 +29,9 @@ final class LiveCallTracker
         match ($event['Event'] ?? '') {
             'QueueCallerJoin' => $this->queueJoin($event),
             'DialBegin' => $this->dialBegin($event),
+            'DialState' => $this->dialState($event),
             'DialEnd' => $this->dialEnd($event),
+            'HangupRequest' => $this->hangupRequest($event),
             'Hangup' => $this->hangup($event),
             'ConfbridgeJoin' => $this->room($event, true),
             'ConfbridgeLeave' => $this->room($event, false),
@@ -117,6 +119,43 @@ final class LiveCallTracker
         return strlen($digits) >= 7 ? substr($digits, 0, 16) : '';
     }
 
+    /**
+     * The far end's progress while it is being dialed: RINGING (a 180) or PROGRESS (a 183 with early media). The first of
+     * each is kept, so a failed call can say whether the customer's phone was ever reported ringing.
+     *
+     * @param array<string, string> $event
+     */
+    private function dialState(array $event): void
+    {
+        $column = match ($event['DialStatus'] ?? '') { 'RINGING' => 'ringing_at', 'PROGRESS' => 'progress_at', default => null };
+        $dest = (string) ($event['DestChannel'] ?? '');
+        if ($column === null || $dest === '') {
+            return;
+        }
+        $leg = DB::table('call_legs')->where('leg_ref', $dest)->whereNull('ended_at')->orderByDesc('call_id')->first();
+        if ($leg !== null) {
+            DB::table('call_legs')->where('call_id', $leg->call_id)->where('leg_ref', $dest)->whereNull($column)->update([$column => now()]);
+        }
+    }
+
+    /**
+     * A hang-up asked for from outside the call server, by the endpoint of that channel (a BYE or CANCEL from the agent's
+     * phone or from the carrier). The first leg that asks is the side that ended the call.
+     *
+     * @param array<string, string> $event
+     */
+    private function hangupRequest(array $event): void
+    {
+        $channel = (string) ($event['Channel'] ?? '');
+        if ($this->channel($channel) === null) {
+            return;
+        }
+        $leg = DB::table('call_legs')->where('leg_ref', $channel)->whereNull('ended_at')->orderByDesc('call_id')->first();
+        if ($leg !== null) {
+            DB::table('call_legs')->where('call_id', $leg->call_id)->where('leg_ref', $channel)->whereNull('hangup_requested_at')->update(['hangup_requested_at' => now()]);
+        }
+    }
+
     /** @param array<string, string> $event */
     private function dialEnd(array $event): void
     {
@@ -124,6 +163,9 @@ final class LiveCallTracker
         $leg = DB::table('call_legs')->where('leg_ref', $dest)->whereNull('ended_at')->orderByDesc('call_id')->first();
         if ($leg === null) {
             return;
+        }
+        if (($status = substr((string) ($event['DialStatus'] ?? ''), 0, 16)) !== '') {
+            DB::table('call_legs')->where('call_id', $leg->call_id)->where('leg_ref', $dest)->update(['dial_status' => $status]);
         }
         if (($event['DialStatus'] ?? '') === 'ANSWER') {
             DB::table('call_legs')->where('call_id', $leg->call_id)->where('leg_ref', $dest)->update(['answered_at' => now()]);
@@ -142,6 +184,14 @@ final class LiveCallTracker
             return;
         }
         $this->customerLeftWhileWaiting($channel);
+        // The hangup cause (Q.850) says why the leg ended: busy, no answer, rejected, no route, network failure and so on. A leg the
+        // dial result already closed (not answered) still gets it.
+        $cause = isset($event['Cause']) && ctype_digit((string) $event['Cause']) ? (int) $event['Cause'] : null;
+        $last = DB::table('call_legs')->where('leg_ref', $channel)->orderByDesc('call_id')->first(['call_id', 'hangup_cause']);
+        if ($last !== null && $last->hangup_cause === null && $cause !== null) {
+            DB::table('call_legs')->where('call_id', $last->call_id)->where('leg_ref', $channel)
+                ->update(['hangup_cause' => $cause, 'hangup_cause_text' => isset($event['Cause-txt']) ? mb_substr((string) $event['Cause-txt'], 0, 64) : null]);
+        }
         $leg = DB::table('call_legs')->where('leg_ref', $channel)->whereNull('ended_at')->orderByDesc('call_id')->first();
         if ($leg === null) {
             return;

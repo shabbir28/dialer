@@ -25,6 +25,8 @@ type Handlers = { acceptsInvites: () => boolean; canOffer: () => boolean; confir
 export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handlers: Handlers, noiseReduction = true) {
   const [state, setState] = useState<BrowserPhoneState>('off')
   const [problem, setProblem] = useState('')
+  // Round trip time (ms) between this browser and the call server while a call rings or is up; null when it cannot be measured.
+  const [pingMs, setPingMs] = useState<number | null>(null)
   // A call that is ringing this extension and waits for the member to answer or decline.
   // auto: a call the server's auto dialer (or a Take call) hands over; the member does not press Answer for it.
   const [incoming, setIncoming] = useState<{ from: string; auto: boolean } | null>(null)
@@ -303,5 +305,23 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
     }).catch(() => finish(false))
   }), [applyTracks])
 
-  return { state, problem, incoming, waiting, acceptWaiting, rejectWaiting, listen, answerIncoming, declineIncoming, expectCall, hangup, mute, hold, applyNoiseReduction }
+  useEffect(() => {
+    const sample = async () => {
+      const pc = (session.current?.sessionDescriptionHandler as { peerConnection?: RTCPeerConnection } | undefined)?.peerConnection
+      if (!pc) { setPingMs(null); return }
+      try {
+        let rtt: number | null = null
+        ;(await pc.getStats()).forEach((report) => {
+          const pair = report as RTCIceCandidatePairStats
+          if (report.type === 'candidate-pair' && (pair.nominated || pair.state === 'succeeded') && typeof pair.currentRoundTripTime === 'number') rtt = Math.round(pair.currentRoundTripTime * 1000)
+        })
+        setPingMs(rtt)
+      } catch { setPingMs(null) }
+    }
+    void sample()
+    const timer = window.setInterval(() => void sample(), 2000)
+    return () => window.clearInterval(timer)
+  }, [state, incoming])
+
+  return { state, problem, pingMs, incoming, waiting, acceptWaiting, rejectWaiting, listen, answerIncoming, declineIncoming, expectCall, hangup, mute, hold, applyNoiseReduction }
 }

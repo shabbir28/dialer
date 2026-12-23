@@ -40,9 +40,25 @@
 :root:root .trunk-health :is(h2, h3) { margin: 0; padding: 14px 16px 8px; }
 :root:root .trunk-health > :is(p, .text-muted) { padding: 10px 16px 0; margin: 0; }
 :root:root .trunk-health > .panel-heading :is(h2, h3) { padding: 0; }
+:root:root .trunk-health td.th-when small, :root:root .trunk-health td.th-why small { display: block; margin-top: 2px; font-size: 11.5px; color: var(--quiet); }
+:root:root .trunk-health td.th-when, :root:root .trunk-health td.th-nowrap { white-space: nowrap; }
+:root:root .trunk-health td.th-why { min-width: 260px; max-width: 520px; white-space: normal; line-height: 1.4; }
+.th-side { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 650; white-space: nowrap; --c: var(--quiet);
+  color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); border: 1px solid color-mix(in srgb, var(--c) 28%, transparent); }
+.th-side-carrier { --c: #d92d20; }
+.th-side-server { --c: #7a5af8; }
+.th-side-customer { --c: #2e6be6; }
+.th-side-number { --c: #b54708; }
+.th-side-agent { --c: #0e9384; }
 :root:root .state-box { padding: 18px 24px; }
 :root:root .state-box p { margin: 6px 0 0; }
 
 /* Small, quiet text inside cells stays readable. */
 :root:root td small, :root:root td .vc-sub, :root:root td .text-muted { color: color-mix(in srgb, var(--ink, #1c2236) 70%, transparent); }
 :root:root td :is(.vc-yn-select) { min-width: 56px; }
+
+:root:root .trunk-health .th-live { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; animation: th-live-pulse 1.4s ease-in-out infinite; }
+@keyframes th-live-pulse { 50% { opacity: .45; } }
+
+:root:root .trunk-health td.th-status { display: table-cell; } :root:root .trunk-health td.th-status > * { margin: 0 6px 4px 0; vertical-align: middle; }
+:root:root .trunk-health td.th-status small { display: block; max-width: 420px; color: var(--quiet); font-size: 11.5px; line-height: 1.35; }

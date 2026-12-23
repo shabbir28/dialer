@@ -151,7 +151,7 @@
 /* Level-1 web phone page: the whole phone fits the screen height without a scrollbar, on any screen and in dark mode. */
 .phone-inbound-line { color: var(--ink); opacity: .9; line-height: 1.4; }
 .phone-call:disabled { opacity: .7; }
-.phone-fit .phone-keys { --k: clamp(32px, calc((100dvh - 640px) / 4), 68px); grid-template-columns: repeat(3, var(--k)); gap: clamp(4px, 1dvh, 12px) clamp(10px, 2.2dvh, 18px); }
+.phone-fit .phone-keys { --k: clamp(42px, calc((100dvh - 600px) / 4), 68px); grid-template-columns: repeat(3, var(--k)); gap: clamp(4px, 1dvh, 12px) clamp(10px, 2.2dvh, 18px); }
 .phone-fit .phone-keys button { width: var(--k); height: var(--k); }
 .phone-fit .phone-keys b { font-size: clamp(15px, calc(var(--k) * .33), 22px); }
 .phone-fit .phone-keys small { font-size: 8px; min-height: 0; line-height: 1; }

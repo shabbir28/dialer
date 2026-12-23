@@ -75,9 +75,17 @@ export function OutboundInventory({kind}:{kind:Kind}){
     queryFn:({signal})=>readDirectory<RecordRow>(assetUrl,signal)})
   const profiles=useQuery({queryKey:['register',profileUrl,'all'],enabled:!!orgId,
     queryFn:({signal})=>readDirectory<Profile>(profileUrl,signal)})
-  const health=useQuery({queryKey:['trunk-health',orgId],enabled:!!orgId&&trunk,refetchInterval:60000,
+  const health=useQuery({queryKey:['trunk-health',orgId],enabled:!!orgId&&trunk,refetchInterval:5000,
     queryFn:({signal})=>apiRequest<TrunkHealthData>(base+'/carrier-assets/health',{signal})})
   const pingCell=useTrunkPing(base,!!orgId&&trunk)
+  // What the trunk's real calls say (from Trunk health below): outbound and inbound, each ok, failing or no recent call.
+  const callsCell=(name:string)=>{
+    const t=health.data?.data.trunks.find(item=>item.name===name)
+    if(!t||(!t.outbound&&!t.inbound))return <span className="text-muted">—</span>
+    const pill=(label:string,h:{state:string;reason:string}|undefined)=>h&&<span key={label} title={h.reason}>
+      <Status tone={h.state==='ok'?'good':h.state==='unknown'?'neutral':'error'}>{label+(h.state==='ok'?' OK':h.state==='unknown'?' —':' failing')}</Status></span>
+    return <div className="trunk-calls">{pill('Out',t.outbound)}{pill('In',t.inbound)}</div>
+  }
   const live=useQuery({queryKey:['extension-presence',orgId],enabled:!!orgId&&!trunk,refetchInterval:30000,
     queryFn:({signal})=>apiRequest<{extensions:Record<string,string>}>(base+'/carrier-assets/extension-presence',{signal})})
   // The owner being signed in on the browser phone is what registers an extension; presence is what that owner is doing now.
@@ -133,6 +141,8 @@ export function OutboundInventory({kind}:{kind:Kind}){
       {id:'port',label:'Port',value:(entry:Entry)=>profileValue(entry,'port')},
       {id:'transport',label:'Transport',value:(entry:Entry)=>profileValue(entry,'transport')},
       {id:'latency',label:'Ping',value:(entry:Entry)=>latencyLabel(health.data?.data,entry.name),render:(entry:Entry)=>pingCell(entry.name)},
+      {id:'calls',label:'Calls',value:(entry:Entry)=>{const t=health.data?.data.trunks.find(item=>item.name===entry.name);return t?(t.outbound?.state??'')+(t.inbound?.state??''):''},
+        render:(entry:Entry)=>callsCell(entry.name)},
       {id:'auth',label:'Auth',value:(entry:Entry)=>profileValue(entry,'auth')},
       {id:'prefix',label:'Tech prefix',value:(entry:Entry)=>profileValue(entry,'tech_prefix')},
       statusColumn,
@@ -198,17 +208,23 @@ export function OutboundInventory({kind}:{kind:Kind}){
         empty={trunk?'No SIP trunks':'No extensions'}
         actions={row=><>
           <Button onClick={()=>open(row)}>Open</Button>
-          {trunk&&row.profile&&!row.archived_at&&<Button onClick={()=>setRehearsal(row)}>Test call preview</Button>}
           {canWrite&&!row.archived_at&&<>
             <Button onClick={()=>edit('edit',row)}>Edit</Button>
             {trunk?<Button onClick={()=>edit('duplicate',row)}>Duplicate</Button>:
               row.profile&&<Button onClick={()=>void setEnabled(row)}>{configuredStatus(row)==='Enabled'?'Disable':'Enable'}</Button>}
-            {trunk&&row.profile&&<Button onClick={()=>setLifecycle(row)}>Lifecycle</Button>}
             <Button variant="danger" onClick={()=>setArchive(row)}>{trunk?'Delete':'Archive'}</Button>
           </>}
           {canWrite&&trunk&&row.archived_at&&<Button variant="danger" onClick={()=>setArchive(row)}>Delete</Button>}
-          {trunk&&<><Link className="btn btn-quiet" to={prefix+'/carriers/settings?record='+row.id}>Carrier Settings</Link>
-            <Link className="btn btn-quiet" to={prefix+'/load-balancing'}>Load balancing</Link></>}
+          {trunk&&<details className="row-more" onToggle={event=>{const d=event.currentTarget;const menu=d.querySelector<HTMLElement>('.row-more-menu');if(!d.open||!menu)return
+              const box=d.getBoundingClientRect();menu.style.top=Math.min(box.bottom+4,window.innerHeight-menu.offsetHeight-8)+'px';menu.style.right=Math.max(8,window.innerWidth-box.right)+'px'}} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null))event.currentTarget.removeAttribute('open')}}>
+            <summary className="btn btn-secondary" aria-label={'More actions for '+row.name}>More</summary>
+            <div className="row-more-menu" role="menu" onClick={event=>event.currentTarget.parentElement?.removeAttribute('open')}>
+              {row.profile&&!row.archived_at&&<button type="button" role="menuitem" onClick={()=>setRehearsal(row)}>Test call preview</button>}
+              {canWrite&&!row.archived_at&&row.profile&&<button type="button" role="menuitem" onClick={()=>setLifecycle(row)}>Lifecycle</button>}
+              <Link role="menuitem" to={prefix+'/carriers/settings?record='+row.id}>Carrier settings</Link>
+              <Link role="menuitem" to={prefix+'/load-balancing'}>Load balancing</Link>
+            </div>
+          </details>}
         </>}/>
       {trunk&&<TrunkHealthPanel health={health}/>}
     </>}

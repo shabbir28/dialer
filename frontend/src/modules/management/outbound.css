@@ -103,3 +103,16 @@
     flex-wrap: wrap;
   }
 }
+
+/* Trunk register: readable columns and a short row of actions (Open, Edit, Duplicate, Delete, More). */
+.outbound-register .outbound-table td[data-column="host"], .outbound-register .outbound-table td[data-column="port"], .outbound-register .outbound-table td[data-column="transport"] { white-space: nowrap; }
+.outbound-register .outbound-table td[data-column="name"] { text-align: left; min-width: 170px; }
+.outbound-register .outbound-table td[data-column="name"] .text-link { text-align: left; font-weight: 600; }
+.trunk-calls { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.row-more { position: relative; display: inline-block; }
+.row-more > summary { list-style: none; cursor: pointer; user-select: none; }
+.row-more > summary::-webkit-details-marker { display: none; }
+.row-more > summary::after { content: " \25BE"; }
+.row-more-menu { position: fixed; z-index: 60; display: grid; min-width: 190px; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: 0 12px 28px rgba(15, 23, 42, .18); }
+.row-more-menu > :is(button, a) { display: block; padding: 8px 10px; border: 0; border-radius: 7px; background: none; color: var(--ink); font: inherit; font-size: 13px; text-align: left; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.row-more-menu > :is(button, a):hover, .row-more-menu > :is(button, a):focus-visible { background: var(--selected, rgba(0, 0, 0, .06)); outline: none; }
