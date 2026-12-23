@@ -158,6 +158,20 @@ final class SoftphoneControlTest extends TestCase
         self::assertSame([], Cache::get('confbridge:'.$room));
     }
 
+    public function test_cancelling_while_the_consulted_extension_still_rings_ends_only_that_ringing_leg(): void
+    {
+        $this->connect();
+        $this->postJson($this->url('warm-transfer'), ['extension' => '1002'])->assertOk();
+        // The consulted extension rings but has not joined the room: its leg is known only from the call server's events.
+        $this->event(['Event' => 'DialBegin', 'Channel' => 'PJSIP/1001-0000000a', 'DestChannel' => 'PJSIP/1002-0000000c']);
+        $this->postJson($this->url('warm-transfer/cancel'))->assertOk()->assertJsonPath('data.state', 'none');
+        [$operation, $input] = $this->sent[1];
+        self::assertSame('warm-cancel', $operation);
+        self::assertSame('PJSIP/1002-0000000c', $input['consult_channel']);
+        self::assertNotSame($input['channel'], $input['consult_channel'], 'the customer is never the leg that is hung up');
+        self::assertNotSame('PJSIP/1001-0000000a', $input['consult_channel'], 'the agent is never the leg that is hung up');
+    }
+
     public function test_dial_settings_decide_whether_a_junior_to_senior_transfer_rings_or_connects_directly(): void
     {
         $branch = DB::table('organization_branches')->insertGetId(['organization_id' => $this->org->id, 'name' => 'Main']);

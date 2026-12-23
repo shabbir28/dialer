@@ -413,3 +413,8 @@
   .phone-fit .phone { overflow-y: auto; }
   .phone-fit .phone-keys { --k: clamp(36px, calc((100dvh - 560px) / 4), 62px); }
 }
+
+/* The transfer number box is a real input (type or paste); it keeps the look of the number display. */
+input.xfer-number { width: 100%; box-sizing: border-box; text-align: center; color: var(--ink); }
+input.xfer-number:focus { outline: 2px solid var(--accent, #2563eb); outline-offset: 1px; }
+input.xfer-number::placeholder { color: var(--quiet); font-weight: 400; letter-spacing: 0; }

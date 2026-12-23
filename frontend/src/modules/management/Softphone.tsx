@@ -9,6 +9,7 @@ import { Button, DirtyFormGuard, ErrorState, Field, PageHeader, Skeleton, Status
 import { ApiError, apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 import { readDirectory } from '../organizations/directory'
+import { dialable } from './dialNumber'
 import { useBrowserPhone, type BrowserPhoneDetails } from './browserPhone'
 import { extensionProfilesUrl, useExtensionInventory } from './UserExtension'
 import { agentPortalPath, type AgentAction, type AgentState, type DialerPermission } from '../agents/agent-permissions'
@@ -573,8 +574,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   function submit(event: FormEvent) {
     event.preventDefault()
     if (mode !== 'manual' || !canDial || changingControls) return
-    const target = number.trim()
-    if (!NUMBER.test(target)) return setError('Enter digits (up to 24, with optional +, * or #) or an ext_ reference.')
+    const target = dialable(number)
+    if (!NUMBER.test(target)) return setError('Enter a number such as (205) 947-8503, 205-947-8503, 205.947.8503 or +1 205 947 8503 (digits, with optional +, * or #), or an ext_ reference.')
     void authorized('manual_dial', () => {
       start('outbound', target)
       const goLive = canDispatch && browser.state === 'ready' && /^\+?[0-9]{7,20}$/.test(target)
@@ -1091,7 +1092,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
           {lineId && inboundAllowed && assignment.data?.data.rehearsal && (
             <div className="phone-inbound-rehearsal">
               <Button disabled={changingControls} onClick={() => {
-                const caller = phase === 'idle' && ready && NUMBER.test(number) ? number : 'ext_caller_' + ++rehearsalSequence.current
+                const caller = phase === 'idle' && ready && NUMBER.test(dialable(number)) ? dialable(number) : 'ext_caller_' + ++rehearsalSequence.current
                 setWaiting(items => [...items, { line: lineId, caller }])
               }}>
                 <PhoneIncoming />Simulate incoming call
@@ -1227,7 +1228,22 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                             )}
                             <section className="xfer-dial" aria-label="Keypad">
                               <h4>Transfer to</h4>
-                              <output className={'xfer-number' + (transfer || transferQuery ? '' : ' is-empty')} aria-label="Number to transfer to">{transfer || transferQuery || 'Dial a number'}</output>
+                              {/* A real input: type, or paste a number (spaces, dashes and brackets are fine); the keypad below fills it too. */}
+                              <input className={'xfer-number' + (transfer || transferQuery ? '' : ' is-empty')} type="text" inputMode="tel" autoComplete="off" spellCheck={false} maxLength={40}
+                                aria-label="Number to transfer to" placeholder="Dial or paste a number" value={transfer || transferQuery}
+                                onChange={(event) => {
+                                  const text = event.target.value.replace(/[^0-9+*#()\s-]/g, '').slice(0, 36)
+                                  if (!extensionOptions.length) setTransfer(text); else typeTransfer(text)
+                                }}
+                                onPaste={(event) => {
+                                  // A pasted number such as "+1 (209) 259-2594" is cleaned up to its digits.
+                                  const pasted = event.clipboardData.getData('text')
+                                  if (!pasted) return
+                                  event.preventDefault()
+                                  const cleaned = pasted.replace(/[^0-9+*#]/g, '').replace(/(?!^)\+/g, '').slice(0, 24)
+                                  if (!extensionOptions.length) setTransfer(cleaned); else typeTransfer(cleaned)
+                                }}
+                                onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault() }} />
                               <TransferPad
                                 onDigit={(digit) => {
                                   if (!extensionOptions.length) { setTransfer((value) => (value + digit).slice(0, 36)); return }

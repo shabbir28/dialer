@@ -146,6 +146,8 @@ final class AsteriskCallProvider implements CallProvider
                 if (! $valid($channel) || ! preg_match('/^[0-9]{2,8}$/D', $extension)) {
                     throw new RuntimeException('A transfer needs a call channel and a numeric extension.');
                 }
+                // The person who gets the call sees the customer's number: it is set on the customer's channel before the call moves.
+                $this->showCustomer($channel, (string) ($parameters['customer_number'] ?? ''));
                 $this->ok($this->manager->action('Redirect', ['Channel' => $channel, 'Context' => 'dialer-agent', 'Exten' => $extension, 'Priority' => '1']));
                 break;
             case 'transfer-out':
@@ -214,7 +216,10 @@ final class AsteriskCallProvider implements CallProvider
                     'ActionID' => 'dialer-'.Str::uuid(),
                 ] : [
                     'Channel' => 'PJSIP/'.$extension, 'Context' => 'dialer-conf', 'Exten' => 'c-'.substr($room, 2), 'Priority' => '1',
-                    'CallerID' => (($parameters['connect'] ?? '') === 'DIRECT' ? 'AutoDial' : 'Warm transfer').' <'.preg_replace('/\D/', '', (string) ($parameters['from'] ?? '')).'>', 'Timeout' => '30000', 'Async' => 'true',
+                    // The consulted extension sees the customer's number (the agent's own extension only when it is not known).
+                    'CallerID' => ($customer = preg_replace('/\D/', '', (string) ($parameters['customer_number'] ?? ''))) !== '' && strlen($customer) >= 7 && strlen($customer) <= 15
+                        ? 'Customer <'.$customer.'>'
+                        : (($parameters['connect'] ?? '') === 'DIRECT' ? 'AutoDial' : 'Warm transfer').' <'.preg_replace('/\D/', '', (string) ($parameters['from'] ?? '')).'>', 'Timeout' => '30000', 'Async' => 'true',
                     'ActionID' => 'dialer-'.Str::uuid(),
                 ]));
                 break;
@@ -240,6 +245,22 @@ final class AsteriskCallProvider implements CallProvider
         }
 
         return ['mode' => 'live', 'dispatched' => true, 'provider_ref' => $operation.'-'.Str::uuid()];
+    }
+
+    /** Makes the customer's own number the caller id the next person sees; a number that is not usable leaves the channel as it is. */
+    private function showCustomer(string $channel, string $number): void
+    {
+        $digits = PhoneNumber::digits($number);
+        if (preg_match('/^[0-9]{7,15}$/D', $digits) !== 1) {
+            return;
+        }
+        foreach (['CALLERID(num)', 'CALLERID(name)'] as $variable) {
+            try {
+                $this->manager->action('Setvar', ['Channel' => $channel, 'Variable' => $variable, 'Value' => $digits]);
+            } catch (RuntimeException) {
+                // The transfer itself still goes ahead.
+            }
+        }
     }
 
     /** @param array<string, string> $response */

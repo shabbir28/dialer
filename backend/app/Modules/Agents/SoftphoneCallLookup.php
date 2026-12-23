@@ -20,7 +20,7 @@ final class SoftphoneCallLookup
             ->where('c.organization_id', $organization)->where('c.last_event_at', '>', now()->subMinutes(self::WINDOW_MINUTES))
             ->when($since !== null, fn ($query) => $query->where('c.started_at', '>=', Carbon::parse($since)))
             ->where('l.leg_ref', 'like', 'PJSIP/'.$endpoint.'-%')->orderByDesc('c.id')
-            ->first(['c.id', 'c.state', 'c.direction', 'l.ended_at as leg_ended', 'l.leg_ref as agent_channel']);
+            ->first(['c.id', 'c.state', 'c.direction', 'c.customer_number', 'l.ended_at as leg_ended', 'l.leg_ref as agent_channel']);
     }
 
     /** The call, only while it is active and the member's leg has not ended. */
