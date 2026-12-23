@@ -99,3 +99,7 @@
 
 /* The small dropdown under a control sizes to its text. */
 :root:root .leads-hub .list-workspace .ll-table table td select.ll-subselect { min-width: 0 !important; width: auto !important; }
+.ll-confirm { display: grid; gap: 12px; }
+.ll-confirm p { margin: 0; line-height: 1.5; }
+.ll-confirm-error { color: var(--error, #c0392b); font-size: 12.5px; }
+.ll-confirm .actions { justify-content: flex-end; }

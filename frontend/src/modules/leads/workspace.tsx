@@ -108,6 +108,20 @@ export function Leads() {
   const preferences = useQuery({queryKey:['resource-preferences',listUrl+'/settings'],enabled:!!list&&tab==='Overview',
     queryFn:({signal})=>apiRequest<{version:number;settings:Record<string,string|number|boolean>}>(listUrl+'/settings',{signal}).then(response=>response.data)})
   const [exporting,setExporting]=useState(false)
+  // Delete asks once, in a plain "are you sure" popup, without leaving the list of lists.
+  const [deleting,setDeleting]=useState<List|null>(null)
+  const [deleteBusy,setDeleteBusy]=useState(false)
+  const [deleteError,setDeleteError]=useState('')
+  async function deleteList(row:List) {
+    setDeleteBusy(true); setDeleteError('')
+    try {
+      await apiRequest(base+'/'+row.id+'/permanent',{method:'DELETE',body:JSON.stringify({confirm:'DELETE'})})
+      setDeleting(null)
+      if(list?.id===row.id)setList(null)
+      await changed(row.name+' deleted')
+    } catch (cause) { setDeleteError(cause instanceof Error ? cause.message : 'The list could not be deleted.') }
+    finally { setDeleteBusy(false) }
+  }
   const [toggling,setToggling]=useState<number|null>(null)
   async function exportLeads(row:List) {
     if(exporting)return
@@ -290,7 +304,7 @@ export function Leads() {
             {label:'Open list',icon:Eye,run:()=>setList(row)},
             ...(canManage&&listStatus(row)!=='Archived'?[{label:'Edit settings',icon:Pencil,run:()=>{setList(row);setForm('settings')}}]:[]),
             {label:exporting?'Exporting…':'Export leads',icon:Download,disabled:exporting,run:()=>void exportLeads(row)},
-            ...(canManage?[{label:'Delete list…',icon:Trash2,danger:true,run:()=>{setList(row);setForm('deleteList')}}]:[]),
+            ...(canManage?[{label:'Delete list',icon:Trash2,danger:true,run:()=>{setDeleteError('');setDeleting(row)}}]:[]),
           ]}/>},
         ]}/>
     </> : <>
@@ -406,20 +420,17 @@ export function Leads() {
           }}
         />
       )}
-      {form === 'deleteList' && list && (
-        <ActionForm
-          title={'Delete the list ' + (list.name || '#' + list.id) + ' for good?'}
-          description={'This removes the list and its ' + (list.summary?.leads ?? 'all') + ' leads, with their callbacks and dispositions. It cannot be undone. A list that is switched on (Active) cannot be deleted. Type DELETE to confirm.'}
-          fields={[{ name: 'confirm', label: 'Type DELETE' }]}
-          submitLabel="Delete list"
-          schema={z.object({ confirm: z.literal('DELETE', { message: 'Type DELETE in capital letters.' }) })}
-          onClose={close}
-          onSave={async (values) => {
-            await apiRequest(listUrl + '/permanent', { method: 'DELETE', body: JSON.stringify({ confirm: values.confirm }) })
-            setList(null)
-            await changed('List deleted')
-          }}
-        />
+      {deleting && (
+        <Modal title="Delete this list?" onClose={() => { if (!deleteBusy) setDeleting(null) }}>
+          <div className="ll-confirm">
+            <p>Are you sure you want to delete <b>{deleting.name || '#' + deleting.id}</b>? Its {(deleting.summary?.leads ?? 0).toLocaleString()} leads, with their callbacks and dispositions, are removed for good. This cannot be undone.</p>
+            {deleteError && <p className="ll-confirm-error" role="alert">{deleteError}</p>}
+            <div className="actions">
+              <Button disabled={deleteBusy} onClick={() => setDeleting(null)}>Cancel</Button>
+              <Button variant="danger" disabled={deleteBusy} onClick={() => void deleteList(deleting)}>{deleteBusy ? 'Deleting…' : 'Delete'}</Button>
+            </div>
+          </div>
+        </Modal>
       )}
       {result && (
         <Modal title={result.title} onClose={() => setResult(null)}>
