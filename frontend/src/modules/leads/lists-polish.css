@@ -103,3 +103,6 @@
 .ll-confirm p { margin: 0; line-height: 1.5; }
 .ll-confirm-error { color: var(--error, #c0392b); font-size: 12.5px; }
 .ll-confirm .actions { justify-content: flex-end; }
+/* Under the campaign: its user group and the lead vendor, side by side */
+:root:root .leads-hub .ll-table .ll-subrow { display: inline-flex; align-items: center; gap: 6px; }
+:root:root .leads-hub .list-workspace .ll-table table td select.ll-subselect:disabled { cursor: default; opacity: .7; }
