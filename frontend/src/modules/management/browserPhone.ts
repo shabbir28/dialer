@@ -323,5 +323,16 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
     return () => window.clearInterval(timer)
   }, [state, incoming])
 
-  return { state, problem, pingMs, incoming, waiting, acceptWaiting, rejectWaiting, listen, answerIncoming, declineIncoming, expectCall, hangup, mute, hold, applyNoiseReduction }
+  /** Sends one keypad tone into the live call (for a menu the other side plays): in the audio as RFC 4733, and as a SIP INFO when the audio path cannot. */
+  const sendDtmf = useCallback((tone: string): boolean => {
+    if (!/^[0-9*#A-D]$/.test(tone)) return false
+    const current = session.current
+    if (!current || current.state !== SessionState.Established) return false
+    const handler = current.sessionDescriptionHandler as { sendDtmf?: (tones: string, options?: unknown) => boolean } | undefined
+    if (handler?.sendDtmf?.(tone)) return true
+    void current.info({ requestOptions: { body: { contentDisposition: 'render', contentType: 'application/dtmf-relay', content: 'Signal=' + tone + '\r\nDuration=160' } } }).catch(() => undefined)
+    return true
+  }, [])
+
+  return { state, problem, pingMs, sendDtmf, incoming, waiting, acceptWaiting, rejectWaiting, listen, answerIncoming, declineIncoming, expectCall, hangup, mute, hold, applyNoiseReduction }
 }

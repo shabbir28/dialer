@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { CallbackScheduler, callbackError, toUtc, useCallbacks, type CallbackDraft, type CallbackItem } from './Callbacks'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AudioLines, BellRing, Delete, Grid3x3, Mic, MicOff, Pause, Phone, PhoneForwarded, PhoneIncoming, PhoneOff, CircleDot, Users, Play, RefreshCw, Volume2, VolumeX } from 'lucide-react'
+import { AudioLines, BellRing, Delete, Mic, MicOff, Pause, Phone, PhoneForwarded, PhoneIncoming, PhoneOff, CircleDot, Users, Play, RefreshCw, Volume2, VolumeX } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button, DirtyFormGuard, ErrorState, Field, PageHeader, Skeleton, Status } from '../../ui'
 import { ApiError, apiRequest } from '../../workspace-api'
@@ -708,7 +708,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   }
   function press(key: string) {
     play(tones[key]!, 140)
-    if (phase === 'connected') setSent((value) => (value + key).slice(-24))
+    // During a call the keys go into the call (a menu on the other side, such as "press 1"); otherwise they fill the number to dial.
+    if (live) { setSent((value) => (value + key).slice(-24)); if (liveMode) browser.sendDtmf(key) }
     else setNumber((value) => (value + key).slice(0, 24))
     setError('')
   }
@@ -1103,7 +1104,11 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
           {liveNote && <p role="status" className="phone-live">{liveNote}</p>}
           {phase === 'idle' && (
             <form onSubmit={submit} className="phone-body">
-              {mode === 'active' ? <p role="status" className="phone-wait">{autoNotice && !autoNotice.startsWith('No eligible') ? autoNotice + ' Choose Manual to dial a number yourself.' : 'Active: you will receive customer calls. Please wait.'}</p> : canDial ? <>
+              {mode === 'active' ? <>
+                <p role="status" className="phone-wait">{autoNotice && !autoNotice.startsWith('No eligible') ? autoNotice + ' Choose Manual to dial a number yourself.' : 'Active: you will receive customer calls. Please wait.'}</p>
+                {/* The keypad is on in Active too: during a call its keys go into the call (for a menu on the other side). */}
+                {keypad}
+              </> : canDial ? <>
                 <div className="phone-display">
                   <input aria-label="Number to call" placeholder="Enter number" value={number} maxLength={36} autoComplete="off"
                     onChange={(e) => { setNumber(e.target.value.replace(/\s/g, '')); setError('') }} />
@@ -1157,6 +1162,13 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                   <ScriptFrame html={script.data.html} color={script.data.color} />
                 </details>
               )}
+              {/* The keypad stays on for the whole call, ringing or connected, in Manual and in Active: it is how a menu (IVR) on the other side is answered. */}
+              {live && panel !== 'transfer' && warm !== 'consulting' && (
+                <section className="phone-dtmf" aria-label="Keypad for the call">
+                  <div className="phone-sent"><output aria-label="Digits sent">{sent || 'Press a key to send a tone'}</output>{sent && <><button type="button" aria-label="Erase last digit" onClick={() => setSent(value => value.slice(0, -1))}><Delete size={18} /></button><button type="button" onClick={() => setSent('')}>Clear</button></>}</div>
+                  {keypad}
+                </section>
+              )}
               {phase === 'connected' && browser.waiting && (
                 <div className="phone-waiting" role="alert">
                   <p><PhoneIncoming size={16} /> Another call is waiting: <strong>{maskNumber(browser.waiting.from)}</strong></p>
@@ -1177,11 +1189,9 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                     {liveMode && <button type="button" aria-pressed={noise} onClick={toggleNoise}><AudioLines />Noise {noise ? 'on' : 'off'}</button>}
                     {warm === 'none' && <button type="button" aria-pressed={held} disabled={requestingAction} onClick={() => void toggleHold()}>{held ? <Play /> : <Pause />}{held ? 'Resume' : 'Hold'}</button>}
                     {liveMode && recordingOn && allows('record') && rules?.recording_allowed !== 'N' && <button type="button" aria-pressed={recording === 'paused'} disabled={requestingAction} onClick={() => void toggleRecording()}><CircleDot />{recording === 'paused' ? 'Resume recording' : 'Pause recording'}</button>}
-                    {!liveMode && <button type="button" aria-pressed={panel === 'keypad'} onClick={() => setPanel(panel === 'keypad' ? 'none' : 'keypad')}><Grid3x3 />Keypad</button>}
                     {rules?.pause_after_next_call === 'ENABLED' && <button type="button" aria-pressed={pauseNext} onClick={() => { pauseAfterThis.current = !pauseAfterThis.current; setPauseNext(pauseAfterThis.current) }}><Pause />Pause after this call</button>}
                     {canTransfer && warm === 'none' && <button type="button" aria-pressed={panel === 'transfer'} onClick={() => setPanel(panel === 'transfer' ? 'none' : 'transfer')}><PhoneForwarded />Transfer</button>}
                   </div>
-                  {panel === 'keypad' && <><div className="phone-sent"><output aria-label="Digits sent">{sent || 'Press a key to send a tone'}</output>{sent && <><button type="button" aria-label="Erase last digit" onClick={() => setSent(value => value.slice(0, -1))}><Delete size={18} /></button><button type="button" onClick={() => setSent('')}>Clear</button></>}</div>{keypad}</>}
                   {warm === 'consulting' && (
                     <div className="phone-transfer" role="group" aria-label="Warm transfer">
                       <p role="status">{consultJoined ? 'You are talking to ' + warmWith + '. The customer is on hold.' : 'Calling ' + warmWith + '… the customer is on hold.'}</p>
