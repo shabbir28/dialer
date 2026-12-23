@@ -55,10 +55,11 @@ final class SoftphoneControlController
             $leg = ['extension' => $target, 'connect' => $connect];
             $consult = 'PJSIP/'.$target.'-';
         }
+        $outsideLeg = $number !== null;
         $room = 'c-'.bin2hex(random_bytes(5));
         $outcome = $this->perform($organization, 'warm-start', $customer, $leg + [
             'room' => $room, 'agent_channel' => (string) ($call->agent_channel ?? ''), 'from' => (string) $line->fields['number'],
-        ]);
+        ] + (! $outsideLeg && ! empty($call->customer_number) ? ['customer_number' => (string) $call->customer_number] : []));
         if ($outcome['dispatched'] && $call !== null) {
             Cache::put($this->key($organization, (int) $call->id), ['room' => $room, 'extension' => $target, 'consult' => $consult, 'merged' => false], 7200);
         }
@@ -149,7 +150,13 @@ final class SoftphoneControlController
         abort_if($call === null, 409, 'You have no active call.');
         $warm = Cache::get($this->key($organization, (int) $call->id));
         abort_unless(is_array($warm), 409, 'No warm transfer is in progress.');
-        $consult = collect((array) Cache::get('confbridge:'.$warm['room'], []))->first(fn (string $channel): bool => str_starts_with($channel, self::consultLeg($warm)));
+        $consult = collect((array) Cache::get('confbridge:'.$warm['room'], []))->first(fn (string $channel): bool => str_starts_with($channel, self::consultLeg($warm) ) && $channel !== $customer);
+        if ($operation === 'warm-cancel' && $consult === null) {
+            // The consulted person has not joined the room yet (still ringing): that ringing leg is the one to end, never the customer's or the agent's.
+            $consult = DB::table('call_legs')->whereNull('ended_at')->where('leg_ref', 'like', self::consultLeg($warm).'%')
+                ->where('leg_ref', '!=', (string) $customer)->where('leg_ref', '!=', (string) ($call->agent_channel ?? ''))
+                ->where('started_at', '>=', now()->subMinutes(5))->orderByDesc('started_at')->value('leg_ref');
+        }
         $outcome = $this->perform($organization, $operation, $customer, ['room' => $warm['room'], 'consult_channel' => (string) $consult]);
         if ($outcome['dispatched']) {
             if ($operation === 'warm-merge') {

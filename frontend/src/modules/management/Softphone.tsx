@@ -1227,7 +1227,22 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                             )}
                             <section className="xfer-dial" aria-label="Keypad">
                               <h4>Transfer to</h4>
-                              <output className={'xfer-number' + (transfer || transferQuery ? '' : ' is-empty')} aria-label="Number to transfer to">{transfer || transferQuery || 'Dial a number'}</output>
+                              {/* A real input: type, or paste a number (spaces, dashes and brackets are fine); the keypad below fills it too. */}
+                              <input className={'xfer-number' + (transfer || transferQuery ? '' : ' is-empty')} type="text" inputMode="tel" autoComplete="off" spellCheck={false} maxLength={40}
+                                aria-label="Number to transfer to" placeholder="Dial or paste a number" value={transfer || transferQuery}
+                                onChange={(event) => {
+                                  const text = event.target.value.replace(/[^0-9+*#()\s-]/g, '').slice(0, 36)
+                                  if (!extensionOptions.length) setTransfer(text); else typeTransfer(text)
+                                }}
+                                onPaste={(event) => {
+                                  // A pasted number such as "+1 (209) 259-2594" is cleaned up to its digits.
+                                  const pasted = event.clipboardData.getData('text')
+                                  if (!pasted) return
+                                  event.preventDefault()
+                                  const cleaned = pasted.replace(/[^0-9+*#]/g, '').replace(/(?!^)\+/g, '').slice(0, 24)
+                                  if (!extensionOptions.length) setTransfer(cleaned); else typeTransfer(cleaned)
+                                }}
+                                onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault() }} />
                               <TransferPad
                                 onDigit={(digit) => {
                                   if (!extensionOptions.length) { setTransfer((value) => (value + digit).slice(0, 36)); return }

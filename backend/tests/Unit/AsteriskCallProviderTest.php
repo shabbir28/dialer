@@ -136,6 +136,28 @@ final class AsteriskCallProviderTest extends TestCase
         self::assertStringNotContainsString('Channel: PJSIP/1002', $sent);
     }
 
+    public function test_the_extension_that_gets_a_transferred_call_sees_the_customers_number(): void
+    {
+        $port = $this->server();
+        $provider = new AsteriskCallProvider(new AsteriskManager('127.0.0.1', $port, 'dialer', 'a-long-lab-secret'), new MockCallProvider(), 'dialer-out');
+        $provider->perform(7, 'warm-start', ['channel' => 'PJSIP/carrier-0000000b', 'agent_channel' => 'PJSIP/1001-0000000a', 'room' => 'c-0123456789', 'extension' => '1002', 'from' => '1001', 'connect' => 'RINGING', 'customer_number' => '12092592594']);
+        usleep(200000);
+        self::assertStringContainsString('Channel: PJSIP/1002|Context: dialer-conf|Exten: c-0123456789|Priority: 1|CallerID: Customer <12092592594>', (string) file_get_contents($this->log));
+        proc_terminate($this->process);
+        proc_close($this->process);
+        $this->process = null;
+        file_put_contents($this->log, '');
+
+        $port = $this->server();
+        $provider = new AsteriskCallProvider(new AsteriskManager('127.0.0.1', $port, 'dialer', 'a-long-lab-secret'), new MockCallProvider(), 'dialer-out');
+        $provider->perform(7, 'transfer', ['channel' => 'PJSIP/carrier-0000000b', 'extension' => '1002', 'customer_number' => '2092592594']);
+        usleep(200000);
+        $sent = (string) file_get_contents($this->log);
+        self::assertStringContainsString('Action: Setvar|Channel: PJSIP/carrier-0000000b|Variable: CALLERID(num)|Value: 12092592594', $sent);
+        self::assertStringContainsString('Action: Redirect|Channel: PJSIP/carrier-0000000b|Context: dialer-agent|Exten: 1002', $sent);
+        self::assertLessThan(strpos($sent, 'Action: Redirect'), strpos($sent, 'Action: Setvar'));   // the number is set before the call moves
+    }
+
     public function test_listening_rings_the_supervisor_and_spies_quietly_on_the_agents_channel_only(): void
     {
         $port = $this->server();
