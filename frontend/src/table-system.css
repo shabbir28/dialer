@@ -40,6 +40,16 @@
 :root:root .trunk-health :is(h2, h3) { margin: 0; padding: 14px 16px 8px; }
 :root:root .trunk-health > :is(p, .text-muted) { padding: 10px 16px 0; margin: 0; }
 :root:root .trunk-health > .panel-heading :is(h2, h3) { padding: 0; }
+:root:root .trunk-health td.th-when small, :root:root .trunk-health td.th-why small { display: block; margin-top: 2px; font-size: 11.5px; color: var(--quiet); }
+:root:root .trunk-health td.th-when, :root:root .trunk-health td.th-nowrap { white-space: nowrap; }
+:root:root .trunk-health td.th-why { min-width: 260px; max-width: 520px; white-space: normal; line-height: 1.4; }
+.th-side { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 650; white-space: nowrap; --c: var(--quiet);
+  color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); border: 1px solid color-mix(in srgb, var(--c) 28%, transparent); }
+.th-side-carrier { --c: #d92d20; }
+.th-side-server { --c: #7a5af8; }
+.th-side-customer { --c: #2e6be6; }
+.th-side-number { --c: #b54708; }
+.th-side-agent { --c: #0e9384; }
 :root:root .state-box { padding: 18px 24px; }
 :root:root .state-box p { margin: 6px 0 0; }
 

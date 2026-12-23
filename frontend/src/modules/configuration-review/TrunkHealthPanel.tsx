@@ -4,11 +4,17 @@ import { Button, ErrorState, Status } from '../../ui'
 
 export type TrunkHealthData = {
   trunks: { name: string; code: string | null; host: string | null; port: number | null; status: string | null; latency_ms: number | null; reachable: boolean | null }[]
-  errors: { at: string; direction: 'inbound' | 'outbound'; trunk: string; result: string; seconds: number; number: string | null }[]
+  errors: { at: string; direction: 'inbound' | 'outbound'; trunk: string; result: string; seconds: number; number: string | null
+    side: 'carrier' | 'server' | 'customer' | 'number' | 'agent' | 'unknown'; reason: string; cause: string | null; ringing: boolean | null }[]
   checked_at: string
 }
 
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' })
+/** Where a failed call stopped, in words and a colour: red for the carrier, purple for our server, and so on. */
+const SIDES: Record<TrunkHealthData['errors'][number]['side'], [label: string, tone: string]> = {
+  carrier: ['Carrier', 'carrier'], server: ['Our server', 'server'], customer: ['Customer', 'customer'],
+  number: ['Number', 'number'], agent: ['Agent', 'agent'], unknown: ['Not recorded', 'unknown'],
+}
 
 /** Latency of a trunk in milliseconds, as measured by one SIP OPTIONS probe. */
 export function latencyLabel(health: TrunkHealthData | undefined, name: string) {
@@ -49,16 +55,21 @@ export function TrunkHealthPanel({ health }: { health: UseQueryResult<{ data: Tr
         <h3>Recent call errors</h3>
         <table className="data-table">
           <caption className="sr-only">Calls on a trunk that did not connect</caption>
-          <thead><tr><th>Time</th><th>Direction</th><th>Trunk</th><th>Number</th><th>Result</th><th>Seconds</th></tr></thead>
+          <thead><tr><th>Time</th><th>Number</th><th>Result</th><th>Where</th><th>Why it did not reach</th><th>Seconds</th></tr></thead>
           <tbody>
-            {data.errors.length === 0 && <tr><td colSpan={6}>No failed calls on a trunk were found in the call log.</td></tr>}
+            {data.errors.length === 0 && <tr><td colSpan={6}>No failed calls on a trunk in the last 7 days.</td></tr>}
             {data.errors.map((error, index) => <tr key={error.at + index}>
-              <td>{when.format(new Date(error.at))}</td><td>{error.direction === 'inbound' ? 'Inbound' : 'Outbound'}</td>
-              <td>{error.trunk}</td><td>{error.number ?? '—'}</td><td>{error.result}</td><td>{error.seconds}</td>
+              <td className="th-when">{when.format(new Date(error.at))}<small>{error.direction === 'inbound' ? 'Inbound' : 'Outbound'} · {error.trunk}</small></td>
+              <td className="th-nowrap">{error.number ?? '—'}</td>
+              <td className="th-nowrap">{error.result}</td>
+              <td><span className={'th-side th-side-' + SIDES[error.side][1]}>{SIDES[error.side][0]}</span></td>
+              <td className="th-why">{error.reason}{(error.cause || error.ringing !== null) && <small>
+                {[error.cause, error.ringing === null ? null : error.ringing ? 'Ringing was reported' : 'No ringing reported'].filter(Boolean).join(' · ')}</small>}</td>
+              <td>{error.seconds}</td>
             </tr>)}
           </tbody>
         </table>
-        <p className="text-muted">Latency is one SIP OPTIONS probe to the trunk (no call is placed). Errors come from the call server's call log. Checked {when.format(new Date(data.checked_at))}.</p>
+        <p className="text-muted">Latency is one SIP OPTIONS probe to the trunk (no call is placed). Errors are this workspace's calls of the last 7 days that did not reach the other party, explained from what the call server reported (dial result, hangup cause, ringing). Checked {when.format(new Date(data.checked_at))}.</p>
       </>}
     </section>
   )

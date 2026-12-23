@@ -15,7 +15,7 @@ final class TrunkHealthController
     {
         DirectoryAccess::scope($request->user(), $organization);
 
-        return ApiResponse::success($request, ['trunks' => $health->trunks($organization), 'errors' => $health->errors(), 'checked_at' => now()->utc()->toISOString()])
+        return ApiResponse::success($request, ['trunks' => $health->trunks($organization), 'errors' => $health->errors($organization), 'checked_at' => now()->utc()->toISOString()])
             ->header('Cache-Control', 'no-store');
     }
 }
