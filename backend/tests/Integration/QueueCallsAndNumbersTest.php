@@ -52,6 +52,10 @@ final class QueueCallsAndNumbersTest extends WorkspaceTestCase
         // An outside call that is still ringing one extension directly (no queue) is listed too; a finished ring is not.
         $direct = DB::table('call_records')->insertGetId(['organization_id' => $org->id, 'correlation_id' => (string) Str::uuid(), 'direction' => 'inbound', 'state' => 'active', 'has_gaps' => false, 'leg_count' => 1, 'customer_number' => '12059478503', 'started_at' => now()->subSeconds(5), 'last_event_at' => now()]);
         DB::table('call_legs')->insert(['call_id' => $direct, 'leg_ref' => 'PJSIP/trk-1-2-3-4-0000000a', 'state' => 'active', 'started_at' => now()]);
+        DB::table('call_legs')->insert(['call_id' => $direct, 'leg_ref' => 'PJSIP/1001-0000000b', 'state' => 'active', 'started_at' => now()]);
+        // A call ringing somebody else's extension is never shown to this agent, so they cannot take it.
+        $elsewhere = DB::table('call_records')->insertGetId(['organization_id' => $org->id, 'correlation_id' => (string) Str::uuid(), 'direction' => 'inbound', 'state' => 'active', 'has_gaps' => false, 'leg_count' => 1, 'customer_number' => '12059478504', 'started_at' => now(), 'last_event_at' => now()]);
+        DB::table('call_legs')->insert(['call_id' => $elsewhere, 'leg_ref' => 'PJSIP/1002-0000000c', 'state' => 'active', 'started_at' => now()]);
         $queue = $this->getJson('/api/v1/organizations/'.$org->id.'/softphone/queue')->assertOk()->assertJsonPath('data.receives', true)->assertJsonPath('data.total', 2)
             ->assertJsonCount(2, 'data.calls')->assertJsonPath('data.calls.0.id', $waiting)->assertJsonPath('data.calls.0.queue', 'sales')->assertJsonPath('data.calls.1.id', $direct);
         self::assertGreaterThanOrEqual(89, $queue->json('data.calls.0.waiting_seconds'));

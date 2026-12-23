@@ -50,7 +50,11 @@ final class SoftphoneQueueController
     {
         $assigned = DB::table('campaign_assignments')->where('organization_id', $organization)->where('user_id', $user)->pluck('campaign_id')->all();
         $ids = $assigned === [] ? [] : array_values(array_unique(array_merge($assigned, DB::table('campaigns')->where('organization_id', $organization)->whereIn('id', $assigned)->whereNotNull('parent_id')->pluck('parent_id')->all())));
-        $queue->whereNull('c.queue_code');
+        // A call that is ringing one extension directly belongs to that extension only: no other agent sees it or can take it.
+        $own = \App\Modules\Workspace\ConfigurationRecord::where('organization_id', $organization)->where('kind', 'extension-profiles')->where('fields->assigned_user_id', $user)->where('fields->status', 'Active')->first();
+        $number = (string) ($own?->fields['number'] ?? '');
+        $queue->where(fn ($direct) => $direct->whereNull('c.queue_code')->when($number === '', fn ($q) => $q->whereRaw('1 = 0'))
+            ->when($number !== '', fn ($q) => $q->whereExists(fn ($legs) => $legs->selectRaw('1')->from('call_legs as dl')->whereColumn('dl.call_id', 'c.id')->whereNull('dl.ended_at')->where('dl.leg_ref', 'like', 'PJSIP/'.$number.'-%'))));
         if ($listing) {
             // The list shows every queue except the queues of campaigns this agent is not assigned to.
             $queue->orWhere('c.queue_code', 'not like', 'org'.$organization.'c%');
