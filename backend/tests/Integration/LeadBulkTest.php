@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration;
 
 use App\Modules\Compliance\ContactEligibility;
+use App\Modules\Workspace\ConfigurationRecord;
 use Illuminate\Support\Facades\DB;
 
 final class LeadBulkTest extends WorkspaceTestCase
@@ -45,6 +46,10 @@ final class LeadBulkTest extends WorkspaceTestCase
 
         $this->postJson($url, ['mode' => 'preview', 'provenance' => 'lab', 'rows' => [['first_name' => 'x']]])->assertUnprocessable();
         $this->postJson($url, ['mode' => 'preview', 'provenance' => 'lab', 'rows' => [['phone_number' => '13527764029', 'Bad Key' => 'x']]])->assertUnprocessable();
+        foreach ([[['phone_number' => '13527764029', 'city' => str_repeat('x', 121)]], [['phone_number' => '13527764029', 'city' => ['x']]], [['phone_number' => 13527764029]],
+            [['phone_number' => '   ']], [['phone_number' => '1'.str_repeat('3', 40)]], [array_fill_keys(array_map(fn (int $i): string => 'f'.$i, range(1, 30)), 'x') + ['phone_number' => '13527764029']], ['13527764029']] as $bad) {
+            $this->postJson($url, ['mode' => 'preview', 'provenance' => 'lab', 'rows' => $bad])->assertUnprocessable()->assertJsonPath('error.code', 'validation_failed');
+        }
     }
 
     public function test_a_list_is_deleted_for_good_with_its_leads_only_after_confirming_and_when_it_is_not_dialing(): void
@@ -139,6 +144,23 @@ final class LeadBulkTest extends WorkspaceTestCase
         $this->putJson($base.'/'.$list.'/campaign', ['campaign_id' => 99999999])->assertUnprocessable();
         $this->putJson($base.'/'.$list.'/campaign', ['campaign_id' => null])->assertOk()->assertJsonPath('data.campaign_id', null);
         $this->getJson($base)->assertJsonPath('data.0.summary.campaign', null);
+    }
+
+    public function test_a_list_is_linked_to_a_lead_vendor_of_its_own_workspace_only(): void
+    {
+        [$actor, $org] = $this->member();
+        [, $other] = $this->member();
+        $this->asMember($actor);
+        $base = "/api/v1/organizations/{$org->id}/lead-lists";
+        $list = $this->postJson($base, ['name' => 'Bought', 'fields' => []])->json('data.id');
+        $vendor = ConfigurationRecord::forceCreate(['organization_id' => $org->id, 'kind' => 'lead-vendors', 'name' => 'Acme Leads', 'version' => 1, 'fields' => ['cost' => 25]])->id;
+        $foreign = ConfigurationRecord::forceCreate(['organization_id' => $other->id, 'kind' => 'lead-vendors', 'name' => 'Elsewhere', 'version' => 1, 'fields' => []])->id;
+        $this->putJson($base.'/'.$list.'/vendor', ['vendor_id' => $vendor])->assertOk()->assertJsonPath('data.vendor_id', $vendor);
+        $this->getJson($base)->assertJsonPath('data.0.summary.vendor', 'Acme Leads')->assertJsonPath('data.0.summary.vendor_id', $vendor);
+        $this->putJson($base.'/'.$list.'/vendor', ['vendor_id' => $foreign])->assertUnprocessable();
+        $this->putJson($base.'/'.$list.'/vendor', ['vendor_id' => 99999999])->assertUnprocessable();
+        $this->putJson($base.'/'.$list.'/vendor', ['vendor_id' => null])->assertOk()->assertJsonPath('data.vendor_id', null);
+        $this->getJson($base)->assertJsonPath('data.0.summary.vendor', null);
     }
 
     public function test_the_dialing_source_defaults_to_lead_files_and_is_kept_per_workspace(): void

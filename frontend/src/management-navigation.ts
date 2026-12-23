@@ -6,7 +6,7 @@ export const managementMenu = [
     name: 'Reports',
     links: [['/reports', 'Reports']],
   },
-  { name: 'Real-Time', links: [['/monitoring', 'Real-Time']] },
+  { name: 'Call Monitoring', links: [['/monitoring', 'Call Monitoring']] },
   { name: 'Call History', links: [['/call-history', 'Call History']] },
   {
     name: 'Campaigns',
@@ -110,6 +110,7 @@ export const managementMenu = [
       ['/global-settings', 'Global Settings'],
     ],
   },
+  { name: 'Messages', links: [['/messages', 'Messages']] },
 ] satisfies { name: string; links: [string, string][] }[]
 
 export const menuLabels = new Map(managementMenu.flatMap((group) => group.links))

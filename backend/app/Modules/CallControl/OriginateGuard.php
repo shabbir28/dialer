@@ -33,7 +33,7 @@ final class OriginateGuard
     }
 
     /** @return array{eligible: bool, reason: string, subject_known: bool} */
-    public function check(int $organization, string $destination, string $field = 'destination'): array
+    public function check(int $organization, string $destination, string $field = 'destination', bool $allowUnlisted = false): array
     {
         if (\App\Modules\Compliance\DncNumbers::contains($organization, $destination)) {
             throw ValidationException::withMessages([$field => ['This number cannot be contacted: suppressed.']]);
@@ -42,7 +42,12 @@ final class OriginateGuard
         $lead = $this->lead($organization, $destination);
         if ($lead === null) {
             // A listed lab number (the owner's own phone) may be dialed without a lead record.
-            return $labNumber ? ['eligible' => true, 'reason' => 'lab_allowlist', 'subject_known' => false]
+            if ($labNumber) {
+                return ['eligible' => true, 'reason' => 'lab_allowlist', 'subject_known' => false];
+            }
+
+            // An agent dialing by hand may call a number that is on no list. The internal DNC list and the blacklist were checked above.
+            return $allowUnlisted ? ['eligible' => true, 'reason' => 'manual_unlisted', 'subject_known' => false]
                 : ['eligible' => false, 'reason' => 'no_subject_record', 'subject_known' => false];
         }
         $decision = $this->eligibility->evaluate($organization, (string) $lead->subject_ref, 'outbound', CarbonImmutable::now());

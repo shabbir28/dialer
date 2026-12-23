@@ -195,13 +195,15 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const campaignRules = useQuery({
     queryKey: ['softphone-campaign-settings', org, session?.id],
     enabled: assignment.isSuccess,
-    queryFn: async ({ signal }) => (await apiRequest<{ settings: Record<string, string> | null; group: Record<string, string> | null }>(base + '/campaign-settings', { signal })).data,
+    queryFn: async ({ signal }) => (await apiRequest<{ settings: Record<string, string> | null; group: Record<string, string> | null; validator?: boolean }>(base + '/campaign-settings', { signal })).data,
   })
   const rules = campaignRules.data?.settings ?? null
   // The user group's transfer options (null: the group was not set up on the VICIdial screens, so nothing is hidden).
   const blindAllowed = campaignRules.data?.group?.agent_xfer_blind_transfer !== 'N'
   const warmAllowed = campaignRules.data?.group?.agent_xfer_consultative !== 'N'
-  const notesOn = rules?.per_call_notes !== 'DISABLED'
+  // Every agent has the notes card. A validator also sees the queue and accepts or rejects each call.
+  const notesOn = true
+  const validator = campaignRules.data?.validator === true
   const dispoMode = rules?.disable_dispo_screen ?? 'DISPO_ENABLED'
   const [wrapUntil, setWrapUntil] = useState(0)
   const [clockNow, setClockNow] = useState(() => Date.now())
@@ -471,6 +473,15 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       }
     } else silentSince.current = 0
   }, [progress.data, progress.dataUpdatedAt, progress.isError, liveMode, phase]) // eslint-disable-line react-hooks/exhaustive-deps
+  // A validator's outbound call rings the customer for 37 seconds at most; unanswered by then, it is cancelled as No answer.
+  useEffect(() => {
+    if (!validator || !liveMode || phase !== 'ringing' || directionRef.current !== 'outbound') return
+    const limit = window.setTimeout(() => {
+      endedByAgent.current = true; liveRef.current = false; setLiveMode(false); browser.hangup()
+      finish('no_answer'); setLiveNote('The customer did not answer within 37 seconds, so the call was cancelled.')
+    }, 37_000)
+    return () => window.clearTimeout(limit)
+  }, [validator, liveMode, phase]) // eslint-disable-line react-hooks/exhaustive-deps
   // A call that rings this extension (a customer on our number, or a transfer) is offered for answer or decline.
   const incomingFrom = browser.incoming?.from
   const incomingAuto = browser.incoming?.auto ?? false
@@ -492,23 +503,25 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     enabled: phase === 'connected' && panel === 'transfer' && (canDispatch || canUseBrowserPhone),
     refetchInterval: 4000,
   })
+  // A validator transfers by typing a number or to the queue; the Users list is not shown to them.
+  const extensionOptions = validator ? [] : (targets.data?.data.extensions ?? [])
   // Opening Transfer starts on a warm transfer (consult first), or on a blind one when warm is not allowed here.
   useEffect(() => {
     if (panel !== 'transfer') return
     if (warmAllowed && allows('threeway')) setTransferMode('warm')
     else if (blindAllowed) setTransferMode('blind')
   }, [panel]) // eslint-disable-line react-hooks/exhaustive-deps
-  const pickedTarget = targets.data?.data.extensions.find((row) => row.number === transfer)
+  const pickedTarget = extensionOptions.find((row) => row.number === transfer)
   const pickedBusy = liveMode && transferMode !== 'queue' && transferMode !== 'bot' && pickedTarget?.status === 'on_call' && !!targets.data?.data.queues[0]
-  const pickedReady = !targets.data?.data.extensions.length || pickedTarget?.available !== false
+  const pickedReady = !extensionOptions.length || pickedTarget?.available !== false
   // A number that is no extension here (dialed on the pad, typed, or a preset) goes out through the carrier trunk.
-  const typedTarget = (transfer || (targets.data?.data.extensions.length ? transferQuery : '')).replace(/[\s()-]/g, '')
+  const typedTarget = (transfer || (extensionOptions.length ? transferQuery : '')).replace(/[\s()-]/g, '')
   const outsideTarget = !pickedTarget && /^\+?[0-9]{7,20}$/.test(typedTarget) ? typedTarget : ''
   const transferTarget = outsideTarget || transfer
   // Typing or dialing picks the extension with exactly that number, and drops an earlier pick that no longer matches.
   function typeTransfer(text: string) {
     setTransferQuery(text)
-    const exact = targets.data?.data.extensions.find((row) => row.number === text.trim())
+    const exact = extensionOptions.find((row) => row.number === text.trim())
     setTransfer(exact && exact.available !== false ? exact.number : '')
   }
   const play = useTones(sound)
@@ -978,7 +991,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       </PageHeader>}
       {assignment.isError && <ErrorState message={assignment.error.message} retry={() => void assignment.refetch()} />}
       <div className="phone-layout">
-        <SoftphoneQueue org={org} onTake={() => { takeAt.current = Date.now() }} auto={offerReady && !pauseRequested.current} />
+        <SoftphoneQueue org={org} onTake={() => { takeAt.current = Date.now() }} auto={offerReady && !pauseRequested.current} manual={validator} ready={offerReady && !pauseRequested.current} />
         <section className="panel phone" aria-label="Phone">
           <header>
             <div className="phone-line">
@@ -1127,8 +1140,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
               {rules?.comments_all_tabs === 'ENABLED' && leadComments && <p className="phone-note-hint" role="note">Lead comments: {leadComments}</p>}
               {phase === 'incoming' && (
                 <div className="phone-pair">
-                  <button type="button" className="phone-call" onClick={answer}><Phone size={18} />Answer</button>
-                  {allows('hangup') && <button type="button" className="phone-hangup" disabled={requestingAction} onClick={() => void authorized('hangup', () => { endedByAgent.current = true; if (liveRef.current) { liveRef.current = false; setLiveMode(false); browser.declineIncoming() } finish('declined') })}><PhoneOff size={18} />Decline</button>}
+                  <button type="button" className="phone-call" onClick={answer}><Phone size={18} />{validator ? 'Accept' : 'Answer'}</button>
+                  {allows('hangup') && <button type="button" className="phone-hangup" disabled={requestingAction} onClick={() => void authorized('hangup', () => { endedByAgent.current = true; if (liveRef.current) { liveRef.current = false; setLiveMode(false); browser.declineIncoming() } finish('declined') })}><PhoneOff size={18} />{validator ? 'Reject' : 'Decline'}</button>}
                 </div>
               )}
               {(phase === 'connected' || phase === 'dialing') && lead.data && (
@@ -1204,11 +1217,11 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                         : transferMode === 'queue' && liveMode
                         ? <p>{targets.data?.data.queues[0] ? 'The customer waits in the ' + targets.data.data.queues[0].name + ' with music until an agent who is not on another call is free.' : 'No queue is available.'}</p>
                         : (
-                          <div className={'xfer-split' + (targets.data?.data.extensions.length ? '' : ' is-pad-only')}>
-                            {!!targets.data?.data.extensions.length && (
+                          <div className={'xfer-split' + (extensionOptions.length ? '' : ' is-pad-only')}>
+                            {!!extensionOptions.length && (
                               <section className="xfer-users" aria-label="Users">
                                 <h4>Users</h4>
-                                <ExtensionPicker options={targets.data.data.extensions} value={transfer} onChange={setTransfer} query="" />
+                                <ExtensionPicker options={extensionOptions} value={transfer} onChange={setTransfer} query="" />
                               </section>
                             )}
                             <section className="xfer-dial" aria-label="Keypad">
@@ -1216,13 +1229,13 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                               <output className={'xfer-number' + (transfer || transferQuery ? '' : ' is-empty')} aria-label="Number to transfer to">{transfer || transferQuery || 'Dial a number'}</output>
                               <TransferPad
                                 onDigit={(digit) => {
-                                  if (!targets.data?.data.extensions.length) { setTransfer((value) => (value + digit).slice(0, 36)); return }
+                                  if (!extensionOptions.length) { setTransfer((value) => (value + digit).slice(0, 36)); return }
                                   // A user picked from the list is replaced by the digits typed on the keypad.
                                   const start = pickedTarget ? '' : transferQuery
                                   if (pickedTarget) setTransfer('')
                                   typeTransfer((start + digit).slice(0, 20))
                                 }}
-                                onBack={() => transfer ? setTransfer('') : targets.data?.data.extensions.length ? typeTransfer(transferQuery.slice(0, -1)) : setTransfer((value) => value.slice(0, -1))}
+                                onBack={() => transfer ? setTransfer('') : extensionOptions.length ? typeTransfer(transferQuery.slice(0, -1)) : setTransfer((value) => value.slice(0, -1))}
                                 onClear={() => { setTransferQuery(''); setTransfer('') }}
                               />
                               <Button type="submit" className="xfer-send" data-confirm-transfer="yes" variant="primary" disabled={!outsideTarget || requestingAction}>{transferMode === 'warm' && liveMode ? 'Call this number first' : 'Transfer to this number'}</Button>
@@ -1246,7 +1259,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                               ? <Button type="submit" form="xfer-form" className="phone-send" data-confirm-transfer="yes" variant="primary" disabled={!targets.data?.data.bot || requestingAction}>Send to bot</Button>
                               : transferMode === 'queue' && liveMode
                               ? <Button type="submit" form="xfer-form" className="phone-send" data-confirm-transfer="yes" variant="primary" disabled={!targets.data?.data.queues[0] || requestingAction}>Transfer to queue</Button>
-                              : <Button type="submit" form="xfer-form" className="phone-send" data-confirm-transfer="yes" variant="primary" disabled={!NUMBER.test(transferTarget) || (!outsideTarget && ((!pickedReady && !pickedBusy) || (!!targets.data?.data.extensions.length && !pickedTarget))) || requestingAction}>{pickedBusy ? 'Send to queue (' + transfer + ' is on a call)' : outsideTarget ? (transferMode === 'warm' && liveMode ? 'Call ' + outsideTarget + ' first' : 'Transfer to ' + outsideTarget) : transferMode === 'warm' && liveMode ? 'Start consult' : transferMode === 'blind' && liveMode ? 'Blind transfer' : 'Transfer call'}</Button>}
+                              : <Button type="submit" form="xfer-form" className="phone-send" data-confirm-transfer="yes" variant="primary" disabled={!NUMBER.test(transferTarget) || (!outsideTarget && ((!pickedReady && !pickedBusy) || (!!extensionOptions.length && !pickedTarget))) || requestingAction}>{pickedBusy ? 'Send to queue (' + transfer + ' is on a call)' : outsideTarget ? (transferMode === 'warm' && liveMode ? 'Call ' + outsideTarget + ' first' : 'Transfer to ' + outsideTarget) : transferMode === 'warm' && liveMode ? 'Start consult' : transferMode === 'blind' && liveMode ? 'Blind transfer' : 'Transfer call'}</Button>}
 
                     </>
                   )}

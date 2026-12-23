@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ResourceSettingsEditor } from '../ResourceSettingsEditor'
-import { ClipboardList, Download, FilePlus2, ListPlus } from 'lucide-react'
+import { ClipboardList, Download, Eye, FilePlus2, ListPlus, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
 import { z } from 'zod'
 import { useQueryClient, useQuery } from '@tanstack/react-query'
-import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { readDirectory } from '../organizations/directory'
 import { ActionForm, Register, type InputField } from '../RegisterTools'
 import { apiRequest, ApiError } from '../../workspace-api'
@@ -14,11 +14,12 @@ import { DataTable } from '../../DataTable'
 import { downloadInventory } from '../inventory-csv'
 import { ListReset, ListSettings, ListStatistics } from './ListVicidialPanels'
 import { BulkLoad } from './BulkLoad'
+import { AddLead } from './AddLead'
 import '../list-register.css'
 import type { WorkspacePage } from '../../workspace-types'
 
 interface List {
-  summary?:{consent?:{attested:boolean;evidence:string|null;attested_at:string|null};dial_order?:'top'|'random';campaign_id?:number|null;leads:number;active:boolean|null;timezone:string|null;campaign:string|null;archived:boolean;description:string|null;timezone_from:string|null;call_time?:string;last_call_at?:string|null;dialed?:number}
+  summary?:{consent?:{attested:boolean;evidence:string|null;attested_at:string|null};dial_order?:'top'|'random';campaign_id?:number|null;vendor?:string|null;vendor_id?:number|null;leads:number;active:boolean|null;timezone:string|null;campaign:string|null;archived:boolean;description:string|null;timezone_from:string|null;call_time?:string;last_call_at?:string|null;dialed?:number}
   id: number
   name: string
   fields: string[]
@@ -38,6 +39,32 @@ interface ImportReport {
 interface Comparison {
   total_differences: number
   differences: { subject_ref: string; reason: string }[]
+}
+/** A list's actions behind one "…" button: a small menu that closes on a pick, a click outside, Escape or scrolling. */
+function ListActions({ name, items }: { name: string; items: { label: string; icon: typeof Eye; danger?: boolean; disabled?: boolean; run: () => void }[] }) {
+  const button = useRef<HTMLButtonElement>(null)
+  const [at, setAt] = useState<{ top: number; right: number } | null>(null)
+  useEffect(() => {
+    if (!at) return
+    const close = () => setAt(null)
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { close(); button.current?.focus() } }
+    const away = (event: MouseEvent) => { if (!(event.target as Element).closest('.ll-menu, .ll-more')) close() }
+    document.addEventListener('mousedown', away)
+    document.addEventListener('keydown', escape)
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('resize', close)
+    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', escape); window.removeEventListener('scroll', close, true); window.removeEventListener('resize', close) }
+  }, [at])
+  return <>
+    <button ref={button} type="button" className="ll-more" aria-haspopup="menu" aria-expanded={!!at} aria-label={'Actions for ' + name} title="Actions"
+      onClick={() => { const r = button.current?.getBoundingClientRect(); setAt(at || !r ? null : { top: r.bottom + 4, right: window.innerWidth - r.right }) }}>
+      <MoreHorizontal aria-hidden="true" />
+    </button>
+    {at && <div className="ll-menu" role="menu" aria-label={'Actions for ' + name} style={{ top: at.top, right: at.right }}>
+      {items.map(item => <button key={item.label} type="button" role="menuitem" className={item.danger ? 'danger' : undefined} disabled={item.disabled}
+        onClick={() => { setAt(null); item.run() }}><item.icon aria-hidden="true" />{item.label}</button>)}
+    </div>}
+  </>
 }
 function listStatus(list: List) {
   if (list.summary?.archived) return 'Archived'
@@ -70,7 +97,6 @@ export function Leads() {
     if (action === 'new-lead') setForm(list ? 'lead' : 'choose-lead-list')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [action, lists.isSuccess])
-  const prefix = useLocation().pathname.startsWith('/tools/') ? '/tools' : '/admin'
   const [editing, setEditing] = useState<Lead | null>(null)
   const [result, setResult] = useState<{ title: string; summary: string; rows: string[] } | null>(null)
   const cache = useQueryClient()
@@ -82,6 +108,20 @@ export function Leads() {
   const preferences = useQuery({queryKey:['resource-preferences',listUrl+'/settings'],enabled:!!list&&tab==='Overview',
     queryFn:({signal})=>apiRequest<{version:number;settings:Record<string,string|number|boolean>}>(listUrl+'/settings',{signal}).then(response=>response.data)})
   const [exporting,setExporting]=useState(false)
+  // Delete asks once, in a plain "are you sure" popup, without leaving the list of lists.
+  const [deleting,setDeleting]=useState<List|null>(null)
+  const [deleteBusy,setDeleteBusy]=useState(false)
+  const [deleteError,setDeleteError]=useState('')
+  async function deleteList(row:List) {
+    setDeleteBusy(true); setDeleteError('')
+    try {
+      await apiRequest(base+'/'+row.id+'/permanent',{method:'DELETE',body:JSON.stringify({confirm:'DELETE'})})
+      setDeleting(null)
+      if(list?.id===row.id)setList(null)
+      await changed(row.name+' deleted')
+    } catch (cause) { setDeleteError(cause instanceof Error ? cause.message : 'The list could not be deleted.') }
+    finally { setDeleteBusy(false) }
+  }
   const [toggling,setToggling]=useState<number|null>(null)
   async function exportLeads(row:List) {
     if(exporting)return
@@ -114,6 +154,19 @@ export function Leads() {
   const byName=(a:{name:string},b:{name:string})=>a.name.localeCompare(b.name)
   const campaignParents=liveCampaigns.filter(item=>!item.parent_id).sort(byName)
   const campaignGroups=liveCampaigns.filter(item=>item.parent_id).sort(byName)
+  const [vendoring,setVendoring]=useState<number|null>(null)
+  const canPickVendor=!!canManage&&session?.permissions.includes('leads.read')===true
+  const vendors=useQuery({queryKey:['preference-directory','/api/v1/organizations/'+orgId+'/configuration/lead-vendors'],enabled:canPickVendor,
+    queryFn:({signal})=>readDirectory<{id:number;name:string;archived_at?:string|null}>('/api/v1/organizations/'+orgId+'/configuration/lead-vendors',signal)})
+  const liveVendors=(vendors.data??[]).filter(item=>!item.archived_at).sort(byName)
+  async function setVendor(row:List,value:string) {
+    setVendoring(row.id)
+    try {
+      await apiRequest(base+'/'+row.id+'/vendor',{method:'PUT',body:JSON.stringify({vendor_id:value===''?null:Number(value)})})
+      await changed(value===''?row.name+' is no longer linked to a vendor':row.name+' linked to its vendor')
+    } catch (cause) { notify(cause instanceof Error ? cause.message : 'Could not change the vendor') }
+    finally { setVendoring(null) }
+  }
   async function setCampaign(row:List,value:string) {
     setAssigning(row.id)
     try {
@@ -178,75 +231,88 @@ export function Leads() {
     }}/>
   const activeRows=rows.filter(row=>listStatus(row)!=='Archived')
   const activeTotal=activeRows.reduce((sum,row)=>sum+(row.summary?.leads??0),0)
+  const dialingCount=activeRows.filter(row=>row.summary?.active!==false).length
+  const count=(n:number,one:string,many:string)=>n.toLocaleString()+' '+(n===1?one:many)
   const prefs=preferences.data?.settings
   return <div className="list-workspace">
     {list && <Button className="justify-self-start" variant="quiet" onClick={()=>setList(null)}>‹ Lead Lists</Button>}
     <PageHeader title={list?.name??'Lead Lists'} description={list?
       (list.summary?.leads??0)+' leads · '+(list.summary?.campaign??'No campaign'):
-      activeRows.length+' lists holding '+activeTotal+' leads.'}>
-      {!list&&<Button disabled={lists.isFetching} onClick={()=>void lists.refetch()}>Refresh</Button>}
-      {!list&&<Link to={prefix+'/search-lead'} className="btn btn-secondary">Search leads</Link>}
+      count(activeRows.length,'list','lists')+' · '+count(activeTotal,'lead','leads')+' · '+dialingCount+' dialing'}>
       {list&&editable&&<Button onClick={()=>setForm('settings')}>Edit</Button>}
       {editable&&<Button onClick={()=>setForm('paste')}>Paste numbers</Button>}
       {editable&&<Button onClick={()=>setForm('file')}>Import file</Button>}
       {list&&<Button disabled={exporting} onClick={()=>void exportLeads(list)}>Export</Button>}
-      {!list&&canManage&&<Button variant="primary" onClick={()=>setForm('list')}>New list</Button>}
     </PageHeader>
     {!list ? <>
       <section className="panel list-source" aria-label="Dialer source">
-        <div><strong>Agents are working on</strong>
-          <p className="list-note">{source.data==='bots'?'Bot calls only: agents take the calls the bots transfer to them. Lead files are not dialed.'
-            :source.data==='both'?'Bot calls and lead files: bots call, connected people go to agents, and lead lists switched on are dialed as well.'
-            :'Lead files only: agents dial the lists that are switched on. Bots are not connected yet, so bot calls start only when they are.'}</p></div>
+        <div><strong>Agents work on</strong>
+          <p className="list-note">{source.data==='bots'?'Calls the bots transfer to them. Lead lists are not dialed.'
+            :source.data==='both'?'Bot transfers, and the lead lists switched on below.'
+            :'The lead lists switched on below.'}</p></div>
         <div className="list-source-options" role="group" aria-label="Dialer source">
           {([['bots','Bot calls'],['lead_files','Lead files'],['both','Both']] as const).map(([value,label])=>
             <Button key={value} aria-pressed={source.data===value} variant={source.data===value?'primary':'secondary'}
               disabled={!canManage||savingSource||source.isPending} onClick={()=>void chooseSource(value)}>{label}</Button>)}
         </div>
       </section>
-      <RegisterSummary metrics={[{label:'Lists',value:activeRows.length},{label:'Enabled',value:activeRows.filter(row=>listStatus(row)==='Enabled').length},
-        {label:'Leads',value:activeTotal},{label:'Lists dialing',value:activeRows.filter(row=>row.summary?.active!==false).length}]}/>
-      <DataTable title="Lists" rows={rows} rowId={row=>row.id} pageSize={25} empty="No lead lists"
+      <DataTable title="Lists" className="ll-table" rows={rows} rowId={row=>row.id} pageSize={25} empty="No lead lists"
         searchPlaceholder="Search list, description or campaign" searchValue={row=>[row.name,row.summary?.description,row.summary?.campaign].join(' ')}
         filter={{label:'Status',segmented:true,options:['Enabled','Disabled','Archived'].map(value=>({value,label:value})),match:(row,value)=>listStatus(row)===value}}
         initialSort={{id:'id',direction:'asc'}} actionLabel={row=>row.name}
         columns={[
-          {id:'id',label:'List',value:row=>row.id,render:row=><div className="ll-name"><Button className="ll-id" variant="quiet" title="Open this list" onClick={()=>setList(row)}>#{row.id}</Button><span><b>{row.name}</b>{row.summary?.description&&<small>{row.summary.description}</small>}</span></div>},
-          {id:'leads',label:'Leads count',value:row=>row.summary?.leads??0},
-          {id:'dialed',label:'Dialed',value:row=>row.summary?.dialed??0,render:row=>{const dialed=row.summary?.dialed??0,total=row.summary?.leads??0
-            return <span className="nowrap" title={dialed+' of '+total+' leads have been called'}>{dialed.toLocaleString()} <small className="muted">{total>0?Math.round(dialed/total*100)+'%':'—'}</small></span>}},
-          {id:'call_time',label:'Call time',value:row=>row.summary?.call_time??'campaign'},
-          {id:'active',label:'Dialing',value:row=>row.summary?.active!==false?'Y':'N',render:row=><label className={'ll-switch'+(row.summary?.active!==false?' on':'')} title={row.summary?.active!==false?'Agents dial from this list':'This list is paused'}>
-            <input type="checkbox" role="switch" aria-label={'Dial from '+row.name} checked={row.summary?.active!==false}
-              disabled={!canManage||listStatus(row)==='Archived'||toggling===row.id} onChange={event=>void setDialing(row,event.target.checked)}/>
-            <i aria-hidden="true"/><span>{row.summary?.active!==false?'On':'Paused'}</span></label>},
-          {id:'dial_order',label:'Dial order',value:row=>row.summary?.dial_order==='random'?'Random':'Top to bottom',render:row=><select aria-label={'Dial order for '+row.name}
-            value={row.summary?.dial_order??'top'} disabled={!canManage||listStatus(row)==='Archived'||toggling===row.id} onChange={event=>void setDialOrder(row,event.target.value as 'top'|'random')}>
-            <option value="top">Top to bottom</option><option value="random">Random</option></select>},
+          {id:'id',label:'List',value:row=>row.id,render:row=><button type="button" className="ll-name" title={'Open '+row.name+(row.summary?.description?'\n'+row.summary.description:'')} onClick={()=>setList(row)}>
+            <span className="ll-id">#{row.id}</span><span><b>{row.name}</b>
+              <small>{[row.summary?.last_call_at?'Last call '+new Date(row.summary.last_call_at).toLocaleString(undefined,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'Not called yet',
+                row.summary?.call_time&&row.summary.call_time!=='campaign'?'Calls '+row.summary.call_time:null,row.summary?.description].filter(Boolean).join(' · ')}</small></span></button>},
+          {id:'leads',label:'Leads dialed',value:row=>row.summary?.leads??0,render:row=>{const dialed=row.summary?.dialed??0,total=row.summary?.leads??0
+            const percent=total>0?Math.min(100,Math.round(dialed/total*100)):0
+            return <span className="ll-progress" title={dialed.toLocaleString()+' of '+total.toLocaleString()+' leads have been called'}>
+              <span><b>{dialed.toLocaleString()}</b> / {total.toLocaleString()}<small>{total>0?percent+'%':''}</small></span>
+              <i aria-hidden="true"><i style={{width:percent+'%'}}/></i></span>}},
+          {id:'active',label:'Dialing',value:row=>row.summary?.active!==false?'Y':'N',render:row=><div className="ll-stack">
+            <label className={'ll-switch'+(row.summary?.active!==false?' on':'')} title={row.summary?.active!==false?'Agents dial from this list':'This list is paused'}>
+              <input type="checkbox" role="switch" aria-label={'Dial from '+row.name} checked={row.summary?.active!==false}
+                disabled={!canManage||listStatus(row)==='Archived'||toggling===row.id} onChange={event=>void setDialing(row,event.target.checked)}/>
+              <i aria-hidden="true"/><span>{row.summary?.active!==false?'On':'Paused'}</span></label>
+            <select className="ll-subselect" aria-label={'Dial order for '+row.name} title="Dial order"
+              value={row.summary?.dial_order??'top'} disabled={!canManage||listStatus(row)==='Archived'||toggling===row.id} onChange={event=>void setDialOrder(row,event.target.value as 'top'|'random')}>
+              <option value="top">In order</option><option value="random">Random</option></select></div>},
           {id:'consent',label:'Consent',value:row=>row.summary?.consent?.attested?'Attested':'Not attested',render:row=><span className="nowrap">
             {row.summary?.consent?.attested?<span className="ll-chip ok" title={row.summary.consent.evidence??''}>Attested</span>:<span className="ll-chip warn">Not attested</span>}
           </span>},
-          {id:'last_call',label:'Last call date',value:row=>row.summary?.last_call_at??'',render:row=>row.summary?.last_call_at?new Date(row.summary.last_call_at).toLocaleString(undefined,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'—'},
-          {id:'campaign',label:'Campaign',value:row=>row.summary?.campaign??'Not on a campaign',render:row=>canPickCampaign&&listStatus(row)!=='Archived'?
-            <select aria-label={'Campaign for '+row.name} value={row.summary?.campaign_id??''} disabled={assigning===row.id||campaigns.isPending}
-              onChange={event=>void setCampaign(row,event.target.value)}>
-              <option value="">Not on a campaign</option>
-              {campaignParents.map(parent=><optgroup key={parent.id} label={parent.name}>
-                <option value={parent.id}>{parent.name} (whole campaign)</option>
-                {campaignGroups.filter(group=>group.parent_id===parent.id).map(group=><option key={group.id} value={group.id}>{parent.name} › {group.name}</option>)}
-              </optgroup>)}
-            </select>:(row.summary?.campaign??'Not on a campaign')},
-          {id:'modify',label:'Modify',value:()=>'',render:row=>canManage&&listStatus(row)!=='Archived'?<Button className="text-link nowrap" variant="quiet" onClick={()=>{setList(row);setForm('settings')}}>MODIFY</Button>:<Button className="text-link" variant="quiet" onClick={()=>setList(row)}>VIEW</Button>},
-        ]} actions={row=><>
-          <Button onClick={()=>setList(row)}>Open</Button>
-          {canManage&&listStatus(row)!=='Archived'&&<>
-            <Button onClick={()=>{setList(row);setForm('settings')}}>Edit</Button>
-            <Button onClick={()=>{setList(row);setForm('archiveList')}}>Archive list…</Button>
-          </>}
-          {canManage&&<Button variant="danger" onClick={()=>{setList(row);setForm('deleteList')}}>Delete list…</Button>}
-          <Button disabled={exporting} onClick={()=>void exportLeads(row)}>Export leads</Button>
-        </>}/>
-      <p className="list-note">Tick Dialing to switch a list on: active agents are handed its numbers one at a time. Sales counters require a campaign-level dialer feed.</p>
+          {id:'campaign',label:'Campaign · group · vendor',value:row=>row.summary?.campaign??'Not on a campaign',render:row=>{const open=listStatus(row)!=='Archived'
+            // The list's campaign, and under it a user group of that campaign only (or the whole campaign).
+            const chosen=liveCampaigns.find(item=>item.id===row.summary?.campaign_id)
+            const parentId=chosen?(chosen.parent_id??chosen.id):null
+            const groups=parentId===null?[]:campaignGroups.filter(group=>group.parent_id===parentId)
+            const busy=assigning===row.id||campaigns.isPending
+            return <div className="ll-stack">
+              {canPickCampaign&&open?<select aria-label={'Campaign for '+row.name} value={parentId??''} disabled={busy}
+                onChange={event=>void setCampaign(row,event.target.value)}>
+                <option value="">No campaign</option>
+                {campaignParents.map(parent=><option key={parent.id} value={parent.id}>{parent.name}</option>)}
+              </select>:<span>{row.summary?.campaign??<span className="muted">No campaign</span>}</span>}
+              <span className="ll-subrow">
+                {canPickCampaign&&open&&parentId!==null&&<select className="ll-subselect" aria-label={'User group for '+row.name} title="User group"
+                  value={chosen?.parent_id?chosen.id:''} disabled={busy||groups.length===0} onChange={event=>void setCampaign(row,event.target.value||String(parentId))}>
+                  <option value="">{groups.length?'All groups':'No groups'}</option>
+                  {groups.map(group=><option key={group.id} value={group.id}>{group.name}</option>)}
+                </select>}
+                {canPickVendor&&open?<select className="ll-subselect" aria-label={'Lead vendor for '+row.name} title="Lead vendor" value={row.summary?.vendor_id??''} disabled={vendoring===row.id||vendors.isPending}
+                  onChange={event=>void setVendor(row,event.target.value)}>
+                  <option value="">No vendor</option>
+                  {liveVendors.map(vendor=><option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}
+                </select>:<small className="muted">{row.summary?.vendor??'No vendor'}</small>}
+              </span>
+            </div>}},
+          {id:'actions',label:'Actions',sortable:false,value:()=>'',render:row=><ListActions name={row.name} items={[
+            {label:'Open list',icon:Eye,run:()=>setList(row)},
+            ...(canManage&&listStatus(row)!=='Archived'?[{label:'Edit settings',icon:Pencil,run:()=>{setList(row);setForm('settings')}}]:[]),
+            {label:exporting?'Exporting…':'Export leads',icon:Download,disabled:exporting,run:()=>void exportLeads(row)},
+            ...(canManage?[{label:'Delete list',icon:Trash2,danger:true,run:()=>{setDeleteError('');setDeleting(row)}}]:[]),
+          ]}/>},
+        ]}/>
     </> : <>
       {list.summary?.description&&<p className="list-note">{list.summary.description}</p>}
       <Tabs label="Lead list details" value={tab} onChange={setTab}
@@ -258,7 +324,7 @@ export function Leads() {
         {preferences.isError?<ErrorState message={preferences.error.message} retry={()=>void preferences.refetch()}/>:preferences.isPending?<Skeleton/>:
         <div className="list-detail-panels">
           {Object.entries({
-            'List information': {Status:listStatus(list),Campaign:list.summary?.campaign??'Not on a campaign','Bought on':prefs?.bought_on??'—',
+            'List information': {Status:listStatus(list),Campaign:list.summary?.campaign??'Not on a campaign','Lead vendor':list.summary?.vendor??'No vendor','Bought on':prefs?.bought_on??'—',
               'Total cost':prefs?.total_cost_cents===undefined?'—':String(prefs.total_cost_cents)+' cents','Expires':prefs?.expires_on??'Never'},
             'Calling rules': {'Timezone from':prefs?.timezone_from??prefs?.timezone??'—',
               'Calling window':prefs?.opens?String(prefs.opens)+'–'+String(prefs.closes)+' '+String(prefs.timezone):'Use campaign window',
@@ -310,7 +376,10 @@ export function Leads() {
           />
       </>}
     </>}
-      {(form === 'lead' || form === 'edit') && (definitions.isPending?<Skeleton/>:definitions.isError?
+      {(form === 'lead' || form === 'choose-lead-list') && <Modal title="Add a new lead" onClose={close}>
+        <AddLead bare initialList={list?.id} onDone={() => void lists.refetch()} />
+      </Modal>}
+      {form === 'edit' && (definitions.isPending?<Skeleton/>:definitions.isError?
         <ErrorState message={definitions.error.message} retry={()=>void definitions.refetch()}/>:(
         <ActionForm
           title={editing ? 'Edit lead' : 'Add lead'}
@@ -335,13 +404,6 @@ export function Leads() {
           }}
         />
       ))}
-      {form === 'choose-lead-list' && <Modal title="Add a new lead" onClose={close}>
-        {activeRows.length ? <label className="field">Add the lead to list<select defaultValue="" onChange={event=>{
-            const target=activeRows.find(item=>item.id===Number(event.target.value))
-            if(target){setList(target);setForm('lead')}
-          }}><option value="">Choose a list</option>{activeRows.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-          : <><p>Create a list before adding a lead.</p><Button onClick={()=>setForm('list')}>New list</Button></>}
-      </Modal>}
       {(form==='paste'||form==='file')&&<BulkLoad kind={form} base={base} lists={activeRows.map(row=>({id:row.id,name:row.name}))} initialList={list?.id}
         onClose={close} onDone={()=>void changed('Numbers loaded')}/>}
       {(form === 'archive' || form === 'archiveList') && (
@@ -360,20 +422,17 @@ export function Leads() {
           }}
         />
       )}
-      {form === 'deleteList' && list && (
-        <ActionForm
-          title={'Delete the list ' + (list.name || '#' + list.id) + ' for good?'}
-          description={'This removes the list and its ' + (list.summary?.leads ?? 'all') + ' leads, with their callbacks and dispositions. It cannot be undone. A list that is switched on (Active) cannot be deleted. Type DELETE to confirm.'}
-          fields={[{ name: 'confirm', label: 'Type DELETE' }]}
-          submitLabel="Delete list"
-          schema={z.object({ confirm: z.literal('DELETE', { message: 'Type DELETE in capital letters.' }) })}
-          onClose={close}
-          onSave={async (values) => {
-            await apiRequest(listUrl + '/permanent', { method: 'DELETE', body: JSON.stringify({ confirm: values.confirm }) })
-            setList(null)
-            await changed('List deleted')
-          }}
-        />
+      {deleting && (
+        <Modal title="Delete this list?" onClose={() => { if (!deleteBusy) setDeleting(null) }}>
+          <div className="ll-confirm">
+            <p>Are you sure you want to delete <b>{deleting.name || '#' + deleting.id}</b>? Its {(deleting.summary?.leads ?? 0).toLocaleString()} leads, with their callbacks and dispositions, are removed for good. This cannot be undone.</p>
+            {deleteError && <p className="ll-confirm-error" role="alert">{deleteError}</p>}
+            <div className="actions">
+              <Button disabled={deleteBusy} onClick={() => setDeleting(null)}>Cancel</Button>
+              <Button variant="danger" disabled={deleteBusy} onClick={() => void deleteList(deleting)}>{deleteBusy ? 'Deleting…' : 'Delete'}</Button>
+            </div>
+          </div>
+        </Modal>
       )}
       {result && (
         <Modal title={result.title} onClose={() => setResult(null)}>

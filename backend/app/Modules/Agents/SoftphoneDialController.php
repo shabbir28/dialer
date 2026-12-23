@@ -55,10 +55,10 @@ final class SoftphoneDialController
         if ($refusal !== null) {
             throw ValidationException::withMessages(['destination' => [$refusal]]);
         }
-        $eligibility = $guard->check($organization, $destination);
+        $eligibility = $guard->check($organization, $destination, 'destination', true);
         // The campaign's CID Group (set on the Admin screens) picks the caller id by the dialed number's area code or the lead's state.
         $cidGroup = \App\Modules\Agents\CidGroup::pick($organization, (string) (app(\App\Modules\Campaigns\CampaignSettings::class)->effective($request->user(), $organization)['settings']['cid_group_id'] ?? ''), $destination);
-        abort_if($campaigns->forMember($request->user(), $organization)['approved_manual_only'] && ! $eligibility['eligible'],
+        abort_if($campaigns->forMember($request->user(), $organization)['approved_manual_only'] && (! $eligibility['eligible'] || $eligibility['reason'] === 'manual_unlisted'),
             403, 'Your campaign allows manual dialing of approved numbers only.');
         $prefix = \App\Modules\Campaigns\CampaignSettings::dialPrefix(app(\App\Modules\Campaigns\CampaignSettings::class)->effective($request->user(), $organization)['settings'] ?? []);
         $input = ['extension' => $number, 'destination' => $prefix.$destination, 'caller_id' => $cidGroup ?: $dids->picked($organization, $request->user(), $line)

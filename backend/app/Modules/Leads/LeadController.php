@@ -65,17 +65,20 @@ final class LeadController
             ->whereIn('name',$ids->map(fn($id)=>(string)$id))->get()->keyBy('name');
         $campaigns=$request->user()->hasPermission('campaigns.read') ? DB::table('campaigns')->where('organization_id',$organization)
             ->whereIn('id',$preferences->map(fn($row)=>$row->fields['campaign_id']??null)->filter())->whereNull('archived_at')->pluck('name','id') : collect();
+        $vendors=$request->user()->hasPermission('leads.read') ? DB::table('configuration_records')->where('organization_id',$organization)->where('kind','lead-vendors')->whereNull('deleted_at')
+            ->whereIn('id',$preferences->map(fn($row)=>$row->fields['vendor_id']??null)->filter())->pluck('name','id') : collect();
         $callTimes=ConfigurationRecord::where('organization_id',$organization)->where('kind','list-vicidial')
             ->whereIn('name',$ids->map(fn($id)=>(string)$id))->get()->keyBy('name');
         $dials=app(ListDialStats::class)->read($organization,$ids);
         $consents=$ids->isEmpty()?collect():ConfigurationRecord::where('organization_id',$organization)->where('kind',ListConsent::KIND)
             ->whereIn('name',$ids->map(fn($id)=>(string)$id))->get()->keyBy('name');
-        return ApiResponse::page($request,$page,function ($list) use ($counts,$preferences,$campaigns,$callTimes,$dials,$consents) {
+        return ApiResponse::page($request,$page,function ($list) use ($counts,$preferences,$campaigns,$vendors,$callTimes,$dials,$consents) {
             $fields=$preferences->get($list->id)?->fields??[];
             return [...$list->toArray(),'summary'=>['leads'=>(int)$counts->get($list->id,0),'active'=>$fields['active']??null,'dial_order'=>$fields['pick_order']??'top','consent'=>ListConsent::summary($consents->get((string)$list->id)),
                 'archived'=>$list->trashed(),'call_time'=>$callTimes->get($list->id)?->fields['local_call_time']??'campaign',
                 'dialed'=>min((int)$counts->get($list->id,0),$dials[$list->id]['dialed']??0),'last_call_at'=>$dials[$list->id]['last_call']??null,'description'=>$fields['description']??null,'timezone_from'=>$fields['timezone_from']??null,
-                'timezone'=>$fields['timezone']??null,'campaign'=>$campaigns->get($fields['campaign_id']??0),
+                'timezone'=>$fields['timezone']??null,'campaign'=>$campaigns->get($fields['campaign_id']??0),'vendor'=>$vendors->get($fields['vendor_id']??0),
+                'vendor_id'=>$vendors->has($fields['vendor_id']??0) ? $fields['vendor_id'] : null,
                 'campaign_id'=>$campaigns->has($fields['campaign_id']??0) ? $fields['campaign_id'] : null]];
         });
     }

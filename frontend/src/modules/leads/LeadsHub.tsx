@@ -8,6 +8,7 @@ import { SuppressionRegister } from '../compliance/SuppressionRegister'
 import { DncNumbers } from '../dnc/DncModule'
 import { SearchLead } from './SearchLead'
 import { Leads } from './workspace'
+import { UploadLeads } from './UploadLeads'
 import '../reports/vicidial-reports.css'
 import './lists-ui.css'
 import './lists-compact.css'
@@ -21,8 +22,8 @@ const MENU: { group: string; items: Item[] }[] = [
     { key: 'lists', label: 'Show Lists', permission: 'leads.read', view: () => <Leads /> },
     { key: 'add-list', label: 'Add A New List', permission: 'leads.manage', action: 'new-list', view: () => <Leads /> },
     { key: 'search', label: 'Search For A Lead', permission: 'leads.read', view: () => <SearchLead /> },
-    { key: 'add-lead', label: 'Add A New Lead', permission: 'leads.manage', action: 'new-lead', view: () => <Leads /> },
-    { key: 'dnc', label: 'Add-Delete DNC Number', permission: 'compliance.read', view: () => <DncNumbers /> },
+    { key: 'add-lead', label: 'Add A New Lead', permission: 'leads.manage', view: () => null },
+    { key: 'dnc', label: 'DNC Numbers', permission: 'compliance.read', view: () => <DncNumbers /> },
   ] },
   { group: 'More', items: [
     { key: 'callbacks', label: 'Callbacks', permission: null, view: () => <Records kind="callbacks" /> },
@@ -50,7 +51,9 @@ export function LeadsHub() {
           </div>
         ))}
       </nav>
-      <section className="vr-main" key={item.key}>{item.view()}</section>
+      <section className="vr-main" key={item.key}>{item.key === 'add-lead'
+        ? <UploadLeads onOpenList={(id) => { setChosen('lists'); setParams({ list: String(id) }) }} onNewList={() => { setChosen('add-list'); setParams({ action: 'new-list' }) }} />
+        : item.view()}</section>
     </div>
   )
 }

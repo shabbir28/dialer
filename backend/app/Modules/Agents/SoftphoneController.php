@@ -140,7 +140,8 @@ final class SoftphoneController
         $group = \App\Modules\Organizations\GroupVicidial::forMember($organization, $request->user()->id)['settings'] ?? null;
 
         return ApiResponse::success($request, app(\App\Modules\Campaigns\CampaignSettings::class)->effective($request->user(), $organization)
-            + ['group' => $group === null ? null : array_intersect_key($group, array_flip(['agent_call_log_view', 'agent_status_view_time', 'agent_fullscreen', 'agent_xfer_consultative', 'agent_xfer_blind_transfer']))]);
+            + ['validator' => \App\Modules\Agents\Validators::is($organization, (int) $request->user()->getKey()),
+                'group' => $group === null ? null : array_intersect_key($group, array_flip(['agent_call_log_view', 'agent_status_view_time', 'agent_fullscreen', 'agent_xfer_consultative', 'agent_xfer_blind_transfer']))]);
     }
 
     /** The agent's scheduled callbacks and the rules the campaign sets for them. */

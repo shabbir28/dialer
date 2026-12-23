@@ -1,0 +1,33 @@
+/* Dialing aids: each block is a card with a title, a plain explanation, the saved rows and a form whose button sits on the right. */
+.da-page { display: grid; gap: 16px; }
+.da-panel { padding: 20px 22px; display: grid; gap: 14px; }
+.da-head h2 { margin: 0 0 4px; font-size: 17px; }
+.da-intro { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.55; max-width: 78ch; }
+.da-example { margin: 6px 0 0; font-size: 12.5px; color: var(--muted); background: var(--subtle); border-radius: 8px; padding: 6px 10px; width: fit-content; max-width: 100%; }
+.da-example b { color: var(--ink); font-weight: 600; }
+.da-sub { margin: 6px 0 -6px; font-size: 15px; border-top: 1px solid var(--line); padding-top: 16px; }
+.da-empty { margin: 0; color: var(--muted); font-size: 13.5px; }
+.da-scroll { overflow-x: auto; }
+.da-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.da-table th { text-align: left; font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.da-table td { padding: 9px 10px; border-bottom: 1px solid var(--line); }
+.da-table .da-right { text-align: right; }
+.da-row-actions { display: inline-flex; gap: 8px; justify-content: flex-end; }
+.da-form { display: grid; gap: 12px; border-top: 1px solid var(--line); padding-top: 14px; }
+.da-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 16px; }
+.da-field { display: grid; gap: 4px; align-content: start; }
+.da-field > span { font-size: 13px; font-weight: 600; }
+.da-hint { color: var(--muted); font-size: 12px; font-weight: 400; }
+.da-field input, .da-field select { width: 100%; }
+.da-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.da-stats { display: flex; flex-wrap: wrap; gap: 12px; }
+.da-stats > span { display: grid; gap: 2px; background: var(--subtle); border-radius: 10px; padding: 8px 14px; min-width: 130px; font-size: 13px; }
+.da-stats small { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; }
+.da-lists { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.da-lists li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 13.5px; }
+.da-controls { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.da-size { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
+.da-size .da-field { min-width: 260px; }
+.da-mix { display: grid; gap: 8px; }
+.da-mix-row { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(220px, 1.2fr); gap: 12px; align-items: center; font-size: 13.5px; }
+@media (max-width: 640px) { .da-mix-row { grid-template-columns: 1fr; } }

@@ -114,7 +114,11 @@ final class ComplianceController
     public function importBlacklist(ComplianceRequest $request, int $organization): JsonResponse
     {
         $result=$this->access->change($request,$organization,'manage','compliance.blacklist.imported',function () use ($request,$organization) {
-            $subjects=$request->validated('subjects');
+            // A phone number is kept as digits (like the DNC list), a synthetic reference as it is.
+            $submitted=count($request->validated('subjects'));
+            $subjects=array_values(array_unique(array_map(
+                static fn (string $s): string => preg_match(ComplianceRequest::SUBJECT_PATTERN,$s)===1 ? $s : (DncNumbers::normalize($s) ?? $s),
+                $request->validated('subjects'))));
             $existing=ConfigurationRecord::where('organization_id',$organization)->where('kind','blacklist')
                 ->whereIn('fields->subject_ref',$subjects)->get()->map(fn ($r)=>$r->fields['subject_ref'])->all();
             $now=now();
@@ -133,7 +137,7 @@ final class ComplianceController
                     ]);
                 }
             }
-            return ['added'=>count($rows),'duplicates'=>count($subjects)-count($rows)];
+            return ['added'=>count($rows),'duplicates'=>$submitted-count($rows)];
         });
         return ApiResponse::success($request,$result);
     }

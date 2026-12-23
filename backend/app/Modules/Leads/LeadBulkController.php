@@ -114,6 +114,27 @@ final class LeadBulkController
         return ApiResponse::success($request, $data);
     }
 
+    /** Links a list to the lead vendor it was bought from, or clears the link when vendor_id is null. */
+    public function vendor(LeadsRequest $request, int $organization, int $list): JsonResponse
+    {
+        $data = $this->access->change($request, $organization, 'manage', 'leads.list.vendor', function () use ($request, $organization, $list): array {
+            LeadList::where('organization_id', $organization)->findOrFail($list);
+            $current = $this->preferences->read($organization, 'list', $list);
+            $settings = (array) $current['settings'];
+            $vendor = $request->validated('vendor_id');
+            if ($vendor === null) {
+                unset($settings['vendor_id']);
+            } else {
+                $settings['vendor_id'] = $vendor;
+            }
+            $saved = $this->preferences->save($request->user(), $organization, 'list', $list, (int) $current['version'], $settings);
+
+            return ['id' => $list, 'vendor_id' => ((array) $saved['settings'])['vendor_id'] ?? null];
+        });
+
+        return ApiResponse::success($request, $data);
+    }
+
     /** Which feed the dialer works from: bot calls, lead files or both. Lead files until bots are connected. */
     public function source(LeadsRequest $request, int $organization): JsonResponse
     {

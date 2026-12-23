@@ -29479,8 +29479,8 @@
                   },
                   "dial_timeout": {
                     "type": "integer",
-                    "minimum": 10,
-                    "maximum": 90
+                    "minimum": 1,
+                    "maximum": 60
                   },
                   "time_zones": {
                     "type": "array",
@@ -30649,7 +30649,7 @@
           "DNC"
         ],
         "operationId": "listDncNumbers",
-        "summary": "List or search the internal DNC list",
+        "summary": "List or search a DNC list, or every list at once, newest first",
         "security": [
           {
             "WorkspaceSession": []
@@ -30669,6 +30669,7 @@
             "name": "search",
             "in": "query",
             "required": false,
+            "description": "A whole phone number finds that number; three or more digits find every number that contains them, such as its last four.",
             "schema": {
               "type": "string",
               "maxLength": 20,
@@ -30683,6 +30684,34 @@
             "schema": {
               "type": "integer",
               "minimum": 1
+            }
+          },
+          {
+            "name": "all",
+            "in": "query",
+            "required": false,
+            "description": "1: every list the member may see at once (the internal list and their campaigns' lists). Not with campaign_id.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "with_groups",
+            "in": "query",
+            "required": false,
+            "description": "1 with campaign_id: the campaign's list together with the lists of the user groups made inside it.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "added_since",
+            "in": "query",
+            "required": false,
+            "description": "Only numbers added at or after this time.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
             }
           }
         ],
@@ -45004,6 +45033,137 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/lead-lists/{list}/vendor": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        },
+        {
+          "name": "list",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "put": {
+        "tags": [
+          "Leads"
+        ],
+        "operationId": "setLeadListVendor",
+        "summary": "Link a list to the lead vendor it was bought from, or clear the link",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "vendor_id"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "vendor_id": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Link a list to the lead vendor it was bought from, or clear the link",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "vendor_id"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "vendor_id": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
           }
         }
       }
@@ -59552,9 +59712,13 @@
                       "required": [
                         "campaign",
                         "settings",
+                        "validator",
                         "group"
                       ],
                       "properties": {
+                        "validator": {
+                          "type": "boolean"
+                        },
                         "campaign": {
                           "type": [
                             "object",
@@ -82082,7 +82246,8 @@
         "type": "object",
         "required": [
           "phone",
-          "added_at"
+          "added_at",
+          "campaign_id"
         ],
         "properties": {
           "phone": {
@@ -82091,6 +82256,13 @@
           "added_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "campaign_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The campaign whose list holds the number; null for the internal list."
           }
         }
       },
@@ -83247,6 +83419,19 @@
                     ]
                   }
                 }
+              },
+              "vendor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "vendor_id": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1
               }
             }
           }
@@ -84304,6 +84489,7 @@
                 "id",
                 "campaign",
                 "number",
+                "bot",
                 "seconds"
               ],
               "properties": {
@@ -84315,6 +84501,12 @@
                 },
                 "number": {
                   "type": "string"
+                },
+                "bot": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "seconds": {
                   "type": "integer",

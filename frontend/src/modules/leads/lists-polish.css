@@ -43,3 +43,66 @@
 
 /* Selects in the table keep a sensible width */
 :root:root .leads-hub .list-workspace table td select { max-width: 190px; text-overflow: ellipsis; }
+
+/* Lead Lists table, compact: one line of actions, list name opens the list, leads and dialed in one column with a bar. */
+:root:root .leads-hub .list-workspace .ll-table table :is(th, td) { padding: 5px 6px; }
+:root:root .leads-hub .ll-table table td { height: 40px; }
+:root:root .leads-hub .ll-table td[data-column=row-actions] { width: 1%; }
+:root:root .leads-hub .ll-table td[data-column=row-actions] .row-icons { flex-wrap: nowrap; gap: 2px; }
+:root:root .leads-hub .ll-table td[data-column=row-actions] .btn-icon { width: 26px !important; min-width: 26px !important; height: 26px !important; min-height: 26px !important; padding: 0 !important; margin: 0 !important; }
+:root:root .leads-hub .ll-table td[data-column=row-actions] .btn-icon svg { width: 14px; height: 14px; }
+:root:root .leads-hub .list-workspace .ll-table table td[data-column=id] { min-width: 166px; max-width: 260px; }
+:root:root .leads-hub .ll-table .ll-name { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+:root:root .leads-hub .ll-table .ll-name:hover b { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+:root:root .leads-hub .ll-table .ll-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+:root:root .leads-hub .ll-table .ll-id { display: inline-flex; align-items: center; justify-content: center; min-width: 46px; min-height: 20px; padding: 0 5px; font-size: 11.5px; }
+:root:root .leads-hub .ll-progress { display: grid; gap: 4px; min-width: 104px; font-variant-numeric: tabular-nums; }
+:root:root .leads-hub .ll-progress > span { display: flex; align-items: baseline; gap: 4px; color: var(--quiet); }
+:root:root .leads-hub .ll-progress b { color: var(--ink); font-weight: 650; }
+:root:root .leads-hub .ll-progress small { margin-left: auto; padding-left: 8px; font-size: 11px; }
+:root:root .leads-hub .ll-progress > i { display: block; height: 4px; border-radius: 99px; background: color-mix(in srgb, var(--quiet) 18%, transparent); overflow: hidden; }
+:root:root .leads-hub .ll-progress > i > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+:root:root .leads-hub .list-workspace .ll-table table td[data-column=campaign] select:not(.ll-subselect) { width: 128px; max-width: 128px; }
+:root:root .leads-hub .list-workspace .ll-table table td[data-column=dial_order] select { width: 96px; max-width: 96px; }
+:root:root .leads-hub .list-workspace .ll-table table td[data-column=vendor] select { width: 108px; max-width: 108px; }
+:root:root .leads-hub .ll-table .muted { color: var(--quiet); }
+:root:root .leads-hub .list-source .list-note { color: var(--quiet); }
+:root:root .leads-hub .ll-table .ll-name > span:last-child { min-width: 0; }
+:root:root .leads-hub .ll-table .ll-name :is(b, small) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:root:root .leads-hub .ll-table .ll-name small { font-size: 11px; }
+/* Two controls in one cell: the main one, and a small borderless dropdown under it (dial order, lead vendor). */
+:root:root .leads-hub .ll-table .ll-stack { display: grid; gap: 2px; justify-items: start; }
+:root:root .leads-hub .list-workspace .ll-table table td select.ll-subselect { width: auto; max-width: 140px; height: 18px !important; min-height: 18px !important; padding: 0 16px 0 2px; border: 0; background-color: transparent; background-position: right 2px center; box-shadow: none; font-size: 11.5px; color: var(--quiet); cursor: pointer; }
+:root:root .leads-hub .list-workspace .ll-table table td select.ll-subselect:hover:not(:disabled) { color: var(--accent); }
+:root:root .leads-hub .list-workspace .ll-table table td select.ll-subselect:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+:root:root .leads-hub .ll-table td small.muted { font-size: 11.5px; }
+:root:root .leads-hub .list-workspace .ll-table table td { height: 46px; }
+:root:root .leads-hub { grid-template-columns: 166px minmax(0, 1fr); }
+/* Search box: room for its icon (the hub's input padding would otherwise run the text under it). */
+:root:root .leads-hub .table-toolbar .search-input input { padding: 0 10px 0 32px; }
+:root:root .leads-hub .table-toolbar .search-input { min-width: 240px; }
+:root:root .leads-hub .table-toolbar .search-input svg { left: 10px; width: 14px; pointer-events: none; }
+
+/* Row actions: one "…" button that opens a small menu. */
+:root:root .leads-hub .ll-table td[data-column=actions] { width: 1%; text-align: right; }
+.ll-more { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: 7px; background: none; color: var(--quiet); cursor: pointer; }
+.ll-more svg { width: 18px; height: 18px; }
+.ll-more:hover, .ll-more[aria-expanded=true] { border-color: var(--line); background: var(--surface); color: var(--accent); }
+.ll-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ll-menu { position: fixed; z-index: 1000; display: grid; min-width: 168px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: 0 10px 28px rgb(0 0 0 / .18); }
+.ll-menu button { display: flex; align-items: center; gap: 9px; padding: 7px 10px; border: 0; border-radius: 7px; background: none; color: var(--ink); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+.ll-menu button svg { width: 14px; height: 14px; color: var(--quiet); flex: none; }
+.ll-menu button:hover:not(:disabled), .ll-menu button:focus-visible { background: var(--subtle, color-mix(in srgb, var(--ink) 6%, transparent)); outline: none; }
+.ll-menu button.danger, .ll-menu button.danger svg { color: var(--error, #c0392b); }
+.ll-menu button.danger:hover:not(:disabled) { background: var(--error-bg, rgb(192 57 43 / .08)); }
+.ll-menu button:disabled { opacity: .5; cursor: not-allowed; }
+
+/* The small dropdown under a control sizes to its text. */
+:root:root .leads-hub .list-workspace .ll-table table td select.ll-subselect { min-width: 0 !important; width: auto !important; }
+.ll-confirm { display: grid; gap: 12px; }
+.ll-confirm p { margin: 0; line-height: 1.5; }
+.ll-confirm-error { color: var(--error, #c0392b); font-size: 12.5px; }
+.ll-confirm .actions { justify-content: flex-end; }
+/* Under the campaign: its user group and the lead vendor, side by side */
+:root:root .leads-hub .ll-table .ll-subrow { display: inline-flex; align-items: center; gap: 6px; }
+:root:root .leads-hub .list-workspace .ll-table table td select.ll-subselect:disabled { cursor: default; opacity: .7; }

@@ -110,8 +110,11 @@ final class SoftphoneAutoLead
         $blacklist = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'blacklist')
             ->whereColumn('fields->subject_ref', 'candidate.subject_ref');
 
+        $phones = array_keys(\App\Modules\Compliance\DncNumbers::blacklisted($organization));   // blacklisted phone numbers
+
         return DB::query()->fromSub($numbers, 'candidate')->whereNotNull('id')
             ->whereNotIn('subject_ref', $blocked)->whereNotExists($blacklist->toBase())
+            ->when($phones !== [], fn ($query) => $query->whereNotIn('number', $phones))
             ->where($consent->toBase(), '=', true);
     }
 }

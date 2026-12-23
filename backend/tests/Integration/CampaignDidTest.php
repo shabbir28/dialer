@@ -272,4 +272,31 @@ final class CampaignDidTest extends WorkspaceTestCase
             ->assertUnprocessable()->assertJsonValidationErrors('inbound_did', 'error.details');
         self::assertSame(1, DB::table('inbound_destinations')->where('organization_id', $this->org)->count());
     }
+
+    public function test_deleting_an_agent_frees_the_extension_and_both_numbers_for_the_next_user(): void
+    {
+        [$super, $organization] = $this->member();
+        $this->org = $organization->id;
+        $this->asMember($super);
+        $base = '/api/v1/organizations/'.$this->org;
+        foreach (['5550100911', '5550100912'] as $number) {
+            DB::table('inbound_destinations')->insert(['organization_id' => $this->org, 'kind' => 'did', 'code' => 'did_'.$number, 'name' => '+'.$number, 'status' => 'approved']);
+        }
+        $user = ['name' => 'Leaver', 'email' => 'did.'.Str::lower(Str::random(6)).'@goconnectivo.com', 'password' => 'Agent-12345678', 'role' => 'agent', 'organization_id' => $this->org];
+        $first = $this->postJson('/api/v1/identity/users', $user + ['extension_number' => '3002', 'inbound_did' => '5550100911', 'outbound_did' => '5550100912'])->assertCreated()->json('data.id');
+        $this->getJson($base.'/unassigned-dids')->assertOk()->assertJsonCount(0, 'data');
+
+        $this->deleteJson('/api/v1/identity/users/'.$first.'/account')->assertOk();
+
+        // Both numbers are free again, the extension has no owner and no caller ID, and nothing routes to it any more.
+        $this->getJson($base.'/unassigned-dids')->assertOk()->assertJsonCount(2, 'data');
+        $line = json_decode((string) DB::table('configuration_records')->where('organization_id', $this->org)->where('kind', 'extension-profiles')->where('fields->number', '3002')->value('fields'), true);
+        self::assertArrayNotHasKey('assigned_user_id', $line);
+        self::assertArrayNotHasKey('caller_id', $line);
+        foreach (DB::table('configuration_records')->where('organization_id', $this->org)->where('kind', 'did-preferences')->get() as $route) {
+            self::assertArrayNotHasKey('route_type', json_decode($route->fields, true));
+        }
+        // The next user can take the same numbers.
+        $this->postJson('/api/v1/identity/users', ['email' => 'again.'.Str::lower(Str::random(6)).'@goconnectivo.com'] + $user + ['extension_number' => '3002', 'inbound_did' => '5550100911', 'outbound_did' => '5550100912'])->assertCreated();
+    }
 }

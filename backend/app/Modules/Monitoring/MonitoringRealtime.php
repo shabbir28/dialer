@@ -109,14 +109,16 @@ final class MonitoringRealtime
      * The numbers the auto dialer is calling right now and the customer has not answered yet, oldest first. Numbers are masked.
      *
      * @param list<int> $scopeIds
-     * @return list<array{id: int, campaign: string, number: string, seconds: int}>
+     * @return list<array{id: int, campaign: string, number: string, bot: string|null, seconds: int}>
      */
     private function ringingCalls(int $organization, array $scopeIds, Carbon $now): array
     {
         return DB::table('auto_dial_attempts as a')->leftJoin('campaigns as c', 'c.id', '=', 'a.campaign_id')
             ->where('a.organization_id', $organization)->where('a.outcome', 'placed')->where('a.created_at', '>', $now->copy()->subSeconds(self::RINGING_SECONDS))
-            ->whereIn('a.campaign_id', $scopeIds ?: [0])->orderBy('a.id')->limit(100)->get(['a.id', 'a.number', 'a.created_at', 'c.name as campaign'])
+            ->whereIn('a.campaign_id', $scopeIds ?: [0])->orderBy('a.id')->limit(100)->get(['a.id', 'a.campaign_id', 'a.number', 'a.created_at', 'c.name as campaign'])
+            // The bot that is dialing for the campaign (or group) is named next to the ringing call.
             ->map(fn (object $row): array => ['id' => (int) $row->id, 'campaign' => $row->campaign ?? 'Unknown campaign', 'number' => '••••'.substr((string) $row->number, -4),
+                'bot' => $row->campaign_id === null ? null : (\App\Modules\Voice\VoiceBots::forCampaign($organization, (int) $row->campaign_id)['name'] ?? null),
                 'seconds' => max(0, (int) Carbon::parse($row->created_at)->diffInSeconds($now, true))])->all();
     }
 
@@ -258,7 +260,10 @@ final class MonitoringRealtime
         $since = $now->copy()->subSeconds(self::LOGGED_IN_SECONDS)->timestamp;
         $members = DB::table('organization_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')
             ->leftJoin('organization_teams as t', fn ($j) => $j->on('t.id', '=', 'm.team_id')->on('t.organization_id', '=', 'm.organization_id'))
+            ->leftJoin('identity_platform_roles as pr', 'pr.id', '=', 'u.platform_role_id')
+            // Only people who take calls: agents and custom Softphone roles. Campaign Admin, QA and Operations Admin are managers, never listed here.
             ->where('m.organization_id', $organization)->where('u.active', true)->whereIn('u.platform_role', ['agent', 'custom'])
+            ->where(fn ($q) => $q->whereNull('pr.id')->orWhereNotIn('pr.name_key', ['campaign admin', 'qa', 'operations admin']))
             ->whereIn('m.user_id', DB::table('sessions')->where('last_activity', '>', $since)->whereNotNull('user_id')->select('user_id'))
             ->when($teamId !== null, fn ($q) => $q->where('m.team_id', $teamId))
             // A viewer limited to some campaigns only sees agents who work on one of them.
@@ -272,9 +277,9 @@ final class MonitoringRealtime
         $stations = DB::table('configuration_records')->where('organization_id', $organization)->where('kind', 'extension-profiles')
             ->whereIn(DB::raw("(fields->>'assigned_user_id')::bigint"), $ids)->get(['fields'])
             ->mapWithKeys(fn ($r): array => [(int) (json_decode($r->fields, true)['assigned_user_id'] ?? 0) => (string) (json_decode($r->fields, true)['number'] ?? '')]);
-        $assigned = DB::table('campaign_assignments as a')->join('campaigns as c', 'c.id', '=', 'a.campaign_id')
+        $assigned = DB::table('campaign_assignments as a')->join('campaigns as c', 'c.id', '=', 'a.campaign_id')->leftJoin('campaigns as p', 'p.id', '=', 'c.parent_id')
             ->where('a.organization_id', $organization)->whereNull('c.archived_at')->whereIn('a.user_id', $ids)->orderBy('c.name')
-            ->get(['a.user_id', 'c.name'])->groupBy('user_id');
+            ->get(['a.user_id', 'c.name', 'p.name as parent'])->groupBy('user_id');
         $today = DB::table('softphone_calls')->where('organization_id', $organization)->where('started_at', '>=', $now->copy()->startOfDay())
             ->whereIn('user_id', $ids)->selectRaw('user_id, count(*) as total')->groupBy('user_id')->pluck('total', 'user_id');
         $lastSeen = DB::table('sessions')->whereIn('user_id', $ids)->selectRaw('user_id, max(last_activity) as seen')->groupBy('user_id')->pluck('seen', 'user_id');
@@ -341,10 +346,11 @@ final class MonitoringRealtime
                 'id' => 'user:'.$member->id, 'station' => ($stations[$member->id] ?? '') ?: null, 'user' => $member->name, 'team' => $member->team,
                 'status' => match (true) { $phase === 'wrapup' => 'DISPO', in_array($phase, ['dialing', 'ringing'], true) => 'RINGING', $phase !== null => 'INCALL', default => $member->agent_paused ? 'PAUSED' : 'READY' }, 'phase' => $phase,
                 'seconds' => max(0, (int) ($since !== null ? Carbon::parse($since)->diffInSeconds($now) : $now->timestamp - (int) ($lastSeen[$member->id] ?? $now->timestamp))),
-                'campaign' => ($assigned->get($member->id)?->pluck('name')->first()), 'calls' => (int) ($today[$member->id] ?? 0),
+                // The campaign is the whole campaign's name; the user group is the group inside it the agent works in.
+                'campaign' => ($assigned->get($member->id)?->map(fn (object $a): string => $a->parent ?? $a->name)->first()), 'calls' => (int) ($today[$member->id] ?? 0),
                 'customer' => $phase !== null && $phase !== 'wrapup' && $phase !== 'ringing' && $phase !== 'dialing' && $station !== null && isset($onCall[$station]) && $onCall[$station]['customer'] ? '••••'.substr((string) $onCall[$station]['customer'], -4) : null,
                 'bot' => $phase !== null && $station !== null && isset($onCall[$station]) ? $botOf($onCall[$station]) : null,
-                'in_groups' => null, 'source' => 'session',
+                'in_groups' => $assigned->get($member->id)?->first(fn (object $a): bool => $a->parent !== null)?->name, 'source' => 'session',
                 'pause_code' => $phase === null && $member->agent_paused ? $member->agent_pause_code : null,
                 'call_id' => $station !== null ? ($openCall[$station] ?? null) : null,
             ];

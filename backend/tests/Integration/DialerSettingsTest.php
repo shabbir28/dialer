@@ -36,7 +36,9 @@ final class DialerSettingsTest extends WorkspaceTestCase
 
     public function test_the_dial_level_ladder_gives_ten_calls_for_level_one_and_grows_to_level_25(): void
     {
-        self::assertSame([1, 10, 20, 30, 40, 50, 60, 70], array_map(fn (int $l): int => CampaignDialerSettings::hopperTarget($l), range(1, 8)));
+        self::assertSame([1, 15, 20, 30, 45, 60, 80, 100], array_map(fn (int $l): int => CampaignDialerSettings::hopperTarget($l), range(1, 8)));
+        self::assertSame(600, CampaignDialerSettings::hopperTarget(25));
+        self::assertCount(25, array_unique(array_map(fn (int $l): int => CampaignDialerSettings::hopperTarget($l), range(1, 25))));
         self::assertGreaterThan(CampaignDialerSettings::hopperTarget(24), CampaignDialerSettings::hopperTarget(25));
     }
 
@@ -44,14 +46,15 @@ final class DialerSettingsTest extends WorkspaceTestCase
     {
         $campaign = $this->campaign();
         $this->getJson($this->url())->assertOk()->assertJsonPath('data.campaigns.0.id', $campaign)->assertJsonPath('data.campaigns.0.saved', false)
-            ->assertJsonPath('data.campaigns.0.dial_timeout', 37)->assertJsonPath('data.options.dial_levels.0.calls', 1);
+            ->assertJsonPath('data.campaigns.0.dial_timeout', 37)->assertJsonPath('data.options.dial_levels.0.calls', 1)
+            ->assertJsonPath('data.options.timeout', ['min' => 1, 'max' => 60, 'default' => 37]);
 
         $body = ['dial_level' => 3, 'dial_timeout' => 30, 'time_zones' => ['central'], 'states' => ['TX', 'OK']];
         $this->putJson($this->url('/'.$campaign), $body)->assertOk()->assertJsonPath('data.hopper_target', 20)->assertJsonPath('data.states', ['TX', 'OK']);
         $this->getJson($this->url())->assertJsonPath('data.campaigns.0.saved', true)->assertJsonPath('data.campaigns.0.dial_level', 3);
         $this->assertDatabaseHas('campaign_dialer_settings', ['campaign_id' => $campaign, 'dial_level' => 3, 'dial_timeout' => 30]);
 
-        foreach ([['dial_level' => 26], ['dial_level' => 0], ['dial_timeout' => 5], ['dial_timeout' => 200], ['time_zones' => ['mars']], ['states' => ['ZZ']]] as $bad) {
+        foreach ([['dial_level' => 26], ['dial_level' => 0], ['dial_timeout' => 0], ['dial_timeout' => 61], ['time_zones' => ['mars']], ['states' => ['ZZ']]] as $bad) {
             $this->putJson($this->url('/'.$campaign), $bad + $body)->assertUnprocessable();
         }
         $this->putJson($this->url('/'.$campaign), ['dial_level' => 2])->assertUnprocessable();

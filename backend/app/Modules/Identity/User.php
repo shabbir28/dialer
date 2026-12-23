@@ -55,6 +55,9 @@ final class User extends Authenticatable
      * VICIdial Admin Interface Options for a level 8 Admin: a permission is taken away when every option that grants
      * it is set to 0. They never add more than the Admin role allows, and never apply to a Super Admin.
      */
+    /** Held by the Campaign Admin role only (never grantable by hand): create, edit and remove Team Leads and agents of its own campaigns. */
+    public const CAMPAIGN_ADMIN_PERMISSION = 'identity.users.manage_campaign';
+
     public const ADMIN_OPTIONS = [
         'reports.read' => ['view_reports'],
         'monitoring.read' => ['view_reports'],
@@ -150,7 +153,10 @@ final class User extends Authenticatable
 
         // Campaign isolation: an Admin only sees users who share at least one assigned campaign with them
         // (a user with no campaign is not visible until one is assigned).
-        return $query->whereIn('users.platform_role', ['custom', self::ROLES['agent']])->whereIn('users.id', DB::table('organization_memberships')
+        // A Campaign Admin sees only the Team Leads and agents of their campaigns; every other actor sees agents and custom-role users.
+        $visibleRoles = $actor->hasPermission(self::CAMPAIGN_ADMIN_PERMISSION) ? [self::ROLES['team_lead'], self::ROLES['agent']] : ['custom', self::ROLES['agent']];
+
+        return $query->whereIn('users.platform_role', $visibleRoles)->whereIn('users.id', DB::table('organization_memberships')
             ->select('user_id')->whereIn('organization_id', Organization::visibleTo($actor)->select('o.id')))
             ->whereExists(fn ($shared) => $shared->select(DB::raw(1))->from('campaign_assignments as theirs')
                 ->join('campaign_assignments as mine', fn ($join) => $join->on('mine.campaign_id', '=', 'theirs.campaign_id')
@@ -164,7 +170,10 @@ final class User extends Authenticatable
             return [];
         }
         if ($this->isCustomRole()) {
-            return array_values(array_unique(['softphone.read', ...($this->customPlatformRole?->extraPermissions() ?? [])]));
+            // A Campaign Admin also runs the people of their own campaign: it creates and manages Team Leads and agents there.
+            $own = $this->customPlatformRole?->name_key === 'campaign admin' ? [self::CAMPAIGN_ADMIN_PERMISSION] : [];
+
+            return array_values(array_unique(['softphone.read', ...$own, ...($this->customPlatformRole?->extraPermissions() ?? [])]));
         }
 
         $permissions = match ($this->platform_role) {

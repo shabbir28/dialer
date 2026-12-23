@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Headphones, Square } from 'lucide-react'
 import { apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 import { ErrorState, Skeleton } from '../../ui'
-import { readDirectory } from '../organizations/directory'
+import { DialerTune } from './DialerTune'
 import { useMonitoringStream } from './useMonitoringStream'
 import { useListenPhone } from './useListenPhone'
 import type { BrowserPhoneDetails } from '../management/browserPhone'
@@ -13,8 +13,6 @@ import type { AgentStatus, MainReport } from './types'
 import './realtime.css'
 
 const REFRESH_CHOICES = [1, 3, 5, 10, 30, 0]
-const DIAL_LEVELS = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 8, 10, 15, 20, 25, 30, 40]
-type CampaignRow = { id: number; parent_id?: number | null; configuration: { revision: number; options: Record<string, unknown> } }
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const clock = (seconds: number) => `${pad(Math.floor(seconds / 60))}:${pad(seconds % 60)}`
@@ -89,7 +87,6 @@ export default function Monitor() {
   useEffect(() => { if (report?.campaigns) setCampaignList(report.campaigns) }, [report?.campaigns])
   const elapsed = Math.max(0, Math.floor((now - query.dataUpdatedAt) / 1000))
 
-  const canTune = !!session?.permissions.includes('campaigns.manage')
   // Live listening: the supervisor's own softphone rings, and this page answers it silently.
   const canListen = !!session?.permissions.includes('monitoring.listen')
   const phoneDetails = useQuery({ queryKey: ['listen-phone', orgId, session?.id], enabled: canListen && !!orgId, retry: false,
@@ -126,36 +123,6 @@ export default function Monitor() {
     if (phoneDetails.data && !phoneDetails.data.available) { setListenNote('Listening needs an extension of your own with live calling on. Ask an administrator to assign one.'); return }
     setWantListen(true); setWaitingFor(agentId)
   }
-  const [level, setLevel] = useState('')
-  useEffect(() => {
-    setLevel(report?.settings.dial_level == null ? '' : String(report.settings.dial_level))
-  }, [report?.settings.dial_level, campaign])
-  const levels = useMemo(() => {
-    const current = report?.settings.dial_level
-    return current != null && !DIAL_LEVELS.includes(current) ? [...DIAL_LEVELS, current].sort((a, b) => a - b) : DIAL_LEVELS
-  }, [report?.settings.dial_level])
-  const apply = useMutation({
-    mutationFn: async () => {
-      const ids = (report?.campaigns ?? []).filter((c) => !campaign || c.id === Number(campaign) || c.parent_id === Number(campaign)).map((c) => c.id)
-      const rows = await readDirectory<CampaignRow>(base + '/campaigns', new AbortController().signal)
-      for (const id of ids) {
-        const row = rows.find((r) => r.id === id)
-        if (!row) continue
-        await apiRequest(base + '/campaigns/' + id, {
-          method: 'PATCH',
-          body: JSON.stringify({ expected_revision: row.configuration.revision, options: { ...row.configuration.options, dial_level: Number(level) } }),
-        })
-      }
-    },
-    onSuccess: () => cache.invalidateQueries({ queryKey: ['monitoring-main', session?.id, orgId] }),
-  })
-  const scopedCount = (report?.campaigns ?? []).filter((c) => !campaign || c.id === Number(campaign) || c.parent_id === Number(campaign)).length
-  const confirmApply = () => {
-    if (!level) return
-    if (scopedCount > 1 && !window.confirm(`Set the dial level to ${level} on ${scopedCount} campaigns?`)) return
-    apply.mutate()
-  }
-
   if (!orgId) return <Skeleton label="Loading live monitoring" />
   if (query.isPending) return <Skeleton label="Loading live monitoring" />
   if (query.isError && !report) return <ErrorState message="The live report could not be loaded." retry={() => void query.refetch()} />
@@ -165,6 +132,33 @@ export default function Monitor() {
   const groups = report.campaigns.filter((c) => parentCampaign !== '' && String(c.parent_id ?? '') === parentCampaign)
   const agentsLabel = report.scope.team ? report.scope.team : 'All teams'
   const socketLive = stream === 'live'
+  // Agents of a user group called Validators get a panel of their own beside the main table.
+  const isValidator = (a: { in_groups: string | null }) => /validator/i.test(a.in_groups ?? '')
+  const validators = report.agents.filter(isValidator)
+  const mainAgents = report.agents.filter((a) => !isValidator(a))
+  const ringBots = [...new Set(report.ringing_calls.map((c) => c.bot).filter((b): b is string => !!b))]
+  const agentTable = (rows: typeof report.agents, empty: string) => (
+    <table>
+      <thead><tr>{[...['STATION', 'USER', 'TEAM', 'STATUS', 'MM:SS', 'CAMPAIGN', 'CALLS', 'CUSTOMER', 'BOT', 'USER GROUP'], ...(canListen ? ['LISTEN'] : [])].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+      <tbody>
+        {rows.length === 0 && empty && <tr><td className="rt-empty" colSpan={canListen ? 11 : 10}>{empty}</td></tr>}
+        {rows.map((a) => {
+          const seconds = a.seconds + elapsed
+          return (
+            <tr key={a.id} className={'tone-' + tone(a.status, seconds)}>
+              <td>{a.station ?? '—'}</td><td>{a.user}</td><td>{a.team ?? '—'}</td><td>{a.status}{a.pause_code ? ' · ' + a.pause_code : ''}</td><td>{clock(seconds)}</td>
+              <td>{a.campaign ?? '—'}</td><td>{a.calls}</td><td>{a.customer ?? '—'}</td><td>{a.bot ?? '—'}</td><td>{a.in_groups ?? '—'}</td>
+              {canListen && <td className="rt-listen-cell">{a.status === 'INCALL' && a.id.startsWith('user:')
+                ? <button type="button" className="rt-listen-btn" title={'Listen to ' + a.user} aria-label={'Listen to ' + a.user}
+                    disabled={listen.isPending || wantListen || listenPhone.state === 'listening' || phoneDetails.isPending}
+                    onClick={() => startListen(Number(a.id.slice(5)))}><Headphones size={14} aria-hidden /></button>
+                : null}</td>}
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
+  )
   const metric = (value: number, label: string) => (
     <div className="rt-metric"><b>{value}</b><span>{label}</span></div>
   )
@@ -186,13 +180,7 @@ export default function Monitor() {
             {groups.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </label>
-        <label className="rt-inline">Dial Level:
-          <select aria-label="Dial level" value={level} onChange={(e) => setLevel(e.target.value)} disabled={!canTune}>
-            {level === '' && <option value="">—</option>}
-            {levels.map((v) => <option key={v} value={v}>{v}</option>)}
-          </select>
-        </label>
-        <button type="button" className="rt-apply" onClick={confirmApply} disabled={!canTune || !level || apply.isPending}>{apply.isPending ? 'Applying…' : 'Apply'}</button>
+        <DialerTune campaignId={parentCampaign} />
         <span className="rt-dialer"><i className={report.settings.dialer === 'ON' ? 'on' : ''} />DIALLER {report.settings.dialer}</span>
         <span className="rt-spacer" />
         <button type="button" className="rt-reload" onClick={() => void query.refetch()} disabled={query.isFetching}>RELOAD NOW</button>
@@ -205,7 +193,6 @@ export default function Monitor() {
           {socketLive ? 'Live updates connected' : 'Waiting for the live connection'} <i className={socketLive ? 'on' : 'warn'} />
         </span>
       </section>
-      {apply.isError && <p className="rt-error" role="alert">The dial level could not be saved. Reload and try again.</p>}
 
       <section className="rt-options">
         <div className="rt-scope"><b>Report options</b> · {report.scope.campaign_id ? report.scope.label : 'all campaigns'} · {report.scope.team ?? 'all user groups'} · all in-groups</div>
@@ -247,7 +234,7 @@ export default function Monitor() {
       <section className="rt-live" aria-label="Live counts">
         <div className="rt-grid">
           {metric(live.active_calls, 'current active calls')}
-          {metric(live.ringing, 'calls ringing')}
+          {metric(live.ringing, 'calls ringing' + (ringBots.length ? ' · bot ' + ringBots.join(', ') : ''))}
           {!hideWaiting && metric(live.waiting, 'calls waiting for agents')}
           {metric(live.connecting, 'calls being connected')}
           {metric(live.agents_logged_in, 'agents logged in')}
@@ -267,26 +254,15 @@ export default function Monitor() {
           </div>
         )}
         <p className="rt-caption">Agents Time On Calls · {agentsLabel} · {new Date(now).toLocaleString()}</p>
-        <table>
-          <thead><tr>{[...['STATION', 'USER', 'TEAM', 'STATUS', 'MM:SS', 'CAMPAIGN', 'CALLS', 'CUSTOMER', 'BOT', 'IN-GROUPS'], ...(canListen ? ['LISTEN'] : [])].map((h) => <th key={h}>{h}</th>)}</tr></thead>
-          <tbody>
-            {report.agents.length === 0 && <tr><td className="rt-empty" colSpan={canListen ? 11 : 10}>No agents are logged in.</td></tr>}
-            {report.agents.map((a) => {
-              const seconds = a.seconds + elapsed
-              return (
-                <tr key={a.id} className={'tone-' + tone(a.status, seconds)}>
-                  <td>{a.station ?? '—'}</td><td>{a.user}</td><td>{a.team ?? '—'}</td><td>{a.status}{a.pause_code ? ' · ' + a.pause_code : ''}</td><td>{clock(seconds)}</td>
-                  <td>{a.campaign ?? '—'}</td><td>{a.calls}</td><td>{a.customer ?? '—'}</td><td>{a.bot ?? '—'}</td><td>{a.in_groups ?? '—'}</td>
-                  {canListen && <td className="rt-listen-cell">{a.status === 'INCALL' && a.id.startsWith('user:')
-                    ? <button type="button" className="rt-listen-btn" title={'Listen to ' + a.user} aria-label={'Listen to ' + a.user}
-                        disabled={listen.isPending || wantListen || listenPhone.state === 'listening' || phoneDetails.isPending}
-                        onClick={() => startListen(Number(a.id.slice(5)))}><Headphones size={14} aria-hidden /></button>
-                    : null}</td>}
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
+        <div className={validators.length ? 'rt-split' : undefined}>
+          {agentTable(mainAgents, 'No agents are logged in.')}
+          {validators.length > 0 && (
+            <div className="rt-side">
+              <p className="rt-caption">Validators · {validators.length} logged in</p>
+              {agentTable(validators, '')}
+            </div>
+          )}
+        </div>
         <p className="rt-foot">{report.agents.length} agents logged in on all servers</p>
       </section>
 
