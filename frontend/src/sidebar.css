@@ -120,7 +120,7 @@
 .sidebar-toggle { display: none; }
 @media (min-width: 1001px) {
   :root .shell > .sidebar-toggle {
-    display: grid; place-items: center; position: fixed; z-index: 40; top: 64px;
+    display: grid; place-items: center; position: fixed; z-index: 60; top: 11px;
     left: calc(8px + var(--sidebar) - 15px); width: 30px; height: 30px; padding: 0; border-radius: 999px;
     border: 1px solid var(--rail-line, var(--line)); background: var(--surface, #fff); color: var(--rail-muted, var(--quiet));
     box-shadow: 0 2px 8px rgba(15, 23, 42, .16); cursor: pointer; transition: left .18s ease, background .12s, color .12s;
