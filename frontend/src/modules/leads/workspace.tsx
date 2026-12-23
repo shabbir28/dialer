@@ -191,12 +191,14 @@ export function Leads() {
     }}/>
   const activeRows=rows.filter(row=>listStatus(row)!=='Archived')
   const activeTotal=activeRows.reduce((sum,row)=>sum+(row.summary?.leads??0),0)
+  const dialingCount=activeRows.filter(row=>row.summary?.active!==false).length
+  const count=(n:number,one:string,many:string)=>n.toLocaleString()+' '+(n===1?one:many)
   const prefs=preferences.data?.settings
   return <div className="list-workspace">
     {list && <Button className="justify-self-start" variant="quiet" onClick={()=>setList(null)}>‹ Lead Lists</Button>}
     <PageHeader title={list?.name??'Lead Lists'} description={list?
       (list.summary?.leads??0)+' leads · '+(list.summary?.campaign??'No campaign'):
-      activeRows.length+' lists holding '+activeTotal+' leads.'}>
+      count(activeRows.length,'list','lists')+' · '+count(activeTotal,'lead','leads')+' · '+dialingCount+' dialing'}>
       {!list&&<Button disabled={lists.isFetching} onClick={()=>void lists.refetch()}>Refresh</Button>}
       {!list&&<Link to={prefix+'/search-lead'} className="btn btn-secondary">Search leads</Link>}
       {list&&editable&&<Button onClick={()=>setForm('settings')}>Edit</Button>}
@@ -207,65 +209,61 @@ export function Leads() {
     </PageHeader>
     {!list ? <>
       <section className="panel list-source" aria-label="Dialer source">
-        <div><strong>Agents are working on</strong>
-          <p className="list-note">{source.data==='bots'?'Bot calls only: agents take the calls the bots transfer to them. Lead files are not dialed.'
-            :source.data==='both'?'Bot calls and lead files: bots call, connected people go to agents, and lead lists switched on are dialed as well.'
-            :'Lead files only: agents dial the lists that are switched on. Bots are not connected yet, so bot calls start only when they are.'}</p></div>
+        <div><strong>Agents work on</strong>
+          <p className="list-note">{source.data==='bots'?'Calls the bots transfer to them. Lead lists are not dialed.'
+            :source.data==='both'?'Bot transfers, and the lead lists switched on below.'
+            :'The lead lists switched on below.'}</p></div>
         <div className="list-source-options" role="group" aria-label="Dialer source">
           {([['bots','Bot calls'],['lead_files','Lead files'],['both','Both']] as const).map(([value,label])=>
             <Button key={value} aria-pressed={source.data===value} variant={source.data===value?'primary':'secondary'}
               disabled={!canManage||savingSource||source.isPending} onClick={()=>void chooseSource(value)}>{label}</Button>)}
         </div>
       </section>
-      <RegisterSummary metrics={[{label:'Lists',value:activeRows.length},{label:'Enabled',value:activeRows.filter(row=>listStatus(row)==='Enabled').length},
-        {label:'Leads',value:activeTotal},{label:'Lists dialing',value:activeRows.filter(row=>row.summary?.active!==false).length}]}/>
-      <DataTable title="Lists" rows={rows} rowId={row=>row.id} pageSize={25} empty="No lead lists"
+      <DataTable title="Lists" className="ll-table" rows={rows} rowId={row=>row.id} pageSize={25} empty="No lead lists"
         searchPlaceholder="Search list, description or campaign" searchValue={row=>[row.name,row.summary?.description,row.summary?.campaign].join(' ')}
         filter={{label:'Status',segmented:true,options:['Enabled','Disabled','Archived'].map(value=>({value,label:value})),match:(row,value)=>listStatus(row)===value}}
         initialSort={{id:'id',direction:'asc'}} actionLabel={row=>row.name}
         columns={[
-          {id:'id',label:'List',value:row=>row.id,render:row=><div className="ll-name"><Button className="ll-id" variant="quiet" title="Open this list" onClick={()=>setList(row)}>#{row.id}</Button><span><b>{row.name}</b>{row.summary?.description&&<small>{row.summary.description}</small>}</span></div>},
-          {id:'leads',label:'Leads count',value:row=>row.summary?.leads??0},
-          {id:'dialed',label:'Dialed',value:row=>row.summary?.dialed??0,render:row=>{const dialed=row.summary?.dialed??0,total=row.summary?.leads??0
-            return <span className="nowrap" title={dialed+' of '+total+' leads have been called'}>{dialed.toLocaleString()} <small className="muted">{total>0?Math.round(dialed/total*100)+'%':'—'}</small></span>}},
-          {id:'call_time',label:'Call time',value:row=>row.summary?.call_time??'campaign'},
+          {id:'id',label:'List',value:row=>row.id,render:row=><button type="button" className="ll-name" title={'Open '+row.name+(row.summary?.description?'\n'+row.summary.description:'')} onClick={()=>setList(row)}>
+            <span className="ll-id">#{row.id}</span><span><b>{row.name}</b>
+              <small>{[row.summary?.last_call_at?'Last call '+new Date(row.summary.last_call_at).toLocaleString(undefined,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'Not called yet',
+                row.summary?.call_time&&row.summary.call_time!=='campaign'?'Calls '+row.summary.call_time:null,row.summary?.description].filter(Boolean).join(' · ')}</small></span></button>},
+          {id:'leads',label:'Leads dialed',value:row=>row.summary?.leads??0,render:row=>{const dialed=row.summary?.dialed??0,total=row.summary?.leads??0
+            const percent=total>0?Math.min(100,Math.round(dialed/total*100)):0
+            return <span className="ll-progress" title={dialed.toLocaleString()+' of '+total.toLocaleString()+' leads have been called'}>
+              <span><b>{dialed.toLocaleString()}</b> / {total.toLocaleString()}<small>{total>0?percent+'%':''}</small></span>
+              <i aria-hidden="true"><i style={{width:percent+'%'}}/></i></span>}},
           {id:'active',label:'Dialing',value:row=>row.summary?.active!==false?'Y':'N',render:row=><label className={'ll-switch'+(row.summary?.active!==false?' on':'')} title={row.summary?.active!==false?'Agents dial from this list':'This list is paused'}>
             <input type="checkbox" role="switch" aria-label={'Dial from '+row.name} checked={row.summary?.active!==false}
               disabled={!canManage||listStatus(row)==='Archived'||toggling===row.id} onChange={event=>void setDialing(row,event.target.checked)}/>
             <i aria-hidden="true"/><span>{row.summary?.active!==false?'On':'Paused'}</span></label>},
           {id:'dial_order',label:'Dial order',value:row=>row.summary?.dial_order==='random'?'Random':'Top to bottom',render:row=><select aria-label={'Dial order for '+row.name}
             value={row.summary?.dial_order??'top'} disabled={!canManage||listStatus(row)==='Archived'||toggling===row.id} onChange={event=>void setDialOrder(row,event.target.value as 'top'|'random')}>
-            <option value="top">Top to bottom</option><option value="random">Random</option></select>},
+            <option value="top" title="Top to bottom, as uploaded">In order</option><option value="random">Random</option></select>},
           {id:'consent',label:'Consent',value:row=>row.summary?.consent?.attested?'Attested':'Not attested',render:row=><span className="nowrap">
             {row.summary?.consent?.attested?<span className="ll-chip ok" title={row.summary.consent.evidence??''}>Attested</span>:<span className="ll-chip warn">Not attested</span>}
           </span>},
-          {id:'last_call',label:'Last call date',value:row=>row.summary?.last_call_at??'',render:row=>row.summary?.last_call_at?new Date(row.summary.last_call_at).toLocaleString(undefined,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'—'},
           {id:'campaign',label:'Campaign',value:row=>row.summary?.campaign??'Not on a campaign',render:row=>canPickCampaign&&listStatus(row)!=='Archived'?
             <select aria-label={'Campaign for '+row.name} value={row.summary?.campaign_id??''} disabled={assigning===row.id||campaigns.isPending}
               onChange={event=>void setCampaign(row,event.target.value)}>
-              <option value="">Not on a campaign</option>
+              <option value="">No campaign</option>
               {campaignParents.map(parent=><optgroup key={parent.id} label={parent.name}>
                 <option value={parent.id}>{parent.name} (whole campaign)</option>
                 {campaignGroups.filter(group=>group.parent_id===parent.id).map(group=><option key={group.id} value={group.id}>{parent.name} › {group.name}</option>)}
               </optgroup>)}
-            </select>:(row.summary?.campaign??'Not on a campaign')},
+            </select>:(row.summary?.campaign??<span className="muted">No campaign</span>)},
           {id:'vendor',label:'Lead vendor',value:row=>row.summary?.vendor??'No vendor',render:row=>canPickVendor&&listStatus(row)!=='Archived'?
             <select aria-label={'Lead vendor for '+row.name} value={row.summary?.vendor_id??''} disabled={vendoring===row.id||vendors.isPending}
               onChange={event=>void setVendor(row,event.target.value)}>
               <option value="">No vendor</option>
               {liveVendors.map(vendor=><option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}
-            </select>:(row.summary?.vendor??'No vendor')},
-          {id:'modify',label:'Modify',value:()=>'',render:row=>canManage&&listStatus(row)!=='Archived'?<Button className="text-link nowrap" variant="quiet" onClick={()=>{setList(row);setForm('settings')}}>MODIFY</Button>:<Button className="text-link" variant="quiet" onClick={()=>setList(row)}>VIEW</Button>},
+            </select>:(row.summary?.vendor??<span className="muted">No vendor</span>)},
         ]} actions={row=><>
-          <Button onClick={()=>setList(row)}>Open</Button>
-          {canManage&&listStatus(row)!=='Archived'&&<>
-            <Button onClick={()=>{setList(row);setForm('settings')}}>Edit</Button>
-            <Button onClick={()=>{setList(row);setForm('archiveList')}}>Archive list…</Button>
-          </>}
-          {canManage&&<Button variant="danger" onClick={()=>{setList(row);setForm('deleteList')}}>Delete list…</Button>}
+          {canManage&&listStatus(row)!=='Archived'?<Button onClick={()=>{setList(row);setForm('settings')}}>Edit</Button>:<Button onClick={()=>setList(row)}>Open</Button>}
           <Button disabled={exporting} onClick={()=>void exportLeads(row)}>Export leads</Button>
+          {canManage&&listStatus(row)!=='Archived'&&<Button onClick={()=>{setList(row);setForm('archiveList')}}>Archive list…</Button>}
+          {canManage&&<Button variant="danger" onClick={()=>{setList(row);setForm('deleteList')}}>Delete list…</Button>}
         </>}/>
-      <p className="list-note">Tick Dialing to switch a list on: active agents are handed its numbers one at a time. Sales counters require a campaign-level dialer feed.</p>
     </> : <>
       {list.summary?.description&&<p className="list-note">{list.summary.description}</p>}
       <Tabs label="Lead list details" value={tab} onChange={setTab}
