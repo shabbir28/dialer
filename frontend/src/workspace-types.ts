@@ -18,7 +18,7 @@ const roleOnly: Record<string, (path: string) => boolean> = {
   qa: (path) => ['/', '/access', '/agents', '/qa-reviews', '/recordings', '/call-history', '/reports', '/callbacks'].includes(path) || path.startsWith('/report-'),
 }
 const roleHidden: Record<string, string[]> = {
-  'campaign admin': ['/phones', '/carriers', '/organizations', '/organization-structure', '/time-clock', '/administration', '/settings', '/foundation'],
+  'campaign admin': ['/phones', '/carriers', '/organizations', '/organization-structure', '/time-clock', '/administration', '/settings', '/foundation', '/roles', '/api-keys', '/security'],
   'operations admin': ['/organizations', '/organization-structure', '/administration', '/settings', '/foundation'],
 }
 export function roleAllowsPage(user: { role: string; role_name?: string } | null | undefined, path: string) {

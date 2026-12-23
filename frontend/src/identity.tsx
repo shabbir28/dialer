@@ -498,8 +498,8 @@ export function UsersPage() {
   const { session, notify } = useWorkspace(),
     cache = useQueryClient()
   // A Team Lead manages the agents shown to them (the server checks each one); everyone else needs full user management.
-  const canManage = !!session?.permissions.includes('identity.users.manage') || !!session?.permissions.includes('identity.users.manage_team'),
-    canCreate = !!session?.permissions.includes('identity.users.manage') || !!session?.permissions.includes('identity.users.create_custom'),
+  const canManage = !!session?.permissions.includes('identity.users.manage') || !!session?.permissions.includes('identity.users.manage_team') || !!session?.permissions.includes('identity.users.manage_campaign'),
+    canCreate = !!session?.permissions.includes('identity.users.manage') || !!session?.permissions.includes('identity.users.create_custom') || !!session?.permissions.includes('identity.users.manage_campaign'),
     canRevoke = !!session?.permissions.includes('identity.sessions.revoke') || !!session?.permissions.includes('identity.users.manage_team')
   const [filters, setFilters] = useState<UserFilters>(noFilters)
   const [page, setPage] = useState(1)

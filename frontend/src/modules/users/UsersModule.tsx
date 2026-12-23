@@ -53,7 +53,9 @@ export function UsersModule() {
   const view = params.get('view') ?? ''
   const go = (next: Record<string, string>) => setParams(next, { replace: false })
   const perms = session?.permissions ?? []
-  const canCreate = perms.includes('identity.users.manage')
+  // A Campaign Admin adds and manages only the Team Leads and agents of their own campaign.
+  const isCampaignAdmin = perms.includes('identity.users.manage_campaign')
+  const canCreate = perms.includes('identity.users.manage') || isCampaignAdmin
   const canEdit = canCreate || perms.includes('identity.users.manage_team')
   const users = useQuery({ queryKey: ['identity', 'users-vici', session?.id], queryFn: ({ signal }) => readDirectory<Row>('/api/v1/identity/users', signal) })
   const org = orgId ? '/api/v1/organizations/' + orgId : null
@@ -65,7 +67,7 @@ export function UsersModule() {
   const refresh = () => cache.invalidateQueries({ queryKey: ['identity'] })
   const platformRoles = usePlatformRoles(canCreate)
   // QA, Campaign Admin and Operations Admin are roles made under Roles: their Add button shows once the role exists.
-  const addRoles = ADD_ROLES.filter((r) => r.key === 'super_admin' ? session?.role === 'super_admin'
+  const addRoles = ADD_ROLES.filter((r) => isCampaignAdmin ? r.key === 'agent' || r.key === 'team_lead' : r.key === 'super_admin' ? session?.role === 'super_admin'
     : r.level >= 4 && r.level <= 6 ? (platformRoles.data ?? []).some((role) => customLevel(role.name) === r.level) : true)
   const preset = ADD_ROLES.find((r) => r.key === params.get('role')) ?? ADD_ROLES[0]
 
@@ -91,7 +93,7 @@ export function UsersModule() {
       {users.isPending ? <Skeleton label="Loading users" />
         : users.isError ? <ErrorState message="Users could not be loaded." retry={() => void users.refetch()} />
         : (view === 'activity' || view === 'stats' || view === 'status' || view === 'time') && selected ? <UserActivity key={selected.id} id={selected.id} name={selected.name} onBack={() => go({})} />
-        : view === 'modify' && selected ? <ModifyUser key={selected.id} user={selected} canEdit={canEdit} canLevel={canCreate} group={groupOf(selected.id)} onChanged={refresh} go={go} />
+        : view === 'modify' && selected ? <ModifyUser key={selected.id} user={selected} canEdit={canEdit} canLevel={perms.includes('identity.users.manage')} group={groupOf(selected.id)} onChanged={refresh} go={go} />
         : <UserList rows={rows} groupOf={groupOf} canDelete={canCreate} selfId={session?.id} onDeleted={refresh} onOpen={(id, screen) => go({ view: screen, user: String(id) })} />}
       {view === 'add' && canCreate && (
         <Modal title={'Add a new ' + preset.label} editor onClose={() => go({})}>
@@ -108,7 +110,7 @@ function UserTable({ rows, groupOf, onOpen, canDelete, selfId, onDeleted }: { ro
   const paging = usePaging(rows, 10, 'users', true)
   const { orgId, session, notify } = useWorkspace()
   const cache = useQueryClient()
-  const canMove = !!session?.permissions.includes('identity.users.manage')
+  const canMove = !!session?.permissions.includes('identity.users.manage') || !!session?.permissions.includes('identity.users.manage_campaign')
   const campaignsQ = useQuery({ queryKey: ['identity', 'rank-campaigns', orgId], enabled: !!orgId, retry: false,
     queryFn: ({ signal }) => readDirectory<Campaign>('/api/v1/organizations/' + orgId + '/campaigns', signal) })
   const assignQ = useQuery({ queryKey: ['identity', 'campaign-assignments', orgId], enabled: !!orgId, retry: false,
@@ -384,6 +386,8 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
   const isLead = !customRole && levelRole(Number(level)) === 'team_lead'
   // QA is limited to the campaign, or to some of its user groups, chosen here.
   const isQa = !!customRole && ownLevel === 4
+  // A Campaign Admin belongs to one whole campaign (not to its user groups), chosen here.
+  const isCampaignAdmin = !!customRole && ownLevel === 5
   const picksGroups = isLead || isQa
   const groupHint = isQa ? 'QA sees only the agents, call history, recordings and dispositions of the groups ticked here. Tick none to cover the whole campaign.' : 'The Team Lead sees only the agents, calls and live status of the groups ticked here. Tick none to cover the whole campaign.'
   const pickCampaign = (value: string) => { setCampaign(value); setGroup(''); setLeadGroups([]) }
@@ -400,7 +404,7 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
     // A Team Lead handles one or more groups of the campaign (none ticked: the whole campaign); an agent sits in one group.
     const targets = picksGroups ? (leadGroups.length ? leadGroups : campaign ? [Number(campaign)] : []) : (group || campaign) ? [Number(group || campaign)] : []
     create.mutate({ name: name.trim(), email: email.trim(), password, level: Number(level), ...(works && !isLead && teamLead ? { teamLeadId: Number(teamLead) } : {}), ...(customRole ? { customRole, sendLevel: ownLevel !== undefined } : {}),
-      ...((works || isQa) && targets.length ? { campaigns: targets } : {}), ...(works && !isLead && inboundDid.trim() ? { inboundDid: inboundDid.replace(/\D/g, '') } : {}),
+      ...((works || isQa || isCampaignAdmin) && targets.length ? { campaigns: targets } : {}), ...(works && !isLead && inboundDid.trim() ? { inboundDid: inboundDid.replace(/\D/g, '') } : {}),
       ...(works && !isLead && outboundDid.trim() ? { outboundDid: outboundDid.replace(/\D/g, '') } : {}), ...(works && extension.trim() ? { extensionNumber: extension.trim() } : {}) })
   }
   return (
@@ -420,7 +424,7 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
         {customRole && ownLevel === undefined && <p className="au-note">This role decides what the account may do; it has no level number.</p>}
         {!customRole && !levelRole(Number(level)) && <p className="au-note warn">The {levelName(Number(level))} role does not exist yet. Create it under Roles first.</p>}
       </section>
-      {(works || isQa) && (
+      {(works || isQa || isCampaignAdmin) && (
         <section className="au-section" aria-label="Campaign">
           <h3>Campaign</h3>
           <div className="au-grid">
@@ -429,7 +433,7 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
                 <select value={teamLead} required={teamLeads.length > 0} onChange={(e) => pickTeamLead(e.target.value)}><option value="">{teamLeads.length ? 'Choose a Team Lead' : 'No Team Lead yet'}</option>{teamLeads.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
               </Field>
             )}
-            <Field label="Campaign">
+            <Field label="Campaign" hint={isCampaignAdmin ? 'The Campaign Admin runs this campaign only: its Team Leads, agents, user groups, calls and live monitoring. Nothing outside it is shown.' : undefined}>
               <select value={campaign} required onChange={(e) => pickCampaign(e.target.value)}><option value="">None</option>{topCampaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
             </Field>
             {picksGroups && (
@@ -438,7 +442,7 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
                 <GroupPicker groups={groups} chosen={leadGroups} onChange={setLeadGroups} campaign={!!campaign} who={isQa ? 'QA' : 'the Team Lead'} />
               </div>
             )}
-            {!picksGroups && (
+            {!picksGroups && !isCampaignAdmin && (
               <Field label="User group" hint="User groups are made inside a campaign. Leave it on the whole campaign to give no group.">
                 <select value={group} disabled={!campaign} onChange={(e) => setGroup(e.target.value)}>
                   <option value="">{!campaign ? 'Choose a campaign first' : groups.length ? 'Whole campaign (no group)' : 'No groups in this campaign'}</option>{groups.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}

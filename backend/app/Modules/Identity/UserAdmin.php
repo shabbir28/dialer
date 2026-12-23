@@ -43,12 +43,13 @@ final class UserAdmin
                     if (! isset($values['organization_id'])) {
                         throw ValidationException::withMessages(['organization_id' => ['Choose a workspace for this user.']]);
                     }
-                    $organization = DirectoryAccess::scope($actor, $values['organization_id'], 'manage', true);
+                    // A Campaign Admin is a member of the workspace without managing it: they may add people to their own campaign only.
+                    $organization = DirectoryAccess::scope($actor, $values['organization_id'], $actor->hasPermission(User::CAMPAIGN_ADMIN_PERMISSION) ? 'view' : 'manage', true);
                     if ($team !== null && !$organization->teams()->whereKey($team)->exists()) {
                         throw ValidationException::withMessages(['team_id' => ['Choose a user group in this workspace.']]);
                     }
                     if ($extension !== null || $extensionNumber !== null || $did !== null) {
-                        abort_unless($actor->hasPermission('carriers.manage', $organization->id), 403);
+                        abort_unless($actor->hasPermission('carriers.manage', $organization->id) || $actor->hasPermission(User::CAMPAIGN_ADMIN_PERMISSION), 403);
                         abort_unless($actor->hasPermission('organizations.read', $organization->id), 403);
                     }
                 } elseif (isset($values['organization_id'])) {
@@ -83,7 +84,7 @@ final class UserAdmin
                         if ($national === '' || $free->firstWhere('number', $national) !== null || $inventory->known($organization->id, $national) || isset($inventory->used($organization->id)[$national])) {
                             continue;
                         }
-                        abort_unless($actor->hasPermission('inbound.manage', $organization->id), 403);
+                        abort_unless($actor->hasPermission('inbound.manage', $organization->id) || $actor->hasPermission(User::CAMPAIGN_ADMIN_PERMISSION), 403);
                         $entry = $inventory->register($organization->id, $national, $actor->id);
                         $free->push($entry);
                         AuditTrail::record($request, 'inbound.destination_registered', 'organization:'.$organization->id, $entry['destination_id']);
@@ -191,6 +192,7 @@ final class UserAdmin
             };
             // A Team Lead may act on their own agents; the policy below checks which ones.
             $allowed[] = 'identity.users.manage_team';
+            $allowed[] = User::CAMPAIGN_ADMIN_PERMISSION;
             abort_unless($actor && collect($allowed)->contains(fn (string $permission) => $actor->hasPermission($permission)), 403);
             $user = $users->get($id);
             abort_unless($user, 404);
