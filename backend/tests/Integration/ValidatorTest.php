@@ -72,6 +72,16 @@ final class ValidatorTest extends WorkspaceTestCase
         $text = (string) file_get_contents($queues);
         self::assertStringNotContainsString('member => PJSIP/4001', $text, 'a validator is never rung by a queue');
         self::assertStringContainsString('member => PJSIP/4002', $text);
+        // A caller who rings an agent's own number and gets no answer waits in that agent's campaign queue, not in another campaign's.
+        $agentLine = DB::table('configuration_records')->where('organization_id', $org)->where('kind', 'extension-profiles')->where('fields->number', '4002')->first();
+        DB::table('configuration_records')->where('id', $agentLine->id)->update(['fields' => json_encode(array_merge(json_decode($agentLine->fields, true), ['caller_id' => '2055550142']))]);
+        $validatorLine = DB::table('configuration_records')->where('organization_id', $org)->where('kind', 'extension-profiles')->where('fields->number', '4001')->first();
+        DB::table('configuration_records')->where('id', $validatorLine->id)->update(['fields' => json_encode(array_merge(json_decode($validatorLine->fields, true), ['caller_id' => '2055550143']))]);
+        app(\App\Modules\Agents\ExtensionRouting::class)->sync();
+        $plan = (string) file_get_contents($routes);
+        self::assertMatchesRegularExpression('/exten => 2055550142,1,NoOp.*\n(?: same => n,MixMonitor.*\n)? same => n,Dial\(PJSIP\/4002,30\)\n same => n,Queue\(org'.$org.'c'.$campaign.',,,,60\)/', $plan);
+        // A validator's own number rings only them; with no answer the caller hears a message and never reaches anyone else.
+        self::assertMatchesRegularExpression('/exten => 2055550143,1,NoOp.*\n(?: same => n,MixMonitor.*\n)? same => n,Dial\(PJSIP\/4001,40\)\n same => n,Answer\(\)\n same => n,Playback\(vm-nobodyavail/', $plan);
         array_map('unlink', [$queues, $routes]);
     }
 }
