@@ -37,6 +37,10 @@ final class SoftphoneAutoController
         if (!$actor->isSuperAdmin() && ($ownLeadsOnly || $actor->hasPermission('campaigns.read', $organization)) && class_exists(CampaignAccess::class)) {
             $campaignIds = app(CampaignAccess::class)->ids($actor, $organization);
         }
+        // A validator is never given a lead from the list; they only take calls that are transferred to them.
+        if (\App\Modules\Agents\Validators::is($organization, (int) $actor->getKey())) {
+            return ApiResponse::success($request, ['mode' => 'simulation', 'lead' => null])->header('Cache-Control', 'private, no-store');
+        }
         // Next-Dial My Callbacks: a callback that is due to this agent is dialed before the next ordinary lead.
         $due = $callbacks->dueSubjects($actor, $organization);
         $lead = $due === [] ? null : $leads->next($organization, 0, $campaignIds, $due);

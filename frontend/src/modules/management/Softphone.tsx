@@ -195,13 +195,15 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const campaignRules = useQuery({
     queryKey: ['softphone-campaign-settings', org, session?.id],
     enabled: assignment.isSuccess,
-    queryFn: async ({ signal }) => (await apiRequest<{ settings: Record<string, string> | null; group: Record<string, string> | null }>(base + '/campaign-settings', { signal })).data,
+    queryFn: async ({ signal }) => (await apiRequest<{ settings: Record<string, string> | null; group: Record<string, string> | null; validator?: boolean }>(base + '/campaign-settings', { signal })).data,
   })
   const rules = campaignRules.data?.settings ?? null
   // The user group's transfer options (null: the group was not set up on the VICIdial screens, so nothing is hidden).
   const blindAllowed = campaignRules.data?.group?.agent_xfer_blind_transfer !== 'N'
   const warmAllowed = campaignRules.data?.group?.agent_xfer_consultative !== 'N'
-  const notesOn = rules?.per_call_notes !== 'DISABLED'
+  // Every agent has the notes card. A validator also sees the queue and accepts or rejects each call.
+  const notesOn = true
+  const validator = campaignRules.data?.validator === true
   const dispoMode = rules?.disable_dispo_screen ?? 'DISPO_ENABLED'
   const [wrapUntil, setWrapUntil] = useState(0)
   const [clockNow, setClockNow] = useState(() => Date.now())
@@ -978,7 +980,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       </PageHeader>}
       {assignment.isError && <ErrorState message={assignment.error.message} retry={() => void assignment.refetch()} />}
       <div className="phone-layout">
-        <SoftphoneQueue org={org} onTake={() => { takeAt.current = Date.now() }} auto={offerReady && !pauseRequested.current} />
+        <SoftphoneQueue org={org} onTake={() => { takeAt.current = Date.now() }} auto={offerReady && !pauseRequested.current} manual={validator} ready={offerReady && !pauseRequested.current} />
         <section className="panel phone" aria-label="Phone">
           <header>
             <div className="phone-line">
@@ -1127,8 +1129,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
               {rules?.comments_all_tabs === 'ENABLED' && leadComments && <p className="phone-note-hint" role="note">Lead comments: {leadComments}</p>}
               {phase === 'incoming' && (
                 <div className="phone-pair">
-                  <button type="button" className="phone-call" onClick={answer}><Phone size={18} />Answer</button>
-                  {allows('hangup') && <button type="button" className="phone-hangup" disabled={requestingAction} onClick={() => void authorized('hangup', () => { endedByAgent.current = true; if (liveRef.current) { liveRef.current = false; setLiveMode(false); browser.declineIncoming() } finish('declined') })}><PhoneOff size={18} />Decline</button>}
+                  <button type="button" className="phone-call" onClick={answer}><Phone size={18} />{validator ? 'Accept' : 'Answer'}</button>
+                  {allows('hangup') && <button type="button" className="phone-hangup" disabled={requestingAction} onClick={() => void authorized('hangup', () => { endedByAgent.current = true; if (liveRef.current) { liveRef.current = false; setLiveMode(false); browser.declineIncoming() } finish('declined') })}><PhoneOff size={18} />{validator ? 'Reject' : 'Decline'}</button>}
                 </div>
               )}
               {(phase === 'connected' || phase === 'dialing') && lead.data && (

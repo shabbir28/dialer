@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Check, ListOrdered, X } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
@@ -10,12 +11,16 @@ type QueueState = { receives: boolean; total: number; calls: QueueCall[] }
  * Calls waiting in a queue, oldest first. The agent does not see the list: as soon as the phone is free (the last call is over and
  * its disposition saved) the oldest waiting call is connected by itself. Refreshes every few seconds.
  */
-export function SoftphoneQueue({ org, auto = false, onTake }: {
+export function SoftphoneQueue({ org, auto = false, onTake, manual = false, ready = false }: {
   org: number
   /** The phone is free: not on a call, not in wrap-up, not paused, and able to receive. The oldest waiting call is taken. */
   auto?: boolean
   /** A call was just taken: the ring that follows is that call and is connected without an Answer press. */
   onTake?: () => void
+  /** A validator: the waiting calls are listed on a card and each one is accepted or rejected by hand, never taken by itself. */
+  manual?: boolean
+  /** The phone can take a call now (the Accept button is enabled). */
+  ready?: boolean
 }) {
   const { session } = useWorkspace()
   const queue = useQuery({
@@ -33,14 +38,38 @@ export function SoftphoneQueue({ org, auto = false, onTake }: {
   const tried = useRef(new Map<number, number>())
   const next = queue.data?.receives ? queue.data.calls.find(call => (tried.current.get(call.id) ?? 0) < Date.now() - 10_000) : undefined
   const nextId = next?.id
+  const [rejected, setRejected] = useState<number[]>([])
   useEffect(() => {
-    if (!auto || nextId === undefined || take.isPending) return
+    if (manual || !auto || nextId === undefined || take.isPending) return
     // A short, slightly random pause: the last call's wrap-up settles first, and agents who are free together do not all grab the same call.
     const timer = window.setTimeout(() => {
       tried.current.set(nextId, Date.now())
       take.mutate(nextId)
     }, 1200 + Math.floor(Math.random() * 800))
     return () => window.clearTimeout(timer)
-  }, [auto, nextId, take.isPending]) // eslint-disable-line react-hooks/exhaustive-deps
-  return null
+  }, [manual, auto, nextId, take.isPending]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!manual) return null
+  const waiting = (queue.data?.calls ?? []).filter(call => !rejected.includes(call.id))
+  return (
+    <aside className="phone-notes phone-queue" aria-label="Queue" style={{ gridColumn: '1 / -1', position: 'static' }}>
+      <header>
+        <ListOrdered aria-hidden="true" size={18} />
+        <h2>Queue</h2>
+        <small role="status">{waiting.length} waiting</small>
+      </header>
+      {waiting.length === 0 ? <p>No calls are waiting. A call rings here first; you accept or reject it.</p> : (
+        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>
+          {waiting.map(call => (
+            <li key={call.id} style={{ display: 'flex', alignItems: 'center', gap: 10, justifyContent: 'space-between' }}>
+              <span>{call.queue} · {call.number ?? 'Unknown number'} · waiting {call.waiting_seconds}s</span>
+              <span style={{ display: 'flex', gap: 6 }}>
+                <button type="button" className="phone-call" disabled={!ready || take.isPending} onClick={() => take.mutate(call.id)}><Check size={16} />Accept</button>
+                <button type="button" className="phone-hangup" onClick={() => setRejected(list => [...list, call.id])}><X size={16} />Reject</button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </aside>
+  )
 }

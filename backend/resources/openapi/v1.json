@@ -59683,9 +59683,13 @@
                       "required": [
                         "campaign",
                         "settings",
+                        "validator",
                         "group"
                       ],
                       "properties": {
+                        "validator": {
+                          "type": "boolean"
+                        },
                         "campaign": {
                           "type": [
                             "object",
