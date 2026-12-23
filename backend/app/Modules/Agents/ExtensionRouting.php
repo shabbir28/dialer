@@ -39,6 +39,7 @@ final class ExtensionRouting
             $superAdmins = DB::table('users')->whereIn('platform_role', ['admin', 'team_lead'])->pluck('id')->flip();
             $extensionOf = [];
             $ownerOf = [];
+            $sharing = [];
             // Validators never take queue calls (auto-dialed customers or campaign lines): they get only calls to their own number and transfers.
             $validators = [];
             foreach ($rows->pluck('organization_id')->unique() as $organizationId) {
@@ -57,6 +58,9 @@ final class ExtensionRouting
                     $ownerOf[$number] = [(int) $row->organization_id, (int) ($row->fields['assigned_user_id'] ?? 0)];
                 }
                 $did = $this->did((string) ($row->fields['caller_id'] ?? ''));
+                if ($did !== null) {
+                    $sharing[$did] = ($sharing[$did] ?? 0) + 1;
+                }
                 if ($did !== null && preg_match('/^[0-9]{2,8}$/D', $number) === 1) {
                     if (!isset($voice[$did]) && !isset($assigned[$did])) {
                         $routes[$did] ??= $number;
@@ -64,6 +68,13 @@ final class ExtensionRouting
                 }
             }
             [$queueDids, $campaignQueues] = $this->campaignRoutes($extensionOf);
+            // A number that belongs to one person (assigned to their extension, or their own caller ID that nobody else uses) rings that person
+            // first, even when the number is also listed on a campaign. Only a number shared by several extensions stays a campaign line.
+            foreach (array_keys($queueDids) as $did) {
+                if (isset($assigned[$did]) || (isset($routes[$did]) && ($sharing[$did] ?? 0) === 1)) {
+                    unset($queueDids[$did]);
+                }
+            }
             // A call to an agent's number that the agent does not answer waits in the queue of the agent's own campaign only: never in
             // another campaign's queue. An agent without a campaign gets the "not available" message instead.
             $waiting = [];
