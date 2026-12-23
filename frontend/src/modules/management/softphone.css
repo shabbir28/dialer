@@ -471,3 +471,10 @@ input.xfer-number::placeholder { color: var(--quiet); font-weight: 400; letter-s
 .phone-queue-list li .phone-queue-actions .phone-call { background: #0f8a5f; color: #fff; }
 .phone-queue-list li .phone-queue-actions .phone-hangup { background: #c8423d; color: #fff; }
 .phone-queue-list li .phone-queue-actions button:disabled { opacity: .5; }
+
+/* Waiting-call card: text never clipped. */
+.phone-queue .phone-waiting { padding: 8px; }
+.phone-queue .phone-waiting-actions { flex-wrap: wrap; }
+.phone-queue .phone-waiting-actions button { flex: 1 1 auto; min-width: 0; padding: 6px 10px; font-size: 11.5px; }
+.phone-queue .phone-waiting-actions .phone-accept-waiting { flex: 2 1 130px; }
+.phone-queue .phone-waiting-actions .phone-reject-waiting { flex: 1 1 70px; }

@@ -65,9 +65,9 @@ export function SoftphoneQueue({ org, auto = false, onTake, manual = false, read
       </header>
       {incoming && (
         <div className="phone-waiting" role="alert">
-          <p><PhoneIncoming size={15} /><span>Another call is waiting</span><strong>{incoming.from}</strong></p>
+          <p><PhoneIncoming size={14} /><span>Another call is waiting</span><strong>{incoming.from}</strong></p>
           <div className="phone-waiting-actions">
-            <button type="button" className="phone-accept-waiting" title="Accepting ends the call you are on" disabled={incoming.busy} onClick={incoming.onAccept}><Check size={14} />Accept &amp; end current</button>
+            <button type="button" className="phone-accept-waiting" title="Accepting ends the call you are on" disabled={incoming.busy} onClick={incoming.onAccept}><Check size={13} />Accept current call</button>
             <button type="button" className="phone-reject-waiting" onClick={incoming.onReject}><X size={14} />Reject</button>
           </div>
         </div>

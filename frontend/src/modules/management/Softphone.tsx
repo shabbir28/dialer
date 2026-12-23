@@ -802,7 +802,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   }
   // Ringing tone made in this browser every 3 seconds for as long as the call is not connected: until the customer picks up.
   useEffect(() => {
-    if (!liveMode || (phase !== 'ringing' && phase !== 'dialing' && phase !== 'incoming')) return
+    if (!liveMode || (phase !== 'ringing' && phase !== 'dialing' && phase !== 'incoming') || browser.waiting) return
     // A call coming in has its own ringtone (a short melody); a call going out plays the usual ringing-back tone.
     const tone = () => {
       if (phase !== 'incoming') { play([440, 480], 1000); return }
@@ -813,16 +813,14 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     tone()
     const ring = window.setInterval(tone, phase === 'incoming' ? 3200 : 3000)
     return () => window.clearInterval(ring)
-  }, [liveMode, phase, sound]) // eslint-disable-line react-hooks/exhaustive-deps
-  // One small beep when a call ends, and one when another call starts waiting during a call (never a ring).
+  }, [liveMode, phase, sound, !!browser.waiting]) // eslint-disable-line react-hooks/exhaustive-deps
+  // One small beep when a call ends (never a ring).
   const lastPhase = useRef<Phase>('idle')
   useEffect(() => {
     if (phase === 'wrapup' && lastPhase.current !== 'wrapup') play([620], 110)
     lastPhase.current = phase
   }, [phase]) // eslint-disable-line react-hooks/exhaustive-deps
-  const waitingFrom = browser.waiting?.from
-  // Very quiet and slow, so the agent on the call is not disturbed.
-  useEffect(() => { if (waitingFrom) play.note(523, 0, 900, 0.035) }, [waitingFrom]) // eslint-disable-line react-hooks/exhaustive-deps
+  // A call that waits while the agent is on a call makes no sound at all: the Queue card shows it, and the call in progress is never disturbed.
   const answeredAt = call?.answeredAt
   useEffect(() => {
     if (phase !== 'connected' || !answeredAt) return
