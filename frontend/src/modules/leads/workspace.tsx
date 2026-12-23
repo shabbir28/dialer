@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ResourceSettingsEditor } from '../ResourceSettingsEditor'
-import { ClipboardList, Download, FilePlus2, ListPlus } from 'lucide-react'
+import { ClipboardList, Download, Eye, FilePlus2, ListPlus, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
 import { z } from 'zod'
 import { useQueryClient, useQuery } from '@tanstack/react-query'
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
@@ -38,6 +38,32 @@ interface ImportReport {
 interface Comparison {
   total_differences: number
   differences: { subject_ref: string; reason: string }[]
+}
+/** A list's actions behind one "…" button: a small menu that closes on a pick, a click outside, Escape or scrolling. */
+function ListActions({ name, items }: { name: string; items: { label: string; icon: typeof Eye; danger?: boolean; disabled?: boolean; run: () => void }[] }) {
+  const button = useRef<HTMLButtonElement>(null)
+  const [at, setAt] = useState<{ top: number; right: number } | null>(null)
+  useEffect(() => {
+    if (!at) return
+    const close = () => setAt(null)
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { close(); button.current?.focus() } }
+    const away = (event: MouseEvent) => { if (!(event.target as Element).closest('.ll-menu, .ll-more')) close() }
+    document.addEventListener('mousedown', away)
+    document.addEventListener('keydown', escape)
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('resize', close)
+    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', escape); window.removeEventListener('scroll', close, true); window.removeEventListener('resize', close) }
+  }, [at])
+  return <>
+    <button ref={button} type="button" className="ll-more" aria-haspopup="menu" aria-expanded={!!at} aria-label={'Actions for ' + name} title="Actions"
+      onClick={() => { const r = button.current?.getBoundingClientRect(); setAt(at || !r ? null : { top: r.bottom + 4, right: window.innerWidth - r.right }) }}>
+      <MoreHorizontal aria-hidden="true" />
+    </button>
+    {at && <div className="ll-menu" role="menu" aria-label={'Actions for ' + name} style={{ top: at.top, right: at.right }}>
+      {items.map(item => <button key={item.label} type="button" role="menuitem" className={item.danger ? 'danger' : undefined} disabled={item.disabled}
+        onClick={() => { setAt(null); item.run() }}><item.icon aria-hidden="true" />{item.label}</button>)}
+    </div>}
+  </>
 }
 function listStatus(list: List) {
   if (list.summary?.archived) return 'Archived'
@@ -260,12 +286,13 @@ export function Leads() {
                 {liveVendors.map(vendor=><option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}
               </select>:<small className="muted">{row.summary?.vendor??'No vendor'}</small>}
             </div>}},
-        ]} actions={row=><>
-          {canManage&&listStatus(row)!=='Archived'?<Button onClick={()=>{setList(row);setForm('settings')}}>Edit</Button>:<Button onClick={()=>setList(row)}>Open</Button>}
-          <Button disabled={exporting} onClick={()=>void exportLeads(row)}>Export leads</Button>
-          {canManage&&listStatus(row)!=='Archived'&&<Button onClick={()=>{setList(row);setForm('archiveList')}}>Archive list…</Button>}
-          {canManage&&<Button variant="danger" onClick={()=>{setList(row);setForm('deleteList')}}>Delete list…</Button>}
-        </>}/>
+          {id:'actions',label:'Actions',sortable:false,value:()=>'',render:row=><ListActions name={row.name} items={[
+            {label:'Open list',icon:Eye,run:()=>setList(row)},
+            ...(canManage&&listStatus(row)!=='Archived'?[{label:'Edit settings',icon:Pencil,run:()=>{setList(row);setForm('settings')}}]:[]),
+            {label:exporting?'Exporting…':'Export leads',icon:Download,disabled:exporting,run:()=>void exportLeads(row)},
+            ...(canManage?[{label:'Delete list…',icon:Trash2,danger:true,run:()=>{setList(row);setForm('deleteList')}}]:[]),
+          ]}/>},
+        ]}/>
     </> : <>
       {list.summary?.description&&<p className="list-note">{list.summary.description}</p>}
       <Tabs label="Lead list details" value={tab} onChange={setTab}

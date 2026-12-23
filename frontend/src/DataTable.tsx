@@ -14,6 +14,8 @@ export interface Column<T> {
   label: string
   value: (item: T) => string | number
   render?: (item: T) => ReactNode
+  /** false: the header is a plain label (a column of controls, such as row actions). */
+  sortable?: boolean
 }
 
 /** A row's actions side by side as icons (hover for the word); no pop-up menu to open first. */
@@ -283,10 +285,10 @@ export function DataTable<T>({
                     key={c.id}
                     data-column={c.id}
                     aria-sort={
-                      sort?.id === c.id ? (sort.direction === 'asc' ? 'ascending' : 'descending') : 'none'
+                      c.sortable === false ? undefined : sort?.id === c.id ? (sort.direction === 'asc' ? 'ascending' : 'descending') : 'none'
                     }
                   >
-                    <button
+                    {c.sortable === false ? c.label : <button
                       type="button"
                       onClick={() => {
                         setPage(1)
@@ -306,7 +308,7 @@ export function DataTable<T>({
                       ) : (
                         <ArrowUpDown />
                       )}
-                    </button>
+                    </button>}
                   </th>
                 ))}
                 {actions && <th data-column="row-actions">Actions</th>}
