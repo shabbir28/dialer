@@ -1190,8 +1190,6 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
             <form onSubmit={submit} className="phone-body">
               {mode === 'active' ? <>
                 <p role="status" className="phone-wait">{autoNotice && !autoNotice.startsWith('No eligible') ? autoNotice + ' Choose Manual to dial a number yourself.' : 'Active: you will receive customer calls. Please wait.'}</p>
-                {/* The keypad is on in Active too: during a call its keys go into the call (for a menu on the other side). */}
-                {keypad}
               </> : canDial ? <>
                 <div className="phone-display">
                   <input aria-label="Number to call" placeholder="Enter number" value={number} maxLength={36} autoComplete="off"
@@ -1245,17 +1243,6 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                   <summary>Script · {script.data.name}</summary>
                   <ScriptFrame html={script.data.html} color={script.data.color} />
                 </details>
-              )}
-              {/* The keypad stays on for the whole call, ringing or connected, in Manual and in Active: it is how a menu (IVR) on the other side is answered. */}
-              {live && panel !== 'transfer' && warm !== 'consulting' && (
-                <section className="phone-dtmf" aria-label="Keypad for the call">
-                  <div className="phone-sent"><input aria-label="Digits sent" readOnly value={sent} placeholder="Send tones" inputMode="none" autoComplete="off"
-                    onKeyDown={(event) => {
-                      if (/^[0-9*#]$/.test(event.key)) { event.preventDefault(); press(event.key) }
-                      else if (event.key === 'Backspace') { event.preventDefault(); setSent(value => value.slice(0, -1)) }
-                    }} />{sent && <><button type="button" aria-label="Erase last digit" onClick={() => setSent(value => value.slice(0, -1))}><Delete size={18} /></button><button type="button" onClick={() => setSent('')}>Clear</button></>}</div>
-                  {keypad}
-                </section>
               )}
               {phase === 'connected' && (
                 <>
