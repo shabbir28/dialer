@@ -55,9 +55,9 @@ export function TrunkHealthPanel({ health }: { health: UseQueryResult<{ data: Tr
         <h3>Recent call errors</h3>
         <table className="data-table">
           <caption className="sr-only">Calls on a trunk that did not connect</caption>
-          <thead><tr><th>Time</th><th>Number</th><th>Result</th><th>Where</th><th>Why it did not reach</th><th>Seconds</th></tr></thead>
+          <thead><tr><th>Time</th><th>Number</th><th>Result</th><th>Where</th><th>Why it did not reach</th><th>Ping</th><th>Seconds</th></tr></thead>
           <tbody>
-            {data.errors.length === 0 && <tr><td colSpan={6}>No failed calls on a trunk in the last 7 days.</td></tr>}
+            {data.errors.length === 0 && <tr><td colSpan={7}>No failed calls on a trunk in the last 7 days.</td></tr>}
             {data.errors.map((error, index) => <tr key={error.at + index}>
               <td className="th-when">{when.format(new Date(error.at))}<small>{error.direction === 'inbound' ? 'Inbound' : 'Outbound'} · {error.trunk}</small></td>
               <td className="th-nowrap">{error.number ?? '—'}</td>
@@ -65,11 +65,12 @@ export function TrunkHealthPanel({ health }: { health: UseQueryResult<{ data: Tr
               <td><span className={'th-side th-side-' + SIDES[error.side][1]}>{SIDES[error.side][0]}</span></td>
               <td className="th-why">{error.reason}{(error.cause || error.ringing !== null) && <small>
                 {[error.cause, error.ringing === null ? null : error.ringing ? 'Ringing was reported' : 'No ringing reported'].filter(Boolean).join(' · ')}</small>}</td>
+              <td className="th-nowrap">{latencyLabel(data, error.trunk)}</td>
               <td>{error.seconds}</td>
             </tr>)}
           </tbody>
         </table>
-        <p className="text-muted">Latency is one SIP OPTIONS probe to the trunk (no call is placed). Errors are this workspace's calls of the last 7 days that did not reach the other party, explained from what the call server reported (dial result, hangup cause, ringing). Checked {when.format(new Date(data.checked_at))}.</p>
+        <p className="text-muted">Latency, and the Ping of each call, is one SIP OPTIONS probe to the trunk (no call is placed); a call's Ping is the trunk's latest reading. Errors are this workspace's calls of the last 7 days that did not reach the other party, explained from what the call server reported (dial result, hangup cause, ringing). Checked {when.format(new Date(data.checked_at))}.</p>
       </>}
     </section>
   )

@@ -1135,6 +1135,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                 <span className="phone-chip phone-direction">{call.direction === 'inbound' ? 'Incoming' : 'Outgoing'}</span>
                 <span className="phone-chip phone-number">{call.number}</span>
                 <span className="phone-chip phone-timer" role="status">{phase === 'connected' ? state + ' · ' + clock(seconds) : state}</span>
+                {liveMode && browser.pingMs !== null && <span className="phone-chip phone-ping" role="status" title="Round trip time between your browser and the call server">Ping {browser.pingMs} ms</span>}
               </div>
               {statusLine && <p className="phone-note-hint">{statusLine}</p>}
               {rules?.comments_all_tabs === 'ENABLED' && leadComments && <p className="phone-note-hint" role="note">Lead comments: {leadComments}</p>}
