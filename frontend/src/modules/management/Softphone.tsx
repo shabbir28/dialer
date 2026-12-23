@@ -45,6 +45,7 @@ const stamp = () => new Date().toISOString().slice(0, 19) + 'Z'
 // Local tones only: generated in this browser and never sent anywhere.
 function useTones(enabled: boolean) {
   const context = useRef<AudioContext | null>(null)
+  const scheduled = useRef(new Set<OscillatorNode>())
   useEffect(() => () => { void context.current?.close() }, [])
   const audio = () => {
     if (!enabled || typeof AudioContext === 'undefined') return null
@@ -85,9 +86,16 @@ function useTones(enabled: boolean) {
       oscillator.connect(part); part.connect(gain)
       oscillator.start(start)
       oscillator.stop(start + milliseconds / 1000 + 0.05)
+      scheduled.current.add(oscillator)
+      oscillator.onended = () => { scheduled.current.delete(oscillator) }
     }
   }
-  return Object.assign(play, { note })
+  /** Cuts every note that is still sounding or waiting to sound (the ringtone stops at once when the call is answered or ends). */
+  const silence = () => {
+    for (const oscillator of scheduled.current) { try { oscillator.stop() } catch { /* already stopped */ } }
+    scheduled.current.clear()
+  }
+  return Object.assign(play, { note, silence })
 }
 
 /** A small dial pad for the transfer panel (shown on outbound calls only): the digits narrow the extension list (or fill the number box), so no keyboard is needed. */
@@ -812,7 +820,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     }
     tone()
     const ring = window.setInterval(tone, phase === 'incoming' ? 4600 : 3000)
-    return () => window.clearInterval(ring)
+    return () => { window.clearInterval(ring); play.silence() }
   }, [liveMode, phase, sound, !!browser.waiting]) // eslint-disable-line react-hooks/exhaustive-deps
   // One small beep when a call ends (never a ring).
   const lastPhase = useRef<Phase>('idle')
