@@ -46,6 +46,10 @@ final class LeadBulkTest extends WorkspaceTestCase
 
         $this->postJson($url, ['mode' => 'preview', 'provenance' => 'lab', 'rows' => [['first_name' => 'x']]])->assertUnprocessable();
         $this->postJson($url, ['mode' => 'preview', 'provenance' => 'lab', 'rows' => [['phone_number' => '13527764029', 'Bad Key' => 'x']]])->assertUnprocessable();
+        foreach ([[['phone_number' => '13527764029', 'city' => str_repeat('x', 121)]], [['phone_number' => '13527764029', 'city' => ['x']]], [['phone_number' => 13527764029]],
+            [['phone_number' => '   ']], [['phone_number' => '1'.str_repeat('3', 40)]], [array_fill_keys(array_map(fn (int $i): string => 'f'.$i, range(1, 30)), 'x') + ['phone_number' => '13527764029']], ['13527764029']] as $bad) {
+            $this->postJson($url, ['mode' => 'preview', 'provenance' => 'lab', 'rows' => $bad])->assertUnprocessable()->assertJsonPath('error.code', 'validation_failed');
+        }
     }
 
     public function test_a_list_is_deleted_for_good_with_its_leads_only_after_confirming_and_when_it_is_not_dialing(): void

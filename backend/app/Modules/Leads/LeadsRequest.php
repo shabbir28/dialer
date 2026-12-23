@@ -20,6 +20,29 @@ final class LeadsRequest extends ApiRequest
             true;
     }
 
+    /** Each row is a set of at most MAX_FIELDS fields with a phone number (40 characters at most) and text values of 120 at most. */
+    private static function bulkRows(string $attribute, mixed $rows, \Closure $fail): void
+    {
+        foreach (is_array($rows) ? $rows : [] as $index => $row) {
+            $at = 'Row '.((int) $index + 1);
+            if (! is_array($row) || $row === [] || count($row) > LeadBulkImport::MAX_FIELDS) {
+                $fail($at.' must hold between 1 and '.LeadBulkImport::MAX_FIELDS.' fields.');
+                return;
+            }
+            $phone = $row['phone_number'] ?? null;
+            if (! is_string($phone) || trim($phone) === '' || mb_strlen($phone) > 40) {
+                $fail($at.' needs a phone number of at most 40 characters.');
+                return;
+            }
+            foreach ($row as $value) {
+                if ($value !== null && (! is_string($value) || mb_strlen($value) > 120)) {
+                    $fail($at.' has a value that is not text of at most 120 characters.');
+                    return;
+                }
+            }
+        }
+    }
+
     public function rules(): array
     {
         $fields = ['attributes' => ['sometimes', 'array', 'max:30'], 'attributes.*' => ['string', 'max:120']];
@@ -73,10 +96,8 @@ final class LeadsRequest extends ApiRequest
                 'phone_length' => ['sometimes', 'nullable', 'integer:strict', 'between:6,14'],
                 'usacan_check' => ['sometimes', Rule::in(['none', 'areacode'])],
                 'state_conversion' => ['sometimes', 'boolean:strict'],
-                'rows' => ['required', 'array', 'list', 'min:1', 'max:'.LeadBulkImport::MAX_ROWS],
-                'rows.*' => ['array', 'min:1', 'max:'.LeadBulkImport::MAX_FIELDS],
-                'rows.*.phone_number' => ['required', 'string', 'max:40'],
-                'rows.*.*' => ['nullable', 'string', 'max:120'],
+                // One pass over the rows instead of a wildcard rule per cell: the same limits, many times faster on 2,000 rows.
+                'rows' => ['required', 'array', 'list', 'min:1', 'max:'.LeadBulkImport::MAX_ROWS, self::bulkRows(...)],
             ],
             'vendor' => ['vendor_id' => ['present', 'nullable', 'integer:strict', 'min:1']],
             'campaign' => ['campaign_id' => ['present', 'nullable', 'integer:strict', 'min:1']],

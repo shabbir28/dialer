@@ -5,7 +5,7 @@ import { Button, EmptyState } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
 import { ApiError, apiRequest } from '../../workspace-api'
 import { readDirectory } from '../organizations/directory'
-import { CHUNK, TARGETS, guessTarget, mapRows, readSheetFile, type ParsedSheet, type Target } from './bulk-load'
+import { TARGETS, guessTarget, mapRows, partsOf, readSheetFile, sendParts, uniqueByPhone, type ParsedSheet, type Target } from './bulk-load'
 import './upload-leads.css'
 
 interface ListRow { id: number; name: string; summary?: { leads: number; archived: boolean; campaign: string | null; dial_order?: 'top' | 'random' } }
@@ -67,13 +67,17 @@ export function UploadLeads({ onOpenList, onNewList }: { onOpenList?: (id: numbe
     setBusy(true); setError('')
     const sum: Totals = { accepted: 0, duplicates: 0, rejected: 0 }
     try {
-      for (let from = 0; from < mapped.length; from += CHUNK) {
-        setProgress({ done: from, total: mapped.length })
-        const { data } = await apiRequest<BulkResult>(base + '/' + list.id + '/bulk-imports', { method: 'POST',
-          body: JSON.stringify({ mode: 'apply', provenance: 'authorized-import', allow_duplicates: !skipRepeats, rows: mapped.slice(from, from + CHUNK) }) })
+      // Repeats inside the file are dropped here when they would be skipped anyway; the rest goes up three parts at a time.
+      const rows = skipRepeats ? uniqueByPhone(mapped) : mapped
+      sum.duplicates = mapped.length - rows.length
+      let done = 0
+      setProgress({ done: 0, total: rows.length })
+      await sendParts(partsOf(rows), (part) => apiRequest<BulkResult>(base + '/' + list.id + '/bulk-imports', { method: 'POST',
+        body: JSON.stringify({ mode: 'apply', provenance: 'authorized-import', allow_duplicates: !skipRepeats, rows: part }) }).then((r) => r.data),
+      (count, data) => {
         sum.accepted += data.accepted; sum.duplicates += data.duplicates; sum.rejected += data.quarantined_total
-      }
-      setProgress({ done: mapped.length, total: mapped.length })
+        done += count; setProgress({ done, total: rows.length })
+      })
       if (order !== 'keep') await apiRequest(base + '/' + list.id + '/dial-order', { method: 'PUT', body: JSON.stringify({ order }) })
       setTotals(sum)
       await cache.invalidateQueries({ queryKey: ['register'] })
@@ -139,7 +143,7 @@ export function UploadLeads({ onOpenList, onNewList }: { onOpenList?: (id: numbe
                   onDragOver={(e) => { e.preventDefault(); if (list) setDragging(true) }} onDragLeave={() => setDragging(false)} onDrop={drop}>
                   <UploadCloud aria-hidden="true" />
                   <span><b>{list ? 'Choose a file' : 'Choose the list first'}</b>{list && ' or drag it here'}</span>
-                  <small>.csv or .xlsx, up to 25 MB · first row holds the column names</small>
+                  <small>.csv or .xlsx, up to 100 MB · first row holds the column names</small>
                   <input ref={picker} type="file" accept=".csv,.xlsx,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                     disabled={!canAdd || !list || busy} onChange={(e) => void choose(e.target.files?.[0])} />
                 </label>
