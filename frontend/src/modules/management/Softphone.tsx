@@ -9,6 +9,7 @@ import { Button, DirtyFormGuard, ErrorState, Field, PageHeader, Skeleton, Status
 import { ApiError, apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 import { readDirectory } from '../organizations/directory'
+import { dialable } from './dialNumber'
 import { useBrowserPhone, type BrowserPhoneDetails } from './browserPhone'
 import { extensionProfilesUrl, useExtensionInventory } from './UserExtension'
 import { agentPortalPath, type AgentAction, type AgentState, type DialerPermission } from '../agents/agent-permissions'
@@ -573,8 +574,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   function submit(event: FormEvent) {
     event.preventDefault()
     if (mode !== 'manual' || !canDial || changingControls) return
-    const target = number.trim()
-    if (!NUMBER.test(target)) return setError('Enter digits (up to 24, with optional +, * or #) or an ext_ reference.')
+    const target = dialable(number)
+    if (!NUMBER.test(target)) return setError('Enter a number such as (205) 947-8503, 205-947-8503, 205.947.8503 or +1 205 947 8503 (digits, with optional +, * or #), or an ext_ reference.')
     void authorized('manual_dial', () => {
       start('outbound', target)
       const goLive = canDispatch && browser.state === 'ready' && /^\+?[0-9]{7,20}$/.test(target)
@@ -1091,7 +1092,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
           {lineId && inboundAllowed && assignment.data?.data.rehearsal && (
             <div className="phone-inbound-rehearsal">
               <Button disabled={changingControls} onClick={() => {
-                const caller = phase === 'idle' && ready && NUMBER.test(number) ? number : 'ext_caller_' + ++rehearsalSequence.current
+                const caller = phase === 'idle' && ready && NUMBER.test(dialable(number)) ? dialable(number) : 'ext_caller_' + ++rehearsalSequence.current
                 setWaiting(items => [...items, { line: lineId, caller }])
               }}>
                 <PhoneIncoming />Simulate incoming call
