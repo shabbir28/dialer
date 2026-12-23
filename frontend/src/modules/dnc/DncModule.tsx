@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Ban, CalendarPlus, ChevronLeft, ChevronRight, Copy, Download, MoreHorizontal, Plus, Search, ShieldCheck, Trash2, X } from 'lucide-react'
+import { CalendarPlus, ChevronLeft, ChevronRight, Copy, Download, MoreHorizontal, Phone, Plus, Search, ShieldBan, ShieldCheck, Trash2, X } from 'lucide-react'
 import { Button, EmptyState, Modal } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
 import { ApiError, apiRequest } from '../../workspace-api'
@@ -128,11 +128,11 @@ export function DncNumbers() {
 
       <div className="dnc-stats" role="group" aria-label="Show">
         <button type="button" className={'dnc-stat' + (filter === ALL && !todayOnly ? ' on' : '')} aria-pressed={filter === ALL && !todayOnly} onClick={() => choose(ALL)}>
-          <span className="dnc-stat-icon red"><Ban aria-hidden="true" /></span><span className="dnc-stat-text"><small>Total blocked</small><i>never dialed</i></span><b>{value(allTotal?.data)}</b></button>
+          <span className="dnc-stat-icon red"><ShieldBan aria-hidden="true" /></span><small>Total blocked</small><b>{value(allTotal?.data)}</b></button>
         <button type="button" className={'dnc-stat' + (todayOnly ? ' on' : '')} aria-pressed={todayOnly} onClick={() => choose(ALL, !todayOnly)}>
-          <span className="dnc-stat-icon green"><CalendarPlus aria-hidden="true" /></span><span className="dnc-stat-text"><small>Added today</small><i>since midnight</i></span><b>{today?.data === undefined ? '—' : today.data > 0 ? '+' + today.data.toLocaleString() : '0'}</b></button>
+          <span className="dnc-stat-icon green"><CalendarPlus aria-hidden="true" /></span><small>Added today</small><b>{today?.data === undefined ? '—' : today.data > 0 ? '+' + today.data.toLocaleString() : '0'}</b></button>
         <button type="button" className={'dnc-stat' + (filter === '' && !todayOnly ? ' on' : '')} aria-pressed={filter === '' && !todayOnly} onClick={() => choose('')}>
-          <span className="dnc-stat-icon blue"><ShieldCheck aria-hidden="true" /></span><span className="dnc-stat-text"><small>Internal list</small><i>blocks every campaign</i></span><b>{value(perList[0]?.data)}</b></button>
+          <span className="dnc-stat-icon blue"><ShieldCheck aria-hidden="true" /></span><small>Internal list</small><b>{value(perList[0]?.data)}</b></button>
       </div>
 
       <section className="dnc-panel" aria-label="DNC numbers">
@@ -168,7 +168,7 @@ export function DncNumbers() {
             {numbers.isError ? <tr><td colSpan={5} className="dnc-empty"><span className="sc-error" role="alert">{errorText(numbers.error)}</span> <button type="button" className="dnc-link" onClick={() => void numbers.refetch()}>Try again</button></td></tr>
               : numbers.isPending ? <tr><td colSpan={5} className="dnc-empty">Loading numbers…</td></tr>
               : rows.length === 0 ? <tr><td colSpan={5} className="dnc-empty">
-                  <span className="dnc-empty-icon" aria-hidden="true">{typed ? <Search /> : <ShieldCheck />}</span>
+                  <span className="dnc-empty-icon" aria-hidden="true"><ShieldBan /></span>
                   <b>{typed.length >= 3 ? 'No matching number' : typed ? 'Keep typing' : todayOnly ? 'Nothing added today' : 'No blocked numbers'}</b>
                   <span>{typed.length >= 3 ? 'Nothing here contains ' + typed + '.' : typed ? 'Type at least 3 digits.' : todayOnly ? 'Numbers added since midnight show up here.' : canEdit ? 'Add numbers to keep them from being dialed.' : 'Nothing is on this list.'}</span>
                 </td></tr>
@@ -179,7 +179,7 @@ export function DncNumbers() {
                   <tr key={key(row)} className={(isNew ? 'is-new ' : '') + (on ? 'is-picked' : '')}>
                     {canEdit && <td className="dnc-check"><input type="checkbox" aria-label={'Select ' + showPhone(row.phone)} checked={on}
                       onChange={() => setPicked(on ? picked.filter((p) => key(p) !== key(row)) : [...picked, row])} /></td>}
-                    <td><span className="dnc-number"><b>{showPhone(row.phone)}</b>{isNew && <span className="dnc-new">New</span>}</span></td>
+                    <td><span className="dnc-number"><span className="dnc-dot" aria-hidden="true"><Phone /></span><b>{showPhone(row.phone)}</b>{isNew && <span className="dnc-new">New</span>}</span></td>
                     <td><span className={'dnc-badge' + (row.campaign_id === null ? ' internal' : '')}>{row.campaign_id === null ? 'Internal' : nameOf(rowList(row))}</span></td>
                     <td className="dnc-muted" title={new Date(row.added_at).toLocaleString()}>{ago(row.added_at)}</td>
                     <td className="dnc-act"><RowMenu name={showPhone(row.phone)} items={[

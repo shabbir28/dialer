@@ -11,23 +11,20 @@
 
 /* Stat cards: small, and each one filters the table */
 .dnc-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
-.dnc-stat { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 54px; padding: 8px 14px 8px 10px; overflow: hidden;
+.dnc-stat { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 48px; padding: 7px 12px;
   border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: var(--dnc-shadow); color: var(--ink); font: inherit; text-align: left; cursor: pointer;
   transition: border-color .15s, box-shadow .15s, transform .15s; }
-.dnc-stat-text { display: grid; min-width: 0; line-height: 1.25; }
-.dnc-stat small { font-size: 12.5px; font-weight: 650; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dnc-stat-text i { font-style: normal; font-size: 11px; color: var(--quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dnc-stat b { font-size: 20px; font-weight: 750; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.dnc-stat small { font-size: 12px; font-weight: 600; color: var(--quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dnc-stat b { font-size: 18px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .dnc-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); transform: translateY(-1px); }
-.dnc-stat.on { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
-.dnc-stat.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--accent); }
+.dnc-stat.on { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
+.dnc-stat.on small { color: var(--ink); }
 .dnc-stat:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.dnc-stat-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; --tone: var(--accent); background: var(--tone); color: #fff;
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--tone) 35%, transparent); }
-.dnc-stat-icon svg { width: 16px; height: 16px; stroke-width: 2.25; }
-.dnc-stat-icon.red { --tone: var(--dnc-red); }
-.dnc-stat-icon.green { --tone: var(--dnc-green); }
-.dnc-stat-icon.blue { --tone: var(--dnc-blue); }
+.dnc-stat-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; }
+.dnc-stat-icon svg { width: 16px; height: 16px; }
+.dnc-stat-icon.red { background: color-mix(in srgb, var(--dnc-red) 11%, transparent); color: var(--dnc-red); }
+.dnc-stat-icon.green { background: color-mix(in srgb, var(--dnc-green) 12%, transparent); color: var(--dnc-green); }
+.dnc-stat-icon.blue { background: color-mix(in srgb, var(--dnc-blue) 11%, transparent); color: var(--dnc-blue); }
 @media (prefers-reduced-motion: reduce) { .dnc-stat { transition: none; } .dnc-stat:hover { transform: none; } }
 
 /* "Added today" filter chip in the table bar */
@@ -42,8 +39,6 @@
 .dnc-filter { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; flex: 1; }
 .dnc-filter button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid transparent; border-radius: 7px; background: none;
   color: var(--quiet); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
-.dnc-filter button > svg { width: 13px; height: 13px; flex: none; opacity: .75; }
-.dnc-filter button.on > svg { color: var(--accent); opacity: 1; }
 .dnc-filter button em { font-style: normal; font-size: 11px; font-weight: 650; padding: 0 6px; border-radius: 5px; background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--quiet); font-variant-numeric: tabular-nums; }
 .dnc-filter button:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 4%, transparent); }
 .dnc-filter button.on { color: var(--ink); background: var(--surface); border-color: var(--line); box-shadow: var(--dnc-shadow); }
@@ -70,7 +65,7 @@
 .dnc-number { display: inline-flex; align-items: center; gap: 10px; }
 .dnc-number b { font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
 .dnc-dot { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: color-mix(in srgb, var(--dnc-red) 9%, transparent); color: var(--dnc-red); }
-.dnc-dot svg { width: 13px; height: 13px; stroke-width: 2.2; }
+.dnc-dot svg { width: 13px; height: 13px; }
 .is-new .dnc-dot { background: color-mix(in srgb, var(--dnc-green) 13%, transparent); color: var(--dnc-green); }
 .dnc-new { padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--dnc-green) 14%, transparent); color: var(--dnc-green); font-size: 11px; font-weight: 650; }
 .dnc-badge { display: inline-flex; align-items: center; gap: 5px; max-width: 220px; padding: 2px 9px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--dnc-blue) 25%, transparent);
@@ -106,8 +101,7 @@
 .dnc-seg { display: inline-flex; width: max-content; padding: 3px; gap: 2px; border-radius: 9px; background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .dnc-seg label { margin: 0; }
 .dnc-seg input { position: absolute; opacity: 0; pointer-events: none; }
-.dnc-seg span svg { width: 13px; height: 13px; }
-.dnc-seg span { display: inline-flex; align-items: center; gap: 5px; padding: 4px 16px; border-radius: 7px; font-size: 12.5px; font-weight: 600; color: var(--quiet); cursor: pointer; }
+.dnc-seg span { display: block; padding: 4px 16px; border-radius: 7px; font-size: 12.5px; font-weight: 600; color: var(--quiet); cursor: pointer; }
 .dnc-seg input:checked + span { background: var(--surface); color: var(--ink); box-shadow: var(--dnc-shadow); }
 .dnc-seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
 .dnc-field { display: grid; gap: 5px; margin: 0; font-size: 12px; font-weight: 600; color: var(--ink); }
