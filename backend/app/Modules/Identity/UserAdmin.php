@@ -246,6 +246,8 @@ final class UserAdmin
                 $user->active = false;
                 $user->deleted_at = now();
                 $user->email = 'deleted-'.$user->id.'-'.now()->format('YmdHis').'@deleted.invalid';
+                // Its extension, outbound number and inbound routes are given back, so they can be used for someone else.
+                \App\Modules\Carriers\ReleaseUserLines::forUser($id);
                 DB::table('campaign_assignments')->where('user_id', $id)->delete();
                 DB::table('organization_memberships')->where('user_id', $id)->delete();
                 DB::table('agent_registrations')->where('user_id', $id)->whereNull('deleted_at')->update(['deleted_at' => now()]);
