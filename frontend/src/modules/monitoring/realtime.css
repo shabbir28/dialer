@@ -175,3 +175,9 @@
 .rt-listen-btn:hover:not(:disabled) { background: rgb(255 255 255 / .38); }
 .rt-listen-btn:disabled { opacity: .45; cursor: not-allowed; }
 .rt-listen-btn:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+
+/* Validators are listed in a panel beside the main agents table */
+.rt-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr); gap: 14px; align-items: start; }
+.rt-side { min-width: 0; overflow-x: auto; }
+.rt-side .rt-caption { margin-top: 0; }
+@media (max-width: 1100px) { .rt-split { grid-template-columns: minmax(0, 1fr); } }
