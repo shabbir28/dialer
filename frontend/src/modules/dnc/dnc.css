@@ -1,51 +1,91 @@
-/* DNC numbers: pick a list, see and find its numbers, remove one, add or remove several. */
-.sc.dnc { display: grid; gap: 10px; min-width: 0; }
-.dnc .page-intro p { max-width: 80ch; }
+/* Do-not-call lists. One accent (the app's), a red only where a number is removed, green for what was just added. */
+.sc.dnc { --dnc-red: var(--error, #c0392b); --dnc-green: #2f9e6a; display: grid; gap: 10px; min-width: 0; }
 
-.dnc-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
-.dnc-pick { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; font-weight: 600; color: var(--quiet); }
-:root:root .sc.dnc .dnc-pick select { width: 320px; max-width: 100%; font-weight: 500; color: var(--ink); }
-.dnc-count { padding: 2px 9px; border-radius: 999px; background: var(--accent-tint, color-mix(in srgb, var(--accent) 12%, transparent)); color: var(--accent); font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
+/* Header card: shield, what the lists do, how many numbers are blocked, download. */
+.dnc-hero { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 14px; padding: 12px 14px;
+  border: 1px solid var(--line); border-radius: 12px;
+  background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 55%), var(--surface); }
+.dnc-hero-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 11px; background: var(--accent); color: #fff; box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 35%, transparent); }
+.dnc-hero-icon svg { width: 21px; height: 21px; }
+.dnc-hero-text h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+.dnc-hero-text p { margin: 2px 0 0; font-size: 12px; color: var(--quiet); max-width: 70ch; }
+.dnc-hero-stat { display: grid; justify-items: end; line-height: 1.1; padding: 0 6px; }
+.dnc-hero-stat b { font-size: 22px; font-weight: 750; font-variant-numeric: tabular-nums; color: var(--ink); }
+.dnc-hero-stat span { font-size: 11px; color: var(--quiet); }
 
-.dnc-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(250px, 1fr); gap: 10px; align-items: start; }
-.dnc .sc-form { min-width: 0; }
-.dnc .panel-head { align-items: center; }
+/* List tabs with their counts */
+.dnc-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.dnc-tabs button { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 6px 0 12px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface); color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
+.dnc-tabs button svg { width: 14px; height: 14px; margin-left: -2px; color: var(--accent); }
+.dnc-tabs button em { min-width: 20px; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--quiet); font-style: normal; font-size: 11px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.dnc-tabs button:hover { border-color: var(--accent); }
+.dnc-tabs button.on { border-color: var(--accent); background: var(--accent); color: #fff; }
+.dnc-tabs button.on svg { color: #fff; }
+.dnc-tabs button.on em { background: rgb(255 255 255 / .22); color: #fff; }
+.dnc-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* Find box in the list header */
-:root:root .sc.dnc .dnc-search { flex: 0 1 260px; min-width: 0; }
-:root:root .sc.dnc .dnc-list .dnc-search input { height: 30px; padding: 0 10px 0 30px; font-size: 12.5px; }
-:root:root .sc.dnc .dnc-search svg { left: 9px; width: 14px; pointer-events: none; }
+/* Cards */
+.dnc-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(260px, 1fr); gap: 10px; align-items: start; }
+.dnc-card { min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.dnc-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.dnc-card-head h2 { margin: 0; font-size: 13.5px; font-weight: 700; }
+.dnc-card-head small { display: block; font-size: 11px; color: var(--quiet); }
+
+/* Find box */
+:root:root .sc.dnc .dnc-list .dnc-search { flex: 0 1 250px; min-width: 0; }
+:root:root .sc.dnc .dnc-list .dnc-search input { height: 30px; padding: 0 10px 0 30px; border-radius: 8px; font-size: 12.5px; }
+:root:root .sc.dnc .dnc-list .dnc-search svg { left: 9px; width: 14px; pointer-events: none; }
 
 /* The numbers */
-.dnc-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-.dnc-table th { padding: 6px 12px; border-bottom: 1px solid var(--line); text-align: left; font-size: 11.5px; font-weight: 600; color: var(--quiet); background: color-mix(in srgb, var(--ink) 3%, var(--surface)); }
-.dnc-table td { padding: 0 12px; height: 36px; border-bottom: 1px solid var(--line); }
-.dnc-table tbody tr:last-child td { border-bottom: 0; }
-.dnc-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }
-.dnc-table td b { font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
-.dnc-when { color: var(--quiet); white-space: nowrap; }
-.dnc-act { width: 1%; text-align: right; }
-.dnc-table tr.is-new { background: color-mix(in srgb, #2f9e6a 9%, transparent); }
-.dnc-new { margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: rgb(47 158 106 / .15); color: #2f9e6a; font-size: 10.5px; font-weight: 700; }
-.dnc-remove { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: 7px; background: none; color: var(--quiet); cursor: pointer; }
+.dnc-rows { list-style: none; margin: 0; padding: 4px; display: grid; }
+.dnc-rows li { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 40px; padding: 0 8px; border-radius: 8px; }
+.dnc-rows li + li { box-shadow: 0 -1px 0 color-mix(in srgb, var(--line) 70%, transparent); }
+.dnc-rows li:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); box-shadow: none; }
+.dnc-rows li:hover + li { box-shadow: none; }
+.dnc-avatar { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: color-mix(in srgb, var(--dnc-red) 10%, transparent); color: var(--dnc-red); }
+.dnc-avatar svg { width: 13px; height: 13px; }
+.dnc-phone { font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+.dnc-rows time { justify-self: end; font-size: 11.5px; color: var(--quiet); white-space: nowrap; }
+.dnc-rows li.is-new { background: color-mix(in srgb, var(--dnc-green) 10%, transparent); }
+.dnc-rows li.is-new .dnc-avatar { background: color-mix(in srgb, var(--dnc-green) 16%, transparent); color: var(--dnc-green); }
+.dnc-new { padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--dnc-green) 16%, transparent); color: var(--dnc-green); font-size: 10.5px; font-weight: 700; }
+.dnc-rows li:not(:has(.dnc-new)) { grid-template-columns: auto auto minmax(0, 1fr) auto; }
+.dnc-remove { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: 7px; background: none; color: var(--quiet); cursor: pointer; opacity: .55; transition: opacity .15s, background .15s, color .15s; }
 .dnc-remove svg { width: 15px; height: 15px; }
-.dnc-remove:hover { border-color: color-mix(in srgb, var(--error, #c0392b) 35%, transparent); background: var(--error-bg, rgb(192 57 43 / .08)); color: var(--error, #c0392b); }
+.dnc-rows li:hover .dnc-remove, .dnc-remove:focus-visible { opacity: 1; }
+.dnc-remove:hover { border-color: color-mix(in srgb, var(--dnc-red) 30%, transparent); background: color-mix(in srgb, var(--dnc-red) 8%, transparent); color: var(--dnc-red); }
 .dnc-remove:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.dnc-empty { margin: 0; padding: 22px 14px; text-align: center; color: var(--quiet); font-size: 12.5px; }
-.dnc-pager { display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 6px 10px; border-top: 1px solid var(--line); font-size: 12px; color: var(--quiet); }
-.dnc-pager span { margin-right: 6px; font-variant-numeric: tabular-nums; }
-.dnc-pager button { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--ink); cursor: pointer; }
-.dnc-pager button svg { width: 15px; height: 15px; }
+.dnc-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.dnc-pager { display: inline-flex; gap: 4px; }
+.dnc-pager button { display: inline-grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--ink); cursor: pointer; }
+.dnc-pager button svg { width: 14px; height: 14px; }
 .dnc-pager button:disabled { opacity: .4; cursor: not-allowed; }
+.dnc-empty { display: grid; justify-items: center; gap: 4px; padding: 28px 16px; text-align: center; }
+.dnc-empty b { font-size: 13px; }
+.dnc-empty p { margin: 0; font-size: 12px; color: var(--quiet); }
+.dnc-empty-icon { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 4px; border-radius: 50%; background: color-mix(in srgb, var(--dnc-green) 12%, transparent); color: var(--dnc-green); }
+.dnc-empty-icon svg { width: 20px; height: 20px; }
 
-/* Add or remove several */
-.dnc-add .panel-body { gap: 8px; }
+/* Add / remove several */
+.dnc-add-title { display: flex; align-items: center; gap: 8px; }
+.dnc-add-icon { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.dnc-add-icon svg { width: 15px; height: 15px; }
+.dnc-add.is-remove .dnc-add-icon { background: color-mix(in srgb, var(--dnc-red) 12%, transparent); color: var(--dnc-red); }
+.dnc-add-body { display: grid; gap: 8px; padding: 10px 12px 12px; }
+.dnc-target { display: grid; gap: 3px; margin: 0; font-size: 11.5px; font-weight: 600; color: var(--quiet); }
+:root:root .sc.dnc .dnc-add .dnc-target select { width: 100%; font-weight: 500; color: var(--ink); }
+:root:root .sc.dnc .dnc-add .dnc-numbers { min-height: 110px; padding: 8px 10px; border-radius: 9px; font-family: var(--mono, ui-monospace, Consolas, monospace); font-size: 12.5px; line-height: 1.6; }
+.dnc-ready { display: flex; flex-wrap: wrap; gap: 6px; min-height: 18px; font-size: 11.5px; color: var(--quiet); }
+.dnc-ready .ok, .dnc-ready .bad { padding: 1px 8px; border-radius: 999px; font-weight: 650; }
+.dnc-ready .ok { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
+.dnc-ready .bad { background: color-mix(in srgb, #b54708 12%, transparent); color: #b54708; }
+.dnc-add .btn { width: 100%; justify-content: center; }
+.dnc-result { margin: 0; padding: 8px 10px; border-radius: 9px; background: color-mix(in srgb, var(--dnc-green) 11%, transparent); font-size: 12.5px; }
+.dnc-result b { color: var(--dnc-green); }
+.dnc-result.is-remove { background: color-mix(in srgb, var(--dnc-red) 8%, transparent); }
+.dnc-result.is-remove b { color: var(--dnc-red); }
 .dnc-note { margin: 0; font-size: 12px; color: var(--quiet); }
-.dnc-note b { color: var(--ink); font-weight: 600; }
-:root:root .sc.dnc .dnc-numbers { min-height: 120px; font-family: var(--mono, ui-monospace, Consolas, monospace); font-size: 12.5px; line-height: 1.55; }
-.dnc-add .btn { justify-self: start; }
-.dnc-result { margin: 0; padding: 7px 10px; border-radius: 8px; background: color-mix(in srgb, #2f9e6a 10%, transparent); font-size: 12.5px; }
-.dnc-result b { color: #2f9e6a; }
 
 /* Confirm popup (also shown outside the Lists screens) */
 .ll-confirm { display: grid; gap: 12px; }
@@ -53,4 +93,6 @@
 .ll-confirm .actions { justify-content: flex-end; }
 .ll-confirm-error { color: var(--error, #c0392b); font-size: 12.5px; }
 
-@media (max-width: 1000px) { .dnc-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1100px) { .dnc-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 720px) { .dnc-hero { grid-template-columns: auto minmax(0, 1fr); } .dnc-hero-stat { justify-items: start; } }
+@media (prefers-reduced-motion: reduce) { .dnc-tabs button, .dnc-remove { transition: none; } }
