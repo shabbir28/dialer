@@ -32,7 +32,7 @@ backup /etc/asterisk/queues.conf; ensure_line /etc/asterisk/queues.conf '#includ
 
 # The dialer may start listening to call events, move calls and pause recordings (loopback manager login only)
 backup /etc/asterisk/manager_dialer.conf
-sed -i 's/^read = .*/read = system,call,agent,user,class/; s/^write = .*/write = originate,call,system,agent/' /etc/asterisk/manager_dialer.conf
+sed -i 's/^read = .*/read = system,call,agent,user/; s/^write = .*/write = originate,call,system,agent/' /etc/asterisk/manager_dialer.conf
 
 # Recordings: written by Asterisk, readable by the dialer through the asterisk group
 install -d -m 0750 -o asterisk -g asterisk /var/spool/asterisk/monitor
