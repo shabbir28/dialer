@@ -133,20 +133,15 @@ final class AsteriskCallProviderTest extends TestCase
         self::assertStringContainsString('Action: Logoff', $sent);
     }
 
-    public function test_a_manual_call_asks_the_dialplan_for_answering_machine_detection_only_when_told_to(): void
+    public function test_a_manual_call_carries_only_the_caller_id_and_never_an_answering_machine_request(): void
     {
         $port = $this->server();
         $provider = new AsteriskCallProvider(new AsteriskManager('127.0.0.1', $port, 'dialer', 'a-long-lab-secret'), new MockCallProvider(), 'dialer-out');
         $provider->perform(7, 'click-to-call', ['extension' => '1001', 'destination' => '15551234567', 'caller_id' => '4425293660', 'amd' => true, 'amd_campaign' => 12]);
         usleep(200000);
-        self::assertStringContainsString('Variable: DIALER_CID=4425293660,AMD_ON=1,AMD_ORG=7,AMD_CAMPAIGN=12', (string) file_get_contents($this->log));
-        $this->tearDown();
-        $this->setUp();
-        $port = $this->server();
-        $provider = new AsteriskCallProvider(new AsteriskManager('127.0.0.1', $port, 'dialer', 'a-long-lab-secret'), new MockCallProvider(), 'dialer-out');
-        $provider->perform(7, 'click-to-call', ['extension' => '1001', 'destination' => '15551234567', 'caller_id' => '4425293660']);
-        usleep(200000);
-        self::assertStringNotContainsString('AMD_ON', (string) file_get_contents($this->log));
+        $log = (string) file_get_contents($this->log);
+        self::assertStringContainsString('Variable: DIALER_CID=4425293660', $log);
+        self::assertStringNotContainsString('AMD_ON', $log);
     }
 
     public function test_an_outside_transfer_sends_the_customer_to_the_trunk_context_with_the_callers_id(): void

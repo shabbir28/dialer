@@ -32,8 +32,7 @@ const titles: Record<Step['step'], string> = {
   dialplan: 'Add the hook to the dialplan',
 }
 const dialplan = `; the full file is infrastructure/asterisk/extensions_dialer.conf
-; manual calls: [dialer-out] dials the customer with U(dialer-amd^s^1(...)) when AMD_ON=1, and [dialer-amd] runs the script and sends UserEvent(AmdResult)
-; auto calls: in [dialer-auto], between MixMonitor and Queue
+; in [dialer-auto], between MixMonitor and Queue
  same => n,GotoIf($["\${AMD_ON}" != "1"]?queue)
  same => n,EAGI(amdy-amd.py)
  same => n,GotoIf($["\${AMDSTATUS}" = "MACHINE"]?machine)
@@ -131,7 +130,7 @@ export function AmdModule() {
         {campaigns.isPending ? <Skeleton /> : campaigns.isError ? <ErrorState message={campaigns.error.message} retry={() => void campaigns.refetch()} /> : campaigns.data.length === 0
           ? <p className="amd-message">No campaigns yet.</p>
           : <table className="amd-table amd-table-campaigns">
-            <thead><tr><th>Campaign</th><th>AMD</th><th>Applies to (testing)</th><th>Machines today</th></tr></thead>
+            <thead><tr><th>Campaign</th><th>AMD (auto-dialed calls)</th><th>Machines today</th></tr></thead>
             <tbody>{campaigns.data.map(campaign => <tr key={campaign.id}>
               <td>{campaign.name}</td>
               <td>
@@ -139,14 +138,6 @@ export function AmdModule() {
                   onChange={event => switchCampaign.mutate({ campaign: campaign.id, enabled: event.target.value === 'active' })}>
                   <option value="active">Active</option>
                   <option value="inactive">Inactive</option>
-                </select>
-              </td>
-              <td>
-                <select className="status-select" aria-label={'AMD applies to, ' + campaign.name} value={campaign.amd_calls} disabled={switchCampaign.isPending}
-                  onChange={event => switchCampaign.mutate({ campaign: campaign.id, calls: event.target.value as AmdCalls })}>
-                  <option value="auto">Auto</option>
-                  <option value="manual">Manual</option>
-                  <option value="both">Auto + Manual</option>
                 </select>
               </td>
               <td>{campaign.machines_today}</td>
@@ -159,7 +150,7 @@ export function AmdModule() {
           <Button onClick={() => void results.refetch()} disabled={results.isFetching}>Refresh</Button>
         </header>
         {results.isPending ? <Skeleton /> : results.isError ? <ErrorState message={results.error.message} retry={() => void results.refetch()} /> : results.data.length === 0
-          ? <p className="amd-message">No AMD decisions yet. Call one of your own phones to test. Manual calls are only listened to, never cut.</p>
+          ? <p className="amd-message">No AMD decisions yet. AMD listens to auto-dialed calls only; manual calls connect at once.</p>
           : <table className="amd-table">
             <thead><tr><th>Time</th><th>Campaign</th><th>Call</th><th>Number</th><th>Result</th></tr></thead>
             <tbody>{results.data.map(row => <tr key={row.id}>

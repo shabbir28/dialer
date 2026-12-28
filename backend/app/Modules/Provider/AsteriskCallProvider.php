@@ -49,9 +49,7 @@ final class AsteriskCallProvider implements CallProvider
             'Exten' => $destination,
             'Priority' => '1',
             'CallerID' => 'Dialer <'.$destination.'>',
-            'Variable' => 'DIALER_CID='.preg_replace('/\D/', '', (string) ($parameters['caller_id'] ?? ''))
-                // Answering machine detection on a manual call (testing): the dialplan listens to the customer and reports the result.
-                .(($parameters['amd'] ?? false) === true ? ',AMD_ON=1,AMD_ORG='.$organizationId.',AMD_CAMPAIGN='.(int) ($parameters['amd_campaign'] ?? 0) : ''),
+            'Variable' => 'DIALER_CID='.preg_replace('/\D/', '', (string) ($parameters['caller_id'] ?? '')),
             'Timeout' => '30000',
             'Async' => 'true',
             'ActionID' => $actionId,

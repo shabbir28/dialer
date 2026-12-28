@@ -63,11 +63,6 @@ final class SoftphoneDialController
         $prefix = \App\Modules\Campaigns\CampaignSettings::dialPrefix(app(\App\Modules\Campaigns\CampaignSettings::class)->effective($request->user(), $organization)['settings'] ?? []);
         $input = ['extension' => $number, 'destination' => $prefix.$destination, 'caller_id' => $cidGroup ?: $dids->picked($organization, $request->user(), $line)
             ?: ($areaCodes->for($organization, $destination) ?? ($dids->selected($organization, $request->user(), $line) ?: $extensions->callerId($organization, $number)))];
-        // Answering machine detection on manual calls, when the campaign's AMD applies to them (the result is only reported).
-        $amdCampaign = (int) (app(\App\Modules\Campaigns\CampaignSettings::class)->effective($request->user(), $organization)['campaign']['id'] ?? 0);
-        if ($amdCampaign > 0 && \App\Modules\Dialing\CampaignDialerSettings::amdFor($organization, $amdCampaign, 'manual')) {
-            $input += ['amd' => true, 'amd_campaign' => $amdCampaign];
-        }
         $endpoint = SoftphoneExtension::browserEndpoint($line, $request->user());
         if ($endpoint !== $number) {
             $input['browser_endpoint'] = $endpoint;
