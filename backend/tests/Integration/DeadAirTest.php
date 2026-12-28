@@ -142,17 +142,37 @@ final class DeadAirTest extends TestCase
         self::assertNull(DB::table('call_records')->where('id', $call)->value('dead_air_at'), 'Switched off.');
     }
 
-    public function test_a_call_still_ringing_for_the_agent_is_not_dead_air(): void
+    public function test_a_call_that_came_in_is_judged_from_the_moment_the_agent_answers(): void
+    {
+        $tracker = $this->tracker();
+        // Inbound or queued: the carrier channel dials the agent. Only the agent's leg gets an answer time.
+        $tracker->handle(['Event' => 'DialBegin', 'Channel' => 'PJSIP/connectivo-0000000b', 'DestChannel' => 'PJSIP/1001-0000000a', 'CallerIDNum' => '12092592594', 'Linkedid' => $this->linked]);
+        $call = (int) DB::table('call_records')->where('correlation_id', $this->linked)->value('id');
+        DB::table('call_legs')->where('call_id', $call)->where('leg_ref', 'PJSIP/connectivo-0000000b')->update(['started_at' => now()->subSeconds(90)]);
+        $tracker->handle($this->userEvent('DeadAirWatch'));
+        $this->heard();
+        $tracker->deadAirSweep();
+        self::assertNull(DB::table('call_records')->where('id', $call)->value('dead_air_at'), 'The agent has not answered yet: the customer is only waiting.');
+        self::assertSame([], $this->performed);
+
+        DB::table('call_legs')->where('call_id', $call)->where('leg_ref', 'PJSIP/1001-0000000a')->update(['answered_at' => now()->subSeconds(5)]);
+        $tracker->deadAirSweep();
+        self::assertNotNull(DB::table('call_records')->where('id', $call)->value('dead_air_at'));
+    }
+
+    public function test_a_call_the_agent_placed_is_judged_from_the_moment_the_customer_answers(): void
     {
         $tracker = $this->tracker();
         $tracker->handle(['Event' => 'DialBegin', 'Channel' => 'PJSIP/1001-0000000a', 'DestChannel' => 'PJSIP/connectivo-0000000b', 'Exten' => '12092592594', 'Linkedid' => $this->linked]);
         $call = (int) DB::table('call_records')->where('correlation_id', $this->linked)->value('id');
-        DB::table('call_legs')->where('call_id', $call)->where('leg_ref', 'PJSIP/connectivo-0000000b')->update(['answered_at' => now()->subSeconds(90)]);
         $tracker->handle($this->userEvent('DeadAirWatch'));
         $this->heard();
         $tracker->deadAirSweep();
-        self::assertNull(DB::table('call_records')->where('id', $call)->value('dead_air_at'));
-        self::assertSame([], $this->performed);
+        self::assertNull(DB::table('call_records')->where('id', $call)->value('dead_air_at'), 'Still ringing at the customer.');
+
+        DB::table('call_legs')->where('call_id', $call)->where('leg_ref', 'PJSIP/connectivo-0000000b')->update(['answered_at' => now()->subSeconds(5)]);
+        $tracker->deadAirSweep();
+        self::assertNotNull(DB::table('call_records')->where('id', $call)->value('dead_air_at'), 'The agent leg of an outbound call never gets an answer time.');
     }
 
     public function test_a_hello_before_the_agent_connected_means_the_call_is_never_dead_air(): void

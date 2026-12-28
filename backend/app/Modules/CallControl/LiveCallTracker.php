@@ -137,15 +137,18 @@ final class LiveCallTracker
             if (! Cache::has('dead_air.watch.'.$linked)) {
                 continue;
             }
-            $open = DB::table('call_legs')->where('call_id', $call->id)->whereNull('ended_at')->whereNotNull('answered_at')->get(['leg_ref', 'answered_at']);
+            // The call server marks answered_at on the leg that was dialed: the customer's trunk leg on a call the agent placed, the agent's leg
+            // on a call that came in or was queued. Either way the call is connected from the latest answer, and needs two open legs.
+            $open = DB::table('call_legs')->where('call_id', $call->id)->whereNull('ended_at')->get(['leg_ref', 'answered_at', 'started_at']);
             $customer = $open->first(fn (object $leg): bool => ($peer = $this->channel((string) $leg->leg_ref)) !== null && $this->isTrunk($peer));
-            if ($customer === null || $open->count() < 2) {
+            $answered = $open->filter(fn (object $leg): bool => $leg->answered_at !== null);
+            if ($customer === null || $open->count() < 2 || $answered->isEmpty()) {
                 continue;
             }
-            $since = $open->map(fn (object $leg): int => Carbon::parse($leg->answered_at)->timestamp)->max();
+            $since = $answered->map(fn (object $leg): int => Carbon::parse($leg->answered_at)->timestamp)->max();
             $silent = time() - $since;
             // Once the customer has said anything since they answered (even a "hello" before the agent connected), the call is never dead air.
-            $dead = $silent >= $show && (int) Cache::get('dead_air.spoke.'.$linked, 0) < Carbon::parse($customer->answered_at)->timestamp - 1;
+            $dead = $silent >= $show && (int) Cache::get('dead_air.spoke.'.$linked, 0) < Carbon::parse($customer->answered_at ?? $customer->started_at)->timestamp - 1;
             if ($dead && $call->dead_air_at === null) {
                 DB::table('call_records')->where('id', $call->id)->update(['dead_air_at' => now()]);
                 Log::info('call.dead_air', ['organization' => (int) $call->organization_id, 'call' => (int) $call->id, 'silent_seconds' => $silent]);
