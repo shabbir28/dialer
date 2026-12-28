@@ -235,6 +235,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     enabled: assignment.isSuccess,
     queryFn: async ({ signal }) => (await apiRequest<{ settings: Record<string, string> | null; group: Record<string, string> | null; validator?: boolean; inbound_answer?: 'direct' | 'ring' }>(base + '/campaign-settings', { signal })).data,
   })
+  const campaignRulesRef = useRef(campaignRules.data)
+  campaignRulesRef.current = campaignRules.data
   const rules = campaignRules.data?.settings ?? null
   // The user group's transfer options (null: the group was not set up on the VICIdial screens, so nothing is hidden).
   const blindAllowed = campaignRules.data?.group?.agent_xfer_blind_transfer !== 'N'
@@ -425,6 +427,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const phoneDetails = webrtc.data?.data
   const browser = useBrowserPhone(canUseBrowserPhone && phoneDetails?.extension === extension?.number ? phoneDetails : undefined, {
     acceptsInvites: () => ready && !pauseRequested.current && !changingControls,
+    // A person whose calls connect directly is never offered a second call: it goes on to the queue or another agent at once.
+    offersWaiting: () => campaignRulesRef.current?.inbound_answer !== 'direct',
     canOffer: () => offerReady && !pauseRequested.current,
     confirmOffer: async (auto) => {
       // A call the auto dialer hands over is answered at once when this screen already knows the member is ready: no round trip first.
@@ -1086,7 +1090,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       {assignment.isError && <ErrorState message={assignment.error.message} retry={() => void assignment.refetch()} />}
       <div className="phone-layout">
         <SoftphoneQueue org={org} onTake={() => { takeAt.current = Date.now() }} auto={offerReady && !pauseRequested.current} manual={validator} ready={offerReady && !pauseRequested.current}
-          incoming={phase === 'connected' && browser.waiting ? { from: maskNumber(browser.waiting.from), busy: requestingAction, onReject: () => browser.rejectWaiting(), onAccept: () => void acceptWaitingCall() } : undefined}
+          incoming={phase === 'connected' && browser.waiting && !directAnswer ? { from: maskNumber(browser.waiting.from), busy: requestingAction, onReject: () => browser.rejectWaiting(), onAccept: () => void acceptWaitingCall() } : undefined}
           ringing={phase === 'incoming' && call ? { from: maskNumber(call.number), onAccept: answer, onReject: () => void declineRinging() } : undefined} />
         <section className="panel phone" aria-label="Phone">
           <header>

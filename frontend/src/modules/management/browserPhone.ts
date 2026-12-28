@@ -13,7 +13,7 @@ const EXPECT_MS = 45_000
 const WATCHDOG_MS = 4_000
 const CONFIRMED_MS = 5_000
 
-type Handlers = { acceptsInvites: () => boolean; canOffer: () => boolean; confirmOffer: (auto: boolean) => Promise<boolean>; onAnswered: () => void; onEnded: (answered: boolean) => void }
+type Handlers = { acceptsInvites: () => boolean; offersWaiting: () => boolean; canOffer: () => boolean; confirmOffer: (auto: boolean) => Promise<boolean>; onAnswered: () => void; onEnded: (answered: boolean) => void }
 
 /**
  * Browser phone. It registers the signed-in member's extension with the call server over a secure WebSocket and picks
@@ -149,7 +149,7 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
         onConnect: () => { if (!stopped) void keepOn() },
         onInvite: (invitation) => {
           const expected = isOutboundCallback(expectedNumber.current, expectUntil.current, invitation.remoteIdentity.uri.user, invitation.remoteIdentity.displayName, Date.now())
-          if (!stopped && session.current && !expected && !waitingInv.current && session.current.state === SessionState.Established && callbacks.current.acceptsInvites()) {
+          if (!stopped && session.current && !expected && !waitingInv.current && session.current.state === SessionState.Established && callbacks.current.acceptsInvites() && callbacks.current.offersWaiting()) {
             // Call waiting: the member is on a call and another one rings. It is offered, not answered.
             waitingInv.current = invitation
             setWaiting({ from: invitation.remoteIdentity.uri.user ?? 'Unknown' })
