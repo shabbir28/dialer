@@ -30166,7 +30166,8 @@
                       "additionalProperties": false,
                       "required": [
                         "summary",
-                        "calls"
+                        "calls",
+                        "queue"
                       ],
                       "properties": {
                         "summary": {
@@ -30244,6 +30245,103 @@
                               },
                               "placed_at": {
                                 "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "queue": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "campaign_id",
+                              "campaign",
+                              "lists",
+                              "agents_active",
+                              "agents_signed_in",
+                              "next",
+                              "blockers"
+                            ],
+                            "properties": {
+                              "campaign_id": {
+                                "type": "integer"
+                              },
+                              "campaign": {
+                                "type": "string"
+                              },
+                              "lists": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "id",
+                                    "name",
+                                    "active",
+                                    "order",
+                                    "leads",
+                                    "left"
+                                  ],
+                                  "properties": {
+                                    "id": {
+                                      "type": "integer"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "active": {
+                                      "type": "boolean"
+                                    },
+                                    "order": {
+                                      "type": "string"
+                                    },
+                                    "leads": {
+                                      "type": "integer"
+                                    },
+                                    "left": {
+                                      "type": "integer"
+                                    }
+                                  }
+                                }
+                              },
+                              "agents_active": {
+                                "type": "integer"
+                              },
+                              "agents_signed_in": {
+                                "type": "integer"
+                              },
+                              "next": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "number",
+                                    "state",
+                                    "list"
+                                  ],
+                                  "properties": {
+                                    "number": {
+                                      "type": "string"
+                                    },
+                                    "state": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "list": {
+                                      "type": "integer"
+                                    }
+                                  }
+                                }
+                              },
+                              "blockers": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
                               }
                             }
                           }

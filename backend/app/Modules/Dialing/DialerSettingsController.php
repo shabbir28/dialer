@@ -71,7 +71,7 @@ final class DialerSettingsController
     }
 
     /** The calls the auto dialer put through lately, newest first: ringing now, answered, or rung out and disposed as No Answer. Numbers are masked. */
-    public function hopper(DialerSettingsRequest $request, int $organization): JsonResponse
+    public function hopper(DialerSettingsRequest $request, int $organization, HopperQueue $queue): JsonResponse
     {
         DirectoryAccess::scope($request->user(), $organization);
         abort_unless($request->user()->hasPermission('monitoring.manage', $organization), 403);
@@ -89,11 +89,16 @@ final class DialerSettingsController
         // Every whole campaign in view counts at its saved dial level, or level 1 when nobody set it.
         $levels = DB::table('campaign_dialer_settings')->where('organization_id', $organization)->pluck('dial_level', 'campaign_id');
         $target = 0;
+        $roots = [];
         foreach ($this->campaigns->scope(DB::table('campaigns')->where('organization_id', $organization)->whereNull('archived_at')->whereNull('parent_id'), $request->user(), $organization)->pluck('id') as $id) {
             $target += CampaignDialerSettings::hopperTarget((int) ($levels[$id] ?? 1));
+            $roots[] = (int) $id;
         }
 
+        $waiting = $queue->forCampaigns($organization, $roots);
+
         return ApiResponse::success($request, [
+            'queue' => $waiting,
             'summary' => ['ringing' => $ringing, 'target' => $target, 'answered_today' => (int) ($today['answered'] ?? 0), 'no_answer_today' => (int) ($today['no_answer'] ?? 0)],
             'calls' => $rows->map(function (object $row) use ($now): array {
                 $ringing = $this->ringing($row, $now);

@@ -68,3 +68,6 @@
 .rt-hopper tr.rt-no_answer td { background: #f3f3f3; color: #555; }
 .rt-hopper-empty { text-align: center; color: #666; padding: 18px; }
 .rt-hopper-done { margin-top: 16px; }
+
+.dset-queue table + table { margin-top: 10px; }
+.dset-why { margin: 6px 0; padding: 8px 12px; border-left: 4px solid #e08a1e; border-radius: 6px; background: #fff4e0; color: #6b3d00; font-size: 12.5px; font-weight: 500; }

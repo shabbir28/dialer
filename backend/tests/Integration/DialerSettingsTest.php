@@ -109,4 +109,28 @@ final class DialerSettingsTest extends WorkspaceTestCase
         $response->assertJsonPath('data.summary.ringing', 1)->assertJsonPath('data.summary.answered_today', 1)->assertJsonPath('data.summary.no_answer_today', 1);
         self::assertStringNotContainsString('14155550101', $response->getContent());
     }
+
+    public function test_the_hopper_lists_the_switched_on_lead_lists_the_next_leads_and_why_nothing_is_dialed(): void
+    {
+        $campaign = $this->campaign();
+        $empty = DB::table('lead_lists')->insertGetId(['organization_id' => $this->org, 'name' => 'Empty list', 'fields' => '[]']);
+        $full = DB::table('lead_lists')->insertGetId(['organization_id' => $this->org, 'name' => 'Full list', 'fields' => '[]']);
+        foreach (['14155550111', '14155550112', '14155550113'] as $number) {
+            DB::table('lead_records')->insert(['organization_id' => $this->org, 'list_id' => $full, 'subject_ref' => 'sub_'.Str::lower(Str::random(8)),
+                'attributes' => json_encode(['phone_number' => $number, 'state' => 'TX']), 'provenance' => 'authorized-import']);
+        }
+        foreach ([[$empty, true], [$full, true]] as [$list, $active]) {
+            DB::table('configuration_records')->insert(['organization_id' => $this->org, 'kind' => 'list-preferences', 'name' => (string) $list, 'version' => 1,
+                'fields' => json_encode(['campaign_id' => $campaign, 'active' => $active])]);
+        }
+
+        $row = collect($this->getJson($this->url('/hopper'))->assertOk()->json('data.queue'))->firstWhere('campaign_id', $campaign);
+        $lists = collect($row['lists'])->keyBy('name');
+        self::assertSame(0, $lists['Empty list']['leads']);
+        self::assertSame(3, $lists['Full list']['leads']);
+        self::assertSame(3, $lists['Full list']['left']);
+        self::assertSame(['••••0111', '••••0112', '••••0113'], array_column($row['next'], 'number'));
+        self::assertTrue(collect($row['blockers'])->contains(fn (string $why): bool => str_contains($why, 'Empty list') && str_contains($why, 'no leads')));
+        self::assertTrue(collect($row['blockers'])->contains(fn (string $why): bool => str_contains($why, 'Active mode') || str_contains($why, 'signed in')));
+    }
 }

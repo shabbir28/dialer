@@ -1,0 +1,117 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Dialing;
+
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * What the auto dialer will call next, for the Hopper screen: the lead lists switched on for each whole campaign, how many
+ * leads each still has, the next leads in line (numbers masked), and the plain reasons nothing is being dialed.
+ */
+final class HopperQueue
+{
+    private const NEXT = 15;
+
+    public function __construct(private readonly AutoDialer $dialer) {}
+
+    /**
+     * @param list<int> $roots whole campaigns in view
+     * @return list<array<string, mixed>>
+     */
+    public function forCampaigns(int $organization, array $roots): array
+    {
+        $prefs = DB::table('configuration_records')->where('organization_id', $organization)->where('kind', 'list-preferences')->whereNull('deleted_at')
+            ->get(['name', 'fields'])->map(fn (object $r): array => ['list' => (int) $r->name, 'fields' => json_decode((string) $r->fields, true) ?: []])
+            ->filter(fn (array $p): bool => is_numeric($p['fields']['campaign_id'] ?? null) && $p['list'] > 0)->values();
+        $names = DB::table('lead_lists')->where('organization_id', $organization)->whereNull('deleted_at')->pluck('name', 'id');
+        $out = [];
+        foreach (DB::table('campaigns')->where('organization_id', $organization)->whereIn('id', $roots ?: [0])->orderBy('name')->get(['id', 'name']) as $campaign) {
+            $group = CampaignDialerSettings::group($organization, (int) $campaign->id);
+            $mine = $prefs->filter(fn (array $p): bool => in_array((int) $p['fields']['campaign_id'], $group, true) && $names->has($p['list']));
+            $lists = $mine->map(fn (array $p): array => [
+                'id' => $p['list'], 'name' => (string) $names[$p['list']], 'active' => ($p['fields']['active'] ?? true) !== false,
+                'order' => ($p['fields']['pick_order'] ?? 'top') === 'random' ? 'random' : 'top',
+            ] + $this->counts($organization, $p['list']))->values()->all();
+            $active = array_values(array_filter($lists, fn (array $l): bool => $l['active']));
+            $agents = $this->dialer->agents($organization, (int) $campaign->id);
+            $inActive = count(array_filter($agents, fn (array $a): bool => $a['available']));
+            $out[] = ['campaign_id' => (int) $campaign->id, 'campaign' => $campaign->name, 'lists' => $lists,
+                'agents_active' => $inActive, 'agents_signed_in' => count($agents),
+                'next' => $active === [] ? [] : $this->next($organization, (int) $campaign->id, array_column($active, 'id')),
+                'blockers' => $this->blockers($lists, $active, $inActive, count($agents))];
+        }
+
+        return $out;
+    }
+
+    /** @return array{leads: int, left: int} all leads of the list and those never called yet (cached briefly: lists hold lakhs of leads) */
+    private function counts(int $organization, int $list): array
+    {
+        return Cache::remember('hopper:counts:'.$organization.':'.$list, 20, function () use ($organization, $list): array {
+            $total = (int) DB::table('lead_records')->where('organization_id', $organization)->where('list_id', $list)->whereNull('deleted_at')->count();
+            $called = (int) DB::table('auto_dial_attempts as a')->join('lead_records as r', 'r.id', '=', 'a.lead_record_id')->where('r.list_id', $list)
+                ->whereNull('r.deleted_at')->whereIn('a.outcome', ['placed', 'answered', 'no_answer', 'machine'])->distinct()->count('a.lead_record_id');
+
+            return ['leads' => $total, 'left' => max(0, $total - $called)];
+        });
+    }
+
+    /** @param list<int> $lists @return list<array{number: string, state: string|null, list: int}> */
+    private function next(int $organization, int $campaign, array $lists): array
+    {
+        $saved = CampaignDialerSettings::forCampaign($organization, $campaign);
+        $query = DB::table('lead_records as r')->where('r.organization_id', $organization)->whereIn('r.list_id', $lists)->whereNull('r.deleted_at')
+            ->whereRaw("(r.attributes->>'phone_number') ~ '^[+]?[0-9][0-9 ().-]*$'")
+            ->whereRaw("(select count(*) from auto_dial_attempts a where a.lead_record_id = r.id and a.outcome <> 'refused') < ?", [AutoDialer::MAX_ATTEMPTS])
+            ->whereNotExists(fn ($a) => $a->selectRaw('1')->from('auto_dial_attempts as a')->whereColumn('a.lead_record_id', 'r.id')
+                ->where('a.created_at', '>', now()->subMinutes(AutoDialer::RETRY_MINUTES)));
+        $states = CampaignDialerSettings::allowedStates($saved);
+        if ($states !== null) {
+            if ($states === []) {
+                return [];
+            }
+            $query->whereRaw("upper(r.attributes->>'state') in (".implode(',', array_fill(0, count($states), '?')).')', $states);
+        }
+
+        return $query->orderBy('r.id')->limit(self::NEXT)->get(['r.list_id', 'r.attributes'])->map(function (object $row): array {
+            $attributes = json_decode((string) $row->attributes, true) ?: [];
+
+            return ['number' => '••••'.substr(preg_replace('/\D/', '', (string) ($attributes['phone_number'] ?? '')) ?? '', -4), 'state' => $attributes['state'] ?? null, 'list' => (int) $row->list_id];
+        })->all();
+    }
+
+    /** @param list<array<string, mixed>> $lists @param list<array<string, mixed>> $active @return list<string> */
+    private function blockers(array $lists, array $active, int $inActive, int $signedIn): array
+    {
+        $why = [];
+        if (! config('dialer.auto_dial.enabled')) {
+            $why[] = 'Auto dialing is switched off on the server.';
+        }
+        if ($lists === []) {
+            $why[] = 'No lead list is attached to this campaign. Attach a list and switch it on in the lead lists.';
+        } elseif ($active === []) {
+            $why[] = 'Every lead list of this campaign is switched off. Switch one on to fill the hopper.';
+        } else {
+            foreach ($active as $list) {
+                if ($list['leads'] === 0) {
+                    $why[] = 'The list "'.$list['name'].'" is on but has no leads. Load leads into it, or switch on a list that has leads.';
+                } elseif ($list['left'] === 0) {
+                    $why[] = 'Every lead of the list "'.$list['name'].'" has been called already.';
+                }
+            }
+        }
+        if ($active !== [] && $inActive === 0) {
+            $why[] = $signedIn === 0
+                ? 'No agent of this campaign is signed in. Calls start when an agent signs in and switches to Active.'
+                : 'No agent of this campaign is in Active mode (or all are paused). The dialer only calls when an agent is Active, so leads wait here.';
+        }
+        if (! config('dialer.auto_dial.any_number')) {
+            $why[] = 'The server only allows its lab numbers to be dialed.';
+        }
+
+        return $why;
+    }
+}

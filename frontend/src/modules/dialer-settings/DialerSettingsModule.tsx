@@ -40,9 +40,19 @@ interface HopperCall {
   seconds: number
   placed_at: string
 }
+interface HopperQueue {
+  campaign_id: number
+  campaign: string
+  lists: { id: number; name: string; active: boolean; order: string; leads: number; left: number }[]
+  agents_active: number
+  agents_signed_in: number
+  next: { number: string; state: string | null; list: number }[]
+  blockers: string[]
+}
 interface HopperResponse {
   summary: { ringing: number; target: number; answered_today: number; no_answer_today: number }
   calls: HopperCall[]
+  queue: HopperQueue[]
 }
 
 const summarize = (chosen: string[], all: string, short = (v: string) => v) =>
@@ -172,7 +182,8 @@ function Hopper({ url }: { url: string }) {
   })
   if (query.isLoading) return <Skeleton />
   if (query.isError || !query.data) return <ErrorState message="Could not load the hopper." retry={() => void query.refetch()} />
-  const { summary, calls } = query.data
+  const { summary, calls, queue } = query.data
+  const waiting = queue.reduce((sum, c) => sum + c.next.length, 0)
   const elapsed = Math.max(0, Math.floor((now - query.dataUpdatedAt) / 1000))
   const ringing = calls.filter((call) => call.status === 'ringing'),
     finished = calls.filter((call) => call.status !== 'ringing')
@@ -181,9 +192,43 @@ function Hopper({ url }: { url: string }) {
       <div className="dset-tiles">
         <div><b>{summary.ringing}</b><span>Ringing now</span></div>
         <div><b>{summary.target}</b><span>Hopper target</span></div>
+        <div><b>{waiting}</b><span>Next in line</span></div>
         <div><b>{summary.answered_today}</b><span>Answered today</span></div>
         <div><b>{summary.no_answer_today}</b><span>No answer today (NA)</span></div>
       </div>
+      {queue.map((q) => (
+        <section key={q.campaign_id} className="rt-hopper dset-queue" aria-label={'Leads waiting for ' + q.campaign}>
+          <p className="rt-hopper-caption">
+            Leads waiting · {q.campaign} · agents Active {q.agents_active} of {q.agents_signed_in} signed in
+          </p>
+          {q.blockers.map((why) => <p key={why} className="dset-why" role="status">{why}</p>)}
+          <table>
+            <thead>
+              <tr>{['LEAD LIST', 'SWITCH', 'ORDER', 'LEADS', 'NOT CALLED YET'].map((h) => <th key={h}>{h}</th>)}</tr>
+            </thead>
+            <tbody>
+              {q.lists.length === 0 && <tr><td className="rt-hopper-empty" colSpan={5}>No lead list is attached to this campaign.</td></tr>}
+              {q.lists.map((l) => (
+                <tr key={l.id} className={l.active ? 'rt-answered' : ''}>
+                  <td>{l.name}</td><td>{l.active ? 'ON' : 'OFF'}</td><td>{l.order === 'random' ? 'Random' : 'From the top'}</td><td>{l.leads.toLocaleString()}</td><td>{l.left.toLocaleString()}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {q.next.length > 0 && (
+            <table>
+              <thead>
+                <tr>{['NEXT IN LINE', 'CUSTOMER', 'STATE'].map((h) => <th key={h}>{h}</th>)}</tr>
+              </thead>
+              <tbody>
+                {q.next.map((n, i) => (
+                  <tr key={i}><td>#{i + 1}</td><td>{n.number}</td><td>{n.state ?? '—'}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      ))}
       <section className="rt-hopper" aria-label="Calls ringing now">
         <p className="rt-hopper-caption">Calls ringing now · dialer · {ringing.length}</p>
         <table>
