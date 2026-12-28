@@ -20,6 +20,7 @@ final class FoundationServiceProvider extends ServiceProvider
         $this->app['config']->set('filesystems.disks.local.serve', false);
         $this->app['config']->set('cors.paths', []);
         $this->app->bind(Readiness::class, LabReadiness::class);
+        $this->app->bind(\App\Modules\Amd\AmdyGateway::class, fn () => new \App\Modules\Amd\HttpAmdyGateway((string) config('amdy.api_key'), (string) config('amdy.portal_base'), (string) config('amdy.ws_host'), (int) config('amdy.ws_port')));
         $this->app->bind(\App\Modules\Provider\ProviderRead::class, \App\Modules\Provider\MockProvider::class);
         // Only the mock call provider exists. A real adapter needs specialist and compliance approval first.
         $this->app->bind(\App\Modules\Provider\CallProvider::class, function ($app) {
