@@ -20,7 +20,7 @@ interface Step {
 interface AmdStatus { steps: Step[]; ready: boolean }
 type AmdCalls = 'auto' | 'manual' | 'both'
 interface AmdCampaign { id: number; name: string; amd_enabled: boolean; amd_calls: AmdCalls; machines_today: number }
-interface AmdResult { id: number; kind: 'auto' | 'manual'; status: 'HUMAN' | 'MACHINE'; cause: string | null; number: string; campaign: string | null; at: string }
+interface AmdResult { id: number; kind: 'auto' | 'manual'; status: 'HUMAN' | 'MACHINE' | 'UNSURE'; cause: string | null; number: string; campaign: string | null; at: string }
 
 const titles: Record<Step['step'], string> = {
   key: 'Put the AMDY API key on the server',
@@ -167,7 +167,7 @@ export function AmdModule() {
               <td>{row.campaign ?? '-'}</td>
               <td>{row.kind === 'auto' ? 'Auto' : 'Manual'}</td>
               <td>{row.number}</td>
-              <td><Status tone={row.status === 'MACHINE' ? 'error' : 'good'}>{row.status === 'MACHINE' ? 'Machine' : 'Human'}</Status></td>
+              <td><Status tone={row.status === 'MACHINE' ? 'error' : row.status === 'HUMAN' ? 'good' : 'neutral'}>{row.status === 'MACHINE' ? 'Machine' : row.status === 'HUMAN' ? 'Human' : 'Not sure'}</Status></td>
             </tr>)}</tbody>
           </table>}
       </section>

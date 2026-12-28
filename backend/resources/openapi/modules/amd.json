@@ -652,7 +652,8 @@
             "type": "string",
             "enum": [
               "HUMAN",
-              "MACHINE"
+              "MACHINE",
+              "UNSURE"
             ]
           },
           "cause": {

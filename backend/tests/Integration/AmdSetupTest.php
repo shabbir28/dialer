@@ -117,15 +117,16 @@ final class AmdSetupTest extends WorkspaceTestCase
         $base = ['Event' => 'UserEvent', 'UserEvent' => 'AmdResult'];
         $tracker->handle($base + ['Kind' => 'manual', 'Org' => (string) $org->id, 'Campaign' => (string) $campaign, 'Number' => '12092592594', 'Status' => 'MACHINE', 'Cause' => 'VOICEMAILAMD']);
         $tracker->handle($base + ['Kind' => 'auto', 'Queue' => 'org'.$org->id.'support', 'Campaign' => (string) $campaign, 'Number' => '12566894487', 'Status' => 'HUMAN', 'Cause' => 'HUMAN']);
+        $tracker->handle($base + ['Kind' => 'manual', 'Org' => (string) $org->id, 'Number' => '12059478503', 'Status' => 'UNSURE', 'Cause' => 'SILENCEAMD-800-00000']);
         // Not decisions: a made-up kind or status, an unknown workspace, a missing workspace.
         $tracker->handle($base + ['Kind' => 'other', 'Org' => (string) $org->id, 'Status' => 'HUMAN']);
         $tracker->handle($base + ['Kind' => 'manual', 'Org' => (string) $org->id, 'Status' => 'MAYBE']);
         $tracker->handle($base + ['Kind' => 'manual', 'Org' => '999999999', 'Status' => 'HUMAN']);
         $tracker->handle($base + ['Kind' => 'manual', 'Status' => 'HUMAN']);
 
-        $list = $this->getJson($this->url($org->id, '/results'))->assertOk()->assertJsonCount(2, 'data');
-        $list->assertJsonPath('data.0.kind', 'auto')->assertJsonPath('data.0.status', 'HUMAN')->assertJsonPath('data.0.number', '••••4487')->assertJsonPath('data.0.campaign', 'Medicare')
-            ->assertJsonPath('data.1.kind', 'manual')->assertJsonPath('data.1.status', 'MACHINE')->assertJsonPath('data.1.number', '••••2594');
+        $list = $this->getJson($this->url($org->id, '/results'))->assertOk()->assertJsonCount(3, 'data');
+        $list->assertJsonPath('data.0.status', 'UNSURE')->assertJsonPath('data.1.kind', 'auto')->assertJsonPath('data.1.status', 'HUMAN')->assertJsonPath('data.1.number', '••••4487')->assertJsonPath('data.1.campaign', 'Medicare')
+            ->assertJsonPath('data.2.kind', 'manual')->assertJsonPath('data.2.status', 'MACHINE')->assertJsonPath('data.2.number', '••••2594');
         self::assertStringNotContainsString('2092592594', $list->getContent());
         [$other] = $this->member();
         $this->asMember($other);
