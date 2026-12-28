@@ -19,3 +19,13 @@
 :root:root .amd-http { padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; font-weight: 650; }
 :root:root .amd-http.good { color: var(--good, #2fb67c); border-color: color-mix(in srgb, var(--good, #2fb67c) 45%, var(--line)); }
 :root:root .amd-code { width: 100%; margin: 0; padding: 10px 12px; overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--ink) 4%, transparent); font-size: 12.5px; line-height: 1.5; }
+
+:root:root .amd-campaigns { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+:root:root .amd-campaigns > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+:root:root .amd-campaigns h2 { margin: 0; font-size: 15px; font-weight: 650; }
+:root:root .amd-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+:root:root .amd-table th { padding: 8px 12px; text-align: left; font-size: 12px; font-weight: 600; color: var(--quiet); border-bottom: 1px solid var(--line); }
+:root:root .amd-table td { height: 52px; padding: 0 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+:root:root .amd-table tbody tr:last-child td { border-bottom: 0; }
+:root:root .amd-table th:nth-child(1) { width: 50%; }
+:root:root .amd-table th:nth-child(2) { width: 25%; }

@@ -31,7 +31,7 @@ final class AmdSetupTest extends WorkspaceTestCase
     {
         [$actor, $org] = $this->member();
         $this->asMember($actor);
-        config(['amdy.api_key' => null, 'amdy.script' => '/nonexistent/amd.py']);
+        config(['amdy.api_key' => null, 'amdy.script' => '/nonexistent/amd.py', 'amdy.manager_file' => '/nonexistent/manager.conf', 'amdy.dialplan_file' => '/nonexistent/extensions.conf']);
         $body = $this->getJson($this->url($org->id))->assertOk()->assertJsonPath('data.ready', false)->assertJsonPath('data.steps.0.ok', false)->assertJsonPath('data.steps.1.runnable', false);
         $this->postJson($this->url($org->id, '/checks/register'))->assertStatus(422);
         config(['amdy.api_key' => 'amd_live_0123456789abcdef0123456789abcdef']);
@@ -41,23 +41,60 @@ final class AmdSetupTest extends WorkspaceTestCase
         config(['amdy.api_key' => self::KEY]);
         $this->getJson($this->url($org->id))->assertOk()->assertJsonPath('data.steps.0.ok', true)->assertJsonPath('data.steps.1.runnable', true);
         self::assertStringNotContainsString(self::KEY, $this->getJson($this->url($org->id))->getContent());
-        self::assertSame(['key', 'register', 'connect', 'script', 'dialplan'], array_column($body->json('data.steps'), 'step'));
+        self::assertSame(['key', 'register', 'connect', 'script', 'database', 'listener', 'dialplan'], array_column($body->json('data.steps'), 'step'));
     }
 
-    public function test_the_register_step_saves_the_http_status_and_all_five_steps_make_it_ready(): void
+    public function test_the_register_step_saves_the_http_status_and_all_seven_steps_make_it_ready(): void
     {
         [$actor, $org] = $this->member();
         $this->asMember($actor);
         $script = tempnam(sys_get_temp_dir(), 'amd');
-        config(['amdy.api_key' => self::KEY, 'amdy.script' => $script]);
+        $manager = tempnam(sys_get_temp_dir(), 'mgr');
+        $plan = tempnam(sys_get_temp_dir(), 'ext');
+        config(['amdy.api_key' => self::KEY, 'amdy.script' => $script, 'amdy.manager_file' => $manager, 'amdy.dialplan_file' => $plan]);
         $this->fake(new AmdyReply(true, 200, 'Registered 203.0.113.9.'), new AmdyReply(true, 101, 'The detection stream answered.', 'SILENCE-1.00-0.9900'));
+        file_put_contents($manager, "[dialer]\nsecret = x\nread = system,call,agent\nwrite = originate\n");
+        file_put_contents($plan, "[dialer-auto]\nexten => _org.,1,NoOp()\n");
 
         $this->postJson($this->url($org->id, '/checks/register'))->assertOk()->assertJsonPath('data.steps.1.ok', true)->assertJsonPath('data.steps.1.http_status', 200);
         $this->postJson($this->url($org->id, '/checks/connect'))->assertOk()->assertJsonPath('data.steps.2.result', 'SILENCE-1.00-0.9900');
-        $this->putJson($this->url($org->id, '/dialplan'), ['confirmed' => 'yes'])->assertStatus(422);
-        $this->putJson($this->url($org->id, '/dialplan'), ['confirmed' => true])->assertOk()->assertJsonPath('data.ready', true);
-        $this->putJson($this->url($org->id, '/dialplan'), ['confirmed' => false])->assertOk()->assertJsonPath('data.ready', false);
-        unlink($script);
+        $body = $this->getJson($this->url($org->id))->assertOk()->assertJsonPath('data.ready', false);
+        self::assertSame([true, true, true, true, true, false, false], array_column($body->json('data.steps'), 'ok'));
+
+        // The operator adds "user" to the manager read line and the hook to the auto-dial context: the page sees both from the files.
+        file_put_contents($manager, "[dialer]\nread = system,call,agent,user\n");
+        file_put_contents($plan, "[dialer-auto]\n same => n,GotoIf(\$[\"\${AMD_ON}\" != \"1\"]?queue)\n same => n,EAGI(amdy-amd.py)\n same => n,UserEvent(AmdMachine,Queue: \${EXTEN})\n");
+        $this->getJson($this->url($org->id))->assertOk()->assertJsonPath('data.ready', true)->assertJsonPath('data.steps.5.ok', true)->assertJsonPath('data.steps.6.ok', true);
+        array_map('unlink', [$script, $manager, $plan]);
+    }
+
+    public function test_amd_is_active_on_every_campaign_and_each_one_can_be_switched(): void
+    {
+        [$actor, $org] = $this->member();
+        $this->asMember($actor);
+        $root = '/api/v1/organizations/'.$org->id;
+        $one = $this->postJson($root.'/campaigns', ['code' => 'AMD1', 'name' => 'Medicare', 'kind' => 'service'])->assertCreated()->json('data.id');
+        $two = $this->postJson($root.'/campaigns', ['code' => 'AMD2', 'name' => 'FE', 'kind' => 'service'])->assertCreated()->json('data.id');
+        $this->getJson($this->url($org->id, '/campaigns'))->assertOk()->assertJsonPath('data.0.name', 'FE')->assertJsonPath('data.0.amd_enabled', true)->assertJsonPath('data.1.amd_enabled', true)->assertJsonPath('data.1.machines_today', 0);
+
+        $this->putJson($this->url($org->id, '/campaigns/'.$one), ['enabled' => 'no'])->assertStatus(422);
+        $this->putJson($this->url($org->id, '/campaigns/'.$one), ['enabled' => false])->assertOk()->assertJsonPath('data.1.amd_enabled', false)->assertJsonPath('data.0.amd_enabled', true);
+        self::assertSame(1, \Illuminate\Support\Facades\DB::table('campaign_dialer_settings')->where('campaign_id', $one)->where('amd_enabled', false)->count());
+        $this->putJson($this->url($org->id, '/campaigns'), ['enabled' => false])->assertOk()->assertJsonPath('data.0.amd_enabled', false)->assertJsonPath('data.1.amd_enabled', false);
+        $this->putJson($this->url($org->id, '/campaigns'), ['enabled' => true])->assertOk()->assertJsonPath('data.0.amd_enabled', true)->assertJsonPath('data.1.amd_enabled', true);
+        // Saving the dialer settings of a campaign that had no row yet keeps AMD on.
+        $this->putJson($root.'/dialer-settings/'.$two, ['dial_level' => 2, 'dial_timeout' => 30, 'time_zones' => [], 'states' => []])->assertOk()->assertJsonPath('data.amd_enabled', true);
+        $this->putJson($this->url($org->id, '/campaigns/'.$two + 9999), ['enabled' => true])->assertNotFound();
+
+        // Machines met today are counted per campaign.
+        \Illuminate\Support\Facades\DB::table('auto_dial_attempts')->insert(['organization_id' => $org->id, 'campaign_id' => $one, 'number' => '12092592594', 'outcome' => 'machine', 'disposition' => 'Answering machine', 'created_at' => now()]);
+        $this->getJson($this->url($org->id, '/campaigns'))->assertOk()->assertJsonPath('data.1.machines_today', 1);
+
+        // Another workspace's member cannot read or change them.
+        [$other] = $this->member();
+        $this->asMember($other);
+        $this->getJson($this->url($org->id, '/campaigns'))->assertNotFound();
+        $this->putJson($this->url($org->id, '/campaigns'), ['enabled' => false])->assertNotFound();
     }
 
     public function test_a_failed_check_is_saved_with_a_plain_reason(): void

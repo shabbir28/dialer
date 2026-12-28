@@ -11,8 +11,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('campaign_dialer_settings', function (Blueprint $table): void {
-            // Answering machine detection is off until someone switches it on for the whole campaign.
-            $table->boolean('amd_enabled')->default(false);
+            // Answering machine detection is on for every campaign; someone can switch it off per whole campaign (AMD screen).
+            $table->boolean('amd_enabled')->default(true);
         });
         Schema::table('auto_dial_attempts', function (Blueprint $table): void {
             // The disposition label the system itself gave the call (an answering machine is never seen by an agent).

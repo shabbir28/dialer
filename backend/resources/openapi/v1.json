@@ -13336,7 +13336,7 @@
         ]
       }
     },
-    "/api/v1/organizations/{organization}/amd/dialplan": {
+    "/api/v1/organizations/{organization}/amd/campaigns": {
       "parameters": [
         {
           "$ref": "#/components/parameters/RequestId"
@@ -13352,39 +13352,20 @@
           }
         }
       ],
-      "put": {
+      "get": {
         "tags": [
           "Campaigns"
         ],
-        "operationId": "confirmAmdDialplan",
+        "operationId": "listAmdCampaigns",
         "security": [
           {
             "WorkspaceSession": []
           }
         ],
-        "summary": "The operator confirms (or takes back) that the AMD hook is in the dialplan",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "confirmed"
-                ],
-                "properties": {
-                  "confirmed": {
-                    "type": "boolean"
-                  }
-                },
-                "additionalProperties": false
-              }
-            }
-          }
-        },
+        "summary": "Whole campaigns (only those you can see) with their AMD Active / Inactive switch and the machines met today",
         "responses": {
           "200": {
-            "description": "The AMD setup checklist",
+            "description": "The campaigns with their AMD switch",
             "headers": {
               "X-Request-ID": {
                 "$ref": "#/components/headers/RequestId"
@@ -13400,7 +13381,200 @@
                   ],
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/AmdSetupStatus"
+                      "type": "array",
+                      "maxItems": 2000,
+                      "items": {
+                        "$ref": "#/components/schemas/AmdCampaign"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Campaigns"
+        ],
+        "operationId": "setAllAmdCampaigns",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Switch AMD on or off for every campaign you can see",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "enabled"
+                ],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The campaigns with their AMD switch",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "maxItems": 2000,
+                      "items": {
+                        "$ref": "#/components/schemas/AmdCampaign"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/amd/campaigns/{campaign}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/RequestId"
+        },
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        },
+        {
+          "in": "path",
+          "name": "campaign",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "put": {
+        "tags": [
+          "Campaigns"
+        ],
+        "operationId": "setAmdCampaign",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Switch AMD on or off for one whole campaign",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "enabled"
+                ],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The campaigns with their AMD switch",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "maxItems": 2000,
+                      "items": {
+                        "$ref": "#/components/schemas/AmdCampaign"
+                      }
                     },
                     "meta": {
                       "$ref": "#/components/schemas/Meta"
@@ -74109,7 +74283,7 @@
         "properties": {
           "steps": {
             "type": "array",
-            "maxItems": 5,
+            "maxItems": 7,
             "items": {
               "type": "object",
               "required": [
@@ -74132,13 +74306,15 @@
                     "register",
                     "connect",
                     "script",
+                    "database",
+                    "listener",
                     "dialplan"
                   ]
                 },
                 "number": {
                   "type": "integer",
                   "minimum": 1,
-                  "maximum": 5
+                  "maximum": 7
                 },
                 "ok": {
                   "type": "boolean"
@@ -74185,6 +74361,32 @@
           },
           "ready": {
             "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AmdCampaign": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "amd_enabled",
+          "machines_today"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "amd_enabled": {
+            "type": "boolean"
+          },
+          "machines_today": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "additionalProperties": false

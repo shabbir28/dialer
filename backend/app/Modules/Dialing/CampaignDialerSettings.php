@@ -63,13 +63,13 @@ final class CampaignDialerSettings
 
         return ['campaign_id' => (int) $row->campaign_id, 'dial_level' => $level, 'dial_timeout' => max(self::MIN_TIMEOUT, min(self::MAX_TIMEOUT, (int) $row->dial_timeout)),
             'time_zones' => array_values((array) (json_decode((string) $row->time_zones, true) ?: [])), 'states' => array_values((array) (json_decode((string) $row->states, true) ?: [])),
-            'hopper_target' => self::hopperTarget($level), 'amd_enabled' => (bool) ($row->amd_enabled ?? false)];
+            'hopper_target' => self::hopperTarget($level), 'amd_enabled' => (bool) ($row->amd_enabled ?? true)];
     }
 
     /** @return array{campaign_id: null, dial_level: int, dial_timeout: int, time_zones: list<string>, states: list<string>, hopper_target: int} */
     public static function defaults(): array
     {
-        return ['campaign_id' => null, 'dial_level' => 1, 'dial_timeout' => self::DEFAULT_TIMEOUT, 'time_zones' => [], 'states' => [], 'hopper_target' => self::hopperTarget(1), 'amd_enabled' => false];
+        return ['campaign_id' => null, 'dial_level' => 1, 'dial_timeout' => self::DEFAULT_TIMEOUT, 'time_zones' => [], 'states' => [], 'hopper_target' => self::hopperTarget(1), 'amd_enabled' => true];
     }
 
     /**

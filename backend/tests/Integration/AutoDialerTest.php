@@ -515,19 +515,19 @@ final class AutoDialerTest extends WorkspaceTestCase
             ->assertOk()->assertJsonPath('data.amd_enabled', $on);
     }
 
-    public function test_the_amd_switch_is_off_by_default_and_the_dialer_only_asks_for_detection_when_it_is_on(): void
+    public function test_amd_is_on_for_every_campaign_and_the_dialer_stops_asking_for_detection_when_it_is_switched_off(): void
     {
-        $this->getJson('/api/v1/organizations/'.$this->org.'/dialer-settings')->assertOk()->assertJsonPath('data.campaigns.0.amd_enabled', false);
+        $this->getJson('/api/v1/organizations/'.$this->org.'/dialer-settings')->assertOk()->assertJsonPath('data.campaigns.0.amd_enabled', true);
         $this->online('active');
         $this->lead(self::LAB);
         $dialer = $this->dialer();
         self::assertCount(1, $dialer->tick());
-        self::assertArrayNotHasKey('amd', $this->dialed[0]);
+        self::assertTrue($this->dialed[0]['amd']);
 
         DB::table('auto_dial_attempts')->delete();
-        $this->amd(true);
+        $this->amd(false);
         self::assertCount(1, $dialer->tick());
-        self::assertTrue($this->dialed[1]['amd']);
+        self::assertArrayNotHasKey('amd', $this->dialed[1]);
     }
 
     public function test_a_machine_gets_the_machine_disposition_without_an_agent_and_shows_in_the_hopper(): void
