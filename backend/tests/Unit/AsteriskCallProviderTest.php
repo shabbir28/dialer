@@ -58,6 +58,8 @@ final class AsteriskCallProviderTest extends TestCase
             usleep(200000);
             $sent = (string) file_get_contents($this->log);
             self::assertStringContainsString($expected, $sent);
+            self::assertStringContainsString('ExtraExten: c-0123456789', $sent, 'the customer joins the consult room at once: no hold room, no music');
+            self::assertStringNotContainsString('w-0123456789', $sent);
             self::assertStringNotContainsString($connect === 'DIRECT' ? 'Warm transfer <' : 'AutoDial <', $sent);
             proc_terminate($this->process);
             proc_close($this->process);

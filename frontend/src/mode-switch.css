@@ -8,3 +8,8 @@
 /* VICIdial mode: the VICIdial rail is the navigation, so the app sidebar steps aside. */
 html[data-mode='vicidial'] .shell { grid-template-columns: minmax(0, 1fr); }
 html[data-mode='vicidial'] .shell > .sidebar, html[data-mode='vicidial'] .shell .desktop-toggle { display: none; }
+
+/* The workspace takes the whole width (the layout rule that puts it in column 2 is for the app sidebar, which is hidden here), and the collapse button goes with the sidebar. */
+html[data-mode='vicidial']:root .shell > .workspace-body { grid-column: 1; }
+html[data-mode='vicidial']:root .shell > .sidebar-toggle { display: none; }
+html[data-mode='vicidial']:root .shell { padding-left: 0; }

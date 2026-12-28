@@ -1,0 +1,113 @@
+/*
+ * Glassmorphism, loaded last: a colourful gradient canvas with soft light blobs, and frosted translucent panels that
+ * blur what is behind them, with a thin bright edge and a light top highlight. Panels stay opaque enough that every
+ * label and number keeps strong contrast; only colours, blur, borders and shadows change. VICIdial mode keeps its
+ * own classic look.
+ */
+html:not([data-mode='vicidial']) {
+  --glass-bg-a: #bfe7ef;
+  --glass-bg-b: #d9cdf5;
+  --glass-bg-c: #fbd9c9;
+  --glass: rgba(255, 255, 255, .72);
+  --glass-strong: rgba(255, 255, 255, .86);
+  --glass-soft: rgba(255, 255, 255, .50);
+  --glass-edge: rgba(255, 255, 255, .85);
+  --glass-line: rgba(31, 116, 144, .16);
+  --glass-shadow: 0 10px 34px rgba(31, 70, 100, .16), inset 0 1px 0 rgba(255, 255, 255, .9);
+  --glass-shadow-sm: 0 4px 14px rgba(31, 70, 100, .14), inset 0 1px 0 rgba(255, 255, 255, .85);
+  --glass-blur: blur(18px) saturate(160%);
+  --glass-r: 20px;
+  --glass-r-sm: 12px;
+}
+html[data-theme='dark']:not([data-mode='vicidial']) {
+  --glass-bg-a: #0b2a33;
+  --glass-bg-b: #1d1745;
+  --glass-bg-c: #3a1f33;
+  --glass: rgba(24, 44, 56, .66);
+  --glass-strong: rgba(24, 44, 56, .82);
+  --glass-soft: rgba(255, 255, 255, .06);
+  --glass-edge: rgba(255, 255, 255, .16);
+  --glass-line: rgba(255, 255, 255, .12);
+  --glass-shadow: 0 12px 38px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .12);
+  --glass-shadow-sm: 0 5px 16px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .1);
+}
+
+/* Canvas: gradient plus three blurred light blobs that stay fixed behind the page */
+html:not([data-mode='vicidial']):root:root body {
+  background:
+    radial-gradient(520px 420px at 12% 18%, rgba(52, 157, 175, .55), transparent 70%),
+    radial-gradient(600px 480px at 88% 12%, rgba(150, 120, 240, .42), transparent 70%),
+    radial-gradient(560px 460px at 70% 92%, rgba(255, 150, 110, .38), transparent 70%),
+    linear-gradient(135deg, var(--glass-bg-a) 0%, var(--glass-bg-b) 55%, var(--glass-bg-c) 100%) fixed;
+}
+html:not([data-mode='vicidial']):root:root :is(.shell, .workspace, .workspace-body, main) { background: transparent; }
+
+/* Panels: frosted glass */
+html:not([data-mode='vicidial']):root:root :is(.panel, .station, .card, .stat-card, .state-box, .phone, .sk-card, .rd-panel, .dash > section, .dash-card) {
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-edge);
+  border-image: none;
+  border-radius: var(--glass-r);
+  box-shadow: var(--glass-shadow);
+}
+
+/* Tables: a lighter pane inside the panel */
+html:not([data-mode='vicidial']):root:root :is(.table-scroll, .vc-scroll, .sc-scroll, .lv-scroll, .data-table-wrap) {
+  background: var(--glass-strong); border: 1px solid var(--glass-line); border-radius: var(--glass-r-sm);
+  box-shadow: none; overflow: hidden auto;
+}
+html:not([data-mode='vicidial']):root:root table thead th { background: color-mix(in srgb, var(--glass-strong) 55%, var(--tbl-head, #e3f0f4)); }
+html:not([data-mode='vicidial']):root:root table :is(th, td) { border-color: var(--glass-line); }
+html:not([data-mode='vicidial']):root:root table tbody tr:nth-child(even) > :is(td, th) { background-color: var(--glass-soft); }
+
+/* Buttons: frosted pills; primary keeps its teal gradient with a glossy edge */
+html:not([data-mode='vicidial']):root:root :is(.btn, .dash-btn, .panel-chip, .pager-button) {
+  border-radius: 999px; border: 1px solid var(--glass-edge);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  box-shadow: var(--glass-shadow-sm); transition: transform .15s ease, box-shadow .15s ease, background-color .15s ease;
+}
+html:not([data-mode='vicidial']):root:root .btn.btn-icon { border-radius: 12px; }
+html:not([data-mode='vicidial']):root:root :is(.btn, .dash-btn, .panel-chip, .pager-button):hover:not(:disabled) { transform: translateY(-1px); }
+html:not([data-mode='vicidial']):root:root :is(.btn, .dash-btn, .panel-chip, .pager-button):active:not(:disabled) { transform: translateY(0); }
+html:not([data-mode='vicidial']):root:root :is(.btn-primary, .phone-call):not(:disabled) {
+  border-color: rgba(255, 255, 255, .55);
+  box-shadow: 0 8px 20px rgba(31, 116, 144, .38), inset 0 1px 0 rgba(255, 255, 255, .5);
+}
+
+/* Inputs */
+html:not([data-mode='vicidial']):root:root :is(input:not([type='checkbox']):not([type='radio']), select, textarea) {
+  background: var(--glass-strong); border: 1px solid var(--glass-line); border-radius: var(--glass-r-sm);
+  box-shadow: inset 0 1px 3px rgba(31, 70, 100, .10);
+}
+html:not([data-mode='vicidial']):root:root :is(input, select, textarea):focus { border-color: var(--brand-teal, #349daf); box-shadow: 0 0 0 3px rgba(52, 157, 175, .25); }
+html:not([data-mode='vicidial']) .search-input, html:not([data-mode='vicidial']) .search-input input { border-radius: 999px; }
+
+/* Sidebar and top bar: glass bars */
+html:not([data-mode='vicidial']):root:root .sidebar {
+  background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border: 0; border-right: 1px solid var(--glass-edge); box-shadow: 6px 0 28px rgba(31, 70, 100, .10);
+}
+html:not([data-mode='vicidial']):root:root .topbar {
+  background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border: 0; border-bottom: 1px solid var(--glass-edge); box-shadow: 0 6px 24px rgba(31, 70, 100, .10);
+}
+html:not([data-mode='vicidial']) .topbar::after { display: none; }
+html:not([data-mode='vicidial']) .sidebar .nav-link { border-radius: 12px; }
+html:not([data-mode='vicidial']):root:root .sidebar .nav-link.selected { background: var(--glass-strong); border: 1px solid var(--glass-edge); box-shadow: var(--glass-shadow-sm); }
+html:not([data-mode='vicidial']) .sidebar .nav-link.selected::before { display: none; }
+
+/* Badges and icon bubbles */
+html:not([data-mode='vicidial']) :is(.pill, .status-good, .meta-number, .th-side) { border-radius: 999px; }
+html:not([data-mode='vicidial']):root:root :is(.stat-icon, .metric-symbol, .avatar, .user-avatar, .panel-icon, .sidebar .brand-mark) {
+  border-radius: 14px; box-shadow: 0 6px 16px rgba(31, 116, 144, .32), inset 0 1px 0 rgba(255, 255, 255, .5);
+}
+html:not([data-mode='vicidial']) .dash .dash-alert { border-radius: var(--glass-r); box-shadow: var(--glass-shadow-sm); }
+
+/* Browsers without backdrop-filter get a solid panel so nothing turns see-through and unreadable. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html:not([data-mode='vicidial']):root:root :is(.panel, .station, .card, .stat-card, .state-box, .phone, .sidebar, .topbar) { background: var(--glass-strong); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-mode='vicidial']) :is(.btn, .dash-btn, .panel-chip, .pager-button) { transition: none; transform: none !important; }
+}

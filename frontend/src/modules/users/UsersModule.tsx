@@ -2,7 +2,7 @@ import { usePlatformRoles } from '../management/platform-roles'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { ChevronDown, ChevronRight, Eye, EyeOff, Info, MoreHorizontal } from 'lucide-react'
+import { ArrowLeft, ArrowRightLeft, ChevronDown, ChevronRight, Eye, EyeOff, Info, MoreHorizontal } from 'lucide-react'
 import { Button, EmptyState, ErrorState, Modal, Skeleton } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
 import { ApiError, apiRequest } from '../../workspace-api'
@@ -79,6 +79,7 @@ export function UsersModule() {
         <div className="users-toolbar">
           <nav className="vc-nav" aria-label="User screens">
             <button type="button" className={view === '' ? 'on' : ''} onClick={() => go({})}>Show Users</button>
+            <button type="button" className={view === 'transfer' ? 'on' : ''} onClick={() => go({ view: 'transfer' })}><ArrowRightLeft aria-hidden="true" size={14} />Transfer</button>
           </nav>
           {canCreate && (
             <div className="users-add" role="group" aria-label="Add a user">
@@ -94,6 +95,7 @@ export function UsersModule() {
       {users.isPending ? <Skeleton label="Loading users" />
         : users.isError ? <ErrorState message="Users could not be loaded." retry={() => void users.refetch()} />
         : (view === 'activity' || view === 'stats' || view === 'status' || view === 'time') && selected ? <UserActivity key={selected.id} id={selected.id} name={selected.name} onBack={() => go({})} />
+        : view === 'transfer' ? <UserTransfer onBack={() => go({})} />
         : view === 'modify' && selected ? <ModifyUser key={selected.id} user={selected} canEdit={canEdit} canLevel={perms.includes('identity.users.manage')} group={groupOf(selected.id)} onChanged={refresh} go={go} />
         : <UserList rows={rows} groupOf={groupOf} canDelete={canCreate} selfId={session?.id} onDeleted={refresh} onOpen={(id, screen) => go({ view: screen, user: String(id) })} />}
       {view === 'add' && canCreate && (
@@ -107,7 +109,8 @@ export function UsersModule() {
 
 type Open = (id: number, screen: 'modify' | 'activity') => void
 
-function UserTable({ rows, groupOf, onOpen, canDelete, selfId, onDeleted }: { rows: Row[]; groupOf: (id: number) => string; onOpen: Open; canDelete: boolean; selfId?: number; onDeleted: () => Promise<unknown> | void }) {
+function UserTable({ rows, all, groupOf, onOpen, canDelete, selfId, onDeleted }: { rows: Row[]; all: Row[]; groupOf: (id: number) => string; onOpen: Open; canDelete: boolean; selfId?: number; onDeleted: () => Promise<unknown> | void }) {
+  const people = usePeople(all)
   const paging = usePaging(rows, 10, 'users', true)
   const { orgId, session, notify } = useWorkspace()
   const cache = useQueryClient()
@@ -129,20 +132,32 @@ function UserTable({ rows, groupOf, onOpen, canDelete, selfId, onDeleted }: { ro
     onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['identity', 'campaign-assignments'] }); await cache.invalidateQueries({ queryKey: ['campaign-assignments'] }); notify('Moved to the new group') },
     onError: (error) => notify(errorText(error)),
   })
+  const answer = useMutation({
+    mutationFn: ({ user, value }: { user: number; value: 'direct' | 'ring' }) => apiRequest('/api/v1/identity/users/' + user, { method: 'PATCH', body: JSON.stringify({ inbound_answer: value }) }),
+    onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['identity'] }); notify('Inbound call setting saved') },
+    onError: (error) => notify(errorText(error)),
+  })
   const parents = live.filter((c) => !c.parent_id)
   if (rows.length === 0) return <EmptyState title="No users found" />
   return (
     <>
       <div className="vc-scroll">
         <table className="vc-table">
-          <thead><tr><th>User ID</th><th>Full name</th><th>Level</th><th>Current group</th>{canMove && <th>Move to group</th>}<th>Active</th><th>Email</th><th className="user-actions-col">Actions</th></tr></thead>
+          <thead><tr><th>User ID</th><th>Full name</th><th>Level</th><th>Current group</th><th>Team Lead</th>{canMove && <th>Inbound calls</th>}{canMove && <th>Move to group</th>}<th>Active</th><th>Email</th><th className="user-actions-col">Actions</th></tr></thead>
           <tbody>
             {paging.rows.map((r) => (
               <tr key={r.id}>
                 <td className="vc-code">{r.id}</td>
-                <td>{r.name}</td>
+                <td>{r.name}{people.isValidator(r) && <span className="user-badge is-validator">Validator</span>}</td>
                 <td title={levelName(r.user_level ?? 1)}>{r.user_level ?? '—'}</td>
                 <td>{placement(r.id) || groupOf(r.id) || '---ALL---'}</td>
+                <td>{people.teamLeadsOf(r) || <span className="vc-muted">—</span>}</td>
+                {canMove && <td>{r.role === 'agent'
+                  ? <select className="user-move" aria-label={'How ' + r.name + ' gets inbound calls'} title="Direct: a call connects at once. Ring first: the agent presses Accept or Reject." value={r.inbound_answer ?? 'direct'} disabled={answer.isPending}
+                    onChange={(e) => answer.mutate({ user: r.id, value: e.target.value as 'direct' | 'ring' })}>
+                    <option value="direct">Direct connect</option><option value="ring">Ring first</option>
+                  </select>
+                  : <span className="vc-muted">—</span>}</td>}
                 {canMove && <td>{r.role === 'agent'
                   ? <select className="user-move" aria-label={'Move ' + r.name + ' to group'} value={currentTarget(r.id)} disabled={move.isPending || !assignQ.data} onChange={(e) => { if (e.target.value) move.mutate({ user: r.id, campaign: Number(e.target.value) }) }}>
                     <option value="" disabled>Choose a group</option>
@@ -164,6 +179,22 @@ function UserTable({ rows, groupOf, onOpen, canDelete, selfId, onDeleted }: { ro
       </div>
       {paging.pager}
     </>
+  )
+}
+
+/** The Transfer page: opened from the Transfer button beside Show Users. Empty for now. */
+function UserTransfer({ onBack }: { onBack: () => void }) {
+  return (
+    <div className="vc-modify ua-page">
+      <div className="vc-card">
+        <div className="vc-card-head ua-head">
+          <div className="ua-title">
+            <button type="button" className="ua-back" onClick={onBack} aria-label="Back to users" title="Back to users"><ArrowLeft aria-hidden="true" size={16} /></button>
+            <h2>Transfer</h2>
+          </div>
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -236,10 +267,35 @@ const ROLE_CARDS = [
   { key: 'campaign_admin', label: 'Campaign Admin', levels: [5] },
   { key: 'qa', label: 'QA', levels: [4] },
   { key: 'team_lead', label: 'Team Lead', levels: [2, 3] },
+  { key: 'validator', label: 'Validator', levels: [] },
   { key: 'agent', label: 'Agent', levels: [1] },
 ] as const
 type RoleKey = (typeof ROLE_CARDS)[number]['key']
 const roleOfLevel = (level: number | undefined): RoleKey => ROLE_CARDS.find((card) => (card.levels as readonly number[]).includes(level ?? 1))?.key ?? 'agent'
+
+/** Where each person works, who their Team Leads are, and who is a validator (an agent of a Validators user group). */
+function usePeople(rows: Row[]) {
+  const { orgId } = useWorkspace()
+  const campaignsQ = useQuery({ queryKey: ['identity', 'rank-campaigns', orgId], enabled: !!orgId, retry: false,
+    queryFn: ({ signal }) => readDirectory<Campaign>('/api/v1/organizations/' + orgId + '/campaigns', signal) })
+  const assignQ = useQuery({ queryKey: ['identity', 'campaign-assignments', orgId], enabled: !!orgId, retry: false,
+    queryFn: async ({ signal }) => (await apiRequest<{ user_id: number; campaign_id: number }[]>('/api/v1/organizations/' + orgId + '/campaign-assignments', { signal })).data })
+  return useMemo(() => {
+    const byId = new Map((campaignsQ.data ?? []).filter((c) => !c.archived_at).map((c) => [c.id, c]))
+    const of = (user: number) => (assignQ.data ?? []).filter((a) => a.user_id === user && byId.has(a.campaign_id)).map((a) => byId.get(a.campaign_id)!)
+    const isValidator = (r: Row) => roleOfLevel(r.user_level) === 'agent' && of(r.id).some((c) => !!c.parent_id && /validator/i.test(c.name))
+    const roleOf = (r: Row): RoleKey => isValidator(r) ? 'validator' : roleOfLevel(r.user_level)
+    const leads = rows.filter((r) => r.active && roleOfLevel(r.user_level) === 'team_lead')
+    /** The Team Leads who see this person: those given the person's user group, or the whole campaign it sits in. */
+    const teamLeadsOf = (r: Row): string => {
+      const mine = of(r.id)
+      if (mine.length === 0) return ''
+      const names = leads.filter((lead) => of(lead.id).some((c) => mine.some((m) => m.id === c.id || (!c.parent_id && m.parent_id === c.id)))).map((lead) => lead.name)
+      return names.join(', ')
+    }
+    return { roleOf, isValidator, teamLeadsOf }
+  }, [campaignsQ.data, assignQ.data, rows])
+}
 
 function UserList({ rows, groupOf, onOpen, canDelete, selfId, onDeleted }: { rows: Row[]; groupOf: (id: number) => string; onOpen: Open; canDelete: boolean; selfId?: number; onDeleted: () => Promise<unknown> | void }) {
   const [all, setAll] = useState(false)
@@ -248,10 +304,11 @@ function UserList({ rows, groupOf, onOpen, canDelete, selfId, onDeleted }: { row
   const needle = query.trim().toLowerCase()
   const matches = (r: Row) => !needle || String(r.id) === needle || r.name.toLowerCase().includes(needle) || r.email.toLowerCase().includes(needle) || groupOf(r.id).toLowerCase().includes(needle)
   const listed = rows.filter((r) => (all || r.active) && matches(r))
+  const people = usePeople(rows)
   const counts: Partial<Record<RoleKey, number>> = {}
-  for (const r of listed) { const key = roleOfLevel(r.user_level); counts[key] = (counts[key] ?? 0) + 1 }
+  for (const r of listed) { const key = people.roleOf(r); counts[key] = (counts[key] ?? 0) + 1 }
   const cards = ROLE_CARDS.filter((card) => (counts[card.key] ?? 0) > 0 || card.key === role)
-  const shown = role ? listed.filter((r) => roleOfLevel(r.user_level) === role) : listed
+  const shown = role ? listed.filter((r) => people.roleOf(r) === role) : listed
   const title = role ? ROLE_CARDS.find((card) => card.key === role)?.label : null
   return (
     <div className="vc-card">
@@ -270,7 +327,7 @@ function UserList({ rows, groupOf, onOpen, canDelete, selfId, onDeleted }: { row
           </button>
         ))}
       </div>
-      <UserTable rows={shown} groupOf={groupOf} onOpen={onOpen} canDelete={canDelete} selfId={selfId} onDeleted={onDeleted} />
+      <UserTable rows={shown} all={rows} groupOf={groupOf} onOpen={onOpen} canDelete={canDelete} selfId={selfId} onDeleted={onDeleted} />
     </div>
   )
 }

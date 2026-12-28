@@ -141,6 +141,8 @@ final class SoftphoneController
 
         return ApiResponse::success($request, app(\App\Modules\Campaigns\CampaignSettings::class)->effective($request->user(), $organization)
             + ['validator' => \App\Modules\Agents\Validators::is($organization, (int) $request->user()->getKey()),
+                // direct: a call that rings this extension connects at once; ring: it rings first and waits for Accept or Reject.
+                'inbound_answer' => (string) ($request->user()->inbound_answer ?? 'direct'),
                 'group' => $group === null ? null : array_intersect_key($group, array_flip(['agent_call_log_view', 'agent_status_view_time', 'agent_fullscreen', 'agent_xfer_consultative', 'agent_xfer_blind_transfer']))]);
     }
 

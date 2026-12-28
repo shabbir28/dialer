@@ -30,6 +30,8 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
   // A call that is ringing this extension and waits for the member to answer or decline.
   // auto: a call the server's auto dialer (or a Take call) hands over; the member does not press Answer for it.
   const [incoming, setIncoming] = useState<{ from: string; auto: boolean } | null>(null)
+  // The other party of the call that is up now (so the screen can show a call it missed the start of).
+  const [peer, setPeer] = useState('')
   // A second call that rings while this one is up: the member can accept it (ending the current call) or reject it.
   const [waiting, setWaiting] = useState<{ from: string } | null>(null)
   const waitingInv = useRef<Invitation | null>(null)
@@ -90,6 +92,7 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
                   if (handler.peerConnection) attachCallAudio(handler.peerConnection, audio)
                 }
                 setIncoming(null)
+                setPeer(invitation.remoteIdentity.uri.user ?? '')
                 setState('in-call')
                 callbacks.current.onAnswered()
               } else if (next === SessionState.Terminated) {
@@ -116,10 +119,11 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
               // Any other ring (a call to this extension, or a transfer): let the member choose.
               audio.muted = false
               const autoCall = invitation.request.getHeader('X-Auto-Dial') === '1' || invitation.remoteIdentity.displayName === 'AutoDial'
-              void callbacks.current.confirmOffer(autoCall).catch(() => false).then(allowed => {
+              void callbacks.current.confirmOffer(autoCall || forceAuto).catch(() => false).then(allowed => {
                 if (stopped || session.current !== invitation || invitation.state !== SessionState.Initial) return
                 if (allowed) confirmedAt.current = Date.now()
-                if (!allowed || !callbacks.current.canOffer() || !callbacks.current.acceptsInvites()) {
+                // A waiting call the member accepted (forceAuto) is kept while the call that just ended is being saved: it is answered as soon as the phone is free.
+                if (!allowed || (!forceAuto && !callbacks.current.canOffer()) || !callbacks.current.acceptsInvites()) {
                   void invitation.reject({ statusCode: 486 }).catch(() => undefined)
                   return
                 }
@@ -323,5 +327,16 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
     return () => window.clearInterval(timer)
   }, [state, incoming])
 
-  return { state, problem, pingMs, incoming, waiting, acceptWaiting, rejectWaiting, listen, answerIncoming, declineIncoming, expectCall, hangup, mute, hold, applyNoiseReduction }
+  /** Sends one keypad tone into the live call (for a menu the other side plays): in the audio as RFC 4733, and as a SIP INFO when the audio path cannot. */
+  const sendDtmf = useCallback((tone: string): boolean => {
+    if (!/^[0-9*#A-D]$/.test(tone)) return false
+    const current = session.current
+    if (!current || current.state !== SessionState.Established) return false
+    const handler = current.sessionDescriptionHandler as { sendDtmf?: (tones: string, options?: unknown) => boolean } | undefined
+    if (handler?.sendDtmf?.(tone)) return true
+    void current.info({ requestOptions: { body: { contentDisposition: 'render', contentType: 'application/dtmf-relay', content: 'Signal=' + tone + '\r\nDuration=160' } } }).catch(() => undefined)
+    return true
+  }, [])
+
+  return { state, problem, pingMs, sendDtmf, peer, incoming, waiting, acceptWaiting, rejectWaiting, listen, answerIncoming, declineIncoming, expectCall, hangup, mute, hold, applyNoiseReduction }
 }

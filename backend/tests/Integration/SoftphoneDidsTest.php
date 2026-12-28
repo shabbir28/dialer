@@ -205,7 +205,8 @@ final class SoftphoneDidsTest extends TestCase
         $this->app->make(ExtensionRouting::class)->sync();
         $dialplan = (string) file_get_contents($routes);
         self::assertStringContainsString('exten => 2054600275,1,NoOp(', $dialplan);
-        self::assertMatchesRegularExpression('/Queue\(org\d+in,,,,60\)/', $dialplan);
+        self::assertStringContainsString('Playback(vm-nobodyavail&vm-goodbye)', $dialplan, 'an agent with no campaign gets the not-available message, never another campaign');
+        self::assertDoesNotMatchRegularExpression('/Queue\(org\d+in,,,,60\)/', $dialplan);
         self::assertStringContainsString('MixMonitor(', $dialplan);
         self::assertStringContainsString('exten => +12054600275,1,Goto(2054600275,1)', $dialplan);
         // A queue route and a draft number are not routed here, and the extension's caller ID still rings its own extension.
@@ -226,7 +227,7 @@ final class SoftphoneDidsTest extends TestCase
         self::assertContains('1001', array_column($options->json('data.extension'), 'number'));
         $this->putJson($base.'/'.$id.'/settings', ['expected_version' => 1, 'settings' => ['active' => true, 'route_type' => 'extension', 'route_id' => $this->lines['1001']]])->assertOk();
         self::assertStringContainsString("exten => 2054600276,1,NoOp(", (string) file_get_contents($routes));
-        self::assertMatchesRegularExpression('/Queue\(org\d+in,,,,60\)/', (string) file_get_contents($routes));
+        self::assertStringContainsString('Playback(vm-nobodyavail', (string) file_get_contents($routes));
         unlink($routes);
     }
 }

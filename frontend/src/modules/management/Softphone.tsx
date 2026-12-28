@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { CallbackScheduler, callbackError, toUtc, useCallbacks, type CallbackDraft, type CallbackItem } from './Callbacks'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AudioLines, BellRing, Delete, Grid3x3, Mic, MicOff, Pause, Phone, PhoneForwarded, PhoneIncoming, PhoneOff, CircleDot, Users, Play, RefreshCw, Volume2, VolumeX } from 'lucide-react'
+import { AudioLines, BellRing, Delete, Mic, MicOff, Pause, Phone, PhoneForwarded, PhoneIncoming, PhoneOff, CircleDot, Users, Play, RefreshCw, Volume2, VolumeX } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button, DirtyFormGuard, ErrorState, Field, PageHeader, Skeleton, Status } from '../../ui'
 import { ApiError, apiRequest } from '../../workspace-api'
@@ -45,22 +45,57 @@ const stamp = () => new Date().toISOString().slice(0, 19) + 'Z'
 // Local tones only: generated in this browser and never sent anywhere.
 function useTones(enabled: boolean) {
   const context = useRef<AudioContext | null>(null)
+  const scheduled = useRef(new Set<OscillatorNode>())
   useEffect(() => () => { void context.current?.close() }, [])
-  return (frequencies: number[], milliseconds: number) => {
-    if (!enabled || typeof AudioContext === 'undefined') return
-    const audio = (context.current ??= new AudioContext())
-    void audio.resume()
-    const gain = audio.createGain()
+  const audio = () => {
+    if (!enabled || typeof AudioContext === 'undefined') return null
+    const made = (context.current ??= new AudioContext())
+    void made.resume()
+    return made
+  }
+  const play = (frequencies: number[], milliseconds: number) => {
+    const ctx = audio()
+    if (!ctx) return
+    const gain = ctx.createGain()
     gain.gain.value = 0.04
-    gain.connect(audio.destination)
+    gain.connect(ctx.destination)
     for (const frequency of frequencies) {
-      const oscillator = audio.createOscillator()
+      const oscillator = ctx.createOscillator()
       oscillator.frequency.value = frequency
       oscillator.connect(gain)
       oscillator.start()
-      oscillator.stop(audio.currentTime + milliseconds / 1000)
+      oscillator.stop(ctx.currentTime + milliseconds / 1000)
     }
   }
+  /** One soft note with a smooth start and a long fade, like a marimba or a gentle chime. */
+  const note = (frequency: number, delayMs: number, milliseconds: number, volume: number) => {
+    const ctx = audio()
+    if (!ctx) return
+    const start = ctx.currentTime + delayMs / 1000
+    const gain = ctx.createGain()
+    gain.gain.setValueAtTime(0.0001, start)
+    gain.gain.exponentialRampToValueAtTime(volume, start + 0.012)
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + milliseconds / 1000)
+    gain.connect(ctx.destination)
+    for (const [ratio, level] of [[1, 1], [2, 0.25]] as const) {
+      const oscillator = ctx.createOscillator()
+      const part = ctx.createGain()
+      part.gain.value = level
+      oscillator.type = 'sine'
+      oscillator.frequency.value = frequency * ratio
+      oscillator.connect(part); part.connect(gain)
+      oscillator.start(start)
+      oscillator.stop(start + milliseconds / 1000 + 0.05)
+      scheduled.current.add(oscillator)
+      oscillator.onended = () => { scheduled.current.delete(oscillator) }
+    }
+  }
+  /** Cuts every note that is still sounding or waiting to sound (the ringtone stops at once when the call is answered or ends). */
+  const silence = () => {
+    for (const oscillator of scheduled.current) { try { oscillator.stop() } catch { /* already stopped */ } }
+    scheduled.current.clear()
+  }
+  return Object.assign(play, { note, silence })
 }
 
 /** A small dial pad for the transfer panel (shown on outbound calls only): the digits narrow the extension list (or fill the number box), so no keyboard is needed. */
@@ -196,7 +231,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const campaignRules = useQuery({
     queryKey: ['softphone-campaign-settings', org, session?.id],
     enabled: assignment.isSuccess,
-    queryFn: async ({ signal }) => (await apiRequest<{ settings: Record<string, string> | null; group: Record<string, string> | null; validator?: boolean }>(base + '/campaign-settings', { signal })).data,
+    queryFn: async ({ signal }) => (await apiRequest<{ settings: Record<string, string> | null; group: Record<string, string> | null; validator?: boolean; inbound_answer?: 'direct' | 'ring' }>(base + '/campaign-settings', { signal })).data,
   })
   const rules = campaignRules.data?.settings ?? null
   // The user group's transfer options (null: the group was not set up on the VICIdial screens, so nothing is hidden).
@@ -230,6 +265,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const [idleNow, setIdleNow] = useState(() => Date.now())
   const [inWrap, setInWrap] = useState(0)
   const autoSaved = useRef('')
+  const switching = useRef(false)
   const [pausePicking, setPausePicking] = useState(false)
   const [pauseCode, setPauseCode] = useState('')
   const [activePauseCode, setActivePauseCode] = useState('')   // the reason of the current pause (Agent Pause Max Exceptions)
@@ -483,13 +519,30 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     }, 37_000)
     return () => window.clearTimeout(limit)
   }, [validator, liveMode, phase]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Safety net: if the phone is in a call but this screen still shows idle (the start of the call was missed), show the call now.
+  const phaseRef = useRef(phase); phaseRef.current = phase
+  useEffect(() => {
+    if (browser.state !== 'in-call' || phase !== 'idle') return
+    const timer = window.setTimeout(() => {
+      if (phaseRef.current !== 'idle') return
+      const from = browser.peer || 'Unknown'
+      liveRef.current = true; setLiveMode(true)
+      pendingAuto.current = null
+      directionRef.current = 'inbound'; customerAnswered.current = true; endedByAgent.current = false
+      setCall({ ref: crypto.randomUUID(), direction: 'inbound', number: from, startedAt: stamp(), answeredAt: Date.now(), outcome: null, duration: 0, transferredTo: null })
+      setSeconds(0); setPhase('connected'); setLiveNote('')
+    }, 1500)
+    return () => window.clearTimeout(timer)
+  }, [browser.state, browser.peer, phase]) // eslint-disable-line react-hooks/exhaustive-deps
   // A call that rings this extension (a customer on our number, or a transfer) is offered for answer or decline.
   const incomingFrom = browser.incoming?.from
+  // Set per person on the Users page: a call that rings this extension connects at once (no Accept or Reject) or rings first.
+  const directAnswer = campaignRules.data?.inbound_answer === 'direct'
   const incomingAuto = browser.incoming?.auto ?? false
   useEffect(() => {
     if (!incomingFrom || !offerReady || pauseRequested.current) return
     liveRef.current = true; setLiveMode(true)
-    if (incomingAuto || queueCallRef.current) {
+    if (incomingAuto || queueCallRef.current || directAnswer) {
       // A call the auto dialer hands to a ready agent connects by itself. No ring screen, no sound, no Answer button:
       // the call appears, with its timer, only once it is connected.
       pendingAuto.current = incomingFrom; directionRef.current = 'inbound'; customerAnswered.current = false; transferRef.current = null
@@ -547,6 +600,17 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       duration: outcome === 'completed' && current.answeredAt ? Math.round((Date.now() - current.answeredAt) / 1000) : 0,
     })
     setPhase('wrapup'); setPanel('none')
+  }
+  /** Accept the call that waits while this one is up: this call is saved at once (no disposition screen in between) and the waiting one connects. */
+  function acceptWaitingCall() {
+    return authorized('hangup', () => {
+      browser.acceptWaiting(); endedByAgent.current = true; switching.current = true
+      if (liveMode) { liveRef.current = false; setLiveMode(false); browser.hangup() }
+      finish('completed')
+    })
+  }
+  function declineRinging() {
+    return authorized('hangup', () => { endedByAgent.current = true; if (liveRef.current) { liveRef.current = false; setLiveMode(false); browser.declineIncoming() } finish('declined') })
   }
   function answer() {
     if (liveRef.current) { browser.answerIncoming(); return }
@@ -617,7 +681,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
         const started = await apiRequest<{ dispatched: boolean }>(base + '/warm-transfer', { method: 'POST', body })
         if (started.data.dispatched) {
           setWarm('consulting'); setWarmWith(target); setPanel('none')
-          setLiveNote('Calling ' + target + '. The customer is on hold until you join the three of you or cancel.')
+          setLiveNote('Calling ' + target + '. The customer stays on the line with you; when they answer, all three of you can talk.')
         } else setError('The call server did not start the consult, so the call stays with you.')
         return
       }
@@ -708,7 +772,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   }
   function press(key: string) {
     play(tones[key]!, 140)
-    if (phase === 'connected') setSent((value) => (value + key).slice(-24))
+    // During a call the keys go into the call (a menu on the other side, such as "press 1"); otherwise they fill the number to dial.
+    if (live) { setSent((value) => (value + key).slice(-24)); if (liveMode) browser.sendDtmf(key) }
     else setNumber((value) => (value + key).slice(0, 24))
     setError('')
   }
@@ -747,11 +812,27 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   }
   // Ringing tone made in this browser every 3 seconds for as long as the call is not connected: until the customer picks up.
   useEffect(() => {
-    if (!liveMode || (phase !== 'ringing' && phase !== 'dialing' && phase !== 'incoming')) return
-    play([440, 480], 1000)
-    const ring = window.setInterval(() => play([440, 480], 1000), 3000)
-    return () => window.clearInterval(ring)
-  }, [liveMode, phase, sound]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (!liveMode || (phase !== 'ringing' && phase !== 'dialing' && phase !== 'incoming') || browser.waiting) return
+    // A call coming in has its own ringtone (a short melody); a call going out plays the usual ringing-back tone.
+    const tone = () => {
+      if (phase !== 'incoming') { play([440, 480], 1000); return }
+      // A soft music-box style melody (new, written for this app): gentle notes that ring out and fade, then a pause.
+      const tune: [number, number][] = [[1047, 0], [1319, 220], [1568, 440], [1319, 660], [1175, 1000], [1397, 1220], [1760, 1440], [1397, 1660], [1047, 2000], [1319, 2220], [1568, 2440], [2093, 2660]]
+      for (const [frequency, at] of tune) play.note(frequency, at, 900, 0.09)
+    }
+    tone()
+    const ring = window.setInterval(tone, phase === 'incoming' ? 4600 : 3000)
+    return () => { window.clearInterval(ring); play.silence() }
+  }, [liveMode, phase, sound, !!browser.waiting]) // eslint-disable-line react-hooks/exhaustive-deps
+  // One small beep when a call ends (never a ring).
+  const lastPhase = useRef<Phase>('idle')
+  useEffect(() => {
+    if (phase === 'wrapup' && lastPhase.current !== 'wrapup') play([620], 110)
+    lastPhase.current = phase
+  }, [phase]) // eslint-disable-line react-hooks/exhaustive-deps
+  // A call that waits while the agent is on a call: one very short, soft beep and nothing else (no ringing of any kind).
+  const waitingFrom = browser.waiting?.from
+  useEffect(() => { if (waitingFrom) play.note(988, 0, 160, 0.03) }, [waitingFrom]) // eslint-disable-line react-hooks/exhaustive-deps
   const answeredAt = call?.answeredAt
   useEffect(() => {
     if (phase !== 'connected' || !answeredAt) return
@@ -759,10 +840,10 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     return () => window.clearInterval(timer)
   }, [phase, answeredAt])
 
-  async function save(autoStatus?: string) {
+  async function save(autoStatus?: string, force = false) {
     if (!call?.outcome || saving) return
     // A disposition is required whenever the campaign has the disposition screen on and offers choices.
-    if (!autoStatus && dispoMode === 'DISPO_ENABLED' && wrapupChoices.data?.length && !disposition) { setError('Select a disposition to save this call.'); return }
+    if (!autoStatus && !force && dispoMode === 'DISPO_ENABLED' && wrapupChoices.data?.length && !disposition) { setError('Select a disposition to save this call.'); return }
     setSaving(true); setError('')
     // Without a chosen disposition, the campaign may set the status (Disable Dispo Status / Dispo Call Max Status).
     const fallback = autoStatus || (dispoMode !== 'DISPO_ENABLED' ? rules?.disable_dispo_status : '') || ''
@@ -873,6 +954,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   }, [phase, call?.ref, call?.outcome]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (phase !== 'wrapup' || !call?.outcome || saving || autoSaved.current === call.ref) return
+    // The agent took the waiting call: this one is saved now so the next one connects at once.
+    if (switching.current) { switching.current = false; autoSaved.current = call.ref; void save(rules?.dispo_max_dispo || rules?.disable_dispo_status || undefined, true); return }
     if (dispoMode === 'DISPO_DISABLED') { autoSaved.current = call.ref; void save() }
     else if (dispoMax > 0 && inWrap >= dispoMax) { autoSaved.current = call.ref; void save(rules?.dispo_max_dispo || undefined) }
   }, [phase, call?.ref, call?.outcome, dispoMode, dispoMax, inWrap, saving]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -992,7 +1075,9 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       </PageHeader>}
       {assignment.isError && <ErrorState message={assignment.error.message} retry={() => void assignment.refetch()} />}
       <div className="phone-layout">
-        <SoftphoneQueue org={org} onTake={() => { takeAt.current = Date.now() }} auto={offerReady && !pauseRequested.current} manual={validator} ready={offerReady && !pauseRequested.current} />
+        <SoftphoneQueue org={org} onTake={() => { takeAt.current = Date.now() }} auto={offerReady && !pauseRequested.current} manual={validator} ready={offerReady && !pauseRequested.current}
+          incoming={phase === 'connected' && browser.waiting ? { from: maskNumber(browser.waiting.from), busy: requestingAction, onReject: () => browser.rejectWaiting(), onAccept: () => void acceptWaitingCall() } : undefined}
+          ringing={phase === 'incoming' && call ? { from: maskNumber(call.number), onAccept: answer, onReject: () => void declineRinging() } : undefined} />
         <section className="panel phone" aria-label="Phone">
           <header>
             <div className="phone-line">
@@ -1103,7 +1188,9 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
           {liveNote && <p role="status" className="phone-live">{liveNote}</p>}
           {phase === 'idle' && (
             <form onSubmit={submit} className="phone-body">
-              {mode === 'active' ? <p role="status" className="phone-wait">{autoNotice && !autoNotice.startsWith('No eligible') ? autoNotice + ' Choose Manual to dial a number yourself.' : 'Active: you will receive customer calls. Please wait.'}</p> : canDial ? <>
+              {mode === 'active' ? <>
+                <p role="status" className="phone-wait">{autoNotice && !autoNotice.startsWith('No eligible') ? autoNotice + ' Choose Manual to dial a number yourself.' : 'Active: you will receive customer calls. Please wait.'}</p>
+              </> : canDial ? <>
                 <div className="phone-display">
                   <input aria-label="Number to call" placeholder="Enter number" value={number} maxLength={36} autoComplete="off"
                     onChange={(e) => { setNumber(e.target.value.replace(/\s/g, '')); setError('') }} />
@@ -1143,7 +1230,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
               {phase === 'incoming' && (
                 <div className="phone-pair">
                   <button type="button" className="phone-call" onClick={answer}><Phone size={18} />{validator ? 'Accept' : 'Answer'}</button>
-                  {allows('hangup') && <button type="button" className="phone-hangup" disabled={requestingAction} onClick={() => void authorized('hangup', () => { endedByAgent.current = true; if (liveRef.current) { liveRef.current = false; setLiveMode(false); browser.declineIncoming() } finish('declined') })}><PhoneOff size={18} />{validator ? 'Reject' : 'Decline'}</button>}
+                  {allows('hangup') && <button type="button" className="phone-hangup" disabled={requestingAction} onClick={() => void declineRinging()}><PhoneOff size={18} />{validator ? 'Reject' : 'Decline'}</button>}
                 </div>
               )}
               {(phase === 'connected' || phase === 'dialing') && lead.data && (
@@ -1157,19 +1244,6 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                   <ScriptFrame html={script.data.html} color={script.data.color} />
                 </details>
               )}
-              {phase === 'connected' && browser.waiting && (
-                <div className="phone-waiting" role="alert">
-                  <p><PhoneIncoming size={16} /> Another call is waiting: <strong>{maskNumber(browser.waiting.from)}</strong></p>
-                  <div className="phone-waiting-actions">
-                    <button type="button" className="phone-accept-waiting" disabled={requestingAction} onClick={() => void authorized('hangup', () => {
-                      browser.acceptWaiting(); endedByAgent.current = true
-                      if (liveMode) { liveRef.current = false; setLiveMode(false); browser.hangup() }
-                      finish('completed')
-                    })}>Accept incoming, end current call</button>
-                    <button type="button" className="phone-reject-waiting" onClick={() => browser.rejectWaiting()}>Reject incoming call</button>
-                  </div>
-                </div>
-              )}
               {phase === 'connected' && (
                 <>
                   <div className="phone-controls">
@@ -1177,16 +1251,14 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                     {liveMode && <button type="button" aria-pressed={noise} onClick={toggleNoise}><AudioLines />Noise {noise ? 'on' : 'off'}</button>}
                     {warm === 'none' && <button type="button" aria-pressed={held} disabled={requestingAction} onClick={() => void toggleHold()}>{held ? <Play /> : <Pause />}{held ? 'Resume' : 'Hold'}</button>}
                     {liveMode && recordingOn && allows('record') && rules?.recording_allowed !== 'N' && <button type="button" aria-pressed={recording === 'paused'} disabled={requestingAction} onClick={() => void toggleRecording()}><CircleDot />{recording === 'paused' ? 'Resume recording' : 'Pause recording'}</button>}
-                    {!liveMode && <button type="button" aria-pressed={panel === 'keypad'} onClick={() => setPanel(panel === 'keypad' ? 'none' : 'keypad')}><Grid3x3 />Keypad</button>}
                     {rules?.pause_after_next_call === 'ENABLED' && <button type="button" aria-pressed={pauseNext} onClick={() => { pauseAfterThis.current = !pauseAfterThis.current; setPauseNext(pauseAfterThis.current) }}><Pause />Pause after this call</button>}
                     {canTransfer && warm === 'none' && <button type="button" aria-pressed={panel === 'transfer'} onClick={() => setPanel(panel === 'transfer' ? 'none' : 'transfer')}><PhoneForwarded />Transfer</button>}
                   </div>
-                  {panel === 'keypad' && <><div className="phone-sent"><output aria-label="Digits sent">{sent || 'Press a key to send a tone'}</output>{sent && <><button type="button" aria-label="Erase last digit" onClick={() => setSent(value => value.slice(0, -1))}><Delete size={18} /></button><button type="button" onClick={() => setSent('')}>Clear</button></>}</div>{keypad}</>}
                   {warm === 'consulting' && (
                     <div className="phone-transfer" role="group" aria-label="Warm transfer">
-                      <p role="status">{consultJoined ? 'You are talking to ' + warmWith + '. The customer is on hold.' : 'Calling ' + warmWith + '… the customer is on hold.'}</p>
+                      <p role="status">{consultJoined ? 'You, the customer and ' + warmWith + ' are on the line together.' : 'Calling ' + warmWith + '… the customer is still on the line with you.'}</p>
                       <div className="phone-pair">
-                        <Button variant="primary" disabled={!consultJoined || requestingAction} onClick={() => void warmStep('merge')}><Users />3-way call</Button>
+                        <Button variant="primary" disabled={!consultJoined || requestingAction} onClick={() => void warmStep('merge')}><Users />Keep 3-way</Button>
                         <Button disabled={requestingAction} onClick={() => void warmStep('cancel')}>Cancel consult</Button>
                       </div>
                     </div>

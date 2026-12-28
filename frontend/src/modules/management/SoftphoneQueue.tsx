@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, ListOrdered, X } from 'lucide-react'
+import { Check, ListOrdered, PhoneIncoming, X } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
@@ -11,7 +11,7 @@ type QueueState = { receives: boolean; total: number; calls: QueueCall[] }
  * Calls waiting in a queue, oldest first. The agent does not see the list: as soon as the phone is free (the last call is over and
  * its disposition saved) the oldest waiting call is connected by itself. Refreshes every few seconds.
  */
-export function SoftphoneQueue({ org, auto = false, onTake, manual = false, ready = false }: {
+export function SoftphoneQueue({ org, auto = false, onTake, manual = false, ready = false, incoming, ringing }: {
   org: number
   /** The phone is free: not on a call, not in wrap-up, not paused, and able to receive. The oldest waiting call is taken. */
   auto?: boolean
@@ -21,6 +21,10 @@ export function SoftphoneQueue({ org, auto = false, onTake, manual = false, read
   manual?: boolean
   /** The phone can take a call now (the Accept button is enabled). */
   ready?: boolean
+  /** Another call rings while the agent is on a call: it is shown here, and accepted (the current call ends) or rejected. */
+  incoming?: { from: string; busy: boolean; onAccept: () => void; onReject: () => void }
+  /** A call that is ringing this phone right now: its entry in the list answers or declines that ring instead of taking it from the queue. */
+  ringing?: { from: string; onAccept: () => void; onReject: () => void }
 }) {
   const { session } = useWorkspace()
   const queue = useQuery({
@@ -48,8 +52,10 @@ export function SoftphoneQueue({ org, auto = false, onTake, manual = false, read
     }, 1200 + Math.floor(Math.random() * 800))
     return () => window.clearTimeout(timer)
   }, [manual, auto, nextId, take.isPending]) // eslint-disable-line react-hooks/exhaustive-deps
-  if (!manual) return null
-  const waiting = (queue.data?.calls ?? []).filter(call => !rejected.includes(call.id))
+  if (!manual && !incoming) return null
+  // The call that is already shown as "waiting" above is not listed a second time.
+  const same = (value: string | null | undefined) => (value ?? '').replace(/\D/g, '')
+  const waiting = (queue.data?.calls ?? []).filter(call => !rejected.includes(call.id) && !(incoming && same(call.number) !== '' && same(call.number) === same(incoming.from)))
   return (
     <aside className="phone-notes phone-queue" aria-label="Queue">
       <header>
@@ -57,17 +63,29 @@ export function SoftphoneQueue({ org, auto = false, onTake, manual = false, read
         <h2>Queue</h2>
         <small role="status">{waiting.length} waiting</small>
       </header>
-      {waiting.length === 0 ? <p>No calls are waiting. A call rings here first; you accept or reject it.</p> : (
+      {incoming && (
+        <div className="phone-waiting" role="alert">
+          <p><PhoneIncoming size={14} /><span>Another call is waiting</span><strong>{incoming.from}</strong></p>
+          <div className="phone-waiting-actions">
+            <button type="button" className="phone-accept-waiting" title="Accepting ends the call you are on" disabled={incoming.busy} onClick={incoming.onAccept}><Check size={13} />Accept current call</button>
+            <button type="button" className="phone-reject-waiting" onClick={incoming.onReject}><X size={14} />Reject</button>
+          </div>
+        </div>
+      )}
+      {!manual ? null : waiting.length === 0 ? <p>No calls are waiting. A call rings here first; you accept or reject it.</p> : (
         <ul className="phone-queue-list">
-          {waiting.map(call => (
-            <li key={call.id}>
-              <span><b>{call.number ?? 'Unknown number'}</b><small>{call.queue} · waiting {call.waiting_seconds}s</small></span>
-              <span className="phone-queue-actions">
-                <button type="button" className="phone-call" disabled={!ready || take.isPending} onClick={() => take.mutate(call.id)}><Check size={16} />Accept</button>
-                <button type="button" className="phone-hangup" onClick={() => setRejected(list => [...list, call.id])}><X size={16} />Reject</button>
-              </span>
-            </li>
-          ))}
+          {waiting.map(call => {
+            const here = !!ringing && same(call.number) !== '' && same(call.number) === same(ringing.from)
+            return (
+              <li key={call.id}>
+                <span><b>{call.number ?? 'Unknown number'}</b><small>{here ? 'ringing you now' : call.queue + ' · waiting ' + call.waiting_seconds + 's'}</small></span>
+                <span className="phone-queue-actions">
+                  <button type="button" className="phone-call" disabled={here ? false : !ready || take.isPending} onClick={() => (here ? ringing.onAccept() : take.mutate(call.id))}><Check size={14} />Accept</button>
+                  <button type="button" className="phone-hangup" onClick={() => (here ? ringing.onReject() : setRejected(list => [...list, call.id]))}><X size={14} />Reject</button>
+                </span>
+              </li>
+            )
+          })}
         </ul>
       )}
     </aside>

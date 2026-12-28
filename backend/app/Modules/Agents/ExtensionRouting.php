@@ -38,17 +38,29 @@ final class ExtensionRouting
             // Team leads are not part of the agent queues either.
             $superAdmins = DB::table('users')->whereIn('platform_role', ['admin', 'team_lead'])->pluck('id')->flip();
             $extensionOf = [];
+            $ownerOf = [];
+            $sharing = [];
+            // Validators never take queue calls (auto-dialed customers or campaign lines): they get only calls to their own number and transfers.
+            $validators = [];
+            foreach ($rows->pluck('organization_id')->unique() as $organizationId) {
+                $validators[(int) $organizationId] = array_flip(Validators::ids((int) $organizationId));
+            }
             foreach ($rows as $row) {
                 $number = (string) ($row->fields['number'] ?? '');
                 $softphone = ($row->fields['softphone'] ?? '') === 'Yes';
                 if ($softphone && $this->endpoints->supports($number)) {
                     $this->endpoints->ensure($number, $number);
                 }
-                if ($softphone && preg_match('/^[0-9]{2,8}$/D', $number) === 1 && ! isset($superAdmins[(int) ($row->fields['assigned_user_id'] ?? 0)])) {
+                if ($softphone && preg_match('/^[0-9]{2,8}$/D', $number) === 1 && ! isset($superAdmins[(int) ($row->fields['assigned_user_id'] ?? 0)])
+                    && ! isset($validators[(int) $row->organization_id][(int) ($row->fields['assigned_user_id'] ?? 0)])) {
                     $members[(int) $row->organization_id][] = $number;
                     $extensionOf[(int) ($row->fields['assigned_user_id'] ?? 0)] = $number;
+                    $ownerOf[$number] = [(int) $row->organization_id, (int) ($row->fields['assigned_user_id'] ?? 0)];
                 }
                 $did = $this->did((string) ($row->fields['caller_id'] ?? ''));
+                if ($did !== null) {
+                    $sharing[$did] = ($sharing[$did] ?? 0) + 1;
+                }
                 if ($did !== null && preg_match('/^[0-9]{2,8}$/D', $number) === 1) {
                     if (!isset($voice[$did]) && !isset($assigned[$did])) {
                         $routes[$did] ??= $number;
@@ -56,10 +68,21 @@ final class ExtensionRouting
                 }
             }
             [$queueDids, $campaignQueues] = $this->campaignRoutes($extensionOf);
+            // A number that belongs to one person (assigned to their extension, or their own caller ID that nobody else uses) rings that person
+            // first, even when the number is also listed on a campaign. Only a number shared by several extensions stays a campaign line.
+            foreach (array_keys($queueDids) as $did) {
+                if (isset($assigned[$did]) || (isset($routes[$did]) && ($sharing[$did] ?? 0) === 1)) {
+                    unset($queueDids[$did]);
+                }
+            }
+            // A call to an agent's number that the agent does not answer waits in the queue of the agent's own campaign only: never in
+            // another campaign's queue. An agent without a campaign gets the "not available" message instead.
             $waiting = [];
-            foreach ($members as $organization => $numbers) {
-                foreach ($numbers as $number) {
-                    $waiting[$number] = 'org'.$organization.'in';
+            foreach ($ownerOf as $number => [$organization, $user]) {
+                $queue = $this->campaignQueueOf($organization, $user);
+                if ($queue !== null) {
+                    $waiting[$number] = $queue;
+                    $campaignQueues[$queue] ??= [];
                 }
             }
             $this->write(array_diff_key($assigned, $voice) + $routes, $voice, $queueDids, $waiting);
@@ -95,6 +118,16 @@ final class ExtensionRouting
         }
 
         return [$dids, $queues];
+    }
+
+    /** The queue of the campaign this person works in (the top campaign when they sit in a user group), or null when they have none. */
+    private function campaignQueueOf(int $organization, int $user): ?string
+    {
+        $campaign = DB::table('campaign_assignments as a')->join('campaigns as c', 'c.id', '=', 'a.campaign_id')
+            ->where('a.organization_id', $organization)->where('a.user_id', $user)->whereNull('c.archived_at')->orderBy('a.campaign_id')
+            ->first(['c.id', 'c.parent_id']);
+
+        return $campaign === null ? null : 'org'.$organization.'c'.($campaign->parent_id ?? $campaign->id);
     }
 
     /**
@@ -180,13 +213,14 @@ final class ExtensionRouting
             // The carrier side is recorded from the moment the call arrives, so ringing is kept as well.
             $record = $this->recordingsDirectory === '' ? '' : ' same => n,MixMonitor('.$this->recordingsDirectory.'/rec-${CHANNEL(linkedid)}.wav)'."\n";
             if (isset($waiting[$number])) {
-                // Every call from outside waits in the workspace queue (with music); nobody's phone rings by itself.
-                // The agent sees it in the Queue list and presses Answer, which connects the caller at once.
-                $text .= 'exten => '.$did.',1,NoOp(DID '.$did.' from ${CALLERID(num)} to queue '.$waiting[$number].')'."\n".$record
+                // A call to an agent's own number rings that agent first. If they do not answer (busy, paused, away) the caller waits in the
+                // queue of that agent's campaign with music; only agents of that campaign see it in their Queue list.
+                $text .= 'exten => '.$did.',1,NoOp(DID '.$did.' from ${CALLERID(num)} to extension '.$number.', then queue '.$waiting[$number].')'."\n".$record
+                    .' same => n,Dial(PJSIP/'.$number.",30)\n"
                     .' same => n,Queue('.$waiting[$number].",,,,60)\n same => n,Hangup()\n";
             } else {
                 $text .= 'exten => '.$did.',1,NoOp(DID '.$did.' from ${CALLERID(num)})'."\n".$record
-                    .' same => n,Dial(PJSIP/'.$number.",40)\n same => n,Hangup()\n";
+                    .' same => n,Dial(PJSIP/'.$number.",40)\n same => n,Answer()\n same => n,Playback(vm-nobodyavail&vm-goodbye)\n same => n,Hangup()\n";
             }
             foreach (['1', '+1'] as $prefix) {
                 $text .= 'exten => '.$prefix.$did.',1,Goto('.$did.",1)\n";

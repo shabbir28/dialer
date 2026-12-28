@@ -70,6 +70,7 @@ import './brand-theme.css'
 import './ui-refresh.css'
 import './button-system.css'
 import './table-system.css'
+import './glass.css'
 
 function PermittedModules() {
   const { session, orgId } = useWorkspace()

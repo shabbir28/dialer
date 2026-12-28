@@ -35,6 +35,12 @@ final class SoftphoneControlController
         abort_unless(app(\App\Modules\Campaigns\CampaignSettings::class)->allows($request->user(), $organization, 'transfers'), 403, 'Transfers are turned off for your account.');
         [$line, $call, $customer] = $this->mine($request, $organization, 'threeway');
         $number = $request->validated('number');
+        // One of this workspace's own numbers that rings an extension: the consult goes straight to that extension, not out to the carrier and back in.
+        $own = $number === null ? null : OwnNumbers::extensionFor($organization, (string) $number);
+        abort_if($own !== null && $own === (string) $line->fields['number'], 422, 'That number rings your own extension.');
+        if ($own !== null) {
+            $number = null;
+        }
         if ($number !== null) {
             // An outside number: the carrier trunk rings it into the consult room, showing the agent's manual-call caller id.
             $outside = OutsideTransfer::showingCustomer(app(OutsideTransfer::class)->prepare($request->user(), $organization, $line, (string) $number), $call->customer_number ?? null);
@@ -45,7 +51,7 @@ final class SoftphoneControlController
             $leg = ['destination' => $target, 'caller_id' => $outside['caller_id']];
             $consult = 'PJSIP/'.AsteriskCallProvider::TRUNK.'-';
         } else {
-            $target = (string) $request->validated('extension');
+            $target = $own ?? (string) $request->validated('extension');
             $known = collect($this->extensions->directory($organization))->pluck('number')->all();
             abort_unless(in_array($target, $known, true) && $target !== (string) $line->fields['number'], 422, 'Choose another extension in this workspace.');
             abort_if($call !== null && Cache::has($this->key($organization, (int) $call->id)), 409, 'A warm transfer is already in progress.');
