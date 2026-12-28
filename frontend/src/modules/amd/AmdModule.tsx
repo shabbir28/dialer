@@ -77,13 +77,13 @@ export function AmdModule() {
       </>
       case 'script': return <>
         <p>On the Asterisk server, as root (read the script before running it). It needs Python 3 and Asterisk 13 or later.</p>
-        <Code>{'pip3 install pyst2 websocket-client\ncurl -fsSL --proto \'=https\' --tlsv1.2 -o ' + (step.script_path ?? '/var/lib/asterisk/agi-bin/amdy-amd.py') + ' https://download.amdy.io/amd.py\nchmod 755 ' + (step.script_path ?? '/var/lib/asterisk/agi-bin/amdy-amd.py')}</Code>
+        <Code>{'pip3 install --break-system-packages pyst2 websocket-client\nmkdir -p /etc/amdy; (echo "<your AMDY key>" > /etc/amdy/api-key; chmod 600 /etc/amdy/api-key)\ncurl -fsSL --proto \'=https\' --tlsv1.2 -o ' + (step.script_path ?? '/var/lib/asterisk/agi-bin/amdy-amd.py') + ' https://download.amdy.io/amd.py\nchmod 755 ' + (step.script_path ?? '/var/lib/asterisk/agi-bin/amdy-amd.py')}</Code>
         <Button onClick={() => void status.refetch()} disabled={status.isFetching}>Check again</Button>
       </>
       case 'dialplan': return <>
         <p>The call server operator adds this hook to the outbound context, then confirms it here. The application does not edit the dialplan.</p>
         <Code>{dialplan}</Code>
-        <p>The script sets <code>AMDSTATUS</code> to HUMAN or AMD. If AMDY cannot be reached it treats the call as a person, so test with your own phones before any campaign uses it.</p>
+        <p>The script sets <code>AMDSTATUS</code> to HUMAN or MACHINE. If AMDY cannot be reached it treats the call as a person, so test with your own phones before any campaign uses it.</p>
         {step.ok
           ? <Button onClick={() => confirm.mutate(false)} disabled={busy}>Undo confirmation</Button>
           : <Button variant="primary" onClick={() => confirm.mutate(true)} disabled={busy}>I added it</Button>}
