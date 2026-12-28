@@ -182,8 +182,33 @@ function UserTable({ rows, all, groupOf, onOpen, canDelete, selfId, onDeleted }:
   )
 }
 
-/** The Transfer page: opened from the Transfer button beside Show Users. Empty for now. */
+/**
+ * The Transfer page: every campaign and user group is a source, and its "Transfers to" cell holds the campaign or user group
+ * its calls go to. A source with a destination shows it as text (Remove to change it); a destination that another source
+ * already uses stays in the list but dimmed and not selectable.
+ */
 function UserTransfer({ onBack }: { onBack: () => void }) {
+  const { orgId, session, notify } = useWorkspace()
+  const cache = useQueryClient()
+  const canMove = !!session?.permissions.includes('identity.users.manage') || !!session?.permissions.includes('identity.users.manage_campaign')
+  const campaignsQ = useQuery({ queryKey: ['identity', 'rank-campaigns', orgId], enabled: !!orgId, retry: false,
+    queryFn: ({ signal }) => readDirectory<Campaign>('/api/v1/organizations/' + orgId + '/campaigns', signal) })
+  const routesQ = useQuery({ queryKey: ['campaign-transfers', orgId], enabled: !!orgId, retry: false,
+    queryFn: async ({ signal }) => (await apiRequest<{ source_campaign_id: number; target_campaign_id: number }[]>('/api/v1/organizations/' + orgId + '/campaign-transfers', { signal })).data })
+  const live = (campaignsQ.data ?? []).filter((c) => !c.archived_at)
+  const byId = new Map(live.map((c) => [c.id, c]))
+  const label = (c: Campaign) => { const parent = c.parent_id ? byId.get(c.parent_id) : undefined; return parent ? parent.name + ' › ' + c.name : c.name + ' (whole campaign)' }
+  const ordered = live.filter((c) => !c.parent_id).flatMap((c) => [c, ...live.filter((g) => g.parent_id === c.id)])
+  const routes = routesQ.data ?? []
+  const targetOf = (source: number) => routes.find((r) => r.source_campaign_id === source)?.target_campaign_id
+  const takenBy = (target: number) => routes.find((r) => r.target_campaign_id === target)?.source_campaign_id
+  const save = useMutation({
+    mutationFn: ({ source, target }: { source: number; target: number | null }) => target === null
+      ? apiRequest('/api/v1/organizations/' + orgId + '/campaign-transfers/' + source, { method: 'DELETE' })
+      : apiRequest('/api/v1/organizations/' + orgId + '/campaign-transfers/' + source, { method: 'PUT', body: JSON.stringify({ target_campaign_id: target }) }),
+    onSuccess: async (_data, v) => { await cache.invalidateQueries({ queryKey: ['campaign-transfers'] }); notify(v.target === null ? 'Transfer removed' : 'Transfer saved') },
+    onError: async (error) => { await cache.invalidateQueries({ queryKey: ['campaign-transfers'] }); notify(errorText(error)) },
+  })
   return (
     <div className="vc-modify ua-page">
       <div className="vc-card">
@@ -193,6 +218,42 @@ function UserTransfer({ onBack }: { onBack: () => void }) {
             <h2>Transfer</h2>
           </div>
         </div>
+        {!canMove ? <EmptyState title="Transfer is not available" />
+          : campaignsQ.isPending || routesQ.isPending ? <Skeleton label="Loading campaigns" />
+          : campaignsQ.isError || routesQ.isError ? <ErrorState message="Transfers could not be loaded." retry={() => { void campaignsQ.refetch(); void routesQ.refetch() }} />
+          : ordered.length === 0 ? <EmptyState title="No campaigns yet" />
+          : (
+            <div className="vc-scroll">
+              <table className="vc-table xf-table">
+                <thead><tr><th>Source campaign</th><th>Type</th><th>Transfers to</th></tr></thead>
+                <tbody>
+                  {ordered.map((c) => {
+                    const target = targetOf(c.id)
+                    const to = target ? byId.get(target) : undefined
+                    return (
+                      <tr key={c.id}>
+                        <td className={c.parent_id ? 'xf-group' : undefined}><b>{c.name}</b></td>
+                        <td>{c.parent_id ? 'User group' : 'Campaign'}</td>
+                        <td>
+                          {to ? (
+                            <span className="xf-set"><b>{label(to)}</b><button type="button" className="xf-remove" disabled={save.isPending} onClick={() => save.mutate({ source: c.id, target: null })}>Remove</button></span>
+                          ) : (
+                            <select className="user-move" aria-label={'Where ' + c.name + ' transfers to'} value="" disabled={save.isPending} onChange={(e) => { if (e.target.value) save.mutate({ source: c.id, target: Number(e.target.value) }) }}>
+                              <option value="">Choose where it transfers to</option>
+                              {ordered.filter((d) => d.id !== c.id).map((d) => {
+                                const used = takenBy(d.id) !== undefined
+                                return <option key={d.id} value={d.id} disabled={used}>{label(d)}{used ? ' — already transferred' : ''}</option>
+                              })}
+                            </select>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
       </div>
     </div>
   )

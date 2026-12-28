@@ -51,10 +51,14 @@ final class SoftphoneLiveController
             $everyone = array_values(array_filter($everyone, fn (array $row): bool => ! in_array((string) $row['number'], $hidden, true)));
         }
 
+        // The Transfer page names the campaign or user group this member transfers to: only its people are offered, and no workspace queue.
+        $restricted = \App\Modules\Campaigns\TransferRouting::allowedExtensions($organization, (int) $request->user()->getKey()) !== null;
+        $everyone = \App\Modules\Campaigns\TransferRouting::filter($organization, (int) $request->user()->getKey(), $everyone);
+
         return ApiResponse::success($request, [
             'extensions' => $this->withPresence($organization, $extensions, array_values(array_filter($everyone, fn (array $row): bool => $row['number'] !== $mine))),
             // One queue per workspace: callers wait in it, with music, until an agent who is not on another call is free.
-            'queues' => $everyone === [] ? [] : [['id' => SoftphoneControlController::queueName($organization), 'name' => 'Support queue']],
+            'queues' => $everyone === [] || $restricted ? [] : [['id' => SoftphoneControlController::queueName($organization), 'name' => 'Support queue']],
             // The bot an agent may send an outbound call's customer to (the Bots screen: "outbound call transfer").
             'bot' => ($bot = \App\Modules\Voice\VoiceBots::transferBotFor($organization, (int) $request->user()->getKey())) === null ? null : ['name' => $bot['name']],
         ]);
@@ -93,7 +97,7 @@ final class SoftphoneLiveController
             $input = $outside;
         } else {
             $extension = $own ?? (string) $request->validated('extension');
-            $known = collect($extensions->directory($organization))->pluck('number')->all();
+            $known = collect(\App\Modules\Campaigns\TransferRouting::filter($organization, (int) $request->user()->getKey(), $extensions->directory($organization)))->pluck('number')->all();
             if (\App\Modules\Agents\Validators::is($organization, (int) $request->user()->getKey())) {
                 $known = array_values(array_diff($known, \App\Modules\Agents\Validators::hiddenExtensions($organization)));
             }

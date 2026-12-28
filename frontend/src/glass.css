@@ -5,11 +5,11 @@
  * own classic look.
  */
 html:not([data-mode='vicidial']) {
-  --glass-bg-a: #bfe7ef;
-  --glass-bg-b: #d9cdf5;
-  --glass-bg-c: #fbd9c9;
-  --glass: rgba(255, 255, 255, .72);
-  --glass-strong: rgba(255, 255, 255, .86);
+  --glass-bg-a: #eaf1f4;
+  --glass-bg-b: #e3ebef;
+  --glass-bg-c: #dde7ec;
+  --glass: rgba(255, 255, 255, .88);
+  --glass-strong: rgba(255, 255, 255, .96);
   --glass-soft: rgba(255, 255, 255, .50);
   --glass-edge: rgba(255, 255, 255, .85);
   --glass-line: rgba(31, 116, 144, .16);
@@ -20,9 +20,9 @@ html:not([data-mode='vicidial']) {
   --glass-r-sm: 12px;
 }
 html[data-theme='dark']:not([data-mode='vicidial']) {
-  --glass-bg-a: #0b2a33;
-  --glass-bg-b: #1d1745;
-  --glass-bg-c: #3a1f33;
+  --glass-bg-a: #101b20;
+  --glass-bg-b: #0f1a1f;
+  --glass-bg-c: #0d171b;
   --glass: rgba(24, 44, 56, .66);
   --glass-strong: rgba(24, 44, 56, .82);
   --glass-soft: rgba(255, 255, 255, .06);
@@ -32,12 +32,10 @@ html[data-theme='dark']:not([data-mode='vicidial']) {
   --glass-shadow-sm: 0 5px 16px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .1);
 }
 
-/* Canvas: gradient plus three blurred light blobs that stay fixed behind the page */
+/* Canvas: a calm cool-grey surface with only a faint brand-teal tint (no purple, pink or peach) */
 html:not([data-mode='vicidial']):root:root body {
   background:
-    radial-gradient(520px 420px at 12% 18%, rgba(52, 157, 175, .55), transparent 70%),
-    radial-gradient(600px 480px at 88% 12%, rgba(150, 120, 240, .42), transparent 70%),
-    radial-gradient(560px 460px at 70% 92%, rgba(255, 150, 110, .38), transparent 70%),
+    radial-gradient(700px 480px at 8% 0%, rgba(52, 157, 175, .10), transparent 70%),
     linear-gradient(135deg, var(--glass-bg-a) 0%, var(--glass-bg-b) 55%, var(--glass-bg-c) 100%) fixed;
 }
 html:not([data-mode='vicidial']):root:root :is(.shell, .workspace, .workspace-body, main) { background: transparent; }
@@ -52,11 +50,15 @@ html:not([data-mode='vicidial']):root:root :is(.panel, .station, .card, .stat-ca
   box-shadow: var(--glass-shadow);
 }
 
-/* Tables: a lighter pane inside the panel */
+/* Tables: flush with the panel edges, no tray, no gap around or inside the scroll box */
 html:not([data-mode='vicidial']):root:root :is(.table-scroll, .vc-scroll, .sc-scroll, .lv-scroll, .data-table-wrap) {
-  background: var(--glass-strong); border: 1px solid var(--glass-line); border-radius: var(--glass-r-sm);
-  box-shadow: none; overflow: hidden auto;
+  background: transparent; border: 0; border-radius: 0; box-shadow: none; padding: 0; margin: 0; overflow: auto hidden;
 }
+html:not([data-mode='vicidial']):root:root .data-panel .table-scroll { padding: 0; margin: 0; }
+html:not([data-mode='vicidial']):root:root :is(.panel, .data-panel):has(> .table-scroll) { overflow: hidden; }
+html:not([data-mode='vicidial']):root:root .table-scroll table { margin: 0; }
+html:not([data-mode='vicidial']):root:root .table-scroll table :is(th, td):first-child { padding-left: 16px; }
+html:not([data-mode='vicidial']):root:root .table-scroll table :is(th, td):last-child { padding-right: 16px; }
 html:not([data-mode='vicidial']):root:root table thead th { background: color-mix(in srgb, var(--glass-strong) 55%, var(--tbl-head, #e3f0f4)); }
 html:not([data-mode='vicidial']):root:root table :is(th, td) { border-color: var(--glass-line); }
 html:not([data-mode='vicidial']):root:root table tbody tr:nth-child(even) > :is(td, th) { background-color: var(--glass-soft); }
@@ -96,6 +98,10 @@ html:not([data-mode='vicidial']) .topbar::after { display: none; }
 html:not([data-mode='vicidial']) .sidebar .nav-link { border-radius: 12px; }
 html:not([data-mode='vicidial']):root:root .sidebar .nav-link.selected { background: var(--glass-strong); border: 1px solid var(--glass-edge); box-shadow: var(--glass-shadow-sm); }
 html:not([data-mode='vicidial']) .sidebar .nav-link.selected::before { display: none; }
+
+/* Sidebar icons: one brand tone instead of a different colour per item */
+html:not([data-mode='vicidial']):root:root:root .sidebar .nav-tile { color: var(--accent, #23808f); background: color-mix(in srgb, #23808f 10%, transparent); }
+html:not([data-mode='vicidial']):root:root:root .sidebar .nav-link.selected .nav-tile { background: color-mix(in srgb, #23808f 18%, transparent); }
 
 /* Badges and icon bubbles */
 html:not([data-mode='vicidial']) :is(.pill, .status-good, .meta-number, .th-side) { border-radius: 999px; }

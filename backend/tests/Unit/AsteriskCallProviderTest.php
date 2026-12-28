@@ -68,6 +68,20 @@ final class AsteriskCallProviderTest extends TestCase
         }
     }
 
+    public function test_merging_leaves_the_customer_in_the_consult_room_and_cancelling_only_hangs_up_the_consulted_person(): void
+    {
+        $port = $this->server();
+        $provider = new AsteriskCallProvider(new AsteriskManager('127.0.0.1', $port, 'dialer', 'a-long-lab-secret'), new MockCallProvider(), 'dialer-out');
+        self::assertTrue($provider->perform(7, 'warm-merge', ['channel' => 'PJSIP/carrier-0000000b', 'room' => 'c-0123456789'])['dispatched']);
+        usleep(200000);
+        self::assertStringNotContainsString('Action: Redirect', (string) file_get_contents($this->log), 'moving the customer into its own room ended its conference and dropped the call');
+        self::assertTrue($provider->perform(7, 'warm-cancel', ['channel' => 'PJSIP/carrier-0000000b', 'room' => 'c-0123456789', 'consult_channel' => 'PJSIP/1002-0000000c'])['dispatched']);
+        usleep(200000);
+        $sent = (string) file_get_contents($this->log);
+        self::assertStringContainsString('Action: Hangup|Channel: PJSIP/1002-0000000c', $sent);
+        self::assertStringNotContainsString('Action: Redirect', $sent);
+    }
+
     public function test_conference_hangup_sends_a_hangup_for_each_valid_channel_only(): void
     {
         $port = $this->server();
