@@ -225,11 +225,13 @@ final class AsteriskCallProvider implements CallProvider
                 break;
             case 'warm-merge':
             case 'warm-cancel':
-                // Moving the customer into the consult room makes it a three-way call (merge) or puts the agent back with the customer (cancel).
+                // The customer is already in the consult room (warm-start moved the agent and the customer in together), so
+                // merging needs no move: the agent simply leaves and the customer stays with the consulted person. Moving
+                // the customer into the room it is already in made its conference end at once and dropped the call.
+                // Cancelling hangs up the consulted person; the agent and the customer stay together in the room.
                 if (! $valid($channel) || ! preg_match(self::ROOM, $room)) {
                     throw new RuntimeException('A merge needs the customer channel and a room.');
                 }
-                $this->ok($this->manager->action('Redirect', ['Channel' => $channel, 'Context' => 'dialer-conf', 'Exten' => 'c-'.substr($room, 2), 'Priority' => '1']));
                 if ($operation === 'warm-cancel' && $valid((string) ($parameters['consult_channel'] ?? ''))) {
                     $this->manager->action('Hangup', ['Channel' => (string) $parameters['consult_channel']]);
                 }
