@@ -63,7 +63,7 @@ export function AmdModule() {
     switch (step.step) {
       case 'key': return <>
         <p>On the server, add one line to <code>backend/.env</code>. The key stays on the server and is never shown here.</p>
-        <Code>{'AMDY_API_KEY=<the 64-character key from app.amdy.io, Settings>'}</Code>
+        <Code>{'AMDY_API_KEY=<your key from app.amdy.io, it starts with amd_live_>'}</Code>
         <p>Then reload the settings: <code>php artisan config:cache</code> and restart PHP-FPM.</p>
         <Button onClick={() => void status.refetch()} disabled={status.isFetching}>Check again</Button>
       </>

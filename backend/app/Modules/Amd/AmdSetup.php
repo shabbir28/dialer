@@ -17,7 +17,8 @@ final class AmdSetup
     {
         $key = config('amdy.api_key');
 
-        return is_string($key) && preg_match('/^[0-9a-f]{64}$/Di', $key) === 1;
+        // AMDY keys look like amd_live_ followed by 32 hex characters; the docs also mention plain 64-character hex keys.
+        return is_string($key) && preg_match('/^(amd_live_[0-9a-f]{32}|[0-9a-f]{64})$/Di', $key) === 1;
     }
 
     public function scriptReady(): bool
@@ -38,7 +39,7 @@ final class AmdSetup
         foreach (self::STEPS as $number => $step) {
             $row = $saved->get($step);
             $auto = match ($step) {
-                'key' => [$keyOk, $keyOk ? 'The API key is set on the server.' : 'AMDY_API_KEY is missing or is not a 64-character key.'],
+                'key' => [$keyOk, $keyOk ? 'The API key is set on the server.' : 'AMDY_API_KEY is missing or is not a valid AMDY key (amd_live_ followed by 32 characters).'],
                 'script' => [$scriptOk, $scriptOk ? 'The detection script is installed.' : 'No readable script at '.$path.'.'],
                 default => null,
             };

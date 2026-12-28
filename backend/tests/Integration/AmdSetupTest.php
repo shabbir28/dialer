@@ -34,6 +34,10 @@ final class AmdSetupTest extends WorkspaceTestCase
         config(['amdy.api_key' => null, 'amdy.script' => '/nonexistent/amd.py']);
         $body = $this->getJson($this->url($org->id))->assertOk()->assertJsonPath('data.ready', false)->assertJsonPath('data.steps.0.ok', false)->assertJsonPath('data.steps.1.runnable', false);
         $this->postJson($this->url($org->id, '/checks/register'))->assertStatus(422);
+        config(['amdy.api_key' => 'amd_live_0123456789abcdef0123456789abcdef']);
+        $this->getJson($this->url($org->id))->assertOk()->assertJsonPath('data.steps.0.ok', true)->assertJsonPath('data.steps.1.runnable', true);
+        config(['amdy.api_key' => 'amd_live_short']);
+        $this->getJson($this->url($org->id))->assertOk()->assertJsonPath('data.steps.0.ok', false);
         config(['amdy.api_key' => self::KEY]);
         $this->getJson($this->url($org->id))->assertOk()->assertJsonPath('data.steps.0.ok', true)->assertJsonPath('data.steps.1.runnable', true);
         self::assertStringNotContainsString(self::KEY, $this->getJson($this->url($org->id))->getContent());
