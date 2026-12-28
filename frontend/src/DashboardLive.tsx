@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import {
   AlertTriangle, ArrowDown, ArrowDownLeft, ArrowUp, ArrowUpRight, BarChart3, CheckCheck, Clock3, Headphones,
-  Phone, PhoneIncoming, PhoneOff, Users,
+  Info, Phone, PhoneIncoming, PhoneOff, Users,
 } from 'lucide-react'
 import { apiRequest } from './workspace-api'
 import { loadLocalProbes } from './local-api'
@@ -338,32 +338,13 @@ export function LiveDashboard() {
   const dropRate = t?.drop_rate ?? null
   const scopeText = k ? `${k.scope.label} · ${k.window.label}${k.window.range === 'today' ? '' : ' (' + (k.window.from === k.window.to ? shortDay(k.window.from) : shortDay(k.window.from) + ' – ' + shortDay(k.window.to)) + ')'}` : ''
 
+  const showFilters = !!orgId && !!o && !overview.isError && !overview.isLoading && directoryState !== 'error'
+
   return (
     <div className="dash">
       <PageHeader title="Dashboard" description={o ? o.organization.name + ' · ' + o.timezone : undefined}>
-        {canMonitor && (
-          <span className="live-status" data-state={socketLive ? 'live' : stream === 'connecting' ? 'connecting' : 'error'} aria-live="polite"
-            title={socketLive ? 'Connected to the live stream. Changes appear as they happen.' : 'Live stream unavailable. Data refreshes every 30 seconds until it reconnects.'}>
-            <i />{socketLive ? 'Live' : stream === 'connecting' ? 'Connecting…' : stream === 'denied' ? 'Stream access denied · 30s refresh' : stream === 'unavailable' ? 'Snapshot · 30s refresh' : 'Reconnecting · 30s refresh'}
-          </span>
-        )}
-        {can('reports.read') && <Link className="dash-btn" to="/admin/reports"><BarChart3 size={15} aria-hidden="true" />Reports</Link>}
-        {canMonitor && <Link className="dash-btn dash-btn-live" to="/admin/monitoring"><span className="rec-dot" aria-hidden="true" />Live monitoring</Link>}
-      </PageHeader>
-
-      {directoryState === 'error' ? (
-        <ErrorState message="Organization memberships could not be loaded." retry={() => void refreshOrganizations()} />
-      ) : !orgId && directoryState === 'loading' ? (
-        <Skeleton label="Loading memberships" variant="dashboard" />
-      ) : !orgId ? (
-        <section className="rd-panel"><EmptyState title="Select an organization">The dashboard shows the organization you are a member of.</EmptyState></section>
-      ) : overview.isLoading ? (
-        <Skeleton variant="dashboard" />
-      ) : overview.isError || !o ? (
-        <ErrorState message="The organization overview could not be loaded." retry={() => void overview.refetch()} />
-      ) : (
-        <>
-          <section className="dash-filters" aria-label="Dashboard filters">
+        {showFilters && (
+          <div className="dash-filters" aria-label="Dashboard filters">
             <label>
               <span>Campaign</span>
               <select value={filters.campaign} onChange={(e) => setFilter({ campaign: e.target.value })} aria-label="Campaign">
@@ -389,11 +370,33 @@ export function LiveDashboard() {
                 <label><span>To</span><input type="date" value={filters.to} min={filters.from || undefined} onChange={(e) => setFilter({ to: e.target.value })} aria-label="To date" /></label>
               </>
             )}
-            <p className="dash-filter-note" aria-live="polite">
-              {!customReady ? 'Choose a start date that is on or before the end date.' : scopeText ? `Showing ${scopeText}. Active calls and agents are live and follow the campaign only.` : ''}
-            </p>
-          </section>
+            {scopeText && customReady && <span className="dash-filter-info" role="img" tabIndex={0} aria-label={`Showing ${scopeText}. Active calls and agents are live and follow the campaign only.`}
+              title={`Showing ${scopeText}. Active calls and agents are live and follow the campaign only.`}><Info size={15} aria-hidden="true" /></span>}
+            {!customReady && <p className="dash-filter-note" role="alert">Choose a start date that is on or before the end date.</p>}
+          </div>
+        )}
+        {canMonitor && (
+          <span className="live-status" data-state={socketLive ? 'live' : stream === 'connecting' ? 'connecting' : 'error'} aria-live="polite"
+            title={socketLive ? 'Connected to the live stream. Changes appear as they happen.' : 'Live stream unavailable. Data refreshes every 30 seconds until it reconnects.'}>
+            <i />{socketLive ? 'Live' : stream === 'connecting' ? 'Connecting…' : stream === 'denied' ? 'Stream access denied · 30s refresh' : stream === 'unavailable' ? 'Snapshot · 30s refresh' : 'Reconnecting · 30s refresh'}
+          </span>
+        )}
+        {can('reports.read') && <Link className="dash-btn" to="/admin/reports"><BarChart3 size={15} aria-hidden="true" />Reports</Link>}
+        {canMonitor && <Link className="dash-btn dash-btn-live" to="/admin/monitoring"><span className="rec-dot" aria-hidden="true" />Live monitoring</Link>}
+      </PageHeader>
 
+      {directoryState === 'error' ? (
+        <ErrorState message="Organization memberships could not be loaded." retry={() => void refreshOrganizations()} />
+      ) : !orgId && directoryState === 'loading' ? (
+        <Skeleton label="Loading memberships" variant="dashboard" />
+      ) : !orgId ? (
+        <section className="rd-panel"><EmptyState title="Select an organization">The dashboard shows the organization you are a member of.</EmptyState></section>
+      ) : overview.isLoading ? (
+        <Skeleton variant="dashboard" />
+      ) : overview.isError || !o ? (
+        <ErrorState message="The organization overview could not be loaded." retry={() => void overview.refetch()} />
+      ) : (
+        <>
           <section className="stat-grid" aria-label="Key metrics" data-busy={kpiQuery.isFetching || undefined}>
             <StatCard icon={<Phone size={15} />} tone="blue" label="Active calls" value={lv ? String(lv.active_calls) : '—'}
               delta={chDelta === null || chDelta === 0 || filters.campaign ? undefined : { text: String(Math.abs(chDelta)), dir: chDelta < 0 ? 'down' : 'up', good: chDelta > 0 }}
