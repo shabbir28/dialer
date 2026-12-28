@@ -153,3 +153,4 @@
 .modal > .vc-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 0; margin-top: 14px; flex-wrap: wrap; }
 
 .user-badge { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #ede9fe; color: #6d28d9; vertical-align: middle; }
+.user-transfer-btn { margin-right: 6px; }

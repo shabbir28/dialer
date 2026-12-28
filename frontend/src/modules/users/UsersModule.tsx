@@ -2,7 +2,7 @@ import { usePlatformRoles } from '../management/platform-roles'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { ChevronDown, ChevronRight, Eye, EyeOff, Info, MoreHorizontal } from 'lucide-react'
+import { ArrowLeft, ArrowRightLeft, ChevronDown, ChevronRight, Eye, EyeOff, Info, MoreHorizontal } from 'lucide-react'
 import { Button, EmptyState, ErrorState, Modal, Skeleton } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
 import { ApiError, apiRequest } from '../../workspace-api'
@@ -94,6 +94,7 @@ export function UsersModule() {
       {users.isPending ? <Skeleton label="Loading users" />
         : users.isError ? <ErrorState message="Users could not be loaded." retry={() => void users.refetch()} />
         : (view === 'activity' || view === 'stats' || view === 'status' || view === 'time') && selected ? <UserActivity key={selected.id} id={selected.id} name={selected.name} onBack={() => go({})} />
+        : view === 'transfer' && selected ? <UserTransfer key={selected.id} user={selected} onBack={() => go({})} />
         : view === 'modify' && selected ? <ModifyUser key={selected.id} user={selected} canEdit={canEdit} canLevel={perms.includes('identity.users.manage')} group={groupOf(selected.id)} onChanged={refresh} go={go} />
         : <UserList rows={rows} groupOf={groupOf} canDelete={canCreate} selfId={session?.id} onDeleted={refresh} onOpen={(id, screen) => go({ view: screen, user: String(id) })} />}
       {view === 'add' && canCreate && (
@@ -105,7 +106,7 @@ export function UsersModule() {
   )
 }
 
-type Open = (id: number, screen: 'modify' | 'activity') => void
+type Open = (id: number, screen: 'modify' | 'activity' | 'transfer') => void
 
 function UserTable({ rows, all, groupOf, onOpen, canDelete, selfId, onDeleted }: { rows: Row[]; all: Row[]; groupOf: (id: number) => string; onOpen: Open; canDelete: boolean; selfId?: number; onDeleted: () => Promise<unknown> | void }) {
   const people = usePeople(all)
@@ -169,7 +170,7 @@ function UserTable({ rows, all, groupOf, onOpen, canDelete, selfId, onDeleted }:
                   : <span className="vc-muted">—</span>}</td>}
                 <td><span className={'vc-yn ' + (r.active ? 'y' : 'n')}>{r.active ? 'Y' : 'N'}</span></td>
                 <td className="vc-statuses">{r.email}</td>
-                <td className="user-actions-col"><UserActions row={r} onOpen={onOpen} canDelete={canDelete} selfId={selfId} onDeleted={onDeleted} /></td>
+                <td className="user-actions-col">{r.role === 'agent' && <button type="button" className="user-actions-btn user-transfer-btn" aria-label={'Transfer ' + r.name} title={'Transfer ' + r.name} onClick={() => onOpen(r.id, 'transfer')}><ArrowRightLeft aria-hidden="true" />Transfer</button>}<UserActions row={r} onOpen={onOpen} canDelete={canDelete} selfId={selfId} onDeleted={onDeleted} /></td>
               </tr>
             ))}
           </tbody>
@@ -177,6 +178,22 @@ function UserTable({ rows, all, groupOf, onOpen, canDelete, selfId, onDeleted }:
       </div>
       {paging.pager}
     </>
+  )
+}
+
+/** An agent's Transfer page: opened from the Transfer button on the agent's row. Empty for now. */
+function UserTransfer({ user, onBack }: { user: Row; onBack: () => void }) {
+  return (
+    <div className="vc-modify ua-page">
+      <div className="vc-card">
+        <div className="vc-card-head ua-head">
+          <div className="ua-title">
+            <button type="button" className="ua-back" onClick={onBack} aria-label="Back to users" title="Back to users"><ArrowLeft aria-hidden="true" size={16} /></button>
+            <h2>Transfer {user.name} <span className="vc-sub">· user {user.id}</span></h2>
+          </div>
+        </div>
+      </div>
+    </div>
   )
 }
 
