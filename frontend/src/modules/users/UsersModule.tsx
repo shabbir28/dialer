@@ -238,8 +238,8 @@ function UserTransfer({ onBack }: { onBack: () => void }) {
                           {to ? (
                             <span className="xf-set"><b>{label(to)}</b><button type="button" className="xf-remove" disabled={save.isPending} onClick={() => save.mutate({ source: c.id, target: null })}>Remove</button></span>
                           ) : (
-                            <select className="user-move" aria-label={'Where ' + c.name + ' transfers to'} value="" disabled={save.isPending} onChange={(e) => { if (e.target.value) save.mutate({ source: c.id, target: Number(e.target.value) }) }}>
-                              <option value="">Choose where it transfers to</option>
+                            <select className="user-move" aria-label={'Where ' + c.name + ' transfers to (None: nobody is offered)'} value="" disabled={save.isPending} onChange={(e) => { if (e.target.value) save.mutate({ source: c.id, target: Number(e.target.value) }) }}>
+                              <option value="">None</option>
                               {ordered.filter((d) => d.id !== c.id).map((d) => {
                                 const used = takenBy(d.id) !== undefined
                                 return <option key={d.id} value={d.id} disabled={used}>{label(d)}{used ? ' — already transferred' : ''}</option>

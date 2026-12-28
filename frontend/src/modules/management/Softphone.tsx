@@ -132,7 +132,7 @@ function ExtensionPicker({ options, value, onChange, query: typed, onQuery }: { 
             </button>
           </li>
         ))}
-        {shown.length === 0 && <li className="text-muted">{needle ? 'No user matches ' + needle + '.' : 'No users.'}</li>}
+        {shown.length === 0 && needle && <li className="text-muted">{'No user matches ' + needle + '.'}</li>}
       </ul>
     </div>
   )

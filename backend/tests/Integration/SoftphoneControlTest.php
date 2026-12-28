@@ -204,6 +204,10 @@ final class SoftphoneControlTest extends TestCase
         DB::table('sessions')->insert(['id' => Str::random(40), 'user_id' => $boss->id, 'payload' => '', 'last_activity' => time()]);
         $campaign = DB::table('campaigns')->insertGetId(['organization_id' => $this->org->id, 'code' => 'SALES', 'name' => 'Sales', 'kind' => 'service', 'provider_key' => 'agents', 'current_version' => 0]);
         DB::table('campaign_assignments')->insert(['organization_id' => $this->org->id, 'user_id' => $this->user->id, 'campaign_id' => $campaign, 'created_at' => now()]);
+        // The Transfer page sends Sales to the seniors' campaign, so the senior is a valid transfer target.
+        $seniors = DB::table('campaigns')->insertGetId(['organization_id' => $this->org->id, 'code' => 'SENIORS', 'name' => 'Seniors', 'kind' => 'service', 'provider_key' => 'seniors', 'current_version' => 0]);
+        DB::table('campaign_assignments')->insert(['organization_id' => $this->org->id, 'user_id' => $boss->id, 'campaign_id' => $seniors, 'created_at' => now()]);
+        DB::table('campaign_transfer_routes')->insert(['organization_id' => $this->org->id, 'source_campaign_id' => $campaign, 'target_campaign_id' => $seniors, 'created_at' => now(), 'updated_at' => now()]);
         $group = fn (array $settings) => DB::table('admin_records')->updateOrInsert(['organization_id' => $this->org->id, 'kind' => 'campaign_group', 'code' => 'G1'],
             ['name' => 'G', 'settings' => json_encode($settings + ['active' => 'Y', 'campaigns' => (string) $campaign, 'junior_groups' => (string) $junior, 'senior_groups' => (string) $senior]), 'revision' => 1, 'created_at' => now(), 'updated_at' => now()]);
         $this->app['auth']->forgetGuards();
