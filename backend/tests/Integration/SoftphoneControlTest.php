@@ -282,6 +282,50 @@ final class SoftphoneControlTest extends TestCase
         self::assertSame(['PJSIP/1002-00000022'], $hung->getArrayCopy(), 'only the customer leaving the consult room hangs up the others, once');
     }
 
+    public function test_when_the_person_transferred_to_hangs_up_the_customer_left_alone_is_hung_up_too(): void
+    {
+        $hung = new \ArrayObject();
+        $this->app->instance(\App\Modules\CallControl\ConferenceHangup::class, new class($hung) extends \App\Modules\CallControl\ConferenceHangup {
+            public function __construct(private \ArrayObject $hung) {}
+
+            public function channels(array $channels): void
+            {
+                foreach ($channels as $channel) {
+                    $this->hung->append($channel);
+                }
+            }
+        });
+        $room = 'c-cccccccccc';
+        foreach (['PJSIP/1001-0000000a', 'PJSIP/1002-0000000c', 'PJSIP/connectivo-0000000b'] as $channel) {
+            $this->event(['Event' => 'ConfbridgeJoin', 'Conference' => $room, 'Channel' => $channel]);
+        }
+        // 3-way: the agent leaves; the customer and the person transferred to keep talking.
+        $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => $room, 'Channel' => 'PJSIP/1001-0000000a']);
+        self::assertSame([], $hung->getArrayCopy());
+        // The person transferred to hangs up: the customer is alone in the room and is hung up.
+        $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => $room, 'Channel' => 'PJSIP/1002-0000000c']);
+        self::assertSame(['PJSIP/connectivo-0000000b'], $hung->getArrayCopy());
+
+        // The consulted person leaves during the consult: the agent and the customer are still together, nobody is hung up.
+        $hung->exchangeArray([]);
+        foreach (['PJSIP/1001-00000021', 'PJSIP/1002-00000022', 'PJSIP/connectivo-00000023'] as $channel) {
+            $this->event(['Event' => 'ConfbridgeJoin', 'Conference' => 'c-dddddddddd', 'Channel' => $channel]);
+        }
+        $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => 'c-dddddddddd', 'Channel' => 'PJSIP/1002-00000022']);
+        self::assertSame([], $hung->getArrayCopy());
+        // Then the agent ends the call: the customer is hung up rather than left waiting in the room.
+        $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => 'c-dddddddddd', 'Channel' => 'PJSIP/1001-00000021']);
+        self::assertSame(['PJSIP/connectivo-00000023'], $hung->getArrayCopy());
+
+        // An outside number consulted through the carrier is a carrier leg too: when the agent leaves at 3-way, both stay.
+        $hung->exchangeArray([]);
+        foreach (['PJSIP/1001-00000031', 'PJSIP/connectivo-00000032', 'PJSIP/connectivo-00000033'] as $channel) {
+            $this->event(['Event' => 'ConfbridgeJoin', 'Conference' => 'c-eeeeeeeeee', 'Channel' => $channel]);
+        }
+        $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => 'c-eeeeeeeeee', 'Channel' => 'PJSIP/1001-00000031']);
+        self::assertSame([], $hung->getArrayCopy());
+    }
+
     public function test_warm_transfer_needs_a_connected_call_and_a_known_extension(): void
     {
         $this->postJson($this->url('warm-transfer'), ['extension' => '1002'])->assertOk()->assertJsonPath('data.mode', 'simulation')->assertJsonPath('data.dispatched', false);

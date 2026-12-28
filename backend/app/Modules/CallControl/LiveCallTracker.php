@@ -279,6 +279,12 @@ final class LiveCallTracker
         if (! $joined && str_starts_with($room, 'c-') && $members !== [] && $this->isTrunk((string) $this->channel($channel))) {
             $this->conference?->channels($members);
         }
+        // The other way round: the agent and the person transferred to have both gone and only the customer (a carrier leg)
+        // is left in the room. Nobody can talk to them, so they get a hang-up instead of waiting alone with music.
+        if (! $joined && str_starts_with($room, 'c-') && count($members) === 1 && ! $this->isTrunk((string) $this->channel($channel))
+            && $this->isTrunk((string) $this->channel($members[0]))) {
+            $this->conference?->channels($members);
+        }
     }
 
     private function channel(string $name): ?string
