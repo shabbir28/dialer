@@ -813,8 +813,11 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     browser.applyNoiseReduction(next)
   }
   // Ringing tone made in this browser every 3 seconds for as long as the call is not connected: until the customer picks up.
+  // Two rules: the ringing-back tone belongs to calls the agent dials by hand (never to a call that connects by itself), and the
+  // ringtone of a call coming in sounds only while the agent is free; a call that waits behind a running call never makes a sound.
   useEffect(() => {
     if (!liveMode || (phase !== 'ringing' && phase !== 'dialing' && phase !== 'incoming') || browser.waiting) return
+    if (phase === 'incoming' ? browser.state === 'in-call' : directionRef.current !== 'outbound') return
     // A call coming in has its own ringtone (a short melody); a call going out plays the usual ringing-back tone.
     const tone = () => {
       if (phase !== 'incoming') { play([440, 480], 1000); return }
@@ -825,16 +828,16 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     tone()
     const ring = window.setInterval(tone, phase === 'incoming' ? 4600 : 3000)
     return () => { window.clearInterval(ring); play.silence() }
-  }, [liveMode, phase, sound, !!browser.waiting]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [liveMode, phase, sound, !!browser.waiting, browser.state]) // eslint-disable-line react-hooks/exhaustive-deps
   // One small beep when a call ends (never a ring).
   const lastPhase = useRef<Phase>('idle')
   useEffect(() => {
     if (phase === 'wrapup' && lastPhase.current !== 'wrapup') play([620], 110)
     lastPhase.current = phase
   }, [phase]) // eslint-disable-line react-hooks/exhaustive-deps
-  // A call that waits while the agent is on a call: one very short, soft beep and nothing else (no ringing of any kind).
+  // A call that waits while the agent is on a call makes no sound at all (no ring, no beep): the banner on the screen is the only sign.
   const waitingFrom = browser.waiting?.from
-  useEffect(() => { if (waitingFrom) play.note(988, 0, 160, 0.03) }, [waitingFrom]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (waitingFrom) play.silence() }, [waitingFrom]) // eslint-disable-line react-hooks/exhaustive-deps
   const answeredAt = call?.answeredAt
   useEffect(() => {
     if (phase !== 'connected' || !answeredAt) return
