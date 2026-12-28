@@ -1,0 +1,114 @@
+/*
+ * Claymorphism, loaded last: a soft pastel canvas, puffy rounded cards with a light top-left edge and a gentle inner
+ * shade, pillowy buttons and inputs. Only colours, radii and shadows change; text keeps the dark ink colours so every
+ * label and number stays readable. VICIdial mode keeps its own classic look.
+ */
+html:not([data-mode='vicidial']) {
+  --clay-bg-a: #e6f4f7;
+  --clay-bg-b: #efeaf9;
+  --clay-bg-c: #fdeee6;
+  --clay-card: #f9fcfd;
+  --clay-card-2: #eef6f9;
+  --clay-hi: rgba(255, 255, 255, .95);
+  --clay-lo: rgba(60, 110, 130, .20);
+  --clay-drop: rgba(46, 96, 116, .20);
+  --clay-r: 22px;
+  --clay-r-sm: 14px;
+  --clay-card-shadow:
+    10px 12px 26px var(--clay-drop),
+    -8px -8px 20px var(--clay-hi),
+    inset 4px 4px 9px var(--clay-hi),
+    inset -5px -5px 11px var(--clay-lo);
+  --clay-small-shadow:
+    5px 6px 12px var(--clay-drop),
+    -4px -4px 10px var(--clay-hi),
+    inset 2px 2px 5px var(--clay-hi),
+    inset -3px -3px 6px var(--clay-lo);
+  --clay-press-shadow: inset 4px 4px 9px var(--clay-lo), inset -4px -4px 9px var(--clay-hi);
+}
+html[data-theme='dark']:not([data-mode='vicidial']) {
+  --clay-bg-a: #10242b;
+  --clay-bg-b: #1a1830;
+  --clay-bg-c: #2a1c22;
+  --clay-card: #1c3139;
+  --clay-card-2: #172a31;
+  --clay-hi: rgba(120, 190, 205, .13);
+  --clay-lo: rgba(0, 0, 0, .42);
+  --clay-drop: rgba(0, 0, 0, .50);
+}
+
+/* Canvas */
+html:not([data-mode='vicidial']):root:root body,
+html:not([data-mode='vicidial']) body {
+  background: linear-gradient(135deg, var(--clay-bg-a) 0%, var(--clay-bg-b) 55%, var(--clay-bg-c) 100%) fixed;
+}
+html:not([data-mode='vicidial']) :is(.shell, .workspace, .workspace-body, main) { background: transparent; }
+
+/* Cards and panels */
+html:not([data-mode='vicidial']):root:root :is(.panel, .station, .card, .stat-card, .state-box, .phone, .sk-card, .rd-panel, .dash > section, .dash-card),
+html:not([data-mode='vicidial']):root:root :is(.panel, .station, .card, .stat-card, .state-box) {
+  background: var(--clay-card);
+  border: 0;
+  border-image: none;
+  border-radius: var(--clay-r);
+  box-shadow: var(--clay-card-shadow);
+}
+
+/* Tables sit inside the card as a soft inset tray */
+html:not([data-mode='vicidial']):root:root :is(.table-scroll, .vc-scroll, .sc-scroll, .lv-scroll, .data-table-wrap),
+html:not([data-mode='vicidial']):root:root :is(.table-scroll, .vc-scroll, .sc-scroll, .lv-scroll, .data-table-wrap) {
+  border: 0; border-radius: var(--clay-r-sm); background: var(--clay-card-2);
+  box-shadow: inset 3px 3px 8px var(--clay-lo), inset -3px -3px 8px var(--clay-hi);
+  overflow: hidden auto;
+}
+
+/* Buttons: puffy pills */
+html:not([data-mode='vicidial']):root:root :is(.btn, .dash-btn, .panel-chip, .pager-button),
+html:not([data-mode='vicidial']):root:root :is(.btn, .dash-btn, .panel-chip, .pager-button) {
+  border-radius: 999px;
+  border-color: transparent;
+  box-shadow: var(--clay-small-shadow);
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+html:not([data-mode='vicidial']):root:root .btn.btn-icon,
+html:not([data-mode='vicidial']):root:root .btn.btn-icon { border-radius: 12px; }
+html:not([data-mode='vicidial']) :is(.btn, .dash-btn, .panel-chip, .pager-button):hover:not(:disabled) { transform: translateY(-2px); }
+html:not([data-mode='vicidial']) :is(.btn, .dash-btn, .panel-chip, .pager-button):active:not(:disabled) { transform: translateY(0); box-shadow: var(--clay-press-shadow); }
+html:not([data-mode='vicidial']):root:root :is(.btn-primary, .phone-call):not(:disabled) {
+  box-shadow: 6px 8px 16px rgba(31, 116, 144, .38), -4px -4px 10px var(--clay-hi), inset 3px 3px 7px rgba(255, 255, 255, .35), inset -4px -4px 8px rgba(0, 0, 0, .18);
+}
+
+/* Inputs: pressed-in clay */
+html:not([data-mode='vicidial']):root:root :is(input:not([type='checkbox']):not([type='radio']), select, textarea),
+html:not([data-mode='vicidial']):root:root :is(input:not([type='checkbox']):not([type='radio']), select, textarea) {
+  border: 0; border-radius: var(--clay-r-sm); background: var(--clay-card-2);
+  box-shadow: inset 3px 3px 7px var(--clay-lo), inset -3px -3px 7px var(--clay-hi);
+}
+html:not([data-mode='vicidial']) .search-input { border-radius: 999px; }
+html:not([data-mode='vicidial']) .search-input input { border-radius: 999px; }
+
+/* Sidebar and top bar float as clay slabs */
+html:not([data-mode='vicidial']):root:root .sidebar { background: var(--clay-card); border: 0; box-shadow: 8px 0 24px var(--clay-drop), inset -3px 0 8px var(--clay-hi); }
+html:not([data-mode='vicidial']):root:root .topbar { background: var(--clay-card); border: 0; box-shadow: 0 8px 22px var(--clay-drop), inset 0 -3px 8px var(--clay-hi); }
+html:not([data-mode='vicidial']) .topbar::after { display: none; }
+html:not([data-mode='vicidial']) .sidebar .nav-link { border-radius: 14px; }
+html:not([data-mode='vicidial']):root:root .sidebar .nav-link.selected { background: var(--clay-card-2); box-shadow: var(--clay-press-shadow); }
+html:not([data-mode='vicidial']) .sidebar .nav-link.selected::before { display: none; }
+
+/* Badges, pills and icon bubbles */
+html:not([data-mode='vicidial']) :is(.pill, .status-good, .meta-number, .th-side) { border-radius: 999px; box-shadow: inset 1px 1px 3px var(--clay-hi), inset -1px -1px 3px var(--clay-lo); }
+html:not([data-mode='vicidial']):root:root :is(.stat-icon, .metric-symbol, .avatar, .user-avatar, .panel-icon, .sidebar .brand-mark) {
+  border-radius: 16px; box-shadow: 4px 5px 10px var(--clay-drop), inset 2px 2px 5px rgba(255, 255, 255, .45), inset -3px -3px 6px rgba(0, 0, 0, .16);
+}
+
+/* Table header/rows inside the tray stay clearly readable */
+html:not([data-mode='vicidial']):root:root table thead th { background: color-mix(in srgb, var(--clay-card) 70%, var(--tbl-head, #e3f0f4)); }
+html:not([data-mode='vicidial']):root:root table :is(th, td) { border-color: color-mix(in srgb, var(--tbl-line, #c9d5dc) 70%, transparent); }
+
+/* Dashboard widgets that are plain boxes */
+html:not([data-mode='vicidial']) .dash :is(.activity, .agent-chart, .calls-scroll, .dash-alert) { border-radius: var(--clay-r); }
+html:not([data-mode='vicidial']) .dash .dash-alert { box-shadow: var(--clay-small-shadow); border: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-mode='vicidial']) :is(.btn, .dash-btn, .panel-chip, .pager-button) { transition: none; transform: none !important; }
+}
