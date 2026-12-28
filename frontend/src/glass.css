@@ -124,3 +124,7 @@ html:not([data-mode='vicidial']):root:root .shell:not(.is-collapsed) .sidebar .n
   box-sizing: border-box; width: 100%; margin-left: 0; margin-right: 0; border: 1px solid transparent; padding: 0 10px; gap: 11px;
 }
 html:not([data-mode='vicidial']):root:root .shell:not(.is-collapsed) .sidebar nav > .nav-link.selected { border-color: var(--glass-edge); }
+
+/* Sidebar: the same space on the left and the right (no reserved scrollbar strip), and Log out lines up with the icons above it. */
+html:not([data-mode='vicidial']):root:root:root .shell:not(.is-collapsed) .sidebar > nav { scrollbar-gutter: auto; padding-inline: 0; }
+html:not([data-mode='vicidial']):root:root:root .shell:not(.is-collapsed) .sidebar .rail-logout { box-sizing: border-box; border: 1px solid transparent; padding: 0 10px 0 15px; gap: 15px; }
