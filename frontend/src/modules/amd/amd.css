@@ -27,5 +27,9 @@
 :root:root .amd-table th { padding: 8px 12px; text-align: left; font-size: 12px; font-weight: 600; color: var(--quiet); border-bottom: 1px solid var(--line); }
 :root:root .amd-table td { height: 52px; padding: 0 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 :root:root .amd-table tbody tr:last-child td { border-bottom: 0; }
-:root:root .amd-table th:nth-child(1) { width: 50%; }
-:root:root .amd-table th:nth-child(2) { width: 25%; }
+:root:root .amd-table th { white-space: nowrap; }
+:root:root .amd-table td select { width: 100%; max-width: 190px; }
+:root:root .amd-table-campaigns th:nth-child(1) { width: 34%; }
+:root:root .amd-table-campaigns th:nth-child(2) { width: 22%; }
+:root:root .amd-table-campaigns th:nth-child(3) { width: 26%; }
+:root:root .amd-table-campaigns th:nth-child(4) { width: 18%; }

@@ -130,7 +130,7 @@ export function AmdModule() {
         </header>
         {campaigns.isPending ? <Skeleton /> : campaigns.isError ? <ErrorState message={campaigns.error.message} retry={() => void campaigns.refetch()} /> : campaigns.data.length === 0
           ? <p className="amd-message">No campaigns yet.</p>
-          : <table className="amd-table">
+          : <table className="amd-table amd-table-campaigns">
             <thead><tr><th>Campaign</th><th>AMD</th><th>Applies to (testing)</th><th>Machines today</th></tr></thead>
             <tbody>{campaigns.data.map(campaign => <tr key={campaign.id}>
               <td>{campaign.name}</td>
