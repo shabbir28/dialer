@@ -95,7 +95,7 @@ export function UsersModule() {
       {users.isPending ? <Skeleton label="Loading users" />
         : users.isError ? <ErrorState message="Users could not be loaded." retry={() => void users.refetch()} />
         : (view === 'activity' || view === 'stats' || view === 'status' || view === 'time') && selected ? <UserActivity key={selected.id} id={selected.id} name={selected.name} onBack={() => go({})} />
-        : view === 'transfer' ? <UserTransfer onBack={() => go({})} />
+        : view === 'transfer' ? <UserTransfer rows={rows} onBack={() => go({})} />
         : view === 'modify' && selected ? <ModifyUser key={selected.id} user={selected} canEdit={canEdit} canLevel={perms.includes('identity.users.manage')} group={groupOf(selected.id)} onChanged={refresh} go={go} />
         : <UserList rows={rows} groupOf={groupOf} canDelete={canCreate} selfId={session?.id} onDeleted={refresh} onOpen={(id, screen) => go({ view: screen, user: String(id) })} />}
       {view === 'add' && canCreate && (
@@ -182,8 +182,42 @@ function UserTable({ rows, all, groupOf, onOpen, canDelete, selfId, onDeleted }:
   )
 }
 
-/** The Transfer page: opened from the Transfer button beside Show Users. Empty for now. */
-function UserTransfer({ onBack }: { onBack: () => void }) {
+/** The Transfer page: pick the agents to move (dial pad, search or table), pick the campaign or user group they move to, and transfer. */
+function UserTransfer({ rows, onBack }: { rows: Row[]; onBack: () => void }) {
+  const { orgId, session, notify } = useWorkspace()
+  const cache = useQueryClient()
+  const canMove = !!session?.permissions.includes('identity.users.manage') || !!session?.permissions.includes('identity.users.manage_campaign')
+  const people = usePeople(rows)
+  const campaignsQ = useQuery({ queryKey: ['identity', 'rank-campaigns', orgId], enabled: !!orgId, retry: false,
+    queryFn: ({ signal }) => readDirectory<Campaign>('/api/v1/organizations/' + orgId + '/campaigns', signal) })
+  const assignQ = useQuery({ queryKey: ['identity', 'campaign-assignments', orgId], enabled: !!orgId, retry: false,
+    queryFn: async ({ signal }) => (await apiRequest<{ user_id: number; campaign_id: number }[]>('/api/v1/organizations/' + orgId + '/campaign-assignments', { signal })).data })
+  const [picked, setPicked] = useState<number[]>([])
+  const [target, setTarget] = useState('')
+  const [query, setQuery] = useState('')
+  const live = (campaignsQ.data ?? []).filter((c) => !c.archived_at)
+  const byId = new Map(live.map((c) => [c.id, c]))
+  const parents = live.filter((c) => !c.parent_id)
+  const label = (c: Campaign) => { const parent = c.parent_id ? byId.get(c.parent_id) : undefined; return parent ? parent.name + ' › ' + c.name : c.name + ' (whole campaign)' }
+  const placement = (id: number) => (assignQ.data ?? []).filter((a) => a.user_id === id && byId.has(a.campaign_id)).map((a) => label(byId.get(a.campaign_id)!)).join(', ')
+  const inTarget = (id: number) => !!target && (assignQ.data ?? []).some((a) => a.user_id === id && String(a.campaign_id) === target)
+  const agents = rows.filter((r) => r.active && r.role === 'agent')
+  const needle = query.trim().toLowerCase()
+  const shown = needle ? agents.filter((r) => String(r.id).startsWith(needle) || r.name.toLowerCase().includes(needle) || placement(r.id).toLowerCase().includes(needle)) : agents
+  const chosen = agents.filter((r) => picked.includes(r.id))
+  const toggle = (id: number) => setPicked((old) => old.includes(id) ? old.filter((x) => x !== id) : [...old, id])
+  const targetCampaign = target ? byId.get(Number(target)) : undefined
+  const movable = chosen.filter((r) => !inTarget(r.id))
+  const transfer = useMutation({
+    mutationFn: async () => { for (const r of movable) await apiRequest('/api/v1/organizations/' + orgId + '/campaign-assignments/' + r.id, { method: 'PUT', body: JSON.stringify({ campaign_ids: [Number(target)] }) }) },
+    onSuccess: async () => {
+      await cache.invalidateQueries({ queryKey: ['identity', 'campaign-assignments'] }); await cache.invalidateQueries({ queryKey: ['campaign-assignments'] })
+      notify(movable.length + (movable.length === 1 ? ' agent' : ' agents') + ' transferred to ' + (targetCampaign ? label(targetCampaign) : 'the new group')); setPicked([])
+    },
+    onError: (error) => { void cache.invalidateQueries({ queryKey: ['identity', 'campaign-assignments'] }); notify(errorText(error)) },
+  })
+  const digit = (d: string) => setQuery((q) => q + d)
+  const ready = canMove && movable.length > 0 && !!target && !transfer.isPending
   return (
     <div className="vc-modify ua-page">
       <div className="vc-card">
@@ -193,6 +227,67 @@ function UserTransfer({ onBack }: { onBack: () => void }) {
             <h2>Transfer</h2>
           </div>
         </div>
+        {!canMove ? <EmptyState title="Transfer is not available" /> : (
+          <div className="xf-body">
+            <div className="xf-pad-card" role="group" aria-label="Dial pad to find an agent">
+              <h3>1 · Who is transferring</h3>
+              <div className="xf-pad-screen" aria-live="polite">
+                <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Type a user ID or name" aria-label="Find an agent" />
+              </div>
+              <div className="xf-keys">
+                {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => <button key={d} type="button" onClick={() => digit(d)}>{d}</button>)}
+                <button type="button" onClick={() => setQuery('')} aria-label="Clear">C</button>
+                <button type="button" onClick={() => digit('0')}>0</button>
+                <button type="button" onClick={() => setQuery((q) => q.slice(0, -1))} aria-label="Delete last digit">⌫</button>
+              </div>
+              <div className="xf-chosen" aria-label="Agents to transfer">
+                {chosen.length === 0 ? <p className="vc-muted">Pick agents in the table. They show here as cards.</p>
+                  : chosen.map((r) => (
+                    <div key={r.id} className="xf-agent">
+                      <div><b>{r.name}</b><small>ID {r.id} · {placement(r.id) || '---ALL---'}</small></div>
+                      <button type="button" onClick={() => toggle(r.id)} aria-label={'Remove ' + r.name} title="Remove">×</button>
+                    </div>
+                  ))}
+              </div>
+            </div>
+            <div className="xf-main">
+              <div className="xf-target">
+                <h3>2 · Which campaign</h3>
+                <select className="user-move" aria-label="Campaign or user group to transfer to" value={target} onChange={(e) => setTarget(e.target.value)} disabled={!campaignsQ.data}>
+                  <option value="">Choose a campaign or user group</option>
+                  {parents.map((c) => (
+                    <optgroup key={c.id} label={c.name}>
+                      <option value={c.id}>{c.name} (whole campaign)</option>
+                      {live.filter((g) => g.parent_id === c.id).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                    </optgroup>
+                  ))}
+                </select>
+                <Button variant="primary" disabled={!ready} onClick={() => transfer.mutate()}>{transfer.isPending ? 'Transferring…' : movable.length > 1 ? 'Transfer ' + movable.length + ' agents' : 'Transfer'}</Button>
+              </div>
+              {shown.length === 0 ? <EmptyState title="No agents found" /> : (
+                <div className="vc-scroll">
+                  <table className="vc-table">
+                    <thead><tr><th aria-label="Select"></th><th>User ID</th><th>Agent</th><th>Current group</th><th>Transfers to</th></tr></thead>
+                    <tbody>
+                      {shown.map((r) => {
+                        const on = picked.includes(r.id)
+                        return (
+                          <tr key={r.id} className={on ? 'xf-on' : undefined}>
+                            <td><input type="checkbox" checked={on} onChange={() => toggle(r.id)} aria-label={'Select ' + r.name} /></td>
+                            <td className="vc-code">{r.id}</td>
+                            <td>{r.name}{people.isValidator(r) && <span className="user-badge is-validator">Validator</span>}</td>
+                            <td>{placement(r.id) || '---ALL---'}</td>
+                            <td>{on && targetCampaign ? (inTarget(r.id) ? <span className="vc-muted">Already there</span> : <b>{label(targetCampaign)}</b>) : <span className="vc-muted">—</span>}</td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )
