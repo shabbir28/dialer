@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Campaigns\CampaignAssignmentController;
+use App\Modules\Campaigns\CampaignTransferController;
 use App\Modules\ConfigurationReview\RegistryController;
 use Illuminate\Support\Facades\Route;
 
@@ -26,4 +27,11 @@ Route::prefix('organizations/{organization}/campaign-assignments')->whereNumber(
     ->controller(CampaignAssignmentController::class)->group(function (): void {
         Route::get('', 'index')->name('index');
         Route::put('{user}', 'update')->whereNumber('user')->name('update');
+    });
+
+Route::prefix('organizations/{organization}/campaign-transfers')->whereNumber('organization')->name('campaign-transfers.')
+    ->controller(CampaignTransferController::class)->group(function (): void {
+        Route::get('', 'index')->name('index');
+        Route::put('{source}', 'update')->whereNumber('source')->name('update');
+        Route::delete('{source}', 'destroy')->whereNumber('source')->name('destroy');
     });
