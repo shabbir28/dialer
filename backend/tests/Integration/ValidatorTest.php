@@ -55,6 +55,45 @@ final class ValidatorTest extends WorkspaceTestCase
         $this->assertSame(['4001', '4003', '4004'], $numbers);
     }
 
+    public function test_the_transfer_page_limits_an_agent_to_the_people_of_the_campaign_or_user_group_set_for_their_group(): void
+    {
+        [$super, $organization] = $this->member();
+        $org = $organization->id;
+        $this->asMember($super);
+        $base = '/api/v1/organizations/'.$org;
+        $campaign = $this->postJson($base.'/campaigns', ['code' => 'MED', 'name' => 'Medicare', 'kind' => 'outreach'])->assertCreated()->json('data.id');
+        $closer = $this->postJson($base.'/campaigns', ['code' => 'JRC', 'name' => 'Jr Closer', 'kind' => 'outreach', 'parent_id' => $campaign])->assertCreated()->json('data.id');
+        $valid = $this->postJson($base.'/campaigns', ['code' => 'VAL', 'name' => 'Validators', 'kind' => 'outreach', 'parent_id' => $campaign])->assertCreated()->json('data.id');
+        $sender = $this->person($org, 'Sender', 'agent', $closer, '5001');
+        $this->person($org, 'Valid', 'agent', $valid, '5002');
+        $other = $this->person($org, 'Other', 'agent', $closer, '5003');
+        $this->line($org, '5004', $super->id);
+
+        // No route yet: the agent is offered everyone, as before.
+        $this->asMember($sender);
+        $numbers = collect($this->getJson($base.'/softphone/transfer-targets')->assertOk()->json('data.extensions'))->pluck('number')->sort()->values()->all();
+        $this->assertSame(['5002', '5003', '5004'], $numbers);
+
+        $this->asMember($super);
+        $this->putJson($base.'/campaign-transfers/'.$closer, ['target_campaign_id' => $valid])->assertOk();
+
+        $this->asMember($sender);
+        $targets = $this->getJson($base.'/softphone/transfer-targets')->assertOk();
+        $this->assertSame(['5002'], collect($targets->json('data.extensions'))->pluck('number')->all());
+        $targets->assertJsonCount(0, 'data.queues');
+        // The server refuses an extension outside the destination, even when typed in by hand.
+        $this->postJson($base.'/softphone/transfer', ['extension' => '5003'])->assertUnprocessable();
+        $this->postJson($base.'/softphone/queue-transfer', ['queue' => 'org'.$org.'support'])->assertUnprocessable();
+
+        // A member of a group with no route (the Validators group sends nowhere) is not limited.
+        $this->asMember($other);
+        $this->assertSame(['5002'], collect($this->getJson($base.'/softphone/transfer-targets')->assertOk()->json('data.extensions'))->pluck('number')->all(), 'a second member of the same group follows the same route');
+        $free = $this->person($org, 'Free', 'agent', $campaign, '5005');
+        $this->asMember($free);
+        $numbers = collect($this->getJson($base.'/softphone/transfer-targets')->assertOk()->json('data.extensions'))->pluck('number')->sort()->values()->all();
+        $this->assertSame(['5001', '5002', '5003', '5004'], $numbers);
+    }
+
     public function test_a_validator_is_not_a_member_of_any_queue_but_still_rings_on_their_own_number(): void
     {
         [$super, $organization] = $this->member();

@@ -52,7 +52,7 @@ final class SoftphoneControlController
             $consult = 'PJSIP/'.AsteriskCallProvider::TRUNK.'-';
         } else {
             $target = $own ?? (string) $request->validated('extension');
-            $known = collect($this->extensions->directory($organization))->pluck('number')->all();
+            $known = collect(\App\Modules\Campaigns\TransferRouting::filter($organization, (int) $request->user()->getKey(), $this->extensions->directory($organization)))->pluck('number')->all();
             abort_unless(in_array($target, $known, true) && $target !== (string) $line->fields['number'], 422, 'Choose another extension in this workspace.');
             abort_if($call !== null && Cache::has($this->key($organization, (int) $call->id)), 409, 'A warm transfer is already in progress.');
             $this->requireAvailable($organization, $target);
@@ -118,6 +118,7 @@ final class SoftphoneControlController
         [, , $customer] = $this->mine($request, $organization, 'transfer');
         $queue = (string) $request->validated('queue');
         abort_unless($queue === self::queueName($organization), 422, 'Choose the workspace queue.');
+        abort_if(\App\Modules\Campaigns\TransferRouting::allowedExtensions($organization, (int) $request->user()->getKey()) !== null, 422, 'Your campaign transfers to a set campaign or user group, not to the workspace queue.');
         $outcome = $this->perform($organization, 'queue-transfer', $customer, ['queue' => $queue]);
 
         return $this->answer($request, $organization, 'queue-transfer', ['queue' => $queue], $outcome, ['queue' => $queue]);
