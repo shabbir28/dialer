@@ -50,4 +50,26 @@ final class MonitorLogoutTest extends WorkspaceTestCase
         $this->postJson($this->url($org->id, $owner->id))->assertUnprocessable();
         $this->postJson($this->url($org->id, 999999))->assertNotFound();
     }
+
+    public function test_the_signed_out_browser_is_told_who_logged_it_out(): void
+    {
+        [$owner, $org] = $this->member();
+        $agent = $this->person($org, 'agent', 'Ali');
+        $sid = Str::random(40);
+        DB::table('sessions')->insert(['id' => $sid, 'user_id' => $agent->id, 'payload' => '', 'last_activity' => time()]);
+        $this->asMember($owner);
+        $this->postJson($this->url($org->id, $agent->id))->assertOk();
+
+        // The browser still holds its old session id; the 401 it gets next carries the note.
+        $asked = function (string $id): array {
+            $request = \Illuminate\Http\Request::create('/api/v1/auth/me', 'GET');
+            $store = app('session')->driver();
+            $store->setId($id);
+            $request->setLaravelSession($store);
+
+            return json_decode(\App\Modules\Foundation\Http\ApiErrors::render(new \Illuminate\Auth\AuthenticationException(), $request)->getContent(), true)['error'];
+        };
+        $this->assertSame(['code' => 'signed_out_by_admin', 'message' => 'A Super Admin logged you out.'], $asked($sid));
+        $this->assertSame('unauthenticated', $asked(Str::random(40))['code']);
+    }
 }

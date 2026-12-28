@@ -97,8 +97,12 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}, tim
       window.dispatchEvent(new Event('workspace:network-denied'))
       throw new ApiError(403, 'This IP address is not on the access list.', id)
     }
-    if (response.status === 401 && typeof window !== 'undefined')
+    if (response.status === 401 && typeof window !== 'undefined') {
+      // An administrator ended this session on purpose: keep who did it so the sign-in page can say so.
+      if (body?.error?.code === 'signed_out_by_admin' && typeof body.error.message === 'string')
+        try { sessionStorage.setItem('dialvora.signed-out', JSON.stringify({ message: body.error.message.slice(0, 120), at: Date.now() })) } catch { /* private mode */ }
       window.dispatchEvent(new Event('workspace:unauthenticated'))
+    }
     const messages: Record<number, string> = {
       401: 'Sign in to continue.',
       403: 'You do not have permission for this action.',

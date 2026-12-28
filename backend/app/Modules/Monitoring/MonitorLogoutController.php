@@ -12,6 +12,7 @@ use App\Modules\Organizations\DirectoryAccess;
 use App\Modules\Provider\CallProvider;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -22,6 +23,9 @@ use Throwable;
  */
 final class MonitorLogoutController
 {
+    /** Cache key prefix, by session id, of the note shown on the sign-in page after an emergency logout. */
+    public const NOTICE = 'forced_logout.';
+
     public function __invoke(Request $request, int $organization, int $user, UserAdmin $admin, SoftphoneExtension $extensions, CallProvider $provider): JsonResponse
     {
         $viewer = $request->user();
@@ -33,8 +37,16 @@ final class MonitorLogoutController
         abort_if($agent === null, 404);
         $line = $extensions->resolve($organization, $agent);
 
+        // The browsers being signed out are told who did it, the next time they ask for anything.
+        $sessions = DB::table('sessions')->where('user_id', $user)->pluck('id');
+
         // Authorizes (403/404) and ends the sessions, tokens and API keys; nothing below runs when that is refused.
         $admin->change($request, $user, 'revokeSessions');
+
+        $by = $viewer->isSuperAdmin() ? 'A Super Admin' : ($viewer->hasPermission(User::CAMPAIGN_ADMIN_PERMISSION, $organization) ? 'A Campaign Admin' : 'A supervisor');
+        foreach ($sessions as $id) {
+            Cache::put(self::NOTICE.$id, ['message' => $by.' logged you out.', 'at' => now()->toIso8601String()], 600);
+        }
 
         DB::table('organization_memberships')->where('organization_id', $organization)->where('user_id', $user)->update([
             'agent_paused' => false, 'agent_pause_code' => null, 'agent_status_at' => now(),
