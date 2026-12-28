@@ -60,4 +60,16 @@ final class DefaultDispositionsTest extends WorkspaceTestCase
         self::assertSame(1, $first->json('data.fields.position'));
         self::assertSame(2, $second->json('data.fields.position'));
     }
+
+    public function test_editing_a_disposition_keeps_its_position_and_hot_key(): void
+    {
+        [$actor, $organization] = $this->member();
+        $this->asMember($actor);
+        $url = '/api/v1/organizations/'.$organization->id.'/configuration/disposition-codes';
+        $this->postJson($url, ['name' => 'Sale Made', 'fields' => ['code' => 'se', 'category' => 'Sale']])->assertCreated();
+        $id = $this->postJson($url, ['name' => 'Callback', 'fields' => ['code' => 'ck', 'category' => 'Callback', 'position' => 7, 'shortcut' => '5']])->assertCreated()->json('data.id');
+        $saved = $this->patchJson($url.'/'.$id, ['expected_version' => 1, 'name' => 'Call back', 'fields' => ['code' => 'ck', 'category' => 'Callback']])->assertOk();
+        self::assertSame(7, $saved->json('data.fields.position'));
+        self::assertSame('5', $saved->json('data.fields.shortcut'));
+    }
 }

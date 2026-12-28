@@ -1,5 +1,5 @@
 import { todayChoice, windowUrl } from '../date-range'
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
@@ -64,9 +64,15 @@ export function ActionForm({
   const [failure, setFailure] = useState('')
   const autoFields = fields.filter(field => field.autoFill)
   const autoSources = autoFields.map(field => watch(field.autoFill!.from)).join('\u0000')
+  const autoLast = useRef<Record<string, string>>({})
   useEffect(() => {
     for (const field of autoFields) {
-      if (!formState.dirtyFields[field.name]) setValue(field.name, field.autoFill!.make(getValues(field.autoFill!.from) ?? ''))
+      // Keep following the source until the person types in this field themselves.
+      const current = getValues(field.name) ?? ''
+      if (current !== '' && current !== autoLast.current[field.name]) continue
+      const made = field.autoFill!.make(getValues(field.autoFill!.from) ?? '')
+      autoLast.current[field.name] = made
+      setValue(field.name, made)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoSources])

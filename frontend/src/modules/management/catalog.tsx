@@ -355,7 +355,9 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
   if (uploading) fields.push({name:'audio',label:'Synthetic WAV file',render:control=><UploadClip {...control}/>})
   const legacyFields = kind==='lead-filters' ? ['field','operator','value','campaign_id']
     : kind==='time-conditions' ? ['days','opens','closes'] : []
-  const visibleFields = fields.filter(field => !legacyFields.includes(field.name) && !(uploading && field.name === 'asset_ref'))
+  // Dispositions: the menu position and keyboard shortcut are automatic, so they are not on the form at all.
+  const visibleFields = fields.filter(field => !legacyFields.includes(field.name) && !(uploading && field.name === 'asset_ref')
+    && !(kind === 'disposition-codes' && ['position', 'shortcut', 'campaign_id'].includes(field.name)))
   if ((compactColumns[kind] || defaults) && editorSections) {
     const order = Object.values(editorSections).flat()
     visibleFields.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name))
