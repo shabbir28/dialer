@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from 'react'
 import Monitor from './modules/monitoring/Monitor'
 import reportPages from './modules/reports/workspace'
 import { BrandMark } from './BrandMark'
-import { AsciiBackdrop } from './AsciiBackdrop'
 import { RadioTower, ClipboardList, PhoneIncoming, LogOut } from 'lucide-react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -29,7 +28,6 @@ export function AuthLayout({ children }: { children: ReactNode }) {
   }, [])
   return (
     <main className="signin-canvas">
-      <AsciiBackdrop />
       <div className="signin-glow" aria-hidden="true" />
       <div className="signin-theme"><ThemeButton /></div>
       <div className="signin-panel">
