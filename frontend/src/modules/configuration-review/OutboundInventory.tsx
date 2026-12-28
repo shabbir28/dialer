@@ -130,8 +130,28 @@ export function OutboundInventory({kind}:{kind:Kind}){
     key={view+':'+row?.id} kind={kind} mode={view} entry={row} assetUrl={assetUrl}
     suggestedNumber={!trunk && view==='create' ? nextExtensionNumber(profiles.data.map(p=>p.fields.number),inventory.data.map(item=>item.code)) : undefined}
     close={()=>row?open(row):setParams({})} saved={saved}/>
+  /** Saves a new status straight from the table: a trunk is Active, Draining or Disabled; an extension is Active or Inactive. */
+  async function changeStatus(entry:Entry,to:string){
+    if(!entry.profile)return
+    setMessage('')
+    try {
+      const {asset_code,...fields}=entry.profile.fields
+      await apiRequest(assetUrl+'/'+entry.id,{method:'PATCH',body:JSON.stringify({
+        expected_profile_version:entry.profile.version,profile:{...fields,status:to},
+      })})
+      await saved((trunk?'Trunk':'Extension')+' status saved')
+    } catch(error){setMessage(error instanceof Error?error.message:'Could not save the status.');await refresh()}
+  }
+  const statusChoices=trunk?[{value:'ready',label:'Active'},{value:'draining',label:'Draining'},{value:'offline',label:'Disabled'}]
+    :[{value:'Active',label:'Active'},{value:'Inactive',label:'Inactive'}]
+  const rawStatus=(entry:Entry)=>{const value=String(entry.profile?.fields.status??'');return trunk?(value==='ready'||value==='draining'?value:'offline'):(value==='Active'?'Active':'Inactive')}
   const statusColumn:Column<Entry>={id:'status',label:'Status',value:configuredStatus,
-    render:entry=><Status tone={configuredStatus(entry)===activeLabel?'good':configuredStatus(entry)==='Draining'?'warn':'neutral'}>{configuredStatus(entry)}</Status>}
+    render:entry=>canWrite&&entry.profile&&!entry.archived_at
+      ? <select className={'status-select '+(rawStatus(entry)==='ready'||rawStatus(entry)==='Active'?'is-active':rawStatus(entry)==='draining'?'is-inactive':'is-draft')}
+          aria-label={'Status of '+entry.name} value={rawStatus(entry)} onChange={e=>void changeStatus(entry,e.target.value)}>
+          {statusChoices.map(choice=><option key={choice.value} value={choice.value}>{choice.label}</option>)}
+        </select>
+      : <Status tone={configuredStatus(entry)===activeLabel?'good':configuredStatus(entry)==='Draining'?'warn':'neutral'}>{configuredStatus(entry)}</Status>}
   const columns:Column<Entry>[]=[
     ...(trunk?[]:[{id:'extension',label:'Extension',value:extensionNumber}]),
     {id:'name',label:'Name',value:entry=>entry.name,render:entry=><button type="button" className="text-link"
