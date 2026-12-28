@@ -29705,7 +29705,8 @@
                               "time_zones",
                               "states",
                               "hopper_target",
-                              "ringing"
+                              "ringing",
+                              "amd_enabled"
                             ],
                             "properties": {
                               "id": {
@@ -29740,6 +29741,9 @@
                               },
                               "ringing": {
                                 "type": "integer"
+                              },
+                              "amd_enabled": {
+                                "type": "boolean"
                               }
                             }
                           }
@@ -29967,7 +29971,8 @@
                                 "enum": [
                                   "ringing",
                                   "answered",
-                                  "no_answer"
+                                  "no_answer",
+                                  "machine"
                                 ]
                               },
                               "disposition": {
@@ -30087,6 +30092,9 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "amd_enabled": {
+                    "type": "boolean"
                   }
                 }
               }
@@ -30120,7 +30128,8 @@
                         "dial_timeout",
                         "time_zones",
                         "states",
-                        "hopper_target"
+                        "hopper_target",
+                        "amd_enabled"
                       ],
                       "properties": {
                         "campaign_id": {
@@ -30146,6 +30155,9 @@
                         },
                         "hopper_target": {
                           "type": "integer"
+                        },
+                        "amd_enabled": {
+                          "type": "boolean"
                         }
                       }
                     },

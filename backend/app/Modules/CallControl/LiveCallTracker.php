@@ -6,7 +6,9 @@ namespace App\Modules\CallControl;
 
 use App\Modules\Workspace\ConfigurationRecord;
 use Illuminate\Support\Facades\Cache;
+use App\Modules\Dialing\MachineDisposition;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Turns call-server events into the workspace's call records and legs, so Live Calls and the softphone can follow a
@@ -35,8 +37,36 @@ final class LiveCallTracker
             'Hangup' => $this->hangup($event),
             'ConfbridgeJoin' => $this->room($event, true),
             'ConfbridgeLeave' => $this->room($event, false),
+            'UserEvent' => $this->userEvent($event),
             default => null,
         };
+    }
+
+    /**
+     * The dialplan reports an answering machine with UserEvent(AmdMachine,Queue: ${EXTEN},Number: ${AUTO_DEST}) just before it hangs up.
+     * The auto-dial attempt becomes "machine" and gets the campaign's machine disposition, since no agent will ever see the call.
+     *
+     * @param array<string, string> $event
+     */
+    private function userEvent(array $event): void
+    {
+        if (($event['UserEvent'] ?? '') !== 'AmdMachine' || preg_match('/^org([1-9][0-9]*)support$/D', (string) ($event['Queue'] ?? ''), $match) !== 1) {
+            return;
+        }
+        $digits = preg_replace('/\D/', '', (string) ($event['Number'] ?? '')) ?? '';
+        if (strlen($digits) < 7) {
+            return;
+        }
+        $organization = (int) $match[1];
+        // The ring timer may have called the attempt "no answer" just before the machine was recognised, so that counts as well.
+        $attempt = DB::table('auto_dial_attempts')->where('organization_id', $organization)->whereIn('outcome', ['placed', 'no_answer'])
+            ->whereRaw('right(number, 10) = ?', [substr($digits, -10)])->where('created_at', '>', now()->subMinutes(3))->orderByDesc('id')->first(['id', 'campaign_id']);
+        if ($attempt === null) {
+            return;
+        }
+        DB::table('auto_dial_attempts')->where('id', $attempt->id)->update(['outcome' => 'machine',
+            'disposition' => MachineDisposition::label($organization, $attempt->campaign_id === null ? null : (int) $attempt->campaign_id)]);
+        Log::info('auto_dial.machine', ['organization' => $organization, 'attempt' => (int) $attempt->id]);
     }
 
     /** Closes calls that were never reported as finished, for example when the listener was stopped mid-call. */

@@ -26,10 +26,14 @@ const titles: Record<Step['step'], string> = {
   script: 'Install the detection script',
   dialplan: 'Add the hook to the dialplan',
 }
-const dialplan = `exten => s,1,EAGI(amdy-amd.py)
- same => n,GotoIf($["\${AMDSTATUS}" = "HUMAN"]?human:machine)
- same => n(human),NoOp(person answered)
- same => n(machine),NoOp(machine answered)`
+const dialplan = `; in [dialer-auto], between MixMonitor and Queue (the full file is infrastructure/asterisk/extensions_dialer.conf)
+ same => n,GotoIf($["\${AMD_ON}" != "1"]?queue)
+ same => n,EAGI(amdy-amd.py)
+ same => n,GotoIf($["\${AMDSTATUS}" = "MACHINE"]?machine)
+ same => n(queue),Queue(\${EXTEN},,,,120,,,dialer-autohdr^s^1)
+ same => n,Hangup()
+ same => n(machine),UserEvent(AmdMachine,Queue: \${EXTEN},Number: \${AUTO_DEST})
+ same => n,Hangup()`
 
 function Code({ children }: { children: string }) {
   return <pre className="amd-code"><code>{children}</code></pre>
@@ -81,7 +85,7 @@ export function AmdModule() {
         <Button onClick={() => void status.refetch()} disabled={status.isFetching}>Check again</Button>
       </>
       case 'dialplan': return <>
-        <p>The call server operator adds this hook to the outbound context, then confirms it here. The application does not edit the dialplan.</p>
+        <p>The call server operator adds this hook to the auto-dial context and adds <code>user</code> to the <code>read</code> line of the dialer manager user (then reloads the dialplan and the call listener). The application does not edit the dialplan. After that, switch AMD on for a campaign in Dialer Settings, and confirm here.</p>
         <Code>{dialplan}</Code>
         <p>The script sets <code>AMDSTATUS</code> to HUMAN or MACHINE. If AMDY cannot be reached it treats the call as a person, so test with your own phones before any campaign uses it.</p>
         {step.ok

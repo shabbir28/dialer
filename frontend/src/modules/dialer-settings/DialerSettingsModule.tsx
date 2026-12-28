@@ -18,6 +18,7 @@ interface CampaignSettings {
   states: string[]
   hopper_target: number
   ringing: number
+  amd_enabled: boolean
 }
 interface Options {
   dial_levels: { level: number; calls: number }[]
@@ -34,7 +35,7 @@ interface HopperCall {
   campaign: string
   number: string
   state: string | null
-  status: 'ringing' | 'answered' | 'no_answer'
+  status: 'ringing' | 'answered' | 'no_answer' | 'machine'
   disposition: string | null
   seconds: number
   placed_at: string
@@ -55,12 +56,14 @@ function CampaignRow({ campaign, options, url }: { campaign: CampaignSettings; o
     [timeout, setTimeoutValue] = useState(String(campaign.dial_timeout)),
     [zones, setZones] = useState<string[]>(campaign.time_zones),
     [states, setStates] = useState<string[]>(campaign.states),
+    [amd, setAmd] = useState(campaign.amd_enabled),
     [open, setOpen] = useState(false)
   useEffect(() => {
     setLevel(campaign.dial_level)
     setTimeoutValue(String(campaign.dial_timeout))
     setZones(campaign.time_zones)
     setStates(campaign.states)
+    setAmd(campaign.amd_enabled)
   }, [campaign])
   const calls = options.dial_levels.find((l) => l.level === level)?.calls ?? 0
   const toggle = (list: string[], value: string) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value])
@@ -68,7 +71,7 @@ function CampaignRow({ campaign, options, url }: { campaign: CampaignSettings; o
     mutationFn: () =>
       apiRequest(url + '/' + campaign.id, {
         method: 'PUT',
-        body: JSON.stringify({ dial_level: level, dial_timeout: Number(timeout), time_zones: zones, states }),
+        body: JSON.stringify({ dial_level: level, dial_timeout: Number(timeout), time_zones: zones, states, amd_enabled: amd }),
       }),
     onSuccess: async () => {
       notify('Dialer settings saved for ' + campaign.name)
@@ -84,7 +87,7 @@ function CampaignRow({ campaign, options, url }: { campaign: CampaignSettings; o
           <div className="dset-name">
             <strong>{campaign.name}</strong>
             <span className={'dset-state' + (campaign.ringing > 0 ? ' on' : '')}>
-              <i /> {campaign.ringing > 0 ? campaign.ringing + ' ringing' : campaign.saved ? 'Idle' : 'Not configured'}
+              <i /> {campaign.ringing > 0 ? campaign.ringing + ' ringing' : campaign.saved ? 'Idle' : 'Not configured'}{amd ? ' · AMD on' : ''}
             </span>
           </div>
         </td>
@@ -138,6 +141,10 @@ function CampaignRow({ campaign, options, url }: { campaign: CampaignSettings; o
                   ))}
                 </div>
               </div>
+              <label className="dset-pill" style={{ justifySelf: 'start' }}>
+                <input type="checkbox" checked={amd} onChange={() => setAmd(!amd)} />
+                <span>Detect answering machines (AMD). A machine is hung up and logged as the Answering machine disposition.</span>
+              </label>
               <p className="dset-hint">
                 This campaign rings <b>{calls}</b> {calls === 1 ? 'call' : 'calls'} together (level {level}) and gives up after {timeout} seconds. Change the dial level and dial timeout on Call Monitoring.
               </p>
@@ -210,7 +217,7 @@ function Hopper({ url }: { url: string }) {
             )}
             {finished.map((call) => (
               <tr key={call.id} className={'rt-' + call.status}>
-                <td>{call.status === 'answered' ? 'ANSWERED' : 'NO ANSWER'}</td>
+                <td>{call.status === 'answered' ? 'ANSWERED' : call.status === 'machine' ? 'MACHINE' : 'NO ANSWER'}</td>
                 <td>{call.campaign}</td>
                 <td>{call.number}</td>
                 <td>{new Date(call.placed_at).toLocaleTimeString()}</td>
