@@ -1,114 +1,113 @@
 /*
- * Claymorphism, loaded last: a soft pastel canvas, puffy rounded cards with a light top-left edge and a gentle inner
- * shade, pillowy buttons and inputs. Only colours, radii and shadows change; text keeps the dark ink colours so every
- * label and number stays readable. VICIdial mode keeps its own classic look.
+ * Glassmorphism, loaded last: a colourful gradient canvas with soft light blobs, and frosted translucent panels that
+ * blur what is behind them, with a thin bright edge and a light top highlight. Panels stay opaque enough that every
+ * label and number keeps strong contrast; only colours, blur, borders and shadows change. VICIdial mode keeps its
+ * own classic look.
  */
 html:not([data-mode='vicidial']) {
-  --clay-bg-a: #e6f4f7;
-  --clay-bg-b: #efeaf9;
-  --clay-bg-c: #fdeee6;
-  --clay-card: #f9fcfd;
-  --clay-card-2: #eef6f9;
-  --clay-hi: rgba(255, 255, 255, .95);
-  --clay-lo: rgba(60, 110, 130, .20);
-  --clay-drop: rgba(46, 96, 116, .20);
-  --clay-r: 22px;
-  --clay-r-sm: 14px;
-  --clay-card-shadow:
-    10px 12px 26px var(--clay-drop),
-    -8px -8px 20px var(--clay-hi),
-    inset 4px 4px 9px var(--clay-hi),
-    inset -5px -5px 11px var(--clay-lo);
-  --clay-small-shadow:
-    5px 6px 12px var(--clay-drop),
-    -4px -4px 10px var(--clay-hi),
-    inset 2px 2px 5px var(--clay-hi),
-    inset -3px -3px 6px var(--clay-lo);
-  --clay-press-shadow: inset 4px 4px 9px var(--clay-lo), inset -4px -4px 9px var(--clay-hi);
+  --glass-bg-a: #bfe7ef;
+  --glass-bg-b: #d9cdf5;
+  --glass-bg-c: #fbd9c9;
+  --glass: rgba(255, 255, 255, .72);
+  --glass-strong: rgba(255, 255, 255, .86);
+  --glass-soft: rgba(255, 255, 255, .50);
+  --glass-edge: rgba(255, 255, 255, .85);
+  --glass-line: rgba(31, 116, 144, .16);
+  --glass-shadow: 0 10px 34px rgba(31, 70, 100, .16), inset 0 1px 0 rgba(255, 255, 255, .9);
+  --glass-shadow-sm: 0 4px 14px rgba(31, 70, 100, .14), inset 0 1px 0 rgba(255, 255, 255, .85);
+  --glass-blur: blur(18px) saturate(160%);
+  --glass-r: 20px;
+  --glass-r-sm: 12px;
 }
 html[data-theme='dark']:not([data-mode='vicidial']) {
-  --clay-bg-a: #10242b;
-  --clay-bg-b: #1a1830;
-  --clay-bg-c: #2a1c22;
-  --clay-card: #1c3139;
-  --clay-card-2: #172a31;
-  --clay-hi: rgba(120, 190, 205, .13);
-  --clay-lo: rgba(0, 0, 0, .42);
-  --clay-drop: rgba(0, 0, 0, .50);
+  --glass-bg-a: #0b2a33;
+  --glass-bg-b: #1d1745;
+  --glass-bg-c: #3a1f33;
+  --glass: rgba(24, 44, 56, .66);
+  --glass-strong: rgba(24, 44, 56, .82);
+  --glass-soft: rgba(255, 255, 255, .06);
+  --glass-edge: rgba(255, 255, 255, .16);
+  --glass-line: rgba(255, 255, 255, .12);
+  --glass-shadow: 0 12px 38px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .12);
+  --glass-shadow-sm: 0 5px 16px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .1);
 }
 
-/* Canvas */
-html:not([data-mode='vicidial']):root:root body,
-html:not([data-mode='vicidial']) body {
-  background: linear-gradient(135deg, var(--clay-bg-a) 0%, var(--clay-bg-b) 55%, var(--clay-bg-c) 100%) fixed;
+/* Canvas: gradient plus three blurred light blobs that stay fixed behind the page */
+html:not([data-mode='vicidial']):root:root body {
+  background:
+    radial-gradient(520px 420px at 12% 18%, rgba(52, 157, 175, .55), transparent 70%),
+    radial-gradient(600px 480px at 88% 12%, rgba(150, 120, 240, .42), transparent 70%),
+    radial-gradient(560px 460px at 70% 92%, rgba(255, 150, 110, .38), transparent 70%),
+    linear-gradient(135deg, var(--glass-bg-a) 0%, var(--glass-bg-b) 55%, var(--glass-bg-c) 100%) fixed;
 }
-html:not([data-mode='vicidial']) :is(.shell, .workspace, .workspace-body, main) { background: transparent; }
+html:not([data-mode='vicidial']):root:root :is(.shell, .workspace, .workspace-body, main) { background: transparent; }
 
-/* Cards and panels */
-html:not([data-mode='vicidial']):root:root :is(.panel, .station, .card, .stat-card, .state-box, .phone, .sk-card, .rd-panel, .dash > section, .dash-card),
-html:not([data-mode='vicidial']):root:root :is(.panel, .station, .card, .stat-card, .state-box) {
-  background: var(--clay-card);
-  border: 0;
+/* Panels: frosted glass */
+html:not([data-mode='vicidial']):root:root :is(.panel, .station, .card, .stat-card, .state-box, .phone, .sk-card, .rd-panel, .dash > section, .dash-card) {
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-edge);
   border-image: none;
-  border-radius: var(--clay-r);
-  box-shadow: var(--clay-card-shadow);
+  border-radius: var(--glass-r);
+  box-shadow: var(--glass-shadow);
 }
 
-/* Tables sit inside the card as a soft inset tray */
-html:not([data-mode='vicidial']):root:root :is(.table-scroll, .vc-scroll, .sc-scroll, .lv-scroll, .data-table-wrap),
+/* Tables: a lighter pane inside the panel */
 html:not([data-mode='vicidial']):root:root :is(.table-scroll, .vc-scroll, .sc-scroll, .lv-scroll, .data-table-wrap) {
-  border: 0; border-radius: var(--clay-r-sm); background: var(--clay-card-2);
-  box-shadow: inset 3px 3px 8px var(--clay-lo), inset -3px -3px 8px var(--clay-hi);
-  overflow: hidden auto;
+  background: var(--glass-strong); border: 1px solid var(--glass-line); border-radius: var(--glass-r-sm);
+  box-shadow: none; overflow: hidden auto;
 }
+html:not([data-mode='vicidial']):root:root table thead th { background: color-mix(in srgb, var(--glass-strong) 55%, var(--tbl-head, #e3f0f4)); }
+html:not([data-mode='vicidial']):root:root table :is(th, td) { border-color: var(--glass-line); }
+html:not([data-mode='vicidial']):root:root table tbody tr:nth-child(even) > :is(td, th) { background-color: var(--glass-soft); }
 
-/* Buttons: puffy pills */
-html:not([data-mode='vicidial']):root:root :is(.btn, .dash-btn, .panel-chip, .pager-button),
+/* Buttons: frosted pills; primary keeps its teal gradient with a glossy edge */
 html:not([data-mode='vicidial']):root:root :is(.btn, .dash-btn, .panel-chip, .pager-button) {
-  border-radius: 999px;
-  border-color: transparent;
-  box-shadow: var(--clay-small-shadow);
-  transition: transform .15s ease, box-shadow .15s ease;
+  border-radius: 999px; border: 1px solid var(--glass-edge);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  box-shadow: var(--glass-shadow-sm); transition: transform .15s ease, box-shadow .15s ease, background-color .15s ease;
 }
-html:not([data-mode='vicidial']):root:root .btn.btn-icon,
 html:not([data-mode='vicidial']):root:root .btn.btn-icon { border-radius: 12px; }
-html:not([data-mode='vicidial']) :is(.btn, .dash-btn, .panel-chip, .pager-button):hover:not(:disabled) { transform: translateY(-2px); }
-html:not([data-mode='vicidial']) :is(.btn, .dash-btn, .panel-chip, .pager-button):active:not(:disabled) { transform: translateY(0); box-shadow: var(--clay-press-shadow); }
+html:not([data-mode='vicidial']):root:root :is(.btn, .dash-btn, .panel-chip, .pager-button):hover:not(:disabled) { transform: translateY(-1px); }
+html:not([data-mode='vicidial']):root:root :is(.btn, .dash-btn, .panel-chip, .pager-button):active:not(:disabled) { transform: translateY(0); }
 html:not([data-mode='vicidial']):root:root :is(.btn-primary, .phone-call):not(:disabled) {
-  box-shadow: 6px 8px 16px rgba(31, 116, 144, .38), -4px -4px 10px var(--clay-hi), inset 3px 3px 7px rgba(255, 255, 255, .35), inset -4px -4px 8px rgba(0, 0, 0, .18);
+  border-color: rgba(255, 255, 255, .55);
+  box-shadow: 0 8px 20px rgba(31, 116, 144, .38), inset 0 1px 0 rgba(255, 255, 255, .5);
 }
 
-/* Inputs: pressed-in clay */
-html:not([data-mode='vicidial']):root:root :is(input:not([type='checkbox']):not([type='radio']), select, textarea),
+/* Inputs */
 html:not([data-mode='vicidial']):root:root :is(input:not([type='checkbox']):not([type='radio']), select, textarea) {
-  border: 0; border-radius: var(--clay-r-sm); background: var(--clay-card-2);
-  box-shadow: inset 3px 3px 7px var(--clay-lo), inset -3px -3px 7px var(--clay-hi);
+  background: var(--glass-strong); border: 1px solid var(--glass-line); border-radius: var(--glass-r-sm);
+  box-shadow: inset 0 1px 3px rgba(31, 70, 100, .10);
 }
-html:not([data-mode='vicidial']) .search-input { border-radius: 999px; }
-html:not([data-mode='vicidial']) .search-input input { border-radius: 999px; }
+html:not([data-mode='vicidial']):root:root :is(input, select, textarea):focus { border-color: var(--brand-teal, #349daf); box-shadow: 0 0 0 3px rgba(52, 157, 175, .25); }
+html:not([data-mode='vicidial']) .search-input, html:not([data-mode='vicidial']) .search-input input { border-radius: 999px; }
 
-/* Sidebar and top bar float as clay slabs */
-html:not([data-mode='vicidial']):root:root .sidebar { background: var(--clay-card); border: 0; box-shadow: 8px 0 24px var(--clay-drop), inset -3px 0 8px var(--clay-hi); }
-html:not([data-mode='vicidial']):root:root .topbar { background: var(--clay-card); border: 0; box-shadow: 0 8px 22px var(--clay-drop), inset 0 -3px 8px var(--clay-hi); }
+/* Sidebar and top bar: glass bars */
+html:not([data-mode='vicidial']):root:root .sidebar {
+  background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border: 0; border-right: 1px solid var(--glass-edge); box-shadow: 6px 0 28px rgba(31, 70, 100, .10);
+}
+html:not([data-mode='vicidial']):root:root .topbar {
+  background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border: 0; border-bottom: 1px solid var(--glass-edge); box-shadow: 0 6px 24px rgba(31, 70, 100, .10);
+}
 html:not([data-mode='vicidial']) .topbar::after { display: none; }
-html:not([data-mode='vicidial']) .sidebar .nav-link { border-radius: 14px; }
-html:not([data-mode='vicidial']):root:root .sidebar .nav-link.selected { background: var(--clay-card-2); box-shadow: var(--clay-press-shadow); }
+html:not([data-mode='vicidial']) .sidebar .nav-link { border-radius: 12px; }
+html:not([data-mode='vicidial']):root:root .sidebar .nav-link.selected { background: var(--glass-strong); border: 1px solid var(--glass-edge); box-shadow: var(--glass-shadow-sm); }
 html:not([data-mode='vicidial']) .sidebar .nav-link.selected::before { display: none; }
 
-/* Badges, pills and icon bubbles */
-html:not([data-mode='vicidial']) :is(.pill, .status-good, .meta-number, .th-side) { border-radius: 999px; box-shadow: inset 1px 1px 3px var(--clay-hi), inset -1px -1px 3px var(--clay-lo); }
+/* Badges and icon bubbles */
+html:not([data-mode='vicidial']) :is(.pill, .status-good, .meta-number, .th-side) { border-radius: 999px; }
 html:not([data-mode='vicidial']):root:root :is(.stat-icon, .metric-symbol, .avatar, .user-avatar, .panel-icon, .sidebar .brand-mark) {
-  border-radius: 16px; box-shadow: 4px 5px 10px var(--clay-drop), inset 2px 2px 5px rgba(255, 255, 255, .45), inset -3px -3px 6px rgba(0, 0, 0, .16);
+  border-radius: 14px; box-shadow: 0 6px 16px rgba(31, 116, 144, .32), inset 0 1px 0 rgba(255, 255, 255, .5);
 }
+html:not([data-mode='vicidial']) .dash .dash-alert { border-radius: var(--glass-r); box-shadow: var(--glass-shadow-sm); }
 
-/* Table header/rows inside the tray stay clearly readable */
-html:not([data-mode='vicidial']):root:root table thead th { background: color-mix(in srgb, var(--clay-card) 70%, var(--tbl-head, #e3f0f4)); }
-html:not([data-mode='vicidial']):root:root table :is(th, td) { border-color: color-mix(in srgb, var(--tbl-line, #c9d5dc) 70%, transparent); }
-
-/* Dashboard widgets that are plain boxes */
-html:not([data-mode='vicidial']) .dash :is(.activity, .agent-chart, .calls-scroll, .dash-alert) { border-radius: var(--clay-r); }
-html:not([data-mode='vicidial']) .dash .dash-alert { box-shadow: var(--clay-small-shadow); border: 0; }
-
+/* Browsers without backdrop-filter get a solid panel so nothing turns see-through and unreadable. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html:not([data-mode='vicidial']):root:root :is(.panel, .station, .card, .stat-card, .state-box, .phone, .sidebar, .topbar) { background: var(--glass-strong); }
+}
 @media (prefers-reduced-motion: reduce) {
   html:not([data-mode='vicidial']) :is(.btn, .dash-btn, .panel-chip, .pager-button) { transition: none; transform: none !important; }
 }
