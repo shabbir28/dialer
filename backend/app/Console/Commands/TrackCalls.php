@@ -34,7 +34,7 @@ final class TrackCalls extends Command
                     if ($event !== null) {
                         $tracker->handle($event);
                     }
-                    if (time() - $lastDeadAir >= 3) {
+                    if (time() - $lastDeadAir >= 1) {
                         $tracker->deadAirSweep();
                         $lastDeadAir = time();
                     }

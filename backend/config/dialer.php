@@ -9,8 +9,8 @@ return [
     'call_provider' => env('DIALER_CALL_PROVIDER', 'mock'),
     // Dead air: a connected call where the customer has said nothing. The agent's row turns black after the first number of seconds
     // and the call is hung up after the second (0 switches that off). Only calls the dialplan armed (TALK_DETECT) are judged.
-    'dead_air_show_seconds' => (int) env('DIALER_DEAD_AIR_SHOW_SECONDS', 10),
-    'dead_air_hangup_seconds' => (int) env('DIALER_DEAD_AIR_HANGUP_SECONDS', 30),
+    'dead_air_show_seconds' => (int) env('DIALER_DEAD_AIR_SHOW_SECONDS', 4),
+    'dead_air_hangup_seconds' => (int) env('DIALER_DEAD_AIR_HANGUP_SECONDS', 6),
     // The address of the carrier trunk the call server dials through (its name there is "connectivo"); used to show that trunk's ping on each call.
     'carrier_trunk_host' => env('DIALER_CARRIER_TRUNK_HOST', '108.61.203.154'),
     // A transfer to an outside number shows the customer's number to the person who gets the call (false: the agent's own manual-call number).

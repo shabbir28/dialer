@@ -31,7 +31,7 @@ final class DeadAirTest extends TestCase
         DB::table('carrier_assets')->insert(['organization_id' => $this->org->id, 'code' => 'EP1001', 'kind' => 'endpoint', 'name' => 'Agent']);
         ConfigurationRecord::forceCreate(['organization_id' => $this->org->id, 'kind' => 'extension-profiles', 'name' => 'Agent', 'version' => 1,
             'fields' => ['softphone' => 'Yes', 'status' => 'Active', 'number' => '1001', 'asset_code' => 'EP1001']]);
-        config(['dialer.dead_air_show_seconds' => 10, 'dialer.dead_air_hangup_seconds' => 30]);
+        config(['dialer.dead_air_show_seconds' => 4, 'dialer.dead_air_hangup_seconds' => 6]);
         $this->linked = 'DA'.Str::random(8);
         Cache::forget('dead_air.heard');
     }
@@ -83,7 +83,7 @@ final class DeadAirTest extends TestCase
     public function test_a_connected_call_where_the_customer_says_nothing_turns_black_and_is_hung_up(): void
     {
         $tracker = $this->tracker();
-        $call = $this->connectedCall(15);
+        $call = $this->connectedCall(5);
         $tracker->handle($this->userEvent('DeadAirWatch'));
         $this->heard();
 
@@ -91,7 +91,7 @@ final class DeadAirTest extends TestCase
         self::assertNotNull(DB::table('call_records')->where('id', $call)->value('dead_air_at'));
         self::assertSame([], $this->performed, 'Black after 10 seconds, but not hung up yet.');
 
-        DB::table('call_legs')->where('call_id', $call)->update(['answered_at' => now()->subSeconds(40)]);
+        DB::table('call_legs')->where('call_id', $call)->update(['answered_at' => now()->subSeconds(8)]);
         $tracker->deadAirSweep();
         $tracker->deadAirSweep();
         self::assertCount(1, $this->performed, 'Hung up once, on the customer channel only.');
@@ -101,7 +101,7 @@ final class DeadAirTest extends TestCase
     public function test_a_customer_who_speaks_is_not_dead_air_and_the_mark_is_cleared(): void
     {
         $tracker = $this->tracker();
-        $call = $this->connectedCall(20);
+        $call = $this->connectedCall(5);
         $tracker->handle($this->userEvent('DeadAirWatch'));
         $this->heard();
         $tracker->deadAirSweep();
@@ -115,7 +115,7 @@ final class DeadAirTest extends TestCase
         // The agent's own channel talking says nothing about the customer.
         $other = 'DB'.Str::random(8);
         $this->linked = $other;
-        $second = $this->connectedCall(20);
+        $second = $this->connectedCall(5);
         $tracker->handle($this->userEvent('DeadAirWatch'));
         $tracker->handle(['Event' => 'ChannelTalkingStart', 'Channel' => 'PJSIP/1001-0000000a', 'Linkedid' => $other]);
         $tracker->deadAirSweep();
