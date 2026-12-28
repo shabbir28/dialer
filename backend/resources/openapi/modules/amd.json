@@ -238,19 +238,25 @@
             "WorkspaceSession": []
           }
         ],
-        "summary": "Switch AMD on or off for every campaign you can see",
+        "summary": "Switch AMD on or off, or choose which calls it listens to (auto, manual or both), for every campaign you can see",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "enabled"
-                ],
+                "minProperties": 1,
                 "properties": {
                   "enabled": {
                     "type": "boolean"
+                  },
+                  "calls": {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "manual",
+                      "both"
+                    ]
                   }
                 },
                 "additionalProperties": false
@@ -343,19 +349,25 @@
             "WorkspaceSession": []
           }
         ],
-        "summary": "Switch AMD on or off for one whole campaign",
+        "summary": "Switch AMD on or off, or choose which calls it listens to (auto, manual or both), for one whole campaign",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "enabled"
-                ],
+                "minProperties": 1,
                 "properties": {
                   "enabled": {
                     "type": "boolean"
+                  },
+                  "calls": {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "manual",
+                      "both"
+                    ]
                   }
                 },
                 "additionalProperties": false
@@ -410,6 +422,77 @@
           },
           "422": {
             "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/amd/results": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/RequestId"
+        },
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Campaigns"
+        ],
+        "operationId": "listAmdResults",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "The last 25 AMD decisions (testing view): auto or manual, human or machine, the last four digits of the number",
+        "responses": {
+          "200": {
+            "description": "Recent AMD results",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "maxItems": 25,
+                      "items": {
+                        "$ref": "#/components/schemas/AmdResult"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
           }
         }
       }
@@ -514,7 +597,8 @@
           "id",
           "name",
           "amd_enabled",
-          "machines_today"
+          "machines_today",
+          "amd_calls"
         ],
         "properties": {
           "id": {
@@ -530,6 +614,65 @@
           "machines_today": {
             "type": "integer",
             "minimum": 0
+          },
+          "amd_calls": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "manual",
+              "both"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "AmdResult": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "cause",
+          "number",
+          "campaign",
+          "at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "manual"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "HUMAN",
+              "MACHINE"
+            ]
+          },
+          "cause": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "type": "string"
+          },
+          "campaign": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "additionalProperties": false

@@ -77,6 +77,16 @@ final class AmdSetupTest extends WorkspaceTestCase
         $two = $this->postJson($root.'/campaigns', ['code' => 'AMD2', 'name' => 'FE', 'kind' => 'service'])->assertCreated()->json('data.id');
         $this->getJson($this->url($org->id, '/campaigns'))->assertOk()->assertJsonPath('data.0.name', 'FE')->assertJsonPath('data.0.amd_enabled', true)->assertJsonPath('data.1.amd_enabled', true)->assertJsonPath('data.1.machines_today', 0);
 
+        $this->getJson($this->url($org->id, '/campaigns'))->assertJsonPath('data.0.amd_calls', 'auto');
+        $this->putJson($this->url($org->id, '/campaigns/'.$one), ['calls' => 'sometimes'])->assertStatus(422);
+        $this->putJson($this->url($org->id, '/campaigns/'.$one), [])->assertStatus(422);
+        $this->putJson($this->url($org->id, '/campaigns/'.$one), ['calls' => 'both'])->assertOk()->assertJsonPath('data.1.amd_calls', 'both')->assertJsonPath('data.1.amd_enabled', true)->assertJsonPath('data.0.amd_calls', 'auto');
+        self::assertTrue(\App\Modules\Dialing\CampaignDialerSettings::amdFor($org->id, $one, 'manual'));
+        self::assertTrue(\App\Modules\Dialing\CampaignDialerSettings::amdFor($org->id, $one, 'auto'));
+        self::assertFalse(\App\Modules\Dialing\CampaignDialerSettings::amdFor($org->id, $two, 'manual'), 'auto only by default');
+        $this->putJson($this->url($org->id, '/campaigns'), ['calls' => 'manual'])->assertOk()->assertJsonPath('data.0.amd_calls', 'manual');
+        self::assertFalse(\App\Modules\Dialing\CampaignDialerSettings::amdFor($org->id, $two, 'auto'));
+        $this->putJson($this->url($org->id, '/campaigns'), ['calls' => 'auto'])->assertOk();
         $this->putJson($this->url($org->id, '/campaigns/'.$one), ['enabled' => 'no'])->assertStatus(422);
         $this->putJson($this->url($org->id, '/campaigns/'.$one), ['enabled' => false])->assertOk()->assertJsonPath('data.1.amd_enabled', false)->assertJsonPath('data.0.amd_enabled', true);
         self::assertSame(1, \Illuminate\Support\Facades\DB::table('campaign_dialer_settings')->where('campaign_id', $one)->where('amd_enabled', false)->count());
@@ -95,6 +105,31 @@ final class AmdSetupTest extends WorkspaceTestCase
         $this->asMember($other);
         $this->getJson($this->url($org->id, '/campaigns'))->assertNotFound();
         $this->putJson($this->url($org->id, '/campaigns'), ['enabled' => false])->assertNotFound();
+    }
+
+    public function test_the_results_of_auto_and_manual_detection_are_listed_for_testing(): void
+    {
+        [$actor, $org] = $this->member();
+        $this->asMember($actor);
+        $root = '/api/v1/organizations/'.$org->id;
+        $campaign = $this->postJson($root.'/campaigns', ['code' => 'AMDR', 'name' => 'Medicare', 'kind' => 'service'])->assertCreated()->json('data.id');
+        $tracker = app(\App\Modules\CallControl\LiveCallTracker::class);
+        $base = ['Event' => 'UserEvent', 'UserEvent' => 'AmdResult'];
+        $tracker->handle($base + ['Kind' => 'manual', 'Org' => (string) $org->id, 'Campaign' => (string) $campaign, 'Number' => '12092592594', 'Status' => 'MACHINE', 'Cause' => 'VOICEMAILAMD']);
+        $tracker->handle($base + ['Kind' => 'auto', 'Queue' => 'org'.$org->id.'support', 'Campaign' => (string) $campaign, 'Number' => '12566894487', 'Status' => 'HUMAN', 'Cause' => 'HUMAN']);
+        // Not decisions: a made-up kind or status, an unknown workspace, a missing workspace.
+        $tracker->handle($base + ['Kind' => 'other', 'Org' => (string) $org->id, 'Status' => 'HUMAN']);
+        $tracker->handle($base + ['Kind' => 'manual', 'Org' => (string) $org->id, 'Status' => 'MAYBE']);
+        $tracker->handle($base + ['Kind' => 'manual', 'Org' => '999999999', 'Status' => 'HUMAN']);
+        $tracker->handle($base + ['Kind' => 'manual', 'Status' => 'HUMAN']);
+
+        $list = $this->getJson($this->url($org->id, '/results'))->assertOk()->assertJsonCount(2, 'data');
+        $list->assertJsonPath('data.0.kind', 'auto')->assertJsonPath('data.0.status', 'HUMAN')->assertJsonPath('data.0.number', '••••4487')->assertJsonPath('data.0.campaign', 'Medicare')
+            ->assertJsonPath('data.1.kind', 'manual')->assertJsonPath('data.1.status', 'MACHINE')->assertJsonPath('data.1.number', '••••2594');
+        self::assertStringNotContainsString('2092592594', $list->getContent());
+        [$other] = $this->member();
+        $this->asMember($other);
+        $this->getJson($this->url($org->id, '/results'))->assertNotFound();
     }
 
     public function test_a_failed_check_is_saved_with_a_plain_reason(): void

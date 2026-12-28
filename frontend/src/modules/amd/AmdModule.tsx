@@ -18,7 +18,9 @@ interface Step {
   script_path: string | null
 }
 interface AmdStatus { steps: Step[]; ready: boolean }
-interface AmdCampaign { id: number; name: string; amd_enabled: boolean; machines_today: number }
+type AmdCalls = 'auto' | 'manual' | 'both'
+interface AmdCampaign { id: number; name: string; amd_enabled: boolean; amd_calls: AmdCalls; machines_today: number }
+interface AmdResult { id: number; kind: 'auto' | 'manual'; status: 'HUMAN' | 'MACHINE'; cause: string | null; number: string; campaign: string | null; at: string }
 
 const titles: Record<Step['step'], string> = {
   key: 'Put the AMDY API key on the server',
@@ -29,7 +31,9 @@ const titles: Record<Step['step'], string> = {
   listener: 'Let the call listener hear AMD events',
   dialplan: 'Add the hook to the dialplan',
 }
-const dialplan = `; in [dialer-auto], between MixMonitor and Queue (the full file is infrastructure/asterisk/extensions_dialer.conf)
+const dialplan = `; the full file is infrastructure/asterisk/extensions_dialer.conf
+; manual calls: [dialer-out] dials the customer with U(dialer-amd^s^1(...)) when AMD_ON=1, and [dialer-amd] runs the script and sends UserEvent(AmdResult)
+; auto calls: in [dialer-auto], between MixMonitor and Queue
  same => n,GotoIf($["\${AMD_ON}" != "1"]?queue)
  same => n,EAGI(amdy-amd.py)
  same => n,GotoIf($["\${AMDSTATUS}" = "MACHINE"]?machine)
@@ -59,11 +63,12 @@ export function AmdModule() {
   })
   const campaigns = useQuery({ queryKey: ['amd-campaigns', orgId], enabled: !!orgId, queryFn: ({ signal }) => apiRequest<AmdCampaign[]>(url + '/campaigns', { signal }).then(reply => reply.data) })
   const switchCampaign = useMutation({
-    mutationFn: ({ campaign, enabled }: { campaign: number | null; enabled: boolean }) =>
-      apiRequest<AmdCampaign[]>(url + '/campaigns' + (campaign === null ? '' : '/' + campaign), { method: 'PUT', body: JSON.stringify({ enabled }) }).then(reply => reply.data),
+    mutationFn: ({ campaign, ...change }: { campaign: number | null; enabled?: boolean; calls?: AmdCalls }) =>
+      apiRequest<AmdCampaign[]>(url + '/campaigns' + (campaign === null ? '' : '/' + campaign), { method: 'PUT', body: JSON.stringify(change) }).then(reply => reply.data),
     onSuccess: data => { cache.setQueryData(['amd-campaigns', orgId], data); notify('AMD saved') },
     onError: error => notify(error instanceof Error ? error.message : 'Could not save'),
   })
+  const results = useQuery({ queryKey: ['amd-results', orgId], enabled: !!orgId, refetchInterval: 15000, queryFn: ({ signal }) => apiRequest<AmdResult[]>(url + '/results', { signal }).then(reply => reply.data) })
   const busy = run.isPending
   const steps = status.data?.steps ?? []
   const done = steps.filter(step => step.ok).length
@@ -126,7 +131,7 @@ export function AmdModule() {
         {campaigns.isPending ? <Skeleton /> : campaigns.isError ? <ErrorState message={campaigns.error.message} retry={() => void campaigns.refetch()} /> : campaigns.data.length === 0
           ? <p className="amd-message">No campaigns yet.</p>
           : <table className="amd-table">
-            <thead><tr><th>Campaign</th><th>AMD</th><th>Machines today</th></tr></thead>
+            <thead><tr><th>Campaign</th><th>AMD</th><th>Applies to (testing)</th><th>Machines today</th></tr></thead>
             <tbody>{campaigns.data.map(campaign => <tr key={campaign.id}>
               <td>{campaign.name}</td>
               <td>
@@ -136,7 +141,33 @@ export function AmdModule() {
                   <option value="inactive">Inactive</option>
                 </select>
               </td>
+              <td>
+                <select className="status-select" aria-label={'AMD applies to, ' + campaign.name} value={campaign.amd_calls} disabled={switchCampaign.isPending}
+                  onChange={event => switchCampaign.mutate({ campaign: campaign.id, calls: event.target.value as AmdCalls })}>
+                  <option value="auto">Auto</option>
+                  <option value="manual">Manual</option>
+                  <option value="both">Auto + Manual</option>
+                </select>
+              </td>
               <td>{campaign.machines_today}</td>
+            </tr>)}</tbody>
+          </table>}
+      </section>
+      <section className="amd-campaigns" aria-label="Recent AMD results">
+        <header>
+          <h2>Recent AMD results (testing)</h2>
+          <Button onClick={() => void results.refetch()} disabled={results.isFetching}>Refresh</Button>
+        </header>
+        {results.isPending ? <Skeleton /> : results.isError ? <ErrorState message={results.error.message} retry={() => void results.refetch()} /> : results.data.length === 0
+          ? <p className="amd-message">No AMD decisions yet. Call one of your own phones to test. Manual calls are only listened to, never cut.</p>
+          : <table className="amd-table">
+            <thead><tr><th>Time</th><th>Campaign</th><th>Call</th><th>Number</th><th>Result</th></tr></thead>
+            <tbody>{results.data.map(row => <tr key={row.id}>
+              <td>{new Date(row.at).toLocaleString()}</td>
+              <td>{row.campaign ?? '-'}</td>
+              <td>{row.kind === 'auto' ? 'Auto' : 'Manual'}</td>
+              <td>{row.number}</td>
+              <td><Status tone={row.status === 'MACHINE' ? 'error' : 'good'}>{row.status === 'MACHINE' ? 'Machine' : 'Human'}</Status></td>
             </tr>)}</tbody>
           </table>}
       </section>

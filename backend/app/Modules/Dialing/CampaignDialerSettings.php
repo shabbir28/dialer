@@ -56,6 +56,15 @@ final class CampaignDialerSettings
         return $row === null ? self::defaults() : self::describe($row);
     }
 
+    /** Whether answering machine detection listens to this kind of call ('auto' or 'manual') for the campaign (its whole campaign's switch). */
+    public static function amdFor(int $organization, int $campaign, string $kind): bool
+    {
+        $row = DB::table('campaign_dialer_settings')->where('organization_id', $organization)->where('campaign_id', self::root($organization, $campaign))->first();
+        $settings = $row === null ? self::defaults() : self::describe($row);
+
+        return $settings['amd_enabled'] && in_array($settings['amd_calls'], [$kind, 'both'], true);
+    }
+
     /** @return array{campaign_id: int, dial_level: int, dial_timeout: int, time_zones: list<string>, states: list<string>, hopper_target: int} */
     public static function describe(object $row): array
     {
@@ -63,13 +72,13 @@ final class CampaignDialerSettings
 
         return ['campaign_id' => (int) $row->campaign_id, 'dial_level' => $level, 'dial_timeout' => max(self::MIN_TIMEOUT, min(self::MAX_TIMEOUT, (int) $row->dial_timeout)),
             'time_zones' => array_values((array) (json_decode((string) $row->time_zones, true) ?: [])), 'states' => array_values((array) (json_decode((string) $row->states, true) ?: [])),
-            'hopper_target' => self::hopperTarget($level), 'amd_enabled' => (bool) ($row->amd_enabled ?? true)];
+            'hopper_target' => self::hopperTarget($level), 'amd_enabled' => (bool) ($row->amd_enabled ?? true), 'amd_calls' => (string) ($row->amd_calls ?? 'auto')];
     }
 
     /** @return array{campaign_id: null, dial_level: int, dial_timeout: int, time_zones: list<string>, states: list<string>, hopper_target: int} */
     public static function defaults(): array
     {
-        return ['campaign_id' => null, 'dial_level' => 1, 'dial_timeout' => self::DEFAULT_TIMEOUT, 'time_zones' => [], 'states' => [], 'hopper_target' => self::hopperTarget(1), 'amd_enabled' => true];
+        return ['campaign_id' => null, 'dial_level' => 1, 'dial_timeout' => self::DEFAULT_TIMEOUT, 'time_zones' => [], 'states' => [], 'hopper_target' => self::hopperTarget(1), 'amd_enabled' => true, 'amd_calls' => 'auto'];
     }
 
     /**

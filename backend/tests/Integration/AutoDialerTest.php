@@ -560,4 +560,29 @@ final class AutoDialerTest extends WorkspaceTestCase
         $tracker->handle($event);
         $this->assertDatabaseHas('auto_dial_attempts', ['lead_record_id' => $lead, 'outcome' => 'machine', 'disposition' => 'Voice mail left']);
     }
+
+    public function test_a_manual_call_carries_the_amd_request_only_when_the_campaign_applies_amd_to_manual_calls(): void
+    {
+        config(['dialer.call_provider' => 'mock']);
+        $this->online('active');
+        $this->asMember($this->agent);
+        $dial = fn () => $this->postJson('/api/v1/organizations/'.$this->org.'/softphone/dial', ['destination' => '+12092592594']);
+        $latest = fn () => json_decode((string) DB::table('call_control_actions')->where('organization_id', $this->org)->where('operation', 'click-to-call')->orderByDesc('id')->value('parameters'), true);
+
+        $dial()->assertSuccessful();
+        self::assertArrayNotHasKey('amd', $latest(), 'auto only by default');
+
+        $this->asMember($this->super);
+        $this->putJson('/api/v1/organizations/'.$this->org.'/amd/campaigns/'.$this->campaign, ['calls' => 'both'])->assertOk();
+        $this->asMember($this->agent);
+        $dial()->assertSuccessful();
+        self::assertTrue($latest()['amd']);
+        self::assertSame($this->campaign, $latest()['amd_campaign']);
+
+        $this->asMember($this->super);
+        $this->putJson('/api/v1/organizations/'.$this->org.'/amd/campaigns/'.$this->campaign, ['enabled' => false])->assertOk();
+        $this->asMember($this->agent);
+        $dial()->assertSuccessful();
+        self::assertArrayNotHasKey('amd', $latest());
+    }
 }

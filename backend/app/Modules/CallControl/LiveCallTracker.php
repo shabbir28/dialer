@@ -50,6 +50,11 @@ final class LiveCallTracker
      */
     private function userEvent(array $event): void
     {
+        if (($event['UserEvent'] ?? '') === 'AmdResult') {
+            $this->amdResult($event);
+
+            return;
+        }
         if (($event['UserEvent'] ?? '') !== 'AmdMachine' || preg_match('/^org([1-9][0-9]*)support$/D', (string) ($event['Queue'] ?? ''), $match) !== 1) {
             return;
         }
@@ -67,6 +72,29 @@ final class LiveCallTracker
         DB::table('auto_dial_attempts')->where('id', $attempt->id)->update(['outcome' => 'machine',
             'disposition' => MachineDisposition::label($organization, $attempt->campaign_id === null ? null : (int) $attempt->campaign_id)]);
         Log::info('auto_dial.machine', ['organization' => $organization, 'attempt' => (int) $attempt->id]);
+    }
+
+    /**
+     * What AMD decided on a call, for the AMD screen while it is being tested: UserEvent(AmdResult,Kind: auto|manual,Org: <id> or Queue: org<N>support,
+     * Campaign: <id>,Number: <digits>,Status: HUMAN|MACHINE,Cause: ...). Only the last four digits of the number are kept.
+     *
+     * @param array<string, string> $event
+     */
+    private function amdResult(array $event): void
+    {
+        $kind = (string) ($event['Kind'] ?? '');
+        $status = strtoupper((string) ($event['Status'] ?? ''));
+        $organization = preg_match('/^org([1-9][0-9]*)support$/D', (string) ($event['Queue'] ?? ''), $match) === 1 ? (int) $match[1] : (int) ($event['Org'] ?? 0);
+        if (! in_array($kind, ['auto', 'manual'], true) || ! in_array($status, ['HUMAN', 'MACHINE'], true) || $organization < 1 || ! DB::table('organizations')->where('id', $organization)->exists()) {
+            return;
+        }
+        $digits = preg_replace('/\D/', '', (string) ($event['Number'] ?? '')) ?? '';
+        $campaign = (int) ($event['Campaign'] ?? 0);
+        if ($campaign < 1 && $kind === 'auto' && strlen($digits) >= 7) {
+            $campaign = (int) DB::table('auto_dial_attempts')->where('organization_id', $organization)->whereRaw('right(number, 10) = ?', [substr($digits, -10)])->orderByDesc('id')->value('campaign_id');
+        }
+        DB::table('amd_results')->insert(['organization_id' => $organization, 'campaign_id' => $campaign > 0 ? $campaign : null, 'kind' => $kind, 'status' => $status,
+            'cause' => substr(preg_replace('/[^A-Za-z0-9_ -]/', '', (string) ($event['Cause'] ?? '')) ?? '', 0, 40) ?: null, 'number_tail' => $digits !== '' ? substr($digits, -4) : null, 'created_at' => now()]);
     }
 
     /** Closes calls that were never reported as finished, for example when the listener was stopped mid-call. */

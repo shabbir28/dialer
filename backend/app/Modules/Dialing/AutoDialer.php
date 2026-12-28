@@ -284,7 +284,7 @@ final class AutoDialer
                 } else {
                     $ref = $this->provider->perform($organization, 'auto-dial', ['destination' => $number,
                         'caller_id' => (string) config('dialer.auto_dial.caller_id'), 'ring_seconds' => $ring]
-                        + ($bot === null ? ($saved['amd_enabled'] ?? false ? ['amd' => true] : []) : ['bot_did' => $bot['did'], 'bot_endpoint' => $bot['endpoint']]))['provider_ref'];
+                        + ($bot === null ? (($saved['amd_enabled'] ?? false) && in_array($saved['amd_calls'] ?? 'auto', ['auto', 'both'], true) ? ['amd' => true] : []) : ['bot_did' => $bot['did'], 'bot_endpoint' => $bot['endpoint']]))['provider_ref'];
                     $outcome = 'placed';
                 }
             } catch (ValidationException) {
