@@ -62,17 +62,25 @@ export function CampaignSelection({ id, value, setValue, campaigns }: Control & 
   ]
   const hasGroups = (campaign: { id: number }) => active.some(child => child.parent_id === campaign.id)
   const toggle = (campaign: number, on: boolean) => setValue(JSON.stringify(on ? [...ids, campaign] : ids.filter(id => id !== campaign)))
-  return <fieldset id={id} tabIndex={-1} className="grid gap-2">
-    <legend>Campaigns</legend>
-    <small>{ids.length ? ids.length + ' selected. A whole campaign covers all of its user groups; a user group covers that group only.' : 'Nothing selected: shared by every campaign and user group.'}</small>
-    <div className="grid gap-1 sm:grid-cols-2">
+  const [open, setOpen] = useState(false)
+  const names = ids.map(chosen => ordered.find(item => item.id === chosen)?.name ?? 'Campaign #' + chosen)
+  const summary = !ids.length ? 'Every campaign and user group' : names.length > 2 ? names.slice(0, 2).join(', ') + ' +' + (names.length - 2) : names.join(', ')
+  return <div className="grid gap-1" style={{ position: 'relative' }}>
+    <label htmlFor={id}>Campaigns</label>
+    <button type="button" id={id} className="select-like" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}
+      style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, textAlign: 'left', width: '100%', minHeight: 40, padding: '0 12px', borderRadius: 12, border: '1px solid var(--border, #d6dde3)', background: 'var(--surface, #fff)' }}>
+      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{summary}</span>
+      <span aria-hidden="true">{open ? '\u25B4' : '\u25BE'}</span>
+    </button>
+    {open && <div role="listbox" aria-multiselectable="true" className="grid gap-1" style={{ maxHeight: 240, overflowY: 'auto', padding: 8, borderRadius: 12, border: '1px solid var(--border, #d6dde3)', background: 'var(--surface, #fff)' }}>
       {ordered.map(campaign =>
         <label className={'settings-checkbox' + (campaign.group ? ' is-group' : '')} key={campaign.id} style={campaign.group ? { paddingLeft: 22 } : undefined}>
           <input type="checkbox" checked={ids.includes(campaign.id)} onChange={event => toggle(campaign.id, event.target.checked)}/>
           {campaign.group ? campaign.name : <b>{campaign.name}</b>}{!campaign.group && hasGroups(campaign) && <small> (whole campaign)</small>}
         </label>)}
-    </div>
-  </fieldset>
+    </div>}
+    <small>{ids.length ? ids.length + ' selected. A whole campaign covers all of its user groups; a user group covers that group only.' : 'Nothing selected: shared by every campaign and user group.'}</small>
+  </div>
 }
 
 const standardLeadFields = [

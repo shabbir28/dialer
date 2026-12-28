@@ -78,7 +78,7 @@ const compactColumns: Record<string, string[]> = {
   soundboards: ['description', 'layout', 'campaign_ids'],
   'time-conditions': ['zone', 'schedule', 'open_destination', 'closed_destination'],
   'agent-scripts': ['offered'],
-  'disposition-codes': ['code', 'category', 'position', 'shortcut', 'campaign_id', 'campaign_ids'],
+  'disposition-codes': ['code', 'category', 'position', 'campaign_ids'],
   'pause-codes': ['code', 'position', 'campaign_id', 'billable', 'approval', 'time_limit'],
   'custom-fields': ['key', 'type', 'position', 'required', 'read_only'],
   'lead-filters': ['description', 'rules', 'campaign_ids', 'active'],
@@ -87,6 +87,12 @@ const compactColumns: Record<string, string[]> = {
   'status-groups': ['statuses'],
   'cid-groups': ['sources', 'strategy', 'active'],
   'vm-message-groups': ['messages', 'rotation', 'active'],
+}
+
+/** A disposition code from its label: the first and the last letter, e.g. "Call Back" gives "ck". */
+function dispositionCode(label: string) {
+  const letters = label.replace(/[^a-z0-9]/gi, '').toLowerCase()
+  return letters.length > 1 ? letters.charAt(0) + letters.charAt(letters.length - 1) : letters
 }
 
 function configurationMetrics(kind: string, rows: Row[], total: number) {
@@ -184,7 +190,10 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
   })
   const rows = collection.data ?? []
   const registerRows = selectedCampaign
-    ? rows.filter(row => String(row.fields.campaign_id ?? 'global') === selectedCampaign)
+    ? rows.filter(row => {
+      const served = [row.fields.campaign_id, ...(Array.isArray(row.fields.campaign_ids) ? row.fields.campaign_ids : [])].filter(id => id != null).map(String)
+      return selectedCampaign === 'global' ? served.length === 0 : served.includes(selectedCampaign)
+    })
     : rows
   function dispositionCampaignOptions() {
     const linked = new Set(rows.flatMap(row => row.fields.campaign_id == null ? [] : [String(row.fields.campaign_id)]))
@@ -193,10 +202,21 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
       const id = String(campaign.id)
       if (!campaign.archived_at || linked.has(id)) names.set(id, campaign.name)
     }
+    for (const row of rows) for (const id of Array.isArray(row.fields.campaign_ids) ? row.fields.campaign_ids : []) if (!names.has(String(id))) names.set(String(id), 'Campaign #' + id)
+    // Each campaign is followed by its user groups.
+    const all = (campaigns.data ?? []).filter(campaign => names.has(String(campaign.id)))
+    const top = all.filter(campaign => !campaign.parent_id || !all.some(parent => parent.id === campaign.parent_id))
+    const ordered = [
+      ...top.sort((a, b) => a.name.localeCompare(b.name)).flatMap(campaign => [
+        { value: String(campaign.id), label: campaign.name },
+        ...all.filter(child => child.parent_id === campaign.id).map(child => ({ value: String(child.id), label: '\u2003' + child.name })),
+      ]),
+      ...[...names].filter(([id]) => !all.some(campaign => String(campaign.id) === id)).map(([value, label]) => ({ value, label })),
+    ]
     return [
       { value: '', label: 'All campaigns' },
-      { value: 'global', label: 'Workspace-wide only' },
-      ...[...names].sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => ({ value, label })),
+      { value: 'global', label: 'Every campaign (shared)' },
+      ...ordered,
     ]
   }
   const editingId = params.get('edit')
@@ -285,7 +305,9 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
       optional: f.optional,
       switch: f.control === 'switch',
       // Dispositions pick their campaigns and user groups in the one Campaigns list below.
-      ...(kind==='disposition-codes'&&f.key==='campaign_id'?{show:()=>false}:{}),
+      // The menu position is automatic and the keyboard shortcut is no longer used; the code follows the label until it is typed over.
+      ...(kind==='disposition-codes'&&['campaign_id','position','shortcut'].includes(f.key)?{show:()=>false}:{}),
+      ...(kind==='disposition-codes'&&f.key==='code'&&editor?.mode==='create'&&!editor.copy?{autoFill:{from:'name',make:dispositionCode}}:{}),
       visibleWhen: remote && f.key==='endpoint' ? {field:'answer_target',equals:''}
         : f.reference==='cid-api' ? {field:'strategy',equals:'CID API'}
         : kind==='transfer-destinations'&&f.key==='fixed_number'?{field:'caller_id',equals:'Fixed number'}

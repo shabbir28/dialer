@@ -535,7 +535,6 @@ export async function verifyDomains({page,origin,organizationId,observer,confere
   await page.getByRole('button',{name:'New disposition',exact:true}).click()
   await dialog.getByRole('textbox',{name:/^Code/}).fill('BRIEF_SENT')
   await dialog.getByLabel('Label',{exact:false}).fill('Brief sent')
-  await dialog.getByLabel('Menu position').fill('2')
   await dialog.getByRole('combobox',{name:/^Campaign/}).selectOption({label:'Service desk'})
   await submit()
   await rowFor('Brief sent').waitFor()

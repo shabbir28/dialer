@@ -22,6 +22,8 @@ export interface InputField {
   readOnly?: boolean
   visibleWhen?: { field: string; equals: string }
   show?: (values: FormValues) => boolean
+  /** Fills this field from another one while the person has not typed in it themselves. */
+  autoFill?: { from: string; make: (source: string) => string }
   render?: (control: { id: string; value: string; setValue: (value: string) => void }) => ReactNode
 }
 
@@ -51,7 +53,7 @@ export function ActionForm({
   description?: string
 }) {
   const id = useId()
-  const { register, control, handleSubmit, setError, setValue, watch, formState } = useForm<FormValues>({
+  const { register, control, handleSubmit, setError, setValue, getValues, watch, formState } = useForm<FormValues>({
     defaultValues: Object.fromEntries(
       fields.map((field) => {
         const first = field.options?.[0]
@@ -60,6 +62,14 @@ export function ActionForm({
     ),
   })
   const [failure, setFailure] = useState('')
+  const autoFields = fields.filter(field => field.autoFill)
+  const autoSources = autoFields.map(field => watch(field.autoFill!.from)).join('\u0000')
+  useEffect(() => {
+    for (const field of autoFields) {
+      if (!formState.dirtyFields[field.name]) setValue(field.name, field.autoFill!.make(getValues(field.autoFill!.from) ?? ''))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoSources])
   const names = Object.keys(sections ?? {})
   const [fileError, setFileError] = useState('')
   const [section, setSection] = useState(names[0] ?? '')

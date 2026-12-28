@@ -49,4 +49,15 @@ final class DefaultDispositionsTest extends WorkspaceTestCase
         $positions = ConfigurationRecord::where('organization_id', $organization->id)->where('kind', 'disposition-codes')->orderBy('id')->get()->map(fn ($r) => $r->fields['position'])->all();
         self::assertSame([1, 2, 3, 4, 5], $positions);
     }
+
+    public function test_a_disposition_saved_without_a_position_goes_to_the_end_of_the_menu(): void
+    {
+        [$actor, $organization] = $this->member();
+        $this->asMember($actor);
+        $url = '/api/v1/organizations/'.$organization->id.'/configuration/disposition-codes';
+        $first = $this->postJson($url, ['name' => 'Not Interested', 'fields' => ['code' => 'nd', 'category' => 'Not interested']])->assertCreated();
+        $second = $this->postJson($url, ['name' => 'Wrong Number', 'fields' => ['code' => 'wr', 'category' => 'Wrong number']])->assertCreated();
+        self::assertSame(1, $first->json('data.fields.position'));
+        self::assertSame(2, $second->json('data.fields.position'));
+    }
 }
