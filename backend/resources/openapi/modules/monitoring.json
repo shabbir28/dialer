@@ -1544,6 +1544,10 @@
                     "null"
                   ],
                   "description": "The pause code a paused agent chose, if any."
+                },
+                "dead_air": {
+                  "type": "boolean",
+                  "description": "True while the agent's connected call is dead air: the customer has said nothing since it connected."
                 }
               },
               "required": [

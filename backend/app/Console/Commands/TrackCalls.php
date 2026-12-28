@@ -26,12 +26,17 @@ final class TrackCalls extends Command
         $ami = config('dialer.asterisk');
         $stream = new AsteriskEventStream($ami['host'], $ami['port'], $ami['username'], $ami['secret']);
         $lastSweep = 0;
+        $lastDeadAir = 0;
         while (true) {
             try {
                 $tracker->closeStale();
                 foreach ($stream->events() as $event) {
                     if ($event !== null) {
                         $tracker->handle($event);
+                    }
+                    if (time() - $lastDeadAir >= 3) {
+                        $tracker->deadAirSweep();
+                        $lastDeadAir = time();
                     }
                     if (time() - $lastSweep > 60) {
                         $tracker->closeStale();

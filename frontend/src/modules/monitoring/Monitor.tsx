@@ -31,7 +31,7 @@ const LEGEND: [string, string][] = [
   ['ringing', 'Agent phone ringing / dialing'], ['dispo', 'Agent in disposition (wrap-up)'], ['call-1', 'Agent on call > 1 minute'], ['paused', 'Agent Paused'],
   ['paused-5', 'Agent Paused > 5 minutes'], ['email', 'Agent in email'], ['ready-1', 'Agent waiting for call > 1 minute'],
   ['call-10', 'Agent on call > 10 seconds'], ['notready', 'Agent phone not ready'], ['call-5', 'Agent on call > 5 minutes'],
-  ['paused-1', 'Agent Paused > 1 minute'], ['threeway', 'Agent in 3-WAY > 10 seconds'], ['dead', 'Agent on a dead call'],
+  ['paused-1', 'Agent Paused > 1 minute'], ['threeway', 'Agent in 3-WAY > 10 seconds'], ['dead', 'Dead air: the customer says nothing'],
 ]
 
 export default function Monitor() {
@@ -145,8 +145,8 @@ export default function Monitor() {
         {rows.map((a) => {
           const seconds = a.seconds + elapsed
           return (
-            <tr key={a.id} className={'tone-' + tone(a.status, seconds)}>
-              <td>{a.station ?? '—'}</td><td>{a.user}</td><td>{a.team ?? '—'}</td><td>{a.status}{a.pause_code ? ' · ' + a.pause_code : ''}</td><td>{clock(seconds)}</td>
+            <tr key={a.id} className={'tone-' + (a.status === 'INCALL' && a.dead_air ? 'dead' : tone(a.status, seconds))}>
+              <td>{a.station ?? '—'}</td><td>{a.user}</td><td>{a.team ?? '—'}</td><td>{a.status}{a.pause_code ? ' · ' + a.pause_code : ''}{a.status === 'INCALL' && a.dead_air ? ' · DEAD AIR' : ''}</td><td>{clock(seconds)}</td>
               <td>{a.campaign ?? '—'}</td><td>{a.calls}</td><td>{a.customer ?? '—'}</td><td>{a.bot ?? '—'}</td><td>{a.in_groups ?? '—'}</td>
               {canListen && <td className="rt-listen-cell">{a.status === 'INCALL' && a.id.startsWith('user:')
                 ? <button type="button" className="rt-listen-btn" title={'Listen to ' + a.user} aria-label={'Listen to ' + a.user}

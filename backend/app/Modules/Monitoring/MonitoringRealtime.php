@@ -317,6 +317,8 @@ final class MonitoringRealtime
                 $openCall[$m[1]] ??= (int) $leg->call_id;
             }
         }
+        // Calls marked as dead air: the customer has said nothing since the call connected.
+        $deadAir = array_flip(DB::table('call_records')->whereIn('id', array_values($openCall) ?: [0])->whereNotNull('dead_air_at')->pluck('id')->all());
         $handovers = DB::table('bot_handovers')->where('organization_id', $organization)->where('created_at', '>=', $now->copy()->subHours(3))->orderBy('id')->get(['bot_name', 'call_id', 'customer_tail']);
         $botOf = function (array $call) use ($handovers): ?string {
             $tail = substr((string) $call['customer'], -10);
@@ -353,6 +355,7 @@ final class MonitoringRealtime
                 'in_groups' => $assigned->get($member->id)?->first(fn (object $a): bool => $a->parent !== null)?->name, 'source' => 'session',
                 'pause_code' => $phase === null && $member->agent_paused ? $member->agent_pause_code : null,
                 'call_id' => $station !== null ? ($openCall[$station] ?? null) : null,
+                'dead_air' => $phase !== null && $phase !== 'wrapup' && $station !== null && isset($openCall[$station], $deadAir[$openCall[$station]]),
             ];
         }
         // Agents reported by the provider (fresh observations only) appear beside signed-in members.
@@ -363,7 +366,7 @@ final class MonitoringRealtime
                 $rows[] = ['id' => 'agent:'.$agent->id, 'station' => null, 'user' => $agent->name, 'team' => null,
                     'status' => match ($agent->state) { 'connected' => 'INCALL', 'paused' => 'PAUSED', 'wrap_up' => 'DISPO', default => 'READY' },
                     'seconds' => max(0, (int) Carbon::parse($agent->observed_at)->diffInSeconds($now)),
-                    'campaign' => null, 'calls' => 0, 'customer' => null, 'bot' => null, 'in_groups' => null, 'source' => 'provider', 'phase' => null, 'call_id' => null];
+                    'campaign' => null, 'calls' => 0, 'customer' => null, 'bot' => null, 'in_groups' => null, 'source' => 'provider', 'phase' => null, 'call_id' => null, 'dead_air' => false];
             }
         }
         if ($hidePaused) {

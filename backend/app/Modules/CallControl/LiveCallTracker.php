@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\CallControl;
 
 use App\Modules\Workspace\ConfigurationRecord;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use App\Modules\Dialing\MachineDisposition;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +24,7 @@ final class LiveCallTracker
     /** @var array<string, int|null> extension number => organization id */
     private array $owners = [];
 
-    public function __construct(private readonly CallEventBroadcaster $stream, private readonly ?ConferenceHangup $conference = null) {}
+    public function __construct(private readonly CallEventBroadcaster $stream, private readonly ?ConferenceHangup $conference = null, private readonly ?\App\Modules\Provider\CallProvider $provider = null) {}
 
     /** @param array<string, string> $event */
     public function handle(array $event): void
@@ -38,6 +39,7 @@ final class LiveCallTracker
             'ConfbridgeJoin' => $this->room($event, true),
             'ConfbridgeLeave' => $this->room($event, false),
             'UserEvent' => $this->userEvent($event),
+            'ChannelTalkingStart', 'ChannelTalkingStop' => $this->customerHeard($event),
             default => null,
         };
     }
@@ -52,6 +54,14 @@ final class LiveCallTracker
     {
         if (($event['UserEvent'] ?? '') === 'AmdResult') {
             $this->amdResult($event);
+
+            return;
+        }
+        if (($event['UserEvent'] ?? '') === 'DeadAirWatch') {
+            // The dialplan switched TALK_DETECT on for this call's customer channel: only such calls are judged for dead air.
+            if (($linked = (string) ($event['Linkedid'] ?? '')) !== '') {
+                Cache::put('dead_air.watch.'.$linked, true, 14400);
+            }
 
             return;
         }
@@ -95,6 +105,64 @@ final class LiveCallTracker
         }
         DB::table('amd_results')->insert(['organization_id' => $organization, 'campaign_id' => $campaign > 0 ? $campaign : null, 'kind' => $kind, 'status' => $status,
             'cause' => substr(preg_replace('/[^A-Za-z0-9_ -]/', '', (string) ($event['Cause'] ?? '')) ?? '', 0, 40) ?: null, 'number_tail' => $digits !== '' ? substr($digits, -4) : null, 'created_at' => now()]);
+    }
+
+    /** The call server heard the customer's side of a call (ChannelTalkingStart/Stop on the carrier channel). Nothing but the time is kept. */
+    private function customerHeard(array $event): void
+    {
+        $name = $this->channel((string) ($event['Channel'] ?? ''));
+        $linked = (string) ($event['Linkedid'] ?? '');
+        if ($name === null || ! $this->isTrunk($name) || $linked === '') {
+            return;
+        }
+        Cache::put('dead_air.spoke.'.$linked, time(), 14400);
+        Cache::put('dead_air.heard', time(), 86400);
+    }
+
+    /**
+     * Dead air: a call with an agent (or bot) and the customer both connected, where the customer has not been heard since the call
+     * connected. The agent's row turns black after dead_air_show_seconds and the customer's channel is hung up after dead_air_hangup_seconds.
+     * Only calls the dialplan armed are judged, and only while the call server is known to report talking at all, so a missing
+     * permission or dialplan never hangs up a call.
+     */
+    public function deadAirSweep(): void
+    {
+        $show = (int) config('dialer.dead_air_show_seconds');
+        $hangup = (int) config('dialer.dead_air_hangup_seconds');
+        if ($show <= 0 || (int) Cache::get('dead_air.heard', 0) < time() - 86400) {
+            return;
+        }
+        foreach (DB::table('call_records')->where('state', 'active')->where('started_at', '>=', now()->subHours(3))->get(['id', 'organization_id', 'correlation_id', 'dead_air_at']) as $call) {
+            $linked = (string) $call->correlation_id;
+            if (! Cache::has('dead_air.watch.'.$linked)) {
+                continue;
+            }
+            $open = DB::table('call_legs')->where('call_id', $call->id)->whereNull('ended_at')->whereNotNull('answered_at')->get(['leg_ref', 'answered_at']);
+            $customer = $open->first(fn (object $leg): bool => ($peer = $this->channel((string) $leg->leg_ref)) !== null && $this->isTrunk($peer));
+            if ($customer === null || $open->count() < 2) {
+                continue;
+            }
+            $since = $open->map(fn (object $leg): int => Carbon::parse($leg->answered_at)->timestamp)->max();
+            $silent = time() - $since;
+            $dead = $silent >= $show && (int) Cache::get('dead_air.spoke.'.$linked, 0) < $since - 1;
+            if ($dead && $call->dead_air_at === null) {
+                DB::table('call_records')->where('id', $call->id)->update(['dead_air_at' => now()]);
+                Log::info('call.dead_air', ['organization' => (int) $call->organization_id, 'call' => (int) $call->id, 'silent_seconds' => $silent]);
+                $this->touchById((int) $call->id);
+            } elseif (! $dead && $call->dead_air_at !== null) {
+                DB::table('call_records')->where('id', $call->id)->update(['dead_air_at' => null]);
+                $this->touchById((int) $call->id);
+            }
+            if ($dead && $hangup > 0 && $silent >= $hangup && $this->provider !== null && ! Cache::has('dead_air.hung.'.$linked)) {
+                Cache::put('dead_air.hung.'.$linked, true, 600);
+                try {
+                    $this->provider->perform((int) $call->organization_id, 'queue-hangup', ['channel' => (string) $customer->leg_ref]);
+                    Log::info('call.dead_air_hangup', ['organization' => (int) $call->organization_id, 'call' => (int) $call->id]);
+                } catch (\Throwable $failure) {
+                    Log::warning('call.dead_air_hangup_failed', ['reason' => class_basename($failure)]);
+                }
+            }
+        }
     }
 
     /** Closes calls that were never reported as finished, for example when the listener was stopped mid-call. */
