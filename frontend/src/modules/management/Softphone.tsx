@@ -189,7 +189,9 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const canReadHistory = allows('call_history')
   const phoneOnly = !agent && session?.role.startsWith('custom:') === true && session.permissions.every(item => item === 'softphone.read')
   const canDispatch = !!agent || session?.role === 'agent' || session?.permissions.includes('agents.read') === true || session?.role.startsWith('custom:') === true
-  const [wanted, setMode] = useState<'active' | 'manual'>('active')
+  // The agent's choice between Active and Manual survives a refresh of the page (kept in this browser, per person and workspace).
+  const modeKey = 'softphone.mode.' + org + '.' + (session?.id ?? '')
+  const [wanted, setMode] = useState<'active' | 'manual'>(() => { try { return localStorage.getItem(modeKey) === 'manual' ? 'manual' : 'active' } catch { return 'active' } })
   const [autoCall, setAutoCall] = useState(false)
   const [autoNotice, setAutoNotice] = useState('')
   const assignment = useQuery({
@@ -994,6 +996,10 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     controls.mutate({ paused: true, ...(code ? { pause_code: code } : {}) }, { onSettled: () => { pauseRequested.current = false } })
   }
 
+  function rememberMode(next: 'active' | 'manual') {
+    try { localStorage.setItem(modeKey, next) } catch { /* the choice then lasts for this visit only */ }
+  }
+
   function changeMode(next: DialMode) {
     setAutoNotice('')
     if (next === 'pause') {
@@ -1001,9 +1007,10 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       if (pauseCodes.data?.codes.length) { setPauseCode(pauseCodes.data.codes[0]?.code ?? ''); setPausePicking(true); return }
       pauseNow(null)
     } else if (paused) {
-      controls.mutate({ paused: false }, { onSuccess: () => setMode(next) })
+      controls.mutate({ paused: false }, { onSuccess: () => { setMode(next); rememberMode(next) } })
     } else {
       setMode(next)
+      rememberMode(next)
     }
   }
 
