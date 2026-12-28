@@ -144,7 +144,8 @@ final class LiveCallTracker
             }
             $since = $open->map(fn (object $leg): int => Carbon::parse($leg->answered_at)->timestamp)->max();
             $silent = time() - $since;
-            $dead = $silent >= $show && (int) Cache::get('dead_air.spoke.'.$linked, 0) < $since - 1;
+            // Once the customer has said anything since they answered (even a "hello" before the agent connected), the call is never dead air.
+            $dead = $silent >= $show && (int) Cache::get('dead_air.spoke.'.$linked, 0) < Carbon::parse($customer->answered_at)->timestamp - 1;
             if ($dead && $call->dead_air_at === null) {
                 DB::table('call_records')->where('id', $call->id)->update(['dead_air_at' => now()]);
                 Log::info('call.dead_air', ['organization' => (int) $call->organization_id, 'call' => (int) $call->id, 'silent_seconds' => $silent]);

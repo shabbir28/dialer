@@ -154,4 +154,19 @@ final class DeadAirTest extends TestCase
         self::assertNull(DB::table('call_records')->where('id', $call)->value('dead_air_at'));
         self::assertSame([], $this->performed);
     }
+
+    public function test_a_hello_before_the_agent_connected_means_the_call_is_never_dead_air(): void
+    {
+        $tracker = $this->tracker();
+        $tracker->handle(['Event' => 'DialBegin', 'Channel' => 'PJSIP/1001-0000000a', 'DestChannel' => 'PJSIP/connectivo-0000000b', 'Exten' => '12092592594', 'Linkedid' => $this->linked]);
+        $call = (int) DB::table('call_records')->where('correlation_id', $this->linked)->value('id');
+        DB::table('call_legs')->where('call_id', $call)->where('leg_ref', 'PJSIP/connectivo-0000000b')->update(['answered_at' => now()->subSeconds(30)]);
+        $tracker->handle($this->userEvent('DeadAirWatch'));
+        $this->heard();
+        $tracker->handle(['Event' => 'ChannelTalkingStart', 'Channel' => 'PJSIP/connectivo-0000000b', 'Linkedid' => $this->linked]);
+        DB::table('call_legs')->where('call_id', $call)->where('leg_ref', 'PJSIP/1001-0000000a')->update(['answered_at' => now()->subSeconds(20)]);
+        $tracker->deadAirSweep();
+        self::assertNull(DB::table('call_records')->where('id', $call)->value('dead_air_at'));
+        self::assertSame([], $this->performed);
+    }
 }
