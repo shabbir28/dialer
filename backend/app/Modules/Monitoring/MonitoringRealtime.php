@@ -21,6 +21,7 @@ final class MonitoringRealtime
     /** A member counts as logged in while their session was active this recently. */
     private const LOGGED_IN_SECONDS = 600;
     private const AGENT_LIMIT = 300;
+    private const MODE_SECONDS = 60;
     /** The auto dialer lets a customer's phone ring 37 seconds; a call it placed is still ringing for that long plus the time the carrier takes to start it. */
     private const RINGING_SECONDS = 47;
 
@@ -272,7 +273,7 @@ final class MonitoringRealtime
             ->when($selected !== null, fn ($q) => $q->whereIn('m.user_id', DB::table('campaign_assignments')->where('organization_id', $organization)
                 ->whereIn('campaign_id', array_unique([...$scopeIds, (int) $selected->id]))->select('user_id')))
             ->orderBy('u.name')->limit(self::AGENT_LIMIT)
-            ->get(['u.id', 'u.name', 't.name as team', 'm.agent_paused', 'm.agent_pause_code', 'm.agent_status_at', 'm.agent_call_state', 'm.agent_call_state_at', 'm.agent_call_seen_at']);
+            ->get(['u.id', 'u.name', 't.name as team', 'm.agent_paused', 'm.agent_pause_code', 'm.agent_status_at', 'm.agent_call_state', 'm.agent_call_state_at', 'm.agent_call_seen_at', 'm.agent_mode', 'm.agent_mode_seen_at']);
         $ids = $members->pluck('id')->all() ?: [0];
         $stations = DB::table('configuration_records')->where('organization_id', $organization)->where('kind', 'extension-profiles')
             ->whereIn(DB::raw("(fields->>'assigned_user_id')::bigint"), $ids)->get(['fields'])
@@ -355,6 +356,8 @@ final class MonitoringRealtime
                 'in_groups' => $assigned->get($member->id)?->first(fn (object $a): bool => $a->parent !== null)?->name, 'source' => 'session',
                 'pause_code' => $phase === null && $member->agent_paused ? $member->agent_pause_code : null,
                 'call_id' => $station !== null ? ($openCall[$station] ?? null) : null,
+                // Auto dialing only rings agents who are Active; the softphone reports its mode with a heartbeat.
+                'mode' => $member->agent_mode === 'active' && $member->agent_mode_seen_at !== null && Carbon::parse($member->agent_mode_seen_at)->gte($now->copy()->subSeconds(self::MODE_SECONDS)) ? 'active' : 'manual',
                 'dead_air' => $phase !== null && $phase !== 'wrapup' && $station !== null && isset($openCall[$station], $deadAir[$openCall[$station]]),
             ];
         }
@@ -366,7 +369,7 @@ final class MonitoringRealtime
                 $rows[] = ['id' => 'agent:'.$agent->id, 'station' => null, 'user' => $agent->name, 'team' => null,
                     'status' => match ($agent->state) { 'connected' => 'INCALL', 'paused' => 'PAUSED', 'wrap_up' => 'DISPO', default => 'READY' },
                     'seconds' => max(0, (int) Carbon::parse($agent->observed_at)->diffInSeconds($now)),
-                    'campaign' => null, 'calls' => 0, 'customer' => null, 'bot' => null, 'in_groups' => null, 'source' => 'provider', 'phase' => null, 'call_id' => null, 'dead_air' => false];
+                    'campaign' => null, 'calls' => 0, 'customer' => null, 'bot' => null, 'in_groups' => null, 'source' => 'provider', 'phase' => null, 'call_id' => null, 'dead_air' => false, 'mode' => 'active'];
             }
         }
         if ($hidePaused) {

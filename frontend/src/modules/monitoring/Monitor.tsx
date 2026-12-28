@@ -145,6 +145,8 @@ export default function Monitor() {
   const validators = report.agents.filter(isValidator)
   const mainAgents = report.agents.filter((a) => !isValidator(a))
   const ringBots = [...new Set(report.ringing_calls.map((c) => c.bot).filter((b): b is string => !!b))]
+  const autoAgents = report.agents.filter((a) => a.source === 'session' && !isValidator(a))
+  const nobodyActive = report.settings.auto_dial && autoAgents.length > 0 && autoAgents.every((a) => a.mode !== 'active')
   const agentTable = (rows: typeof report.agents, empty: string) => (
     <table>
       <thead><tr>{[...['STATION', 'USER', 'TEAM', 'STATUS', 'MM:SS', 'CAMPAIGN', 'CALLS', 'CUSTOMER', 'BOT', 'USER GROUP'], ...(canListen ? ['LISTEN'] : []), ...(canLogout ? ['LOGOUT'] : [])].map((h) => <th key={h}>{h}</th>)}</tr></thead>
@@ -154,7 +156,7 @@ export default function Monitor() {
           const seconds = a.seconds + elapsed
           return (
             <tr key={a.id} className={'tone-' + (a.status === 'INCALL' && a.dead_air ? 'dead' : tone(a.status, seconds))}>
-              <td>{a.station ?? '—'}</td><td>{a.user}</td><td>{a.team ?? '—'}</td><td>{a.status}{a.pause_code ? ' · ' + a.pause_code : ''}{a.status === 'INCALL' && a.dead_air ? ' · DEAD AIR' : ''}</td><td>{clock(seconds)}</td>
+              <td>{a.station ?? '—'}</td><td>{a.user}</td><td>{a.team ?? '—'}</td><td>{a.status}{a.pause_code ? ' · ' + a.pause_code : ''}{a.status === 'INCALL' && a.dead_air ? ' · DEAD AIR' : ''}{a.source === 'session' && report.settings.auto_dial ? (a.mode === 'active' ? ' · ACTIVE' : ' · MANUAL') : ''}</td><td>{clock(seconds)}</td>
               <td>{a.campaign ?? '—'}</td><td>{a.calls}</td><td>{a.customer ?? '—'}</td><td>{a.bot ?? '—'}</td><td>{a.in_groups ?? '—'}</td>
               {canListen && <td className="rt-listen-cell">{a.status === 'INCALL' && a.id.startsWith('user:')
                 ? <button type="button" className="rt-listen-btn" title={'Listen to ' + a.user} aria-label={'Listen to ' + a.user}
@@ -266,6 +268,7 @@ export default function Monitor() {
               : <span>{listenPhone.problem || (wantListen && !listenNote ? (listenReady ? 'Your softphone is ringing…' : 'Connecting your listening phone…') : listenNote)}</span>}
           </div>
         )}
+        {nobodyActive && <p className="rt-note" role="status">Auto-dial is ON but every agent is in Manual mode, so no calls go out. Calls start when an agent switches the softphone to Active.</p>}
         <p className="rt-caption">Agents Time On Calls · {agentsLabel} · {new Date(now).toLocaleString()}</p>
         <div className={validators.length ? 'rt-split' : undefined}>
           {agentTable(mainAgents, 'No agents are logged in.')}

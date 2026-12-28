@@ -85749,6 +85749,14 @@
                 "dead_air": {
                   "type": "boolean",
                   "description": "True while the agent's connected call is dead air: the customer has said nothing since it connected."
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "active",
+                    "manual"
+                  ],
+                  "description": "The softphone dial mode. Auto dialing only rings agents in Active mode."
                 }
               },
               "required": [
