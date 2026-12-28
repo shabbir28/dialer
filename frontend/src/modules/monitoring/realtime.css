@@ -181,3 +181,5 @@
 .rt-side { min-width: 0; overflow-x: auto; }
 .rt-side .rt-caption { margin-top: 0; }
 @media (max-width: 1100px) { .rt-split { grid-template-columns: minmax(0, 1fr); } }
+
+.rt-note { margin: 0 0 8px; padding: 6px 10px; border: 1px solid #b8c4d0; background: #eef3f8; font-size: 12px; }
