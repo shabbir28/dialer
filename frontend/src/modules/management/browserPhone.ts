@@ -62,7 +62,7 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
     setState('connecting'); setProblem('')
 
     const constraints = () => ({ audio: { echoCancellation: true, autoGainControl: true, noiseSuppression: noise.current }, video: false })
-    const blocked = () => { setProblem('The microphone was blocked, so the call could not be answered. Allow it in the browser and try again.') }
+    const blocked = () => { setProblem('The microphone was blocked, so the call could not be answered.'+' Click the lock icon next to the address, set Microphone to Allow, then try again.') }
     audioEl.current = audio
     // The customer's voice: every incoming audio track goes to the speaker, also one that arrives after the call is established (a
     // transfer, a queue or a re-negotiation adds it later). If the browser refuses to play without a click, the next click or key press starts it.
@@ -200,7 +200,14 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
     void (async () => {
       try {
         const permission = await navigator.permissions?.query({ name: 'microphone' as PermissionName })
-        if (permission?.state === 'denied') { setProblem('The microphone is blocked. Allow it in the browser so calls can be answered.'); return }
+        const lockText = 'The microphone is blocked, so calls cannot be answered.'+' Click the lock icon next to the address, set Microphone to Allow, then try again.'
+        // The moment the agent allows the microphone in the browser, the warning goes away without reloading the page.
+        if (permission) permission.onchange = () => {
+          if (stopped) return
+          if (permission.state === 'denied') setProblem(lockText)
+          else setProblem(current => (current.startsWith('The microphone') ? '' : current))
+        }
+        if (permission?.state === 'denied') { setProblem(lockText); return }
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
         stream.getTracks().forEach((track) => track.stop())
       } catch { /* the browser asks again when a call is answered */ }
@@ -232,7 +239,7 @@ export function useBrowserPhone(details: BrowserPhoneDetails | undefined, handle
         return
       }
       void current.accept({ sessionDescriptionHandlerOptions: { constraints: { audio: { echoCancellation: true, autoGainControl: true, noiseSuppression: noise.current }, video: false } } })
-        .catch(() => setProblem('The microphone was blocked, so the call could not be answered. Allow it in the browser and try again.'))
+        .catch(() => setProblem('The microphone was blocked, so the call could not be answered.'+' Click the lock icon next to the address, set Microphone to Allow, then try again.'))
     })
   }, [])
   const declineIncoming = useCallback(() => {
