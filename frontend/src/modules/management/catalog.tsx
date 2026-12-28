@@ -168,7 +168,7 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
   const campaigns = useQuery({
     queryKey: ['registry', campaignsPath], enabled: !!orgId && !!session?.permissions.includes('campaigns.read')
       && d.fields.some(f => f.reference === 'campaign' || f.key === 'campaign_ids'),
-    queryFn: ({ signal }) => readDirectory<{ id: number; name: string; archived_at: string | null }>(campaignsPath, signal),
+    queryFn: ({ signal }) => readDirectory<{ id: number; name: string; parent_id?: number | null; archived_at: string | null }>(campaignsPath, signal),
   })
   const summaryColumns = kind === 'sip-profiles' ? ['asset_code','group_id','driver','peer','status','channel_limit','used_channels']
     : kind === 'load-balancing' ? ['asset_code','group_id','major','driver','status','channel_limit','used_channels','reserve'] : compactColumns[kind]
@@ -284,6 +284,8 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
         :conference&&f.key==='extension'?'e.g. 800':undefined,
       optional: f.optional,
       switch: f.control === 'switch',
+      // Dispositions pick their campaigns and user groups in the one Campaigns list below.
+      ...(kind==='disposition-codes'&&f.key==='campaign_id'?{show:()=>false}:{}),
       visibleWhen: remote && f.key==='endpoint' ? {field:'answer_target',equals:''}
         : f.reference==='cid-api' ? {field:'strategy',equals:'CID API'}
         : kind==='transfer-destinations'&&f.key==='fixed_number'?{field:'caller_id',equals:'Fixed number'}
@@ -304,6 +306,8 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
         f.key==='rules'?JSON.stringify(savedFields.rules??legacyCondition(savedFields)):
         f.key==='schedule'?JSON.stringify(savedFields.schedule??legacyHours(savedFields)):
         f.key==='routing_conditions'?JSON.stringify(savedFields.routing_conditions??[]):
+        f.key==='campaign_ids'&&kind==='disposition-codes'?JSON.stringify([...(savedFields.campaign_id?[savedFields.campaign_id]:[]),...(Array.isArray(savedFields.campaign_ids)?savedFields.campaign_ids:[])]):
+        f.key==='campaign_id'&&kind==='disposition-codes'?'':
         f.key==='campaign_ids'?JSON.stringify(savedFields.campaign_ids??(kind!=='disposition-codes'&&savedFields.campaign_id?[savedFields.campaign_id]:[])):
         savedFields[f.key] != null ? String(savedFields[f.key]) : f.key==='columns' ? '4' : f.initial,
       render: f.key==='rules'&&orgId?control=><LeadConditions {...control} orgId={orgId}/>
@@ -591,7 +595,7 @@ function Catalog({ kind, definition: d }: { kind: string; definition: Definition
               value: (r: Row) => {
                 if (f.key === 'schedule') return (Array.isArray(r.fields.schedule) ? r.fields.schedule : legacyHours(r.fields)).length + ' rules'
                 if (f.key === 'rules') return (Array.isArray(r.fields.rules) ? r.fields.rules : legacyCondition(r.fields)).length + ' conditions'
-                if (f.key === 'campaign_ids' && kind === 'disposition-codes') return (Array.isArray(r.fields.campaign_ids) ? r.fields.campaign_ids : []).map(id => campaigns.data?.find(c => c.id === id)?.name ?? 'Campaign #' + id).join(', ') || '—'
+                if (f.key === 'campaign_ids' && kind === 'disposition-codes') return [...(r.fields.campaign_id ? [r.fields.campaign_id] : []), ...(Array.isArray(r.fields.campaign_ids) ? r.fields.campaign_ids : [])].map(id => campaigns.data?.find(c => c.id === id)?.name ?? 'Campaign #' + id).join(', ') || '—'
                 if (f.key === 'campaign_ids') return Array.isArray(r.fields.campaign_ids) ? r.fields.campaign_ids.length : (r.fields.campaign_id ? 1 : 0)
                 if (f.key === 'campaign_id') return campaigns.data?.find(c=>c.id===r.fields.campaign_id)?.name ?? (r.fields.campaign_id?'Campaign #'+r.fields.campaign_id:'All campaigns')
                 const value = r.fields[f.key] ?? f.initial ?? (f.key === 'used_channels' ? 'Unknown' : '—')

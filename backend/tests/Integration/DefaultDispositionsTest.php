@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration;
+
+use App\Modules\Callbacks\DefaultDispositions;
+use App\Modules\Workspace\ConfigurationRecord;
+use Illuminate\Support\Facades\DB;
+
+final class DefaultDispositionsTest extends WorkspaceTestCase
+{
+    private function disposition(int $org, string $name, string $code, array $extra = []): int
+    {
+        return DB::table('configuration_records')->insertGetId(['organization_id' => $org, 'kind' => 'disposition-codes', 'name' => $name, 'version' => 1, 'created_at' => now(), 'updated_at' => now(),
+            'fields' => json_encode(['code' => $code, 'category' => 'Other', 'position' => 3] + $extra)]);
+    }
+
+    public function test_the_standard_dispositions_are_added_once_and_existing_ones_are_never_edited(): void
+    {
+        [, $organization] = $this->member();
+        $org = $organization->id;
+        // The workspace already has Call Back, Transfer and Answering machine under other names or codes.
+        $callback = $this->disposition($org, 'Call Back', 'cb', ['category' => 'Callback', 'campaign_id' => 1]);
+        $transfer = $this->disposition($org, 'Transfer', 'xfer');
+        $machine = $this->disposition($org, 'Answering machine', 'am', ['campaign_id' => 2, 'campaign_ids' => [3, 6]]);
+        $before = DB::table('configuration_records')->whereIn('id', [$callback, $transfer, $machine])->orderBy('id')->get(['id', 'name', 'fields', 'version', 'updated_at'])->toArray();
+
+        self::assertSame(['Not Interested', 'Customer Hangup'], DefaultDispositions::ensure($org));
+        self::assertEquals($before, DB::table('configuration_records')->whereIn('id', [$callback, $transfer, $machine])->orderBy('id')->get(['id', 'name', 'fields', 'version', 'updated_at'])->toArray(), 'the existing ones were not touched');
+
+        $new = ConfigurationRecord::where('organization_id', $org)->where('kind', 'disposition-codes')->where('name', 'Not Interested')->firstOrFail();
+        self::assertSame('Not_Interested', $new->fields['code']);
+        self::assertSame('No contact', $new->fields['category']);
+        self::assertSame('Yes', $new->fields['declined']);
+        self::assertArrayNotHasKey('campaign_id', $new->fields, 'shared by every campaign until narrowed');
+        self::assertSame(4, $new->fields['position']);
+
+        // A second run adds nothing; a different workspace is unaffected until it runs the command itself.
+        self::assertSame([], DefaultDispositions::ensure($org));
+        self::assertSame(5, ConfigurationRecord::where('organization_id', $org)->where('kind', 'disposition-codes')->count());
+        $this->artisan('dialer:add-default-dispositions', ['organization' => $org])->expectsOutputToContain('Nothing to add')->assertSuccessful();
+    }
+
+    public function test_an_empty_workspace_gets_all_five(): void
+    {
+        [, $organization] = $this->member();
+        self::assertSame(['Not Interested', 'Transferred', 'Callback', 'Customer Hangup', 'Answering Machine'], DefaultDispositions::ensure($organization->id));
+        $positions = ConfigurationRecord::where('organization_id', $organization->id)->where('kind', 'disposition-codes')->orderBy('id')->get()->map(fn ($r) => $r->fields['position'])->all();
+        self::assertSame([1, 2, 3, 4, 5], $positions);
+    }
+}

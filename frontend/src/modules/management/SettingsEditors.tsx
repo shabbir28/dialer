@@ -49,20 +49,27 @@ export function UploadClip({ id, value, setValue }: Control) {
 }
 
 export function CampaignSelection({ id, value, setValue, campaigns }: Control & {
-  campaigns: { id: number; name: string; archived_at: string | null }[]
+  campaigns: { id: number; name: string; parent_id?: number | null; archived_at: string | null }[]
 }) {
   const ids = settingList<number>(value)
   const active = campaigns.filter(item => !item.archived_at)
   const unavailable = ids.filter(id => !active.some(item => item.id === id))
+  // A campaign is followed by its user groups, so two groups with the same name (Validators) are told apart by the campaign above them.
+  const top = active.filter(item => !item.parent_id || !active.some(parent => parent.id === item.parent_id))
+  const ordered = [
+    ...top.flatMap(item => [{ ...item, group: false }, ...active.filter(child => child.parent_id === item.id).map(child => ({ ...child, group: true }))]),
+    ...unavailable.map(id => ({ id, name: 'Unavailable campaign #' + id, parent_id: null, archived_at: null, group: false })),
+  ]
+  const hasGroups = (campaign: { id: number }) => active.some(child => child.parent_id === campaign.id)
+  const toggle = (campaign: number, on: boolean) => setValue(JSON.stringify(on ? [...ids, campaign] : ids.filter(id => id !== campaign)))
   return <fieldset id={id} tabIndex={-1} className="grid gap-2">
     <legend>Campaigns</legend>
-    <small>{ids.length ? ids.length + ' selected' : 'No campaign assignments'}</small>
+    <small>{ids.length ? ids.length + ' selected. A whole campaign covers all of its user groups; a user group covers that group only.' : 'Nothing selected: shared by every campaign and user group.'}</small>
     <div className="grid gap-1 sm:grid-cols-2">
-      {[...active, ...unavailable.map(id => ({id, name: 'Unavailable campaign #' + id}))].map(campaign =>
-        <label className="settings-checkbox" key={campaign.id}>
-          <input type="checkbox" checked={ids.includes(campaign.id)} onChange={event =>
-            setValue(JSON.stringify(event.target.checked ? [...ids, campaign.id] : ids.filter(id => id !== campaign.id)))}/>
-          {campaign.name}
+      {ordered.map(campaign =>
+        <label className={'settings-checkbox' + (campaign.group ? ' is-group' : '')} key={campaign.id} style={campaign.group ? { paddingLeft: 22 } : undefined}>
+          <input type="checkbox" checked={ids.includes(campaign.id)} onChange={event => toggle(campaign.id, event.target.checked)}/>
+          {campaign.group ? campaign.name : <b>{campaign.name}</b>}{!campaign.group && hasGroups(campaign) && <small> (whole campaign)</small>}
         </label>)}
     </div>
   </fieldset>
