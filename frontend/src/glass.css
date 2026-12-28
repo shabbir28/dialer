@@ -117,3 +117,10 @@ html:not([data-mode='vicidial']) .dash .dash-alert { border-radius: var(--glass-
 @media (prefers-reduced-motion: reduce) {
   html:not([data-mode='vicidial']) :is(.btn, .dash-btn, .panel-chip, .pager-button) { transition: none; transform: none !important; }
 }
+
+/* Sidebar rows: every top-level row (link or group header) has the same inset, border and padding, so icons and labels line up on one left edge. */
+html:not([data-mode='vicidial']):root:root .shell:not(.is-collapsed) .sidebar nav > :is(.nav-link, .primary-destination),
+html:not([data-mode='vicidial']):root:root .shell:not(.is-collapsed) .sidebar .nav-group > .group-switch {
+  box-sizing: border-box; width: 100%; margin-left: 0; margin-right: 0; border: 1px solid transparent; padding: 0 10px; gap: 11px;
+}
+html:not([data-mode='vicidial']):root:root .shell:not(.is-collapsed) .sidebar nav > .nav-link.selected { border-color: var(--glass-edge); }
