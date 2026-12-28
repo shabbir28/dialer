@@ -82,6 +82,18 @@ final class AsteriskCallProviderTest extends TestCase
         self::assertStringNotContainsString('Action: Redirect', $sent);
     }
 
+    public function test_cancelling_a_ringing_consult_hangs_up_only_that_extensions_channel_and_never_a_trunk(): void
+    {
+        $port = $this->server();
+        $provider = new AsteriskCallProvider(new AsteriskManager('127.0.0.1', $port, 'dialer', 'a-long-lab-secret'), new MockCallProvider(), 'dialer-out');
+        $provider->perform(7, 'warm-cancel', ['channel' => 'PJSIP/carrier-0000000b', 'room' => 'c-0123456789', 'consult_channel' => '', 'consult_prefix' => 'PJSIP/1002-']);
+        $provider->perform(7, 'warm-cancel', ['channel' => 'PJSIP/carrier-0000000b', 'room' => 'c-0123456789', 'consult_channel' => '', 'consult_prefix' => 'PJSIP/connectivo-']);
+        usleep(200000);
+        $sent = (string) file_get_contents($this->log);
+        self::assertStringContainsString('Action: Hangup|Channel: /^PJSIP\\/1002-[0-9a-f]{8}$/|Cause: 16', $sent);
+        self::assertSame(1, substr_count($sent, 'Action: Hangup'), 'a carrier trunk prefix is never turned into a hangup pattern');
+    }
+
     public function test_conference_hangup_sends_a_hangup_for_each_valid_channel_only(): void
     {
         $port = $this->server();

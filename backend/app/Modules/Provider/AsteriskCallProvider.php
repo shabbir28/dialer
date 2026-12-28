@@ -234,6 +234,9 @@ final class AsteriskCallProvider implements CallProvider
                 }
                 if ($operation === 'warm-cancel' && $valid((string) ($parameters['consult_channel'] ?? ''))) {
                     $this->manager->action('Hangup', ['Channel' => (string) $parameters['consult_channel']]);
+                } elseif ($operation === 'warm-cancel' && preg_match('/^PJSIP\/([0-9]{2,8})-$/D', (string) ($parameters['consult_prefix'] ?? ''), $extension) === 1) {
+                    // Still ringing: end the consulted extension's own channel so it stops ringing and cannot join the room later.
+                    $this->manager->action('Hangup', ['Channel' => '/^PJSIP\\/'.$extension[1].'-[0-9a-f]{8}$/', 'Cause' => '16']);
                 }
                 break;
             case 'recording':

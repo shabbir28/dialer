@@ -184,6 +184,7 @@ final class LiveCallTracker
             return;
         }
         $this->customerLeftWhileWaiting($channel);
+        $this->conferenceChannelHungUp($channel);
         // The hangup cause (Q.850) says why the leg ended: busy, no answer, rejected, no route, network failure and so on. A leg the
         // dial result already closed (not answered) still gets it.
         $cause = isset($event['Cause']) && ctype_digit((string) $event['Cause']) ? (int) $event['Cause'] : null;
@@ -275,14 +276,33 @@ final class LiveCallTracker
         if ($joined && $this->isTrunk((string) $this->channel($channel))) {
             Cache::put('confroom:'.$channel, $room, 7200);
         }
-        // The customer (a carrier leg) has left the transfer conference: whoever is still in it is on an empty call.
-        if (! $joined && str_starts_with($room, 'c-') && $members !== [] && $this->isTrunk((string) $this->channel($channel))) {
-            $this->conference?->channels($members);
+        // Leaving a room is not a hang-up: the agent and the customer are also moved from one consult room to the next one
+        // (a second consult), and cancelling a consult takes the consulted person out. Only a channel that really hangs up
+        // decides what happens to the others (see conferenceChannelHungUp). Remember where the channel last was.
+        if ($joined) {
+            Cache::forget('confleft:'.$channel);
+        } else {
+            Cache::put('confleft:'.$channel, $room, 600);
         }
-        // The other way round: the agent and the person transferred to have both gone and only the customer (a carrier leg)
-        // is left in the room. Nobody can talk to them, so they get a hang-up instead of waiting alone with music.
-        if (! $joined && str_starts_with($room, 'c-') && count($members) === 1 && ! $this->isTrunk((string) $this->channel($channel))
-            && $this->isTrunk((string) $this->channel($members[0]))) {
+    }
+
+    /**
+     * A channel that was in a transfer consult room has hung up (a Hangup event follows its ConfbridgeLeave; a move to another
+     * room has none). If it was the customer (a carrier leg), whoever is still in the room is on an empty call and is hung up. If it
+     * was the agent or the person transferred to and only the customer is left, the customer is hung up as well. When the agent and
+     * the person consulted are both there with the customer, nobody is hung up.
+     */
+    private function conferenceChannelHungUp(string $channel): void
+    {
+        $room = Cache::pull('confleft:'.$channel);
+        if (! is_string($room) || ! str_starts_with($room, 'c-')) {
+            return;
+        }
+        $members = array_values(array_diff((array) Cache::get('confbridge:'.$room, []), [$channel]));
+        $trunk = $this->isTrunk((string) $this->channel($channel));
+        if ($trunk && $members !== []) {
+            $this->conference?->channels($members);
+        } elseif (! $trunk && count($members) === 1 && $this->isTrunk((string) $this->channel($members[0]))) {
             $this->conference?->channels($members);
         }
     }
