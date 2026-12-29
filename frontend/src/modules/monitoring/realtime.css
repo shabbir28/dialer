@@ -194,3 +194,19 @@
 :root:root .rt-table td { padding: 1px 8px; line-height: 1.25; }
 :root:root .rt-table th { padding: 4px 8px; }
 :root:root .rt-table .rt-listen-btn { width: 20px; height: 20px; }
+
+/* Compact panels; the colour key is one even block of four columns (dead air included). */
+:root:root .rt-legend { grid-template-rows: repeat(4, auto); grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px 20px; padding: 6px 14px; font-size: 12px; }
+:root:root .rt-legend div { gap: 6px; line-height: 1.2; }
+:root:root .rt-legend i { width: 26px; height: 11px; }
+:root:root .rt-bar { padding: 5px 12px; }
+:root:root .rt-options { padding: 4px 12px; }
+:root:root .rt-stats { padding: 6px 14px; gap: 8px; }
+:root:root .rt-stats dl { gap: 1px; font-size: 12px; }
+:root:root .rt-live { padding: 5px 14px; }
+:root:root .rt-grid { gap: 0 24px; }
+:root:root .rt-metric b { font-size: 24px; line-height: 1.05; }
+:root:root .rt-metric span { font-size: 13px; }
+:root:root .rt-table { padding: 5px 8px; }
+@media (max-width: 1100px) { :root:root .rt-legend { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-auto-flow: row; } }
+@media (max-width: 640px) { :root:root .rt-legend { grid-template-columns: 1fr; } }
