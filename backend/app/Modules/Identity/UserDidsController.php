@@ -18,6 +18,15 @@ use Illuminate\Support\Facades\DB;
  */
 final class UserDidsController
 {
+    public function update(Request $request, int $organization, int $user, UserDidChange $change): JsonResponse
+    {
+        $input = \Illuminate\Support\Facades\Validator::make($request->all(), ['inbound_did' => ['sometimes', 'nullable', 'string', 'max:20'], 'outbound_did' => ['sometimes', 'nullable', 'string', 'max:20']])->validate();
+        $target = User::query()->visibleInIdentityDirectory($request->user())->whereNull('deleted_at')->findOrFail($user);
+        $result = $change->change($request, $organization, $target, $input);
+
+        return ApiResponse::success($request, ['user_id' => $user, 'inbound' => array_map(SoftphoneDids::display(...), $result['inbound']), 'outbound' => $result['outbound'] === null ? null : SoftphoneDids::display($result['outbound'])]);
+    }
+
     public function __invoke(Request $request, int $organization): JsonResponse
     {
         $viewer = $request->user();
