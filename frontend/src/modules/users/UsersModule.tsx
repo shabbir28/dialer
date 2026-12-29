@@ -2,7 +2,7 @@ import { usePlatformRoles } from '../management/platform-roles'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRightLeft, ChevronDown, ChevronRight, Eye, EyeOff, Info, MoreHorizontal } from 'lucide-react'
+import { ArrowLeft, ArrowRightLeft, ChevronDown, ChevronRight, Copy, Eye, EyeOff, Info, KeyRound, MoreHorizontal } from 'lucide-react'
 import { Button, EmptyState, ErrorState, Modal, Skeleton } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
 import { ApiError, apiRequest } from '../../workspace-api'
@@ -71,6 +71,7 @@ export function UsersModule() {
   const addRoles = ADD_ROLES.filter((r) => isCampaignAdmin ? r.key === 'agent' || r.key === 'team_lead' || r.key === 'validator' : r.key === 'super_admin' ? session?.role === 'super_admin'
     : r.level >= 4 && r.level <= 6 ? (platformRoles.data ?? []).some((role) => customLevel(role.name) === r.level) : true)
   const preset = ADD_ROLES.find((r) => r.key === params.get('role')) ?? ADD_ROLES[0]
+  const people = usePeople(rows)
 
   return (
     <section className="vc-page" aria-label="Users">
@@ -97,9 +98,15 @@ export function UsersModule() {
         : (view === 'activity' || view === 'stats' || view === 'status' || view === 'time') && selected ? <UserActivity key={selected.id} id={selected.id} name={selected.name} onBack={() => go({})} />
         : view === 'transfer' ? <UserTransfer onBack={() => go({})} />
         : <UserList rows={rows} groupOf={groupOf} canDelete={canCreate} selfId={session?.id} onDeleted={refresh} onOpen={(id, screen) => go({ view: screen, user: String(id) })} />}
-      {/* Edit opens as a pop-up over the list, so the list stays where it was. */}
+      {/* Edit opens as a pop-up over the list: the same form that created the person, filled in with their details. */}
       {view === 'modify' && selected && users.isSuccess && (
         <Modal title={'Edit ' + selected.name} editor onClose={() => go({})}>
+          <AddUser key={selected.id} editing={selected} preset={ADD_ROLES.find((r) => r.key === people.roleOf(selected)) ?? ADD_ROLES[0]} rows={rows} onDone={() => go({})} />
+          <p className="au-more"><button type="button" className="vc-link" onClick={() => go({ view: 'more', user: String(selected.id) })}>More settings (user level, agent options, limits, ranks)</button></p>
+        </Modal>
+      )}
+      {view === 'more' && selected && users.isSuccess && (
+        <Modal title={'Settings of ' + selected.name} editor onClose={() => go({})}>
           <ModifyUser key={selected.id} user={selected} canEdit={canEdit} canLevel={perms.includes('identity.users.manage')} group={groupOf(selected.id)} onChanged={refresh} go={go} />
         </Modal>
       )}
@@ -114,11 +121,58 @@ export function UsersModule() {
 
 type Open = (id: number, screen: 'modify' | 'activity') => void
 
+/** The password of one person: hidden until a Super Admin confirms their own password, then shown for half a minute. */
+function PasswordCell({ row }: { row: Row }) {
+  const [open, setOpen] = useState(false)
+  const [mine, setMine] = useState('')
+  const [shown, setShown] = useState<{ password: string | null } | null>(null)
+  const [left, setLeft] = useState(0)
+  const reveal = useMutation({
+    mutationFn: () => apiRequest<{ stored: boolean; password: string | null }>('/api/v1/identity/users/' + row.id + '/password', { method: 'POST', body: JSON.stringify({ current_password: mine }) }).then((r) => r.data),
+    onSuccess: (data) => { setShown({ password: data.password }); setLeft(30); setMine('') },
+  })
+  useEffect(() => {
+    if (!shown || left <= 0) { if (shown && left <= 0) { setShown(null); setOpen(false) } return }
+    const timer = window.setTimeout(() => setLeft((value) => value - 1), 1000)
+    return () => window.clearTimeout(timer)
+  }, [shown, left])
+  const close = () => { setOpen(false); setShown(null); setMine(''); reveal.reset() }
+  return (
+    <>
+      <button type="button" className="user-pw-btn" aria-label={'Show the password of ' + row.name} onClick={() => setOpen(true)}><KeyRound size={13} aria-hidden="true" />Show</button>
+      {open && (
+        <Modal title={'Password of ' + row.name} onClose={close}>
+          {shown ? (
+            <div className="user-pw-box">
+              {shown.password !== null
+                ? <><code className="user-pw-value">{shown.password}</code>
+                    <Button type="button" onClick={() => void navigator.clipboard?.writeText(shown.password ?? '')}><Copy size={14} aria-hidden="true" />Copy</Button>
+                    <p className="au-note">Hidden again in {left} seconds.</p></>
+                : <p className="au-note warn">No password is stored for this account (it was made before passwords were kept, or the person chose their own). Set a new one with Edit and it will show here.</p>}
+              <div className="actions"><Button type="button" onClick={close}>Close</Button></div>
+            </div>
+          ) : (
+            <form onSubmit={(e) => { e.preventDefault(); reveal.mutate() }} autoComplete="off">
+              <p className="au-note">Type your own password to see this password. Every look is written to the audit trail.</p>
+              <label className="au-field"><span className="au-label">Your password</span>
+                <input type="password" required autoFocus maxLength={72} value={mine} autoComplete="current-password" onChange={(e) => setMine(e.target.value)} /></label>
+              {reveal.isError && <p className="vc-error" role="alert">{errorText(reveal.error)}</p>}
+              <div className="actions"><Button type="button" onClick={close}>Cancel</Button><Button type="submit" variant="primary" disabled={reveal.isPending || mine === ''}>{reveal.isPending ? 'Checking…' : 'Show password'}</Button></div>
+            </form>
+          )}
+        </Modal>
+      )}
+    </>
+  )
+}
+
 function UserTable({ rows, all, groupOf, onOpen, canDelete, selfId, onDeleted }: { rows: Row[]; all: Row[]; groupOf: (id: number) => string; onOpen: Open; canDelete: boolean; selfId?: number; onDeleted: () => Promise<unknown> | void }) {
   const people = usePeople(all)
   const paging = usePaging(rows, 10, 'users', true)
   const { orgId, session, notify } = useWorkspace()
   const cache = useQueryClient()
+  // Passwords are shown to a Super Admin only, and only after they confirm their own password.
+  const canReveal = session?.role === 'super_admin'
   const canMove = !!session?.permissions.includes('identity.users.manage') || !!session?.permissions.includes('identity.users.manage_campaign')
   const campaignsQ = useQuery({ queryKey: ['identity', 'rank-campaigns', orgId], enabled: !!orgId, retry: false,
     queryFn: ({ signal }) => readDirectory<Campaign>('/api/v1/organizations/' + orgId + '/campaigns', signal) })
@@ -148,7 +202,7 @@ function UserTable({ rows, all, groupOf, onOpen, canDelete, selfId, onDeleted }:
     <>
       <div className="vc-scroll">
         <table className="vc-table">
-          <thead><tr><th>User ID</th><th>Full name</th><th>Level</th><th>Current group</th><th>Team Lead</th>{canMove && <th>Inbound calls</th>}{canMove && <th>Move to group</th>}<th>Active</th><th>Email</th><th className="user-actions-col">Actions</th></tr></thead>
+          <thead><tr><th>User ID</th><th>Full name</th><th>Level</th><th>Current group</th><th>Team Lead</th>{canMove && <th>Inbound calls</th>}{canMove && <th>Move to group</th>}<th>Active</th><th>Email</th>{canReveal && <th>Password</th>}<th className="user-actions-col">Actions</th></tr></thead>
           <tbody>
             {paging.rows.map((r) => (
               <tr key={r.id}>
@@ -176,6 +230,7 @@ function UserTable({ rows, all, groupOf, onOpen, canDelete, selfId, onDeleted }:
                   : <span className="vc-muted">—</span>}</td>}
                 <td><span className={'vc-yn ' + (r.active ? 'y' : 'n')}>{r.active ? 'Y' : 'N'}</span></td>
                 <td className="vc-statuses">{r.email}</td>
+                {canReveal && <td><PasswordCell row={r} /></td>}
                 <td className="user-actions-col"><UserActions row={r} onOpen={onOpen} canDelete={canDelete} selfId={selfId} onDeleted={onDeleted} /></td>
               </tr>
             ))}
@@ -271,6 +326,7 @@ function MenuInfo({ text }: { text: string }) {
 
 /** One Actions button per row; its menu holds Edit, Stats, Status, Time sheet and Delete. A Super Admin can never be deleted. */
 function UserActions({ row, onOpen, canDelete, selfId, onDeleted }: { row: Row; onOpen: Open; canDelete: boolean; selfId?: number; onDeleted: () => Promise<unknown> | void }) {
+  const viewer = useWorkspace().session
   const { notify } = useWorkspace()
   const [at, setAt] = useState<{ top: number; right: number } | null>(null)
   const [confirm, setConfirm] = useState(false)
@@ -301,7 +357,7 @@ function UserActions({ row, onOpen, canDelete, selfId, onDeleted }: { row: Row; 
       </button>
       {at && (
         <div className="user-menu" role="menu" style={{ top: at.top, right: at.right }}>
-          <button type="button" role="menuitem" onClick={() => pick('modify')}>Edit<MenuInfo text="Change the name, user level, campaign ranks and the other settings of this user." /></button>
+          {(row.role !== 'super_admin' || viewer?.role === 'super_admin') && <button type="button" role="menuitem" onClick={() => pick('modify')}>Edit<MenuInfo text="Change the name, user level, campaign ranks and the other settings of this user." /></button>}
           <button type="button" role="menuitem" onClick={() => pick('activity')}>Activity<MenuInfo text="Status, time sheet, total logins and logouts, talk time and calls for a date range, with CSV export." /></button>
           {canDelete && (
             <button type="button" role="menuitem" className="danger" disabled={!mayDelete} onClick={() => { setAt(null); setConfirm(true) }}
@@ -435,11 +491,11 @@ function Field({ label, hint, wide, children }: { label: string; hint?: string; 
   )
 }
 
-function PasswordInput({ value, onChange, ...rest }: { value: string; onChange: (value: string) => void; required?: boolean; minLength?: number; maxLength?: number }) {
+function PasswordInput({ value, onChange, placeholder = 'Minimum 8 characters', ...rest }: { value: string; onChange: (value: string) => void; required?: boolean; minLength?: number; maxLength?: number; placeholder?: string }) {
   const [shown, setShown] = useState(false)
   return (
     <span className="au-password">
-      <input {...rest} type={shown ? 'text' : 'password'} value={value} autoComplete="new-password" placeholder="Minimum 8 characters" onChange={(e) => onChange(e.target.value)} />
+      <input {...rest} type={shown ? 'text' : 'password'} value={value} autoComplete="new-password" placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
       <button type="button" className="au-eye" aria-label={shown ? 'Hide password' : 'Show password'} aria-pressed={shown} title={shown ? 'Hide password' : 'Show password'} onClick={() => setShown(!shown)}>
         {shown ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
       </button>
@@ -469,11 +525,12 @@ function GroupPicker({ groups, chosen, onChange, campaign, who }: { groups: Camp
   )
 }
 
-function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) => void; preset: (typeof ADD_ROLES)[number] }) {
-  const [email, setEmail] = useState('')
+/** The form that creates a person; with `editing` it is the same form filled in with that person, and saving changes them instead. */
+function AddUser({ rows, onDone, preset, editing }: { rows: Row[]; onDone: (id: number) => void; preset: (typeof ADD_ROLES)[number]; editing?: Row }) {
+  const [email, setEmail] = useState(editing?.email ?? '')
   const [password, setPassword] = useState('')
-  const [name, setName] = useState('')
-  const [level, setLevel] = useState(String(preset.level))
+  const [name, setName] = useState(editing?.name ?? '')
+  const [level, setLevel] = useState(String(editing?.user_level ?? preset.level))
   const [campaign, setCampaign] = useState('')
   const [group, setGroup] = useState('')
   const [leadGroups, setLeadGroups] = useState<number[]>([])
@@ -482,7 +539,7 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
   const [outboundDid, setOutboundDid] = useState('')
   const [extension, setExtension] = useState('')
   const [extensionTouched, setExtensionTouched] = useState(false)
-  const [customRole, setCustomRole] = useState('')
+  const [customRole, setCustomRole] = useState(editing?.role.startsWith('custom:') ? editing.role : '')
   const customRoles = usePlatformRoles()
   const { orgId, session } = useWorkspace()
   const campaigns = useQuery({ queryKey: ['identity', 'rank-campaigns', orgId], enabled: !!orgId,
@@ -491,12 +548,46 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
   const freeDids = useQuery({ queryKey: ['unassigned-dids', orgId], enabled: !!orgId, retry: false,
     queryFn: async ({ signal }) => (await apiRequest<{ number: string; display: string; label: string }[]>('/api/v1/organizations/' + orgId + '/unassigned-dids', { signal })).data })
   // The next free extension number is offered in the box; typing another one replaces it.
-  const nextExtension = useQuery({ queryKey: ['next-extension', orgId], enabled: !!orgId, retry: false, staleTime: 0, gcTime: 0,
+  const nextExtension = useQuery({ queryKey: ['next-extension', orgId], enabled: !!orgId && !editing, retry: false, staleTime: 0, gcTime: 0,
     queryFn: async ({ signal }) => (await apiRequest<{ number: string }>('/api/v1/organizations/' + orgId + '/next-extension', { signal })).data.number })
   useEffect(() => { if (nextExtension.data && !extensionTouched) setExtension(nextExtension.data) }, [nextExtension.data, extensionTouched])
   const assignments = useQuery({ queryKey: ['identity', 'campaign-assignments', orgId], enabled: !!orgId, retry: false,
     queryFn: async ({ signal }) => (await apiRequest<{ user_id: number; campaign_id: number }[]>('/api/v1/organizations/' + orgId + '/campaign-assignments', { signal })).data })
   const create = useCreateUser(onDone)
+  const { notify } = useWorkspace()
+  const cache = useQueryClient()
+  // The extension this person has now (shown, not changed here).
+  const lines = useQuery({ queryKey: ['identity', 'edit-extension', orgId, editing?.id], enabled: !!orgId && !!editing, retry: false,
+    queryFn: ({ signal }) => readDirectory<{ name: string; fields: Record<string, unknown> }>('/api/v1/organizations/' + orgId + '/configuration/extension-profiles', signal) })
+  const ownLine = (lines.data ?? []).find((l) => Number(l.fields?.assigned_user_id) === editing?.id)
+  // Where the person works now: the campaign, the group and the Team Lead who shares it.
+  const filled = useRef(false)
+  const mine = (assignments.data ?? []).filter((a) => a.user_id === editing?.id).map((a) => a.campaign_id)
+  useEffect(() => {
+    if (!editing || filled.current || !assignments.data || !campaigns.data) return
+    filled.current = true
+    const all = (campaigns.data ?? []).filter((c) => !c.archived_at)
+    const child = all.filter((c) => mine.includes(c.id) && !!c.parent_id)
+    const whole = all.find((c) => mine.includes(c.id) && !c.parent_id)
+    const top = child[0]?.parent_id ?? whole?.id
+    if (top) setCampaign(String(top))
+    if (!child.length) return
+    setLeadGroups(child.map((c) => c.id)); setGroup(String(child[0]!.id))
+    const lead = rows.find((r) => r.active && roleOfLevel(r.user_level) === 'team_lead' && (assignments.data ?? []).some((a) => a.user_id === r.id && (child.some((c) => c.id === a.campaign_id) || a.campaign_id === top)))
+    if (lead) setTeamLead(String(lead.id))
+  }, [assignments.data, campaigns.data]) // eslint-disable-line react-hooks/exhaustive-deps
+  const edit = useMutation({
+    mutationFn: async (input: { targets: number[] | null }) => {
+      const changes: Record<string, string> = {}
+      if (name.trim() !== editing!.name) changes.name = name.trim()
+      if (email.trim() !== editing!.email) changes.email = email.trim()
+      if (password) changes.password = password
+      if (Object.keys(changes).length) await apiRequest('/api/v1/identity/users/' + editing!.id, { method: 'PATCH', body: JSON.stringify(changes) })
+      if (input.targets && orgId) await apiRequest('/api/v1/organizations/' + orgId + '/campaign-assignments/' + editing!.id, { method: 'PUT', body: JSON.stringify({ campaign_ids: input.targets }) })
+    },
+    onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['identity'] }); await cache.invalidateQueries({ queryKey: ['campaign-assignments'] }); notify('Saved ' + name.trim()); onDone(editing!.id) },
+  })
+  const busy = create.isPending || edit.isPending
   const roleName = (code: string) => customRoles.data?.find((r) => r.role === code)?.name ?? ''
   const ownLevel = customRole ? customLevel(roleName(customRole)) : Number(level)   // undefined: a role made by hand, which has no level of its own
   const works = !customRole && (levelRole(Number(level)) === 'agent' || levelRole(Number(level)) === 'team_lead')
@@ -529,6 +620,11 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
     event.preventDefault()
     // A Team Lead handles one or more groups of the campaign (none ticked: the whole campaign); an agent sits in one group.
     const targets = picksGroups ? (leadGroups.length ? leadGroups : campaign ? [Number(campaign)] : []) : (group || campaign) ? [Number(group || campaign)] : []
+    if (editing) {
+      const wanted = (works || isQa || isCampaignAdmin) && targets.length ? targets : null
+      edit.mutate({ targets: wanted && JSON.stringify([...wanted].sort()) !== JSON.stringify([...mine].sort()) ? wanted : null })
+      return
+    }
     create.mutate({ name: name.trim(), email: email.trim(), password, level: Number(level), ...(works && !isLead && teamLead ? { teamLeadId: Number(teamLead) } : {}), ...(customRole ? { customRole, sendLevel: ownLevel !== undefined } : {}),
       ...((works || isQa || isCampaignAdmin) && targets.length ? { campaigns: targets } : {}), ...(works && !isLead && inboundDid.trim() ? { inboundDid: inboundDid.replace(/\D/g, '') } : {}),
       ...(works && !isLead && outboundDid.trim() ? { outboundDid: outboundDid.replace(/\D/g, '') } : {}), ...(works && extension.trim() ? { extensionNumber: extension.trim() } : {}) })
@@ -543,8 +639,8 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
             <input type="email" required maxLength={254} value={email} placeholder={'name' + EMAIL_DOMAIN} autoComplete="off" pattern={'[^@\\s]+' + EMAIL_DOMAIN.replace('.', '\\.')} title={'Use an address that ends with ' + EMAIL_DOMAIN}
               onChange={(e) => setEmail(e.target.value.trim().toLowerCase())} />
           </Field>
-          <Field label="Password" hint="At least 8 characters. Share it with the user; they can change it after signing in.">
-            <PasswordInput required minLength={8} maxLength={72} value={password} onChange={setPassword} />
+          <Field label="Password" hint={editing ? 'Type a new password only to change it. Changing it signs the person out everywhere.' : 'At least 8 characters. Share it with the user; they can change it after signing in.'}>
+            <PasswordInput required={!editing} minLength={8} maxLength={72} value={password} onChange={setPassword} placeholder={editing ? 'Leave empty to keep it' : undefined} />
           </Field>
         </div>
         {customRole && ownLevel === undefined && <p className="au-note">This role decides what the account may do; it has no level number.</p>}
@@ -556,7 +652,7 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
           <div className="au-grid">
             {!customRole && levelRole(Number(level)) === 'agent' && (
               <Field label="Team Lead" hint="Picking a Team Lead puts the agent in that lead's campaign and user group, so the lead can see them.">
-                <select value={teamLead} required={teamLeads.length > 0} onChange={(e) => pickTeamLead(e.target.value)}><option value="">{teamLeads.length ? 'Choose a Team Lead' : 'No Team Lead yet'}</option>{teamLeads.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
+                <select value={teamLead} required={teamLeads.length > 0 && !editing} onChange={(e) => pickTeamLead(e.target.value)}><option value="">{teamLeads.length ? 'Choose a Team Lead' : 'No Team Lead yet'}</option>{teamLeads.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
               </Field>
             )}
             <Field label="Campaign" hint={isCampaignAdmin ? 'The Campaign Admin runs this campaign only: its Team Leads, agents, user groups, calls and live monitoring. Nothing outside it is shown.' : undefined}>
@@ -582,7 +678,13 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
         <section className="au-section" aria-label="Phone">
           <h3>Phone</h3>
           <div className="au-grid">
-            <Field label="Extension" hint="The next free extension is filled in. Type another number to use it; one that belongs to another user is refused.">
+            {editing && (
+              <>
+                <Field label="Extension" hint="The line this person calls with. Change it under Carriers → Extensions."><input disabled value={ownLine ? String(ownLine.fields.number ?? '') : lines.isPending ? 'Loading…' : 'None'} /></Field>
+                <Field label="Numbers" hint="The inbound and outbound numbers of this person. Change them under Carriers."><input disabled value={(editing.dids ?? []).map((d) => d.number).join(', ') || 'None'} /></Field>
+              </>
+            )}
+            {!editing && <><Field label="Extension" hint="The next free extension is filled in. Type another number to use it; one that belongs to another user is refused.">
               <input required inputMode="numeric" pattern="[0-9]{3,8}" maxLength={8} value={extension} placeholder={nextExtension.isPending ? 'Loading…' : 'e.g. 1006'} autoComplete="off"
                 onChange={(e) => { setExtensionTouched(true); setExtension(e.target.value.replace(/\D/g, '')) }} />
             </Field>
@@ -593,11 +695,11 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
             <Field label="Outbound DID *" hint="Required. The caller ID shown when this extension dials out. Choose a free number from the DID inventory, or type a new one: it is added to the inventory.">
               <input required list="free-dids-out" inputMode="tel" maxLength={20} value={outboundDid} placeholder={freeDids.isPending ? 'Loading…' : 'Choose or type a number'} autoComplete="off" onChange={(e) => setOutboundDid(e.target.value)} />
               <datalist id="free-dids-out">{(freeDids.data ?? []).map((d) => <option key={d.number} value={d.number}>{d.display}{d.label ? ' · ' + d.label : ''}</option>)}</datalist>
-            </Field>
+            </Field></>}
           </div>
         </section>
       )}
-      {isLead && (
+      {isLead && !editing && (
         <section className="au-section" aria-label="Phone">
           <h3>Phone</h3>
           <div className="au-grid">
@@ -608,8 +710,8 @@ function AddUser({ rows, onDone, preset }: { rows: Row[]; onDone: (id: number) =
           </div>
         </section>
       )}
-      {create.isError && <p className="vc-error" role="alert">{errorText(create.error)}</p>}
-      <div className="au-actions"><Button type="submit" variant="primary" disabled={create.isPending}>{create.isPending ? 'Saving…' : 'Create ' + preset.label}</Button></div>
+      {(create.isError || edit.isError) && <p className="vc-error" role="alert">{errorText(create.error ?? edit.error)}</p>}
+      <div className="au-actions"><Button type="submit" variant="primary" disabled={busy}>{busy ? 'Saving…' : editing ? 'Save changes' : 'Create ' + preset.label}</Button></div>
     </form>
   )
 }

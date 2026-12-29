@@ -43,13 +43,18 @@ final class UserLevelsTest extends WorkspaceTestCase
         [$manager] = $this->person('operator', 6);
         [$peer] = $this->person('agent', 5);
         [$boss] = $this->person('agent', 6);
+        $org = DB::table('organizations')->insertGetId(['name' => 'Levels']);
+        foreach ([$manager, $peer, $boss] as $member) {
+            DB::table('organization_memberships')->insert(['organization_id' => $org, 'user_id' => $member->id, 'role' => 'viewer']);
+        }
         self::assertFalse(UserLevels::mayAssign($manager, $peer, 6)); // not to their own level
         self::assertFalse(UserLevels::mayAssign($manager, $boss, 2)); // not someone at their own level
         self::assertFalse(UserLevels::mayAssign($manager, $manager, 1)); // not themselves
         self::assertTrue(UserLevels::mayAssign($manager, $peer, 4));
-        // Administrators without the manage permission cannot reach the endpoint at all.
+        // An Admin edits everybody but a Super Admin, yet still cannot lift anyone to or above their own level.
         $this->asMember($manager);
-        $this->patchJson('/api/v1/identity/users/'.$peer->id, ['level' => 4])->assertForbidden();
+        $this->patchJson('/api/v1/identity/users/'.$peer->id, ['level' => 4])->assertOk();
+        $this->patchJson('/api/v1/identity/users/'.$peer->id, ['level' => 6])->assertUnprocessable();
     }
 
     public function test_suspension_blocks_sign_in_and_ends_sessions_until_resumed_and_history_is_kept(): void

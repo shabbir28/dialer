@@ -174,3 +174,9 @@
 .xf-set b { font-weight: 700; }
 .xf-remove { border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--accent); font-size: 12.5px; font-weight: 600; cursor: pointer; padding: 4px 12px; line-height: 1.2; }
 .xf-remove:hover:not(:disabled) { border-color: var(--accent); }
+
+.user-pw-btn { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border: 1px solid var(--line, #cfd8e3); border-radius: 8px; background: #fff; color: var(--ink, #1c2430); font: 600 12px/1.4 var(--font-sans); cursor: pointer; }
+.user-pw-btn:hover { border-color: #349daf; color: #1b7f93; }
+.user-pw-box { display: grid; gap: 12px; justify-items: start; }
+.user-pw-value { padding: 10px 14px; border-radius: 10px; background: #0f1720; color: #8ff0c0; font: 600 17px/1.2 var(--font-mono); letter-spacing: .03em; user-select: all; word-break: break-all; }
+.au-more { margin: 10px 0 0; text-align: right; }

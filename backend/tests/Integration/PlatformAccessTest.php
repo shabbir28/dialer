@@ -82,9 +82,9 @@ final class PlatformAccessTest extends WorkspaceTestCase
         $this->postJson($users, $values + ['role' => $role])->assertUnprocessable();
         $this->postJson($users, $values + ['role' => $role, 'organization_id' => $foreign->id])->assertNotFound();
         $this->postJson($users, $values + ['role' => 'custom:999999999999999999', 'organization_id' => $home->id])->assertUnprocessable();
-        $this->patchJson($users.'/'.$super->id, ['role' => $role])->assertForbidden();
-        $this->deleteJson($users.'/'.$super->id)->assertForbidden();
-        $this->postJson($users.'/'.$super->id.'/revoke-sessions')->assertForbidden();
+        $this->patchJson($users.'/'.$super->id, ['role' => $role])->assertNotFound();   // a Super Admin is not even listed for these roles
+        $this->deleteJson($users.'/'.$super->id)->assertNotFound();
+        $this->postJson($users.'/'.$super->id.'/revoke-sessions')->assertNotFound();
         $this->deleteJson($base.'/memberships/'.$super->id)->assertForbidden();
 
         $desk = $this->postJson($users, $values + ['role' => $role, 'organization_id' => $home->id])
@@ -94,15 +94,15 @@ final class PlatformAccessTest extends WorkspaceTestCase
         $other = $this->postJson($users, [...$values, 'email' => Str::uuid().'@goconnectivo.com', 'role' => $role, 'organization_id' => $foreign->id])
             ->assertCreated()->json('data.id');
         $this->asMember($admin);
-        // Campaign isolation: with no shared campaign the Admin does not see the new user yet.
-        $this->getJson($users)->assertOk()->assertJsonMissing(['id' => $desk]);
+        // An Admin sees and edits every user but a Super Admin, with or without a shared campaign.
+        $this->getJson($users)->assertOk()->assertJsonFragment(['id' => $desk]);
         $campaign = DB::table('campaigns')->insertGetId(['organization_id' => $home->id, 'code' => 'DESK', 'name' => 'Desk', 'kind' => 'service', 'provider_key' => 'desk', 'current_version' => 0]);
         foreach ([$admin->id, $desk] as $member) {
             DB::table('campaign_assignments')->insert(['organization_id' => $home->id, 'user_id' => $member, 'campaign_id' => $campaign, 'created_at' => now()]);
         }
         $this->getJson($users)->assertOk()->assertJsonFragment(['id' => $desk])->assertJsonMissing(['id' => $other]);
         $this->getJson($roles)->assertOk()->assertJsonFragment(['role' => $role, 'name' => 'Service Desk', 'active_users' => 1]);
-        $this->patchJson($users.'/'.$desk, ['name' => 'Changed'])->assertForbidden();
+        $this->patchJson($users.'/'.$desk, ['name' => 'Changed'])->assertOk();   // an Admin edits everybody in their workspaces but Super Admins
 
         $this->asMember(User::findOrFail($desk));
         $this->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('data.permissions', ['softphone.read']);

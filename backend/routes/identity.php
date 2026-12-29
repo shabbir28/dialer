@@ -41,6 +41,7 @@ Route::middleware('web')->name('identity.')->group(function (): void {
         Route::get('identity/users/{user}/settings', [UserSettingsController::class, 'show'])->whereNumber('user')->name('users.settings.show');
         Route::put('identity/users/{user}/settings', [UserSettingsController::class, 'update'])->whereNumber('user')->name('users.settings.update');
         Route::delete('identity/users/{user}/account', [UserController::class, 'destroy'])->whereNumber('user')->name('users.delete');
+        Route::post('identity/users/{user}/password', [UserController::class, 'revealPassword'])->whereNumber('user')->middleware('throttle:6,1')->name('users.password');
         Route::post('identity/users/{user}/suspend', [UserController::class, 'suspend'])->whereNumber('user')->name('users.suspend');
         Route::post('identity/users/{user}/resume', [UserController::class, 'resume'])->whereNumber('user')->name('users.resume');
         Route::get('identity/users/{user}/login-history', [UserController::class, 'loginHistory'])->whereNumber('user')->name('users.login-history');

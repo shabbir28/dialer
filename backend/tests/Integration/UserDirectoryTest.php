@@ -103,14 +103,14 @@ final class UserDirectoryTest extends WorkspaceTestCase
         $this->getJson('/api/v1/identity/audit?resource_id=abc')->assertUnprocessable();
     }
 
-    public function test_an_administrator_cannot_open_a_user_outside_their_visibility(): void
+    public function test_an_administrator_opens_everybody_except_a_super_admin(): void
     {
         [$operator] = $this->member('owner', 'operator');
         $super = $this->person('boss', 'admin');
-        $stranger = $this->person('stranger', 'agent'); // shares no campaign with the operator
+        $stranger = $this->person('stranger', 'agent'); // shares no campaign with the operator, still editable by an Admin of the same workspace
+        DB::table('organization_memberships')->insert(['organization_id' => DB::table('organization_memberships')->where('user_id', $operator->id)->value('organization_id'), 'user_id' => $stranger->id, 'role' => 'viewer']);
         $this->asMember($operator);
         $this->getJson('/api/v1/identity/users/'.$super->id)->assertNotFound();
-        $this->getJson('/api/v1/identity/users/'.$stranger->id)->assertNotFound();
-        $this->getJson('/api/v1/identity/users/'.$stranger->id.'/sessions')->assertNotFound();
+        $this->getJson('/api/v1/identity/users/'.$stranger->id)->assertOk();
     }
 }

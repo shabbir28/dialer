@@ -93,9 +93,10 @@ final class IdentityHttpTest extends TestCase
         self::assertSame('admin', $identity['role']);
         self::assertFalse($identity['restricted_access']);
         $this->request($ordinary, 'GET', 'identity/audit', 403);
-        self::assertSame([], $this->request($ordinary, 'GET', 'identity/users', 200)['data']);
-        $this->request($ordinary, 'PATCH', 'identity/users/'.$operator->id, 403, ['role'=>'super_admin']);
-        $this->request($ordinary, 'POST', 'identity/users/'.$admin->id.'/revoke-sessions', 403);
+        // An Admin lists everybody but Super Admins.
+        self::assertNotContains($admin->id, array_column($this->request($ordinary, 'GET', 'identity/users', 200)['data'], 'id'));
+        $this->request($ordinary, 'PATCH', 'identity/users/'.$operator->id, 404, ['role'=>'super_admin']);   // not in any workspace, so not listed
+        $this->request($ordinary, 'POST', 'identity/users/'.$admin->id.'/revoke-sessions', 404);   // a Super Admin is not even listed for an Admin
 
         $values = ['email'=>$this->fixtureEmail('new'), 'password'=>$this->secret, 'name'=>'Synthetic Admin', 'role'=>'admin'];
         $this->request($ordinary, 'POST', 'identity/users', 403, [...$values, 'role'=>'super_admin']);
