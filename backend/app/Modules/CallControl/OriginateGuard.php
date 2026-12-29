@@ -61,6 +61,11 @@ final class OriginateGuard
             $decision = ['eligible' => true, 'reason' => 'list_attested'] + $decision;
         }
 
+        // The owner turned the consent-evidence gate off: a lead with no consent record is dialable (the refusals above still apply).
+        if ($decision['reason'] === 'missing_evidence' && ! config('dialer.consent_evidence_required')) {
+            $decision = ['eligible' => true, 'reason' => 'consent_not_required'] + $decision;
+        }
+
         // A state that is not a real one (a heading such as "State" loaded into the file) is replaced by the state of the area code.
         $window = $this->stateWindow->check($organization, \App\Modules\Leads\UsStates::normalise(((array) $lead->attributes)['state'] ?? null) ?? \App\Modules\Leads\UsStates::fromPhone($destination));
         if (! $window['allowed']) {

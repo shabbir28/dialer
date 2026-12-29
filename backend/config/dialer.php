@@ -15,6 +15,9 @@ return [
     'carrier_trunk_host' => env('DIALER_CARRIER_TRUNK_HOST', '108.61.203.154'),
     // A transfer to an outside number shows the customer's number to the person who gets the call (false: the agent's own manual-call number).
     'transfer_shows_customer' => filter_var(env('DIALER_TRANSFER_SHOWS_CUSTOMER', true), FILTER_VALIDATE_BOOL),
+    // Owner decision (30 Dec 2026): a lead needs no consent record or list attestation to be dialed. Do Not Call, the internal DNC list,
+    // suppression, revocation, expiry and the state calling hours are still enforced. true brings the consent-evidence gate back.
+    'consent_evidence_required' => filter_var(env('DIALER_REQUIRE_CONSENT_EVIDENCE', false), FILTER_VALIDATE_BOOL),
     'lab_destinations' => array_values(array_filter(array_map('trim', explode(',', (string) env('DIALER_LAB_DESTINATIONS', ''))))),
     // Where the call server writes call recordings. Empty means calls are not recorded and no recording is listed.
     'recordings' => [

@@ -106,9 +106,25 @@ final class AutoDialerTest extends WorkspaceTestCase
             'attributes' => json_encode(['phone_number' => $phone, 'state' => 'State']), 'provenance' => 'authorized-import']);
     }
 
+    public function test_with_the_consent_gate_off_a_lead_without_consent_is_dialed_but_do_not_call_still_applies(): void
+    {
+        config(['dialer.auto_dial.any_number' => true]);   // dialer.consent_evidence_required is off by default (owner decision)
+        $this->online('active');
+        $this->realLead('4155550222');
+
+        self::assertCount(1, $this->dialer()->tick());
+        self::assertSame('14155550222', $this->dialed[0]['destination']);
+
+        DB::table('auto_dial_attempts')->delete();
+        DB::table('dnc_numbers')->insert(['organization_id' => $this->org, 'campaign_id' => null, 'phone' => '14155550222', 'added_by' => $this->agent->id, 'created_at' => now()]);
+        $before = count($this->dialed);
+        self::assertCount(0, $this->dialer()->tick());
+        self::assertCount($before, $this->dialed);
+    }
+
     public function test_real_numbers_are_dialed_only_after_a_super_admin_attests_the_list_and_do_not_call_still_applies(): void
     {
-        config(['dialer.auto_dial.any_number' => true]);
+        config(['dialer.auto_dial.any_number' => true, 'dialer.consent_evidence_required' => true]);
         $this->online('active');
         $lead = $this->realLead('4155550111');
         $url = '/api/v1/organizations/'.$this->org.'/lead-lists/'.$this->list.'/consent';
