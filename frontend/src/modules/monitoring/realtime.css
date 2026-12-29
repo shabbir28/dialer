@@ -183,3 +183,14 @@
 @media (max-width: 1100px) { .rt-split { grid-template-columns: minmax(0, 1fr); } }
 
 .rt-note { margin: 0 0 8px; padding: 6px 10px; border: 1px solid #b8c4d0; background: #eef3f8; font-size: 12px; }
+
+/* Dark theme: the shared button/label colours must not turn the page's own text dark on a dark panel. */
+:root[data-theme='dark']:root .rt-page .rt-back, :root[data-theme='dark']:root .rt-page .rt-title, :root[data-theme='dark']:root .rt-page .rt-title span,
+:root[data-theme='dark']:root .rt-page .rt-scope, :root[data-theme='dark']:root .rt-page .rt-scope b, :root[data-theme='dark']:root .rt-page .rt-dialer,
+:root[data-theme='dark']:root .rt-page .rt-count, :root[data-theme='dark']:root .rt-page .rt-inline, :root[data-theme='dark']:root .rt-page .rt-options { color: var(--rt-ink); }
+:root[data-theme='dark']:root .rt-page .rt-back, :root[data-theme='dark']:root .rt-page .rt-quick button { color: var(--rt-link); }
+
+/* Shorter agent rows. */
+:root:root .rt-table td { padding: 1px 8px; line-height: 1.25; }
+:root:root .rt-table th { padding: 4px 8px; }
+:root:root .rt-table .rt-listen-btn { width: 20px; height: 20px; }
