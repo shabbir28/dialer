@@ -87574,6 +87574,13 @@
                   "type": "boolean",
                   "description": "True while the agent's connected call is dead air: the customer has said nothing since it connected."
                 },
+                "three_way_seconds": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "Seconds the agent has been in a 3-way (the person transferred to has joined, or the agent merged the three); null otherwise. The row turns green after 10."
+                },
                 "mode": {
                   "type": "string",
                   "enum": [

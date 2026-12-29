@@ -26,7 +26,7 @@
 :root:root .rt-table tbody tr.tone-chat:hover { background: #ff6b6b; filter: brightness(.93); }
 :root:root .rt-table tbody tr.tone-email:hover { background: #ffa500; filter: brightness(.93); }
 :root:root .rt-table tbody tr.tone-notready:hover { background: #ffd6d6; filter: brightness(.93); }
-:root:root .rt-table tbody tr.tone-threeway:hover { background: #1e6b0a; filter: brightness(.93); }
+:root:root .rt-table tbody tr.tone-threeway:hover { background: #1e8c1e; color: #fff; filter: brightness(.93); }
 :root:root .rt-table tbody tr.tone-dead:hover { background: #000; color: #fff; filter: brightness(.93); }
 
 .rt-legend {
@@ -117,7 +117,7 @@
 .tone-chat, i.tone-chat { background: #ff6b6b; }
 .tone-email, i.tone-email { background: #ffa500; }
 .tone-notready, i.tone-notready { background: #ffd6d6; }
-.tone-threeway, i.tone-threeway { background: #1e6b0a; }
+.tone-threeway, i.tone-threeway { background: #1e8c1e; color: #fff; }
 .tone-dead, i.tone-dead { background: #000; color: #fff; }
 
 .rt-legend { display: grid; grid-auto-flow: column; grid-template-rows: repeat(5, auto); grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px 24px; padding: 8px 14px; font-size: 11px; }
