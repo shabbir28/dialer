@@ -21790,6 +21790,211 @@
         ]
       }
     },
+    "/api/v1/organizations/{organization}/campaign-transfer-contacts": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/RequestId"
+        },
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Campaigns"
+        ],
+        "operationId": "listCampaignTransferContacts",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "List the named numbers each campaign or user group can transfer calls to (only campaigns you can see)",
+        "responses": {
+          "200": {
+            "description": "Transfer numbers",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "maxItems": 5000,
+                      "items": {
+                        "$ref": "#/components/schemas/CampaignTransferContactRow"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/campaign-transfer-contacts/{source}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/RequestId"
+        },
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        },
+        {
+          "in": "path",
+          "name": "source",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "put": {
+        "tags": [
+          "Campaigns"
+        ],
+        "operationId": "setCampaignTransferContacts",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Replace the named numbers a campaign or user group can transfer calls to (at most 50, each number once)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "contacts"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "contacts": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                      "$ref": "#/components/schemas/CampaignTransferContact"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The saved numbers",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "campaign_id",
+                        "contacts"
+                      ],
+                      "properties": {
+                        "campaign_id": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "contacts": {
+                          "type": "array",
+                          "maxItems": 50,
+                          "items": {
+                            "$ref": "#/components/schemas/CampaignTransferContact"
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ]
+      }
+    },
     "/api/v1/organizations/{organization}/chat/conversations": {
       "parameters": [
         {
@@ -59149,6 +59354,7 @@
                       "additionalProperties": false,
                       "required": [
                         "campaign",
+                        "contacts",
                         "extensions",
                         "queues",
                         "bot"
@@ -59199,6 +59405,29 @@
                                   "minimum": 0,
                                   "description": "How long this agent has been Ready."
                                 }
+                              }
+                            }
+                          }
+                        },
+                        "contacts": {
+                          "type": "array",
+                          "maxItems": 200,
+                          "description": "Named phone numbers the Transfer page set for this member's user group or campaign; the agent picks one by name and the call is transferred to that number.",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "name",
+                              "number"
+                            ],
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              "number": {
+                                "type": "string",
+                                "pattern": "^\\+?[0-9]{7,20}$"
                               }
                             }
                           }
@@ -77831,6 +78060,49 @@
           "target_campaign_id": {
             "type": "integer",
             "minimum": 1
+          }
+        }
+      },
+      "CampaignTransferContact": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "number"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "Shown to the agent in the transfer panel."
+          },
+          "number": {
+            "type": "string",
+            "pattern": "^\\+?[0-9]{7,20}$"
+          }
+        }
+      },
+      "CampaignTransferContactRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "campaign_id",
+          "name",
+          "number"
+        ],
+        "properties": {
+          "campaign_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "number": {
+            "type": "string",
+            "pattern": "^\\+?[0-9]{7,20}$"
           }
         }
       },

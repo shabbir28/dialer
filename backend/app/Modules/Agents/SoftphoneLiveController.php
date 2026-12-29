@@ -58,6 +58,8 @@ final class SoftphoneLiveController
         return ApiResponse::success($request, [
             // The campaign or user group this member transfers to, and its agent who has been Ready the longest (the one a campaign transfer rings).
             'campaign' => \App\Modules\Campaigns\TransferRouting::campaign($organization, (int) $request->user()->getKey(), $extensions, $extensions->directory($organization), $mine),
+            // Named numbers set on the Transfer page ("Add transfer") for the member's user group or campaign: picked by name, sent as an outside transfer.
+            'contacts' => \App\Modules\Campaigns\CampaignTransferContactController::forMember($organization, (int) $request->user()->getKey()),
             'extensions' => $this->withPresence($organization, $extensions, array_values(array_filter($everyone, fn (array $row): bool => $row['number'] !== $mine))),
             // One queue per workspace: callers wait in it, with music, until an agent who is not on another call is free.
             'queues' => $everyone === [] || $restricted ? [] : [['id' => SoftphoneControlController::queueName($organization), 'name' => 'Support queue']],

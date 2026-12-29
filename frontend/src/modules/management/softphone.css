@@ -483,3 +483,6 @@ input.xfer-number::placeholder { color: var(--quiet); font-weight: 400; letter-s
 :root:root .xfer-campaign .phone-picker { flex: none; }
 :root:root .xfer-campaign .xfer-next { margin: 0; font-size: 12px; line-height: 1.4; color: var(--quiet); }
 :root:root .xfer-campaign .xfer-next b { color: var(--ink, inherit); font-variant-numeric: tabular-nums; }
+:root:root .xfer-campaign .xfer-contacts { flex: 1; }
+:root:root .xfer-campaign .xfer-contacts ul { max-height: 11rem; overflow-y: auto; scrollbar-width: thin; border: 0; }
+:root:root .xfer-campaign .xfer-contacts .phone-target em { font-variant-numeric: tabular-nums; font-weight: 600; }

@@ -1148,6 +1148,7 @@
                       "additionalProperties": false,
                       "required": [
                         "campaign",
+                        "contacts",
                         "extensions",
                         "queues",
                         "bot"
@@ -1198,6 +1199,29 @@
                                   "minimum": 0,
                                   "description": "How long this agent has been Ready."
                                 }
+                              }
+                            }
+                          }
+                        },
+                        "contacts": {
+                          "type": "array",
+                          "maxItems": 200,
+                          "description": "Named phone numbers the Transfer page set for this member's user group or campaign; the agent picks one by name and the call is transferred to that number.",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "name",
+                              "number"
+                            ],
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              "number": {
+                                "type": "string",
+                                "pattern": "^\\+?[0-9]{7,20}$"
                               }
                             }
                           }

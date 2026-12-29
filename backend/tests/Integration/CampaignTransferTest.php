@@ -62,4 +62,48 @@ final class CampaignTransferTest extends WorkspaceTestCase
         $this->getJson('/api/v1/organizations/'.$otherOrganization->id.'/campaign-transfers')->assertOk()->assertJsonCount(0, 'data');
         $this->putJson('/api/v1/organizations/'.$otherOrganization->id.'/campaign-transfers/'.$a, ['target_campaign_id' => $b])->assertUnprocessable();
     }
+
+    public function test_a_campaign_or_user_group_keeps_its_own_list_of_named_transfer_numbers(): void
+    {
+        [$super, $organization] = $this->member();
+        $this->asMember($super);
+        $base = '/api/v1/organizations/'.$organization->id;
+        $fe = $this->postJson($base.'/campaigns', ['code' => 'T'.Str::upper(Str::random(5)), 'name' => 'FE', 'kind' => 'outreach'])->assertCreated()->json('data.id');
+        $other = $this->postJson($base.'/campaigns', ['code' => 'T'.Str::upper(Str::random(5)), 'name' => 'Other', 'kind' => 'outreach'])->assertCreated()->json('data.id');
+
+        $this->getJson($base.'/campaign-transfer-contacts')->assertOk()->assertJsonCount(0, 'data');
+        $this->putJson($base.'/campaign-transfer-contacts/'.$fe, ['contacts' => [['name' => ' Billing desk ', 'number' => '+15550102030'], ['name' => 'Closer Ali', 'number' => '5550109999']]])
+            ->assertOk()->assertJsonPath('data.campaign_id', $fe)->assertJsonPath('data.contacts.0.name', 'Billing desk')->assertJsonCount(2, 'data.contacts');
+        $this->putJson($base.'/campaign-transfer-contacts/'.$other, ['contacts' => [['name' => 'Desk', 'number' => '5550102030']]])->assertOk();
+        $this->getJson($base.'/campaign-transfer-contacts')->assertOk()->assertJsonCount(3, 'data')
+            ->assertJsonPath('data.0.campaign_id', $fe)->assertJsonPath('data.0.number', '+15550102030')->assertJsonPath('data.1.name', 'Closer Ali');
+
+        // Saving replaces the whole list of that campaign only; an empty list clears it.
+        $this->putJson($base.'/campaign-transfer-contacts/'.$fe, ['contacts' => [['name' => 'Closer Ali', 'number' => '5550109999']]])->assertOk();
+        self::assertSame(1, DB::table('campaign_transfer_contacts')->where('campaign_id', $fe)->count());
+        self::assertSame(1, DB::table('campaign_transfer_contacts')->where('campaign_id', $other)->count());
+        $this->putJson($base.'/campaign-transfer-contacts/'.$fe, ['contacts' => []])->assertOk()->assertJsonCount(0, 'data.contacts');
+        self::assertSame(0, DB::table('campaign_transfer_contacts')->where('campaign_id', $fe)->count());
+
+        // Bad input is refused and changes nothing.
+        $this->putJson($base.'/campaign-transfer-contacts/'.$other, ['contacts' => [['name' => 'A', 'number' => '123']]])->assertUnprocessable();
+        $this->putJson($base.'/campaign-transfer-contacts/'.$other, ['contacts' => [['name' => ' ', 'number' => '5550102031']]])->assertUnprocessable();
+        $this->putJson($base.'/campaign-transfer-contacts/'.$other, ['contacts' => [['name' => 'A', 'number' => '5550102031'], ['name' => 'B', 'number' => '5550102031']]])->assertUnprocessable();
+        $this->putJson($base.'/campaign-transfer-contacts/'.$other, ['contacts' => [['name' => 'A', 'number' => '5550102031', 'extra' => 1]]])->assertUnprocessable();
+        $this->putJson($base.'/campaign-transfer-contacts/'.$other, ['contacts' => array_fill(0, 51, ['name' => 'A', 'number' => '5550102031'])])->assertUnprocessable();
+        $this->putJson($base.'/campaign-transfer-contacts/'.$other, ['contacts' => [], 'extra' => 1])->assertUnprocessable();
+        $this->putJson($base.'/campaign-transfer-contacts/99999999', ['contacts' => []])->assertUnprocessable();
+        self::assertSame('Desk', DB::table('campaign_transfer_contacts')->where('campaign_id', $other)->value('name'));
+
+        // An agent cannot change them, and another organization neither sees nor changes them.
+        $agent = $this->postJson('/api/v1/identity/users', ['name' => 'Agent N', 'email' => 'xfern.'.Str::lower(Str::random(6)).'@goconnectivo.com', 'password' => 'Agent-12345678',
+            'role' => 'agent', 'organization_id' => $organization->id])->assertCreated()->json('data.id');
+        $this->asMember(\App\Modules\Identity\User::findOrFail($agent));
+        $this->putJson($base.'/campaign-transfer-contacts/'.$other, ['contacts' => []])->assertForbidden();
+        [$stranger, $strangerOrganization] = $this->member();
+        $this->asMember($stranger);
+        $this->getJson('/api/v1/organizations/'.$strangerOrganization->id.'/campaign-transfer-contacts')->assertOk()->assertJsonCount(0, 'data');
+        $this->putJson('/api/v1/organizations/'.$strangerOrganization->id.'/campaign-transfer-contacts/'.$other, ['contacts' => []])->assertUnprocessable();
+        self::assertSame(1, DB::table('campaign_transfer_contacts')->where('campaign_id', $other)->count());
+    }
 }

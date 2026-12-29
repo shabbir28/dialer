@@ -235,6 +235,27 @@ final class SoftphoneControlTest extends TestCase
         $this->postJson($this->url('warm-transfer'), ['extension' => '1002'])->assertOk()->assertJsonPath('data.connect', 'RINGING');
     }
 
+    public function test_the_transfer_panel_lists_the_named_numbers_of_the_agents_user_group_then_campaign(): void
+    {
+        $this->getJson($this->url('transfer-targets'))->assertOk()->assertJsonPath('data.contacts', []);
+        $fe = DB::table('campaigns')->insertGetId(['organization_id' => $this->org->id, 'code' => 'FE', 'name' => 'FE', 'kind' => 'service', 'provider_key' => 'fe', 'current_version' => 0]);
+        $closers = DB::table('campaigns')->insertGetId(['organization_id' => $this->org->id, 'parent_id' => $fe, 'code' => 'FEJC', 'name' => 'Jr Closer', 'kind' => 'service', 'provider_key' => 'fe-jc', 'current_version' => 0]);
+        $elsewhere = DB::table('campaigns')->insertGetId(['organization_id' => $this->org->id, 'code' => 'ELSE', 'name' => 'Else', 'kind' => 'service', 'provider_key' => 'else', 'current_version' => 0]);
+        DB::table('campaign_assignments')->insert(['organization_id' => $this->org->id, 'user_id' => $this->user->id, 'campaign_id' => $closers, 'created_at' => now()]);
+        $add = fn (int $campaign, string $name, string $number, int $position) => DB::table('campaign_transfer_contacts')->insert(['organization_id' => $this->org->id,
+            'campaign_id' => $campaign, 'name' => $name, 'number' => $number, 'position' => $position, 'created_at' => now(), 'updated_at' => now()]);
+        $add($fe, 'Campaign desk', '5550100001', 0);
+        $add($fe, 'Shared', '5550100002', 1);
+        $add($closers, 'Group desk', '5550100003', 0);
+        $add($closers, 'Shared (group)', '5550100002', 1);
+        $add($elsewhere, 'Not mine', '5550100009', 0);
+
+        // The user group's own numbers come first; a number also on the campaign is listed once, with the group's name.
+        $this->getJson($this->url('transfer-targets'))->assertOk()->assertJsonCount(3, 'data.contacts')
+            ->assertJsonPath('data.contacts.0.name', 'Group desk')->assertJsonPath('data.contacts.1.name', 'Shared (group)')
+            ->assertJsonPath('data.contacts.2', ['name' => 'Campaign desk', 'number' => '5550100001']);
+    }
+
     public function test_a_campaign_transfer_goes_only_to_the_free_agent_who_has_been_ready_the_longest(): void
     {
         // No transfer route yet: no campaign is offered.
