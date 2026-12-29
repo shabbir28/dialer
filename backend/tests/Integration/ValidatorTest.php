@@ -46,13 +46,22 @@ final class ValidatorTest extends WorkspaceTestCase
         self::assertSame([$validator->id], Validators::ids($org));
         $this->asMember($validator);
         $this->getJson($base.'/softphone/campaign-settings')->assertOk()->assertJsonPath('data.validator', true);
+        // The Transfer page says "None" for the Validators group (no route), so a validator is offered nobody.
+        $this->assertSame([], $this->getJson($base.'/softphone/transfer-targets')->assertOk()->json('data.extensions'));
+        // Sent to the campaign of the team lead, the validator is offered the team lead only, never agents or Super Admins.
+        $this->asMember($super);
+        $this->putJson($base.'/campaign-transfers/'.$group, ['target_campaign_id' => $campaign])->assertOk();
+        $this->asMember($validator);
         $numbers = collect($this->getJson($base.'/softphone/transfer-targets')->assertOk()->json('data.extensions'))->pluck('number')->all();
         $this->assertSame(['4003'], $numbers);
 
         $this->asMember($agent);
         $this->getJson($base.'/softphone/campaign-settings')->assertOk()->assertJsonPath('data.validator', false);
+        $this->assertSame([], $this->getJson($base.'/softphone/transfer-targets')->assertOk()->json('data.extensions'), 'an agent whose group says None is offered nobody');
+        // A Super Admin has no campaign and is not limited.
+        $this->asMember($super);
         $numbers = collect($this->getJson($base.'/softphone/transfer-targets')->assertOk()->json('data.extensions'))->pluck('number')->sort()->values()->all();
-        $this->assertSame(['4001', '4003', '4004'], $numbers);
+        $this->assertSame(['4001', '4002', '4003'], $numbers);
     }
 
     public function test_the_transfer_page_limits_an_agent_to_the_people_of_the_campaign_or_user_group_set_for_their_group(): void
@@ -69,10 +78,11 @@ final class ValidatorTest extends WorkspaceTestCase
         $other = $this->person($org, 'Other', 'agent', $closer, '5003');
         $this->line($org, '5004', $super->id);
 
-        // No route yet: the agent is offered everyone, as before.
+        // No route yet (the Transfer page says None): the agent is offered nobody, and no workspace queue.
         $this->asMember($sender);
-        $numbers = collect($this->getJson($base.'/softphone/transfer-targets')->assertOk()->json('data.extensions'))->pluck('number')->sort()->values()->all();
-        $this->assertSame(['5002', '5003', '5004'], $numbers);
+        $none = $this->getJson($base.'/softphone/transfer-targets')->assertOk();
+        $this->assertSame([], $none->json('data.extensions'));
+        $none->assertJsonCount(0, 'data.queues');
 
         $this->asMember($super);
         $this->putJson($base.'/campaign-transfers/'.$closer, ['target_campaign_id' => $valid])->assertOk();
@@ -85,13 +95,16 @@ final class ValidatorTest extends WorkspaceTestCase
         $this->postJson($base.'/softphone/transfer', ['extension' => '5003'])->assertUnprocessable();
         $this->postJson($base.'/softphone/queue-transfer', ['queue' => 'org'.$org.'support'])->assertUnprocessable();
 
-        // A member of a group with no route (the Validators group sends nowhere) is not limited.
+        // A second member of the same group follows the same route; a member of a group set to None is offered nobody.
         $this->asMember($other);
-        $this->assertSame(['5002'], collect($this->getJson($base.'/softphone/transfer-targets')->assertOk()->json('data.extensions'))->pluck('number')->all(), 'a second member of the same group follows the same route');
+        $this->assertSame(['5002'], collect($this->getJson($base.'/softphone/transfer-targets')->assertOk()->json('data.extensions'))->pluck('number')->all());
         $free = $this->person($org, 'Free', 'agent', $campaign, '5005');
         $this->asMember($free);
+        $this->assertSame([], $this->getJson($base.'/softphone/transfer-targets')->assertOk()->json('data.extensions'));
+        // A Super Admin has no campaign and is not limited.
+        $this->asMember($super);
         $numbers = collect($this->getJson($base.'/softphone/transfer-targets')->assertOk()->json('data.extensions'))->pluck('number')->sort()->values()->all();
-        $this->assertSame(['5001', '5002', '5003', '5004'], $numbers);
+        $this->assertSame(['5001', '5002', '5003', '5005'], $numbers);
     }
 
     public function test_a_validator_is_not_a_member_of_any_queue_but_still_rings_on_their_own_number(): void

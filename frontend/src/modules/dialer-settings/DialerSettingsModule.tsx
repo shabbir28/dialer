@@ -18,6 +18,7 @@ interface CampaignSettings {
   states: string[]
   hopper_target: number
   ringing: number
+  amd_enabled: boolean
 }
 interface Options {
   dial_levels: { level: number; calls: number }[]
@@ -34,14 +35,24 @@ interface HopperCall {
   campaign: string
   number: string
   state: string | null
-  status: 'ringing' | 'answered' | 'no_answer'
+  status: 'ringing' | 'answered' | 'no_answer' | 'machine'
   disposition: string | null
   seconds: number
   placed_at: string
 }
+interface HopperQueue {
+  campaign_id: number
+  campaign: string
+  lists: { id: number; name: string; active: boolean; order: string; leads: number; left: number }[]
+  agents_active: number
+  agents_signed_in: number
+  next: { number: string; state: string | null; list: number }[]
+  blockers: string[]
+}
 interface HopperResponse {
   summary: { ringing: number; target: number; answered_today: number; no_answer_today: number }
   calls: HopperCall[]
+  queue: HopperQueue[]
 }
 
 const summarize = (chosen: string[], all: string, short = (v: string) => v) =>
@@ -55,12 +66,14 @@ function CampaignRow({ campaign, options, url }: { campaign: CampaignSettings; o
     [timeout, setTimeoutValue] = useState(String(campaign.dial_timeout)),
     [zones, setZones] = useState<string[]>(campaign.time_zones),
     [states, setStates] = useState<string[]>(campaign.states),
+    [amd, setAmd] = useState(campaign.amd_enabled),
     [open, setOpen] = useState(false)
   useEffect(() => {
     setLevel(campaign.dial_level)
     setTimeoutValue(String(campaign.dial_timeout))
     setZones(campaign.time_zones)
     setStates(campaign.states)
+    setAmd(campaign.amd_enabled)
   }, [campaign])
   const calls = options.dial_levels.find((l) => l.level === level)?.calls ?? 0
   const toggle = (list: string[], value: string) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value])
@@ -68,7 +81,7 @@ function CampaignRow({ campaign, options, url }: { campaign: CampaignSettings; o
     mutationFn: () =>
       apiRequest(url + '/' + campaign.id, {
         method: 'PUT',
-        body: JSON.stringify({ dial_level: level, dial_timeout: Number(timeout), time_zones: zones, states }),
+        body: JSON.stringify({ dial_level: level, dial_timeout: Number(timeout), time_zones: zones, states, amd_enabled: amd }),
       }),
     onSuccess: async () => {
       notify('Dialer settings saved for ' + campaign.name)
@@ -84,7 +97,7 @@ function CampaignRow({ campaign, options, url }: { campaign: CampaignSettings; o
           <div className="dset-name">
             <strong>{campaign.name}</strong>
             <span className={'dset-state' + (campaign.ringing > 0 ? ' on' : '')}>
-              <i /> {campaign.ringing > 0 ? campaign.ringing + ' ringing' : campaign.saved ? 'Idle' : 'Not configured'}
+              <i /> {campaign.ringing > 0 ? campaign.ringing + ' ringing' : campaign.saved ? 'Idle' : 'Not configured'}{amd ? ' · AMD on' : ''}
             </span>
           </div>
         </td>
@@ -138,6 +151,10 @@ function CampaignRow({ campaign, options, url }: { campaign: CampaignSettings; o
                   ))}
                 </div>
               </div>
+              <label className="dset-pill" style={{ justifySelf: 'start' }}>
+                <input type="checkbox" checked={amd} onChange={() => setAmd(!amd)} />
+                <span>Detect answering machines (AMD). A machine is hung up and logged as the Answering machine disposition.</span>
+              </label>
               <p className="dset-hint">
                 This campaign rings <b>{calls}</b> {calls === 1 ? 'call' : 'calls'} together (level {level}) and gives up after {timeout} seconds. Change the dial level and dial timeout on Call Monitoring.
               </p>
@@ -165,7 +182,8 @@ function Hopper({ url }: { url: string }) {
   })
   if (query.isLoading) return <Skeleton />
   if (query.isError || !query.data) return <ErrorState message="Could not load the hopper." retry={() => void query.refetch()} />
-  const { summary, calls } = query.data
+  const { summary, calls, queue } = query.data
+  const waiting = queue.reduce((sum, c) => sum + c.next.length, 0)
   const elapsed = Math.max(0, Math.floor((now - query.dataUpdatedAt) / 1000))
   const ringing = calls.filter((call) => call.status === 'ringing'),
     finished = calls.filter((call) => call.status !== 'ringing')
@@ -174,9 +192,43 @@ function Hopper({ url }: { url: string }) {
       <div className="dset-tiles">
         <div><b>{summary.ringing}</b><span>Ringing now</span></div>
         <div><b>{summary.target}</b><span>Hopper target</span></div>
+        <div><b>{waiting}</b><span>Next in line</span></div>
         <div><b>{summary.answered_today}</b><span>Answered today</span></div>
         <div><b>{summary.no_answer_today}</b><span>No answer today (NA)</span></div>
       </div>
+      {queue.map((q) => (
+        <section key={q.campaign_id} className="rt-hopper dset-queue" aria-label={'Leads waiting for ' + q.campaign}>
+          <p className="rt-hopper-caption">
+            Leads waiting · {q.campaign} · agents Active {q.agents_active} of {q.agents_signed_in} signed in
+          </p>
+          {q.blockers.map((why) => <p key={why} className="dset-why" role="status">{why}</p>)}
+          <table>
+            <thead>
+              <tr>{['LEAD LIST', 'SWITCH', 'ORDER', 'LEADS', 'NOT CALLED YET'].map((h) => <th key={h}>{h}</th>)}</tr>
+            </thead>
+            <tbody>
+              {q.lists.length === 0 && <tr><td className="rt-hopper-empty" colSpan={5}>No lead list is attached to this campaign.</td></tr>}
+              {q.lists.map((l) => (
+                <tr key={l.id} className={l.active ? 'rt-answered' : ''}>
+                  <td>{l.name}</td><td>{l.active ? 'ON' : 'OFF'}</td><td>{l.order === 'random' ? 'Random' : 'From the top'}</td><td>{l.leads.toLocaleString()}</td><td>{l.left.toLocaleString()}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {q.next.length > 0 && (
+            <table>
+              <thead>
+                <tr>{['NEXT IN LINE', 'CUSTOMER', 'STATE'].map((h) => <th key={h}>{h}</th>)}</tr>
+              </thead>
+              <tbody>
+                {q.next.map((n, i) => (
+                  <tr key={i}><td>#{i + 1}</td><td>{n.number}</td><td>{n.state ?? '—'}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      ))}
       <section className="rt-hopper" aria-label="Calls ringing now">
         <p className="rt-hopper-caption">Calls ringing now · dialer · {ringing.length}</p>
         <table>
@@ -210,7 +262,7 @@ function Hopper({ url }: { url: string }) {
             )}
             {finished.map((call) => (
               <tr key={call.id} className={'rt-' + call.status}>
-                <td>{call.status === 'answered' ? 'ANSWERED' : 'NO ANSWER'}</td>
+                <td>{call.status === 'answered' ? 'ANSWERED' : call.status === 'machine' ? 'MACHINE' : 'NO ANSWER'}</td>
                 <td>{call.campaign}</td>
                 <td>{call.number}</td>
                 <td>{new Date(call.placed_at).toLocaleTimeString()}</td>

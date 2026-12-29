@@ -82,6 +82,18 @@ final class AsteriskCallProviderTest extends TestCase
         self::assertStringNotContainsString('Action: Redirect', $sent);
     }
 
+    public function test_cancelling_a_ringing_consult_hangs_up_only_that_extensions_channel_and_never_a_trunk(): void
+    {
+        $port = $this->server();
+        $provider = new AsteriskCallProvider(new AsteriskManager('127.0.0.1', $port, 'dialer', 'a-long-lab-secret'), new MockCallProvider(), 'dialer-out');
+        $provider->perform(7, 'warm-cancel', ['channel' => 'PJSIP/carrier-0000000b', 'room' => 'c-0123456789', 'consult_channel' => '', 'consult_prefix' => 'PJSIP/1002-']);
+        $provider->perform(7, 'warm-cancel', ['channel' => 'PJSIP/carrier-0000000b', 'room' => 'c-0123456789', 'consult_channel' => '', 'consult_prefix' => 'PJSIP/connectivo-']);
+        usleep(200000);
+        $sent = (string) file_get_contents($this->log);
+        self::assertStringContainsString('Action: Hangup|Channel: /^PJSIP\\/1002-[0-9a-f]{8}$/|Cause: 16', $sent);
+        self::assertSame(1, substr_count($sent, 'Action: Hangup'), 'a carrier trunk prefix is never turned into a hangup pattern');
+    }
+
     public function test_conference_hangup_sends_a_hangup_for_each_valid_channel_only(): void
     {
         $port = $this->server();
@@ -119,6 +131,17 @@ final class AsteriskCallProviderTest extends TestCase
         self::assertStringContainsString('Action: Login|Username: dialer|Secret: a-long-lab-secret', $sent);
         self::assertStringContainsString('Action: Originate|Channel: PJSIP/1001|Context: dialer-out|Exten: 15551234567|Priority: 1', $sent);
         self::assertStringContainsString('Action: Logoff', $sent);
+    }
+
+    public function test_a_manual_call_carries_only_the_caller_id_and_never_an_answering_machine_request(): void
+    {
+        $port = $this->server();
+        $provider = new AsteriskCallProvider(new AsteriskManager('127.0.0.1', $port, 'dialer', 'a-long-lab-secret'), new MockCallProvider(), 'dialer-out');
+        $provider->perform(7, 'click-to-call', ['extension' => '1001', 'destination' => '15551234567', 'caller_id' => '4425293660', 'amd' => true, 'amd_campaign' => 12]);
+        usleep(200000);
+        $log = (string) file_get_contents($this->log);
+        self::assertStringContainsString('Variable: DIALER_CID=4425293660', $log);
+        self::assertStringNotContainsString('AMD_ON', $log);
     }
 
     public function test_an_outside_transfer_sends_the_customer_to_the_trunk_context_with_the_callers_id(): void

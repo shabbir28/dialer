@@ -1,0 +1,683 @@
+{
+  "paths": {
+    "/api/v1/organizations/{organization}/amd": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/RequestId"
+        },
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Campaigns"
+        ],
+        "operationId": "getAmdSetup",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "The AMD setup checklist: five steps with their latest results (the API key is never returned)",
+        "responses": {
+          "200": {
+            "description": "The AMD setup checklist",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AmdSetupStatus"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/amd/checks/{step}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/RequestId"
+        },
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "in": "path",
+          "name": "step",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "register",
+              "connect"
+            ]
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Campaigns"
+        ],
+        "operationId": "runAmdCheck",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Run one check against AMDY.IO: register this server's IP (expects HTTP 200) or test the detection stream. Needs the key on the server (422 otherwise)",
+        "responses": {
+          "200": {
+            "description": "The AMD setup checklist",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AmdSetupStatus"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/amd/campaigns": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/RequestId"
+        },
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Campaigns"
+        ],
+        "operationId": "listAmdCampaigns",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Whole campaigns (only those you can see) with their AMD Active / Inactive switch and the machines met today",
+        "responses": {
+          "200": {
+            "description": "The campaigns with their AMD switch",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "maxItems": 2000,
+                      "items": {
+                        "$ref": "#/components/schemas/AmdCampaign"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Campaigns"
+        ],
+        "operationId": "setAllAmdCampaigns",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Switch AMD on or off, or choose which calls it listens to (auto, manual or both), for every campaign you can see",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "minProperties": 1,
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "calls": {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "manual",
+                      "both"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The campaigns with their AMD switch",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "maxItems": 2000,
+                      "items": {
+                        "$ref": "#/components/schemas/AmdCampaign"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/amd/campaigns/{campaign}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/RequestId"
+        },
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "in": "path",
+          "name": "campaign",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "put": {
+        "tags": [
+          "Campaigns"
+        ],
+        "operationId": "setAmdCampaign",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Switch AMD on or off, or choose which calls it listens to (auto, manual or both), for one whole campaign",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "minProperties": 1,
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "calls": {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "manual",
+                      "both"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The campaigns with their AMD switch",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "maxItems": 2000,
+                      "items": {
+                        "$ref": "#/components/schemas/AmdCampaign"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/amd/results": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/RequestId"
+        },
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Campaigns"
+        ],
+        "operationId": "listAmdResults",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "The last 25 AMD decisions (testing view): auto or manual, human or machine, the last four digits of the number",
+        "responses": {
+          "200": {
+            "description": "Recent AMD results",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "maxItems": 25,
+                      "items": {
+                        "$ref": "#/components/schemas/AmdResult"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AmdSetupStatus": {
+        "type": "object",
+        "required": [
+          "steps",
+          "ready"
+        ],
+        "properties": {
+          "steps": {
+            "type": "array",
+            "maxItems": 7,
+            "items": {
+              "type": "object",
+              "required": [
+                "step",
+                "number",
+                "ok",
+                "checked",
+                "http_status",
+                "message",
+                "result",
+                "checked_at",
+                "runnable",
+                "script_path"
+              ],
+              "properties": {
+                "step": {
+                  "type": "string",
+                  "enum": [
+                    "key",
+                    "register",
+                    "connect",
+                    "script",
+                    "database",
+                    "listener",
+                    "dialplan"
+                  ]
+                },
+                "number": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 7
+                },
+                "ok": {
+                  "type": "boolean"
+                },
+                "checked": {
+                  "type": "boolean"
+                },
+                "http_status": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "message": {
+                  "type": "string",
+                  "maxLength": 300
+                },
+                "result": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 120
+                },
+                "checked_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "runnable": {
+                  "type": "boolean"
+                },
+                "script_path": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "ready": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AmdCampaign": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "amd_enabled",
+          "machines_today",
+          "amd_calls"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "amd_enabled": {
+            "type": "boolean"
+          },
+          "machines_today": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "amd_calls": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "manual",
+              "both"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "AmdResult": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "cause",
+          "number",
+          "campaign",
+          "at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "manual"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "HUMAN",
+              "MACHINE",
+              "UNSURE"
+            ]
+          },
+          "cause": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "type": "string"
+          },
+          "campaign": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

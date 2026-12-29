@@ -8,6 +8,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
@@ -57,7 +58,16 @@ final class ApiErrors
             503 => 'service_unavailable',
             default => 'http_error',
         };
-        $response = ApiResponse::error($request, $status, $code, Response::$statusTexts[$status] ?? 'Request failed.');
+        $message = Response::$statusTexts[$status] ?? 'Request failed.';
+        if ($status === 401 && $request->hasSession()) {
+            // An administrator ended this browser's session from the live monitor: say so instead of a plain "unauthenticated".
+            $notice = Cache::get('forced_logout.'.$request->session()->getId());
+            if (is_array($notice) && is_string($notice['message'] ?? null)) {
+                $code = 'signed_out_by_admin';
+                $message = $notice['message'];
+            }
+        }
+        $response = ApiResponse::error($request, $status, $code, $message);
         if ($error instanceof HttpExceptionInterface) {
             foreach ($error->getHeaders() as $key => $value) {
                 if (in_array(strtolower($key), ['allow', 'retry-after', 'www-authenticate'], true)) {

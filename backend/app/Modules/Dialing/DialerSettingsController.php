@@ -37,7 +37,7 @@ final class DialerSettingsController
 
             return ['id' => (int) $campaign->id, 'name' => $campaign->name, 'saved' => $saved->has($campaign->id),
                 'dial_level' => $settings['dial_level'], 'dial_timeout' => $settings['dial_timeout'], 'time_zones' => $settings['time_zones'], 'states' => $settings['states'],
-                'hopper_target' => $settings['hopper_target'], 'ringing' => array_sum(array_map(fn (int $id): int => $ringing[$id] ?? 0, $group))];
+                'hopper_target' => $settings['hopper_target'], 'amd_enabled' => $settings['amd_enabled'], 'ringing' => array_sum(array_map(fn (int $id): int => $ringing[$id] ?? 0, $group))];
         })->values()->all();
 
         return ApiResponse::success($request, ['campaigns' => $data, 'options' => [
@@ -55,7 +55,8 @@ final class DialerSettingsController
                 ?? throw new NotFoundHttpException();
             $input = $request->validated();
             $values = ['dial_level' => $input['dial_level'], 'dial_timeout' => $input['dial_timeout'],
-                'time_zones' => json_encode(array_values($input['time_zones'])), 'states' => json_encode(array_values($input['states'])), 'updated_at' => now()];
+                'time_zones' => json_encode(array_values($input['time_zones'])), 'states' => json_encode(array_values($input['states'])), 'updated_at' => now()]
+                + (isset($input['amd_enabled']) ? ['amd_enabled' => $input['amd_enabled']] : []);
             $exists = DB::table('campaign_dialer_settings')->where('organization_id', $organization)->where('campaign_id', $row->id)->exists();
             if ($exists) {
                 DB::table('campaign_dialer_settings')->where('organization_id', $organization)->where('campaign_id', $row->id)->update($values);
@@ -70,17 +71,17 @@ final class DialerSettingsController
     }
 
     /** The calls the auto dialer put through lately, newest first: ringing now, answered, or rung out and disposed as No Answer. Numbers are masked. */
-    public function hopper(DialerSettingsRequest $request, int $organization): JsonResponse
+    public function hopper(DialerSettingsRequest $request, int $organization, HopperQueue $queue): JsonResponse
     {
         DirectoryAccess::scope($request->user(), $organization);
         abort_unless($request->user()->hasPermission('monitoring.manage', $organization), 403);
         $visible = $this->campaigns->ids($request->user(), $organization);
-        $base = fn () => DB::table('auto_dial_attempts as a')->where('a.organization_id', $organization)->whereIn('a.outcome', ['placed', 'answered', 'no_answer'])
+        $base = fn () => DB::table('auto_dial_attempts as a')->where('a.organization_id', $organization)->whereIn('a.outcome', ['placed', 'answered', 'no_answer', 'machine'])
             ->when($visible !== null, fn ($q) => $q->whereIn('a.campaign_id', $visible === [] ? [0] : $visible));
         $now = CarbonImmutable::now();
         $rows = $base()->leftJoin('campaigns as c', 'c.id', '=', 'a.campaign_id')->leftJoin('lead_records as r', 'r.id', '=', 'a.lead_record_id')
             ->where('a.created_at', '>', $now->subMinutes(self::HOPPER_MINUTES))->orderByDesc('a.id')->limit(100)
-            ->get(['a.id', 'a.number', 'a.outcome', 'a.ring_seconds', 'a.created_at', 'c.name as campaign', DB::raw("r.attributes->>'state' as state")]);
+            ->get(['a.id', 'a.number', 'a.outcome', 'a.disposition', 'a.ring_seconds', 'a.created_at', 'c.name as campaign', DB::raw("r.attributes->>'state' as state")]);
         $rungOut = "a.created_at <= now() - (coalesce(a.ring_seconds, 37) * interval '1 second')";
         $today = $base()->where('a.created_at', '>=', $now->startOfDay())
             ->selectRaw("case when a.outcome = 'placed' and $rungOut then 'no_answer' else a.outcome end as result, count(*) as total")->groupBy('result')->pluck('total', 'result');
@@ -88,18 +89,23 @@ final class DialerSettingsController
         // Every whole campaign in view counts at its saved dial level, or level 1 when nobody set it.
         $levels = DB::table('campaign_dialer_settings')->where('organization_id', $organization)->pluck('dial_level', 'campaign_id');
         $target = 0;
+        $roots = [];
         foreach ($this->campaigns->scope(DB::table('campaigns')->where('organization_id', $organization)->whereNull('archived_at')->whereNull('parent_id'), $request->user(), $organization)->pluck('id') as $id) {
             $target += CampaignDialerSettings::hopperTarget((int) ($levels[$id] ?? 1));
+            $roots[] = (int) $id;
         }
 
+        $waiting = $queue->forCampaigns($organization, $roots);
+
         return ApiResponse::success($request, [
+            'queue' => $waiting,
             'summary' => ['ringing' => $ringing, 'target' => $target, 'answered_today' => (int) ($today['answered'] ?? 0), 'no_answer_today' => (int) ($today['no_answer'] ?? 0)],
             'calls' => $rows->map(function (object $row) use ($now): array {
                 $ringing = $this->ringing($row, $now);
 
                 return ['id' => (int) $row->id, 'campaign' => $row->campaign ?? 'Unknown campaign', 'number' => '••••'.substr((string) $row->number, -4), 'state' => $row->state,
-                    'status' => $ringing ? 'ringing' : ($row->outcome === 'answered' ? 'answered' : 'no_answer'),
-                    'disposition' => $row->outcome === 'answered' ? null : ($ringing ? null : 'NA'),
+                    'status' => $ringing ? 'ringing' : ($row->outcome === 'answered' ? 'answered' : ($row->outcome === 'machine' ? 'machine' : 'no_answer')),
+                    'disposition' => $row->outcome === 'machine' ? ($row->disposition ?? MachineDisposition::FALLBACK) : ($row->outcome === 'answered' ? null : ($ringing ? null : 'NA')),
                     'seconds' => $ringing ? max(0, (int) CarbonImmutable::parse($row->created_at)->diffInSeconds($now, true)) : 0,
                     'placed_at' => CarbonImmutable::parse($row->created_at)->utc()->toISOString()];
             })->values()->all(),

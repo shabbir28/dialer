@@ -132,7 +132,7 @@ function ExtensionPicker({ options, value, onChange, query: typed, onQuery }: { 
             </button>
           </li>
         ))}
-        {shown.length === 0 && <li className="text-muted">{needle ? 'No user matches ' + needle + '.' : 'No users.'}</li>}
+        {shown.length === 0 && needle && <li className="text-muted">{'No user matches ' + needle + '.'}</li>}
       </ul>
     </div>
   )
@@ -189,7 +189,9 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const canReadHistory = allows('call_history')
   const phoneOnly = !agent && session?.role.startsWith('custom:') === true && session.permissions.every(item => item === 'softphone.read')
   const canDispatch = !!agent || session?.role === 'agent' || session?.permissions.includes('agents.read') === true || session?.role.startsWith('custom:') === true
-  const [wanted, setMode] = useState<'active' | 'manual'>('active')
+  // The agent's choice between Active and Manual survives a refresh of the page (kept in this browser, per person and workspace).
+  const modeKey = 'softphone.mode.' + org + '.' + (session?.id ?? '')
+  const [wanted, setMode] = useState<'active' | 'manual'>(() => { try { return localStorage.getItem(modeKey) === 'manual' ? 'manual' : 'active' } catch { return 'active' } })
   const [autoCall, setAutoCall] = useState(false)
   const [autoNotice, setAutoNotice] = useState('')
   const assignment = useQuery({
@@ -233,6 +235,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     enabled: assignment.isSuccess,
     queryFn: async ({ signal }) => (await apiRequest<{ settings: Record<string, string> | null; group: Record<string, string> | null; validator?: boolean; inbound_answer?: 'direct' | 'ring' }>(base + '/campaign-settings', { signal })).data,
   })
+  const campaignRulesRef = useRef(campaignRules.data)
+  campaignRulesRef.current = campaignRules.data
   const rules = campaignRules.data?.settings ?? null
   // The user group's transfer options (null: the group was not set up on the VICIdial screens, so nothing is hidden).
   const blindAllowed = campaignRules.data?.group?.agent_xfer_blind_transfer !== 'N'
@@ -423,6 +427,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const phoneDetails = webrtc.data?.data
   const browser = useBrowserPhone(canUseBrowserPhone && phoneDetails?.extension === extension?.number ? phoneDetails : undefined, {
     acceptsInvites: () => ready && !pauseRequested.current && !changingControls,
+    // A person whose calls connect directly is never offered a second call: it goes on to the queue or another agent at once.
+    offersWaiting: () => campaignRulesRef.current?.inbound_answer !== 'direct',
     canOffer: () => offerReady && !pauseRequested.current,
     confirmOffer: async (auto) => {
       // A call the auto dialer hands over is answered at once when this screen already knows the member is ready: no round trip first.
@@ -811,8 +817,11 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     browser.applyNoiseReduction(next)
   }
   // Ringing tone made in this browser every 3 seconds for as long as the call is not connected: until the customer picks up.
+  // Two rules: the ringing-back tone belongs to calls the agent dials by hand (never to a call that connects by itself), and the
+  // ringtone of a call coming in sounds only while the agent is free; a call that waits behind a running call never makes a sound.
   useEffect(() => {
     if (!liveMode || (phase !== 'ringing' && phase !== 'dialing' && phase !== 'incoming') || browser.waiting) return
+    if (phase === 'incoming' ? browser.state === 'in-call' : directionRef.current !== 'outbound') return
     // A call coming in has its own ringtone (a short melody); a call going out plays the usual ringing-back tone.
     const tone = () => {
       if (phase !== 'incoming') { play([440, 480], 1000); return }
@@ -823,16 +832,16 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     tone()
     const ring = window.setInterval(tone, phase === 'incoming' ? 4600 : 3000)
     return () => { window.clearInterval(ring); play.silence() }
-  }, [liveMode, phase, sound, !!browser.waiting]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [liveMode, phase, sound, !!browser.waiting, browser.state]) // eslint-disable-line react-hooks/exhaustive-deps
   // One small beep when a call ends (never a ring).
   const lastPhase = useRef<Phase>('idle')
   useEffect(() => {
     if (phase === 'wrapup' && lastPhase.current !== 'wrapup') play([620], 110)
     lastPhase.current = phase
   }, [phase]) // eslint-disable-line react-hooks/exhaustive-deps
-  // A call that waits while the agent is on a call: one very short, soft beep and nothing else (no ringing of any kind).
+  // A call that waits while the agent is on a call makes no sound at all (no ring, no beep): the banner on the screen is the only sign.
   const waitingFrom = browser.waiting?.from
-  useEffect(() => { if (waitingFrom) play.note(988, 0, 160, 0.03) }, [waitingFrom]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (waitingFrom) play.silence() }, [waitingFrom]) // eslint-disable-line react-hooks/exhaustive-deps
   const answeredAt = call?.answeredAt
   useEffect(() => {
     if (phase !== 'connected' || !answeredAt) return
@@ -994,6 +1003,10 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     controls.mutate({ paused: true, ...(code ? { pause_code: code } : {}) }, { onSettled: () => { pauseRequested.current = false } })
   }
 
+  function rememberMode(next: 'active' | 'manual') {
+    try { localStorage.setItem(modeKey, next) } catch { /* the choice then lasts for this visit only */ }
+  }
+
   function changeMode(next: DialMode) {
     setAutoNotice('')
     if (next === 'pause') {
@@ -1001,9 +1014,10 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       if (pauseCodes.data?.codes.length) { setPauseCode(pauseCodes.data.codes[0]?.code ?? ''); setPausePicking(true); return }
       pauseNow(null)
     } else if (paused) {
-      controls.mutate({ paused: false }, { onSuccess: () => setMode(next) })
+      controls.mutate({ paused: false }, { onSuccess: () => { setMode(next); rememberMode(next) } })
     } else {
       setMode(next)
+      rememberMode(next)
     }
   }
 
@@ -1076,7 +1090,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       {assignment.isError && <ErrorState message={assignment.error.message} retry={() => void assignment.refetch()} />}
       <div className="phone-layout">
         <SoftphoneQueue org={org} onTake={() => { takeAt.current = Date.now() }} auto={offerReady && !pauseRequested.current} manual={validator} ready={offerReady && !pauseRequested.current}
-          incoming={phase === 'connected' && browser.waiting ? { from: maskNumber(browser.waiting.from), busy: requestingAction, onReject: () => browser.rejectWaiting(), onAccept: () => void acceptWaitingCall() } : undefined}
+          incoming={phase === 'connected' && browser.waiting && !directAnswer ? { from: maskNumber(browser.waiting.from), busy: requestingAction, onReject: () => browser.rejectWaiting(), onAccept: () => void acceptWaitingCall() } : undefined}
           ringing={phase === 'incoming' && call ? { from: maskNumber(call.number), onAccept: answer, onReject: () => void declineRinging() } : undefined} />
         <section className="panel phone" aria-label="Phone">
           <header>

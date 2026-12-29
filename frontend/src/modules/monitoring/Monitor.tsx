@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Headphones, Square } from 'lucide-react'
+import { Headphones, LogOut, Square } from 'lucide-react'
 import { apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 import { ErrorState, Skeleton } from '../../ui'
@@ -31,7 +31,7 @@ const LEGEND: [string, string][] = [
   ['ringing', 'Agent phone ringing / dialing'], ['dispo', 'Agent in disposition (wrap-up)'], ['call-1', 'Agent on call > 1 minute'], ['paused', 'Agent Paused'],
   ['paused-5', 'Agent Paused > 5 minutes'], ['email', 'Agent in email'], ['ready-1', 'Agent waiting for call > 1 minute'],
   ['call-10', 'Agent on call > 10 seconds'], ['notready', 'Agent phone not ready'], ['call-5', 'Agent on call > 5 minutes'],
-  ['paused-1', 'Agent Paused > 1 minute'], ['threeway', 'Agent in 3-WAY > 10 seconds'], ['dead', 'Agent on a dead call'],
+  ['paused-1', 'Agent Paused > 1 minute'], ['threeway', 'Agent in 3-WAY > 10 seconds'], ['dead', 'Dead air: the customer says nothing'],
 ]
 
 export default function Monitor() {
@@ -92,6 +92,14 @@ export default function Monitor() {
   const phoneDetails = useQuery({ queryKey: ['listen-phone', orgId, session?.id], enabled: canListen && !!orgId, retry: false,
     queryFn: ({ signal }) => apiRequest<BrowserPhoneDetails>('/api/v1/organizations/' + orgId + '/softphone/webrtc', { signal }).then((r) => r.data) })
   // The listening phone registers only while a listen is wanted, so it never takes the supervisor's own softphone registration away.
+  // Emergency logout: ends the agent's sessions at once, hangs up their phone and clears their status.
+  const canLogout = !!session?.permissions.some((p) => ['identity.sessions.revoke', 'identity.users.manage_team', 'identity.users.manage'].includes(p))
+  const [logoutNote, setLogoutNote] = useState('')
+  const logout = useMutation({
+    mutationFn: (agentId: number) => apiRequest<{ agent: string; hung_up: number }>('/api/v1/organizations/' + orgId + '/monitoring/agents/' + agentId + '/logout', { method: 'POST', body: '{}' }).then((r) => r.data),
+    onSuccess: (result) => { setLogoutNote(result.agent + ' was logged out.'); void cache.invalidateQueries({ queryKey: ['monitoring-main', session?.id, orgId] }) },
+    onError: (error) => setLogoutNote(error instanceof Error ? error.message : 'Could not log the agent out.'),
+  })
   const [wantListen, setWantListen] = useState(false)
   const [waitingFor, setWaitingFor] = useState<number | null>(null)
   const listenPhone = useListenPhone(phoneDetails.data, canListen && wantListen)
@@ -137,21 +145,27 @@ export default function Monitor() {
   const validators = report.agents.filter(isValidator)
   const mainAgents = report.agents.filter((a) => !isValidator(a))
   const ringBots = [...new Set(report.ringing_calls.map((c) => c.bot).filter((b): b is string => !!b))]
+  const autoAgents = report.agents.filter((a) => a.source === 'session' && !isValidator(a))
+  const nobodyActive = report.settings.auto_dial && autoAgents.length > 0 && autoAgents.every((a) => a.mode !== 'active')
   const agentTable = (rows: typeof report.agents, empty: string) => (
     <table>
-      <thead><tr>{[...['STATION', 'USER', 'TEAM', 'STATUS', 'MM:SS', 'CAMPAIGN', 'CALLS', 'CUSTOMER', 'BOT', 'USER GROUP'], ...(canListen ? ['LISTEN'] : [])].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+      <thead><tr>{[...['STATION', 'USER', 'TEAM', 'STATUS', 'MM:SS', 'CAMPAIGN', 'CALLS', 'CUSTOMER', 'BOT', 'USER GROUP'], ...(canListen ? ['LISTEN'] : []), ...(canLogout ? ['LOGOUT'] : [])].map((h) => <th key={h}>{h}</th>)}</tr></thead>
       <tbody>
-        {rows.length === 0 && empty && <tr><td className="rt-empty" colSpan={canListen ? 11 : 10}>{empty}</td></tr>}
+        {rows.length === 0 && empty && <tr><td className="rt-empty" colSpan={10 + (canListen ? 1 : 0) + (canLogout ? 1 : 0)}>{empty}</td></tr>}
         {rows.map((a) => {
           const seconds = a.seconds + elapsed
           return (
-            <tr key={a.id} className={'tone-' + tone(a.status, seconds)}>
-              <td>{a.station ?? '—'}</td><td>{a.user}</td><td>{a.team ?? '—'}</td><td>{a.status}{a.pause_code ? ' · ' + a.pause_code : ''}</td><td>{clock(seconds)}</td>
+            <tr key={a.id} className={'tone-' + (a.status === 'INCALL' && a.dead_air ? 'dead' : tone(a.status, seconds))}>
+              <td>{a.station ?? '—'}</td><td>{a.user}</td><td>{a.team ?? '—'}</td><td>{a.status}{a.pause_code ? ' · ' + a.pause_code : ''}{a.status === 'INCALL' && a.dead_air ? ' · DEAD AIR' : ''}{a.source === 'session' && report.settings.auto_dial ? (a.mode === 'active' ? ' · ACTIVE' : ' · MANUAL') : ''}</td><td>{clock(seconds)}</td>
               <td>{a.campaign ?? '—'}</td><td>{a.calls}</td><td>{a.customer ?? '—'}</td><td>{a.bot ?? '—'}</td><td>{a.in_groups ?? '—'}</td>
               {canListen && <td className="rt-listen-cell">{a.status === 'INCALL' && a.id.startsWith('user:')
                 ? <button type="button" className="rt-listen-btn" title={'Listen to ' + a.user} aria-label={'Listen to ' + a.user}
                     disabled={listen.isPending || wantListen || listenPhone.state === 'listening' || phoneDetails.isPending}
                     onClick={() => startListen(Number(a.id.slice(5)))}><Headphones size={14} aria-hidden /></button>
+                : null}</td>}
+              {canLogout && <td className="rt-listen-cell">{a.id.startsWith('user:')
+                ? <button type="button" className="rt-listen-btn" title={'Emergency logout ' + a.user} aria-label={'Emergency logout ' + a.user} disabled={logout.isPending}
+                    onClick={() => { if (window.confirm('Log ' + a.user + ' out now? Their call is hung up and they must sign in again.')) logout.mutate(Number(a.id.slice(5))) }}><LogOut size={14} aria-hidden /></button>
                 : null}</td>}
             </tr>
           )
@@ -165,6 +179,7 @@ export default function Monitor() {
 
   return (
     <div className="rt-page" aria-label="Live monitoring">
+      {logoutNote && <p className="rt-note" role="status">{logoutNote}</p>}
       <section className="rt-bar">
         <Link className="rt-back" to="/dashboard">← Call Monitoring</Link>
         <h1 className="rt-title">Real-Time Main Report: <span>{report.scope.label}</span></h1>
@@ -253,6 +268,7 @@ export default function Monitor() {
               : <span>{listenPhone.problem || (wantListen && !listenNote ? (listenReady ? 'Your softphone is ringing…' : 'Connecting your listening phone…') : listenNote)}</span>}
           </div>
         )}
+        {nobodyActive && <p className="rt-note" role="status">Auto-dial is ON but every agent is in Manual mode, so no calls go out. Calls start when an agent switches the softphone to Active.</p>}
         <p className="rt-caption">Agents Time On Calls · {agentsLabel} · {new Date(now).toLocaleString()}</p>
         <div className={validators.length ? 'rt-split' : undefined}>
           {agentTable(mainAgents, 'No agents are logged in.')}

@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Who a member may transfer a call to, from the Transfer page: the destination campaign or user group set for the
  * member's own user group (or, without one, for the member's campaign). Only the people assigned to that destination are
- * offered. A member whose campaigns have no transfer route is not restricted.
+ * offered. A member who works in a campaign but whose group and campaign have no transfer route (the Transfer page says
+ * "None") is offered nobody. A member with no campaign at all (a Super Admin, say) is not restricted.
  */
 final class TransferRouting
 {
@@ -22,9 +23,6 @@ final class TransferRouting
             return null;
         }
         $routes = DB::table('campaign_transfer_routes')->where('organization_id', $organization)->pluck('target_campaign_id', 'source_campaign_id');
-        if ($routes->isEmpty()) {
-            return null;
-        }
         // The member's own user group comes first; the campaign above it is the fallback.
         $target = null;
         foreach ($mine->filter(fn ($row): bool => $row->parent_id !== null) as $group) {
@@ -35,11 +33,11 @@ final class TransferRouting
             $target ??= $row->parent_id !== null ? ($routes[$row->parent_id] ?? null) : null;
         }
         if ($target === null) {
-            return null;
+            return [];
         }
         $destination = DB::table('campaigns')->where('organization_id', $organization)->where('id', $target)->whereNull('archived_at')->first(['id', 'parent_id']);
         if ($destination === null) {
-            return null;
+            return [];
         }
         $ids = [(int) $destination->id];
         if ($destination->parent_id === null) {

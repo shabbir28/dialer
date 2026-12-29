@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace App\Modules\CallControl;
 
 use App\Modules\Workspace\ConfigurationRecord;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use App\Modules\Dialing\MachineDisposition;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Turns call-server events into the workspace's call records and legs, so Live Calls and the softphone can follow a
@@ -21,7 +24,7 @@ final class LiveCallTracker
     /** @var array<string, int|null> extension number => organization id */
     private array $owners = [];
 
-    public function __construct(private readonly CallEventBroadcaster $stream, private readonly ?ConferenceHangup $conference = null) {}
+    public function __construct(private readonly CallEventBroadcaster $stream, private readonly ?ConferenceHangup $conference = null, private readonly ?\App\Modules\Provider\CallProvider $provider = null) {}
 
     /** @param array<string, string> $event */
     public function handle(array $event): void
@@ -35,8 +38,135 @@ final class LiveCallTracker
             'Hangup' => $this->hangup($event),
             'ConfbridgeJoin' => $this->room($event, true),
             'ConfbridgeLeave' => $this->room($event, false),
+            'UserEvent' => $this->userEvent($event),
+            'ChannelTalkingStart', 'ChannelTalkingStop' => $this->customerHeard($event),
             default => null,
         };
+    }
+
+    /**
+     * The dialplan reports an answering machine with UserEvent(AmdMachine,Queue: ${EXTEN},Number: ${AUTO_DEST}) just before it hangs up.
+     * The auto-dial attempt becomes "machine" and gets the campaign's machine disposition, since no agent will ever see the call.
+     *
+     * @param array<string, string> $event
+     */
+    private function userEvent(array $event): void
+    {
+        if (($event['UserEvent'] ?? '') === 'AmdResult') {
+            $this->amdResult($event);
+
+            return;
+        }
+        if (($event['UserEvent'] ?? '') === 'DeadAirWatch') {
+            // The dialplan switched TALK_DETECT on for this call's customer channel: only such calls are judged for dead air.
+            if (($linked = (string) ($event['Linkedid'] ?? '')) !== '') {
+                Cache::put('dead_air.watch.'.$linked, true, 14400);
+            }
+
+            return;
+        }
+        if (($event['UserEvent'] ?? '') !== 'AmdMachine' || preg_match('/^org([1-9][0-9]*)support$/D', (string) ($event['Queue'] ?? ''), $match) !== 1) {
+            return;
+        }
+        $digits = preg_replace('/\D/', '', (string) ($event['Number'] ?? '')) ?? '';
+        if (strlen($digits) < 7) {
+            return;
+        }
+        $organization = (int) $match[1];
+        // The ring timer may have called the attempt "no answer" just before the machine was recognised, so that counts as well.
+        $attempt = DB::table('auto_dial_attempts')->where('organization_id', $organization)->whereIn('outcome', ['placed', 'no_answer'])
+            ->whereRaw('right(number, 10) = ?', [substr($digits, -10)])->where('created_at', '>', now()->subMinutes(3))->orderByDesc('id')->first(['id', 'campaign_id']);
+        if ($attempt === null) {
+            return;
+        }
+        DB::table('auto_dial_attempts')->where('id', $attempt->id)->update(['outcome' => 'machine',
+            'disposition' => MachineDisposition::label($organization, $attempt->campaign_id === null ? null : (int) $attempt->campaign_id)]);
+        Log::info('auto_dial.machine', ['organization' => $organization, 'attempt' => (int) $attempt->id]);
+    }
+
+    /**
+     * What AMD decided on a call, for the AMD screen while it is being tested: UserEvent(AmdResult,Kind: auto|manual,Org: <id> or Queue: org<N>support,
+     * Campaign: <id>,Number: <digits>,Status: HUMAN|MACHINE,Cause: ...). Only the last four digits of the number are kept.
+     *
+     * @param array<string, string> $event
+     */
+    private function amdResult(array $event): void
+    {
+        $kind = (string) ($event['Kind'] ?? '');
+        $status = strtoupper((string) ($event['Status'] ?? ''));
+        $organization = preg_match('/^org([1-9][0-9]*)support$/D', (string) ($event['Queue'] ?? ''), $match) === 1 ? (int) $match[1] : (int) ($event['Org'] ?? 0);
+        if (! in_array($kind, ['auto', 'manual'], true) || ! in_array($status, ['HUMAN', 'MACHINE', 'UNSURE'], true) || $organization < 1 || ! DB::table('organizations')->where('id', $organization)->exists()) {
+            return;
+        }
+        $digits = preg_replace('/\D/', '', (string) ($event['Number'] ?? '')) ?? '';
+        $campaign = (int) ($event['Campaign'] ?? 0);
+        if ($campaign < 1 && $kind === 'auto' && strlen($digits) >= 7) {
+            $campaign = (int) DB::table('auto_dial_attempts')->where('organization_id', $organization)->whereRaw('right(number, 10) = ?', [substr($digits, -10)])->orderByDesc('id')->value('campaign_id');
+        }
+        DB::table('amd_results')->insert(['organization_id' => $organization, 'campaign_id' => $campaign > 0 ? $campaign : null, 'kind' => $kind, 'status' => $status,
+            'cause' => substr(preg_replace('/[^A-Za-z0-9_ -]/', '', (string) ($event['Cause'] ?? '')) ?? '', 0, 40) ?: null, 'number_tail' => $digits !== '' ? substr($digits, -4) : null, 'created_at' => now()]);
+    }
+
+    /** The call server heard the customer's side of a call (ChannelTalkingStart/Stop on the carrier channel). Nothing but the time is kept. */
+    private function customerHeard(array $event): void
+    {
+        $name = $this->channel((string) ($event['Channel'] ?? ''));
+        $linked = (string) ($event['Linkedid'] ?? '');
+        if ($name === null || ! $this->isTrunk($name) || $linked === '') {
+            return;
+        }
+        Cache::put('dead_air.spoke.'.$linked, time(), 14400);
+        Cache::put('dead_air.heard', time(), 86400);
+    }
+
+    /**
+     * Dead air: a call with an agent (or bot) and the customer both connected, where the customer has not been heard since the call
+     * connected. The agent's row turns black after dead_air_show_seconds and the customer's channel is hung up after dead_air_hangup_seconds.
+     * Only calls the dialplan armed are judged, and only while the call server is known to report talking at all, so a missing
+     * permission or dialplan never hangs up a call.
+     */
+    public function deadAirSweep(): void
+    {
+        $show = (int) config('dialer.dead_air_show_seconds');
+        $hangup = (int) config('dialer.dead_air_hangup_seconds');
+        if ($show <= 0 || (int) Cache::get('dead_air.heard', 0) < time() - 86400) {
+            return;
+        }
+        foreach (DB::table('call_records')->where('state', 'active')->where('started_at', '>=', now()->subHours(3))->get(['id', 'organization_id', 'correlation_id', 'dead_air_at']) as $call) {
+            $linked = (string) $call->correlation_id;
+            if (! Cache::has('dead_air.watch.'.$linked)) {
+                continue;
+            }
+            // The call server marks answered_at on the leg that was dialed: the customer's trunk leg on a call the agent placed, the agent's leg
+            // on a call that came in or was queued. Either way the call is connected from the latest answer, and needs two open legs.
+            $open = DB::table('call_legs')->where('call_id', $call->id)->whereNull('ended_at')->get(['leg_ref', 'answered_at', 'started_at']);
+            $customer = $open->first(fn (object $leg): bool => ($peer = $this->channel((string) $leg->leg_ref)) !== null && $this->isTrunk($peer));
+            $answered = $open->filter(fn (object $leg): bool => $leg->answered_at !== null);
+            if ($customer === null || $open->count() < 2 || $answered->isEmpty()) {
+                continue;
+            }
+            $since = $answered->map(fn (object $leg): int => Carbon::parse($leg->answered_at)->timestamp)->max();
+            $silent = time() - $since;
+            // Once the customer has said anything since they answered (even a "hello" before the agent connected), the call is never dead air.
+            $dead = $silent >= $show && (int) Cache::get('dead_air.spoke.'.$linked, 0) < Carbon::parse($customer->answered_at ?? $customer->started_at)->timestamp - 1;
+            if ($dead && $call->dead_air_at === null) {
+                DB::table('call_records')->where('id', $call->id)->update(['dead_air_at' => now()]);
+                Log::info('call.dead_air', ['organization' => (int) $call->organization_id, 'call' => (int) $call->id, 'silent_seconds' => $silent]);
+                $this->touchById((int) $call->id);
+            } elseif (! $dead && $call->dead_air_at !== null) {
+                DB::table('call_records')->where('id', $call->id)->update(['dead_air_at' => null]);
+                $this->touchById((int) $call->id);
+            }
+            if ($dead && $hangup > 0 && $silent >= $hangup && $this->provider !== null && ! Cache::has('dead_air.hung.'.$linked)) {
+                Cache::put('dead_air.hung.'.$linked, true, 600);
+                try {
+                    $this->provider->perform((int) $call->organization_id, 'queue-hangup', ['channel' => (string) $customer->leg_ref]);
+                    Log::info('call.dead_air_hangup', ['organization' => (int) $call->organization_id, 'call' => (int) $call->id]);
+                } catch (\Throwable $failure) {
+                    Log::warning('call.dead_air_hangup_failed', ['reason' => class_basename($failure)]);
+                }
+            }
+        }
     }
 
     /** Closes calls that were never reported as finished, for example when the listener was stopped mid-call. */
@@ -184,6 +314,7 @@ final class LiveCallTracker
             return;
         }
         $this->customerLeftWhileWaiting($channel);
+        $this->conferenceChannelHungUp($channel);
         // The hangup cause (Q.850) says why the leg ended: busy, no answer, rejected, no route, network failure and so on. A leg the
         // dial result already closed (not answered) still gets it.
         $cause = isset($event['Cause']) && ctype_digit((string) $event['Cause']) ? (int) $event['Cause'] : null;
@@ -275,14 +406,33 @@ final class LiveCallTracker
         if ($joined && $this->isTrunk((string) $this->channel($channel))) {
             Cache::put('confroom:'.$channel, $room, 7200);
         }
-        // The customer (a carrier leg) has left the transfer conference: whoever is still in it is on an empty call.
-        if (! $joined && str_starts_with($room, 'c-') && $members !== [] && $this->isTrunk((string) $this->channel($channel))) {
-            $this->conference?->channels($members);
+        // Leaving a room is not a hang-up: the agent and the customer are also moved from one consult room to the next one
+        // (a second consult), and cancelling a consult takes the consulted person out. Only a channel that really hangs up
+        // decides what happens to the others (see conferenceChannelHungUp). Remember where the channel last was.
+        if ($joined) {
+            Cache::forget('confleft:'.$channel);
+        } else {
+            Cache::put('confleft:'.$channel, $room, 600);
         }
-        // The other way round: the agent and the person transferred to have both gone and only the customer (a carrier leg)
-        // is left in the room. Nobody can talk to them, so they get a hang-up instead of waiting alone with music.
-        if (! $joined && str_starts_with($room, 'c-') && count($members) === 1 && ! $this->isTrunk((string) $this->channel($channel))
-            && $this->isTrunk((string) $this->channel($members[0]))) {
+    }
+
+    /**
+     * A channel that was in a transfer consult room has hung up (a Hangup event follows its ConfbridgeLeave; a move to another
+     * room has none). If it was the customer (a carrier leg), whoever is still in the room is on an empty call and is hung up. If it
+     * was the agent or the person transferred to and only the customer is left, the customer is hung up as well. When the agent and
+     * the person consulted are both there with the customer, nobody is hung up.
+     */
+    private function conferenceChannelHungUp(string $channel): void
+    {
+        $room = Cache::pull('confleft:'.$channel);
+        if (! is_string($room) || ! str_starts_with($room, 'c-')) {
+            return;
+        }
+        $members = array_values(array_diff((array) Cache::get('confbridge:'.$room, []), [$channel]));
+        $trunk = $this->isTrunk((string) $this->channel($channel));
+        if ($trunk && $members !== []) {
+            $this->conference?->channels($members);
+        } elseif (! $trunk && count($members) === 1 && $this->isTrunk((string) $this->channel($members[0]))) {
             $this->conference?->channels($members);
         }
     }

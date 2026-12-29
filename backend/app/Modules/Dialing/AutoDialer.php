@@ -34,8 +34,8 @@ final class AutoDialer
     private const RING_SECONDS = 37;
     /** The most calls placed for one campaign in one round, so a round stays short. */
     private const BURST = 30;
-    private const RETRY_MINUTES = 60;
-    private const MAX_ATTEMPTS = 3;
+    public const RETRY_MINUTES = 60;
+    public const MAX_ATTEMPTS = 3;
     /** A number the compliance check refused (calling hours closed, Do Not Call) is looked at again later, but is not counted as a call attempt. */
     private const MAX_REFUSALS = 12;
     private const CANDIDATES = 25;
@@ -144,7 +144,7 @@ final class AutoDialer
     }
 
     /** @return list<array{user: int, extension: string|null, ready: bool, available: bool}> the campaign's agents who are signed in */
-    private function agents(int $organization, int $campaign): array
+    public function agents(int $organization, int $campaign): array
     {
         $ids = DB::table('campaigns')->where('organization_id', $organization)->where(fn ($q) => $q->where('id', $campaign)->orWhere('parent_id', $campaign))->pluck('id')->all();
         $since = now()->subSeconds(self::ONLINE_SECONDS)->timestamp;
@@ -283,7 +283,8 @@ final class AutoDialer
                     $outcome = 'refused';
                 } else {
                     $ref = $this->provider->perform($organization, 'auto-dial', ['destination' => $number,
-                        'caller_id' => (string) config('dialer.auto_dial.caller_id'), 'ring_seconds' => $ring] + ($bot === null ? [] : ['bot_did' => $bot['did'], 'bot_endpoint' => $bot['endpoint']]))['provider_ref'];
+                        'caller_id' => (string) config('dialer.auto_dial.caller_id'), 'ring_seconds' => $ring]
+                        + ($bot === null ? (($saved['amd_enabled'] ?? false) && in_array($saved['amd_calls'] ?? 'auto', ['auto', 'both'], true) ? ['amd' => true] : []) : ['bot_did' => $bot['did'], 'bot_endpoint' => $bot['endpoint']]))['provider_ref'];
                     $outcome = 'placed';
                 }
             } catch (ValidationException) {

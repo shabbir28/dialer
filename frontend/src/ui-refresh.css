@@ -8,9 +8,14 @@
   :root .shell { --sidebar: 252px; transition: grid-template-columns .18s ease; }
   :root .shell.is-collapsed { --sidebar: 64px; }
   :root .shell > .sidebar {
-    position: fixed; top: 0; left: 8px; bottom: 0; height: 100dvh; max-height: 100dvh; width: var(--sidebar); z-index: 30;
+    position: fixed; top: 0; left: 0; bottom: 0; height: 100dvh; max-height: 100dvh; width: var(--sidebar); z-index: 30;
     overflow: hidden; align-self: auto; transition: width .18s ease;
   }
+  :root .shell > .workspace-body { grid-column: 2; }
+}
+@media (min-width: 701px) and (max-width: 1000px) {
+  :root .shell, :root .shell.is-collapsed { --sidebar: 68px; }
+  :root .shell > .sidebar { position: fixed; top: 0; left: 0; bottom: 0; height: 100dvh; max-height: 100dvh; width: var(--sidebar); z-index: 30; overflow: hidden; align-self: auto; }
   :root .shell > .workspace-body { grid-column: 2; }
 }
 @media (min-width: 1561px) { :root .shell:not(.is-collapsed) { --sidebar: 268px; } }

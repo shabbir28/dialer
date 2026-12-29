@@ -21,6 +21,7 @@ final class DialerSettingsRequest extends ApiRequest
         return match ($this->route()->getName()) {
             'dialer-settings.update' => [
                 'dial_level' => ['required', 'integer:strict', 'between:'.CampaignDialerSettings::MIN_LEVEL.','.CampaignDialerSettings::MAX_LEVEL],
+                'amd_enabled' => ['sometimes', 'boolean:strict'],
                 'dial_timeout' => ['required', 'integer:strict', 'between:'.CampaignDialerSettings::MIN_TIMEOUT.','.CampaignDialerSettings::MAX_TIMEOUT],
                 'time_zones' => ['present', 'array', 'max:'.count(UsTimeZones::keys())],
                 'time_zones.*' => ['string', 'distinct', Rule::in(UsTimeZones::keys())],

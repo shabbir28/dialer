@@ -111,6 +111,17 @@ final class ConfigurationController
                         // One disposition can serve several campaigns: campaign_id is the main one, campaign_ids the others.
                         $all = array_values(array_unique(array_map('intval', array_filter([$fields['campaign_id'] ?? null, ...($fields['campaign_ids'] ?? [])]))));
                         unset($fields['campaign_id'], $fields['campaign_ids']);
+                        // The menu position is automatic: a disposition without one goes to the end of the menu.
+                        // Editing keeps the position and any hot key the record already has (the form no longer shows them).
+                        foreach (['position', 'shortcut'] as $kept) {
+                            if (!isset($fields[$kept]) && $record !== null && isset($row->fields[$kept])) {
+                                $fields[$kept] = $row->fields[$kept];
+                            }
+                        }
+                        if (!isset($fields['position'])) {
+                            $fields['position'] = min(999, 1 + (int) ConfigurationRecord::where('organization_id', $organization)->where('kind', 'disposition-codes')
+                                ->get(['fields'])->max(fn ($item) => (int) ($item->fields['position'] ?? 0)));
+                        }
                         if ($all !== []) {
                             $fields['campaign_id'] = $all[0];
                             if (count($all) > 1) {

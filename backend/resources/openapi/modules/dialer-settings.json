@@ -68,7 +68,8 @@
                               "time_zones",
                               "states",
                               "hopper_target",
-                              "ringing"
+                              "ringing",
+                              "amd_enabled"
                             ],
                             "properties": {
                               "id": {
@@ -103,6 +104,9 @@
                               },
                               "ringing": {
                                 "type": "integer"
+                              },
+                              "amd_enabled": {
+                                "type": "boolean"
                               }
                             }
                           }
@@ -266,7 +270,8 @@
                       "additionalProperties": false,
                       "required": [
                         "summary",
-                        "calls"
+                        "calls",
+                        "queue"
                       ],
                       "properties": {
                         "summary": {
@@ -329,7 +334,8 @@
                                 "enum": [
                                   "ringing",
                                   "answered",
-                                  "no_answer"
+                                  "no_answer",
+                                  "machine"
                                 ]
                               },
                               "disposition": {
@@ -343,6 +349,103 @@
                               },
                               "placed_at": {
                                 "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "queue": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "campaign_id",
+                              "campaign",
+                              "lists",
+                              "agents_active",
+                              "agents_signed_in",
+                              "next",
+                              "blockers"
+                            ],
+                            "properties": {
+                              "campaign_id": {
+                                "type": "integer"
+                              },
+                              "campaign": {
+                                "type": "string"
+                              },
+                              "lists": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "id",
+                                    "name",
+                                    "active",
+                                    "order",
+                                    "leads",
+                                    "left"
+                                  ],
+                                  "properties": {
+                                    "id": {
+                                      "type": "integer"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "active": {
+                                      "type": "boolean"
+                                    },
+                                    "order": {
+                                      "type": "string"
+                                    },
+                                    "leads": {
+                                      "type": "integer"
+                                    },
+                                    "left": {
+                                      "type": "integer"
+                                    }
+                                  }
+                                }
+                              },
+                              "agents_active": {
+                                "type": "integer"
+                              },
+                              "agents_signed_in": {
+                                "type": "integer"
+                              },
+                              "next": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "number",
+                                    "state",
+                                    "list"
+                                  ],
+                                  "properties": {
+                                    "number": {
+                                      "type": "string"
+                                    },
+                                    "state": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "list": {
+                                      "type": "integer"
+                                    }
+                                  }
+                                }
+                              },
+                              "blockers": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
                               }
                             }
                           }
@@ -444,6 +547,9 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "amd_enabled": {
+                    "type": "boolean"
                   }
                 }
               }
@@ -477,7 +583,8 @@
                         "dial_timeout",
                         "time_zones",
                         "states",
-                        "hopper_target"
+                        "hopper_target",
+                        "amd_enabled"
                       ],
                       "properties": {
                         "campaign_id": {
@@ -503,6 +610,9 @@
                         },
                         "hopper_target": {
                           "type": "integer"
+                        },
+                        "amd_enabled": {
+                          "type": "boolean"
                         }
                       }
                     },

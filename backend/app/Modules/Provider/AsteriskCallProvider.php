@@ -87,7 +87,7 @@ final class AsteriskCallProvider implements CallProvider
             'Exten' => $botDid === '' ? 'org'.$organizationId.'support' : 's',
             'Priority' => '1',
             'CallerID' => preg_replace('/\D/', '', (string) ($parameters['caller_id'] ?? '')) ?: '4425293660',
-            'Variable' => 'AUTO_DEST='.$destination.($botDid === '' ? '' : ',BOT_DID='.$botDid.',BOT_ENDPOINT='.$botEndpoint.',BOT_QUEUE=org'.$organizationId.'support'),
+            'Variable' => 'AUTO_DEST='.$destination.($botDid === '' ? (($parameters['amd'] ?? false) === true ? ',AMD_ON=1' : '') : ',BOT_DID='.$botDid.',BOT_ENDPOINT='.$botEndpoint.',BOT_QUEUE=org'.$organizationId.'support'),
             'Timeout' => (string) (max(10, min(90, (int) ($parameters['ring_seconds'] ?? 37))) * 1000),
             'Async' => 'true',
             'ActionID' => $actionId,
@@ -234,6 +234,9 @@ final class AsteriskCallProvider implements CallProvider
                 }
                 if ($operation === 'warm-cancel' && $valid((string) ($parameters['consult_channel'] ?? ''))) {
                     $this->manager->action('Hangup', ['Channel' => (string) $parameters['consult_channel']]);
+                } elseif ($operation === 'warm-cancel' && preg_match('/^PJSIP\/([0-9]{2,8})-$/D', (string) ($parameters['consult_prefix'] ?? ''), $extension) === 1) {
+                    // Still ringing: end the consulted extension's own channel so it stops ringing and cannot join the room later.
+                    $this->manager->action('Hangup', ['Channel' => '/^PJSIP\\/'.$extension[1].'-[0-9a-f]{8}$/', 'Cause' => '16']);
                 }
                 break;
             case 'recording':

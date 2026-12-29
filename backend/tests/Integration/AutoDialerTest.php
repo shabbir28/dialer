@@ -508,4 +508,68 @@ final class AutoDialerTest extends WorkspaceTestCase
         self::assertCount(0, $dialer->tick());
         self::assertSame([], $this->dialed);
     }
+
+    private function amd(bool $on): void
+    {
+        $this->putJson('/api/v1/organizations/'.$this->org.'/dialer-settings/'.$this->campaign, ['dial_level' => 1, 'dial_timeout' => 37, 'time_zones' => [], 'states' => [], 'amd_enabled' => $on])
+            ->assertOk()->assertJsonPath('data.amd_enabled', $on);
+    }
+
+    public function test_amd_is_on_for_every_campaign_and_the_dialer_stops_asking_for_detection_when_it_is_switched_off(): void
+    {
+        $this->getJson('/api/v1/organizations/'.$this->org.'/dialer-settings')->assertOk()->assertJsonPath('data.campaigns.0.amd_enabled', true);
+        $this->online('active');
+        $this->lead(self::LAB);
+        $dialer = $this->dialer();
+        self::assertCount(1, $dialer->tick());
+        self::assertTrue($this->dialed[0]['amd']);
+
+        DB::table('auto_dial_attempts')->delete();
+        $this->amd(false);
+        self::assertCount(1, $dialer->tick());
+        self::assertArrayNotHasKey('amd', $this->dialed[1]);
+    }
+
+    public function test_a_machine_gets_the_machine_disposition_without_an_agent_and_shows_in_the_hopper(): void
+    {
+        $this->online('active');
+        $lead = $this->lead(self::LAB);
+        $this->dialer()->tick();
+        $event = ['Event' => 'UserEvent', 'UserEvent' => 'AmdMachine', 'Queue' => 'org'.$this->org.'support', 'Number' => '12092592594'];
+        $tracker = app(\App\Modules\CallControl\LiveCallTracker::class);
+
+        // Other workspaces, other events and numbers nobody dialed change nothing.
+        $tracker->handle(['Queue' => 'org999999support'] + $event);
+        $tracker->handle(['UserEvent' => 'Other'] + $event);
+        $tracker->handle(['Number' => '14155550100'] + $event);
+        $this->assertDatabaseHas('auto_dial_attempts', ['lead_record_id' => $lead, 'outcome' => 'placed']);
+
+        // Without a machine disposition of its own the call is called "Answering machine".
+        $tracker->handle($event);
+        $this->assertDatabaseHas('auto_dial_attempts', ['lead_record_id' => $lead, 'outcome' => 'machine', 'disposition' => 'Answering machine']);
+        $hopper = $this->getJson('/api/v1/organizations/'.$this->org.'/dialer-settings/hopper')->assertOk();
+        $hopper->assertJsonPath('data.calls.0.status', 'machine')->assertJsonPath('data.calls.0.disposition', 'Answering machine');
+        self::assertStringNotContainsString('2092592594', $hopper->getContent());
+
+        // The workspace's own machine disposition (its name and its campaign) is used when there is one.
+        DB::table('auto_dial_attempts')->update(['outcome' => 'placed', 'disposition' => null]);
+        DB::table('configuration_records')->insert(['organization_id' => $this->org, 'kind' => 'disposition-codes', 'name' => 'Voice mail left', 'version' => 1, 'created_at' => now(), 'updated_at' => now(),
+            'fields' => json_encode(['code' => 'vm', 'category' => 'No contact', 'position' => 2, 'machine' => 'Yes', 'campaign_id' => $this->campaign])]);
+        DB::table('configuration_records')->insert(['organization_id' => $this->org, 'kind' => 'disposition-codes', 'name' => 'Other campaign machine', 'version' => 1, 'created_at' => now(), 'updated_at' => now(),
+            'fields' => json_encode(['code' => 'om', 'category' => 'No contact', 'position' => 1, 'machine' => 'Yes', 'campaign_id' => 999999])]);
+        $tracker->handle($event);
+        $this->assertDatabaseHas('auto_dial_attempts', ['lead_record_id' => $lead, 'outcome' => 'machine', 'disposition' => 'Voice mail left']);
+    }
+
+    public function test_a_manual_call_never_asks_for_answering_machine_detection(): void
+    {
+        config(['dialer.call_provider' => 'mock']);
+        $this->online('active');
+        $this->asMember($this->super);
+        $this->putJson('/api/v1/organizations/'.$this->org.'/amd/campaigns/'.$this->campaign, ['calls' => 'both'])->assertOk();
+        $this->asMember($this->agent);
+        $this->postJson('/api/v1/organizations/'.$this->org.'/softphone/dial', ['destination' => '+12092592594'])->assertSuccessful();
+        $sent = json_decode((string) DB::table('call_control_actions')->where('organization_id', $this->org)->where('operation', 'click-to-call')->orderByDesc('id')->value('parameters'), true);
+        self::assertArrayNotHasKey('amd', $sent, 'a manual call is connected at once');
+    }
 }

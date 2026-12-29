@@ -61,14 +61,28 @@ final class UserPolicy
     /** Super Admin assigns anyone; an Admin assigns the agent and custom-role users they are allowed to create. */
     public function assignCampaigns(User $actor, User $target): bool
     {
-        return $target->active && ($this->manage($actor)
+        return $target->active && (! $target->isSuperAdmin() || $actor->isSuperAdmin()) && ($this->manage($actor)
             || ($actor->hasPermission('identity.users.create_custom') && ($target->platform_role === 'agent' || $target->platform_role_id !== null))
             || ($actor->hasPermission(User::CAMPAIGN_ADMIN_PERMISSION) && ($target->isAgent() || $target->isTeamLead())));
     }
 
+    /** Everyone can be edited except a Super Admin, whom only a Super Admin may change. */
     public function update(User $actor, User $target): bool
     {
-        return ($this->manage($actor) || $this->leads($actor, $target) || $this->oversees($actor, $target)) && $target->active;
+        return ($this->manage($actor) || $this->leads($actor, $target) || $this->oversees($actor, $target) || $this->administers($actor, $target)) && $target->active
+            && (! $target->isSuperAdmin() || $actor->isSuperAdmin());
+    }
+
+    /** An Admin (adds and edits people) edits everybody and never a Super Admin. */
+    public function administers(User $actor, User $target): bool
+    {
+        return $actor->hasPermission('identity.users.create_custom') && ! $actor->hasPermission(User::CAMPAIGN_ADMIN_PERMISSION) && ! $target->isSuperAdmin();
+    }
+
+    /** Only a Super Admin reads back a password, and never through any other permission. */
+    public function revealPassword(User $actor, User $target): bool
+    {
+        return $actor->active && $actor->isSuperAdmin() && $target->deleted_at === null;
     }
 
     /** A Team Lead looks after the agents (and custom Softphone users) who share one of the Team Lead's campaigns. */
@@ -122,7 +136,8 @@ final class UserPolicy
 
     public function revokeSessions(User $actor, User $target): bool
     {
-        return ($actor->hasPermission('identity.sessions.revoke') || $this->leads($actor, $target) || $this->oversees($actor, $target)) && $target->active;
+        return ($actor->hasPermission('identity.sessions.revoke') || $this->leads($actor, $target) || $this->oversees($actor, $target)) && $target->active
+            && (! $target->isSuperAdmin() || $actor->isSuperAdmin());
     }
 
     public function readAudit(User $actor): bool

@@ -13174,6 +13174,524 @@
         ]
       }
     },
+    "/api/v1/organizations/{organization}/amd": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/RequestId"
+        },
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Campaigns"
+        ],
+        "operationId": "getAmdSetup",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "The AMD setup checklist: five steps with their latest results (the API key is never returned)",
+        "responses": {
+          "200": {
+            "description": "The AMD setup checklist",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AmdSetupStatus"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/amd/checks/{step}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/RequestId"
+        },
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        },
+        {
+          "in": "path",
+          "name": "step",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "register",
+              "connect"
+            ]
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Campaigns"
+        ],
+        "operationId": "runAmdCheck",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Run one check against AMDY.IO: register this server's IP (expects HTTP 200) or test the detection stream. Needs the key on the server (422 otherwise)",
+        "responses": {
+          "200": {
+            "description": "The AMD setup checklist",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AmdSetupStatus"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/amd/campaigns": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/RequestId"
+        },
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Campaigns"
+        ],
+        "operationId": "listAmdCampaigns",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Whole campaigns (only those you can see) with their AMD Active / Inactive switch and the machines met today",
+        "responses": {
+          "200": {
+            "description": "The campaigns with their AMD switch",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "maxItems": 2000,
+                      "items": {
+                        "$ref": "#/components/schemas/AmdCampaign"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Campaigns"
+        ],
+        "operationId": "setAllAmdCampaigns",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Switch AMD on or off, or choose which calls it listens to (auto, manual or both), for every campaign you can see",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "minProperties": 1,
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "calls": {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "manual",
+                      "both"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The campaigns with their AMD switch",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "maxItems": 2000,
+                      "items": {
+                        "$ref": "#/components/schemas/AmdCampaign"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/amd/campaigns/{campaign}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/RequestId"
+        },
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        },
+        {
+          "in": "path",
+          "name": "campaign",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "put": {
+        "tags": [
+          "Campaigns"
+        ],
+        "operationId": "setAmdCampaign",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Switch AMD on or off, or choose which calls it listens to (auto, manual or both), for one whole campaign",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "minProperties": 1,
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "calls": {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "manual",
+                      "both"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The campaigns with their AMD switch",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "maxItems": 2000,
+                      "items": {
+                        "$ref": "#/components/schemas/AmdCampaign"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/amd/results": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/RequestId"
+        },
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Campaigns"
+        ],
+        "operationId": "listAmdResults",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "The last 25 AMD decisions (testing view): auto or manual, human or machine, the last four digits of the number",
+        "responses": {
+          "200": {
+            "description": "Recent AMD results",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "maxItems": 25,
+                      "items": {
+                        "$ref": "#/components/schemas/AmdResult"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          }
+        }
+      }
+    },
     "/api/v1/organizations/{organization}/billing/rates": {
       "parameters": [
         {
@@ -29445,7 +29963,8 @@
                               "time_zones",
                               "states",
                               "hopper_target",
-                              "ringing"
+                              "ringing",
+                              "amd_enabled"
                             ],
                             "properties": {
                               "id": {
@@ -29480,6 +29999,9 @@
                               },
                               "ringing": {
                                 "type": "integer"
+                              },
+                              "amd_enabled": {
+                                "type": "boolean"
                               }
                             }
                           }
@@ -29644,7 +30166,8 @@
                       "additionalProperties": false,
                       "required": [
                         "summary",
-                        "calls"
+                        "calls",
+                        "queue"
                       ],
                       "properties": {
                         "summary": {
@@ -29707,7 +30230,8 @@
                                 "enum": [
                                   "ringing",
                                   "answered",
-                                  "no_answer"
+                                  "no_answer",
+                                  "machine"
                                 ]
                               },
                               "disposition": {
@@ -29721,6 +30245,103 @@
                               },
                               "placed_at": {
                                 "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "queue": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "campaign_id",
+                              "campaign",
+                              "lists",
+                              "agents_active",
+                              "agents_signed_in",
+                              "next",
+                              "blockers"
+                            ],
+                            "properties": {
+                              "campaign_id": {
+                                "type": "integer"
+                              },
+                              "campaign": {
+                                "type": "string"
+                              },
+                              "lists": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "id",
+                                    "name",
+                                    "active",
+                                    "order",
+                                    "leads",
+                                    "left"
+                                  ],
+                                  "properties": {
+                                    "id": {
+                                      "type": "integer"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "active": {
+                                      "type": "boolean"
+                                    },
+                                    "order": {
+                                      "type": "string"
+                                    },
+                                    "leads": {
+                                      "type": "integer"
+                                    },
+                                    "left": {
+                                      "type": "integer"
+                                    }
+                                  }
+                                }
+                              },
+                              "agents_active": {
+                                "type": "integer"
+                              },
+                              "agents_signed_in": {
+                                "type": "integer"
+                              },
+                              "next": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "number",
+                                    "state",
+                                    "list"
+                                  ],
+                                  "properties": {
+                                    "number": {
+                                      "type": "string"
+                                    },
+                                    "state": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "list": {
+                                      "type": "integer"
+                                    }
+                                  }
+                                }
+                              },
+                              "blockers": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
                               }
                             }
                           }
@@ -29827,6 +30448,9 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "amd_enabled": {
+                    "type": "boolean"
                   }
                 }
               }
@@ -29860,7 +30484,8 @@
                         "dial_timeout",
                         "time_zones",
                         "states",
-                        "hopper_target"
+                        "hopper_target",
+                        "amd_enabled"
                       ],
                       "properties": {
                         "campaign_id": {
@@ -29886,6 +30511,9 @@
                         },
                         "hopper_target": {
                           "type": "integer"
+                        },
+                        "amd_enabled": {
+                          "type": "boolean"
                         }
                       }
                     },
@@ -33570,6 +34198,18 @@
                       "ring"
                     ],
                     "description": "direct: a call that rings the person's extension connects at once. ring: it rings first and waits for Accept or Reject."
+                  },
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email",
+                    "pattern": "@goconnectivo\\.com$"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 72,
+                    "description": "A new password. It signs the person out everywhere."
                   }
                 },
                 "required": [],
@@ -39262,6 +39902,257 @@
           }
         }
       }
+    },
+    "/api/v1/identity/users/passwords": {
+      "post": {
+        "operationId": "revealIdentityPasswords",
+        "summary": "Super Admin only: read back every remembered password at once, after typing the shared viewing password",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "description": "Decoded value of the first-party XSRF-TOKEN cookie.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Super Admin only: read back every remembered password at once, after typing the shared viewing password",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "passwords": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "passwords"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "429": {
+            "description": "Too many attempts.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "code"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "maxLength": 72
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/identity/users/{user}/password": {
+      "post": {
+        "operationId": "revealIdentityPassword",
+        "summary": "Super Admin only: read back the password an administrator set, after confirming the Super Admin's own password",
+        "tags": [
+          "Identity"
+        ],
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "description": "Decoded value of the first-party XSRF-TOKEN cookie.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Super Admin only: read back the password an administrator set, after confirming the Super Admin's own password",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "stored": {
+                          "type": "boolean"
+                        },
+                        "password": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "stored",
+                        "password"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "429": {
+            "description": "Too many attempts.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "current_password"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "current_password": {
+                    "type": "string",
+                    "maxLength": 72
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "user",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ]
     },
     "/api/v1/organizations/{organization}/inbound-groups": {
       "parameters": [
@@ -46897,6 +47788,146 @@
                 }
               }
             }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "agent_id": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "agent_id"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/monitoring/agents/{user}/logout": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        },
+        {
+          "in": "path",
+          "name": "user",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Monitoring"
+        ],
+        "operationId": "logoutAgentFromMonitor",
+        "summary": "Emergency logout: end the agent's sessions, hang up their extension and clear their live status",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-XSRF-TOKEN",
+            "required": true,
+            "description": "Decoded first-party CSRF cookie.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Emergency logout: end the agent's sessions, hang up their extension and clear their live status",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "logged_out": {
+                          "type": "boolean"
+                        },
+                        "agent": {
+                          "type": "string"
+                        },
+                        "hung_up": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "logged_out",
+                        "agent",
+                        "hung_up"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "request_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "required": [
+                        "request_id"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
           }
         },
         "requestBody": {
@@ -73828,6 +74859,184 @@
         ],
         "additionalProperties": false
       },
+      "AmdSetupStatus": {
+        "type": "object",
+        "required": [
+          "steps",
+          "ready"
+        ],
+        "properties": {
+          "steps": {
+            "type": "array",
+            "maxItems": 7,
+            "items": {
+              "type": "object",
+              "required": [
+                "step",
+                "number",
+                "ok",
+                "checked",
+                "http_status",
+                "message",
+                "result",
+                "checked_at",
+                "runnable",
+                "script_path"
+              ],
+              "properties": {
+                "step": {
+                  "type": "string",
+                  "enum": [
+                    "key",
+                    "register",
+                    "connect",
+                    "script",
+                    "database",
+                    "listener",
+                    "dialplan"
+                  ]
+                },
+                "number": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 7
+                },
+                "ok": {
+                  "type": "boolean"
+                },
+                "checked": {
+                  "type": "boolean"
+                },
+                "http_status": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "message": {
+                  "type": "string",
+                  "maxLength": 300
+                },
+                "result": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 120
+                },
+                "checked_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "runnable": {
+                  "type": "boolean"
+                },
+                "script_path": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "ready": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AmdCampaign": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "amd_enabled",
+          "machines_today",
+          "amd_calls"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "amd_enabled": {
+            "type": "boolean"
+          },
+          "machines_today": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "amd_calls": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "manual",
+              "both"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "AmdResult": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "cause",
+          "number",
+          "campaign",
+          "at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "manual"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "HUMAN",
+              "MACHINE",
+              "UNSURE"
+            ]
+          },
+          "cause": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "type": "string"
+          },
+          "campaign": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
       "BillingRate": {
         "type": "object",
         "required": [
@@ -84799,6 +86008,18 @@
                     "null"
                   ],
                   "description": "The pause code a paused agent chose, if any."
+                },
+                "dead_air": {
+                  "type": "boolean",
+                  "description": "True while the agent's connected call is dead air: the customer has said nothing since it connected."
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "active",
+                    "manual"
+                  ],
+                  "description": "The softphone dial mode. Auto dialing only rings agents in Active mode."
                 }
               },
               "required": [

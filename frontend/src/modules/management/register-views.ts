@@ -13,7 +13,7 @@ export const registerViews: Record<string, View> = {
   soundboards: {search:'Search soundboards'},
   'time-conditions': {search:'Search time conditions'},
   'agent-scripts': {search:'Search script name',choices:[['In use','offered','Yes'],['Retired','offered','No']],defaults:{offered:'Yes'}},
-  'disposition-codes': {search:'Search code or label',choices:choices('category',['Contact','No contact','Sale','Do not call','Callback','System','Blacklist','Other'])},
+  'disposition-codes': {search:'Search code or label',choices:choices('category',['Contact','No contact','Sale','Do not call','Callback','System','Blacklist','Not interested','Answering machine','Wrong number','Invalid number','Transferred','Follow-up','Other'])},
   'pause-codes': {search:'Search code or label',choices:[['Billable','billable','Yes'],['Not billable','billable','No']],defaults:{billable:'No'}},
   'custom-fields': {search:'Search name or label',choices:[['Required','required','Yes'],['Optional','required','No'],['Read-only','read_only','Yes']],defaults:{required:'No',read_only:'No'}},
   'music-on-hold': {search:'Search music classes',choices:[['Live','active','Yes'],['Off','active','No']],defaults:{active:'Yes'}},

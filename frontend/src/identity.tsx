@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { UserRound, Eye, EyeOff, KeyRound, Plus, ShieldCheck } from 'lucide-react'
+import { UserRound, Eye, EyeOff, KeyRound, LogOut, Plus, ShieldCheck } from 'lucide-react'
 import { ApiError, apiRequest, initializeCsrf } from './workspace-api'
 import { useAppMode } from './app-mode'
 import { useWorkspace } from './workspace-context'
@@ -98,7 +98,30 @@ function useRecords<T>(name: string, url: string) {
 function SaveError({ error }: { error: unknown }) {
   return error ? <ErrorState message={errorText(error)} /> : null
 }
+/** The note left behind when an administrator logged this browser out from the live monitor (kept for ten minutes). */
+function readSignedOut(): { message: string } | null {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem('dialvora.signed-out') ?? 'null')
+    if (saved && typeof saved.message === 'string' && Date.now() - Number(saved.at) < 600_000) return { message: saved.message }
+  } catch { /* nothing saved */ }
+  return null
+}
+function SignedOutNotice({ message, onClose }: { message: string; onClose: () => void }) {
+  return (
+    <div className="signed-out-card" role="alert">
+      <span className="signed-out-icon" aria-hidden="true"><LogOut size={20} /></span>
+      <div className="signed-out-text">
+        <strong>You have been logged out</strong>
+        <p>{message}</p>
+        <small>Your current call was ended and your status was cleared. Sign in again to continue, or ask your supervisor if this was a surprise.</small>
+      </div>
+      <button type="button" className="signed-out-close" aria-label="Dismiss this message" onClick={onClose}>×</button>
+    </div>
+  )
+}
 export function LoginPage() {
+  const [signedOut, setSignedOut] = useState(readSignedOut)
+  const dismissNotice = () => { try { sessionStorage.removeItem('dialvora.signed-out') } catch { /* ignore */ } setSignedOut(null) }
   const { session, signedIn, sessionLoading } = useWorkspace()
   const navigate = useNavigate(),
     location = useLocation()
@@ -123,6 +146,7 @@ export function LoginPage() {
       ).data
     },
     onSuccess: (user) => {
+      try { sessionStorage.removeItem('dialvora.signed-out') } catch { /* ignore */ }
       signedIn(user)
       navigate(destination, { replace: true })
     },
@@ -136,6 +160,7 @@ export function LoginPage() {
         <h1>Sign in</h1>
         <p>Access your Dialvora contact center workspace.</p>
       </div>
+      {signedOut && <SignedOutNotice message={signedOut.message} onClose={dismissNotice} />}
       <form className="signin-form" noValidate onSubmit={handleSubmit((values) => login.mutate(values))}>
         <div className="field">
           <label htmlFor="signin-email">Email address</label>

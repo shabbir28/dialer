@@ -792,6 +792,12 @@
           "Callback",
           "System",
           "Blacklist",
+          "Not interested",
+          "Answering machine",
+          "Wrong number",
+          "Invalid number",
+          "Transferred",
+          "Follow-up",
           "Other"
         ]
       },
@@ -800,7 +806,8 @@
         "label": "Menu position",
         "type": "integer",
         "min": 1,
-        "max": 999
+        "max": 999,
+        "optional": true
       },
       {
         "key": "shortcut",

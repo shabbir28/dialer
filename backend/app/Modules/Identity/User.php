@@ -24,7 +24,7 @@ final class User extends Authenticatable
         'routing', 'dialing', 'callbacks', 'recordings', 'monitoring', 'reports', 'provider'];
 
     protected $fillable = ['name', 'email', 'password', 'platform_role', 'platform_role_id'];
-    protected $hidden = ['password', 'session_version', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_last_step'];
+    protected $hidden = ['password', 'password_vault', 'session_version', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_last_step'];
 
     protected function casts(): array
     {
@@ -34,6 +34,25 @@ final class User extends Authenticatable
     public function customPlatformRole(): BelongsTo
     {
         return $this->belongsTo(PlatformRole::class, 'platform_role_id');
+    }
+
+    /** Keeps the password an administrator set, encrypted, for a Super Admin to read back later. Call before save(). */
+    public function rememberPassword(string $plain): static
+    {
+        return $this->forceFill(['password_vault' => \Illuminate\Support\Facades\Crypt::encryptString($plain)]);
+    }
+
+    /** The remembered password, or null when none was stored (the person set it themselves, or the account is older than the vault). */
+    public function rememberedPassword(): ?string
+    {
+        if ($this->password_vault === null) {
+            return null;
+        }
+        try {
+            return \Illuminate\Support\Facades\Crypt::decryptString($this->password_vault);
+        } catch (\Illuminate\Contracts\Encryption\DecryptException) {
+            return null;
+        }
     }
 
     public function isSuperAdmin(): bool
@@ -149,6 +168,13 @@ final class User extends Authenticatable
                     ->whereColumn('v.user_id', 'users.id')->where('v.organization_id', $row->organization_id)
                     ->where(fn ($outside) => $outside->whereNull('v.team_id')->orWhereNotIn('v.team_id', $allowed)));
             }
+        }
+
+        // An Admin (the one who adds and edits people) sees and edits everybody except Super Admins.
+        if ($actor->hasPermission('identity.users.create_custom') && ! $actor->hasPermission(self::CAMPAIGN_ADMIN_PERMISSION)) {
+            // Still only the people of the workspaces the Admin belongs to.
+            return $query->where('users.platform_role', '<>', self::ROLES['super_admin'])->whereIn('users.id', DB::table('organization_memberships')
+                ->select('user_id')->whereIn('organization_id', Organization::visibleTo($actor)->select('o.id')));
         }
 
         // Campaign isolation: an Admin only sees users who share at least one assigned campaign with them

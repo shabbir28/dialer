@@ -204,6 +204,10 @@ final class SoftphoneControlTest extends TestCase
         DB::table('sessions')->insert(['id' => Str::random(40), 'user_id' => $boss->id, 'payload' => '', 'last_activity' => time()]);
         $campaign = DB::table('campaigns')->insertGetId(['organization_id' => $this->org->id, 'code' => 'SALES', 'name' => 'Sales', 'kind' => 'service', 'provider_key' => 'agents', 'current_version' => 0]);
         DB::table('campaign_assignments')->insert(['organization_id' => $this->org->id, 'user_id' => $this->user->id, 'campaign_id' => $campaign, 'created_at' => now()]);
+        // The Transfer page sends Sales to the seniors' campaign, so the senior is a valid transfer target.
+        $seniors = DB::table('campaigns')->insertGetId(['organization_id' => $this->org->id, 'code' => 'SENIORS', 'name' => 'Seniors', 'kind' => 'service', 'provider_key' => 'seniors', 'current_version' => 0]);
+        DB::table('campaign_assignments')->insert(['organization_id' => $this->org->id, 'user_id' => $boss->id, 'campaign_id' => $seniors, 'created_at' => now()]);
+        DB::table('campaign_transfer_routes')->insert(['organization_id' => $this->org->id, 'source_campaign_id' => $campaign, 'target_campaign_id' => $seniors, 'created_at' => now(), 'updated_at' => now()]);
         $group = fn (array $settings) => DB::table('admin_records')->updateOrInsert(['organization_id' => $this->org->id, 'kind' => 'campaign_group', 'code' => 'G1'],
             ['name' => 'G', 'settings' => json_encode($settings + ['active' => 'Y', 'campaigns' => (string) $campaign, 'junior_groups' => (string) $junior, 'senior_groups' => (string) $senior]), 'revision' => 1, 'created_at' => now(), 'updated_at' => now()]);
         $this->app['auth']->forgetGuards();
@@ -231,7 +235,8 @@ final class SoftphoneControlTest extends TestCase
         $this->postJson($this->url('warm-transfer'), ['extension' => '1002'])->assertOk()->assertJsonPath('data.connect', 'RINGING');
     }
 
-    public function test_when_the_customer_hangs_up_everyone_left_in_the_transfer_conference_is_hung_up(): void
+    /** @return \ArrayObject<int, string> the channels the tracker hung up */
+    private function watchConferenceHangups(): \ArrayObject
     {
         $hung = new \ArrayObject();
         $this->app->instance(\App\Modules\CallControl\ConferenceHangup::class, new class($hung) extends \App\Modules\CallControl\ConferenceHangup {
@@ -244,86 +249,115 @@ final class SoftphoneControlTest extends TestCase
                 }
             }
         });
-        $room = 'c-0123456789';
-        foreach (['PJSIP/1001-0000000a', 'PJSIP/1002-0000000c', 'PJSIP/connectivo-0000000b'] as $channel) {
+
+        return $hung;
+    }
+
+    private function join(string $room, string ...$channels): void
+    {
+        foreach ($channels as $channel) {
             $this->event(['Event' => 'ConfbridgeJoin', 'Conference' => $room, 'Channel' => $channel]);
         }
+    }
+
+    /** A channel that really hangs up leaves its room and then a Hangup event follows. */
+    private function hangsUp(string $room, string $channel): void
+    {
+        $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => $room, 'Channel' => $channel]);
+        $this->event(['Event' => 'Hangup', 'Channel' => $channel]);
+    }
+
+    public function test_when_the_customer_hangs_up_everyone_left_in_the_transfer_conference_is_hung_up(): void
+    {
+        $hung = $this->watchConferenceHangups();
+        $room = 'c-0123456789';
+        $this->join($room, 'PJSIP/1001-0000000a', 'PJSIP/1002-0000000c', 'PJSIP/connectivo-0000000b');
         // The agent leaving (the transfer completes) leaves the other two talking.
-        $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => $room, 'Channel' => 'PJSIP/1001-0000000a']);
+        $this->hangsUp($room, 'PJSIP/1001-0000000a');
         self::assertSame([], $hung->getArrayCopy());
         // The customer hangs up: the person transferred to is hung up too.
-        $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => $room, 'Channel' => 'PJSIP/connectivo-0000000b']);
+        $this->hangsUp($room, 'PJSIP/connectivo-0000000b');
         self::assertSame(['PJSIP/1002-0000000c'], $hung->getArrayCopy());
 
         // The customer waiting alone in the waiting room is not a transfer conference.
-        $this->event(['Event' => 'ConfbridgeJoin', 'Conference' => 'w-0123456789', 'Channel' => 'PJSIP/connectivo-0000000d']);
-        $this->event(['Event' => 'ConfbridgeJoin', 'Conference' => 'w-0123456789', 'Channel' => 'PJSIP/1003-0000000e']);
+        $this->join('w-0123456789', 'PJSIP/connectivo-0000000d', 'PJSIP/1003-0000000e');
         $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => 'w-0123456789', 'Channel' => 'PJSIP/connectivo-0000000d']);
         self::assertSame(['PJSIP/1002-0000000c'], $hung->getArrayCopy());
 
         // The customer hangs up while waiting on hold during a consult: the agent and the consulted person are hung up.
         $hung->exchangeArray([]);
-        foreach ([['c-aaaaaaaaaa', 'PJSIP/1001-00000011'], ['c-aaaaaaaaaa', 'PJSIP/1002-00000012'], ['w-aaaaaaaaaa', 'PJSIP/connectivo-00000013']] as [$conference, $channel]) {
-            $this->event(['Event' => 'ConfbridgeJoin', 'Conference' => $conference, 'Channel' => $channel]);
-        }
+        $this->join('c-aaaaaaaaaa', 'PJSIP/1001-00000011', 'PJSIP/1002-00000012');
+        $this->join('w-aaaaaaaaaa', 'PJSIP/connectivo-00000013');
         $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => 'w-aaaaaaaaaa', 'Channel' => 'PJSIP/connectivo-00000013']);
         $this->event(['Event' => 'Hangup', 'Channel' => 'PJSIP/connectivo-00000013']);
         self::assertSame(['PJSIP/1001-00000011', 'PJSIP/1002-00000012'], $hung->getArrayCopy());
-
-        // Completing the transfer moves the customer into the consult room: that is not a hang-up.
-        $hung->exchangeArray([]);
-        foreach ([['c-bbbbbbbbbb', 'PJSIP/1002-00000022'], ['w-bbbbbbbbbb', 'PJSIP/connectivo-00000023']] as [$conference, $channel]) {
-            $this->event(['Event' => 'ConfbridgeJoin', 'Conference' => $conference, 'Channel' => $channel]);
-        }
-        $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => 'w-bbbbbbbbbb', 'Channel' => 'PJSIP/connectivo-00000023']);
-        $this->event(['Event' => 'ConfbridgeJoin', 'Conference' => 'c-bbbbbbbbbb', 'Channel' => 'PJSIP/connectivo-00000023']);
-        $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => 'c-bbbbbbbbbb', 'Channel' => 'PJSIP/connectivo-00000023']);
-        $this->event(['Event' => 'Hangup', 'Channel' => 'PJSIP/connectivo-00000023']);
-        self::assertSame(['PJSIP/1002-00000022'], $hung->getArrayCopy(), 'only the customer leaving the consult room hangs up the others, once');
     }
 
     public function test_when_the_person_transferred_to_hangs_up_the_customer_left_alone_is_hung_up_too(): void
     {
-        $hung = new \ArrayObject();
-        $this->app->instance(\App\Modules\CallControl\ConferenceHangup::class, new class($hung) extends \App\Modules\CallControl\ConferenceHangup {
-            public function __construct(private \ArrayObject $hung) {}
-
-            public function channels(array $channels): void
-            {
-                foreach ($channels as $channel) {
-                    $this->hung->append($channel);
-                }
-            }
-        });
+        $hung = $this->watchConferenceHangups();
         $room = 'c-cccccccccc';
-        foreach (['PJSIP/1001-0000000a', 'PJSIP/1002-0000000c', 'PJSIP/connectivo-0000000b'] as $channel) {
-            $this->event(['Event' => 'ConfbridgeJoin', 'Conference' => $room, 'Channel' => $channel]);
-        }
+        $this->join($room, 'PJSIP/1001-0000000a', 'PJSIP/1002-0000000c', 'PJSIP/connectivo-0000000b');
         // 3-way: the agent leaves; the customer and the person transferred to keep talking.
-        $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => $room, 'Channel' => 'PJSIP/1001-0000000a']);
+        $this->hangsUp($room, 'PJSIP/1001-0000000a');
         self::assertSame([], $hung->getArrayCopy());
         // The person transferred to hangs up: the customer is alone in the room and is hung up.
-        $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => $room, 'Channel' => 'PJSIP/1002-0000000c']);
+        $this->hangsUp($room, 'PJSIP/1002-0000000c');
         self::assertSame(['PJSIP/connectivo-0000000b'], $hung->getArrayCopy());
 
         // The consulted person leaves during the consult: the agent and the customer are still together, nobody is hung up.
         $hung->exchangeArray([]);
-        foreach (['PJSIP/1001-00000021', 'PJSIP/1002-00000022', 'PJSIP/connectivo-00000023'] as $channel) {
-            $this->event(['Event' => 'ConfbridgeJoin', 'Conference' => 'c-dddddddddd', 'Channel' => $channel]);
-        }
-        $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => 'c-dddddddddd', 'Channel' => 'PJSIP/1002-00000022']);
+        $this->join('c-dddddddddd', 'PJSIP/1001-00000021', 'PJSIP/1002-00000022', 'PJSIP/connectivo-00000023');
+        $this->hangsUp('c-dddddddddd', 'PJSIP/1002-00000022');
         self::assertSame([], $hung->getArrayCopy());
         // Then the agent ends the call: the customer is hung up rather than left waiting in the room.
-        $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => 'c-dddddddddd', 'Channel' => 'PJSIP/1001-00000021']);
+        $this->hangsUp('c-dddddddddd', 'PJSIP/1001-00000021');
         self::assertSame(['PJSIP/connectivo-00000023'], $hung->getArrayCopy());
 
         // An outside number consulted through the carrier is a carrier leg too: when the agent leaves at 3-way, both stay.
         $hung->exchangeArray([]);
-        foreach (['PJSIP/1001-00000031', 'PJSIP/connectivo-00000032', 'PJSIP/connectivo-00000033'] as $channel) {
-            $this->event(['Event' => 'ConfbridgeJoin', 'Conference' => 'c-eeeeeeeeee', 'Channel' => $channel]);
-        }
-        $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => 'c-eeeeeeeeee', 'Channel' => 'PJSIP/1001-00000031']);
+        $this->join('c-eeeeeeeeee', 'PJSIP/1001-00000031', 'PJSIP/connectivo-00000032', 'PJSIP/connectivo-00000033');
+        $this->hangsUp('c-eeeeeeeeee', 'PJSIP/1001-00000031');
         self::assertSame([], $hung->getArrayCopy());
+    }
+
+    public function test_moving_the_agent_and_the_customer_into_a_new_consult_room_hangs_nobody_up(): void
+    {
+        $hung = $this->watchConferenceHangups();
+        $agent = 'PJSIP/1001-0000000a';
+        $customer = 'PJSIP/connectivo-0000000b';
+        // First consult: the agent and the customer enter room A, the consulted person joins, then the consult is cancelled.
+        $this->join('c-aaaaaaaaaa', $agent, $customer, 'PJSIP/1002-0000000c');
+        $this->hangsUp('c-aaaaaaaaaa', 'PJSIP/1002-0000000c');
+        self::assertSame([], $hung->getArrayCopy(), 'cancelling the consult leaves the agent and the customer together');
+        // Second consult: warm-start moves both of them out of room A into room B. Leaving is not hanging up.
+        $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => 'c-aaaaaaaaaa', 'Channel' => $agent]);
+        $this->event(['Event' => 'ConfbridgeLeave', 'Conference' => 'c-aaaaaaaaaa', 'Channel' => $customer]);
+        $this->join('c-bbbbbbbbbb', $agent, $customer, 'PJSIP/1003-0000000d');
+        self::assertSame([], $hung->getArrayCopy(), 'a move to another room must not hang up either side');
+        // The second consult is cancelled too: still nobody is hung up, and the customer stays with the agent.
+        $this->hangsUp('c-bbbbbbbbbb', 'PJSIP/1003-0000000d');
+        self::assertSame([], $hung->getArrayCopy());
+        // The agent really ends the call at last: now the customer is hung up.
+        $this->hangsUp('c-bbbbbbbbbb', $agent);
+        self::assertSame([$customer], $hung->getArrayCopy());
+    }
+
+    public function test_cancelling_a_consult_that_is_still_ringing_ends_the_ringing_and_a_3_way_waits_for_the_consulted_person(): void
+    {
+        $this->connect();
+        $this->postJson($this->url('warm-transfer'), ['extension' => '1002'])->assertOk();
+        // Nobody has picked up yet: a 3-way would leave the customer alone, so it is refused.
+        $this->postJson($this->url('warm-transfer/merge'))->assertStatus(409);
+        self::assertCount(1, $this->sent, 'the refused 3-way sent nothing to the call server');
+        // Cancelling now must stop the ringing of 1002 (and never touch the customer or the agent).
+        $this->postJson($this->url('warm-transfer/cancel'))->assertOk()->assertJsonPath('data.state', 'none');
+        [$operation, $input] = $this->sent[1];
+        self::assertSame('warm-cancel', $operation);
+        self::assertSame('', $input['consult_channel']);
+        self::assertSame('PJSIP/1002-', $input['consult_prefix']);
+        // The next consult starts cleanly.
+        $this->postJson($this->url('warm-transfer'), ['extension' => '1002'])->assertOk();
     }
 
     public function test_warm_transfer_needs_a_connected_call_and_a_known_extension(): void

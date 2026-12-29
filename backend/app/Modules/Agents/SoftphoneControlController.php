@@ -164,7 +164,15 @@ final class SoftphoneControlController
                 ->where('leg_ref', '!=', (string) $customer)->where('leg_ref', '!=', (string) ($call->agent_channel ?? ''))
                 ->where('started_at', '>=', now()->subMinutes(5))->orderByDesc('started_at')->value('leg_ref');
         }
-        $outcome = $this->perform($organization, $operation, $customer, ['room' => $warm['room'], 'consult_channel' => (string) $consult]);
+        // A 3-way needs the consulted person in the room: the agent leaving with nobody else there would leave the customer alone.
+        abort_if($operation === 'warm-merge' && $consult === null, 409, 'The person you are consulting has not joined the call yet.');
+        $parameters = ['room' => $warm['room'], 'consult_channel' => (string) $consult];
+        // Cancelling while the consulted extension is still ringing: its ringing leg is not tracked, so it is found by the extension's own channel name.
+        // (An extension is on one call at a time, and it was free when the consult started. An outside number's trunk leg is never matched this way.)
+        if ($operation === 'warm-cancel' && $consult === null && preg_match('/^PJSIP\/[0-9]{2,8}-$/D', self::consultLeg($warm)) === 1) {
+            $parameters['consult_prefix'] = self::consultLeg($warm);
+        }
+        $outcome = $this->perform($organization, $operation, $customer, $parameters);
         if ($outcome['dispatched']) {
             if ($operation === 'warm-merge') {
                 Cache::put($this->key($organization, (int) $call->id), [...$warm, 'merged' => true], 7200);

@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import {
-  IconAddressBook, IconAdjustmentsHorizontal, IconAntenna, IconArrowsExchange, IconBan, IconCalendarTime,
+  IconAddressBook, IconAdjustmentsHorizontal, IconWaveSine, IconAntenna, IconArrowsExchange, IconBan, IconCalendarTime,
   IconChartBar, IconCode, IconDeviceLaptop, IconFilter, IconFingerprint, IconForms, IconGauge, IconGitFork,
   IconHash, IconHeartHandshake, IconHeartRateMonitor, IconIdBadge2, IconKey, IconLock, IconListCheck, IconListDetails,
   IconLogin, IconMicrophone, IconMusic, IconNetwork, IconPhone, IconPhoneCall, IconPhoneIncoming,
@@ -49,6 +49,7 @@ const destinations: Record<string, Entry> = {
   '/search-lead': { icon: IconUserSearch },
   '/lead-vendors': { icon: IconHeartHandshake },
   '/dialer-settings': { icon: IconAdjustmentsHorizontal },
+  '/amd': { icon: IconWaveSine },
   '/messages': { icon: IconMessageCircle },
   '/leads': { icon: IconAddressBook },
   '/dnc': { icon: IconPhoneOff },

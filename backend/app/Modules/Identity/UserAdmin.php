@@ -59,7 +59,7 @@ final class UserAdmin
                     throw ValidationException::withMessages(['level' => ['Choose a level below your own.']]);
                 }
                 $user = User::create(['name' => $values['name'], 'email' => $values['email'],
-                    'password' => $values['password'], ...$assignment])->forceFill(['user_level' => $values['level'] ?? null]);
+                    'password' => $values['password'], ...$assignment])->forceFill(['user_level' => $values['level'] ?? null])->rememberPassword((string) $values['password']);
                 $user->save();
                 $user->refresh();
                 AuditTrail::record($request, 'identity.user.created', 'platform', $user->id);
@@ -192,6 +192,7 @@ final class UserAdmin
             };
             // A Team Lead may act on their own agents; the policy below checks which ones.
             $allowed[] = 'identity.users.manage_team';
+        $allowed[] = 'identity.users.create_custom';
             $allowed[] = User::CAMPAIGN_ADMIN_PERMISSION;
             abort_unless($actor && collect($allowed)->contains(fn (string $permission) => $actor->hasPermission($permission)), 403);
             $user = $users->get($id);
@@ -224,6 +225,20 @@ final class UserAdmin
                     }
                 }
                 $user->name = $changes['name'] ?? $user->name;
+                if (isset($changes['email']) && $changes['email'] !== $user->email) {
+                    if (User::query()->where('email', $changes['email'])->whereKeyNot($user->id)->exists()) {
+                        throw ValidationException::withMessages(['email' => ['Email is already in use.']]);
+                    }
+                    AuditTrail::record($request, 'identity.user.email.changed', 'platform', $id);
+                    $user->email = $changes['email'];
+                }
+                if (isset($changes['password'])) {
+                    // A new password signs the person out everywhere; the audit trail records that it changed, never what it is.
+                    $user->password = $changes['password'];
+                    $user->rememberPassword((string) $changes['password']);
+                    AuditTrail::record($request, 'identity.user.password.changed', 'platform', $id);
+                    $invalidate = true;
+                }
                 if (isset($changes['receives_queue_calls']) && $changes['receives_queue_calls'] !== (bool) $user->receives_queue_calls) {
                     AuditTrail::record($request, 'identity.user.queue_calls.changed', 'platform', $id, ['from' => (int) $user->receives_queue_calls, 'to' => (int) $changes['receives_queue_calls']]);
                     $user->receives_queue_calls = $changes['receives_queue_calls'];

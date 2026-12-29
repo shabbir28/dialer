@@ -165,6 +165,7 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         'campaign-dids' => 'campaigns',
         'dial-policy' => 'campaigns',
         'dialer-settings' => 'monitoring',
+        'amd' => 'monitoring',
         'bots' => 'campaigns',
     ];
     foreach ($modules as $file => $domain) {
