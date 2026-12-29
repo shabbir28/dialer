@@ -37,6 +37,7 @@ export function DataTable<T>({
   rowId,
   openRow,
   filter,
+  initialFilter,
   actions,
   actionLabel,
   batchAction,
@@ -64,6 +65,8 @@ export function DataTable<T>({
   /** Pointer shortcut for tables that also provide a keyboard-accessible record link. */
   openRow?: (row: T) => void
   filter?: TableFilter<T>
+  /** The filter option chosen when the table first opens (the "All" tab when absent). */
+  initialFilter?: string
   toolbarSelect?: React.ComponentProps<typeof Select>
   actions?: (row: T) => ReactNode
   actionLabel?: (row: T) => string
@@ -92,7 +95,7 @@ export function DataTable<T>({
 }) {
   const id = useId()
   const [search, setSearch] = useState('')
-  const [filterValue, setFilterValue] = useState('')
+  const [filterValue, setFilterValue] = useState(initialFilter ?? '')
   const [sort, setSort] = useState(initialSort)
   const [requested, setPage] = useState(1)
   const [chosenSize, setChosenSize] = useState(pageSize)

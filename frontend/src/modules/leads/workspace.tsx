@@ -259,7 +259,7 @@ export function Leads() {
       </section>
       <DataTable title="Lists" className="ll-table" rows={rows} rowId={row=>row.id} pageSize={25} empty="No lead lists"
         searchPlaceholder="Search list, description or campaign" searchValue={row=>[row.name,row.summary?.description,row.summary?.campaign].join(' ')}
-        filter={{label:'Status',segmented:true,options:['Enabled','Disabled','Archived'].map(value=>({value,label:value})),match:(row,value)=>listStatus(row)===value}}
+        initialFilter="Active" filter={{label:'Status',segmented:true,options:['Active','Enabled','Disabled','Archived'].map(value=>({value,label:value})),match:(row,value)=>value==='Active'?listStatus(row)!=='Archived':listStatus(row)===value}}
         initialSort={{id:'id',direction:'asc'}} actionLabel={row=>row.name}
         columns={[
           {id:'id',label:'List',value:row=>row.id,render:row=><button type="button" className="ll-name" title={'Open '+row.name+(row.summary?.description?'\n'+row.summary.description:'')} onClick={()=>setList(row)}>
