@@ -109,3 +109,8 @@
 /* The lists table: search on the left, the status tabs and the column chooser together on the right. */
 :root:root .ll-table > .table-toolbar { justify-content: flex-start; padding: 8px 12px; }
 :root:root .ll-table > .table-toolbar .search-input { margin-right: auto; }
+
+/* "Agents work on" and the lists table are one card: the source choice is the card's top strip. */
+:root:root .leads-hub .ll-merged { display: grid; gap: 0; min-width: 0; filter: drop-shadow(0 1px 6px rgba(20, 50, 60, .08)); }
+:root:root .leads-hub .ll-merged > .list-source { border-left: 0; border-bottom: 1px solid var(--line); border-radius: 14px 14px 0 0; box-shadow: none; margin: 0; padding: 9px 16px; }
+:root:root .leads-hub .ll-merged > .ll-table { border-top: 0; border-radius: 0 0 14px 14px; box-shadow: none; margin: 0; }

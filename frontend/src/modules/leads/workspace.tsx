@@ -245,7 +245,7 @@ export function Leads() {
       {editable&&<Button onClick={()=>setForm('file')}>Import file</Button>}
       {list&&<Button disabled={exporting} onClick={()=>void exportLeads(list)}>Export</Button>}
     </PageHeader>
-    {!list ? <>
+    {!list ? <div className="ll-merged">
       <section className="panel list-source" aria-label="Dialer source">
         <div><strong>Agents work on</strong>
           <p className="list-note">{source.data==='bots'?'Calls the bots transfer to them. Lead lists are not dialed.'
@@ -314,7 +314,7 @@ export function Leads() {
             ...(canManage?[{label:'Delete list',icon:Trash2,danger:true,run:()=>{setDeleteError('');setDeleting(row)}}]:[]),
           ]}/>},
         ]}/>
-    </> : <>
+    </div> : <>
       {list.summary?.description&&<p className="list-note">{list.summary.description}</p>}
       <Tabs label="Lead list details" value={tab} onChange={setTab}
         tabs={[{id:'Overview',label:'Overview'},{id:'Leads',label:'Leads · '+(list.summary?.leads??0)},
