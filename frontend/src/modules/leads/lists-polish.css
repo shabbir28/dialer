@@ -114,3 +114,8 @@
 :root:root .leads-hub .ll-merged { display: grid; gap: 0; min-width: 0; filter: drop-shadow(0 1px 6px rgba(20, 50, 60, .08)); }
 :root:root .leads-hub .ll-merged > .list-source { border-left: 0; border-bottom: 1px solid var(--line); border-radius: 14px 14px 0 0; box-shadow: none; margin: 0; padding: 9px 16px; }
 :root:root .leads-hub .ll-merged > .ll-table { border-top: 0; border-radius: 0 0 14px 14px; box-shadow: none; margin: 0; }
+
+/* No "Lists / 1 record" heading: the search sits at the left of the full-width toolbar (the heading stays for screen readers). */
+:root:root .ll-table > .panel-heading { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:root:root .ll-table > .table-toolbar { grid-column: 1 / -1; justify-content: flex-start; padding: 8px 12px; }
+:root:root .ll-table > .table-toolbar .search-input { margin-right: auto; }
