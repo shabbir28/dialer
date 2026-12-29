@@ -46,7 +46,29 @@ final class DoNotCallDispositionTest extends WorkspaceTestCase
         $offered = \App\Modules\Agents\SoftphoneDispositions::available($org->id, true, false, [999999])->pluck('configuration_records.id')->all();
         $this->assertContains($scoped, $offered);
         $save('+15550100102', $dnc)->assertCreated(); // saving it again does not duplicate the DNC row
-        self::assertSame(1, DB::table('dnc_numbers')->where('organization_id', $org->id)->where('phone', '15550100102')->count());
+        self::assertSame(1, DB::table('dnc_numbers')->where('organization_id', $org->id)->where('phone', '15550100102')->whereNull('campaign_id')->count());
+    }
+
+    public function test_an_agents_do_not_call_goes_on_the_dnc_list_of_the_agents_campaign_as_well(): void
+    {
+        [$super, $org] = $this->member();
+        $this->asMember($super);
+        $base = '/api/v1/organizations/'.$org->id;
+        $campaign = DB::table('campaigns')->insertGetId(['organization_id' => $org->id, 'code' => 'DNCW', 'name' => 'Wise', 'kind' => 'outreach', 'created_at' => now(), 'updated_at' => now()]);
+        $other = DB::table('campaigns')->insertGetId(['organization_id' => $org->id, 'code' => 'DNCO', 'name' => 'Other', 'kind' => 'outreach', 'created_at' => now(), 'updated_at' => now()]);
+        $agent = \App\Modules\Identity\User::create(['name' => 'Agent', 'email' => Str::uuid().'@goconnectivo.com', 'password' => 'Agent-Pass-12345', 'platform_role' => 'agent'])->refresh();
+        DB::table('organization_memberships')->insert(['organization_id' => $org->id, 'user_id' => $agent->id, 'role' => 'manager']);
+        DB::table('campaign_assignments')->insert(['organization_id' => $org->id, 'user_id' => $agent->id, 'campaign_id' => $campaign]);
+        DB::table('carrier_assets')->insert(['organization_id' => $org->id, 'code' => 'EP1', 'kind' => 'endpoint', 'name' => 'Phone']);
+        ConfigurationRecord::forceCreate(['organization_id' => $org->id, 'kind' => 'extension-profiles', 'name' => 'Softphone 1002', 'version' => 1,
+            'fields' => ['assigned_user_id' => $agent->id, 'softphone' => 'Yes', 'status' => 'Active', 'number' => '1002', 'asset_code' => 'EP1']]);
+        $dnc = $this->postJson($base.'/configuration/disposition-codes', ['name' => 'Do Not Call', 'fields' => ['category' => 'Do not call', 'position' => 1, 'code' => 'DNC']])->assertCreated()->json('data.id');
+        $this->asMember($agent);
+        $this->postJson($base.'/softphone/calls', ['client_ref' => (string) Str::uuid(), 'direction' => 'outbound', 'number' => '+15550100401', 'outcome' => 'completed', 'duration_seconds' => 9,
+            'started_at' => '2026-12-15T09:00:00Z', 'disposition' => null, 'disposition_id' => $dnc, 'notes' => null, 'transferred_to' => null])->assertCreated();
+        $this->assertDatabaseHas('dnc_numbers', ['organization_id' => $org->id, 'phone' => '15550100401', 'campaign_id' => null]);
+        $this->assertDatabaseHas('dnc_numbers', ['organization_id' => $org->id, 'phone' => '15550100401', 'campaign_id' => $campaign]);
+        $this->assertDatabaseMissing('dnc_numbers', ['organization_id' => $org->id, 'phone' => '15550100401', 'campaign_id' => $other]);
     }
 
     public function test_call_history_reports_who_hung_up_for_the_qa_review(): void
