@@ -1148,6 +1148,7 @@
                       "additionalProperties": false,
                       "required": [
                         "campaign",
+                        "contacts",
                         "extensions",
                         "queues",
                         "bot"
@@ -1198,6 +1199,29 @@
                                   "minimum": 0,
                                   "description": "How long this agent has been Ready."
                                 }
+                              }
+                            }
+                          }
+                        },
+                        "contacts": {
+                          "type": "array",
+                          "maxItems": 200,
+                          "description": "Named transfer numbers the Transfer page set for this member's user group or campaign. Only the name is sent: the agent transfers by id and never sees the number.",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "name": {
+                                "type": "string",
+                                "maxLength": 60
                               }
                             }
                           }
@@ -1344,6 +1368,11 @@
                   "value": {
                     "campaign": true
                   }
+                },
+                "contact": {
+                  "value": {
+                    "contact": 12
+                  }
                 }
               }
             }
@@ -1392,6 +1421,10 @@
                         "number": {
                           "type": "string",
                           "description": "The outside number that was dialed (digits, with the campaign's dial prefix)."
+                        },
+                        "contact": {
+                          "type": "string",
+                          "description": "The name of the named transfer number the customer was sent to (its number is not returned)."
                         }
                       }
                     },
@@ -1705,7 +1738,10 @@
                           "type": "string"
                         },
                         "extension": {
-                          "type": "string"
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       }
                     },
@@ -1804,7 +1840,10 @@
                           "type": "string"
                         },
                         "extension": {
-                          "type": "string"
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       }
                     },
@@ -4730,7 +4769,7 @@
       "SoftphoneTransferInput": {
         "type": "object",
         "additionalProperties": false,
-        "description": "An extension of the workspace, an outside number (a mobile or landline), or campaign true for the transfer campaign the Transfer page set: exactly one. An outside number is rung through the carrier trunk with the caller id of the agent's manual calls; it needs manual dialing and is refused when suppressed (Do Not Call).",
+        "description": "An extension of the workspace, an outside number (a mobile or landline), campaign true for the transfer campaign the Transfer page set, or contact (the id of one of the member's named transfer numbers): exactly one. An outside number is rung through the carrier trunk with the caller id of the agent's manual calls; it needs manual dialing and is refused when suppressed (Do Not Call).",
         "properties": {
           "extension": {
             "type": "string",
@@ -4744,6 +4783,11 @@
             "type": "boolean",
             "const": true,
             "description": "Send to the agent of the member's transfer campaign who has been Ready the longest."
+          },
+          "contact": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The id of one of the member's named transfer numbers (transfer-targets contacts). The server dials its number; the agent never sees it."
           }
         },
         "oneOf": [
@@ -4760,6 +4804,11 @@
           {
             "required": [
               "campaign"
+            ]
+          },
+          {
+            "required": [
+              "contact"
             ]
           }
         ]
@@ -4767,7 +4816,7 @@
       "SoftphoneWarmTransferInput": {
         "type": "object",
         "additionalProperties": false,
-        "description": "An extension of the workspace, an outside number (a mobile or landline), or campaign true for the transfer campaign the Transfer page set: exactly one. An outside number is rung through the carrier trunk with the caller id of the agent's manual calls; it needs manual dialing and is refused when suppressed (Do Not Call).",
+        "description": "An extension of the workspace, an outside number (a mobile or landline), campaign true for the transfer campaign the Transfer page set, or contact (the id of one of the member's named transfer numbers): exactly one. An outside number is rung through the carrier trunk with the caller id of the agent's manual calls; it needs manual dialing and is refused when suppressed (Do Not Call).",
         "properties": {
           "extension": {
             "type": "string",
@@ -4781,6 +4830,11 @@
             "type": "boolean",
             "const": true,
             "description": "Send to the agent of the member's transfer campaign who has been Ready the longest."
+          },
+          "contact": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The id of one of the member's named transfer numbers (transfer-targets contacts). The server dials its number; the agent never sees it."
           }
         },
         "oneOf": [
@@ -4797,6 +4851,11 @@
           {
             "required": [
               "campaign"
+            ]
+          },
+          {
+            "required": [
+              "contact"
             ]
           }
         ]

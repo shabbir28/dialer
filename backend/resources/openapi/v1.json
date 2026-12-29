@@ -21644,7 +21644,7 @@
             "WorkspaceSession": []
           }
         ],
-        "summary": "Set the campaign or user group a source transfers its calls to. One destination per source; a destination serves one source only.",
+        "summary": "Set the campaign or user group a source transfers its calls to. One destination per source; a destination may serve several sources.",
         "requestBody": {
           "required": true,
           "content": {
@@ -21781,6 +21781,211 @@
           },
           "419": {
             "$ref": "#/components/responses/WorkspaceError419"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/campaign-transfer-contacts": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/RequestId"
+        },
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Campaigns"
+        ],
+        "operationId": "listCampaignTransferContacts",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "List the named numbers each campaign or user group can transfer calls to (only campaigns you can see)",
+        "responses": {
+          "200": {
+            "description": "Transfer numbers",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "maxItems": 5000,
+                      "items": {
+                        "$ref": "#/components/schemas/CampaignTransferContactRow"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/campaign-transfer-contacts/{source}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/RequestId"
+        },
+        {
+          "in": "path",
+          "name": "organization",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        },
+        {
+          "in": "path",
+          "name": "source",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "put": {
+        "tags": [
+          "Campaigns"
+        ],
+        "operationId": "setCampaignTransferContacts",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "summary": "Replace the named numbers a campaign or user group can transfer calls to (at most 50, each number once)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "contacts"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "contacts": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                      "$ref": "#/components/schemas/CampaignTransferContact"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The saved numbers",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "campaign_id",
+                        "contacts"
+                      ],
+                      "properties": {
+                        "campaign_id": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "contacts": {
+                          "type": "array",
+                          "maxItems": 50,
+                          "items": {
+                            "$ref": "#/components/schemas/CampaignTransferContact"
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
           }
         },
         "parameters": [
@@ -40153,6 +40358,109 @@
           }
         }
       ]
+    },
+    "/api/v1/organizations/{organization}/user-dids": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "listUserDids",
+        "summary": "Each person's extension, inbound numbers and outbound number, for the Users table",
+        "tags": [
+          "Identity"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Numbers by person",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "user_id": {
+                            "type": "integer"
+                          },
+                          "extension": {
+                            "type": "string"
+                          },
+                          "inbound": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "outbound": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "user_id",
+                          "extension",
+                          "inbound",
+                          "outbound"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
     },
     "/api/v1/organizations/{organization}/inbound-groups": {
       "parameters": [
@@ -59046,6 +59354,7 @@
                       "additionalProperties": false,
                       "required": [
                         "campaign",
+                        "contacts",
                         "extensions",
                         "queues",
                         "bot"
@@ -59096,6 +59405,29 @@
                                   "minimum": 0,
                                   "description": "How long this agent has been Ready."
                                 }
+                              }
+                            }
+                          }
+                        },
+                        "contacts": {
+                          "type": "array",
+                          "maxItems": 200,
+                          "description": "Named transfer numbers the Transfer page set for this member's user group or campaign. Only the name is sent: the agent transfers by id and never sees the number.",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "name": {
+                                "type": "string",
+                                "maxLength": 60
                               }
                             }
                           }
@@ -59251,6 +59583,11 @@
                   "value": {
                     "campaign": true
                   }
+                },
+                "contact": {
+                  "value": {
+                    "contact": 12
+                  }
                 }
               }
             }
@@ -59299,6 +59636,10 @@
                         "number": {
                           "type": "string",
                           "description": "The outside number that was dialed (digits, with the campaign's dial prefix)."
+                        },
+                        "contact": {
+                          "type": "string",
+                          "description": "The name of the named transfer number the customer was sent to (its number is not returned)."
                         }
                       }
                     },
@@ -59635,7 +59976,10 @@
                           "type": "string"
                         },
                         "extension": {
-                          "type": "string"
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       }
                     },
@@ -59743,7 +60087,10 @@
                           "type": "string"
                         },
                         "extension": {
-                          "type": "string"
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       }
                     },
@@ -77731,6 +78078,49 @@
           }
         }
       },
+      "CampaignTransferContact": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "number"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "Shown to the agent in the transfer panel."
+          },
+          "number": {
+            "type": "string",
+            "pattern": "^\\+?[0-9]{7,20}$"
+          }
+        }
+      },
+      "CampaignTransferContactRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "campaign_id",
+          "name",
+          "number"
+        ],
+        "properties": {
+          "campaign_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "number": {
+            "type": "string",
+            "pattern": "^\\+?[0-9]{7,20}$"
+          }
+        }
+      },
       "ConsentRecord": {
         "type": "object",
         "properties": {
@@ -89311,7 +89701,7 @@
       "SoftphoneTransferInput": {
         "type": "object",
         "additionalProperties": false,
-        "description": "An extension of the workspace, an outside number (a mobile or landline), or campaign true for the transfer campaign the Transfer page set: exactly one. An outside number is rung through the carrier trunk with the caller id of the agent's manual calls; it needs manual dialing and is refused when suppressed (Do Not Call).",
+        "description": "An extension of the workspace, an outside number (a mobile or landline), campaign true for the transfer campaign the Transfer page set, or contact (the id of one of the member's named transfer numbers): exactly one. An outside number is rung through the carrier trunk with the caller id of the agent's manual calls; it needs manual dialing and is refused when suppressed (Do Not Call).",
         "properties": {
           "extension": {
             "type": "string",
@@ -89325,6 +89715,11 @@
             "type": "boolean",
             "const": true,
             "description": "Send to the agent of the member's transfer campaign who has been Ready the longest."
+          },
+          "contact": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The id of one of the member's named transfer numbers (transfer-targets contacts). The server dials its number; the agent never sees it."
           }
         },
         "oneOf": [
@@ -89341,6 +89736,11 @@
           {
             "required": [
               "campaign"
+            ]
+          },
+          {
+            "required": [
+              "contact"
             ]
           }
         ]
@@ -89348,7 +89748,7 @@
       "SoftphoneWarmTransferInput": {
         "type": "object",
         "additionalProperties": false,
-        "description": "An extension of the workspace, an outside number (a mobile or landline), or campaign true for the transfer campaign the Transfer page set: exactly one. An outside number is rung through the carrier trunk with the caller id of the agent's manual calls; it needs manual dialing and is refused when suppressed (Do Not Call).",
+        "description": "An extension of the workspace, an outside number (a mobile or landline), campaign true for the transfer campaign the Transfer page set, or contact (the id of one of the member's named transfer numbers): exactly one. An outside number is rung through the carrier trunk with the caller id of the agent's manual calls; it needs manual dialing and is refused when suppressed (Do Not Call).",
         "properties": {
           "extension": {
             "type": "string",
@@ -89362,6 +89762,11 @@
             "type": "boolean",
             "const": true,
             "description": "Send to the agent of the member's transfer campaign who has been Ready the longest."
+          },
+          "contact": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The id of one of the member's named transfer numbers (transfer-targets contacts). The server dials its number; the agent never sees it."
           }
         },
         "oneOf": [
@@ -89378,6 +89783,11 @@
           {
             "required": [
               "campaign"
+            ]
+          },
+          {
+            "required": [
+              "contact"
             ]
           }
         ]

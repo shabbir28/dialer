@@ -2,7 +2,7 @@ import { usePlatformRoles } from '../management/platform-roles'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRightLeft, ChevronDown, ChevronRight, Copy, Eye, EyeOff, Info, KeyRound, MoreHorizontal } from 'lucide-react'
+import { ArrowLeft, ArrowRightLeft, ChevronDown, ChevronRight, Copy, Eye, EyeOff, Info, KeyRound, MoreHorizontal, Phone, Plus, Trash2 } from 'lucide-react'
 import { Button, EmptyState, ErrorState, Modal, Skeleton } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
 import { ApiError, apiRequest } from '../../workspace-api'
@@ -161,8 +161,10 @@ function PasswordCell({ value, unlocked }: { value: string | null | undefined; u
 
 function UserTable({ rows, all, groupOf, onOpen, canDelete, selfId, onDeleted }: { rows: Row[]; all: Row[]; groupOf: (id: number) => string; onOpen: Open; canDelete: boolean; selfId?: number; onDeleted: () => Promise<unknown> | void }) {
   const people = usePeople(all)
-  const paging = usePaging(rows, 10, 'users', true)
   const { orgId, session, notify } = useWorkspace()
+  const sorted = useMemo(() => people.ordered(rows), [people, rows])
+  const paging = usePaging(sorted, 10, 'users', true)
+  const didOf = useUserDids()
   const cache = useQueryClient()
   // Passwords are shown to a Super Admin only, and only after the shared viewing password is typed.
   const canReveal = session?.role === 'super_admin'
@@ -196,7 +198,7 @@ function UserTable({ rows, all, groupOf, onOpen, canDelete, selfId, onDeleted }:
     <>
       <div className="vc-scroll">
         <table className="vc-table">
-          <thead><tr><th>User ID</th><th>Full name</th><th>Level</th><th>Current group</th><th>Team Lead</th>{canMove && <th>Inbound calls</th>}{canMove && <th>Move to group</th>}<th>Active</th><th>Email</th>{canReveal && <th>Password {viewing.passwords
+          <thead><tr><th>User ID</th><th>Full name</th><th>Level</th><th>Current group</th><th>Team Lead</th>{canMove && <th>Inbound calls</th>}{canMove && <th>Move to group</th>}<th>Active</th><th>Email</th><th>DIDs</th>{canReveal && <th>Password {viewing.passwords
             ? <button type="button" className="user-pw-btn" onClick={viewing.hide} title="Blur the passwords again"><EyeOff size={13} aria-hidden="true" />Hide ({viewing.left}s)</button>
             : <button type="button" className="user-pw-btn" onClick={viewing.ask} title="Type the viewing password to unblur all"><KeyRound size={13} aria-hidden="true" />Unblur</button>}</th>}<th className="user-actions-col">Actions</th></tr></thead>
           <tbody>
@@ -226,6 +228,9 @@ function UserTable({ rows, all, groupOf, onOpen, canDelete, selfId, onDeleted }:
                   : <span className="vc-muted">—</span>}</td>}
                 <td><span className={'vc-yn ' + (r.active ? 'y' : 'n')}>{r.active ? 'Y' : 'N'}</span></td>
                 <td className="vc-statuses">{r.email}</td>
+                <td className="user-dids">{(() => { const d = didOf.get(r.id); return d && (d.inbound.length > 0 || d.outbound)
+                  ? <>{d.inbound.length > 0 && <span title="Inbound: customers call this number"><b>In</b> {d.inbound.join(', ')}</span>}{d.outbound && <span title="Outbound caller ID"><b>Out</b> {d.outbound}</span>}</>
+                  : <span className="vc-muted">—</span> })()}</td>
                 {canReveal && <td><PasswordCell unlocked={!!viewing.passwords} value={viewing.passwords?.[String(r.id)]} /></td>}
                 <td className="user-actions-col"><UserActions row={r} onOpen={onOpen} canDelete={canDelete} selfId={selfId} onDeleted={onDeleted} /></td>
               </tr>
@@ -241,9 +246,48 @@ function UserTable({ rows, all, groupOf, onOpen, canDelete, selfId, onDeleted }:
 
 /**
  * The Transfer page: every campaign and user group is a source, and its "Transfers to" cell holds the campaign or user group
- * its calls go to. A source with a destination shows it as text (Remove to change it); a destination that another source
- * already uses stays in the list but dimmed and not selectable.
+ * its calls go to. A source with a destination shows it as text (Remove to change it); several sources may use the same
+ * destination (Validators, say). "Add transfer" keeps named phone numbers for each source: the agents of that campaign or
+ * user group see them by name in the web phone's transfer panel and transfer to one without typing the number.
  */
+type TransferContact = { name: string; number: string }
+
+/** The "Add transfer" popup: named phone numbers of one campaign or user group. Save replaces the whole list. */
+function TransferNumbers({ orgId, source, title, initial, onClose }: { orgId: number; source: number; title: string; initial: TransferContact[]; onClose: () => void }) {
+  const { notify } = useWorkspace()
+  const cache = useQueryClient()
+  const [rows, setRows] = useState<TransferContact[]>(initial.length ? initial : [{ name: '', number: '' }])
+  const clean = rows.map((row) => ({ name: row.name.trim(), number: row.number.replace(/[\s().-]/g, '') })).filter((row) => row.name || row.number)
+  const bad = clean.findIndex((row) => !row.name || !/^\+?[0-9]{7,20}$/.test(row.number))
+  const repeated = clean.findIndex((row, i) => clean.findIndex((other) => other.number === row.number) !== i)
+  const problem = bad >= 0 ? 'Give every row a name and a phone number of 7 to 20 digits.' : repeated >= 0 ? clean[repeated]!.number + ' is added twice.' : ''
+  const save = useMutation({
+    mutationFn: () => apiRequest('/api/v1/organizations/' + orgId + '/campaign-transfer-contacts/' + source, { method: 'PUT', body: JSON.stringify({ contacts: clean }) }),
+    onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['campaign-transfer-contacts'] }); notify('Transfer numbers saved'); onClose() },
+  })
+  const set = (index: number, field: keyof TransferContact, value: string) => setRows((list) => list.map((row, i) => i === index ? { ...row, [field]: value } : row))
+  return (
+    <Modal title={'Transfer numbers · ' + title} onClose={() => { if (!save.isPending) onClose() }}>
+      <form className="xf-form" onSubmit={(e) => { e.preventDefault(); if (!problem) save.mutate() }} autoComplete="off">
+        <p className="au-note">Agents of {title} see these names in the transfer panel and transfer a call to one with a click.</p>
+        <div className="xf-rows">
+          <span className="au-label">Name</span><span className="au-label">Number</span><span />
+          {rows.map((row, i) => (
+            <div className="xf-row" key={i}>
+              <input aria-label={'Name ' + (i + 1)} placeholder="Name" maxLength={60} value={row.name} onChange={(e) => set(i, 'name', e.target.value)} />
+              <input aria-label={'Number ' + (i + 1)} placeholder="Phone number" inputMode="tel" maxLength={28} value={row.number} onChange={(e) => set(i, 'number', e.target.value.replace(/[^0-9+\s().-]/g, ''))} />
+              <button type="button" className="xf-row-remove" aria-label={'Remove row ' + (i + 1)} title="Remove" onClick={() => setRows((list) => list.length === 1 ? [{ name: '', number: '' }] : list.filter((_, j) => j !== i))}><Trash2 aria-hidden="true" size={14} /></button>
+            </div>
+          ))}
+        </div>
+        <button type="button" className="xf-add" disabled={rows.length >= 50} onClick={() => setRows((list) => [...list, { name: '', number: '' }])}><Plus aria-hidden="true" size={14} />Add another number</button>
+        {(problem || save.isError) && <p className="vc-error" role="alert">{problem || errorText(save.error)}</p>}
+        <div className="actions"><Button type="button" onClick={onClose} disabled={save.isPending}>Cancel</Button><Button type="submit" variant="primary" disabled={save.isPending || !!problem}>{save.isPending ? 'Saving…' : 'Save'}</Button></div>
+      </form>
+    </Modal>
+  )
+}
+
 function UserTransfer({ onBack }: { onBack: () => void }) {
   const { orgId, session, notify } = useWorkspace()
   const cache = useQueryClient()
@@ -257,8 +301,11 @@ function UserTransfer({ onBack }: { onBack: () => void }) {
   const label = (c: Campaign) => { const parent = c.parent_id ? byId.get(c.parent_id) : undefined; return parent ? parent.name + ' › ' + c.name : c.name + ' (whole campaign)' }
   const ordered = live.filter((c) => !c.parent_id).flatMap((c) => [c, ...live.filter((g) => g.parent_id === c.id)])
   const routes = routesQ.data ?? []
+  const contactsQ = useQuery({ queryKey: ['campaign-transfer-contacts', orgId], enabled: !!orgId, retry: false,
+    queryFn: async ({ signal }) => (await apiRequest<{ campaign_id: number; name: string; number: string }[]>('/api/v1/organizations/' + orgId + '/campaign-transfer-contacts', { signal })).data })
+  const contactsOf = (source: number) => (contactsQ.data ?? []).filter((row) => row.campaign_id === source).map(({ name, number }) => ({ name, number }))
+  const [numbersFor, setNumbersFor] = useState<Campaign | null>(null)
   const targetOf = (source: number) => routes.find((r) => r.source_campaign_id === source)?.target_campaign_id
-  const takenBy = (target: number) => routes.find((r) => r.target_campaign_id === target)?.source_campaign_id
   const save = useMutation({
     mutationFn: ({ source, target }: { source: number; target: number | null }) => target === null
       ? apiRequest('/api/v1/organizations/' + orgId + '/campaign-transfers/' + source, { method: 'DELETE' })
@@ -282,7 +329,7 @@ function UserTransfer({ onBack }: { onBack: () => void }) {
           : (
             <div className="vc-scroll">
               <table className="vc-table xf-table">
-                <thead><tr><th>Source campaign</th><th>Type</th><th>Transfers to</th></tr></thead>
+                <thead><tr><th>Source campaign</th><th>Type</th><th>Transfers to</th><th>Add transfer</th></tr></thead>
                 <tbody>
                   {ordered.map((c) => {
                     const target = targetOf(c.id)
@@ -297,12 +344,20 @@ function UserTransfer({ onBack }: { onBack: () => void }) {
                           ) : (
                             <select className="user-move" aria-label={'Where ' + c.name + ' transfers to (None: nobody is offered)'} value="" disabled={save.isPending} onChange={(e) => { if (e.target.value) save.mutate({ source: c.id, target: Number(e.target.value) }) }}>
                               <option value="">None</option>
-                              {ordered.filter((d) => d.id !== c.id).map((d) => {
-                                const used = takenBy(d.id) !== undefined
-                                return <option key={d.id} value={d.id} disabled={used}>{label(d)}{used ? ' — already transferred' : ''}</option>
-                              })}
+                              {ordered.filter((d) => d.id !== c.id).map((d) => <option key={d.id} value={d.id}>{label(d)}</option>)}
                             </select>
                           )}
+                        </td>
+                        <td>
+                          {(() => {
+                            const count = contactsOf(c.id).length
+                            return (
+                              <button type="button" className={'xf-numbers' + (count ? ' has' : '')} disabled={contactsQ.isPending || contactsQ.isError} onClick={() => setNumbersFor(c)}
+                                aria-label={'Transfer numbers of ' + c.name}>
+                                {count ? <Phone aria-hidden="true" size={13} /> : <Plus aria-hidden="true" size={13} />}{count ? count + (count === 1 ? ' number' : ' numbers') : 'Add transfer'}
+                              </button>
+                            )
+                          })()}
                         </td>
                       </tr>
                     )
@@ -312,6 +367,10 @@ function UserTransfer({ onBack }: { onBack: () => void }) {
             </div>
           )}
       </div>
+      {numbersFor && orgId && (
+        <TransferNumbers orgId={orgId} source={numbersFor.id} title={numbersFor.parent_id ? (byId.get(numbersFor.parent_id)?.name ?? '') + ' › ' + numbersFor.name : numbersFor.name}
+          initial={contactsOf(numbersFor.id)} onClose={() => setNumbersFor(null)} />
+      )}
     </div>
   )
 }
@@ -412,8 +471,32 @@ function usePeople(rows: Row[]) {
       const names = leads.filter((lead) => of(lead.id).some((c) => mine.some((m) => m.id === c.id || (!c.parent_id && m.parent_id === c.id)))).map((lead) => lead.name)
       return names.join(', ')
     }
-    return { roleOf, isValidator, teamLeadsOf }
+    /** Super Admin, Admin, Operations Admin, Campaign Admin and QA first; then everyone else campaign by campaign (team leads, validators, agents), then by group and name. */
+    const TOP: Record<number, number> = { 8: 0, 7: 1, 6: 2, 5: 3, 4: 4 }
+    const SEAT: Record<string, number> = { team_lead: 0, validator: 1, agent: 2 }
+    const key = (r: Row) => {
+      const top = TOP[r.user_level ?? 1]
+      if (top !== undefined) return [top, '', 0, '', r.name.toLowerCase()] as const
+      const mine = of(r.id)
+      const home = mine.find((c) => c.parent_id) ?? mine[0]
+      const parent = home ? (home.parent_id ? byId.get(home.parent_id) ?? home : home) : undefined
+      return [5, parent ? parent.name.toLowerCase() : '\uffff', SEAT[roleOf(r)] ?? 3, home?.parent_id ? home.name.toLowerCase() : '', r.name.toLowerCase()] as const
+    }
+    const ordered = (list: Row[]) => [...list].sort((a, b) => {
+      const x = key(a), y = key(b)
+      return x[0] - y[0] || x[1].localeCompare(y[1]) || x[2] - y[2] || x[3].localeCompare(y[3]) || x[4].localeCompare(y[4]) || a.id - b.id
+    })
+    return { roleOf, isValidator, teamLeadsOf, ordered }
   }, [campaignsQ.data, assignQ.data, rows])
+}
+
+type UserDid = { user_id: number; extension: string; inbound: string[]; outbound: string | null }
+/** The numbers of every person (shared by the table column and the search box; one request for both). */
+function useUserDids() {
+  const { orgId } = useWorkspace()
+  const query = useQuery({ queryKey: ['identity', 'user-dids', orgId], enabled: !!orgId, retry: false,
+    queryFn: async ({ signal }) => (await apiRequest<UserDid[]>('/api/v1/organizations/' + orgId + '/user-dids', { signal })).data })
+  return new Map((query.data ?? []).map((d) => [d.user_id, d]))
 }
 
 function UserList({ rows, groupOf, onOpen, canDelete, selfId, onDeleted }: { rows: Row[]; groupOf: (id: number) => string; onOpen: Open; canDelete: boolean; selfId?: number; onDeleted: () => Promise<unknown> | void }) {
@@ -421,7 +504,11 @@ function UserList({ rows, groupOf, onOpen, canDelete, selfId, onDeleted }: { row
   const [role, setRole] = useState<RoleKey | ''>('')
   const [query, setQuery] = useState('')
   const needle = query.trim().toLowerCase()
-  const matches = (r: Row) => !needle || String(r.id) === needle || r.name.toLowerCase().includes(needle) || r.email.toLowerCase().includes(needle) || groupOf(r.id).toLowerCase().includes(needle)
+  const dids = useUserDids()
+  // A typed number matches any digits of a DID (so the last four digits work), in any spelling: +1 760 957 9605, 7609579605, (760) 957-9605.
+  const digits = needle.replace(/\D/g, '')
+  const didMatch = (r: Row) => { const d = dids.get(r.id); return digits.length >= 3 && !!d && [...d.inbound, d.outbound ?? ''].some((n) => n.replace(/\D/g, '').includes(digits)) }
+  const matches = (r: Row) => !needle || String(r.id) === needle || r.name.toLowerCase().includes(needle) || r.email.toLowerCase().includes(needle) || groupOf(r.id).toLowerCase().includes(needle) || didMatch(r)
   const listed = rows.filter((r) => (all || r.active) && matches(r))
   const people = usePeople(rows)
   const counts: Partial<Record<RoleKey, number>> = {}
@@ -433,7 +520,7 @@ function UserList({ rows, groupOf, onOpen, canDelete, selfId, onDeleted }: { row
     <div className="vc-card">
       <div className="vc-card-head"><h2>User listings{title ? ' · ' + title : ''}</h2>
         <div className="user-list-tools">
-          <input type="search" className="user-search" aria-label="Search users" placeholder="Search by name, email, ID or group" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input type="search" className="user-search" aria-label="Search users" placeholder="Search by name, email, ID, group or DID" value={query} onChange={(e) => setQuery(e.target.value)} />
           <label className="vc-check"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />show all users (including inactive)</label>
         </div></div>
       <div className="user-roles" role="group" aria-label="Show users by role">

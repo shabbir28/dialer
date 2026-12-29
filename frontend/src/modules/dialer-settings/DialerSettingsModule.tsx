@@ -210,7 +210,7 @@ function Hopper({ url }: { url: string }) {
               {q.lists.length === 0 && <tr><td className="rt-hopper-empty" colSpan={5}>No lead list is attached to this campaign.</td></tr>}
               {q.lists.map((l) => (
                 <tr key={l.id} className={l.active ? 'rt-answered' : ''}>
-                  <td>{l.name}</td><td>{l.active ? 'ON' : 'OFF'}</td><td>{l.order === 'random' ? 'Random' : 'From the top'}</td><td>{l.leads.toLocaleString()}</td><td>{l.left.toLocaleString()}</td>
+                  <td>{l.name}</td><td><span className={'dset-switch ' + (l.active ? 'on' : 'off')}>{l.active ? 'ON' : 'OFF'}</span></td><td>{l.order === 'random' ? 'Random' : 'From the top'}</td><td>{l.leads.toLocaleString()}</td><td>{l.left.toLocaleString()}</td>
                 </tr>
               ))}
             </tbody>
