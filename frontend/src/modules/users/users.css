@@ -180,3 +180,6 @@
 .user-pw-box { display: grid; gap: 12px; justify-items: start; }
 .user-pw-value { padding: 10px 14px; border-radius: 10px; background: #0f1720; color: #8ff0c0; font: 600 17px/1.2 var(--font-mono); letter-spacing: .03em; user-select: all; word-break: break-all; }
 .au-more { margin: 10px 0 0; text-align: right; }
+.user-pw-blur { display: inline-block; padding: 2px 8px; border-radius: 6px; background: #eef2f6; color: #5b6676; letter-spacing: .12em; filter: blur(4px); user-select: none; pointer-events: none; }
+.user-pw-value.is-cell { padding: 3px 8px; font-size: 13px; border-radius: 6px; cursor: copy; }
+th .user-pw-btn { margin-left: 8px; vertical-align: middle; }

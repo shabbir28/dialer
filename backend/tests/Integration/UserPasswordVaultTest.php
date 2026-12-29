@@ -50,6 +50,31 @@ final class UserPasswordVaultTest extends WorkspaceTestCase
         $this->postJson('/api/v1/identity/users/'.$id.'/password', ['current_password' => 'Operator-Pass-123'])->assertForbidden();
     }
 
+    public function test_one_viewing_code_unblurs_every_password_and_only_a_super_admin_may_use_it(): void
+    {
+        [$super, $org] = $this->member();
+        $this->asMember($super);
+        $id = $this->create($org->id);
+        $other = $this->create($org->id, 'Second-Pass-12345');
+        DB::table('users')->where('id', $other)->update(['password_vault' => null]);
+
+        $this->postJson('/api/v1/identity/users/passwords', ['code' => 'View-Code-12345'])->assertUnprocessable();
+        \App\Modules\Identity\PasswordViewingCode::set('View-Code-12345');
+        $this->postJson('/api/v1/identity/users/passwords', ['code' => 'wrong-code-1'])->assertUnprocessable();
+        $this->postJson('/api/v1/identity/users/passwords', [])->assertUnprocessable();
+        $response = $this->postJson('/api/v1/identity/users/passwords', ['code' => 'View-Code-12345'])->assertOk()
+            ->assertJsonPath('data.passwords.'.$id, 'Worker-12345678')->assertJsonPath('data.passwords.'.$other, null);
+        self::assertStringNotContainsString('View-Code-12345', (string) DB::table('platform_settings')->where('key', 'users.password_view_hash')->value('value'));
+        $this->assertDatabaseHas('identity_audit_events', ['action' => 'identity.user.passwords.revealed']);
+        $this->assertDatabaseHas('identity_audit_events', ['action' => 'identity.user.passwords.reveal_refused']);
+        self::assertStringNotContainsString('Worker-12345678', (string) DB::table('identity_audit_events')->get()->toJson());
+
+        $operator = User::create(['name' => 'Operator', 'email' => Str::uuid().'@goconnectivo.com', 'password' => 'Operator-Pass-123', 'platform_role' => 'operator'])->refresh();
+        DB::table('organization_memberships')->insert(['organization_id' => $org->id, 'user_id' => $operator->id, 'role' => 'manager']);
+        $this->asMember($operator);
+        $this->postJson('/api/v1/identity/users/passwords', ['code' => 'View-Code-12345'])->assertForbidden();
+    }
+
     public function test_an_edit_changes_email_and_password_and_signs_the_person_out(): void
     {
         [$super, $org] = $this->member();

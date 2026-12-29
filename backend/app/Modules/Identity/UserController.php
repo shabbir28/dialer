@@ -103,6 +103,28 @@ final class UserController
         return ApiResponse::success($request, ['stored' => $password !== null, 'password' => $password]);
     }
 
+    /** Every visible account's remembered password at once, after the Super Admin types the shared viewing code. */
+    public function revealPasswords(Request $request): JsonResponse
+    {
+        $input = IdentityInput::read($request, ['code' => ['required', 'string', 'max:72']]);
+        $actor = $request->user();
+        abort_unless($actor->active && $actor->isSuperAdmin(), 403);
+        if (! PasswordViewingCode::isSet()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['code' => ['No viewing password has been set yet.']]);
+        }
+        if (! PasswordViewingCode::matches($input['code'])) {
+            AuditTrail::record($request, 'identity.user.passwords.reveal_refused', 'platform', 0);
+            throw \Illuminate\Validation\ValidationException::withMessages(['code' => ['That is not the viewing password.']]);
+        }
+        $passwords = [];
+        User::query()->visibleInIdentityDirectory($actor)->whereNull('deleted_at')->limit(1000)->get()->each(function (User $user) use (&$passwords): void {
+            $passwords[(string) $user->id] = $user->rememberedPassword();
+        });
+        AuditTrail::record($request, 'identity.user.passwords.revealed', 'platform', 0, ['count' => count($passwords)]);
+
+        return ApiResponse::success($request, ['passwords' => (object) $passwords]);
+    }
+
     public function suspend(Request $request, int $user): JsonResponse
     {
         IdentityInput::read($request, []);

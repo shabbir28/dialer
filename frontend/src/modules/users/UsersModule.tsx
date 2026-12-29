@@ -121,49 +121,42 @@ export function UsersModule() {
 
 type Open = (id: number, screen: 'modify' | 'activity') => void
 
-/** The password of one person: hidden until a Super Admin confirms their own password, then shown for half a minute. */
-function PasswordCell({ row }: { row: Row }) {
+/** The Password column: every cell is blurred until a Super Admin types the one viewing password, which unblurs all of them for a minute. */
+function usePasswordViewing() {
   const [open, setOpen] = useState(false)
-  const [mine, setMine] = useState('')
-  const [shown, setShown] = useState<{ password: string | null } | null>(null)
+  const [code, setCode] = useState('')
+  const [passwords, setPasswords] = useState<Record<string, string | null> | null>(null)
   const [left, setLeft] = useState(0)
   const reveal = useMutation({
-    mutationFn: () => apiRequest<{ stored: boolean; password: string | null }>('/api/v1/identity/users/' + row.id + '/password', { method: 'POST', body: JSON.stringify({ current_password: mine }) }).then((r) => r.data),
-    onSuccess: (data) => { setShown({ password: data.password }); setLeft(30); setMine('') },
+    mutationFn: () => apiRequest<{ passwords: Record<string, string | null> }>('/api/v1/identity/users/passwords', { method: 'POST', body: JSON.stringify({ code }) }).then((r) => r.data.passwords),
+    onSuccess: (data) => { setPasswords(data); setLeft(60); setCode(''); setOpen(false) },
   })
   useEffect(() => {
-    if (!shown || left <= 0) { if (shown && left <= 0) { setShown(null); setOpen(false) } return }
+    if (!passwords) return
+    if (left <= 0) { setPasswords(null); return }
     const timer = window.setTimeout(() => setLeft((value) => value - 1), 1000)
     return () => window.clearTimeout(timer)
-  }, [shown, left])
-  const close = () => { setOpen(false); setShown(null); setMine(''); reveal.reset() }
-  return (
-    <>
-      <button type="button" className="user-pw-btn" aria-label={'Show the password of ' + row.name} onClick={() => setOpen(true)}><KeyRound size={13} aria-hidden="true" />Show</button>
-      {open && (
-        <Modal title={'Password of ' + row.name} onClose={close}>
-          {shown ? (
-            <div className="user-pw-box">
-              {shown.password !== null
-                ? <><code className="user-pw-value">{shown.password}</code>
-                    <Button type="button" onClick={() => void navigator.clipboard?.writeText(shown.password ?? '')}><Copy size={14} aria-hidden="true" />Copy</Button>
-                    <p className="au-note">Hidden again in {left} seconds.</p></>
-                : <p className="au-note warn">No password is stored for this account (it was made before passwords were kept, or the person chose their own). Set a new one with Edit and it will show here.</p>}
-              <div className="actions"><Button type="button" onClick={close}>Close</Button></div>
-            </div>
-          ) : (
-            <form onSubmit={(e) => { e.preventDefault(); reveal.mutate() }} autoComplete="off">
-              <p className="au-note">Type your own password to see this password. Every look is written to the audit trail.</p>
-              <label className="au-field"><span className="au-label">Your password</span>
-                <input type="password" required autoFocus maxLength={72} value={mine} autoComplete="current-password" onChange={(e) => setMine(e.target.value)} /></label>
-              {reveal.isError && <p className="vc-error" role="alert">{errorText(reveal.error)}</p>}
-              <div className="actions"><Button type="button" onClick={close}>Cancel</Button><Button type="submit" variant="primary" disabled={reveal.isPending || mine === ''}>{reveal.isPending ? 'Checking…' : 'Show password'}</Button></div>
-            </form>
-          )}
-        </Modal>
-      )}
-    </>
-  )
+  }, [passwords, left])
+  const closeAsk = () => { setOpen(false); setCode(''); reveal.reset() }
+  const hide = () => { setPasswords(null); setLeft(0) }
+  const modal = open ? (
+    <Modal title="Unblur passwords" onClose={closeAsk}>
+      <form onSubmit={(e) => { e.preventDefault(); reveal.mutate() }} autoComplete="off">
+        <p className="au-note">Type the viewing password to unblur every password in the table. Every look is written to the audit trail.</p>
+        <label className="au-field"><span className="au-label">Viewing password</span>
+          <input type="password" required autoFocus maxLength={72} value={code} autoComplete="off" onChange={(e) => setCode(e.target.value)} /></label>
+        {reveal.isError && <p className="vc-error" role="alert">{errorText(reveal.error)}</p>}
+        <div className="actions"><Button type="button" onClick={closeAsk}>Cancel</Button><Button type="submit" variant="primary" disabled={reveal.isPending || code === ''}>{reveal.isPending ? 'Checking…' : 'Unblur all'}</Button></div>
+      </form>
+    </Modal>
+  ) : null
+  return { passwords, left, hide, ask: () => setOpen(true), modal }
+}
+
+function PasswordCell({ value, unlocked }: { value: string | null | undefined; unlocked: boolean }) {
+  if (!unlocked) return <span className="user-pw-blur" aria-label="Password hidden" title="Hidden: unblur from the Password column heading">{'\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022'}</span>
+  if (value === null || value === undefined) return <span className="vc-muted" title="Made before passwords were kept, or the person chose their own. Set a new one with Edit.">Not saved</span>
+  return <code className="user-pw-value is-cell" title="Click to copy" onClick={() => void navigator.clipboard?.writeText(value)}>{value}</code>
 }
 
 function UserTable({ rows, all, groupOf, onOpen, canDelete, selfId, onDeleted }: { rows: Row[]; all: Row[]; groupOf: (id: number) => string; onOpen: Open; canDelete: boolean; selfId?: number; onDeleted: () => Promise<unknown> | void }) {
@@ -171,8 +164,9 @@ function UserTable({ rows, all, groupOf, onOpen, canDelete, selfId, onDeleted }:
   const paging = usePaging(rows, 10, 'users', true)
   const { orgId, session, notify } = useWorkspace()
   const cache = useQueryClient()
-  // Passwords are shown to a Super Admin only, and only after they confirm their own password.
+  // Passwords are shown to a Super Admin only, and only after the shared viewing password is typed.
   const canReveal = session?.role === 'super_admin'
+  const viewing = usePasswordViewing()
   const canMove = !!session?.permissions.includes('identity.users.manage') || !!session?.permissions.includes('identity.users.manage_campaign')
   const campaignsQ = useQuery({ queryKey: ['identity', 'rank-campaigns', orgId], enabled: !!orgId, retry: false,
     queryFn: ({ signal }) => readDirectory<Campaign>('/api/v1/organizations/' + orgId + '/campaigns', signal) })
@@ -202,7 +196,9 @@ function UserTable({ rows, all, groupOf, onOpen, canDelete, selfId, onDeleted }:
     <>
       <div className="vc-scroll">
         <table className="vc-table">
-          <thead><tr><th>User ID</th><th>Full name</th><th>Level</th><th>Current group</th><th>Team Lead</th>{canMove && <th>Inbound calls</th>}{canMove && <th>Move to group</th>}<th>Active</th><th>Email</th>{canReveal && <th>Password</th>}<th className="user-actions-col">Actions</th></tr></thead>
+          <thead><tr><th>User ID</th><th>Full name</th><th>Level</th><th>Current group</th><th>Team Lead</th>{canMove && <th>Inbound calls</th>}{canMove && <th>Move to group</th>}<th>Active</th><th>Email</th>{canReveal && <th>Password {viewing.passwords
+            ? <button type="button" className="user-pw-btn" onClick={viewing.hide} title="Blur the passwords again"><EyeOff size={13} aria-hidden="true" />Hide ({viewing.left}s)</button>
+            : <button type="button" className="user-pw-btn" onClick={viewing.ask} title="Type the viewing password to unblur all"><KeyRound size={13} aria-hidden="true" />Unblur</button>}</th>}<th className="user-actions-col">Actions</th></tr></thead>
           <tbody>
             {paging.rows.map((r) => (
               <tr key={r.id}>
@@ -230,7 +226,7 @@ function UserTable({ rows, all, groupOf, onOpen, canDelete, selfId, onDeleted }:
                   : <span className="vc-muted">—</span>}</td>}
                 <td><span className={'vc-yn ' + (r.active ? 'y' : 'n')}>{r.active ? 'Y' : 'N'}</span></td>
                 <td className="vc-statuses">{r.email}</td>
-                {canReveal && <td><PasswordCell row={r} /></td>}
+                {canReveal && <td><PasswordCell unlocked={!!viewing.passwords} value={viewing.passwords?.[String(r.id)]} /></td>}
                 <td className="user-actions-col"><UserActions row={r} onOpen={onOpen} canDelete={canDelete} selfId={selfId} onDeleted={onDeleted} /></td>
               </tr>
             ))}
@@ -238,6 +234,7 @@ function UserTable({ rows, all, groupOf, onOpen, canDelete, selfId, onDeleted }:
         </table>
       </div>
       {paging.pager}
+      {viewing.modal}
     </>
   )
 }
