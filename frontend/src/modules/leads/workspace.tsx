@@ -279,9 +279,6 @@ export function Leads() {
             <select className="ll-subselect" aria-label={'Dial order for '+row.name} title="Dial order"
               value={row.summary?.dial_order??'top'} disabled={!canManage||listStatus(row)==='Archived'||toggling===row.id} onChange={event=>void setDialOrder(row,event.target.value as 'top'|'random')}>
               <option value="top">In order</option><option value="random">Random</option></select></div>},
-          {id:'consent',label:'Consent',value:row=>row.summary?.consent?.attested?'Attested':'Not attested',render:row=><span className="nowrap">
-            {row.summary?.consent?.attested?<span className="ll-chip ok" title={row.summary.consent.evidence??''}>Attested</span>:<span className="ll-chip warn">Not attested</span>}
-          </span>},
           {id:'campaign',label:'Campaign · group · vendor',value:row=>row.summary?.campaign??'Not on a campaign',render:row=>{const open=listStatus(row)!=='Archived'
             // The list's campaign, and under it a user group of that campaign only (or the whole campaign).
             const chosen=liveCampaigns.find(item=>item.id===row.summary?.campaign_id)
