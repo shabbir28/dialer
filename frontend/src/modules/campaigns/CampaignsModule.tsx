@@ -190,11 +190,12 @@ function CampaignList({ base, canEdit, rows, onModify, groups = false }: { base:
         {!groups && <td>{canEdit
           ? <select className={'vc-yn-select ' + (s.active === 'Y' ? 'y' : 'n')} aria-label={'Active for ' + r.code} value={s.active} disabled={setActive.isPending} onChange={(e) => setActive.mutate({ row: r, value: e.target.value })}><option value="Y">Y</option><option value="N">N</option></select>
           : <span className={'vc-yn ' + (s.active === 'Y' ? 'y' : 'n')}>{s.active}</span>}</td>}
-        {!groups && <td className="vc-bot">{botsOf(r).length === 0 ? <span className="vc-muted">—</span> : (
-          <select className={'vc-bot-select' + (botValue(r) !== '' ? ' on' : '')} aria-label={'Bot for ' + r.name} value={botValue(r)} disabled={!canEdit || setBot.isPending} onChange={(e) => setBot.mutate({ row: r, value: e.target.value })}>
+        {/* Every campaign has the bot choice: No bot when it has none, and the bot of the campaign when one is assigned. */}
+        {!groups && <td className="vc-bot">
+          <select className={'vc-bot-select' + (botValue(r) !== '' ? ' on' : '')} aria-label={'Bot for ' + r.name} value={botValue(r)} disabled={!canEdit || setBot.isPending || botsOf(r).length === 0} onChange={(e) => setBot.mutate({ row: r, value: e.target.value })}>
             <option value="">No bot</option>
             {botsOf(r).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-          </select>)}</td>}
+          </select></td>}
         {!groups && <><td>{s.user_group || '---ALL---'}</td>
         <td>{s.dial_method}</td>
         <td>{s.auto_dial_level}</td>
