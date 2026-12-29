@@ -161,8 +161,12 @@ function PasswordCell({ value, unlocked }: { value: string | null | undefined; u
 
 function UserTable({ rows, all, groupOf, onOpen, canDelete, selfId, onDeleted }: { rows: Row[]; all: Row[]; groupOf: (id: number) => string; onOpen: Open; canDelete: boolean; selfId?: number; onDeleted: () => Promise<unknown> | void }) {
   const people = usePeople(all)
-  const paging = usePaging(rows, 10, 'users', true)
   const { orgId, session, notify } = useWorkspace()
+  const sorted = useMemo(() => people.ordered(rows), [people, rows])
+  const paging = usePaging(sorted, 10, 'users', true)
+  const didsQ = useQuery({ queryKey: ['identity', 'user-dids', orgId], enabled: !!orgId, retry: false,
+    queryFn: async ({ signal }) => (await apiRequest<{ user_id: number; extension: string; inbound: string[]; outbound: string | null }[]>('/api/v1/organizations/' + orgId + '/user-dids', { signal })).data })
+  const didOf = new Map((didsQ.data ?? []).map((d) => [d.user_id, d]))
   const cache = useQueryClient()
   // Passwords are shown to a Super Admin only, and only after the shared viewing password is typed.
   const canReveal = session?.role === 'super_admin'
@@ -196,7 +200,7 @@ function UserTable({ rows, all, groupOf, onOpen, canDelete, selfId, onDeleted }:
     <>
       <div className="vc-scroll">
         <table className="vc-table">
-          <thead><tr><th>User ID</th><th>Full name</th><th>Level</th><th>Current group</th><th>Team Lead</th>{canMove && <th>Inbound calls</th>}{canMove && <th>Move to group</th>}<th>Active</th><th>Email</th>{canReveal && <th>Password {viewing.passwords
+          <thead><tr><th>User ID</th><th>Full name</th><th>Level</th><th>Current group</th><th>Team Lead</th>{canMove && <th>Inbound calls</th>}{canMove && <th>Move to group</th>}<th>Active</th><th>Email</th><th>DIDs</th>{canReveal && <th>Password {viewing.passwords
             ? <button type="button" className="user-pw-btn" onClick={viewing.hide} title="Blur the passwords again"><EyeOff size={13} aria-hidden="true" />Hide ({viewing.left}s)</button>
             : <button type="button" className="user-pw-btn" onClick={viewing.ask} title="Type the viewing password to unblur all"><KeyRound size={13} aria-hidden="true" />Unblur</button>}</th>}<th className="user-actions-col">Actions</th></tr></thead>
           <tbody>
@@ -226,6 +230,9 @@ function UserTable({ rows, all, groupOf, onOpen, canDelete, selfId, onDeleted }:
                   : <span className="vc-muted">—</span>}</td>}
                 <td><span className={'vc-yn ' + (r.active ? 'y' : 'n')}>{r.active ? 'Y' : 'N'}</span></td>
                 <td className="vc-statuses">{r.email}</td>
+                <td className="user-dids">{(() => { const d = didOf.get(r.id); return d && (d.inbound.length > 0 || d.outbound)
+                  ? <>{d.inbound.length > 0 && <span title="Inbound: customers call this number"><b>In</b> {d.inbound.join(', ')}</span>}{d.outbound && <span title="Outbound caller ID"><b>Out</b> {d.outbound}</span>}</>
+                  : <span className="vc-muted">—</span> })()}</td>
                 {canReveal && <td><PasswordCell unlocked={!!viewing.passwords} value={viewing.passwords?.[String(r.id)]} /></td>}
                 <td className="user-actions-col"><UserActions row={r} onOpen={onOpen} canDelete={canDelete} selfId={selfId} onDeleted={onDeleted} /></td>
               </tr>
@@ -412,7 +419,22 @@ function usePeople(rows: Row[]) {
       const names = leads.filter((lead) => of(lead.id).some((c) => mine.some((m) => m.id === c.id || (!c.parent_id && m.parent_id === c.id)))).map((lead) => lead.name)
       return names.join(', ')
     }
-    return { roleOf, isValidator, teamLeadsOf }
+    /** Super Admin, Admin, Operations Admin, Campaign Admin and QA first; then everyone else campaign by campaign (team leads, validators, agents), then by group and name. */
+    const TOP: Record<number, number> = { 8: 0, 7: 1, 6: 2, 5: 3, 4: 4 }
+    const SEAT: Record<string, number> = { team_lead: 0, validator: 1, agent: 2 }
+    const key = (r: Row) => {
+      const top = TOP[r.user_level ?? 1]
+      if (top !== undefined) return [top, '', 0, '', r.name.toLowerCase()] as const
+      const mine = of(r.id)
+      const home = mine.find((c) => c.parent_id) ?? mine[0]
+      const parent = home ? (home.parent_id ? byId.get(home.parent_id) ?? home : home) : undefined
+      return [5, parent ? parent.name.toLowerCase() : '\uffff', SEAT[roleOf(r)] ?? 3, home?.parent_id ? home.name.toLowerCase() : '', r.name.toLowerCase()] as const
+    }
+    const ordered = (list: Row[]) => [...list].sort((a, b) => {
+      const x = key(a), y = key(b)
+      return x[0] - y[0] || x[1].localeCompare(y[1]) || x[2] - y[2] || x[3].localeCompare(y[3]) || x[4].localeCompare(y[4]) || a.id - b.id
+    })
+    return { roleOf, isValidator, teamLeadsOf, ordered }
   }, [campaignsQ.data, assignQ.data, rows])
 }
 

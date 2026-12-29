@@ -183,3 +183,5 @@
 .user-pw-blur { display: inline-block; padding: 2px 8px; border-radius: 6px; background: #eef2f6; color: #5b6676; letter-spacing: .12em; filter: blur(4px); user-select: none; pointer-events: none; }
 .user-pw-value.is-cell { padding: 3px 8px; font-size: 13px; border-radius: 6px; cursor: copy; }
 th .user-pw-btn { margin-left: 8px; vertical-align: middle; }
+.user-dids span { display: block; white-space: nowrap; font-size: 12.5px; }
+.user-dids b { display: inline-block; min-width: 22px; margin-right: 4px; color: var(--quiet); font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
