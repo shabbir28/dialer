@@ -1147,11 +1147,61 @@
                       "type": "object",
                       "additionalProperties": false,
                       "required": [
+                        "campaign",
                         "extensions",
                         "queues",
                         "bot"
                       ],
                       "properties": {
+                        "campaign": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "additionalProperties": false,
+                          "required": [
+                            "name",
+                            "free",
+                            "next"
+                          ],
+                          "description": "The campaign or user group the Transfer page set for this member, or null when none is set. A campaign transfer goes to next: of its agents who are signed in, not paused and not on a call, the one who has been Ready the longest.",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "free": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "description": "How many of its agents are free now."
+                            },
+                            "next": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "additionalProperties": false,
+                              "required": [
+                                "number",
+                                "name",
+                                "waiting_seconds"
+                              ],
+                              "description": "The agent a campaign transfer rings now; null when none is free.",
+                              "properties": {
+                                "number": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "waiting_seconds": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "description": "How long this agent has been Ready."
+                                }
+                              }
+                            }
+                          }
+                        },
                         "extensions": {
                           "type": "array",
                           "items": {
@@ -1266,7 +1316,7 @@
         ],
         "summary": "Transfer my current call to another extension in the workspace",
         "operationId": "transferSoftphoneCall",
-        "description": "The customer is moved out of my call and rings the chosen extension of the same workspace, or an outside number through the carrier trunk. 409 when the call server does not have the outside-transfer dialplan yet. Without live calling the request is recorded as a simulation and dispatched is false.",
+        "description": "The customer is moved out of my call and rings the chosen extension of the same workspace, or an outside number through the carrier trunk. 409 when the call server does not have the outside-transfer dialplan yet. Without live calling the request is recorded as a simulation and dispatched is false. With campaign true the customer goes to the agent of the member's transfer campaign who has been Ready the longest; 422 when none is free.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
@@ -1288,6 +1338,11 @@
                 "outside": {
                   "value": {
                     "number": "15550102030"
+                  }
+                },
+                "campaign": {
+                  "value": {
+                    "campaign": true
                   }
                 }
               }
@@ -1469,7 +1524,7 @@
         ],
         "summary": "Start a warm transfer: consult another extension while the customer waits",
         "operationId": "startSoftphoneWarmTransfer",
-        "description": "The customer waits with hold music, the agent talks to the chosen extension or an outside number (rung through the carrier trunk), and either joins all three (merge) or returns to the customer (cancel). Needs a connected call; without live calling nothing is moved and dispatched is false.",
+        "description": "The customer waits with hold music, the agent talks to the chosen extension or an outside number (rung through the carrier trunk), and either joins all three (merge) or returns to the customer (cancel). Needs a connected call; without live calling nothing is moved and dispatched is false. With campaign true the consult rings the agent of the member's transfer campaign who has been Ready the longest; 422 when none is free.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
@@ -1526,6 +1581,10 @@
                             "DIRECT"
                           ],
                           "description": "Whether the consulted extension rings or connects by itself; an outside number always rings."
+                        },
+                        "extension": {
+                          "type": "string",
+                          "description": "The extension that is consulted (for a campaign transfer, the agent who was chosen)."
                         }
                       }
                     },
@@ -4671,7 +4730,7 @@
       "SoftphoneTransferInput": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Either an extension of the workspace or an outside number (a mobile or landline), never both. An outside number is rung through the carrier trunk with the caller id of the agent's manual calls; it needs manual dialing and is refused when suppressed (Do Not Call).",
+        "description": "An extension of the workspace, an outside number (a mobile or landline), or campaign true for the transfer campaign the Transfer page set: exactly one. An outside number is rung through the carrier trunk with the caller id of the agent's manual calls; it needs manual dialing and is refused when suppressed (Do Not Call).",
         "properties": {
           "extension": {
             "type": "string",
@@ -4680,6 +4739,11 @@
           "number": {
             "type": "string",
             "pattern": "^\\+?[0-9]{7,20}$"
+          },
+          "campaign": {
+            "type": "boolean",
+            "const": true,
+            "description": "Send to the agent of the member's transfer campaign who has been Ready the longest."
           }
         },
         "oneOf": [
@@ -4691,6 +4755,11 @@
           {
             "required": [
               "number"
+            ]
+          },
+          {
+            "required": [
+              "campaign"
             ]
           }
         ]
@@ -4698,7 +4767,7 @@
       "SoftphoneWarmTransferInput": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Either an extension of the workspace or an outside number (a mobile or landline), never both. An outside number is rung through the carrier trunk with the caller id of the agent's manual calls; it needs manual dialing and is refused when suppressed (Do Not Call).",
+        "description": "An extension of the workspace, an outside number (a mobile or landline), or campaign true for the transfer campaign the Transfer page set: exactly one. An outside number is rung through the carrier trunk with the caller id of the agent's manual calls; it needs manual dialing and is refused when suppressed (Do Not Call).",
         "properties": {
           "extension": {
             "type": "string",
@@ -4707,6 +4776,11 @@
           "number": {
             "type": "string",
             "pattern": "^\\+?[0-9]{7,20}$"
+          },
+          "campaign": {
+            "type": "boolean",
+            "const": true,
+            "description": "Send to the agent of the member's transfer campaign who has been Ready the longest."
           }
         },
         "oneOf": [
@@ -4718,6 +4792,11 @@
           {
             "required": [
               "number"
+            ]
+          },
+          {
+            "required": [
+              "campaign"
             ]
           }
         ]

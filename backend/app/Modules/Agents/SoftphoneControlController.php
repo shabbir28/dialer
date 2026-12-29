@@ -51,12 +51,12 @@ final class SoftphoneControlController
             $leg = ['destination' => $target, 'caller_id' => $outside['caller_id']];
             $consult = 'PJSIP/'.AsteriskCallProvider::TRUNK.'-';
         } else {
-            $target = $own ?? (string) $request->validated('extension');
+            $target = $own ?? ($request->boolean('campaign') ? SoftphoneLiveController::campaignAgent($request, $organization, $this->extensions, (string) $line->fields['number']) : (string) $request->validated('extension'));
             $known = collect(\App\Modules\Campaigns\TransferRouting::filter($organization, (int) $request->user()->getKey(), $this->extensions->directory($organization)))->pluck('number')->all();
             abort_unless(in_array($target, $known, true) && $target !== (string) $line->fields['number'], 422, 'Choose another extension in this workspace.');
             abort_if($call !== null && Cache::has($this->key($organization, (int) $call->id)), 409, 'A warm transfer is already in progress.');
             $this->requireAvailable($organization, $target);
-            $logged = ['extension' => $target];
+            $logged = ['extension' => $target] + ($request->boolean('campaign') ? ['campaign' => true] : []);
             $connect = app(TransferConnect::class)->modeFor($request->user(), $organization, $target);
             $leg = ['extension' => $target, 'connect' => $connect];
             $consult = 'PJSIP/'.$target.'-';
@@ -70,7 +70,7 @@ final class SoftphoneControlController
             Cache::put($this->key($organization, (int) $call->id), ['room' => $room, 'extension' => $target, 'consult' => $consult, 'merged' => false], 7200);
         }
 
-        return $this->answer($request, $organization, 'warm-start', $logged, $outcome, ['state' => $outcome['dispatched'] ? 'consulting' : 'none', 'connect' => $connect]);
+        return $this->answer($request, $organization, 'warm-start', $logged, $outcome, ['state' => $outcome['dispatched'] ? 'consulting' : 'none', 'connect' => $connect] + ($number === null ? ['extension' => $target] : []));
     }
 
     /** A call goes only to an extension whose person is signed in, not paused and not on another call. */
