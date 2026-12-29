@@ -347,6 +347,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const [sent, setSent] = useState('')
   const [transfer, setTransfer] = useState('')
   const [transferQuery, setTransferQuery] = useState('')
+  // A named transfer number chosen from the list, by id: the agent's screen only ever has its name.
+  const [contactId, setContactId] = useState<number | null>(null)
   const [transferMode, setTransferMode] = useState<'blind' | 'warm' | 'queue' | 'bot'>('blind')
   // Warm transfer: consult another extension while the customer waits, then join all three and leave.
   const [warm, setWarm] = useState<'none' | 'consulting' | 'conference'>('none')
@@ -561,12 +563,14 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   }, [incomingFrom, offerReady]) // eslint-disable-line react-hooks/exhaustive-deps
   const targets = useQuery({
     queryKey: ['softphone-targets', org],
-    queryFn: ({ signal }) => apiRequest<{ campaign?: TransferCampaign | null; extensions: TransferTarget[]; queues: { id: string; name: string }[]; bot?: { name: string } | null }>(base + '/transfer-targets', { signal }),
+    queryFn: ({ signal }) => apiRequest<{ campaign?: TransferCampaign | null; contacts?: { id: number; name: string }[]; extensions: TransferTarget[]; queues: { id: string; name: string }[]; bot?: { name: string } | null }>(base + '/transfer-targets', { signal }),
     enabled: phase === 'connected' && panel === 'transfer' && (canDispatch || canUseBrowserPhone),
     refetchInterval: 4000,
   })
   // With a transfer campaign set, the call goes to that campaign's agent who has been Ready the longest; no Users list is offered.
   const xferCampaign = targets.data?.data.campaign ?? null
+  // Named numbers from the Transfer page's "Add transfer": the agent picks a name and the call goes to that number.
+  const xferContacts = targets.data?.data.contacts ?? []
   // A validator transfers by typing a number or to the queue; the Users list is not shown to them.
   const extensionOptions = validator || xferCampaign ? [] : (targets.data?.data.extensions ?? [])
   // Opening Transfer starts on a warm transfer (consult first), or on a blind one when warm is not allowed here.
@@ -582,8 +586,11 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const typedTarget = (transfer || (extensionOptions.length ? transferQuery : '')).replace(/[\s()-]/g, '')
   const outsideTarget = !pickedTarget && /^\+?[0-9]{7,20}$/.test(typedTarget) ? typedTarget : ''
   const transferTarget = outsideTarget || transfer
-  // The campaign is the target until a number is dialed on the keypad.
-  const campaignPicked = !!xferCampaign && transferMode !== 'queue' && transferMode !== 'bot' && !transfer
+  const pickedContact = contactId === null || transferMode === 'queue' || transferMode === 'bot' ? undefined : xferContacts.find((row) => row.id === contactId)
+  // Dialing or typing a number drops a chosen name.
+  useEffect(() => { if (transfer || transferQuery) setContactId(null) }, [transfer, transferQuery])
+  // The campaign is the target until a name is chosen or a number is dialed on the keypad.
+  const campaignPicked = !!xferCampaign && transferMode !== 'queue' && transferMode !== 'bot' && !transfer && !pickedContact
   // Typing or dialing picks the extension with exactly that number, and drops an earlier pick that no longer matches.
   function typeTransfer(text: string) {
     setTransferQuery(text)
@@ -595,7 +602,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   function reset() {
     setAutoCall(false)
     setPhase('idle'); setCall(null); setMuted(false); setHeld(false); setPanel('none'); setSent(''); setWarm('none'); setWarmWith(''); setTransferMode('blind'); setTransferQuery(''); setRecording('recording'); setRecordingOn(false)
-    setTransfer(''); setSeconds(0); setDisposition(''); setError('')
+    setTransfer(''); setContactId(null); setSeconds(0); setDisposition(''); setError('')
   }
   function start(direction: Direction, target: string, live = false) {
     reset()
@@ -683,16 +690,16 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     }
   }
   async function submitTransfer() {
-    if (campaignPicked ? !xferCampaign?.next : (!NUMBER.test(transferTarget) || (!outsideTarget && !pickedReady))) return
-    let target = campaignPicked ? xferCampaign!.next!.number : transferTarget
-    // A campaign transfer lets the server choose the agent who has been Ready the longest at this moment.
-    const body = JSON.stringify(campaignPicked ? { campaign: true } : outsideTarget ? { number: target } : { extension: target })
+    if (pickedContact ? false : campaignPicked ? !xferCampaign?.next : (!NUMBER.test(transferTarget) || (!outsideTarget && !pickedReady))) return
+    let target = pickedContact ? pickedContact.name : campaignPicked ? xferCampaign!.next!.number : transferTarget
+    // A campaign transfer lets the server choose the agent who has been Ready the longest at this moment; a named number is sent by id only.
+    const body = JSON.stringify(pickedContact ? { contact: pickedContact.id } : campaignPicked ? { campaign: true } : outsideTarget ? { number: target } : { extension: target })
     if (!liveRef.current) { void authorized('transfer', () => finish('completed', target)); return }
     setRequestingAction(true); setError('')
     try {
       if (transferMode === 'warm') {
         const started = await apiRequest<{ dispatched: boolean; extension?: string }>(base + '/warm-transfer', { method: 'POST', body })
-        target = started.data.extension ?? target
+        if (!pickedContact) target = started.data.extension ?? target
         if (started.data.dispatched) {
           setWarm('consulting'); setWarmWith(target); setPanel('none')
           setLiveNote('Calling ' + target + '. The customer stays on the line with you; when they answer, all three of you can talk.')
@@ -700,7 +707,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
         return
       }
       const result = await apiRequest<{ dispatched: boolean; extension?: string }>(base + '/transfer', { method: 'POST', body })
-      target = result.data.extension ?? target
+      target = pickedContact ? pickedContact.name : result.data.extension ?? target
       if (result.data.dispatched) {
         transferRef.current = target; setPanel('none')
         setLiveNote('Transferring to ' + target + '. This call ends here once they are connected.')
@@ -1325,14 +1332,15 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                         : transferMode === 'queue' && liveMode
                         ? <p>{targets.data?.data.queues[0] ? 'The customer waits in the ' + targets.data.data.queues[0].name + ' with music until an agent who is not on another call is free.' : 'No queue is available.'}</p>
                         : (
-                          <div className={'xfer-split' + (extensionOptions.length || xferCampaign ? '' : ' is-pad-only')}>
-                            {xferCampaign && (
+                          <div className={'xfer-split' + (extensionOptions.length || xferCampaign || xferContacts.length ? '' : ' is-pad-only')}>
+                            {(xferCampaign || xferContacts.length > 0) && (
                               <section className="xfer-users xfer-campaign" aria-label="Campaign transfer">
+                                {xferCampaign && (<>
                                 <h4>Campaign transfer</h4>
                                 <div className="phone-picker">
                                   <ul role="listbox" aria-label="Campaign">
                                     <li role="option" aria-selected={campaignPicked}>
-                                      <button type="button" aria-pressed={campaignPicked} className={'phone-target is-' + (xferCampaign.next ? 'available' : 'offline')} onClick={() => { setTransferQuery(''); setTransfer('') }}>
+                                      <button type="button" aria-pressed={campaignPicked} className={'phone-target is-' + (xferCampaign.next ? 'available' : 'offline')} onClick={() => { setTransferQuery(''); setTransfer(''); setContactId(null) }}>
                                         <span className="phone-target-dot" aria-hidden="true" />
                                         <span><b>{xferCampaign.name}</b></span>
                                         <em>{xferCampaign.free} free</em>
@@ -1345,6 +1353,22 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                                     ? <>Goes to <b>{xferCampaign.next.number}</b> · {xferCampaign.next.name}, ready for {clock(xferCampaign.next.waiting_seconds)}</>
                                     : 'No agent of this campaign is free right now.'}
                                 </p>
+                                </>)}
+                                {xferContacts.length > 0 && (<>
+                                  <h4>Transfer numbers</h4>
+                                  <div className="phone-picker xfer-contacts">
+                                    <ul role="listbox" aria-label="Transfer numbers">
+                                      {xferContacts.map((row) => (
+                                        <li key={row.id} role="option" aria-selected={pickedContact?.id === row.id}>
+                                          <button type="button" aria-pressed={pickedContact?.id === row.id} className="phone-target is-available" onClick={() => { setTransferQuery(''); setTransfer(''); setContactId(row.id) }}>
+                                            <span className="phone-target-dot" aria-hidden="true" />
+                                            <span><b>{row.name}</b></span>
+                                          </button>
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                </>)}
                               </section>
                             )}
                             {!!extensionOptions.length && (
@@ -1403,6 +1427,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                               ? <Button type="submit" form="xfer-form" className="phone-send" data-confirm-transfer="yes" variant="primary" disabled={!targets.data?.data.bot || requestingAction}>Send to bot</Button>
                               : transferMode === 'queue' && liveMode
                               ? <Button type="submit" form="xfer-form" className="phone-send" data-confirm-transfer="yes" variant="primary" disabled={!targets.data?.data.queues[0] || requestingAction}>Transfer to queue</Button>
+                              : pickedContact
+                              ? <Button type="submit" form="xfer-form" className="phone-send" data-confirm-transfer="yes" variant="primary" disabled={requestingAction}>{transferMode === 'warm' && liveMode ? 'Call ' + pickedContact.name + ' first' : 'Transfer to ' + pickedContact.name}</Button>
                               : campaignPicked
                               ? <Button type="submit" form="xfer-form" className="phone-send" data-confirm-transfer="yes" variant="primary" disabled={!xferCampaign?.next || requestingAction}>{transferMode === 'warm' && liveMode ? 'Start consult' : 'Transfer to campaign'}</Button>
                               : <Button type="submit" form="xfer-form" className="phone-send" data-confirm-transfer="yes" variant="primary" disabled={!NUMBER.test(transferTarget) || (!outsideTarget && ((!pickedReady && !pickedBusy) || (!!extensionOptions.length && !pickedTarget))) || requestingAction}>{pickedBusy ? 'Send to queue (' + transfer + ' is on a call)' : outsideTarget ? (transferMode === 'warm' && liveMode ? 'Call ' + outsideTarget + ' first' : 'Transfer to ' + outsideTarget) : transferMode === 'warm' && liveMode ? 'Start consult' : transferMode === 'blind' && liveMode ? 'Blind transfer' : 'Transfer call'}</Button>}

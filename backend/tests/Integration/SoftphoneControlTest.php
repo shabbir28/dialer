@@ -235,6 +235,52 @@ final class SoftphoneControlTest extends TestCase
         $this->postJson($this->url('warm-transfer'), ['extension' => '1002'])->assertOk()->assertJsonPath('data.connect', 'RINGING');
     }
 
+    public function test_the_transfer_panel_lists_the_named_numbers_of_the_agents_user_group_then_campaign(): void
+    {
+        $this->getJson($this->url('transfer-targets'))->assertOk()->assertJsonPath('data.contacts', []);
+        $fe = DB::table('campaigns')->insertGetId(['organization_id' => $this->org->id, 'code' => 'FE', 'name' => 'FE', 'kind' => 'service', 'provider_key' => 'fe', 'current_version' => 0]);
+        $closers = DB::table('campaigns')->insertGetId(['organization_id' => $this->org->id, 'parent_id' => $fe, 'code' => 'FEJC', 'name' => 'Jr Closer', 'kind' => 'service', 'provider_key' => 'fe-jc', 'current_version' => 0]);
+        $elsewhere = DB::table('campaigns')->insertGetId(['organization_id' => $this->org->id, 'code' => 'ELSE', 'name' => 'Else', 'kind' => 'service', 'provider_key' => 'else', 'current_version' => 0]);
+        DB::table('campaign_assignments')->insert(['organization_id' => $this->org->id, 'user_id' => $this->user->id, 'campaign_id' => $closers, 'created_at' => now()]);
+        $add = fn (int $campaign, string $name, string $number, int $position) => DB::table('campaign_transfer_contacts')->insert(['organization_id' => $this->org->id,
+            'campaign_id' => $campaign, 'name' => $name, 'number' => $number, 'position' => $position, 'created_at' => now(), 'updated_at' => now()]);
+        $add($fe, 'Campaign desk', '5550100001', 0);
+        $add($fe, 'Shared', '5550100002', 1);
+        $add($closers, 'Group desk', '5550100003', 0);
+        $add($closers, 'Shared (group)', '5550100002', 1);
+        $add($elsewhere, 'Not mine', '5550100009', 0);
+
+        // The user group's own numbers come first; a number also on the campaign is listed once, with the group's name.
+        // The agent's screen gets the names only, never the numbers.
+        $targets = $this->getJson($this->url('transfer-targets'))->assertOk()->assertJsonCount(3, 'data.contacts')
+            ->assertJsonPath('data.contacts.0.name', 'Group desk')->assertJsonPath('data.contacts.1.name', 'Shared (group)')->assertJsonPath('data.contacts.2.name', 'Campaign desk');
+        self::assertStringNotContainsString('555010000', $targets->getContent());
+        $id = fn (string $name): int => (int) collect($targets->json('data.contacts'))->firstWhere('name', $name)['id'];
+        $mineOnly = (int) DB::table('campaign_transfer_contacts')->where('campaign_id', $elsewhere)->value('id');
+
+        // The agent transfers by id: the server dials the number and answers with the name only.
+        $this->connect();
+        config(['dialer.outside_transfer_dialplan' => true]);
+        $this->postJson($this->url('transfer'), ['contact' => $mineOnly])->assertUnprocessable();
+        $this->postJson($this->url('transfer'), ['contact' => $id('Group desk'), 'number' => '5550102030'])->assertUnprocessable();
+        $this->postJson($this->url('transfer'), ['contact' => $id('Group desk'), 'campaign' => true])->assertUnprocessable();
+        $this->postJson($this->url('transfer'), ['contact' => 'x'])->assertUnprocessable();
+        self::assertCount(0, $this->sent);
+
+        $warm = $this->postJson($this->url('warm-transfer'), ['contact' => $id('Campaign desk')])->assertOk()->assertJsonPath('data.state', 'consulting');
+        self::assertSame(['warm-start', '15550100001'], [$this->sent[0][0], $this->sent[0][1]['destination']]);
+        self::assertStringNotContainsString('5550100001', $warm->getContent());
+        $state = $this->getJson($this->url('warm-transfer'))->assertOk()->assertJsonPath('data.state', 'consulting')->assertJsonPath('data.extension', null);
+        self::assertStringNotContainsString('5550100001', $state->getContent());
+        $cancel = $this->postJson($this->url('warm-transfer/cancel'))->assertOk()->assertJsonPath('data.extension', null);
+        self::assertStringNotContainsString('5550100001', $cancel->getContent());
+
+        $moved = $this->postJson($this->url('transfer'), ['contact' => $id('Group desk')])->assertOk()->assertJsonPath('data.contact', 'Group desk')->assertJsonMissingPath('data.number');
+        self::assertStringNotContainsString('5550100003', $moved->getContent());
+        self::assertSame('transfer-out', $this->sent[2][0]);
+        self::assertSame('15550100003', $this->sent[2][1]['destination']);
+    }
+
     public function test_a_campaign_transfer_goes_only_to_the_free_agent_who_has_been_ready_the_longest(): void
     {
         // No transfer route yet: no campaign is offered.

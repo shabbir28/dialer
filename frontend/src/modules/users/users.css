@@ -162,9 +162,10 @@
 :root:root .xf-table :is(th, td) { padding: 0 16px; }
 :root:root .xf-table thead th { height: 44px; }
 :root:root .xf-table tbody td { height: 56px; box-sizing: border-box; vertical-align: middle; }
-:root:root .xf-table :is(th, td):nth-child(1) { width: 32%; }
-:root:root .xf-table :is(th, td):nth-child(2) { width: 16%; }
-:root:root .xf-table :is(th, td):nth-child(3) { width: 52%; }
+:root:root .xf-table :is(th, td):nth-child(1) { width: 26%; }
+:root:root .xf-table :is(th, td):nth-child(2) { width: 12%; }
+:root:root .xf-table :is(th, td):nth-child(3) { width: 42%; }
+:root:root .xf-table :is(th, td):nth-child(4) { width: 20%; }
 :root:root .xf-table td.xf-group { padding-left: 36px; }
 .xf-table td b { font-weight: 700; }
 .xf-table td.xf-group b { font-weight: 500; }
@@ -185,3 +186,19 @@
 th .user-pw-btn { margin-left: 8px; vertical-align: middle; }
 .user-dids span { display: block; white-space: nowrap; font-size: 12.5px; }
 .user-dids b { display: inline-block; min-width: 22px; margin-right: 4px; color: var(--quiet); font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+
+/* Transfer page: "Add transfer" button on each row, and its popup of named numbers */
+.xf-numbers { display: inline-flex; align-items: center; gap: 6px; border: 1px dashed var(--line); border-radius: 999px; background: var(--surface); color: var(--accent); font-size: 12.5px; font-weight: 600; cursor: pointer; padding: 5px 12px; line-height: 1.2; white-space: nowrap; }
+.xf-numbers.has { border-style: solid; color: var(--ink); }
+.xf-numbers:hover:not(:disabled) { border-color: var(--accent); }
+.xf-numbers:disabled { opacity: .55; cursor: not-allowed; }
+.xf-form { display: grid; gap: 12px; min-width: 0; max-width: 100%; }
+.xf-form .au-note { margin: 0; overflow-wrap: anywhere; }
+.xf-rows { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 30px; gap: 6px 8px; align-items: center; max-height: 50vh; overflow-y: auto; }
+.xf-row { display: contents; }
+.xf-row input { width: 100%; min-width: 0; height: 32px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 12.5px; box-sizing: border-box; }
+.xf-row input:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 1px; border-color: var(--accent); }
+.xf-row-remove { display: inline-grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; }
+.xf-row-remove:hover { background: color-mix(in srgb, #c93a3a 12%, transparent); color: #c93a3a; }
+.xf-add { justify-self: start; display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--accent); font-size: 12.5px; font-weight: 600; cursor: pointer; padding: 2px 0; }
+.xf-add:disabled { opacity: .5; cursor: not-allowed; }

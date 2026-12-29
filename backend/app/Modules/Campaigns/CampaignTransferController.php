@@ -14,8 +14,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Transfer routes: the campaign or user group a source campaign transfers its calls to. One destination per source,
- * and a destination can be taken by one source only. Only campaigns the editor can see may be used.
+ * Transfer routes: the campaign or user group a source campaign transfers its calls to. One destination per source; a
+ * destination (Validators, say) may serve several sources. Only campaigns the editor can see may be used.
  */
 final class CampaignTransferController
 {
@@ -46,10 +46,6 @@ final class CampaignTransferController
             $live = DB::table('campaigns')->where('organization_id', $organization)->whereNull('archived_at')->whereIn('id', [$source, $target])->count();
             if ($live !== 2 || ! $this->access->allows($request->user(), $organization, $source) || ! $this->access->allows($request->user(), $organization, $target)) {
                 throw ValidationException::withMessages(['target_campaign_id' => ['Choose active campaigns in this organization that you can access.']]);
-            }
-            $taken = DB::table('campaign_transfer_routes')->where('organization_id', $organization)->where('target_campaign_id', $target)->where('source_campaign_id', '<>', $source)->exists();
-            if ($taken) {
-                throw ValidationException::withMessages(['target_campaign_id' => ['This campaign already receives transfers from another campaign.']]);
             }
             DB::table('campaign_transfer_routes')->upsert([[
                 'organization_id' => $organization, 'source_campaign_id' => $source, 'target_campaign_id' => $target,
