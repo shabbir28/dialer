@@ -106,3 +106,6 @@
 /* Under the campaign: its user group and the lead vendor, side by side */
 :root:root .leads-hub .ll-table .ll-subrow { display: inline-flex; align-items: center; gap: 6px; }
 :root:root .leads-hub .list-workspace .ll-table table td select.ll-subselect:disabled { cursor: default; opacity: .7; }
+/* The lists table: search on the left, the status tabs and the column chooser together on the right. */
+:root:root .ll-table > .table-toolbar { justify-content: flex-start; padding: 8px 12px; }
+:root:root .ll-table > .table-toolbar .search-input { margin-right: auto; }

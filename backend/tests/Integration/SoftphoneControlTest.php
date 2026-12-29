@@ -235,6 +235,66 @@ final class SoftphoneControlTest extends TestCase
         $this->postJson($this->url('warm-transfer'), ['extension' => '1002'])->assertOk()->assertJsonPath('data.connect', 'RINGING');
     }
 
+    public function test_a_campaign_transfer_goes_only_to_the_free_agent_who_has_been_ready_the_longest(): void
+    {
+        // No transfer route yet: no campaign is offered.
+        $this->getJson($this->url('transfer-targets'))->assertOk()->assertJsonPath('data.campaign', null);
+        $this->connect();
+        $this->postJson($this->url('transfer'), ['campaign' => true])->assertUnprocessable();
+
+        // The agent works in Sales; the Transfer page sends Sales to Closers, where 1002, 1003 and 1004 work.
+        DB::table('users')->where('id', $this->user->id)->update(['platform_role' => 'agent']);
+        $sales = DB::table('campaigns')->insertGetId(['organization_id' => $this->org->id, 'code' => 'SALES', 'name' => 'Sales', 'kind' => 'service', 'provider_key' => 'agents', 'current_version' => 0]);
+        $closers = DB::table('campaigns')->insertGetId(['organization_id' => $this->org->id, 'code' => 'CLOSE', 'name' => 'Closers', 'kind' => 'service', 'provider_key' => 'closers', 'current_version' => 0]);
+        DB::table('campaign_assignments')->insert(['organization_id' => $this->org->id, 'user_id' => $this->user->id, 'campaign_id' => $sales, 'created_at' => now()]);
+        DB::table('campaign_transfer_routes')->insert(['organization_id' => $this->org->id, 'source_campaign_id' => $sales, 'target_campaign_id' => $closers, 'created_at' => now(), 'updated_at' => now()]);
+        $people = ['1002' => (int) ConfigurationRecord::where('organization_id', $this->org->id)->where('fields->number', '1002')->first()->fields['assigned_user_id']];
+        foreach (['1003', '1004'] as $number) {
+            $people[$number] = $this->signedInPerson();
+            DB::table('carrier_assets')->insert(['organization_id' => $this->org->id, 'code' => 'EP'.$number, 'kind' => 'endpoint', 'name' => 'Phone '.$number]);
+            ConfigurationRecord::forceCreate(['organization_id' => $this->org->id, 'kind' => 'extension-profiles', 'name' => 'Phone '.$number, 'version' => 1,
+                'fields' => ['assigned_user_id' => $people[$number], 'softphone' => 'Yes', 'status' => 'Active', 'number' => $number, 'asset_code' => 'EP'.$number]]);
+        }
+        foreach ($people as $user) {
+            DB::table('campaign_assignments')->insert(['organization_id' => $this->org->id, 'user_id' => $user, 'campaign_id' => $closers, 'created_at' => now()]);
+        }
+        // 1003 has been Ready for 10 minutes and 1002 for 2; 1004 has waited longest of all but is paused, so it is never chosen.
+        $ready = fn (string $number, int $minutes, bool $paused = false) => DB::table('organization_memberships')->where('organization_id', $this->org->id)
+            ->where('user_id', $people[$number])->update(['agent_status_at' => now()->subMinutes($minutes), 'agent_paused' => $paused]);
+        $ready('1002', 2);
+        $ready('1003', 10);
+        $ready('1004', 30, true);
+        $this->app['auth']->forgetGuards();
+        $this->actingAs(User::find($this->user->id), 'web')->withSession(['identity.version' => User::find($this->user->id)->session_version, 'identity.expires_at' => now()->addHour()->timestamp]);
+
+        $targets = $this->getJson($this->url('transfer-targets'))->assertOk()->assertJsonPath('data.campaign.name', 'Closers')
+            ->assertJsonPath('data.campaign.free', 2)->assertJsonPath('data.campaign.next.number', '1003')->assertJsonPath('data.campaign.next.name', 'Phone 1003');
+        self::assertGreaterThanOrEqual(600, $targets->json('data.campaign.next.waiting_seconds'));
+
+        // The server picks the agent itself: a campaign transfer cannot also name an extension or a number.
+        $this->postJson($this->url('transfer'), ['campaign' => true, 'extension' => '1002'])->assertUnprocessable();
+        $this->postJson($this->url('transfer'), ['campaign' => true, 'number' => '5550102030'])->assertUnprocessable();
+        $this->postJson($this->url('transfer'), ['campaign' => false])->assertUnprocessable();
+
+        $this->postJson($this->url('warm-transfer'), ['campaign' => true])->assertOk()->assertJsonPath('data.extension', '1003');
+        self::assertSame('warm-start', $this->sent[0][0]);
+        self::assertSame('1003', $this->sent[0][1]['extension']);
+        $this->postJson($this->url('warm-transfer/cancel'))->assertOk();
+
+        $this->postJson($this->url('transfer'), ['campaign' => true])->assertOk()->assertJsonPath('data.extension', '1003');
+        self::assertSame(['transfer', '1003'], [$this->sent[2][0], $this->sent[2][1]['extension']]);
+        self::assertTrue(json_decode((string) DB::table('call_control_actions')->where('organization_id', $this->org->id)->where('operation', 'transfer')->value('parameters'), true)['campaign']);
+
+        // 1003 takes another call: the next transfer goes to 1002. With nobody free, nothing is sent.
+        DB::table('organization_memberships')->where('organization_id', $this->org->id)->where('user_id', $people['1003'])->update(['agent_call_state' => 'connected', 'agent_call_seen_at' => now()]);
+        $this->getJson($this->url('transfer-targets'))->assertOk()->assertJsonPath('data.campaign.free', 1)->assertJsonPath('data.campaign.next.number', '1002');
+        $ready('1002', 2, true);
+        $this->getJson($this->url('transfer-targets'))->assertOk()->assertJsonPath('data.campaign.free', 0)->assertJsonPath('data.campaign.next', null);
+        $sent = count($this->sent);
+        $this->postJson($this->url('transfer'), ['campaign' => true])->assertUnprocessable();
+        self::assertCount($sent, $this->sent);
+    }
+
     /** @return \ArrayObject<int, string> the channels the tracker hung up */
     private function watchConferenceHangups(): \ArrayObject
     {

@@ -141,6 +141,13 @@ final class SoftphoneCallController
         if ($added > 0) {
             \App\Modules\Identity\AuditTrail::record($request, 'compliance.dnc.added_by_disposition', 'organization:'.$organization, $call->id);
         }
+        // The number is also listed on the DNC list of the campaign the agent worked for, so the campaign's DNC screen shows where it came from.
+        // The internal list above stays as well: a Do Not Call request still holds in every campaign.
+        $campaign = app(\App\Modules\Campaigns\CampaignSettings::class)->effective($request->user(), $organization)['campaign']['id'] ?? null;
+        if ($campaign !== null) {
+            $campaign = (int) (DB::table('campaigns')->where('organization_id', $organization)->where('id', (int) $campaign)->value('parent_id') ?? $campaign);
+            DB::table('dnc_numbers')->insertOrIgnore(['organization_id' => $organization, 'campaign_id' => $campaign, 'phone' => $phone, 'added_by' => $request->user()->getKey(), 'created_at' => now()]);
+        }
         // The lead records that carry this number are suppressed too, so callbacks, the hopper and the lead queue never offer them again.
         $subjects = DB::table('lead_records')->where('organization_id', $organization)->whereNull('deleted_at')
             ->whereRaw("right(regexp_replace(coalesce(attributes->>'phone_number', ''), '\\D', '', 'g'), 10) = ?", [substr($phone, -10)])->pluck('subject_ref')->all();

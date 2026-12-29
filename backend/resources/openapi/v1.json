@@ -59045,11 +59045,61 @@
                       "type": "object",
                       "additionalProperties": false,
                       "required": [
+                        "campaign",
                         "extensions",
                         "queues",
                         "bot"
                       ],
                       "properties": {
+                        "campaign": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "additionalProperties": false,
+                          "required": [
+                            "name",
+                            "free",
+                            "next"
+                          ],
+                          "description": "The campaign or user group the Transfer page set for this member, or null when none is set. A campaign transfer goes to next: of its agents who are signed in, not paused and not on a call, the one who has been Ready the longest.",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "free": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "description": "How many of its agents are free now."
+                            },
+                            "next": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "additionalProperties": false,
+                              "required": [
+                                "number",
+                                "name",
+                                "waiting_seconds"
+                              ],
+                              "description": "The agent a campaign transfer rings now; null when none is free.",
+                              "properties": {
+                                "number": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "waiting_seconds": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "description": "How long this agent has been Ready."
+                                }
+                              }
+                            }
+                          }
+                        },
                         "extensions": {
                           "type": "array",
                           "items": {
@@ -59170,7 +59220,7 @@
         ],
         "summary": "Transfer my current call to another extension in the workspace",
         "operationId": "transferSoftphoneCall",
-        "description": "The customer is moved out of my call and rings the chosen extension of the same workspace, or an outside number through the carrier trunk. 409 when the call server does not have the outside-transfer dialplan yet. Without live calling the request is recorded as a simulation and dispatched is false.",
+        "description": "The customer is moved out of my call and rings the chosen extension of the same workspace, or an outside number through the carrier trunk. 409 when the call server does not have the outside-transfer dialplan yet. Without live calling the request is recorded as a simulation and dispatched is false. With campaign true the customer goes to the agent of the member's transfer campaign who has been Ready the longest; 422 when none is free.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
@@ -59195,6 +59245,11 @@
                 "outside": {
                   "value": {
                     "number": "15550102030"
+                  }
+                },
+                "campaign": {
+                  "value": {
+                    "campaign": true
                   }
                 }
               }
@@ -59387,7 +59442,7 @@
         ],
         "summary": "Start a warm transfer: consult another extension while the customer waits",
         "operationId": "startSoftphoneWarmTransfer",
-        "description": "The customer waits with hold music, the agent talks to the chosen extension or an outside number (rung through the carrier trunk), and either joins all three (merge) or returns to the customer (cancel). Needs a connected call; without live calling nothing is moved and dispatched is false.",
+        "description": "The customer waits with hold music, the agent talks to the chosen extension or an outside number (rung through the carrier trunk), and either joins all three (merge) or returns to the customer (cancel). Needs a connected call; without live calling nothing is moved and dispatched is false. With campaign true the consult rings the agent of the member's transfer campaign who has been Ready the longest; 422 when none is free.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
@@ -59447,6 +59502,10 @@
                             "DIRECT"
                           ],
                           "description": "Whether the consulted extension rings or connects by itself; an outside number always rings."
+                        },
+                        "extension": {
+                          "type": "string",
+                          "description": "The extension that is consulted (for a campaign transfer, the agent who was chosen)."
                         }
                       }
                     },
@@ -64600,6 +64659,964 @@
           },
           "422": {
             "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/api-users": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "listApiUsers",
+        "summary": "API users of the organization (never their passwords)",
+        "tags": [
+          "VICIdial API"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "API users",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer"
+                          },
+                          "username": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "user_level": {
+                            "type": "integer"
+                          },
+                          "permissions": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "allowed_ips": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "active": {
+                            "type": "boolean"
+                          },
+                          "last_used_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "created_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "password": {
+                            "type": "string",
+                            "description": "Shown once, when the user is created or the password is reset."
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "username",
+                          "user_level",
+                          "permissions",
+                          "allowed_ips",
+                          "active"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "createApiUser",
+        "summary": "Create an API user; the generated password is returned once",
+        "tags": [
+          "VICIdial API"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "username": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "user_level": {
+                          "type": "integer"
+                        },
+                        "permissions": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "allowed_ips": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "active": {
+                          "type": "boolean"
+                        },
+                        "last_used_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "created_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "password": {
+                          "type": "string",
+                          "description": "Shown once, when the user is created or the password is reset."
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "username",
+                        "user_level",
+                        "permissions",
+                        "allowed_ips",
+                        "active"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "username"
+                ],
+                "properties": {
+                  "username": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.-]{2,20}$"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 72
+                  },
+                  "description": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 120
+                  },
+                  "user_level": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9
+                  },
+                  "permissions": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "api_access",
+                        "view_reports",
+                        "modify_leads",
+                        "modify_users",
+                        "modify_lists",
+                        "modify_campaigns",
+                        "delete_from_dnc",
+                        "agent_api_access"
+                      ]
+                    }
+                  },
+                  "allowed_ips": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "reset_password": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization}/api-users/{credential}": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        },
+        {
+          "name": "credential",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "updateApiUser",
+        "summary": "Change an API user, or reset its password (returned once)",
+        "tags": [
+          "VICIdial API"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "username": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "user_level": {
+                          "type": "integer"
+                        },
+                        "permissions": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "allowed_ips": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "active": {
+                          "type": "boolean"
+                        },
+                        "last_used_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "created_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "password": {
+                          "type": "string",
+                          "description": "Shown once, when the user is created or the password is reset."
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "username",
+                        "user_level",
+                        "permissions",
+                        "allowed_ips",
+                        "active"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "username": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.-]{2,20}$"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 72
+                  },
+                  "description": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 120
+                  },
+                  "user_level": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9
+                  },
+                  "permissions": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "api_access",
+                        "view_reports",
+                        "modify_leads",
+                        "modify_users",
+                        "modify_lists",
+                        "modify_campaigns",
+                        "delete_from_dnc",
+                        "agent_api_access"
+                      ]
+                    }
+                  },
+                  "allowed_ips": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "reset_password": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "deleteApiUser",
+        "summary": "Delete an API user",
+        "tags": [
+          "VICIdial API"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceXsrfToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "deleted": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "deleted"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/vicidial/non-agent": {
+      "get": {
+        "operationId": "vicidialNonAgentGet",
+        "summary": "Non-Agent API: one function per call; the reply is plain text (rows, or SUCCESS:/NOTICE:/ERROR: lines) with HTTP 200",
+        "tags": [
+          "VICIdial API"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "function",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The function to run: version, users_list, user_details, agent_status, logged_in_agents, campaigns_list, list_info, lead_search, lead_all_info, lead_field_info, add_lead, update_lead, add_dnc_phone, delete_dnc_phone, check_phone_number, phone_number_log."
+          },
+          {
+            "name": "user",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "API user name (not required for version)."
+          },
+          {
+            "name": "pass",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "API user password. Prefer POST so it stays out of access logs."
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Who is calling, 1-20 characters (not required for version)."
+          },
+          {
+            "name": "stage",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "csv, tab, json or pipe (default) for reads."
+          },
+          {
+            "name": "header",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "YES prints a column header row."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Plain text reply. Errors are lines starting with ERROR:.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "429": {
+            "description": "Too many requests.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": []
+      },
+      "post": {
+        "operationId": "vicidialNonAgentPost",
+        "summary": "Non-Agent API: one function per call; the reply is plain text (rows, or SUCCESS:/NOTICE:/ERROR: lines) with HTTP 200",
+        "tags": [
+          "VICIdial API"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Plain text reply. Errors are lines starting with ERROR:.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "429": {
+            "description": "Too many requests.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "function": {
+                    "type": "string"
+                  },
+                  "user": {
+                    "type": "string"
+                  },
+                  "pass": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "function"
+                ],
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vicidial/agent": {
+      "get": {
+        "operationId": "vicidialAgentGet",
+        "summary": "Agent API: one function per call; the reply is plain text (rows, or SUCCESS:/NOTICE:/ERROR: lines) with HTTP 200",
+        "tags": [
+          "VICIdial API"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "function",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The function to run: version, external_pause, pause_code, logout, calls_in_queue_count."
+          },
+          {
+            "name": "user",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "API user name (not required for version)."
+          },
+          {
+            "name": "pass",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "API user password. Prefer POST so it stays out of access logs."
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Who is calling, 1-20 characters (not required for version)."
+          },
+          {
+            "name": "stage",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "csv, tab, json or pipe (default) for reads."
+          },
+          {
+            "name": "header",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "YES prints a column header row."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Plain text reply. Errors are lines starting with ERROR:.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "429": {
+            "description": "Too many requests.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": []
+      },
+      "post": {
+        "operationId": "vicidialAgentPost",
+        "summary": "Agent API: one function per call; the reply is plain text (rows, or SUCCESS:/NOTICE:/ERROR: lines) with HTTP 200",
+        "tags": [
+          "VICIdial API"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Plain text reply. Errors are lines starting with ERROR:.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "429": {
+            "description": "Too many requests.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "function": {
+                    "type": "string"
+                  },
+                  "user": {
+                    "type": "string"
+                  },
+                  "pass": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "function"
+                ],
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }
@@ -88294,7 +89311,7 @@
       "SoftphoneTransferInput": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Either an extension of the workspace or an outside number (a mobile or landline), never both. An outside number is rung through the carrier trunk with the caller id of the agent's manual calls; it needs manual dialing and is refused when suppressed (Do Not Call).",
+        "description": "An extension of the workspace, an outside number (a mobile or landline), or campaign true for the transfer campaign the Transfer page set: exactly one. An outside number is rung through the carrier trunk with the caller id of the agent's manual calls; it needs manual dialing and is refused when suppressed (Do Not Call).",
         "properties": {
           "extension": {
             "type": "string",
@@ -88303,6 +89320,11 @@
           "number": {
             "type": "string",
             "pattern": "^\\+?[0-9]{7,20}$"
+          },
+          "campaign": {
+            "type": "boolean",
+            "const": true,
+            "description": "Send to the agent of the member's transfer campaign who has been Ready the longest."
           }
         },
         "oneOf": [
@@ -88314,6 +89336,11 @@
           {
             "required": [
               "number"
+            ]
+          },
+          {
+            "required": [
+              "campaign"
             ]
           }
         ]
@@ -88321,7 +89348,7 @@
       "SoftphoneWarmTransferInput": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Either an extension of the workspace or an outside number (a mobile or landline), never both. An outside number is rung through the carrier trunk with the caller id of the agent's manual calls; it needs manual dialing and is refused when suppressed (Do Not Call).",
+        "description": "An extension of the workspace, an outside number (a mobile or landline), or campaign true for the transfer campaign the Transfer page set: exactly one. An outside number is rung through the carrier trunk with the caller id of the agent's manual calls; it needs manual dialing and is refused when suppressed (Do Not Call).",
         "properties": {
           "extension": {
             "type": "string",
@@ -88330,6 +89357,11 @@
           "number": {
             "type": "string",
             "pattern": "^\\+?[0-9]{7,20}$"
+          },
+          "campaign": {
+            "type": "boolean",
+            "const": true,
+            "description": "Send to the agent of the member's transfer campaign who has been Ready the longest."
           }
         },
         "oneOf": [
@@ -88341,6 +89373,11 @@
           {
             "required": [
               "number"
+            ]
+          },
+          {
+            "required": [
+              "campaign"
             ]
           }
         ]

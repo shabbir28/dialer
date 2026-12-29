@@ -13,7 +13,7 @@ final class SoftphoneTransferRequest extends ApiRequest
         return $this->user()->hasPermission('softphone.read') && $this->user()->tokenCan('softphone.read');
     }
 
-    /** Either an extension of the workspace or an outside number (a mobile or landline), never both. */
+    /** An extension of the workspace, an outside number (a mobile or landline), or the member's transfer campaign: exactly one. */
     public function rules(): array
     {
         return self::target();
@@ -23,8 +23,10 @@ final class SoftphoneTransferRequest extends ApiRequest
     public static function target(): array
     {
         return [
-            'extension' => ['required_without:number', 'prohibits:number', 'string', 'regex:/^[0-9]{2,8}$/D'],
-            'number' => ['required_without:extension', 'string', 'regex:/^\+?[0-9]{7,20}$/D'],
+            'extension' => ['required_without_all:number,campaign', 'prohibits:number,campaign', 'string', 'regex:/^[0-9]{2,8}$/D'],
+            'number' => ['required_without_all:extension,campaign', 'prohibits:campaign', 'string', 'regex:/^\+?[0-9]{7,20}$/D'],
+            // The campaign or user group the Transfer page set for the member: the call goes to its agent who has been Ready the longest.
+            'campaign' => ['sometimes', 'accepted'],
         ];
     }
 }

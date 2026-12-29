@@ -14,14 +14,14 @@ export function BulkLoad({ kind, base, lists, initialList, onClose, onDone }: {
   kind: 'paste' | 'file'; base: string; lists: { id: number; name: string }[]; initialList?: number
   onClose: () => void; onDone: (totals: Totals) => void
 }) {
-  const [destination, setDestination] = useState(initialList ? String(initialList) : lists[0] ? String(lists[0].id) : 'new')
+  const [destination, setDestination] = useState(initialList ? String(initialList) : '')
   const [name, setName] = useState('')
   const [text, setText] = useState('')
   const [sheet, setSheet] = useState<ParsedSheet | null>(null)
   const [targets, setTargets] = useState<Target[]>([])
   const [duplicates, setDuplicates] = useState(false)
   // How the auto dialer works through this list. Asked at upload; an existing list keeps its order unless a choice is made.
-  const [order, setOrder] = useState<'keep' | 'top' | 'random'>(initialList || lists.length ? 'keep' : 'top')
+  const [order, setOrder] = useState<'keep' | 'top' | 'random'>(initialList ? 'keep' : 'top')
   const [confirmed, setConfirmed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState('')
@@ -32,7 +32,7 @@ export function BulkLoad({ kind, base, lists, initialList, onClose, onDone }: {
   const mapped = useMemo(() => (sheet ? mapRows(sheet, targets) : []), [sheet, targets])
   const hasPhone = targets.includes('phone_number')
   const rowCount = kind === 'paste' ? (duplicates ? pasted.all.length : pasted.unique.length) : mapped.length
-  const ready = rowCount > 0 && confirmed && (destination !== 'new' || name.trim() !== '') && (kind === 'paste' || hasPhone)
+  const ready = destination !== '' && rowCount > 0 && confirmed && (destination !== 'new' || name.trim() !== '') && (kind === 'paste' || hasPhone)
 
   async function choose(file: File | undefined) {
     if (!file) return
@@ -93,7 +93,8 @@ export function BulkLoad({ kind, base, lists, initialList, onClose, onDone }: {
       <div className="actions"><Button variant="primary" onClick={onClose}>Close</Button></div>
     </div> : <form className="grid gap-3" onSubmit={event => { event.preventDefault(); if (ready && !busy) void run() }}>
       <Field label="Lead list">
-        <select value={destination} disabled={busy} onChange={event => setDestination(event.target.value)}>
+        <select value={destination} disabled={busy} onChange={event => { setDestination(event.target.value); setOrder(event.target.value === 'new' || event.target.value === '' ? 'top' : 'keep') }}>
+          <option value="" disabled>Choose a list…</option>
           {lists.map(list => <option key={list.id} value={list.id}>{list.name}</option>)}
           <option value="new">New list…</option>
         </select>
@@ -124,7 +125,7 @@ export function BulkLoad({ kind, base, lists, initialList, onClose, onDone }: {
       </>}
       <Field label="How should the numbers be dialed?">
         <select value={order} disabled={busy} onChange={event => setOrder(event.target.value as 'keep' | 'top' | 'random')}>
-          {destination !== 'new' && <option value="keep">Keep this list's current order</option>}
+          {destination !== 'new' && destination !== '' && <option value="keep">Keep this list's current order</option>}
           <option value="top">Top to bottom, in the order uploaded</option>
           <option value="random">Random order</option>
         </select>

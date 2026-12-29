@@ -12,6 +12,12 @@ Route::get('openapi.json', [OperationsController::class, 'specification'])->name
 // A working voice endpoint for trying programmable voice on a number: use its address as the Voice URL.
 Route::match(['get', 'post'], 'voice/demo', \App\Modules\Voice\DemoVoiceController::class)->middleware('throttle:60,1')->name('voice.demo');
 
+// The VICIdial-style Agent and Non-Agent APIs: plain text replies, signed in with an API user (user and pass), no session.
+Route::match(['get', 'post'], 'vicidial/non-agent', fn (\Illuminate\Http\Request $r) => app(\App\Modules\VicidialApi\ApiGateway::class)->handle($r, 'non-agent', \App\Modules\VicidialApi\NonAgentFunctions::class))
+    ->middleware('throttle:240,1')->name('vicidial.non-agent');
+Route::match(['get', 'post'], 'vicidial/agent', fn (\Illuminate\Http\Request $r) => app(\App\Modules\VicidialApi\ApiGateway::class)->handle($r, 'agent', \App\Modules\VicidialApi\AgentFunctions::class))
+    ->middleware('throttle:240,1')->name('vicidial.agent');
+
 // A voice bot says the customer wants an agent. No session: the bot is known by its token and the address it calls from.
 Route::post('bot-handover', \App\Modules\Voice\BotHandoverController::class)->middleware('throttle:120,1')->name('bots.handover');
 
@@ -23,6 +29,12 @@ Route::get('integration-data/organizations/{organization}/summary', \App\Modules
 
 Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSession::class, \App\Modules\Identity\ApplyAdminDataOptions::class])->group(function (): void {
     require __DIR__.'/monitoring.php';
+    Route::prefix('organizations/{organization}/api-users')->whereNumber('organization')->controller(\App\Modules\VicidialApi\ApiCredentialController::class)->group(function (): void {
+        Route::get('', 'index')->name('api-users.index');
+        Route::post('', 'store')->name('api-users.store');
+        Route::patch('{credential}', 'update')->whereNumber('credential')->name('api-users.update');
+        Route::delete('{credential}', 'destroy')->whereNumber('credential')->name('api-users.destroy');
+    });
     require __DIR__.'/chat.php';
     Route::prefix('organizations/{organization}/agent-portal')->whereNumber('organization')
         ->controller(\App\Modules\Agents\AgentPortalController::class)->group(function (): void {

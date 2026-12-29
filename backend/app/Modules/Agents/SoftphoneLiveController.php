@@ -56,12 +56,24 @@ final class SoftphoneLiveController
         $everyone = \App\Modules\Campaigns\TransferRouting::filter($organization, (int) $request->user()->getKey(), $everyone);
 
         return ApiResponse::success($request, [
+            // The campaign or user group this member transfers to, and its agent who has been Ready the longest (the one a campaign transfer rings).
+            'campaign' => \App\Modules\Campaigns\TransferRouting::campaign($organization, (int) $request->user()->getKey(), $extensions, $extensions->directory($organization), $mine),
             'extensions' => $this->withPresence($organization, $extensions, array_values(array_filter($everyone, fn (array $row): bool => $row['number'] !== $mine))),
             // One queue per workspace: callers wait in it, with music, until an agent who is not on another call is free.
             'queues' => $everyone === [] || $restricted ? [] : [['id' => SoftphoneControlController::queueName($organization), 'name' => 'Support queue']],
             // The bot an agent may send an outbound call's customer to (the Bots screen: "outbound call transfer").
             'bot' => ($bot = \App\Modules\Voice\VoiceBots::transferBotFor($organization, (int) $request->user()->getKey())) === null ? null : ['name' => $bot['name']],
         ]);
+    }
+
+    /** The extension a campaign transfer goes to: the agent of the member's transfer campaign who has been Ready the longest. */
+    public static function campaignAgent(\Illuminate\Http\Request $request, int $organization, SoftphoneExtension $extensions, string $mine): string
+    {
+        $campaign = \App\Modules\Campaigns\TransferRouting::campaign($organization, (int) $request->user()->getKey(), $extensions, $extensions->directory($organization), $mine);
+        abort_if($campaign === null, 422, 'No transfer campaign is set for you on the Transfer page.');
+        abort_if($campaign['next'] === null, 422, 'No agent of '.$campaign['name'].' is free right now. Try again in a moment.');
+
+        return $campaign['next']['number'];
     }
 
     /**
@@ -96,7 +108,7 @@ final class SoftphoneLiveController
             $target = ['number' => $outside['destination']];
             $input = $outside;
         } else {
-            $extension = $own ?? (string) $request->validated('extension');
+            $extension = $own ?? ($request->boolean('campaign') ? $this->campaignAgent($request, $organization, $extensions, (string) $line->fields['number']) : (string) $request->validated('extension'));
             $known = collect(\App\Modules\Campaigns\TransferRouting::filter($organization, (int) $request->user()->getKey(), $extensions->directory($organization)))->pluck('number')->all();
             if (\App\Modules\Agents\Validators::is($organization, (int) $request->user()->getKey())) {
                 $known = array_values(array_diff($known, \App\Modules\Agents\Validators::hiddenExtensions($organization)));
@@ -130,7 +142,7 @@ final class SoftphoneLiveController
         }
         $id = DB::table('call_control_actions')->insertGetId([
             'organization_id' => $organization, 'call_id' => null, 'operation' => $operation, 'mode' => $outcome['mode'],
-            'parameters' => json_encode($target + ['source' => 'softphone', 'user_id' => $request->user()->getKey()], JSON_THROW_ON_ERROR),
+            'parameters' => json_encode($target + ($request->boolean('campaign') ? ['campaign' => true] : []) + ['source' => 'softphone', 'user_id' => $request->user()->getKey()], JSON_THROW_ON_ERROR),
             'key_id' => null, 'created_at' => now(),
         ]);
         $stream->publish($organization, ['operation' => $operation, 'action_id' => $id, 'call_id' => null, 'correlation_id' => null, 'at' => now()->utc()->toISOString()]);
