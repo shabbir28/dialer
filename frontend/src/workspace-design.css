@@ -140,7 +140,6 @@
 .trace-legend { display: flex; align-items: center; gap: 6px; margin: 9px 0 0; color: var(--quiet); font-size: 11px; }
 .trace-legend i { width: 7px; height: 7px; border-radius: 50%; background: var(--chart-data); }
 .no-traffic .trace-plot { height: 80px; }
-.sidebar:has(.nav-group:nth-of-type(n+2) .group-switch[aria-expanded="true"]) { position: static; }
 .command-center .access-strip .telemetry-label { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 8px; color: var(--quiet); font-size: 11px; }
 .command-center .scope-note { padding: 0 15px 12px; font-size: 11px; color: var(--quiet); }
 .agent-distribution { display: flex; align-items:center; justify-content: space-evenly; flex-wrap:wrap; gap: 16px; padding: 14px 16px 20px; }
