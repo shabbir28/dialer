@@ -108,7 +108,7 @@
             "WorkspaceSession": []
           }
         ],
-        "summary": "Set the campaign or user group a source transfers its calls to. One destination per source; a destination serves one source only.",
+        "summary": "Set the campaign or user group a source transfers its calls to. One destination per source; a destination may serve several sources.",
         "requestBody": {
           "required": true,
           "content": {

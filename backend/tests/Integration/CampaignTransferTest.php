@@ -9,7 +9,7 @@ use Illuminate\Support\Str;
 
 final class CampaignTransferTest extends WorkspaceTestCase
 {
-    public function test_a_campaign_gets_one_transfer_destination_and_a_destination_serves_one_source(): void
+    public function test_a_campaign_gets_one_transfer_destination_and_a_destination_can_serve_several_sources(): void
     {
         [$super, $organization] = $this->member();
         $this->asMember($super);
@@ -26,8 +26,10 @@ final class CampaignTransferTest extends WorkspaceTestCase
         $this->putJson($base.'/campaign-transfers/'.$id['alpha'], ['target_campaign_id' => $id['gamma']])->assertOk()->assertJsonPath('data.target_campaign_id', $id['gamma']);
         $this->getJson($base.'/campaign-transfers')->assertOk()->assertJsonCount(1, 'data');
 
-        // gamma already receives alpha's transfers: beta cannot send there too, and nothing can transfer to itself.
-        $this->putJson($base.'/campaign-transfers/'.$id['beta'], ['target_campaign_id' => $id['gamma']])->assertUnprocessable();
+        // gamma already receives alpha's transfers, and beta can send there too (Validators, say, serve several groups).
+        $this->putJson($base.'/campaign-transfers/'.$id['beta'], ['target_campaign_id' => $id['gamma']])->assertOk()->assertJsonPath('data.target_campaign_id', $id['gamma']);
+        self::assertSame(2, DB::table('campaign_transfer_routes')->where('organization_id', $organization->id)->where('target_campaign_id', $id['gamma'])->count());
+        // Nothing can transfer to itself, nor to a campaign that does not exist.
         $this->putJson($base.'/campaign-transfers/'.$id['beta'], ['target_campaign_id' => $id['beta']])->assertUnprocessable();
         $this->putJson($base.'/campaign-transfers/'.$id['beta'], ['target_campaign_id' => 99999999])->assertUnprocessable();
         $this->putJson($base.'/campaign-transfers/'.$id['beta'], ['target_campaign_id' => 'x'])->assertUnprocessable();
@@ -35,7 +37,7 @@ final class CampaignTransferTest extends WorkspaceTestCase
 
         $this->deleteJson($base.'/campaign-transfers/'.$id['alpha'])->assertOk()->assertJsonPath('data.target_campaign_id', null);
         $this->deleteJson($base.'/campaign-transfers/'.$id['alpha'])->assertNotFound();
-        // The freed destination can be used by another source.
+        // A removed route can be set again.
         $this->putJson($base.'/campaign-transfers/'.$id['alpha'], ['target_campaign_id' => $id['gamma']])->assertOk();
         self::assertSame(2, DB::table('campaign_transfer_routes')->where('organization_id', $organization->id)->count());
     }

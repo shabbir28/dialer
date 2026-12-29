@@ -246,8 +246,8 @@ function UserTable({ rows, all, groupOf, onOpen, canDelete, selfId, onDeleted }:
 
 /**
  * The Transfer page: every campaign and user group is a source, and its "Transfers to" cell holds the campaign or user group
- * its calls go to. A source with a destination shows it as text (Remove to change it); a destination that another source
- * already uses stays in the list but dimmed and not selectable.
+ * its calls go to. A source with a destination shows it as text (Remove to change it); several sources may use the same
+ * destination (Validators, say).
  */
 function UserTransfer({ onBack }: { onBack: () => void }) {
   const { orgId, session, notify } = useWorkspace()
@@ -263,7 +263,6 @@ function UserTransfer({ onBack }: { onBack: () => void }) {
   const ordered = live.filter((c) => !c.parent_id).flatMap((c) => [c, ...live.filter((g) => g.parent_id === c.id)])
   const routes = routesQ.data ?? []
   const targetOf = (source: number) => routes.find((r) => r.source_campaign_id === source)?.target_campaign_id
-  const takenBy = (target: number) => routes.find((r) => r.target_campaign_id === target)?.source_campaign_id
   const save = useMutation({
     mutationFn: ({ source, target }: { source: number; target: number | null }) => target === null
       ? apiRequest('/api/v1/organizations/' + orgId + '/campaign-transfers/' + source, { method: 'DELETE' })
@@ -302,10 +301,7 @@ function UserTransfer({ onBack }: { onBack: () => void }) {
                           ) : (
                             <select className="user-move" aria-label={'Where ' + c.name + ' transfers to (None: nobody is offered)'} value="" disabled={save.isPending} onChange={(e) => { if (e.target.value) save.mutate({ source: c.id, target: Number(e.target.value) }) }}>
                               <option value="">None</option>
-                              {ordered.filter((d) => d.id !== c.id).map((d) => {
-                                const used = takenBy(d.id) !== undefined
-                                return <option key={d.id} value={d.id} disabled={used}>{label(d)}{used ? ' — already transferred' : ''}</option>
-                              })}
+                              {ordered.filter((d) => d.id !== c.id).map((d) => <option key={d.id} value={d.id}>{label(d)}</option>)}
                             </select>
                           )}
                         </td>
