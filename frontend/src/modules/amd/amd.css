@@ -33,3 +33,5 @@
 :root:root .amd-table-campaigns th:nth-child(2) { width: 22%; }
 :root:root .amd-table-campaigns th:nth-child(3) { width: 26%; }
 :root:root .amd-table-campaigns th:nth-child(4) { width: 18%; }
+.amd-tools { display: inline-flex; gap: 8px; align-items: center; }
+.amd-tools .btn { display: inline-flex; align-items: center; gap: 6px; }

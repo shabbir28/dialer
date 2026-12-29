@@ -74,3 +74,7 @@
 :root:root table td[data-column='row-actions'] .row-actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
 :root:root table td[data-column='row-actions'] .row-icons { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
 :root:root table td[data-column='row-actions'] :is(.btn, .btn-icon) { flex: 0 0 auto; margin: 0; }
+
+/* Shorter rows and a slimmer heading row on every table (the real-time monitor and the workbench keep their own sizes). */
+:root:root table:not(.rt-page table):not(.wb-table) tbody :is(td, th) { padding-top: 6px; padding-bottom: 6px; }
+:root:root table:not(.rt-page table):not(.wb-table) thead th { padding-top: 6px; padding-bottom: 6px; line-height: 1.2; }

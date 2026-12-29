@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { pageRows } from './table-data'
 import './pagination.css'
 
-const standardSizes = [10, 25, 50, 100]
+const standardSizes = [5, 10, 25, 50, 100]
 
 export function Pagination({
   page,

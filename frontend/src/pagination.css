@@ -60,3 +60,6 @@
 .pager-pages { gap: 14px; }
 .pager-pages .pager-button { min-width: 36px; width: 36px; height: 36px; padding: 0; border-radius: 50%; background: var(--subtle); }
 .pager-pages .pager-position { display: block; min-width: 56px; font-size: 14px; }
+/* The page controls sit together on the right-hand side under every table. */
+:root .pager { justify-content: flex-end; }
+:root .pager .pager-summary { margin-right: 0; }

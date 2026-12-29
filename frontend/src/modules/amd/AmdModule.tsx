@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, X } from 'lucide-react'
+import { Check, Download, X } from 'lucide-react'
+import { Pagination, usePaged } from '../../Pagination'
 import { Button, ErrorState, PageHeader, Skeleton, Status } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
 import { apiRequest } from '../../workspace-api'
@@ -21,6 +22,17 @@ interface AmdStatus { steps: Step[]; ready: boolean }
 type AmdCalls = 'auto' | 'manual' | 'both'
 interface AmdCampaign { id: number; name: string; amd_enabled: boolean; amd_calls: AmdCalls; machines_today: number }
 interface AmdResult { id: number; kind: 'auto' | 'manual'; status: 'HUMAN' | 'MACHINE' | 'UNSURE'; cause: string | null; number: string; campaign: string | null; at: string }
+
+function exportResults(rows: AmdResult[]) {
+  const cell = (value: string) => '"' + value.replace(/"/g, '""') + '"'
+  const lines = [['Time', 'Campaign', 'Call', 'Number', 'Result'].join(','), ...rows.map(row => [new Date(row.at).toLocaleString(), row.campaign ?? '', row.kind === 'auto' ? 'Auto' : 'Manual', row.number,
+    row.status === 'MACHINE' ? 'Machine' : row.status === 'HUMAN' ? 'Human' : 'Not sure'].map(cell).join(','))]
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }))
+  link.download = 'amd-results-' + new Date().toISOString().slice(0, 10) + '.csv'
+  link.click()
+  URL.revokeObjectURL(link.href)
+}
 
 const titles: Record<Step['step'], string> = {
   key: 'Put the AMDY API key on the server',
@@ -68,6 +80,7 @@ export function AmdModule() {
     onError: error => notify(error instanceof Error ? error.message : 'Could not save'),
   })
   const results = useQuery({ queryKey: ['amd-results', orgId], enabled: !!orgId, refetchInterval: 15000, queryFn: ({ signal }) => apiRequest<AmdResult[]>(url + '/results', { signal }).then(reply => reply.data) })
+  const paged = usePaged(results.data ?? [], 5)
   const busy = run.isPending
   const steps = status.data?.steps ?? []
   const done = steps.filter(step => step.ok).length
@@ -146,14 +159,17 @@ export function AmdModule() {
       </section>
       <section className="amd-campaigns" aria-label="Recent AMD results">
         <header>
-          <h2>Recent AMD results (testing)</h2>
-          <Button onClick={() => void results.refetch()} disabled={results.isFetching}>Refresh</Button>
+          <h2>Recent AMD results</h2>
+          <span className="amd-tools">
+            <Button onClick={() => exportResults(results.data ?? [])} disabled={!results.data?.length}><Download size={14} aria-hidden="true" />Export</Button>
+            <Button onClick={() => void results.refetch()} disabled={results.isFetching}>Refresh</Button>
+          </span>
         </header>
         {results.isPending ? <Skeleton /> : results.isError ? <ErrorState message={results.error.message} retry={() => void results.refetch()} /> : results.data.length === 0
           ? <p className="amd-message">No AMD decisions yet. AMD listens to auto-dialed calls only; manual calls connect at once.</p>
           : <table className="amd-table">
             <thead><tr><th>Time</th><th>Campaign</th><th>Call</th><th>Number</th><th>Result</th></tr></thead>
-            <tbody>{results.data.map(row => <tr key={row.id}>
+            <tbody>{paged.rows.map(row => <tr key={row.id}>
               <td>{new Date(row.at).toLocaleString()}</td>
               <td>{row.campaign ?? '-'}</td>
               <td>{row.kind === 'auto' ? 'Auto' : 'Manual'}</td>
@@ -161,6 +177,7 @@ export function AmdModule() {
               <td><Status tone={row.status === 'MACHINE' ? 'error' : row.status === 'HUMAN' ? 'good' : 'neutral'}>{row.status === 'MACHINE' ? 'Machine' : row.status === 'HUMAN' ? 'Human' : 'Not sure'}</Status></td>
             </tr>)}</tbody>
           </table>}
+        {results.data && results.data.length > 0 && <Pagination {...paged.pager} records="results" />}
       </section>
       <ol className="amd-steps">
         {steps.map(step => <li key={step.step} className={'amd-step' + (step.ok ? ' ok' : step.checked ? ' failed' : '')}>
