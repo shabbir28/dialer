@@ -71,8 +71,9 @@ final class CampaignTransferContactController
 
     /**
      * The named numbers a member's transfer panel offers: those of the member's user groups first, then of their campaigns.
+     * The agent is shown the name only; the number stays on the server (see numberFor).
      *
-     * @return list<array{name: string, number: string}>
+     * @return list<array{id: int, name: string, number: string}>
      */
     public static function forMember(int $organization, int $userId): array
     {
@@ -86,13 +87,25 @@ final class CampaignTransferContactController
         }
         $rank = array_flip($ids);
         $rows = DB::table('campaign_transfer_contacts')->where('organization_id', $organization)->whereIn('campaign_id', $ids)
-            ->orderBy('position')->orderBy('id')->get(['campaign_id', 'name', 'number'])
+            ->orderBy('position')->orderBy('id')->get(['id', 'campaign_id', 'name', 'number'])
             ->sortBy(fn ($row): int => $rank[(int) $row->campaign_id] ?? PHP_INT_MAX)->values();
         $out = [];
         foreach ($rows as $row) {
-            $out[(string) $row->number] ??= ['name' => (string) $row->name, 'number' => (string) $row->number];
+            $out[(string) $row->number] ??= ['id' => (int) $row->id, 'name' => (string) $row->name, 'number' => (string) $row->number];
         }
 
         return array_values($out);
+    }
+
+    /** @return array{id: int, name: string, number: string}|null One of the member's own named numbers, chosen by its id. */
+    public static function numberFor(int $organization, int $userId, int $id): ?array
+    {
+        foreach (self::forMember($organization, $userId) as $row) {
+            if ($row['id'] === $id) {
+                return $row;
+            }
+        }
+
+        return null;
     }
 }

@@ -35,6 +35,8 @@ final class SoftphoneControlController
         abort_unless(app(\App\Modules\Campaigns\CampaignSettings::class)->allows($request->user(), $organization, 'transfers'), 403, 'Transfers are turned off for your account.');
         [$line, $call, $customer] = $this->mine($request, $organization, 'threeway');
         $number = $request->validated('number');
+        $contact = SoftphoneLiveController::contact($request, $organization);
+        $number = $contact['number'] ?? $number;
         // One of this workspace's own numbers that rings an extension: the consult goes straight to that extension, not out to the carrier and back in.
         $own = $number === null ? null : OwnNumbers::extensionFor($organization, (string) $number);
         abort_if($own !== null && $own === (string) $line->fields['number'], 422, 'That number rings your own extension.');
@@ -67,10 +69,10 @@ final class SoftphoneControlController
             'room' => $room, 'agent_channel' => (string) ($call->agent_channel ?? ''), 'from' => (string) $line->fields['number'],
         ] + (! $outsideLeg && ! empty($call->customer_number) ? ['customer_number' => (string) $call->customer_number] : []));
         if ($outcome['dispatched'] && $call !== null) {
-            Cache::put($this->key($organization, (int) $call->id), ['room' => $room, 'extension' => $target, 'consult' => $consult, 'merged' => false], 7200);
+            Cache::put($this->key($organization, (int) $call->id), ['room' => $room, 'extension' => $target, 'consult' => $consult, 'merged' => false, 'hidden' => $contact !== null], 7200);
         }
 
-        return $this->answer($request, $organization, 'warm-start', $logged, $outcome, ['state' => $outcome['dispatched'] ? 'consulting' : 'none', 'connect' => $connect] + ($number === null ? ['extension' => $target] : []));
+        return $this->answer($request, $organization, 'warm-start', $logged, $outcome, ['state' => $outcome['dispatched'] ? 'consulting' : 'none', 'connect' => $connect] + ($number === null && $contact === null ? ['extension' => $target] : []));
     }
 
     /** A call goes only to an extension whose person is signed in, not paused and not on another call. */
@@ -97,7 +99,8 @@ final class SoftphoneControlController
 
         return ApiResponse::success($request, [
             'state' => ! is_array($warm) ? 'none' : ($warm['merged'] ? 'conference' : 'consulting'),
-            'extension' => is_array($warm) ? $warm['extension'] : null,
+            // A named transfer number is never sent back to the agent's screen.
+            'extension' => is_array($warm) && empty($warm['hidden']) ? $warm['extension'] : null,
             'consult_joined' => $joined,
         ])->header('Cache-Control', 'no-store');
     }
@@ -182,7 +185,7 @@ final class SoftphoneControlController
         }
 
         return $this->answer($request, $organization, $operation, ['extension' => $warm['extension']], $outcome,
-            ['state' => $operation === 'warm-merge' ? 'conference' : 'none', 'extension' => $warm['extension']]);
+            ['state' => $operation === 'warm-merge' ? 'conference' : 'none', 'extension' => empty($warm['hidden']) ? $warm['extension'] : null]);
     }
 
     /** @return array{0: \App\Modules\Workspace\ConfigurationRecord, 1: ?object, 2: ?string} */

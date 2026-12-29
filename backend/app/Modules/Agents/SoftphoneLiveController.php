@@ -59,7 +59,7 @@ final class SoftphoneLiveController
             // The campaign or user group this member transfers to, and its agent who has been Ready the longest (the one a campaign transfer rings).
             'campaign' => \App\Modules\Campaigns\TransferRouting::campaign($organization, (int) $request->user()->getKey(), $extensions, $extensions->directory($organization), $mine),
             // Named numbers set on the Transfer page ("Add transfer") for the member's user group or campaign: picked by name, sent as an outside transfer.
-            'contacts' => \App\Modules\Campaigns\CampaignTransferContactController::forMember($organization, (int) $request->user()->getKey()),
+            'contacts' => array_map(fn (array $row): array => ['id' => $row['id'], 'name' => $row['name']], \App\Modules\Campaigns\CampaignTransferContactController::forMember($organization, (int) $request->user()->getKey())),
             'extensions' => $this->withPresence($organization, $extensions, array_values(array_filter($everyone, fn (array $row): bool => $row['number'] !== $mine))),
             // One queue per workspace: callers wait in it, with music, until an agent who is not on another call is free.
             'queues' => $everyone === [] || $restricted ? [] : [['id' => SoftphoneControlController::queueName($organization), 'name' => 'Support queue']],
@@ -97,6 +97,8 @@ final class SoftphoneLiveController
         $line = $extensions->resolve($organization, $request->user());
         abort_if($line === null, 422, 'No active softphone extension is assigned to you.');
         $number = $request->validated('number');
+        $contact = self::contact($request, $organization);
+        $number = $contact['number'] ?? $number;
         // One of this workspace's own numbers that rings an extension: the call goes straight to that extension, not out to the carrier and back in.
         $own = $number === null ? null : OwnNumbers::extensionFor($organization, (string) $number);
         abort_if($own !== null && $own === (string) $line->fields['number'], 422, 'That number rings your own extension.');
@@ -149,6 +151,20 @@ final class SoftphoneLiveController
         ]);
         $stream->publish($organization, ['operation' => $operation, 'action_id' => $id, 'call_id' => null, 'correlation_id' => null, 'at' => now()->utc()->toISOString()]);
 
-        return ApiResponse::success($request, ['id' => $id, 'mode' => $outcome['mode'], 'dispatched' => $outcome['dispatched']] + $target);
+        // A named number is answered with its name only: the agent's screen never receives the number.
+        return ApiResponse::success($request, ['id' => $id, 'mode' => $outcome['mode'], 'dispatched' => $outcome['dispatched']] + ($contact === null ? $target : ['contact' => $contact['name']]));
+    }
+
+    /** @return array{id: int, name: string, number: string}|null The named transfer number the request chose, if any; 422 when it is not one of the member's. */
+    public static function contact(\Illuminate\Http\Request $request, int $organization): ?array
+    {
+        $id = $request->input('contact');
+        if ($id === null) {
+            return null;
+        }
+        $row = \App\Modules\Campaigns\CampaignTransferContactController::numberFor($organization, (int) $request->user()->getKey(), (int) $id);
+        abort_if($row === null, 422, 'Choose one of your transfer numbers.');
+
+        return $row;
     }
 }

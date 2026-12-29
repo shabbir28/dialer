@@ -251,9 +251,34 @@ final class SoftphoneControlTest extends TestCase
         $add($elsewhere, 'Not mine', '5550100009', 0);
 
         // The user group's own numbers come first; a number also on the campaign is listed once, with the group's name.
-        $this->getJson($this->url('transfer-targets'))->assertOk()->assertJsonCount(3, 'data.contacts')
-            ->assertJsonPath('data.contacts.0.name', 'Group desk')->assertJsonPath('data.contacts.1.name', 'Shared (group)')
-            ->assertJsonPath('data.contacts.2', ['name' => 'Campaign desk', 'number' => '5550100001']);
+        // The agent's screen gets the names only, never the numbers.
+        $targets = $this->getJson($this->url('transfer-targets'))->assertOk()->assertJsonCount(3, 'data.contacts')
+            ->assertJsonPath('data.contacts.0.name', 'Group desk')->assertJsonPath('data.contacts.1.name', 'Shared (group)')->assertJsonPath('data.contacts.2.name', 'Campaign desk');
+        self::assertStringNotContainsString('555010000', $targets->getContent());
+        $id = fn (string $name): int => (int) collect($targets->json('data.contacts'))->firstWhere('name', $name)['id'];
+        $mineOnly = (int) DB::table('campaign_transfer_contacts')->where('campaign_id', $elsewhere)->value('id');
+
+        // The agent transfers by id: the server dials the number and answers with the name only.
+        $this->connect();
+        config(['dialer.outside_transfer_dialplan' => true]);
+        $this->postJson($this->url('transfer'), ['contact' => $mineOnly])->assertUnprocessable();
+        $this->postJson($this->url('transfer'), ['contact' => $id('Group desk'), 'number' => '5550102030'])->assertUnprocessable();
+        $this->postJson($this->url('transfer'), ['contact' => $id('Group desk'), 'campaign' => true])->assertUnprocessable();
+        $this->postJson($this->url('transfer'), ['contact' => 'x'])->assertUnprocessable();
+        self::assertCount(0, $this->sent);
+
+        $warm = $this->postJson($this->url('warm-transfer'), ['contact' => $id('Campaign desk')])->assertOk()->assertJsonPath('data.state', 'consulting');
+        self::assertSame(['warm-start', '15550100001'], [$this->sent[0][0], $this->sent[0][1]['destination']]);
+        self::assertStringNotContainsString('5550100001', $warm->getContent());
+        $state = $this->getJson($this->url('warm-transfer'))->assertOk()->assertJsonPath('data.state', 'consulting')->assertJsonPath('data.extension', null);
+        self::assertStringNotContainsString('5550100001', $state->getContent());
+        $cancel = $this->postJson($this->url('warm-transfer/cancel'))->assertOk()->assertJsonPath('data.extension', null);
+        self::assertStringNotContainsString('5550100001', $cancel->getContent());
+
+        $moved = $this->postJson($this->url('transfer'), ['contact' => $id('Group desk')])->assertOk()->assertJsonPath('data.contact', 'Group desk')->assertJsonMissingPath('data.number');
+        self::assertStringNotContainsString('5550100003', $moved->getContent());
+        self::assertSame('transfer-out', $this->sent[2][0]);
+        self::assertSame('15550100003', $this->sent[2][1]['destination']);
     }
 
     public function test_a_campaign_transfer_goes_only_to_the_free_agent_who_has_been_ready_the_longest(): void
