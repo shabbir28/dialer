@@ -96,8 +96,13 @@ export function UsersModule() {
         : users.isError ? <ErrorState message="Users could not be loaded." retry={() => void users.refetch()} />
         : (view === 'activity' || view === 'stats' || view === 'status' || view === 'time') && selected ? <UserActivity key={selected.id} id={selected.id} name={selected.name} onBack={() => go({})} />
         : view === 'transfer' ? <UserTransfer onBack={() => go({})} />
-        : view === 'modify' && selected ? <ModifyUser key={selected.id} user={selected} canEdit={canEdit} canLevel={perms.includes('identity.users.manage')} group={groupOf(selected.id)} onChanged={refresh} go={go} />
         : <UserList rows={rows} groupOf={groupOf} canDelete={canCreate} selfId={session?.id} onDeleted={refresh} onOpen={(id, screen) => go({ view: screen, user: String(id) })} />}
+      {/* Edit opens as a pop-up over the list, so the list stays where it was. */}
+      {view === 'modify' && selected && users.isSuccess && (
+        <Modal title={'Edit ' + selected.name} editor onClose={() => go({})}>
+          <ModifyUser key={selected.id} user={selected} canEdit={canEdit} canLevel={perms.includes('identity.users.manage')} group={groupOf(selected.id)} onChanged={refresh} go={go} />
+        </Modal>
+      )}
       {view === 'add' && canCreate && (
         <Modal title={'Add a new ' + preset.label} editor onClose={() => go({})}>
           <AddUser key={preset.key} preset={preset} rows={rows} onDone={async () => { await refresh(); go({}); notify(preset.label + ' created') }} />
@@ -618,7 +623,7 @@ function ModifyUser({ user, canEdit, canLevel, group, onChanged, go }: { user: R
   if (settings.isPending) return <Skeleton label="Loading user" />
   if (settings.isError) return <ErrorState message="This user's settings could not be loaded." retry={() => void settings.refetch()} />
   return <ModifyForm key={JSON.stringify(settings.data)} user={user} data={settings.data} campaigns={(campaigns.data ?? []).filter((c) => !c.archived_at)} canEdit={canEdit}
-    canLevel={canLevel && user.id !== session?.id} group={group} url={url} onSaved={async () => { await settings.refetch(); await onChanged(); notify('User saved') }} onChanged={onChanged} go={go} />
+    canLevel={canLevel && user.id !== session?.id} group={group} url={url} onSaved={async () => { await settings.refetch(); await onChanged(); notify('User saved'); go({}) }} onChanged={onChanged} go={go} />
 }
 
 function ModifyForm({ user, data, campaigns, canEdit, canLevel, group, url, onSaved, onChanged, go }: {
