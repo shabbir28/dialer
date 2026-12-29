@@ -164,9 +164,7 @@ function UserTable({ rows, all, groupOf, onOpen, canDelete, selfId, onDeleted }:
   const { orgId, session, notify } = useWorkspace()
   const sorted = useMemo(() => people.ordered(rows), [people, rows])
   const paging = usePaging(sorted, 10, 'users', true)
-  const didsQ = useQuery({ queryKey: ['identity', 'user-dids', orgId], enabled: !!orgId, retry: false,
-    queryFn: async ({ signal }) => (await apiRequest<{ user_id: number; extension: string; inbound: string[]; outbound: string | null }[]>('/api/v1/organizations/' + orgId + '/user-dids', { signal })).data })
-  const didOf = new Map((didsQ.data ?? []).map((d) => [d.user_id, d]))
+  const didOf = useUserDids()
   const cache = useQueryClient()
   // Passwords are shown to a Super Admin only, and only after the shared viewing password is typed.
   const canReveal = session?.role === 'super_admin'
@@ -438,12 +436,25 @@ function usePeople(rows: Row[]) {
   }, [campaignsQ.data, assignQ.data, rows])
 }
 
+type UserDid = { user_id: number; extension: string; inbound: string[]; outbound: string | null }
+/** The numbers of every person (shared by the table column and the search box; one request for both). */
+function useUserDids() {
+  const { orgId } = useWorkspace()
+  const query = useQuery({ queryKey: ['identity', 'user-dids', orgId], enabled: !!orgId, retry: false,
+    queryFn: async ({ signal }) => (await apiRequest<UserDid[]>('/api/v1/organizations/' + orgId + '/user-dids', { signal })).data })
+  return new Map((query.data ?? []).map((d) => [d.user_id, d]))
+}
+
 function UserList({ rows, groupOf, onOpen, canDelete, selfId, onDeleted }: { rows: Row[]; groupOf: (id: number) => string; onOpen: Open; canDelete: boolean; selfId?: number; onDeleted: () => Promise<unknown> | void }) {
   const [all, setAll] = useState(false)
   const [role, setRole] = useState<RoleKey | ''>('')
   const [query, setQuery] = useState('')
   const needle = query.trim().toLowerCase()
-  const matches = (r: Row) => !needle || String(r.id) === needle || r.name.toLowerCase().includes(needle) || r.email.toLowerCase().includes(needle) || groupOf(r.id).toLowerCase().includes(needle)
+  const dids = useUserDids()
+  // A typed number matches any digits of a DID (so the last four digits work), in any spelling: +1 760 957 9605, 7609579605, (760) 957-9605.
+  const digits = needle.replace(/\D/g, '')
+  const didMatch = (r: Row) => { const d = dids.get(r.id); return digits.length >= 3 && !!d && [...d.inbound, d.outbound ?? ''].some((n) => n.replace(/\D/g, '').includes(digits)) }
+  const matches = (r: Row) => !needle || String(r.id) === needle || r.name.toLowerCase().includes(needle) || r.email.toLowerCase().includes(needle) || groupOf(r.id).toLowerCase().includes(needle) || didMatch(r)
   const listed = rows.filter((r) => (all || r.active) && matches(r))
   const people = usePeople(rows)
   const counts: Partial<Record<RoleKey, number>> = {}
@@ -455,7 +466,7 @@ function UserList({ rows, groupOf, onOpen, canDelete, selfId, onDeleted }: { row
     <div className="vc-card">
       <div className="vc-card-head"><h2>User listings{title ? ' · ' + title : ''}</h2>
         <div className="user-list-tools">
-          <input type="search" className="user-search" aria-label="Search users" placeholder="Search by name, email, ID or group" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input type="search" className="user-search" aria-label="Search users" placeholder="Search by name, email, ID, group or DID" value={query} onChange={(e) => setQuery(e.target.value)} />
           <label className="vc-check"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />show all users (including inactive)</label>
         </div></div>
       <div className="user-roles" role="group" aria-label="Show users by role">
