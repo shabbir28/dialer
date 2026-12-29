@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useEffect, useRef, useState } from 'react'
 import { ResourceSettingsEditor } from '../ResourceSettingsEditor'
 import { ClipboardList, Download, Eye, FilePlus2, ListPlus, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
@@ -60,10 +61,10 @@ function ListActions({ name, items }: { name: string; items: { label: string; ic
       onClick={() => { const r = button.current?.getBoundingClientRect(); setAt(at || !r ? null : { top: r.bottom + 4, right: window.innerWidth - r.right }) }}>
       <MoreHorizontal aria-hidden="true" />
     </button>
-    {at && <div className="ll-menu" role="menu" aria-label={'Actions for ' + name} style={{ top: at.top, right: at.right }}>
+    {at && createPortal(<div className="ll-menu" role="menu" aria-label={'Actions for ' + name} style={{ top: at.top, right: at.right }}>
       {items.map(item => <button key={item.label} type="button" role="menuitem" className={item.danger ? 'danger' : undefined} disabled={item.disabled}
         onClick={() => { setAt(null); item.run() }}><item.icon aria-hidden="true" />{item.label}</button>)}
-    </div>}
+    </div>, document.body)}
   </>
 }
 function listStatus(list: List) {
