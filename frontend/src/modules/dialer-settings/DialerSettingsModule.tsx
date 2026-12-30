@@ -1,7 +1,6 @@
 import { FiltersPanel } from '../filters/FiltersModule'
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router-dom'
 import { EmptyState, ErrorState, PageHeader, Skeleton } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
 import { apiRequest } from '../../workspace-api'
@@ -72,13 +71,13 @@ function Hopper({ url }: { url: string }) {
           {q.blockers.map((why) => <p key={why} className="dset-why" role="status">{why}</p>)}
           <table>
             <thead>
-              <tr>{['LEAD LIST', 'SWITCH', 'ORDER', 'LEADS', 'NOT CALLED YET'].map((h) => <th key={h}>{h}</th>)}</tr>
+              <tr>{['LEAD LIST', 'SWITCH', 'LEADS', 'NOT CALLED YET'].map((h) => <th key={h}>{h}</th>)}</tr>
             </thead>
             <tbody>
-              {q.lists.length === 0 && <tr><td className="rt-hopper-empty" colSpan={5}>No lead list is attached to this campaign.</td></tr>}
+              {q.lists.length === 0 && <tr><td className="rt-hopper-empty" colSpan={4}>No lead list is attached to this campaign.</td></tr>}
               {q.lists.map((l) => (
                 <tr key={l.id} className={l.active ? 'rt-answered' : ''}>
-                  <td>{l.name}</td><td><span className={'dset-switch ' + (l.active ? 'on' : 'off')}>{l.active ? 'ON' : 'OFF'}</span></td><td>{l.order === 'random' ? 'Random' : 'From the top'}</td><td>{l.leads.toLocaleString()}</td><td>{l.left.toLocaleString()}</td>
+                  <td>{l.name}</td><td><span className={'dset-switch ' + (l.active ? 'on' : 'off')}>{l.active ? 'ON' : 'OFF'}</span></td><td>{l.leads.toLocaleString()}</td><td>{l.left.toLocaleString()}</td>
                 </tr>
               ))}
             </tbody>
@@ -146,19 +145,13 @@ function Hopper({ url }: { url: string }) {
 
 /** The campaign-wise dialer settings page and the live hopper. */
 export function DialerSettings() {
-  const { orgId } = useWorkspace(),
-    [params, setParams] = useSearchParams()
-  const tab = params.get('tab') === 'hopper' ? 'hopper' : 'filters'
+  const { orgId } = useWorkspace()
   const url = '/api/v1/organizations/' + orgId + '/dialer-settings'
   if (!orgId) return <EmptyState title="Select an organization" />
   return (
     <div className="sc dset-page">
-      <PageHeader title="Filters" description="Lead filters (VICIdial Filter SQL) a campaign uses as its Lead Filter, and the live hopper." />
-      <nav className="sc-tabs" aria-label="Filters screens">
-        <button type="button" className={tab === 'filters' ? 'on' : ''} onClick={() => setParams({})}>Filters</button>
-        <button type="button" className={tab === 'hopper' ? 'on' : ''} onClick={() => setParams({ tab: 'hopper' })}>Hopper (live)</button>
-      </nav>
-      {tab === 'hopper' ? <Hopper url={url} /> : <FiltersPanel />}
+      <PageHeader title="Filters" description="The lead filters a campaign can use as its Lead Filter, written in VICIdial's Filter SQL, and what the dialer is calling right now." />
+      <FiltersPanel hopper={<Hopper url={url} />} />
     </div>
   )
 }
