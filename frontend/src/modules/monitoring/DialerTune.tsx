@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 
-interface CampaignSettings { id: number; dial_level: number; dial_timeout: number; time_zones: string[]; states: string[]; calls_per_round?: number }
+interface CampaignSettings { id: number; dial_level: number; dial_timeout: number; time_zones: string[]; states: string[]; calls_per_round?: number
+  vicidial_rules?: boolean; dial_method?: string; auto_dial_level?: string }
 interface Settings { campaigns: CampaignSettings[]; options: { dial_levels: { level: number; calls: number }[]; timeout: { min: number; max: number; default: number }; calls_per_round?: { min: number; max: number; default: number; choices: number[] } } }
 
 /**
@@ -34,13 +35,18 @@ export function DialerTune({ campaignId }: { campaignId: string }) {
   const rounds = perRound ? [...new Set([...perRound.choices, campaign?.calls_per_round ?? perRound.default])].sort((a, b) => a - b) : []
   return (
     <>
-      <label className="rt-inline">Dial level
-        <select aria-label="Dial level" value={campaign?.dial_level ?? ''} disabled={off} title={campaign ? undefined : 'Choose a campaign to change its dial level'}
-          onChange={(e) => campaign && save.mutate({ campaign, dial_level: Number(e.target.value), dial_timeout: campaign.dial_timeout })}>
-          {!campaign && <option value="">Choose a campaign</option>}
-          {options?.dial_levels.map((l) => <option key={l.level} value={l.level}>Level {l.level} · {l.calls} {l.calls === 1 ? 'call' : 'calls'}</option>)}
-        </select>
-      </label>
+      {campaign?.vicidial_rules
+        // VICIdial rules: the campaign screen's Dial Method and Auto Dial Level pace the calls (lines per agent).
+        ? <span className="rt-inline" title="Set on the campaign screen (Dial Method and Auto Dial Level)">Dial level
+          <b>{campaign.dial_method === 'MANUAL' || campaign.dial_method === 'INBOUND_MAN' || Number(campaign.auto_dial_level ?? 0) <= 0
+            ? 'Off (' + (campaign.dial_method ?? 'MANUAL') + ')' : (campaign.auto_dial_level ?? '0') + ' per agent'}</b></span>
+        : <label className="rt-inline">Dial level
+          <select aria-label="Dial level" value={campaign?.dial_level ?? ''} disabled={off} title={campaign ? undefined : 'Choose a campaign to change its dial level'}
+            onChange={(e) => campaign && save.mutate({ campaign, dial_level: Number(e.target.value), dial_timeout: campaign.dial_timeout })}>
+            {!campaign && <option value="">Choose a campaign</option>}
+            {options?.dial_levels.map((l) => <option key={l.level} value={l.level}>Level {l.level} · {l.calls} {l.calls === 1 ? 'call' : 'calls'}</option>)}
+          </select>
+        </label>}
       <label className="rt-inline">Dial timeout
         <select aria-label="Dial timeout" value={campaign?.dial_timeout ?? ''} disabled={off} title={campaign ? 'Unanswered calls end as NA after this many seconds' : 'Choose a campaign to change its dial timeout'}
           onChange={(e) => campaign && save.mutate({ campaign, dial_level: campaign.dial_level, dial_timeout: Number(e.target.value) })}>

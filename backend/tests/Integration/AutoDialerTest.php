@@ -613,6 +613,10 @@ final class AutoDialerTest extends WorkspaceTestCase
         $this->asMember($this->super);
         $this->putJson('/api/v1/organizations/'.$this->org.'/dialer-settings/'.$this->campaign, ['dial_level' => 2, 'dial_timeout' => 37, 'time_zones' => [], 'states' => [], 'vicidial_rules' => $on])
             ->assertOk()->assertJsonPath('data.vicidial_rules', $on);
+        if ($on) {
+            // VICIdial dials by itself only with a Dial Method that dials and an Auto Dial Level above 0.
+            $this->campaignVicidial(['dial_method' => 'RATIO', 'auto_dial_level' => '10', 'local_call_time' => '24hours']);
+        }
     }
 
     public function test_answered_calls_go_to_the_workspace_queue_until_vicidial_rules_send_them_to_the_campaigns_own_queue(): void
@@ -731,6 +735,16 @@ final class AutoDialerTest extends WorkspaceTestCase
         $row = collect($this->getJson($base.'?per_page=100')->json('data'))->firstWhere('id', $this->campaign);
         $options = $row['configuration']['options'];
         $options['vicidial'] = $settings + ($options['vicidial'] ?? []);
+        // Like the campaign screen: the settings the dialer also keeps as its own options are saved there too.
+        if (isset($settings['dial_method'])) {
+            $options['dial_mode'] = ['MANUAL' => 'Manual', 'INBOUND_MAN' => 'Inbound'][$settings['dial_method']] ?? 'Ratio';
+        }
+        if (isset($settings['auto_dial_level'])) {
+            $options['dial_level'] = (float) $settings['auto_dial_level'];
+        }
+        if (isset($settings['campaign_cid'])) {
+            $options['caller_number'] = $settings['campaign_cid'];
+        }
         if ($tables !== []) {
             $options['vicidial_tables'] = $tables + ($options['vicidial_tables'] ?? []);
         }
@@ -866,5 +880,61 @@ final class AutoDialerTest extends WorkspaceTestCase
         $this->postJson('/api/v1/organizations/'.$this->org.'/softphone/calls', ['client_ref' => (string) Str::uuid(), 'direction' => 'outbound', 'number' => '4155550634',
             'outcome' => 'cancelled', 'duration_seconds' => 0, 'started_at' => now()->toIso8601String(), 'disposition' => null, 'notes' => null, 'transferred_to' => null])->assertCreated();
         $this->assertDatabaseHas('lead_records', ['id' => $manual, 'dial_status' => 'NA', 'called_count' => 1]);
+    }
+
+    public function test_with_vicidial_rules_the_lines_are_the_agents_times_the_auto_dial_level(): void
+    {
+        config(['dialer.auto_dial.any_number' => true]);
+        $this->attest();
+        $this->online('active');
+        $this->vicidialRules(true);
+        $this->campaignVicidial(['dial_method' => 'RATIO', 'auto_dial_level' => '2', 'available_only_ratio_tally' => 'N']);
+        foreach (range(10, 19) as $n) {
+            $this->realLead('41555507'.$n);
+        }
+        $this->dialer()->tick();
+        self::assertCount(2, $this->dialed, 'one agent at level 2: two lines');
+        $this->getJson('/api/v1/organizations/'.$this->org.'/dialer-settings')->assertJsonPath('data.campaigns.0.dial_method', 'RATIO')->assertJsonPath('data.campaigns.0.auto_dial_level', '2');
+
+        // MANUAL (or level 0) dials nothing by itself.
+        DB::table('auto_dial_attempts')->update(['outcome' => 'no_answer', 'created_at' => now()->subMinutes(10)]);
+        $this->campaignVicidial(['dial_method' => 'MANUAL']);
+        $this->dialer()->tick();
+        self::assertCount(2, $this->dialed);
+
+        // The agent is on a call: Available Only Tally N still counts them, Y does not.
+        $this->campaignVicidial(['dial_method' => 'RATIO', 'auto_dial_level' => '1.5']);
+        DB::table('organization_memberships')->where('organization_id', $this->org)->where('user_id', $this->agent->id)
+            ->update(['agent_call_state' => 'talking', 'agent_call_seen_at' => now()]);
+        $this->campaignVicidial(['available_only_ratio_tally' => 'Y']);
+        $this->dialer()->tick();
+        self::assertCount(2, $this->dialed, 'Y: the only agent is on a call, so nobody is counted');
+        $this->campaignVicidial(['available_only_ratio_tally' => 'N']);
+        $this->dialer()->tick();
+        self::assertCount(4, $this->dialed, 'N: the agent on a call counts; 1.5 lines round to two');
+    }
+
+    public function test_with_vicidial_rules_the_campaign_cid_or_the_area_codes_number_is_the_caller_id(): void
+    {
+        config(['dialer.auto_dial.any_number' => true, 'dialer.auto_dial.caller_id' => '4425293660']);
+        $this->attest();
+        $this->online('active');
+        DB::table('campaign_dialer_settings')->updateOrInsert(['organization_id' => $this->org, 'campaign_id' => $this->campaign],
+            ['dial_level' => 2, 'dial_timeout' => 37, 'time_zones' => '[]', 'states' => '[]', 'calls_per_round' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $this->realLead('4155550801');
+        $this->realLead('2125550802');
+        $this->realLead('4155550803');
+        $this->dialer()->tick();
+        self::assertSame('4425293660', $this->dialed[0]['caller_id'], 'without VICIdial rules: the dialer\'s own caller ID');
+
+        $this->vicidialRules(true);
+        DB::table('campaign_dialer_settings')->where('campaign_id', $this->campaign)->update(['calls_per_round' => 1]);
+        $this->campaignVicidial(['campaign_cid' => '7185550100', 'use_custom_cid' => 'AREACODE'],
+            ['ac_cid' => [['areacode' => '415', 'outbound_cid' => '4155559999', 'cid_description' => 'SF', 'active' => 'Y']]]);
+        $this->dialer()->tick();
+        self::assertSame('2125550802', substr((string) $this->dialed[1]['destination'], 1));
+        self::assertSame('7185550100', $this->dialed[1]['caller_id'], 'no AC-CID number for 212: the Campaign CID');
+        $this->dialer()->tick();
+        self::assertSame('4155559999', $this->dialed[2]['caller_id'], 'AREACODE: the AC-CID number of 415');
     }
 }

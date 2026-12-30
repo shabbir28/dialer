@@ -35,7 +35,11 @@ final class DialerSettingsController
             $settings = $saved->has($campaign->id) ? CampaignDialerSettings::describe($saved->get($campaign->id)) : CampaignDialerSettings::defaults();
             $group = CampaignDialerSettings::group($organization, (int) $campaign->id);
 
+            // With VICIdial rules the campaign screen's Dial Method and Auto Dial Level pace the calls (Call Monitoring shows them).
+            $dialing = app(\App\Modules\Campaigns\CampaignSettings::class)->dialing($organization, (int) $campaign->id);
+
             return ['id' => (int) $campaign->id, 'name' => $campaign->name, 'saved' => $saved->has($campaign->id),
+                'dial_method' => $dialing['method'], 'auto_dial_level' => rtrim(rtrim(number_format($dialing['level'], 2, '.', ''), '0'), '.'),
                 'dial_level' => $settings['dial_level'], 'dial_timeout' => $settings['dial_timeout'], 'time_zones' => $settings['time_zones'], 'states' => $settings['states'],
                 'hopper_target' => $settings['hopper_target'], 'calls_per_round' => $settings['calls_per_round'], 'vicidial_rules' => $settings['vicidial_rules'], 'amd_enabled' => $settings['amd_enabled'], 'ringing' => array_sum(array_map(fn (int $id): int => $ringing[$id] ?? 0, $group))];
         })->values()->all();

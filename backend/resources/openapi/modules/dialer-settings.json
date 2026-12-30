@@ -71,7 +71,9 @@
                               "ringing",
                               "amd_enabled",
                               "calls_per_round",
-                              "vicidial_rules"
+                              "vicidial_rules",
+                              "dial_method",
+                              "auto_dial_level"
                             ],
                             "properties": {
                               "id": {
@@ -115,6 +117,14 @@
                               },
                               "vicidial_rules": {
                                 "type": "boolean"
+                              },
+                              "dial_method": {
+                                "type": "string",
+                                "description": "The campaign screen's Dial Method (MANUAL, RATIO, ADAPT_*, INBOUND_MAN)."
+                              },
+                              "auto_dial_level": {
+                                "type": "string",
+                                "description": "The campaign screen's Auto Dial Level: lines per agent when VICIdial rules are on."
                               }
                             }
                           }

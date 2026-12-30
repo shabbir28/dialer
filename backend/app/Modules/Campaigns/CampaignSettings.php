@@ -159,13 +159,54 @@ final class CampaignSettings
     /** The VICIdial settings and sub-screen tables of one campaign (null when it was never saved on the VICIdial screens). */
     private function saved(int $organization, int $campaign): ?array
     {
+        $options = $this->options($organization, $campaign);
+
+        return is_array($options['vicidial'] ?? null) ? ['settings' => $options['vicidial'], 'tables' => $options['vicidial_tables'] ?? []] : null;
+    }
+
+    /** @return array<string, mixed> the campaign's current options (its VICIdial settings and the dialer options some of them drive) */
+    private function options(int $organization, int $campaign): array
+    {
         $row = DB::table('campaigns as c')
             ->leftJoin('campaign_configuration_versions as v', fn ($join) => $join->on('v.registry_id', '=', 'c.id')->on('v.version', '=', 'c.current_version'))
             ->leftJoin('campaign_version_options as o', 'o.version_id', '=', 'v.id')
             ->where('c.organization_id', $organization)->where('c.id', $campaign)->first(['o.options']);
-        $options = $row === null ? [] : (json_decode((string) $row->options, true) ?: []);
+        $options = $row === null ? [] : json_decode((string) $row->options, true);
 
-        return is_array($options['vicidial'] ?? null) ? ['settings' => $options['vicidial'], 'tables' => $options['vicidial_tables'] ?? []] : null;
+        return is_array($options) ? $options : [];
+    }
+
+    /**
+     * The campaign's Dial Method and Auto Dial Level as its campaign screen shows them. Both are also kept as the dialer options
+     * dial_mode and dial_level (which the assistant and the campaign list change); the screen shows the option when the two differ.
+     *
+     * The Campaign CID is kept the same way (VICIdial's campaign_cid and the dialer option caller_number).
+     *
+     * @return array{method: string, level: float, cid: string}
+     */
+    public function dialing(int $organization, int $campaign): array
+    {
+        $options = $this->options($organization, $campaign);
+        $own = is_array($options['vicidial'] ?? null) ? $options['vicidial'] : [];
+        $toMode = ['MANUAL' => 'Manual', 'RATIO' => 'Ratio', 'ADAPT_HARD_LIMIT' => 'Ratio', 'ADAPT_TAPERED' => 'Ratio', 'ADAPT_AVERAGE' => 'Ratio', 'INBOUND_MAN' => 'Inbound'];
+        $fromMode = ['Manual' => 'MANUAL', 'Preview' => 'MANUAL', 'Ratio' => 'RATIO', 'Press-1' => 'RATIO', 'Blended' => 'INBOUND_MAN', 'Inbound' => 'INBOUND_MAN'];
+        $method = isset($own['dial_method']) ? strtoupper((string) $own['dial_method']) : null;
+        $mode = $options['dial_mode'] ?? null;
+        if (is_string($mode) && ($method === null || ($toMode[$method] ?? null) !== $mode) && isset($fromMode[$mode])) {
+            $method = $fromMode[$mode];
+        }
+        $level = isset($own['auto_dial_level']) && is_numeric($own['auto_dial_level']) ? (float) $own['auto_dial_level'] : null;
+        $core = $options['dial_level'] ?? null;
+        if (is_int($core) || is_float($core)) {
+            $level = $level !== null && abs(min(100, max(0, $level)) - (float) $core) < 0.0001 ? $level : (float) $core;
+        }
+
+        $cid = (string) ($own['campaign_cid'] ?? '');
+        if (is_string($options['caller_number'] ?? null) && $options['caller_number'] !== substr($cid, 0, 64)) {
+            $cid = $options['caller_number'];
+        }
+
+        return ['method' => $method ?? 'MANUAL', 'level' => max(0.0, min(100.0, $level ?? 0.0)), 'cid' => preg_replace('/\D/', '', $cid) ?? ''];
     }
 
     /** @return array<string, string> every VICIdial setting of one campaign with the screen's defaults for what was never saved */

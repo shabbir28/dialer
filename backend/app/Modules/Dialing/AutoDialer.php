@@ -138,8 +138,19 @@ final class AutoDialer
         $queue = $saved['vicidial_rules']
             ? CampaignDialerSettings::queueName($organization, CampaignDialerSettings::root($organization, $campaign))
             : 'org'.$organization.'support';
+        $target = $saved['hopper_target'];
+        if ($saved['vicidial_rules']) {
+            // VICIdial: MANUAL (or an Auto Dial Level of 0) dials nothing by itself; otherwise the lines are the agents times the level.
+            $dialing = $this->settings->dialing($organization, $campaign);
+            if (in_array($dialing['method'], ['MANUAL', 'INBOUND_MAN'], true) || $dialing['level'] <= 0) {
+                return null;
+            }
+            // Available Only Tally Y counts only the agents waiting for a call; N also those on a call (their next customer is lined up).
+            $counted = $settings['available_only_ratio_tally'] === 'Y' ? count(array_filter($agents, fn (array $a): bool => $a['ready'])) : $available;
+            $target = (int) round($counted * $dialing['level']);
+        }
         // At most the campaign's own calls per round (Call Monitoring) are placed in one round, so a round stays short.
-        $free = min($saved['calls_per_round'], $saved['hopper_target'] - $this->ringingAndWaiting($organization, $campaign, $queue));
+        $free = min($saved['calls_per_round'], $target - $this->ringingAndWaiting($organization, $campaign, $queue));
         // As many customers may wait as there are agents to take them; more calls are held back until they are connected.
         if ($this->waitingInQueue($organization, $queue) >= $available) {
             return null;
@@ -210,6 +221,43 @@ final class AutoDialer
         }
     }
 
+    /**
+     * The caller ID of an auto-dialed call. With VICIdial rules: Use Custom CID AREACODE takes the campaign's AC-CID number for the
+     * customer's area code, otherwise the Campaign CID; without them (or when none is set) the dialer's own caller ID.
+     *
+     * @param array{method: string, level: float, cid: string}|null $dialing
+     * @param array{settings: array<string, string>, tables: array<string, list<array<string, mixed>>>}|null $engine
+     */
+    private function callerId(string $number, ?array $dialing, ?array $engine): string
+    {
+        $default = (string) config('dialer.auto_dial.caller_id');
+        if ($dialing === null || $engine === null) {
+            return $default;
+        }
+        if (strtoupper((string) ($engine['settings']['use_custom_cid'] ?? 'N')) === 'AREACODE') {
+            $national = strlen($number) === 11 && $number[0] === '1' ? substr($number, 1) : $number;
+            $best = [];
+            $bestLength = 0;
+            foreach ($engine['tables']['ac_cid'] ?? [] as $row) {
+                $area = preg_replace('/\D/', '', (string) ($row['areacode'] ?? '')) ?? '';
+                $cid = preg_replace('/\D/', '', (string) ($row['outbound_cid'] ?? '')) ?? '';
+                if (($row['active'] ?? 'Y') !== 'Y' || $area === '' || $cid === '' || ! str_starts_with($national, $area) || strlen($area) < $bestLength) {
+                    continue;
+                }
+                if (strlen($area) > $bestLength) {
+                    [$best, $bestLength] = [[], strlen($area)];
+                }
+                $best[] = $cid;
+            }
+            if ($best !== []) {
+                // Several numbers for one area code take turns at random, as VICIdial rotates them.
+                return $best[array_rand($best)];
+            }
+        }
+
+        return strlen($dialing['cid']) >= 7 ? $dialing['cid'] : $default;
+    }
+
     /** Calls that were placed and have not rung out yet. They are marked as not answered once their ring time is over. */
     private function closeRungOut(): void
     {
@@ -244,6 +292,8 @@ final class AutoDialer
     private function placeNext(int $organization, int $campaign, array $lists, array $saved, string $queue): ?int
     {
         $ring = $saved['dial_timeout'];
+        $dialing = $saved['vicidial_rules'] ? $this->settings->dialing($organization, $campaign) : null;
+        $engine = $saved['vicidial_rules'] ? $this->settings->campaignEngine($organization, $campaign) : null;
         // An active bot of the campaign takes the answered customer first and hands the call to an agent.
         $bot = VoiceBots::forCampaign($organization, $campaign);
         if ($bot !== null && ! VoiceBots::ready($bot['endpoint'], $this->provider)) {
@@ -306,7 +356,7 @@ final class AutoDialer
                     $outcome = 'refused';
                 } else {
                     $ref = $this->provider->perform($organization, 'auto-dial', ['destination' => $number,
-                        'caller_id' => (string) config('dialer.auto_dial.caller_id'), 'ring_seconds' => $ring, 'queue' => $queue]
+                        'caller_id' => $this->callerId($number, $dialing, $engine), 'ring_seconds' => $ring, 'queue' => $queue]
                         + ($bot === null ? (($saved['amd_enabled'] ?? false) && in_array($saved['amd_calls'] ?? 'auto', ['auto', 'both'], true) ? ['amd' => true] : []) : ['bot_did' => $bot['did'], 'bot_endpoint' => $bot['endpoint']]))['provider_ref'];
                     $outcome = 'placed';
                 }

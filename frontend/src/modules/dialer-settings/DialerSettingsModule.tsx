@@ -160,7 +160,7 @@ function CampaignRow({ campaign, options, url }: { campaign: CampaignSettings; o
               </label>
               <label className="dset-pill" style={{ justifySelf: 'start' }}>
                 <input type="checkbox" checked={rules} onChange={() => setRules(!rules)} />
-                <span>Follow VICIdial rules. An answered call rings this campaign's own agents only, never another campaign's.</span>
+                <span>Follow VICIdial rules. The campaign screen decides: Dial Method and Auto Dial Level (lines per agent; MANUAL stops auto dialing), Dial Statuses, Lead Recycle, List Order, call limits, Lead Filter, Local Call Time and Campaign CID. An answered call rings this campaign's own agents only.</span>
               </label>
               <p className="dset-hint">
                 This campaign rings <b>{calls}</b> {calls === 1 ? 'call' : 'calls'} together (level {level}) and gives up after {timeout} seconds. Change the dial level and dial timeout on Call Monitoring.
