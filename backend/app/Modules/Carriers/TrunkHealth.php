@@ -82,7 +82,7 @@ final class TrunkHealth
     /** @return list<array{name: string, code: ?string, host: ?string, port: ?int, status: ?string, latency_ms: ?int, reachable: ?bool}> */
     private function probes(int $organization): array
     {
-        $rows = DB::table('configuration_records')->where('organization_id', $organization)->where('kind', 'sip-profiles')->orderBy('name')->get(['name', 'fields']);
+        $rows = DB::table('configuration_records')->where('organization_id', $organization)->where('kind', 'sip-profiles')->whereNull('deleted_at')->orderBy('name')->get(['name', 'fields']);
         $trunks = [];
         foreach ($rows as $row) {
             $fields = json_decode($row->fields ?? '{}', true) ?: [];

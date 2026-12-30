@@ -1,3 +1,4 @@
+import { FiltersPanel } from '../filters/FiltersModule'
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
@@ -19,6 +20,7 @@ interface CampaignSettings {
   hopper_target: number
   ringing: number
   amd_enabled: boolean
+  vicidial_rules?: boolean
 }
 interface Options {
   dial_levels: { level: number; calls: number }[]
@@ -67,6 +69,7 @@ function CampaignRow({ campaign, options, url }: { campaign: CampaignSettings; o
     [zones, setZones] = useState<string[]>(campaign.time_zones),
     [states, setStates] = useState<string[]>(campaign.states),
     [amd, setAmd] = useState(campaign.amd_enabled),
+    [rules, setRules] = useState(!!campaign.vicidial_rules),
     [open, setOpen] = useState(false)
   useEffect(() => {
     setLevel(campaign.dial_level)
@@ -74,14 +77,19 @@ function CampaignRow({ campaign, options, url }: { campaign: CampaignSettings; o
     setZones(campaign.time_zones)
     setStates(campaign.states)
     setAmd(campaign.amd_enabled)
+    setRules(!!campaign.vicidial_rules)
   }, [campaign])
   const calls = options.dial_levels.find((l) => l.level === level)?.calls ?? 0
+  const same = (a: string[], b: string[]) => a.length === b.length && a.every((v) => b.includes(v))
+  // Only a row with changes of its own can be saved: a Save button never saves another campaign by mistake.
+  const dirty = level !== campaign.dial_level || Number(timeout) !== campaign.dial_timeout || !same(zones, campaign.time_zones) || !same(states, campaign.states)
+    || amd !== campaign.amd_enabled || rules !== !!campaign.vicidial_rules
   const toggle = (list: string[], value: string) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value])
   const save = useMutation({
     mutationFn: () =>
       apiRequest(url + '/' + campaign.id, {
         method: 'PUT',
-        body: JSON.stringify({ dial_level: level, dial_timeout: Number(timeout), time_zones: zones, states, amd_enabled: amd }),
+        body: JSON.stringify({ dial_level: level, dial_timeout: Number(timeout), time_zones: zones, states, amd_enabled: amd, vicidial_rules: rules }),
       }),
     onSuccess: async () => {
       notify('Dialer settings saved for ' + campaign.name)
@@ -97,7 +105,8 @@ function CampaignRow({ campaign, options, url }: { campaign: CampaignSettings; o
           <div className="dset-name">
             <strong>{campaign.name}</strong>
             <span className={'dset-state' + (campaign.ringing > 0 ? ' on' : '')}>
-              <i /> {campaign.ringing > 0 ? campaign.ringing + ' ringing' : campaign.saved ? 'Idle' : 'Not configured'}{amd ? ' · AMD on' : ''}
+              <i /> {campaign.ringing > 0 ? campaign.ringing + ' ringing' : campaign.saved ? 'Idle' : 'Not configured'}{campaign.amd_enabled ? ' · AMD on' : ''}{campaign.vicidial_rules ? ' · VICIdial rules' : ''}
+              {dirty && <em className="dset-unsaved"> · Unsaved changes</em>}
             </span>
           </div>
         </td>
@@ -111,9 +120,11 @@ function CampaignRow({ campaign, options, url }: { campaign: CampaignSettings; o
           </button>
         </td>
         <td className="dset-act">
-          <Button variant="primary" disabled={save.isPending} onClick={() => save.mutate()}>
-            {save.isPending ? 'Saving…' : 'Save'}
-          </Button>
+          {dirty && (
+            <Button variant="primary" disabled={save.isPending} onClick={() => save.mutate()} title={'Save ' + campaign.name}>
+              {save.isPending ? 'Saving…' : 'Save'}
+            </Button>
+          )}
         </td>
       </tr>
       {open && (
@@ -151,13 +162,33 @@ function CampaignRow({ campaign, options, url }: { campaign: CampaignSettings; o
                   ))}
                 </div>
               </div>
-              <label className="dset-pill" style={{ justifySelf: 'start' }}>
-                <input type="checkbox" checked={amd} onChange={() => setAmd(!amd)} />
-                <span>Detect answering machines (AMD). A machine is hung up and logged as the Answering machine disposition.</span>
-              </label>
-              <p className="dset-hint">
-                This campaign rings <b>{calls}</b> {calls === 1 ? 'call' : 'calls'} together (level {level}) and gives up after {timeout} seconds. Change the dial level and dial timeout on Call Monitoring.
-              </p>
+              <div className="dset-toggles">
+                <label className="dset-toggle">
+                  <input type="checkbox" role="switch" checked={amd} onChange={() => setAmd(!amd)} />
+                  <i aria-hidden="true" />
+                  <span>
+                    <b>Detect answering machines</b>
+                    <small>A machine is hung up and saved as the Answering machine disposition.</small>
+                  </span>
+                </label>
+                <label className="dset-toggle">
+                  <input type="checkbox" role="switch" checked={rules} onChange={() => setRules(!rules)} />
+                  <i aria-hidden="true" />
+                  <span>
+                    <b>Follow VICIdial rules</b>
+                    <small>Dial Method, Auto Dial Level, Dial Statuses and Lead Recycle come from the campaign screen. Answered calls ring this campaign's agents only. MANUAL dials nothing.</small>
+                  </span>
+                </label>
+              </div>
+              <div className="dset-foot">
+                <p className="dset-hint">
+                  This campaign rings <b>{calls}</b> {calls === 1 ? 'call' : 'calls'} together (level {level}) and gives up after {timeout} seconds. Change the dial level and dial timeout on Call Monitoring.
+                </p>
+                {dirty && <span className="dset-unsaved">Unsaved changes</span>}
+                <Button variant="primary" disabled={save.isPending || !dirty} onClick={() => save.mutate()}>
+                  {save.isPending ? 'Saving…' : 'Save ' + campaign.name}
+                </Button>
+              </div>
             </div>
           </td>
         </tr>
@@ -280,7 +311,7 @@ function Hopper({ url }: { url: string }) {
 export function DialerSettings() {
   const { orgId } = useWorkspace(),
     [params, setParams] = useSearchParams()
-  const tab = params.get('tab') === 'hopper' ? 'hopper' : 'settings'
+  const tab = params.get('tab') === 'hopper' ? 'hopper' : params.get('tab') === 'settings' ? 'settings' : 'filters'
   const url = '/api/v1/organizations/' + orgId + '/dialer-settings'
   const settings = useQuery({
     queryKey: ['dialer-settings', orgId],
@@ -290,12 +321,15 @@ export function DialerSettings() {
   if (!orgId) return <EmptyState title="Select an organization" />
   return (
     <div className="sc dset-page">
-      <PageHeader title="Dialer Settings" description="Time zones and states for each whole campaign, and the live hopper. Dial level and dial timeout are on Call Monitoring." />
-      <nav className="sc-tabs" aria-label="Dialer settings screens">
-        <button type="button" className={tab === 'settings' ? 'on' : ''} onClick={() => setParams({})}>Campaign settings</button>
+      <PageHeader title="Filters" description="Lead filters (VICIdial Filter SQL) a campaign uses as its Lead Filter, each campaign's time zones, states and dialing switches, and the live hopper." />
+      <nav className="sc-tabs" aria-label="Filters screens">
+        <button type="button" className={tab === 'filters' ? 'on' : ''} onClick={() => setParams({})}>Filters</button>
+        <button type="button" className={tab === 'settings' ? 'on' : ''} onClick={() => setParams({ tab: 'settings' })}>Campaign settings</button>
         <button type="button" className={tab === 'hopper' ? 'on' : ''} onClick={() => setParams({ tab: 'hopper' })}>Hopper (live)</button>
       </nav>
-      {tab === 'hopper' ? (
+      {tab === 'filters' ? (
+        <FiltersPanel />
+      ) : tab === 'hopper' ? (
         <Hopper url={url} />
       ) : settings.isLoading ? (
         <Skeleton />

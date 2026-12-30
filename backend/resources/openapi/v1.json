@@ -30169,7 +30169,13 @@
                               "states",
                               "hopper_target",
                               "ringing",
-                              "amd_enabled"
+                              "amd_enabled",
+                              "calls_per_round",
+                              "vicidial_rules",
+                              "dial_method",
+                              "auto_dial_level",
+                              "adaptive_level",
+                              "drop_percent"
                             ],
                             "properties": {
                               "id": {
@@ -30207,6 +30213,31 @@
                               },
                               "amd_enabled": {
                                 "type": "boolean"
+                              },
+                              "calls_per_round": {
+                                "type": "integer"
+                              },
+                              "vicidial_rules": {
+                                "type": "boolean"
+                              },
+                              "dial_method": {
+                                "type": "string",
+                                "description": "The campaign screen's Dial Method (MANUAL, RATIO, ADAPT_*, INBOUND_MAN)."
+                              },
+                              "auto_dial_level": {
+                                "type": "string",
+                                "description": "The campaign screen's Auto Dial Level: lines per agent when VICIdial rules are on."
+                              },
+                              "adaptive_level": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ],
+                                "description": "ADAPT dial methods: the lines per agent the dialer has adapted to (null until it has)."
+                              },
+                              "drop_percent": {
+                                "type": "number",
+                                "description": "Today's drop rate: answered calls that left before an agent took them, as a percentage of answered calls."
                               }
                             }
                           }
@@ -30218,7 +30249,8 @@
                             "dial_levels",
                             "timeout",
                             "time_zones",
-                            "states"
+                            "states",
+                            "calls_per_round"
                           ],
                           "properties": {
                             "dial_levels": {
@@ -30290,6 +30322,33 @@
                               "type": "array",
                               "items": {
                                 "type": "string"
+                              }
+                            },
+                            "calls_per_round": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "min",
+                                "max",
+                                "default",
+                                "choices"
+                              ],
+                              "properties": {
+                                "min": {
+                                  "type": "integer"
+                                },
+                                "max": {
+                                  "type": "integer"
+                                },
+                                "default": {
+                                  "type": "integer"
+                                },
+                                "choices": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "integer"
+                                  }
+                                }
                               }
                             }
                           }
@@ -30656,6 +30715,16 @@
                   },
                   "amd_enabled": {
                     "type": "boolean"
+                  },
+                  "calls_per_round": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100,
+                    "description": "The most new calls the auto dialer places for the whole campaign in one round. Default 30."
+                  },
+                  "vicidial_rules": {
+                    "type": "boolean",
+                    "description": "Off (default): the auto dialer works as before. On: it follows the campaign's VICIdial settings; its answered calls ring the campaign's own agents only."
                   }
                 }
               }
@@ -30690,7 +30759,9 @@
                         "time_zones",
                         "states",
                         "hopper_target",
-                        "amd_enabled"
+                        "amd_enabled",
+                        "calls_per_round",
+                        "vicidial_rules"
                       ],
                       "properties": {
                         "campaign_id": {
@@ -30718,6 +30789,12 @@
                           "type": "integer"
                         },
                         "amd_enabled": {
+                          "type": "boolean"
+                        },
+                        "calls_per_round": {
+                          "type": "integer"
+                        },
+                        "vicidial_rules": {
                           "type": "boolean"
                         }
                       }
@@ -33156,14 +33233,13 @@
                 "type": "object",
                 "required": [
                   "code",
-                  "name",
-                  "rules"
+                  "name"
                 ],
                 "additionalProperties": false,
                 "properties": {
                   "code": {
                     "type": "string",
-                    "pattern": "^[A-Za-z0-9_]{1,20}$"
+                    "pattern": "^[A-Za-z0-9_-]{1,20}$"
                   },
                   "name": {
                     "type": "string",
@@ -33224,6 +33300,14 @@
                         }
                       }
                     }
+                  },
+                  "sql": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 60000,
+                    "description": "VICIdial's Filter SQL (e.g. LEFT(phone_number,3) IN ('210','214')). When set it is the filter; rules is then not needed."
                   }
                 }
               }
@@ -33250,7 +33334,7 @@
           "required": true,
           "schema": {
             "type": "string",
-            "pattern": "^[A-Za-z0-9_]{1,20}$"
+            "pattern": "^[A-Za-z0-9_-]{1,20}$"
           }
         }
       ],
@@ -33392,8 +33476,7 @@
                 "type": "object",
                 "required": [
                   "expected_revision",
-                  "name",
-                  "rules"
+                  "name"
                 ],
                 "additionalProperties": false,
                 "properties": {
@@ -33460,6 +33543,14 @@
                         }
                       }
                     }
+                  },
+                  "sql": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 60000,
+                    "description": "VICIdial's Filter SQL (e.g. LEFT(phone_number,3) IN ('210','214')). When set it is the filter; rules is then not needed."
                   }
                 }
               }
@@ -33561,7 +33652,7 @@
           "required": true,
           "schema": {
             "type": "string",
-            "pattern": "^[A-Za-z0-9_]{1,20}$"
+            "pattern": "^[A-Za-z0-9_-]{1,20}$"
           }
         }
       ],
@@ -85547,7 +85638,8 @@
           "name",
           "rules",
           "revision",
-          "updated_at"
+          "updated_at",
+          "sql"
         ],
         "properties": {
           "code": {
@@ -85619,6 +85711,12 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "sql": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },

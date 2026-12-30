@@ -394,7 +394,7 @@
 .phone-fit .phone { display: flex; flex-direction: column; }
 .phone-fit .phone-body { flex: 1 1 auto; align-content: start; }
 @media (min-width: 761px) and (max-width: 1100px) {
-  .phone-fit .phone-layout, .phone-fit .phone-layout:has(.phone-queue) { height: auto; min-height: 0; grid-template-columns: minmax(0, 1fr) minmax(220px, 320px); align-items: start; }
+  .phone-fit .phone-layout, .phone-fit .phone-layout:has(.phone-queue) { height: auto; min-height: 0; grid-template-columns: minmax(0, 1fr) minmax(220px, 320px); align-items: stretch; }
   .phone-fit .phone, .phone-fit .phone-notes { max-height: none; overflow: visible; }
   .phone-fit .phone-queue { grid-column: 1 / -1; max-height: 220px; }
   .phone-fit .phone-notes { position: static; }

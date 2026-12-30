@@ -212,3 +212,32 @@
 .vc-table .vc-group-row td.vc-actions { text-align: right; width: 1%; white-space: nowrap; }
 .vc-table .vc-group-row .vc-actions .row-icons { justify-content: flex-end; align-items: center; gap: 6px; }
 .vc-group-row .cu-eye { display: inline-flex; align-items: center; justify-content: center; }
+
+/* Modify a campaign: VICIdial's "Label: value" list (Basic View and Detail View), one setting per line. */
+.vd-list { display: grid; }
+.vd-row { display: grid; grid-template-columns: minmax(190px, 38%) minmax(0, 1fr); align-items: center; gap: 14px; padding: 5px 14px; font-size: 13px;
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 10%, var(--line)); background: color-mix(in srgb, var(--accent) 3%, transparent); }
+.vd-row:nth-child(even) { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.vd-row:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.vd-label { text-align: right; font-weight: 600; color: var(--ink); line-height: 1.25; }
+.vd-label i { margin-left: 5px; color: var(--accent); font-style: normal; font-size: 9px; vertical-align: 1px; }
+.vd-value { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 28px; }
+.vd-value input, .vd-value select { width: min(360px, 100%); min-width: 0; height: 28px; padding: 0 8px; font-size: 12.5px;
+  border: 1px solid color-mix(in srgb, currentColor 38%, transparent); background: color-mix(in srgb, currentColor 6%, var(--surface)); border-radius: 6px; }
+.vd-value input:focus-visible, .vd-value select:focus-visible { border-color: var(--accent, #38bdf8); outline: 2px solid color-mix(in srgb, var(--accent, #38bdf8) 35%, transparent); outline-offset: 1px; }
+.vd-value input:disabled, .vd-value select:disabled { opacity: .6; }
+.vd-help { display: inline-flex; color: var(--muted); cursor: help; flex: none; }
+.vd-help:hover { color: var(--accent); }
+.vd-static { font-size: 13.5px; color: var(--accent); }
+.vd-status { font-size: 13px; }
+.vd-status b { font-family: ui-monospace, Consolas, monospace; font-weight: 700; }
+.vd-remove { font-size: 12px; }
+.vd-inline { padding: 0; }
+.vd-heading { padding: 12px 14px 5px; font-size: 12px; font-weight: 700; color: var(--accent); border-bottom: 1px solid var(--line); background: var(--surface); }
+.vd-unsaved { margin-right: auto; }
+.vc-page .vd-value select, .vc-page .vd-value select option { background-color: var(--surface); color: var(--ink); }
+
+@media (max-width: 720px) {
+  .vd-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .vd-label { text-align: left; }
+}

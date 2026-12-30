@@ -1,4 +1,23 @@
-.fl-rules { display: grid; gap: .5rem; border: 1px solid color-mix(in srgb, currentColor 15%, transparent); border-radius: 8px; padding: .75rem; }
-.fl-rule { display: grid; grid-template-columns: 1fr 1fr 2fr auto; gap: .5rem; }
-.fl-test { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
-@media (max-width: 700px) { .fl-rule { grid-template-columns: 1fr; } }
+/* Filters: VICIdial's Show Filters list and Add / Modify a filter (its Filter SQL), on the campaign screens' Label: value rows. */
+.fl-page { display: grid; gap: 8px; }
+.fl-nav { justify-self: start; }
+.fl-page .vc-card-head { padding: 7px 12px; }
+.fl-page .vc-table td, .fl-page .vc-table th { padding: 5px 10px; }
+.fl-sql-cell { max-width: 520px; overflow: hidden; text-overflow: ellipsis; font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: var(--muted); }
+.fl-form .vd-row { grid-template-columns: minmax(150px, 22%) minmax(0, 1fr); gap: 12px; padding: 4px 12px; align-items: start; }
+.fl-form .vd-label { padding-top: 5px; font-size: 12.5px; }
+.fl-form .vd-value { flex-wrap: wrap; gap: 6px; min-height: 26px; }
+.fl-form .vd-value input, .fl-form .vd-value select { height: 26px; width: min(320px, 100%); font-size: 12.5px; }
+.fl-sql-value { display: grid !important; gap: 4px; }
+.fl-sql-value textarea { width: 100%; min-height: 92px; padding: 6px 8px; font: 12px/1.4 ui-monospace, Consolas, monospace; resize: vertical;
+  border: 1px solid color-mix(in srgb, currentColor 38%, transparent); background: color-mix(in srgb, currentColor 6%, var(--surface)); border-radius: 6px; color: inherit; }
+.fl-sql-value textarea:focus-visible { border-color: var(--accent, #38bdf8); outline: 2px solid color-mix(in srgb, var(--accent, #38bdf8) 35%, transparent); outline-offset: 1px; }
+.fl-help { flex-basis: 100%; font-size: 11px; color: var(--muted); }
+.fl-note { font-size: 11.5px; font-weight: 600; color: #b7791f; }
+:root[data-theme='dark'] .fl-note { color: #f0b54d; }
+.fl-count { font-size: 12.5px; font-weight: 600; }
+.fl-error { margin: 8px 12px 0; }
+.fl-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 8px 12px; }
+@media (max-width: 720px) { .fl-form .vd-row { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+:root:root .fl-page .fl-form .vd-value select { height: 26px; min-height: 26px; padding: 0 26px 0 8px; line-height: 24px; }
+.fl-page .fl-form .vd-value button { min-height: 26px; height: 26px; padding: 0 12px; font-size: 12px; }

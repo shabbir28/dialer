@@ -40,6 +40,28 @@ final class TrunkHealthTest extends WorkspaceTestCase
         $this->travelBack();
     }
 
+    public function test_a_deleted_trunk_is_not_listed_in_the_health_table(): void
+    {
+        [$user, $org] = $this->member('owner', 'admin');
+        foreach (['Kept' => '198.51.100.10', 'Removed' => '198.51.100.11'] as $name => $host) {
+            ConfigurationRecord::forceCreate(['organization_id' => $org->id, 'kind' => 'sip-profiles', 'name' => $name, 'version' => 1,
+                'fields' => ['asset_code' => 'T'.$name, 'host' => $host, 'port' => 5060, 'transport' => 'UDP', 'status' => 'ready']]);
+        }
+        $this->app->instance(SipOptionsProbe::class, new class extends SipOptionsProbe {
+            public function milliseconds(string $host, int $port): ?int
+            {
+                return 40;
+            }
+        });
+        $this->asMember($user);
+        $url = '/api/v1/organizations/'.$org->id.'/carrier-assets/health';
+        $this->getJson($url)->assertOk()->assertJsonCount(2, 'data.trunks');
+
+        ConfigurationRecord::where('organization_id', $org->id)->where('name', 'Removed')->firstOrFail()->delete();
+        $names = array_column($this->getJson($url)->assertOk()->assertJsonCount(1, 'data.trunks')->json('data.trunks'), 'name');
+        self::assertSame(['Kept'], $names);
+    }
+
     public function test_a_call_with_a_problem_is_listed_while_it_is_still_going(): void
     {
         [$user, $org] = $this->member('owner', 'admin');

@@ -1,7 +1,7 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ChevronDown, ChevronRight, Pencil, PhoneCall, PhoneIncoming, Plus, Search, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, HelpCircle, Pencil, PhoneCall, PhoneIncoming, Plus, Search, X } from 'lucide-react'
 import { Button, EmptyState, ErrorState, Modal, Skeleton } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
 import { ApiError, apiRequest } from '../../workspace-api'
@@ -9,6 +9,7 @@ import { readDirectory } from '../organizations/directory'
 import type { CampaignRow } from '../configuration-review/CampaignWorkspace'
 import { defaultSettings, fieldByKey, readSettings, sections, writeSettings, type CoreOptions, type ViciField } from './vicidial'
 import { TableEditor, TableListing, tables } from './CampaignTables'
+import tablesCatalog from '../../../../backend/resources/campaign-vicidial-tables.json'
 import { usePaging } from '../../usePaging'
 import { RowActions } from '../../DataTable'
 import { CampaignUsersButton } from './CampaignUsers'
@@ -419,9 +420,9 @@ function AddDid({ orgBase, trunks, campaign, edit, initial, onClose }: { orgBase
   )
 }
 
-function Control({ field, value, onChange, disabled }: { field: ViciField; value: string; onChange: (value: string) => void; disabled?: boolean }) {
-  if (field.type === 'choice') {
-    const options = field.options ?? []
+function Control({ field, value, onChange, disabled, choices }: { field: ViciField; value: string; onChange: (value: string) => void; disabled?: boolean; choices?: string[] }) {
+  if (field.type === 'choice' || choices) {
+    const options = choices ?? field.options ?? []
     return (
       <select aria-label={field.label} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
         {!options.includes(value) && <option value={value}>{value}</option>}
@@ -515,14 +516,83 @@ function CopyCampaign({ base, rows, onDone }: { base: string; rows: CampaignRow[
   )
 }
 
+const systemStatuses = (tablesCatalog as { system_statuses: { status: string; status_name: string }[] }).system_statuses
+
+/** VICIdial's Basic View of a campaign, in its order; '#statuses' is the Dial Status list. */
+const BASIC_VIEW = ['campaign_description', 'active', 'user_group', 'park_file_name', 'web_form_address', 'allow_closers', 'default_xfer_group', 'campaign_allow_inbound',
+  '#statuses', 'lead_order', 'list_order_mix', 'lead_filter_id', 'hopper_level', 'dial_method', 'auto_dial_level', 'adaptive_intensity', 'script_id', 'get_call_launch']
+/** Settings shown by the Dial Status list instead of as fields of their own. */
+const STATUS_KEYS = new Set(['dial_status', 'dial_statuses'])
+
+/** The campaign's Dial Statuses, in order: the codes before the closing "-". */
+const parseStatuses = (value: string) => {
+  const list: string[] = []
+  for (const token of value.trim().split(/\s+/)) {
+    if (token === '-') break
+    if (token !== '' && !list.includes(token.toUpperCase())) list.push(token.toUpperCase())
+  }
+  return list
+}
+const writeStatuses = (list: string[]) => (list.length ? list.join(' ') + ' -' : '-')
+/** A status code as the dialer stores it on a lead: capitals, digits and _ only. */
+const statusCode = (code: string) => code.toUpperCase().replace(/[^A-Z0-9_]/g, '').slice(0, 32)
+/** The web phone's own dispositions, saved as the lead's status in capitals. */
+const BUILT_IN_DISPOSITIONS: [string, string][] = [['INFORMATION_PROVIDED', 'Information provided'], ['CALLBACK_REQUESTED', 'Callback requested'],
+  ['NOT_INTERESTED', 'Not interested'], ['WRONG_NUMBER', 'Wrong number'], ['VOICEMAIL_LEFT', 'Voicemail left']]
+
+/** One "Label: value" line of the campaign screen, with the setting's help on the question mark. */
+function ViewRow({ label, help, bound, children }: { label: string; help?: string; bound?: boolean; children: ReactNode }) {
+  return (
+    <div className="vd-row">
+      <span className="vd-label">{label}:{bound && <i title="Used by this dialer now">●</i>}</span>
+      <span className="vd-value">{children}{help && <span className="vd-help" title={help} aria-label={'About ' + label}><HelpCircle size={14} /></span>}</span>
+    </div>
+  )
+}
+
+function FieldRow({ field, value, onChange, disabled, choices }: { field: ViciField; value: string; onChange: (value: string) => void; disabled?: boolean; choices?: string[] }) {
+  return (
+    <ViewRow label={field.label} help={field.note ?? 'VICIdial setting ' + field.key} bound={!!field.bind}>
+      <Control field={field} value={value} onChange={onChange} disabled={disabled} choices={choices} />
+    </ViewRow>
+  )
+}
+
+/** Dial Status 1, 2, ... with Remove, then "Add A Dial Status to Call". Saved with the campaign (Submit). */
+function DialStatuses({ value, names, onChange, disabled }: { value: string; names: Map<string, string>; onChange: (value: string) => void; disabled?: boolean }) {
+  const list = parseStatuses(value)
+  const [pick, setPick] = useState('')
+  const free = [...names.keys()].filter((code) => !list.includes(code)).sort()
+  return (
+    <>
+      {list.map((code, index) => (
+        <ViewRow key={code} label={'Dial Status ' + (index + 1)}>
+          <span className="vd-status"><b>{code}</b> - {names.get(code) ?? ''}</span>
+          {!disabled && <button type="button" className="vc-link vd-remove" onClick={() => onChange(writeStatuses(list.filter((c) => c !== code)))}>Remove</button>}
+        </ViewRow>
+      ))}
+      {list.length === 0 && <ViewRow label="Dial Statuses"><span className="vc-muted vd-inline">None: the dialer calls NEW leads only.</span></ViewRow>}
+      {!disabled && (
+        <ViewRow label="Add A Dial Status to Call" help="The lead statuses this campaign dials">
+          <select aria-label="Add A Dial Status to Call" value={pick} onChange={(e) => setPick(e.target.value)}>
+            <option value="">Choose a status</option>
+            {free.map((code) => <option key={code} value={code}>{code} - {names.get(code)}</option>)}
+          </select>
+          <Button type="button" disabled={!pick} onClick={() => { onChange(writeStatuses([...list, pick])); setPick('') }}>Add</Button>
+        </ViewRow>
+      )}
+    </>
+  )
+}
+
 function ModifyCampaign({ base, row, rows, canEdit, go }: { base: string; row: CampaignRow; rows: CampaignRow[]; canEdit: boolean; go: (next: Record<string, string>) => void }) {
   const cache = useQueryClient()
   const { notify } = useWorkspace()
   const initial = useMemo(() => readSettings(optionsOf(row)), [row])
   const [values, setValues] = useState(initial)
   const [name, setName] = useState(row.name)
+  const [view, setView] = useState<'basic' | 'detail'>('basic')
   const [filter, setFilter] = useState('')
-  const [closed, setClosed] = useState<Set<string>>(() => new Set(sections.slice(1).map((s) => s.name)))
   const [deleting, setDeleting] = useState(false)
   const dirty = name !== row.name || Object.keys(values).some((k) => values[k] !== initial[k])
   const save = useMutation({
@@ -534,10 +604,33 @@ function ModifyCampaign({ base, row, rows, canEdit, go }: { base: string; row: C
     mutationFn: () => apiRequest(base + '/' + row.id, { method: 'DELETE' }),
     onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['registry', base] }); notify('Campaign deleted'); go({}) },
   })
-  const needle = filter.trim().toLowerCase()
+  // The workspace's dispositions: an agent's disposition becomes the lead's status, so it can be dialed again like any status.
+  const dispositions = useQuery({ queryKey: ['campaign-dispositions', base], retry: false, staleTime: 60_000,
+    queryFn: ({ signal }) => readDirectory<{ id: number; name: string; fields: Record<string, unknown> }>(base.replace(/\/campaigns$/, '') + '/configuration/disposition-codes', signal) })
+  // Status names: VICIdial's system statuses, the campaign's own (Statuses screen), then the dispositions agents give.
+  const statusNames = useMemo(() => {
+    const map = new Map<string, string>(systemStatuses.map((s) => [s.status, s.status_name]))
+    const own = ((optionsOf(row) as Record<string, unknown>).vicidial_tables as Record<string, { status?: string; status_name?: string }[]> | undefined)?.statuses ?? []
+    for (const s of own) if (s.status) map.set(String(s.status).toUpperCase(), String(s.status_name ?? ''))
+    for (const [code, label] of BUILT_IN_DISPOSITIONS) if (!map.has(code)) map.set(code, label)
+    for (const d of dispositions.data ?? []) {
+      const code = statusCode(String(d.fields.code ?? ''))
+      if (code && !map.has(code)) map.set(code, d.name)
+    }
+    return map
+  }, [row, dispositions.data])
+  // The search belongs to the Detail View; the Basic View always shows its whole list.
+  const needle = view === 'detail' ? filter.trim().toLowerCase() : ''
   const groups = rows.filter((r) => r.parent_id === row.id)
   const parent = rows.find((r) => r.id === row.parent_id)
-  const toggle = (section: string) => setClosed((s) => { const n = new Set(s); n.has(section) ? n.delete(section) : n.add(section); return n })
+  const set = (key: string) => (v: string) => setValues((s) => ({ ...s, [key]: v }))
+  // Lead Filter: NONE or one of the workspace's filters (Filters page), as VICIdial's select offers them.
+  const filters = useQuery({ queryKey: ['filters', base], retry: false, staleTime: 60_000,
+    queryFn: ({ signal }) => readDirectory<{ code: string; name: string }>(base.replace(/\/campaigns$/, '') + '/filters', signal) })
+  const choicesOf = (f: ViciField) => f.key === 'lead_filter_id' && filters.data ? ['NONE', ...filters.data.map((x) => x.code)] : undefined
+  const field = (f: ViciField) => <FieldRow key={f.key} field={f} value={values[f.key] ?? ''} disabled={!canEdit} onChange={set(f.key)} choices={choicesOf(f)} />
+  const statuses = <DialStatuses key="#statuses" value={values.dial_statuses ?? ''} names={statusNames} disabled={!canEdit} onChange={set('dial_statuses')} />
+  const matches = (f: ViciField) => !needle || f.label.toLowerCase().includes(needle) || f.key.includes(needle)
 
   return (
     <form className="vc-modify" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
@@ -545,31 +638,32 @@ function ModifyCampaign({ base, row, rows, canEdit, go }: { base: string; row: C
         <div className="vc-card-head">
           <h2>Modify a campaign: <b>{row.code}</b>{parent && <span className="vc-sub"> · group of {parent.code}</span>}</h2>
           <div className="vc-tools">
-            <label className="vc-search"><Search size={14} /><input aria-label="Find a setting" placeholder="Find a setting…" value={filter} onChange={(e) => setFilter(e.target.value)} /></label>
-            <button type="button" className="vc-link" onClick={() => setClosed(new Set())}>Expand all</button>
-            <button type="button" className="vc-link" onClick={() => setClosed(new Set(sections.map((s) => s.name)))}>Collapse all</button>
+            {view === 'detail' && <label className="vc-search"><Search size={14} /><input aria-label="Find a setting" placeholder="Find a setting…" value={filter} onChange={(e) => setFilter(e.target.value)} /></label>}
+            <div className="vc-nav" role="tablist" aria-label="Campaign view">
+              <button type="button" role="tab" aria-selected={view === 'basic'} className={view === 'basic' ? 'on' : ''} onClick={() => setView('basic')}>Basic View</button>
+              <button type="button" role="tab" aria-selected={view === 'detail'} className={view === 'detail' ? 'on' : ''} onClick={() => setView('detail')}>Detail View</button>
+            </div>
           </div>
         </div>
-        <div className="vc-grid">
-          <label className="vc-row"><span className="vc-label">Campaign ID</span><input aria-label="Campaign ID" value={row.code} disabled /></label>
-          <label className="vc-row"><span className="vc-label">Campaign Name</span><input aria-label="Campaign Name" required maxLength={100} value={name} disabled={!canEdit} onChange={(e) => setName(e.target.value)} /></label>
+        <div className="vd-list">
+          {!needle && <>
+            <ViewRow label="Campaign ID"><b className="vd-static">{row.code}</b></ViewRow>
+            <ViewRow label="Campaign Name"><input aria-label="Campaign Name" required maxLength={100} value={name} disabled={!canEdit} onChange={(e) => setName(e.target.value)} /></ViewRow>
+          </>}
+          {view === 'basic'
+            ? BASIC_VIEW.map((key) => key === '#statuses' ? statuses : fieldByKey.get(key) ? field(fieldByKey.get(key)!) : null)
+            : sections.map((section) => {
+              const list = section.fields.filter((f) => !STATUS_KEYS.has(f.key) && matches(f))
+              const withStatuses = !needle && section.fields.some((f) => STATUS_KEYS.has(f.key))
+              if (list.length === 0 && !withStatuses) return null
+              return [
+                <div key={'h-' + section.name} className="vd-heading">{section.name}</div>,
+                withStatuses ? statuses : null,
+                ...list.map(field),
+              ]
+            })}
         </div>
       </div>
-      {sections.map((section) => {
-        const list = section.fields.filter((f) => !needle || f.label.toLowerCase().includes(needle) || f.key.includes(needle))
-        if (list.length === 0) return null
-        const open = needle !== '' || !closed.has(section.name)
-        return (
-          <div key={section.name} className="vc-card vc-section">
-            <button type="button" className="vc-section-head" aria-expanded={open} onClick={() => toggle(section.name)}>
-              {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}<span>{section.name}</span><em>{list.length}</em>
-            </button>
-            {open && <div className="vc-grid">{list.map((field) => (
-              <Row key={field.key} field={field} value={values[field.key] ?? ''} disabled={!canEdit} onChange={(v) => setValues((s) => ({ ...s, [field.key]: v }))} />
-            ))}</div>}
-          </div>
-        )
-      })}
       {!row.parent_id && (
         <div className="vc-card">
           <div className="vc-card-head"><h2>Groups of this campaign</h2>
@@ -582,6 +676,7 @@ function ModifyCampaign({ base, row, rows, canEdit, go }: { base: string; row: C
       {canEdit && (
         <div className="vc-savebar">
           {save.isError && <span className="vc-error" role="alert">{save.error instanceof ApiError && save.error.status === 409 ? 'Someone else changed this campaign. Reload and try again.' : errorText(save.error)}</span>}
+          {!save.isError && dirty && <span className="vc-sub vd-unsaved">Unsaved changes</span>}
           <Button type="button" variant="danger" onClick={() => setDeleting(true)}>Delete this campaign</Button>
           <Button type="submit" variant="primary" disabled={!dirty || save.isPending}>{save.isPending ? 'Saving…' : 'Submit'}</Button>
         </div>

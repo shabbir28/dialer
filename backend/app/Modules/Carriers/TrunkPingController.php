@@ -20,7 +20,7 @@ final class TrunkPingController
         $targets = [];
         $names = [];
         $ports = [];
-        foreach (DB::table('configuration_records')->where('organization_id', $organization)->where('kind', 'sip-profiles')->orderBy('name')->get(['name', 'fields']) as $i => $row) {
+        foreach (DB::table('configuration_records')->where('organization_id', $organization)->where('kind', 'sip-profiles')->whereNull('deleted_at')->orderBy('name')->get(['name', 'fields']) as $i => $row) {
             $fields = json_decode((string) $row->fields, true) ?: [];
             $host = trim((string) ($fields['host'] ?? ''));
             $names[$i] = (string) $row->name;
