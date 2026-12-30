@@ -49,7 +49,7 @@ final class AsteriskCallProvider implements CallProvider
             'Exten' => $destination,
             'Priority' => '1',
             'CallerID' => 'Dialer <'.$destination.'>',
-            'Variable' => 'DIALER_CID='.preg_replace('/\D/', '', (string) ($parameters['caller_id'] ?? '')),
+            'Variable' => 'DIALER_CID='.preg_replace('/\D/', '', (string) ($parameters['caller_id'] ?? '')).',TECH_PREFIX='.\App\Modules\Carriers\TechPrefix::carrier(),
             'Timeout' => '30000',
             'Async' => 'true',
             'ActionID' => $actionId,
@@ -82,7 +82,7 @@ final class AsteriskCallProvider implements CallProvider
             throw new RuntimeException('The bot number or address is not valid.');
         }
         $response = $this->manager->action('Originate', [
-            'Channel' => 'PJSIP/11256'.$destination.'@connectivo',
+            'Channel' => 'PJSIP/'.\App\Modules\Carriers\TechPrefix::carrier().$destination.'@connectivo',
             'Context' => $botDid === '' ? 'dialer-auto' : 'dialer-auto-bot',
             'Exten' => $botDid === '' ? 'org'.$organizationId.'support' : 's',
             'Priority' => '1',
@@ -121,7 +121,7 @@ final class AsteriskCallProvider implements CallProvider
         $this->manager->action('QueuePause', ['Interface' => 'PJSIP/'.$extension, 'Paused' => $paused ? 'true' : 'false', 'Reason' => 'dialer']);
     }
 
-    /** The carrier trunk endpoint; its calls dial 11256 before the number (see [dialer-out] in infrastructure/asterisk). */
+    /** The carrier trunk endpoint; its calls dial the tech prefix (default 11256, see TechPrefix) before the number (see [dialer-out] in infrastructure/asterisk). */
     public const TRUNK = 'connectivo';
 
     private const CHANNEL = '/^PJSIP\/[A-Za-z0-9_-]+-[0-9a-f]{8}$/D';
@@ -160,6 +160,7 @@ final class AsteriskCallProvider implements CallProvider
                 if ($callerId !== '') {
                     $this->ok($this->manager->action('Setvar', ['Channel' => $channel, 'Variable' => 'XFER_CID', 'Value' => $callerId]));
                 }
+                $this->ok($this->manager->action('Setvar', ['Channel' => $channel, 'Variable' => 'TECH_PREFIX', 'Value' => \App\Modules\Carriers\TechPrefix::carrier()]));
                 $this->ok($this->manager->action('Redirect', ['Channel' => $channel, 'Context' => 'dialer-xfer-out', 'Exten' => $destination, 'Priority' => '1']));
                 break;
             case 'monitor':
@@ -211,7 +212,7 @@ final class AsteriskCallProvider implements CallProvider
                 ]));
                 // The consulted person is rung into the consult room: an extension directly, an outside number through the trunk.
                 $this->ok($this->manager->action('Originate', $outside ? [
-                    'Channel' => 'PJSIP/11256'.$destination.'@'.self::TRUNK, 'Context' => 'dialer-conf', 'Exten' => 'c-'.substr($room, 2), 'Priority' => '1',
+                    'Channel' => 'PJSIP/'.\App\Modules\Carriers\TechPrefix::carrier().$destination.'@'.self::TRUNK, 'Context' => 'dialer-conf', 'Exten' => 'c-'.substr($room, 2), 'Priority' => '1',
                     'CallerID' => '<'.($callerId !== '' ? $callerId : '4425293660').'>', 'Timeout' => '45000', 'Async' => 'true',
                     'ActionID' => 'dialer-'.Str::uuid(),
                 ] : [

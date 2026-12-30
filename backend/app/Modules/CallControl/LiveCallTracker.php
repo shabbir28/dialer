@@ -241,8 +241,11 @@ final class LiveCallTracker
             $string = (string) ($event['DialString'] ?? '');
             $string = basename(explode('@', $string)[0]);
             $digits = preg_replace('/\D/', '', $string) ?? '';
-            if (str_starts_with($digits, '11256') && strlen($digits) >= 12) {
-                $digits = substr($digits, 5);
+            foreach (array_unique([\App\Modules\Carriers\TechPrefix::carrier(), \App\Modules\Carriers\TechPrefix::DEFAULT]) as $prefix) {
+                if (str_starts_with($digits, $prefix) && strlen($digits) >= strlen($prefix) + 7) {
+                    $digits = substr($digits, strlen($prefix));
+                    break;
+                }
             }
         }
 

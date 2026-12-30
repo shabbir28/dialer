@@ -42,8 +42,8 @@ const profileDate = new Intl.DateTimeFormat('en',{month:'short',day:'numeric',ye
 
 const trunkPanels:Record<string,Record<string,string[]>>={
   Connection:{Identity:['name','status','driver','peer','code','provider_key'],Connection:['host','port','transport'],
-    Authentication:['auth','auth_realm','from_domain','anonymous']},
-  'Calls & caller ID':{Capacity:['channel_limit','used_channels','calls_per_second'], 'Caller ID and codec':['tech_prefix','caller_override','codec']},
+    Authentication:['auth','auth_realm','from_domain','anonymous'],'Dialing':['tech_prefix','channel_limit','codec']},
+  'Calls & caller ID':{Capacity:['used_channels','calls_per_second'], 'Caller ID':['caller_override']},
   Routing:{'Route settings':['group_id','routing_prefix','three_way'],'Routing filters':['routing_conditions']},
   Billing:{'Rate and currency':['rate_micros','currency','decimal_places'],'Billing increments':['initial_seconds','increment_seconds','rounding']},
   Advanced:{'Media settings':['dtmf','media'],'SIP headers':['sip_headers']},
