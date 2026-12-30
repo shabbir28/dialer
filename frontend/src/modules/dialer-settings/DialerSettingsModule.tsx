@@ -154,14 +154,24 @@ function CampaignRow({ campaign, options, url }: { campaign: CampaignSettings; o
                   ))}
                 </div>
               </div>
-              <label className="dset-pill" style={{ justifySelf: 'start' }}>
-                <input type="checkbox" checked={amd} onChange={() => setAmd(!amd)} />
-                <span>Detect answering machines (AMD). A machine is hung up and logged as the Answering machine disposition.</span>
-              </label>
-              <label className="dset-pill" style={{ justifySelf: 'start' }}>
-                <input type="checkbox" checked={rules} onChange={() => setRules(!rules)} />
-                <span>Follow VICIdial rules. The campaign screen decides: Dial Method and Auto Dial Level (lines per agent; MANUAL stops auto dialing), Dial Statuses, Lead Recycle, List Order, call limits, Lead Filter, Local Call Time and Campaign CID. An answered call rings this campaign's own agents only.</span>
-              </label>
+              <div className="dset-toggles">
+                <label className="dset-toggle">
+                  <input type="checkbox" role="switch" checked={amd} onChange={() => setAmd(!amd)} />
+                  <i aria-hidden="true" />
+                  <span>
+                    <b>Detect answering machines</b>
+                    <small>A machine is hung up and saved as the Answering machine disposition.</small>
+                  </span>
+                </label>
+                <label className="dset-toggle">
+                  <input type="checkbox" role="switch" checked={rules} onChange={() => setRules(!rules)} />
+                  <i aria-hidden="true" />
+                  <span>
+                    <b>Follow VICIdial rules</b>
+                    <small>Dial Method, Auto Dial Level, Dial Statuses and Lead Recycle come from the campaign screen. Answered calls ring this campaign's agents only. MANUAL dials nothing.</small>
+                  </span>
+                </label>
+              </div>
               <p className="dset-hint">
                 This campaign rings <b>{calls}</b> {calls === 1 ? 'call' : 'calls'} together (level {level}) and gives up after {timeout} seconds. Change the dial level and dial timeout on Call Monitoring.
               </p>
