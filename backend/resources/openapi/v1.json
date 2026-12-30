@@ -30169,7 +30169,8 @@
                               "states",
                               "hopper_target",
                               "ringing",
-                              "amd_enabled"
+                              "amd_enabled",
+                              "calls_per_round"
                             ],
                             "properties": {
                               "id": {
@@ -30207,6 +30208,9 @@
                               },
                               "amd_enabled": {
                                 "type": "boolean"
+                              },
+                              "calls_per_round": {
+                                "type": "integer"
                               }
                             }
                           }
@@ -30218,7 +30222,8 @@
                             "dial_levels",
                             "timeout",
                             "time_zones",
-                            "states"
+                            "states",
+                            "calls_per_round"
                           ],
                           "properties": {
                             "dial_levels": {
@@ -30290,6 +30295,33 @@
                               "type": "array",
                               "items": {
                                 "type": "string"
+                              }
+                            },
+                            "calls_per_round": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "min",
+                                "max",
+                                "default",
+                                "choices"
+                              ],
+                              "properties": {
+                                "min": {
+                                  "type": "integer"
+                                },
+                                "max": {
+                                  "type": "integer"
+                                },
+                                "default": {
+                                  "type": "integer"
+                                },
+                                "choices": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "integer"
+                                  }
+                                }
                               }
                             }
                           }
@@ -30656,6 +30688,12 @@
                   },
                   "amd_enabled": {
                     "type": "boolean"
+                  },
+                  "calls_per_round": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100,
+                    "description": "The most new calls the auto dialer places for the whole campaign in one round. Default 30."
                   }
                 }
               }
@@ -30690,7 +30728,8 @@
                         "time_zones",
                         "states",
                         "hopper_target",
-                        "amd_enabled"
+                        "amd_enabled",
+                        "calls_per_round"
                       ],
                       "properties": {
                         "campaign_id": {
@@ -30719,6 +30758,9 @@
                         },
                         "amd_enabled": {
                           "type": "boolean"
+                        },
+                        "calls_per_round": {
+                          "type": "integer"
                         }
                       }
                     },

@@ -32,8 +32,6 @@ final class AutoDialer
     private const CALL_SECONDS = 45;
     /** How long the customer's phone may ring before the dialer gives up (carriers can take 30 s or more to ring through). */
     private const RING_SECONDS = 37;
-    /** The most calls placed for one campaign in one round, so a round stays short. */
-    private const BURST = 30;
     public const RETRY_MINUTES = 60;
     public const MAX_ATTEMPTS = 3;
     /** A number the compliance check refused (calling hours closed, Do Not Call) is looked at again later, but is not counted as a call attempt. */
@@ -126,7 +124,8 @@ final class AutoDialer
             return null;
         }
         $saved = CampaignDialerSettings::forCampaign($organization, $campaign);
-        $free = min(self::BURST, $saved['hopper_target'] - $this->ringingAndWaiting($organization, $campaign));
+        // At most the campaign's own calls per round (Call Monitoring) are placed in one round, so a round stays short.
+        $free = min($saved['calls_per_round'], $saved['hopper_target'] - $this->ringingAndWaiting($organization, $campaign));
         // As many customers may wait as there are agents to take them; more calls are held back until they are connected.
         if ($this->waitingInQueue($organization) >= $available) {
             return null;

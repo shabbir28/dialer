@@ -447,6 +447,24 @@ final class AutoDialerTest extends WorkspaceTestCase
         self::assertSame(15, DB::table('auto_dial_attempts')->where('outcome', 'placed')->count());
     }
 
+    public function test_calls_per_round_caps_each_round_until_the_dial_level_is_filled(): void
+    {
+        config(['dialer.auto_dial.any_number' => true]);
+        $this->attest();
+        $this->online('active');
+        foreach (range(10, 24) as $n) {
+            $this->realLead('41555503'.$n);
+        }
+        $this->settings(['dial_level' => 2, 'calls_per_round' => 5]);
+        $this->dialer()->tick();
+        self::assertCount(5, $this->dialed, 'the campaign places at most its five calls per round');
+        $this->dialer()->tick();
+        $this->dialer()->tick();
+        self::assertCount(15, $this->dialed, 'three rounds fill the fifteen calls of level 2');
+        $this->dialer()->tick();
+        self::assertCount(15, $this->dialed, 'never more than the dial level rings together');
+    }
+
     /** @return list<string> the destinations dialed by the next round, with every lead given the state in the same order */
     private function dialStates(array $states): array
     {
