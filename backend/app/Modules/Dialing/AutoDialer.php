@@ -146,8 +146,15 @@ final class AutoDialer
                 return null;
             }
             // Available Only Tally Y counts only the agents waiting for a call; N also those on a call (their next customer is lined up).
-            $counted = $settings['available_only_ratio_tally'] === 'Y' ? count(array_filter($agents, fn (array $a): bool => $a['ready'])) : $available;
-            $target = (int) round($counted * $dialing['level']);
+            $ready = count(array_filter($agents, fn (array $a): bool => $a['ready']));
+            $counted = $settings['available_only_ratio_tally'] === 'Y' ? $ready : $available;
+            $level = $dialing['level'];
+            if (str_starts_with($dialing['method'], 'ADAPT_')) {
+                // Predictive: the level adapts to waiting agents, waiting customers and the day's drop rate.
+                $level = app(AdaptiveDialLevel::class)->level($organization, CampaignDialerSettings::root($organization, $campaign), $settings, $dialing['method'],
+                    $level, $ready, $this->waitingInQueue($organization, $queue));
+            }
+            $target = (int) round($counted * $level);
         }
         // At most the campaign's own calls per round (Call Monitoring) are placed in one round, so a round stays short.
         $free = min($saved['calls_per_round'], $target - $this->ringingAndWaiting($organization, $campaign, $queue));

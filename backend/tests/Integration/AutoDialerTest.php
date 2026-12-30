@@ -937,4 +937,49 @@ final class AutoDialerTest extends WorkspaceTestCase
         $this->dialer()->tick();
         self::assertSame('4155559999', $this->dialed[2]['caller_id'], 'AREACODE: the AC-CID number of 415');
     }
+
+    public function test_adapt_hard_limit_climbs_while_agents_wait_and_drops_to_one_at_the_drop_limit(): void
+    {
+        config(['dialer.auto_dial.any_number' => true]);
+        $this->attest();
+        $this->online('active');
+        $this->vicidialRules(true);
+        $this->campaignVicidial(['dial_method' => 'ADAPT_HARD_LIMIT', 'auto_dial_level' => '2', 'adaptive_maximum_level' => '3.0',
+            'adaptive_dropped_percentage' => '3', 'adaptive_intensity' => '0', 'available_only_ratio_tally' => 'N']);
+        foreach (range(10, 29) as $n) {
+            $this->realLead('41555509'.$n);
+        }
+        $this->dialer()->tick();
+        self::assertSame(2.1, \App\Modules\Dialing\AdaptiveDialLevel::current($this->org, $this->campaign)['level'], 'from its 2, one step up: an agent waits');
+        self::assertCount(2, $this->dialed);
+        $this->travel(5)->seconds();
+        $this->dialer()->tick();
+        self::assertSame(2.1, \App\Modules\Dialing\AdaptiveDialLevel::current($this->org, $this->campaign)['level'], 'adjusted at most every 15 seconds');
+
+        // One customer in ten answered and left before an agent took them: 10% is over the 3% limit, so the level drops to 1.
+        DB::table('auto_dial_attempts')->update(['outcome' => 'answered', 'created_at' => now()->subMinutes(5)]);
+        DB::table('auto_dial_attempts')->insert(array_map(fn (int $i): array => ['organization_id' => $this->org, 'campaign_id' => $this->campaign, 'lead_record_id' => null,
+            'number' => '1999555000'.$i, 'outcome' => 'answered', 'ring_seconds' => 37, 'created_at' => now()->subMinutes(5), 'dropped_at' => $i === 0 ? now()->subMinutes(4) : null], range(0, 7)));
+        $this->travel(16)->seconds();
+        $this->dialer()->tick();
+        self::assertSame(1.0, \App\Modules\Dialing\AdaptiveDialLevel::current($this->org, $this->campaign)['level']);
+        $this->asMember($this->super);
+        $this->getJson('/api/v1/organizations/'.$this->org.'/dialer-settings')->assertOk()
+            ->assertJsonPath('data.campaigns.0.adaptive_level', 1)->assertJsonPath('data.campaigns.0.drop_percent', 10);
+    }
+
+    public function test_a_customer_who_leaves_the_queue_before_an_agent_counts_as_a_drop(): void
+    {
+        config(['dialer.auto_dial.any_number' => true]);
+        $this->attest();
+        $this->online('active');
+        $lead = $this->realLead('4155551001');
+        $this->dialer()->tick();
+        $tracker = app(\App\Modules\CallControl\LiveCallTracker::class);
+        $tracker->handle(['Event' => 'QueueCallerJoin', 'Queue' => 'org'.$this->org.'support', 'Linkedid' => '1765000050.1', 'Channel' => 'PJSIP/connectivo-00000050', 'CallerIDNum' => '14155551001']);
+        $tracker->handle(['Event' => 'Hangup', 'Channel' => 'PJSIP/connectivo-00000050']);
+        self::assertNotNull(DB::table('auto_dial_attempts')->where('lead_record_id', $lead)->value('dropped_at'));
+        $this->assertDatabaseHas('lead_records', ['id' => $lead, 'dial_status' => 'DROP']);
+        self::assertSame(100.0, \App\Modules\Dialing\AdaptiveDialLevel::dropPercent($this->org, [$this->campaign]));
+    }
 }

@@ -3,7 +3,7 @@ import { apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 
 interface CampaignSettings { id: number; dial_level: number; dial_timeout: number; time_zones: string[]; states: string[]; calls_per_round?: number
-  vicidial_rules?: boolean; dial_method?: string; auto_dial_level?: string }
+  vicidial_rules?: boolean; dial_method?: string; auto_dial_level?: string; adaptive_level?: number | null; drop_percent?: number }
 interface Settings { campaigns: CampaignSettings[]; options: { dial_levels: { level: number; calls: number }[]; timeout: { min: number; max: number; default: number }; calls_per_round?: { min: number; max: number; default: number; choices: number[] } } }
 
 /**
@@ -39,7 +39,10 @@ export function DialerTune({ campaignId }: { campaignId: string }) {
         // VICIdial rules: the campaign screen's Dial Method and Auto Dial Level pace the calls (lines per agent).
         ? <span className="rt-inline" title="Set on the campaign screen (Dial Method and Auto Dial Level)">Dial level
           <b>{campaign.dial_method === 'MANUAL' || campaign.dial_method === 'INBOUND_MAN' || Number(campaign.auto_dial_level ?? 0) <= 0
-            ? 'Off (' + (campaign.dial_method ?? 'MANUAL') + ')' : (campaign.auto_dial_level ?? '0') + ' per agent'}</b></span>
+            ? 'Off (' + (campaign.dial_method ?? 'MANUAL') + ')'
+            : campaign.dial_method?.startsWith('ADAPT_')
+              ? (campaign.adaptive_level ?? campaign.auto_dial_level ?? '0') + ' per agent (adaptive) · drops ' + (campaign.drop_percent ?? 0) + '%'
+              : (campaign.auto_dial_level ?? '0') + ' per agent'}</b></span>
         : <label className="rt-inline">Dial level
           <select aria-label="Dial level" value={campaign?.dial_level ?? ''} disabled={off} title={campaign ? undefined : 'Choose a campaign to change its dial level'}
             onChange={(e) => campaign && save.mutate({ campaign, dial_level: Number(e.target.value), dial_timeout: campaign.dial_timeout })}>

@@ -373,9 +373,19 @@ final class LiveCallTracker
             || DB::table('call_legs')->where('call_id', $call)->whereNotNull('answered_at')->where('leg_ref', 'like', 'PJSIP/%')->whereRaw("leg_ref !~ '^PJSIP/(connectivo|trk-)'")->exists()) {
             return;
         }
-        $lead = LeadDialState::autoDialed((int) $record->organization_id, (string) $record->customer_number, ['answered'], 30);
-        if ($lead !== null) {
-            LeadDialState::set([$lead], 'DROP', ['INCALL']);
+        $digits = preg_replace('/\D/', '', (string) $record->customer_number) ?? '';
+        if (strlen($digits) < 7) {
+            return;
+        }
+        $attempt = DB::table('auto_dial_attempts')->where('organization_id', $record->organization_id)->where('outcome', 'answered')->whereNull('dropped_at')
+            ->whereRaw('right(number, 10) = ?', [substr($digits, -10)])->where('created_at', '>', now()->subMinutes(30))->orderByDesc('id')->first(['id', 'lead_record_id']);
+        if ($attempt === null) {
+            return;
+        }
+        // The drop rate (VICIdial's dropped percentage) counts this call.
+        DB::table('auto_dial_attempts')->where('id', $attempt->id)->update(['dropped_at' => now()]);
+        if ($attempt->lead_record_id !== null) {
+            LeadDialState::set([(int) $attempt->lead_record_id], 'DROP', ['INCALL']);
         }
     }
 

@@ -30173,7 +30173,9 @@
                               "calls_per_round",
                               "vicidial_rules",
                               "dial_method",
-                              "auto_dial_level"
+                              "auto_dial_level",
+                              "adaptive_level",
+                              "drop_percent"
                             ],
                             "properties": {
                               "id": {
@@ -30225,6 +30227,17 @@
                               "auto_dial_level": {
                                 "type": "string",
                                 "description": "The campaign screen's Auto Dial Level: lines per agent when VICIdial rules are on."
+                              },
+                              "adaptive_level": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ],
+                                "description": "ADAPT dial methods: the lines per agent the dialer has adapted to (null until it has)."
+                              },
+                              "drop_percent": {
+                                "type": "number",
+                                "description": "Today's drop rate: answered calls that left before an agent took them, as a percentage of answered calls."
                               }
                             }
                           }
