@@ -571,26 +571,53 @@ final class AutoDialerTest extends WorkspaceTestCase
         self::assertSame('org'.$this->org.'a'.$this->campaign, $this->dialed[0]['queue'], 'the campaign\'s own queue: its agents only');
     }
 
-    public function test_with_vicidial_rules_only_customers_waiting_for_this_campaign_hold_its_calls_back(): void
+    public function test_an_answered_call_holds_one_of_the_campaigns_lines_until_the_customer_hangs_up_as_in_vicidial(): void
     {
         config(['dialer.auto_dial.any_number' => true]);
         $this->attest();
         $this->online('active');
-        foreach (range(10, 13) as $n) {
+        foreach (range(10, 15) as $n) {
             $this->realLead('41555505'.$n);
         }
-        $this->vicidialRules(true);
-        $this->settings(['calls_per_round' => 1]);
+        // One agent at level 2: two lines.
+        $this->campaignVicidial(['auto_dial_level' => '2']);
+        $this->dialer()->tick();
+        self::assertCount(2, $this->dialed);
         $tracker = app(\App\Modules\CallControl\LiveCallTracker::class);
-        // A customer of the workspace queue (another campaign, or a transfer) is not this campaign's: its one agent still gets calls.
-        $tracker->handle(['Event' => 'QueueCallerJoin', 'Queue' => 'org'.$this->org.'support', 'Linkedid' => '1765000020.1', 'Channel' => 'PJSIP/connectivo-00000020', 'CallerIDNum' => '19995550001']);
+        // The first customer answers (waits for or talks to the agent); another workspace's queue caller is not this campaign's call.
+        $tracker->handle(['Event' => 'QueueCallerJoin', 'Queue' => 'org'.$this->org.'a'.$this->campaign, 'Linkedid' => '1765000020.1', 'Channel' => 'PJSIP/connectivo-00000020', 'CallerIDNum' => '14155550510']);
+        $tracker->handle(['Event' => 'QueueCallerJoin', 'Queue' => 'org'.$this->org.'support', 'Linkedid' => '1765000020.2', 'Channel' => 'PJSIP/connectivo-00000021', 'CallerIDNum' => '19995550001']);
+        // The other rings out: the answered call still holds a line, so one new call goes out (goal 2 less 1 in progress).
+        DB::table('auto_dial_attempts')->where('outcome', 'placed')->update(['created_at' => now()->subMinutes(5)]);
         $this->dialer()->tick();
-        self::assertCount(1, $this->dialed);
-        // A customer waiting in the campaign's own queue fills its one agent: no more calls until they are connected.
-        $tracker->handle(['Event' => 'QueueCallerJoin', 'Queue' => 'org'.$this->org.'a'.$this->campaign, 'Linkedid' => '1765000020.2', 'Channel' => 'PJSIP/connectivo-00000021', 'CallerIDNum' => '19995550002']);
-        $this->assertDatabaseHas('call_records', ['organization_id' => $this->org, 'queue_code' => 'org'.$this->org.'a'.$this->campaign]);
+        self::assertCount(3, $this->dialed);
         $this->dialer()->tick();
-        self::assertCount(1, $this->dialed);
+        self::assertCount(3, $this->dialed, 'one answered and one ringing fill the two lines');
+        // The customer hangs up: the line is free again.
+        $tracker->handle(['Event' => 'Hangup', 'Channel' => 'PJSIP/connectivo-00000020']);
+        self::assertNotNull(DB::table('auto_dial_attempts')->whereRaw("right(number, 10) = '4155550510'")->value('ended_at'));
+        $this->dialer()->tick();
+        self::assertCount(4, $this->dialed);
+    }
+
+    public function test_the_goal_is_rounded_as_vicidials_sprintf_does(): void
+    {
+        config(['dialer.auto_dial.any_number' => true]);
+        $this->attest();
+        $this->online('active');
+        foreach (range(10, 15) as $n) {
+            $this->realLead('41555506'.$n);
+        }
+        // One agent at 2.5 lines: VICIdial's sprintf("%.0f", 2.5) is 2 (a half goes to the even number).
+        $this->campaignVicidial(['auto_dial_level' => '2.5']);
+        $this->dialer()->tick();
+        self::assertCount(2, $this->dialed);
+        // At 1.5 it is 2.
+        $this->forgetCalls();
+        $this->dialed = [];
+        $this->campaignVicidial(['auto_dial_level' => '1.5']);
+        $this->dialer()->tick();
+        self::assertCount(2, $this->dialed);
     }
 
     public function test_an_agent_lists_and_auto_answers_only_the_auto_dialer_calls_of_their_own_campaigns(): void

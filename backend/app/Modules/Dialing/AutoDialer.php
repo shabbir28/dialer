@@ -34,6 +34,8 @@ final class AutoDialer
     private const CALL_SECONDS = 45;
     /** How long the customer's phone may ring before the dialer gives up (carriers can take 30 s or more to ring through). */
     private const RING_SECONDS = 37;
+    /** An answered call counts as in progress for at most this long (VICIdial clears a LIVE call after 6000 seconds). */
+    private const LIVE_MINUTES = 100;
     /** A number the compliance check refused (calling hours closed, Do Not Call) is looked at again later, but is not counted as a call attempt. */
     private const MAX_REFUSALS = 12;
     private const CANDIDATES = 25;
@@ -141,13 +143,11 @@ final class AutoDialer
             $level = app(AdaptiveDialLevel::class)->level($organization, CampaignDialerSettings::root($organization, $campaign), $settings, $dialing['method'],
                 $level, $ready, $this->waitingInQueue($organization, $queue));
         }
-        $target = (int) round($counted * $level);
+        // VICIdial: goal = level x agents, rounded as its sprintf("%.0f") does (a half goes to the even number: 4.5 is 4), and the
+        // calls to make are the goal less the campaign's calls already in progress.
+        $target = (int) round($counted * $level, 0, PHP_ROUND_HALF_EVEN);
         // At most the campaign's own calls per round (Call Monitoring) are placed in one round, so a round stays short.
-        $free = min($saved['calls_per_round'], $target - $this->ringingAndWaiting($organization, $campaign, $queue));
-        // As many customers may wait as there are agents to take them; more calls are held back until they are connected.
-        if ($this->waitingInQueue($organization, $queue) >= $available) {
-            return null;
-        }
+        $free = min($saved['calls_per_round'], $target - $this->inProgress($organization, $campaign));
         $first = null;
         for ($i = 0; $i < $free; $i++) {
             $lead = $this->placeNext($organization, $campaign, $lists, $saved, $queue);
@@ -264,14 +264,20 @@ final class AutoDialer
         LeadDialState::set($rungOut->values()->map(fn ($id): int => (int) $id)->all(), 'NA');
     }
 
-    /** Calls ringing at customers (all groups of the campaign) plus answered calls still waiting in its queue for an agent. */
-    private function ringingAndWaiting(int $organization, int $campaign, string $queue): int
+    /**
+     * The whole campaign's calls in progress, as VICIdial counts its SENT, RINGING, LIVE, XFER and CLOSER calls: those still ringing at
+     * the customer, and those answered whose customer has not hung up yet (waiting in the queue, with an agent or with the bot). An
+     * answered call is no longer counted after LIVE_MINUTES, as VICIdial clears its live calls, so a missed hang-up never blocks a line.
+     */
+    private function inProgress(int $organization, int $campaign): int
     {
         $group = CampaignDialerSettings::group($organization, CampaignDialerSettings::root($organization, $campaign));
-        $ringing = DB::table('auto_dial_attempts')->where('organization_id', $organization)->whereIn('campaign_id', $group ?: [0])->where('outcome', 'placed')
-            ->whereRaw("created_at > now() - (coalesce(ring_seconds, ?) * interval '1 second')", [self::RING_SECONDS])->count();
 
-        return $ringing + $this->waitingInQueue($organization, $queue);
+        return DB::table('auto_dial_attempts')->where('organization_id', $organization)->whereIn('campaign_id', $group ?: [0])
+            ->where(fn ($q) => $q->where(fn ($ringing) => $ringing->where('outcome', 'placed')
+                ->whereRaw("created_at > now() - (coalesce(ring_seconds, ?) * interval '1 second')", [self::RING_SECONDS]))
+                ->orWhere(fn ($live) => $live->where('outcome', 'answered')->whereNull('ended_at')->where('created_at', '>', now()->subMinutes(self::LIVE_MINUTES))))
+            ->count();
     }
 
     private function waitingInQueue(int $organization, string $queue): int

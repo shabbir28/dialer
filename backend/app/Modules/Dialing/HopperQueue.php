@@ -43,7 +43,7 @@ final class HopperQueue
             $dials = ! in_array($dialing['method'], ['MANUAL', 'INBOUND_MAN'], true) && $dialing['level'] > 0;
             $out[] = ['campaign_id' => (int) $campaign->id, 'campaign' => $campaign->name, 'lists' => $lists,
                 'agents_active' => $inActive, 'agents_signed_in' => count($agents),
-                'lines' => $dials ? (int) round($inActive * $dialing['level']) : 0,
+                'lines' => $dials ? (int) round($inActive * $dialing['level'], 0, PHP_ROUND_HALF_EVEN) : 0,
                 'next' => $active === [] ? [] : $this->next($organization, (int) $campaign->id, array_column($active, 'id')),
                 'blockers' => $this->blockers($lists, $active, $inActive, count($agents), $dialing)];
         }
