@@ -43,6 +43,8 @@ final class AutoDialerTest extends WorkspaceTestCase
         $this->list = DB::table('lead_lists')->insertGetId(['organization_id' => $this->org, 'name' => 'Upload', 'fields' => '[]']);
         DB::table('configuration_records')->insert(['organization_id' => $this->org, 'kind' => 'list-preferences', 'name' => (string) $this->list, 'version' => 1, 'created_at' => now(), 'updated_at' => now(),
             'fields' => json_encode(['campaign_id' => $this->campaign, 'active' => true])]);
+        // As in VICIdial, a campaign dials by itself only with a Dial Method that dials: one line per agent unless a test says more.
+        $this->campaignVicidial(['dial_method' => 'RATIO', 'auto_dial_level' => '1', 'local_call_time' => '24hours']);
     }
 
     private function online(string $mode, bool $paused = false): void
@@ -374,20 +376,20 @@ final class AutoDialerTest extends WorkspaceTestCase
         foreach (range(101, 114) as $n) {
             $this->realLead('41555501'.$n % 100 < 10 ? '415555010'.($n % 100) : '4155550'.$n);
         }
-        $this->settings(['dial_level' => 1, 'dial_timeout' => 25]);
+        $this->settings(['dial_timeout' => 25]);
         $dialer = $this->dialer();
         for ($i = 0; $i < 14; $i++) {
             $dialer->tick();
         }
-        self::assertCount(1, $this->dialed, 'level 1 rings 1 call');
+        self::assertCount(1, $this->dialed, 'one agent at Auto Dial Level 1: one line');
         self::assertSame(25, $this->dialed[0]['ring_seconds']);
         $this->assertDatabaseHas('auto_dial_attempts', ['organization_id' => $this->org, 'ring_seconds' => 25, 'outcome' => 'placed']);
-        // A higher level lets more ring together.
-        $this->settings(['dial_level' => 2]);
+        // A higher Auto Dial Level lets more ring together.
+        $this->campaignVicidial(['auto_dial_level' => '15']);
         for ($i = 0; $i < 14; $i++) {
             $dialer->tick();
         }
-        self::assertCount(14, $this->dialed, 'level 2 rings 15 calls together: here all 14 leads ring');
+        self::assertCount(14, $this->dialed, 'level 15 is fifteen lines for the one agent: here all 14 leads ring');
     }
 
     public function test_calls_that_ring_out_are_closed_as_no_answer_and_free_the_hopper(): void
@@ -418,20 +420,8 @@ final class AutoDialerTest extends WorkspaceTestCase
         $this->assertDatabaseHas('auto_dial_attempts', ['lead_record_id' => $first, 'outcome' => 'no_answer']);
     }
 
-    public function test_only_the_chosen_states_and_time_zones_are_dialed(): void
-    {
-        $this->online('active');
-        $lead = $this->lead(self::LAB);
-        DB::table('lead_records')->where('id', $lead)->update(['attributes' => json_encode(['phone_number' => self::LAB, 'state' => 'TX'])]);
-        $this->settings(['states' => json_encode(['CA'])]);
-        self::assertCount(0, $this->dialer()->tick());
-        $this->settings(['states' => '[]', 'time_zones' => json_encode(['pacific'])]);
-        self::assertCount(0, $this->dialer()->tick());
-        $this->settings(['states' => '[]', 'time_zones' => json_encode(['central'])]);
-        self::assertCount(1, $this->dialer()->tick());
-    }
 
-    public function test_a_campaign_nobody_configured_rings_one_call_and_level_two_rings_fifteen_in_one_round(): void
+    public function test_a_manual_campaign_dials_nothing_and_ratio_fifteen_fills_fifteen_lines_in_one_round(): void
     {
         config(['dialer.auto_dial.any_number' => true]);
         $this->attest();
@@ -439,11 +429,12 @@ final class AutoDialerTest extends WorkspaceTestCase
         foreach (range(10, 24) as $n) {
             $this->realLead('41555501'.$n);
         }
+        $this->campaignVicidial(['dial_method' => 'MANUAL']);
         $this->dialer()->tick();
-        self::assertCount(1, $this->dialed, 'an unconfigured campaign is on level 1: one call');
-        $this->settings(['dial_level' => 2]);
+        self::assertCount(0, $this->dialed, 'MANUAL: agents dial, the dialer does not');
+        $this->campaignVicidial(['dial_method' => 'RATIO', 'auto_dial_level' => '15']);
         $this->dialer()->tick();
-        self::assertCount(15, $this->dialed, 'level 2 fills fifteen calls in one round');
+        self::assertCount(15, $this->dialed, 'RATIO at 15 for one agent fills fifteen lines in one round');
         self::assertSame(15, DB::table('auto_dial_attempts')->where('outcome', 'placed')->count());
     }
 
@@ -455,70 +446,20 @@ final class AutoDialerTest extends WorkspaceTestCase
         foreach (range(10, 24) as $n) {
             $this->realLead('41555503'.$n);
         }
-        $this->settings(['dial_level' => 2, 'calls_per_round' => 5]);
+        $this->campaignVicidial(['auto_dial_level' => '15']);
+        $this->settings(['calls_per_round' => 5]);
         $this->dialer()->tick();
         self::assertCount(5, $this->dialed, 'the campaign places at most its five calls per round');
         $this->dialer()->tick();
         $this->dialer()->tick();
-        self::assertCount(15, $this->dialed, 'three rounds fill the fifteen calls of level 2');
+        self::assertCount(15, $this->dialed, 'three rounds fill the fifteen lines');
         $this->dialer()->tick();
         self::assertCount(15, $this->dialed, 'never more than the dial level rings together');
     }
 
-    /** @return list<string> the destinations dialed by the next round, with every lead given the state in the same order */
-    private function dialStates(array $states): array
-    {
-        config(['dialer.auto_dial.any_number' => true]);
-        $this->attest();
-        $this->online('active');
-        $n = 0;
-        foreach ($states as $state) {
-            $lead = $this->realLead('41555502'.str_pad((string) $n++, 2, '0', STR_PAD_LEFT));
-            DB::table('lead_records')->where('id', $lead)->update(['attributes' => json_encode(['phone_number' => '41555502'.str_pad((string) ($n - 1), 2, '0', STR_PAD_LEFT), 'state' => $state])]);
-        }
 
-        return [];
-    }
 
-    /** @return list<string> the state of every lead that is ringing now, upper case */
-    private function placedStates(): array
-    {
-        return DB::table('auto_dial_attempts as a')->join('lead_records as r', 'r.id', '=', 'a.lead_record_id')->where('a.outcome', 'placed')
-            ->selectRaw("upper(r.attributes->>'state') as st")->pluck('st')->all();
-    }
 
-    public function test_choosing_texas_dials_only_texas_numbers(): void
-    {
-        $this->dialStates(['TX', 'CA', 'NY', 'TX', 'FL', 'tx']);
-        $this->settings(['dial_level' => 3, 'states' => json_encode(['TX'])]);
-        $this->dialer()->tick();
-        $states = $this->placedStates();
-        sort($states);
-        self::assertSame(['TX', 'TX', 'TX'], $states, 'only the Texas numbers ring');
-        self::assertCount(3, $this->dialed);
-        // Two states: both are dialed, the others are still left alone.
-        DB::table('auto_dial_attempts')->delete();
-        $this->dialed = [];
-        $this->settings(['dial_level' => 3, 'states' => json_encode(['CA', 'NY'])]);
-        $this->dialer()->tick();
-        self::assertCount(2, $this->dialed);
-    }
-
-    public function test_a_time_zone_dials_only_the_states_in_that_zone(): void
-    {
-        $this->dialStates(['TX', 'CA', 'NY', 'FL', 'IL', 'AZ', 'WA']);
-        $this->settings(['dial_level' => 3, 'time_zones' => json_encode(['pacific'])]);
-        $this->dialer()->tick();
-        $got = $this->placedStates();
-        sort($got);
-        self::assertSame(['CA', 'WA'], $got);
-        // Pacific and Central together, narrowed by a state inside them: only that state.
-        DB::table('auto_dial_attempts')->delete();
-        $this->settings(['dial_level' => 3, 'time_zones' => json_encode(['pacific', 'central']), 'states' => json_encode(['TX', 'NY'])]);
-        $this->dialer()->tick();
-        $got = $this->placedStates();
-        self::assertSame(['TX'], $got, 'NY is outside the chosen zones, so it is never dialed');
-    }
 
     public function test_a_campaign_with_an_active_bot_hands_the_answered_customer_to_the_bot_first(): void
     {
@@ -529,18 +470,25 @@ final class AutoDialerTest extends WorkspaceTestCase
         DB::table('voice_bots')->insert(['organization_id' => $this->org, 'name' => 'Voice bot', 'ip' => '203.0.113.10', 'did' => '4425550100', 'campaign_id' => $this->campaign, 'active' => false, 'created_at' => now(), 'updated_at' => now()]);
         self::assertCount(1, $dialer->tick());
         self::assertArrayNotHasKey('bot_did', $this->dialed[0], 'a bot that is switched off takes no calls');
-        DB::table('auto_dial_attempts')->delete();
+        $this->forgetCalls();
         $this->dialed = [];
         DB::table('voice_bots')->update(['active' => true]);
         self::assertCount(1, $dialer->tick());
         self::assertSame('4425550100', $this->dialed[0]['bot_did']);
         self::assertSame('trk-203-0-113-10', $this->dialed[0]['bot_endpoint']);
         // Without the bot dialplan on the call server an answered customer would be dropped: nobody is called at all.
-        DB::table('auto_dial_attempts')->delete();
+        $this->forgetCalls();
         $this->dialed = [];
         config(['dialer.bot_dialplan' => false]);
         self::assertCount(0, $dialer->tick());
         self::assertSame([], $this->dialed);
+    }
+
+    /** Forgets every call made so far, as a list reset does for the lead statuses: the same leads can be dialed again. */
+    private function forgetCalls(): void
+    {
+        DB::table('auto_dial_attempts')->delete();
+        DB::table('lead_records')->where('organization_id', $this->org)->update(['dial_status' => 'NEW', 'called_count' => 0, 'last_called_at' => null]);
     }
 
     private function amd(bool $on): void
@@ -558,7 +506,7 @@ final class AutoDialerTest extends WorkspaceTestCase
         self::assertCount(1, $dialer->tick());
         self::assertTrue($this->dialed[0]['amd']);
 
-        DB::table('auto_dial_attempts')->delete();
+        $this->forgetCalls();
         $this->amd(false);
         self::assertCount(1, $dialer->tick());
         self::assertArrayNotHasKey('amd', $this->dialed[1]);
@@ -607,39 +555,20 @@ final class AutoDialerTest extends WorkspaceTestCase
         self::assertArrayNotHasKey('amd', $sent, 'a manual call is connected at once');
     }
 
-    /** Turns the campaign's VICIdial rules on or off through Dialer Settings. */
+    /** Room for several lines at once: RATIO at level 10 (the dialer always works by the campaign screen, as VICIdial does). */
     private function vicidialRules(bool $on): void
     {
-        $this->asMember($this->super);
-        $this->putJson('/api/v1/organizations/'.$this->org.'/dialer-settings/'.$this->campaign, ['dial_level' => 2, 'dial_timeout' => 37, 'time_zones' => [], 'states' => [], 'vicidial_rules' => $on])
-            ->assertOk()->assertJsonPath('data.vicidial_rules', $on);
-        if ($on) {
-            // VICIdial dials by itself only with a Dial Method that dials and an Auto Dial Level above 0.
-            $this->campaignVicidial(['dial_method' => 'RATIO', 'auto_dial_level' => '10', 'local_call_time' => '24hours']);
-        }
+        $this->campaignVicidial(['dial_method' => 'RATIO', 'auto_dial_level' => $on ? '10' : '1', 'local_call_time' => '24hours']);
     }
 
-    public function test_answered_calls_go_to_the_workspace_queue_until_vicidial_rules_send_them_to_the_campaigns_own_queue(): void
+    public function test_answered_calls_wait_in_the_campaigns_own_queue(): void
     {
         config(['dialer.auto_dial.any_number' => true]);
         $this->attest();
         $this->online('active');
-        foreach (range(10, 13) as $n) {
-            $this->realLead('41555504'.$n);
-        }
-        $this->settings(['dial_level' => 2, 'calls_per_round' => 1]);
+        $this->realLead('4155550410');
         $this->dialer()->tick();
-        self::assertSame('org'.$this->org.'support', $this->dialed[0]['queue'], 'off by default: the workspace queue, as before');
-        $this->getJson('/api/v1/organizations/'.$this->org.'/dialer-settings')->assertOk()->assertJsonPath('data.campaigns.0.vicidial_rules', false);
-
-        $this->vicidialRules(true);
-        $this->dialer()->tick();
-        self::assertCount(2, $this->dialed);
-        self::assertSame('org'.$this->org.'a'.$this->campaign, $this->dialed[1]['queue'], 'on: the campaign\'s own queue');
-
-        $this->vicidialRules(false);
-        $this->dialer()->tick();
-        self::assertSame('org'.$this->org.'support', $this->dialed[2]['queue'], 'off again: back to the workspace queue');
+        self::assertSame('org'.$this->org.'a'.$this->campaign, $this->dialed[0]['queue'], 'the campaign\'s own queue: its agents only');
     }
 
     public function test_with_vicidial_rules_only_customers_waiting_for_this_campaign_hold_its_calls_back(): void
@@ -651,7 +580,7 @@ final class AutoDialerTest extends WorkspaceTestCase
             $this->realLead('41555505'.$n);
         }
         $this->vicidialRules(true);
-        DB::table('campaign_dialer_settings')->where('campaign_id', $this->campaign)->update(['calls_per_round' => 1]);
+        $this->settings(['calls_per_round' => 1]);
         $tracker = app(\App\Modules\CallControl\LiveCallTracker::class);
         // A customer of the workspace queue (another campaign, or a transfer) is not this campaign's: its one agent still gets calls.
         $tracker->handle(['Event' => 'QueueCallerJoin', 'Queue' => 'org'.$this->org.'support', 'Linkedid' => '1765000020.1', 'Channel' => 'PJSIP/connectivo-00000020', 'CallerIDNum' => '19995550001']);
@@ -824,7 +753,7 @@ final class AutoDialerTest extends WorkspaceTestCase
         $this->attest();
         $this->online('active');
         $this->vicidialRules(true);
-        DB::table('campaign_dialer_settings')->where('campaign_id', $this->campaign)->update(['calls_per_round' => 1]);
+        $this->settings(['calls_per_round' => 1]);
         $this->campaignVicidial(['dial_statuses' => 'NEW NA -', 'local_call_time' => '24hours', 'lead_order' => 'UP', 'call_count_limit' => '2']);
         $this->realLead('4155550621');
         $this->realLead('4155550622');

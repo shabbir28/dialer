@@ -35,7 +35,7 @@ final class DialerSettingsController
             $settings = $saved->has($campaign->id) ? CampaignDialerSettings::describe($saved->get($campaign->id)) : CampaignDialerSettings::defaults();
             $group = CampaignDialerSettings::group($organization, (int) $campaign->id);
 
-            // With VICIdial rules the campaign screen's Dial Method and Auto Dial Level pace the calls (Call Monitoring shows them).
+            // The campaign screen's Dial Method and Auto Dial Level pace the calls (Call Monitoring shows them).
             $dialing = app(\App\Modules\Campaigns\CampaignSettings::class)->dialing($organization, (int) $campaign->id);
 
             $adapted = AdaptiveDialLevel::current($organization, (int) $campaign->id);
@@ -46,7 +46,7 @@ final class DialerSettingsController
                 'adaptive_level' => str_starts_with($dialing['method'], 'ADAPT_') && $adapted !== null ? (float) $adapted['level'] : null,
                 'drop_percent' => AdaptiveDialLevel::dropPercent($organization, $group),
                 'dial_level' => $settings['dial_level'], 'dial_timeout' => $settings['dial_timeout'], 'time_zones' => $settings['time_zones'], 'states' => $settings['states'],
-                'hopper_target' => $settings['hopper_target'], 'calls_per_round' => $settings['calls_per_round'], 'vicidial_rules' => $settings['vicidial_rules'], 'amd_enabled' => $settings['amd_enabled'], 'ringing' => array_sum(array_map(fn (int $id): int => $ringing[$id] ?? 0, $group))];
+                'hopper_target' => $settings['hopper_target'], 'calls_per_round' => $settings['calls_per_round'], 'amd_enabled' => $settings['amd_enabled'], 'ringing' => array_sum(array_map(fn (int $id): int => $ringing[$id] ?? 0, $group))];
         })->values()->all();
 
         return ApiResponse::success($request, ['campaigns' => $data, 'options' => [
@@ -68,8 +68,7 @@ final class DialerSettingsController
             $values = ['dial_level' => $input['dial_level'], 'dial_timeout' => $input['dial_timeout'],
                 'time_zones' => json_encode(array_values($input['time_zones'])), 'states' => json_encode(array_values($input['states'])), 'updated_at' => now()]
                 + (isset($input['amd_enabled']) ? ['amd_enabled' => $input['amd_enabled']] : [])
-                + (isset($input['calls_per_round']) ? ['calls_per_round' => $input['calls_per_round']] : [])
-                + (isset($input['vicidial_rules']) ? ['vicidial_rules' => $input['vicidial_rules']] : []);
+                + (isset($input['calls_per_round']) ? ['calls_per_round' => $input['calls_per_round']] : []);
             $exists = DB::table('campaign_dialer_settings')->where('organization_id', $organization)->where('campaign_id', $row->id)->exists();
             if ($exists) {
                 DB::table('campaign_dialer_settings')->where('organization_id', $organization)->where('campaign_id', $row->id)->update($values);
@@ -99,16 +98,11 @@ final class DialerSettingsController
         $today = $base()->where('a.created_at', '>=', $now->startOfDay())
             ->selectRaw("case when a.outcome = 'placed' and $rungOut then 'no_answer' else a.outcome end as result, count(*) as total")->groupBy('result')->pluck('total', 'result');
         $ringing = $base()->where('a.outcome', 'placed')->whereRaw('not ('.$rungOut.')')->count();
-        // Every whole campaign in view counts at its saved dial level, or level 1 when nobody set it.
-        $levels = DB::table('campaign_dialer_settings')->where('organization_id', $organization)->pluck('dial_level', 'campaign_id');
-        $target = 0;
-        $roots = [];
-        foreach ($this->campaigns->scope(DB::table('campaigns')->where('organization_id', $organization)->whereNull('archived_at')->whereNull('parent_id'), $request->user(), $organization)->pluck('id') as $id) {
-            $target += CampaignDialerSettings::hopperTarget((int) ($levels[$id] ?? 1));
-            $roots[] = (int) $id;
-        }
-
+        $roots = $this->campaigns->scope(DB::table('campaigns')->where('organization_id', $organization)->whereNull('archived_at')->whereNull('parent_id'), $request->user(), $organization)
+            ->pluck('id')->map(fn ($id): int => (int) $id)->all();
         $waiting = $queue->forCampaigns($organization, $roots);
+        // The lines every whole campaign in view may use now: its agents in Active mode times its Auto Dial Level (none when MANUAL).
+        $target = array_sum(array_column($waiting, 'lines'));
 
         return ApiResponse::success($request, [
             'queue' => $waiting,

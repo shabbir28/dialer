@@ -15,7 +15,8 @@ final class HopperQueue
 {
     private const NEXT = 15;
 
-    public function __construct(private readonly AutoDialer $dialer) {}
+    public function __construct(private readonly AutoDialer $dialer, private readonly \App\Modules\Campaigns\CampaignSettings $settings,
+        private readonly VicidialLeadPicker $picker) {}
 
     /**
      * @param list<int> $roots whole campaigns in view
@@ -38,10 +39,13 @@ final class HopperQueue
             $active = array_values(array_filter($lists, fn (array $l): bool => $l['active']));
             $agents = $this->dialer->agents($organization, (int) $campaign->id);
             $inActive = count(array_filter($agents, fn (array $a): bool => $a['available']));
+            $dialing = $this->settings->dialing($organization, (int) $campaign->id);
+            $dials = ! in_array($dialing['method'], ['MANUAL', 'INBOUND_MAN'], true) && $dialing['level'] > 0;
             $out[] = ['campaign_id' => (int) $campaign->id, 'campaign' => $campaign->name, 'lists' => $lists,
                 'agents_active' => $inActive, 'agents_signed_in' => count($agents),
+                'lines' => $dials ? (int) round($inActive * $dialing['level']) : 0,
                 'next' => $active === [] ? [] : $this->next($organization, (int) $campaign->id, array_column($active, 'id')),
-                'blockers' => $this->blockers($lists, $active, $inActive, count($agents))];
+                'blockers' => $this->blockers($lists, $active, $inActive, count($agents), $dialing)];
         }
 
         return $out;
@@ -59,36 +63,35 @@ final class HopperQueue
         });
     }
 
-    /** @param list<int> $lists @return list<array{number: string, state: string|null, list: int}> */
+    /** The leads the dialer would call next, as it chooses them (Dial Statuses, Lead Recycle, limits, Lead Filter, Local Call Time, List Order). */
     private function next(int $organization, int $campaign, array $lists): array
     {
-        $saved = CampaignDialerSettings::forCampaign($organization, $campaign);
         $query = DB::table('lead_records as r')->where('r.organization_id', $organization)->whereIn('r.list_id', $lists)->whereNull('r.deleted_at')
-            ->whereRaw("(r.attributes->>'phone_number') ~ '^[+]?[0-9][0-9 ().-]*$'")
-            ->whereRaw("(select count(*) from auto_dial_attempts a where a.lead_record_id = r.id and a.outcome <> 'refused') < ?", [AutoDialer::MAX_ATTEMPTS])
-            ->whereNotExists(fn ($a) => $a->selectRaw('1')->from('auto_dial_attempts as a')->whereColumn('a.lead_record_id', 'r.id')
-                ->where('a.created_at', '>', now()->subMinutes(AutoDialer::RETRY_MINUTES)));
-        $states = CampaignDialerSettings::allowedStates($saved);
-        if ($states !== null) {
-            if ($states === []) {
-                return [];
-            }
-            $query->whereRaw("upper(r.attributes->>'state') in (".implode(',', array_fill(0, count($states), '?')).')', $states);
-        }
+            ->whereRaw("(r.attributes->>'phone_number') ~ '^[+]?[0-9][0-9 ().-]*$'");
+        $ids = $this->picker->candidates($organization, $campaign, $lists, $query, self::NEXT)->pluck('id')->all();
+        $rows = DB::table('lead_records')->whereIn('id', $ids ?: [0])->get(['id', 'list_id', 'attributes'])->keyBy('id');
 
-        return $query->orderBy('r.id')->limit(self::NEXT)->get(['r.list_id', 'r.attributes'])->map(function (object $row): array {
+        return collect($ids)->map(fn ($id) => $rows->get($id))->filter()->values()->map(function (object $row): array {
             $attributes = json_decode((string) $row->attributes, true) ?: [];
 
             return ['number' => '••••'.substr(preg_replace('/\D/', '', (string) ($attributes['phone_number'] ?? '')) ?? '', -4), 'state' => $attributes['state'] ?? null, 'list' => (int) $row->list_id];
         })->all();
     }
 
-    /** @param list<array<string, mixed>> $lists @param list<array<string, mixed>> $active @return list<string> */
-    private function blockers(array $lists, array $active, int $inActive, int $signedIn): array
+    /**
+     * @param list<array<string, mixed>> $lists @param list<array<string, mixed>> $active @param array{method: string, level: float} $dialing
+     * @return list<string>
+     */
+    private function blockers(array $lists, array $active, int $inActive, int $signedIn, array $dialing): array
     {
         $why = [];
         if (! config('dialer.auto_dial.enabled')) {
             $why[] = 'Auto dialing is switched off on the server.';
+        }
+        if (in_array($dialing['method'], ['MANUAL', 'INBOUND_MAN'], true)) {
+            $why[] = 'The campaign\'s Dial Method is '.$dialing['method'].': nothing is dialed by itself. Set RATIO or an ADAPT method on the campaign screen.';
+        } elseif ($dialing['level'] <= 0) {
+            $why[] = 'The campaign\'s Auto Dial Level is 0: nothing is dialed by itself. Set a level (1.5, 2...) on the campaign screen.';
         }
         if ($lists === []) {
             $why[] = 'No lead list is attached to this campaign. Attach a list and switch it on in the lead lists.';

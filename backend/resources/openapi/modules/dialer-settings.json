@@ -71,7 +71,6 @@
                               "ringing",
                               "amd_enabled",
                               "calls_per_round",
-                              "vicidial_rules",
                               "dial_method",
                               "auto_dial_level",
                               "adaptive_level",
@@ -116,9 +115,6 @@
                               },
                               "calls_per_round": {
                                 "type": "integer"
-                              },
-                              "vicidial_rules": {
-                                "type": "boolean"
                               },
                               "dial_method": {
                                 "type": "string",
@@ -424,7 +420,8 @@
                               "agents_active",
                               "agents_signed_in",
                               "next",
-                              "blockers"
+                              "blockers",
+                              "lines"
                             ],
                             "properties": {
                               "campaign_id": {
@@ -505,6 +502,10 @@
                                 "items": {
                                   "type": "string"
                                 }
+                              },
+                              "lines": {
+                                "type": "integer",
+                                "description": "Lines the campaign may use now: its agents in Active mode times its Auto Dial Level (0 when MANUAL)."
                               }
                             }
                           }
@@ -615,10 +616,6 @@
                     "minimum": 1,
                     "maximum": 100,
                     "description": "The most new calls the auto dialer places for the whole campaign in one round. Default 30."
-                  },
-                  "vicidial_rules": {
-                    "type": "boolean",
-                    "description": "Off (default): the auto dialer works as before. On: it follows the campaign's VICIdial settings; its answered calls ring the campaign's own agents only."
                   }
                 }
               }
@@ -654,8 +651,7 @@
                         "states",
                         "hopper_target",
                         "amd_enabled",
-                        "calls_per_round",
-                        "vicidial_rules"
+                        "calls_per_round"
                       ],
                       "properties": {
                         "campaign_id": {
@@ -687,9 +683,6 @@
                         },
                         "calls_per_round": {
                           "type": "integer"
-                        },
-                        "vicidial_rules": {
-                          "type": "boolean"
                         }
                       }
                     },
