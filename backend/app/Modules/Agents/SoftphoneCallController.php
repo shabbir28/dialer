@@ -108,6 +108,7 @@ final class SoftphoneCallController
 
         if ($call->wasRecentlyCreated) {
             $this->suppressWhenDoNotCall($request, $organization, $call);
+            $this->leadStatus($organization, $call);
         }
 
         if ($call->wasRecentlyCreated && $call->direction === 'outbound') {
@@ -121,6 +122,34 @@ final class SoftphoneCallController
         }
 
         return ApiResponse::success($request, $call->summary(), $call->wasRecentlyCreated ? 201 : 200);
+    }
+
+    /**
+     * The lead's dial status follows the agent's call, as on VICIdial's list: the disposition code, or what the call came to
+     * (A answered, NA not answered, B declined). A customer the auto dialer put through is that call's lead; a call the agent
+     * dialed counts as a call to every lead with that number.
+     */
+    private function leadStatus(int $organization, SoftphoneCall $call): void
+    {
+        $code = $call->disposition_snapshot['code'] ?? $call->disposition;
+        $status = $code ?? match ((string) $call->outcome) { 'completed' => 'A', 'cancelled' => 'NA', 'declined' => 'B', default => null };
+        if ($status === null) {
+            return;
+        }
+        $auto = \App\Modules\Dialing\LeadDialState::autoDialed($organization, (string) $call->number, ['answered']);
+        if ($auto !== null) {
+            \App\Modules\Dialing\LeadDialState::set([$auto], (string) $status);
+
+            return;
+        }
+        if ($call->direction !== 'outbound') {
+            return;
+        }
+        $leads = \App\Modules\Dialing\LeadDialState::byPhone($organization, (string) $call->number);
+        foreach ($leads as $lead) {
+            \App\Modules\Dialing\LeadDialState::placed($lead);
+        }
+        \App\Modules\Dialing\LeadDialState::set($leads, (string) $status);
     }
 
     /**

@@ -129,6 +129,8 @@ export const sidebarHidden = new Set([
   '/admin-screen-colors', '/admin-system-statuses', '/admin-status-groups', '/admin-cid-groups', '/admin-voicemail', '/admin-music-on-hold',
   '/admin-vm-message-groups', '/admin-settings-containers', '/admin-queue-groups', '/admin-phone-aliases', '/admin-group-aliases',
   '/soundboards', '/global-settings',
+  // Campaign screens with nothing set up in production (owner decision, 30 December 2026); their rules still apply if ever used.
+  '/dial-settings', '/state-call-times', '/dialing-aids',
 ])
 export const sidebarLinks = (group: { links: [string, string][] }) => group.links.filter(([path]) => !sidebarHidden.has(path))
 

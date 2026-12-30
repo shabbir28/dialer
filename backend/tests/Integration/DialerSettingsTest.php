@@ -60,6 +60,38 @@ final class DialerSettingsTest extends WorkspaceTestCase
         $this->putJson($this->url('/'.$campaign), ['dial_level' => 2])->assertUnprocessable();
     }
 
+    public function test_calls_per_round_is_set_per_whole_campaign_and_kept_when_another_screen_saves(): void
+    {
+        $campaign = $this->campaign();
+        $this->getJson($this->url())->assertOk()->assertJsonPath('data.campaigns.0.calls_per_round', 30)
+            ->assertJsonPath('data.options.calls_per_round.default', 30)->assertJsonPath('data.options.calls_per_round.max', 100);
+
+        $body = ['dial_level' => 6, 'dial_timeout' => 37, 'time_zones' => [], 'states' => []];
+        $this->putJson($this->url('/'.$campaign), $body + ['calls_per_round' => 10])->assertOk()->assertJsonPath('data.calls_per_round', 10);
+        $this->assertDatabaseHas('campaign_dialer_settings', ['campaign_id' => $campaign, 'calls_per_round' => 10]);
+        // The Dialer Settings and AMD screens send no calls per round: the campaign keeps its own.
+        $this->putJson($this->url('/'.$campaign), ['dial_level' => 7] + $body)->assertOk()->assertJsonPath('data.calls_per_round', 10);
+        $this->getJson($this->url())->assertJsonPath('data.campaigns.0.calls_per_round', 10);
+
+        foreach ([0, 101, '20', 2.5] as $bad) {
+            $this->putJson($this->url('/'.$campaign), $body + ['calls_per_round' => $bad])->assertUnprocessable();
+        }
+        $this->assertDatabaseHas('campaign_dialer_settings', ['campaign_id' => $campaign, 'calls_per_round' => 10]);
+    }
+
+    public function test_vicidial_rules_are_off_until_switched_on_and_kept_when_another_screen_saves(): void
+    {
+        $campaign = $this->campaign();
+        $this->getJson($this->url())->assertOk()->assertJsonPath('data.campaigns.0.vicidial_rules', false);
+        $body = ['dial_level' => 2, 'dial_timeout' => 37, 'time_zones' => [], 'states' => []];
+        $this->putJson($this->url('/'.$campaign), $body + ['vicidial_rules' => true])->assertOk()->assertJsonPath('data.vicidial_rules', true);
+        // Call Monitoring, Dialer Settings and AMD send no vicidial_rules: the switch stays as it was.
+        $this->putJson($this->url('/'.$campaign), ['dial_level' => 3] + $body)->assertOk()->assertJsonPath('data.vicidial_rules', true);
+        $this->getJson($this->url())->assertJsonPath('data.campaigns.0.vicidial_rules', true);
+        $this->putJson($this->url('/'.$campaign), $body + ['vicidial_rules' => 'yes'])->assertUnprocessable();
+        $this->putJson($this->url('/'.$campaign), $body + ['vicidial_rules' => false])->assertOk()->assertJsonPath('data.vicidial_rules', false);
+    }
+
     public function test_a_group_has_no_settings_of_its_own_and_other_organizations_are_not_reachable(): void
     {
         $whole = $this->campaign();

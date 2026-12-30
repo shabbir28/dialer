@@ -16,7 +16,8 @@ final class LeadsRequest extends ApiRequest
 
     public function authorize(): bool
     {
-        return $this->user()?->hasPermission('leads.' . ($this->isMethod('GET') || $this->route()->getActionMethod() === 'search' ? 'read' : 'manage')) ===
+        $action = $this->route()->getActionMethod();
+        return $this->user()?->hasPermission('leads.' . (($this->isMethod('GET') && $action !== 'nextListId') || $action === 'search' ? 'read' : 'manage')) ===
             true;
     }
 
@@ -69,6 +70,7 @@ final class LeadsRequest extends ApiRequest
                     'not_in:subject_ref,organization_id,provenance',
                 ],
             ],
+            'nextListId' => [],
             'rename' => ['name' => $name],
             // A list is deleted for good only after the member types DELETE.
             'destroyList' => ['confirm' => ['required', 'string', Rule::in(['DELETE'])]],

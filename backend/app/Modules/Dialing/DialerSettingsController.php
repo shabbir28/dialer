@@ -35,14 +35,25 @@ final class DialerSettingsController
             $settings = $saved->has($campaign->id) ? CampaignDialerSettings::describe($saved->get($campaign->id)) : CampaignDialerSettings::defaults();
             $group = CampaignDialerSettings::group($organization, (int) $campaign->id);
 
+            // With VICIdial rules the campaign screen's Dial Method and Auto Dial Level pace the calls (Call Monitoring shows them).
+            $dialing = app(\App\Modules\Campaigns\CampaignSettings::class)->dialing($organization, (int) $campaign->id);
+
+            $adapted = AdaptiveDialLevel::current($organization, (int) $campaign->id);
+
             return ['id' => (int) $campaign->id, 'name' => $campaign->name, 'saved' => $saved->has($campaign->id),
+                'dial_method' => $dialing['method'], 'auto_dial_level' => rtrim(rtrim(number_format($dialing['level'], 2, '.', ''), '0'), '.'),
+                // ADAPT methods: the level the dialer has reached, and today's drop rate.
+                'adaptive_level' => str_starts_with($dialing['method'], 'ADAPT_') && $adapted !== null ? (float) $adapted['level'] : null,
+                'drop_percent' => AdaptiveDialLevel::dropPercent($organization, $group),
                 'dial_level' => $settings['dial_level'], 'dial_timeout' => $settings['dial_timeout'], 'time_zones' => $settings['time_zones'], 'states' => $settings['states'],
-                'hopper_target' => $settings['hopper_target'], 'amd_enabled' => $settings['amd_enabled'], 'ringing' => array_sum(array_map(fn (int $id): int => $ringing[$id] ?? 0, $group))];
+                'hopper_target' => $settings['hopper_target'], 'calls_per_round' => $settings['calls_per_round'], 'vicidial_rules' => $settings['vicidial_rules'], 'amd_enabled' => $settings['amd_enabled'], 'ringing' => array_sum(array_map(fn (int $id): int => $ringing[$id] ?? 0, $group))];
         })->values()->all();
 
         return ApiResponse::success($request, ['campaigns' => $data, 'options' => [
             'dial_levels' => array_map(fn (int $level): array => ['level' => $level, 'calls' => CampaignDialerSettings::hopperTarget($level)], range(CampaignDialerSettings::MIN_LEVEL, CampaignDialerSettings::MAX_LEVEL)),
             'timeout' => ['min' => CampaignDialerSettings::MIN_TIMEOUT, 'max' => CampaignDialerSettings::MAX_TIMEOUT, 'default' => CampaignDialerSettings::DEFAULT_TIMEOUT],
+            'calls_per_round' => ['min' => CampaignDialerSettings::MIN_PER_ROUND, 'max' => CampaignDialerSettings::MAX_PER_ROUND, 'default' => CampaignDialerSettings::DEFAULT_PER_ROUND,
+                'choices' => CampaignDialerSettings::PER_ROUND_CHOICES],
             'time_zones' => UsTimeZones::all(), 'states' => UsStates::codes(),
         ]]);
     }
@@ -56,7 +67,9 @@ final class DialerSettingsController
             $input = $request->validated();
             $values = ['dial_level' => $input['dial_level'], 'dial_timeout' => $input['dial_timeout'],
                 'time_zones' => json_encode(array_values($input['time_zones'])), 'states' => json_encode(array_values($input['states'])), 'updated_at' => now()]
-                + (isset($input['amd_enabled']) ? ['amd_enabled' => $input['amd_enabled']] : []);
+                + (isset($input['amd_enabled']) ? ['amd_enabled' => $input['amd_enabled']] : [])
+                + (isset($input['calls_per_round']) ? ['calls_per_round' => $input['calls_per_round']] : [])
+                + (isset($input['vicidial_rules']) ? ['vicidial_rules' => $input['vicidial_rules']] : []);
             $exists = DB::table('campaign_dialer_settings')->where('organization_id', $organization)->where('campaign_id', $row->id)->exists();
             if ($exists) {
                 DB::table('campaign_dialer_settings')->where('organization_id', $organization)->where('campaign_id', $row->id)->update($values);

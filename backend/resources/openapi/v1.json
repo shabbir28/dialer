@@ -30169,7 +30169,13 @@
                               "states",
                               "hopper_target",
                               "ringing",
-                              "amd_enabled"
+                              "amd_enabled",
+                              "calls_per_round",
+                              "vicidial_rules",
+                              "dial_method",
+                              "auto_dial_level",
+                              "adaptive_level",
+                              "drop_percent"
                             ],
                             "properties": {
                               "id": {
@@ -30207,6 +30213,31 @@
                               },
                               "amd_enabled": {
                                 "type": "boolean"
+                              },
+                              "calls_per_round": {
+                                "type": "integer"
+                              },
+                              "vicidial_rules": {
+                                "type": "boolean"
+                              },
+                              "dial_method": {
+                                "type": "string",
+                                "description": "The campaign screen's Dial Method (MANUAL, RATIO, ADAPT_*, INBOUND_MAN)."
+                              },
+                              "auto_dial_level": {
+                                "type": "string",
+                                "description": "The campaign screen's Auto Dial Level: lines per agent when VICIdial rules are on."
+                              },
+                              "adaptive_level": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ],
+                                "description": "ADAPT dial methods: the lines per agent the dialer has adapted to (null until it has)."
+                              },
+                              "drop_percent": {
+                                "type": "number",
+                                "description": "Today's drop rate: answered calls that left before an agent took them, as a percentage of answered calls."
                               }
                             }
                           }
@@ -30218,7 +30249,8 @@
                             "dial_levels",
                             "timeout",
                             "time_zones",
-                            "states"
+                            "states",
+                            "calls_per_round"
                           ],
                           "properties": {
                             "dial_levels": {
@@ -30290,6 +30322,33 @@
                               "type": "array",
                               "items": {
                                 "type": "string"
+                              }
+                            },
+                            "calls_per_round": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "min",
+                                "max",
+                                "default",
+                                "choices"
+                              ],
+                              "properties": {
+                                "min": {
+                                  "type": "integer"
+                                },
+                                "max": {
+                                  "type": "integer"
+                                },
+                                "default": {
+                                  "type": "integer"
+                                },
+                                "choices": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "integer"
+                                  }
+                                }
                               }
                             }
                           }
@@ -30656,6 +30715,16 @@
                   },
                   "amd_enabled": {
                     "type": "boolean"
+                  },
+                  "calls_per_round": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100,
+                    "description": "The most new calls the auto dialer places for the whole campaign in one round. Default 30."
+                  },
+                  "vicidial_rules": {
+                    "type": "boolean",
+                    "description": "Off (default): the auto dialer works as before. On: it follows the campaign's VICIdial settings; its answered calls ring the campaign's own agents only."
                   }
                 }
               }
@@ -30690,7 +30759,9 @@
                         "time_zones",
                         "states",
                         "hopper_target",
-                        "amd_enabled"
+                        "amd_enabled",
+                        "calls_per_round",
+                        "vicidial_rules"
                       ],
                       "properties": {
                         "campaign_id": {
@@ -30718,6 +30789,12 @@
                           "type": "integer"
                         },
                         "amd_enabled": {
+                          "type": "boolean"
+                        },
+                        "calls_per_round": {
+                          "type": "integer"
+                        },
+                        "vicidial_rules": {
                           "type": "boolean"
                         }
                       }
@@ -43676,6 +43753,96 @@
             "$ref": "#/components/responses/WorkspaceError422"
           }
         }
+      }
+    },
+    "/api/v1/organizations/{organization}/lead-lists/next-id": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Leads"
+        ],
+        "operationId": "nextLeadListId",
+        "summary": "Next free List ID",
+        "security": [
+          {
+            "WorkspaceSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Next free List ID",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "list_id"
+                      ],
+                      "properties": {
+                        "list_id": {
+                          "type": "integer",
+                          "minimum": 1001
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceError409"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        },
+        "description": "The List ID a new list gets when none is given: the next free ID from 1001. Members who can manage lead lists only."
       }
     },
     "/api/v1/organizations/{organization}/lead-lists/{list}": {

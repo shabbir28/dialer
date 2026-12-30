@@ -13,6 +13,17 @@ final class MachineDisposition
 
     public static function label(int $organization, ?int $campaign): string
     {
+        return self::best($organization, $campaign)?->name ?? self::FALLBACK;
+    }
+
+    /** The lead status a machine gives the lead: the machine disposition's code, else VICIdial's AA (Answering Machine Auto). */
+    public static function code(int $organization, ?int $campaign): string
+    {
+        return LeadDialState::code((string) (self::best($organization, $campaign)?->fields['code'] ?? '')) ?: 'AA';
+    }
+
+    private static function best(int $organization, ?int $campaign): ?ConfigurationRecord
+    {
         $served = $campaign === null ? [] : array_values(array_filter([$campaign, CampaignDialerSettings::root($organization, $campaign)]));
         $rows = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'disposition-codes')->where('fields->machine', 'Yes')->orderBy('id')->get();
         $best = null;
@@ -30,6 +41,6 @@ final class MachineDisposition
             }
         }
 
-        return $best?->name ?? self::FALLBACK;
+        return $best;
     }
 }

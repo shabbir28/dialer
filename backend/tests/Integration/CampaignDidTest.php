@@ -61,6 +61,7 @@ final class CampaignDidTest extends WorkspaceTestCase
         self::assertStringContainsString('Queue(org'.$this->org.'in,,,,60)', $plan);
         $members = (string) file_get_contents($queues);
         [, $campaignPart] = explode('['.$queue.']', $members);
+        $campaignPart = strstr($campaignPart, "\n[", true) ?: $campaignPart;   // this queue's own section only
         self::assertStringContainsString('strategy=leastrecent', $campaignPart);
         self::assertStringNotContainsString('member =>', $campaignPart);    // calls wait; agents take them from the Queue list
 
