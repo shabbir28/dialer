@@ -300,6 +300,7 @@ final class LiveCallTracker
     /** @param array<string, string> $event */
     private function dialEnd(array $event): void
     {
+        $this->answeredByBot($event);
         $dest = (string) ($event['DestChannel'] ?? '');
         $leg = DB::table('call_legs')->where('leg_ref', $dest)->whereNull('ended_at')->orderByDesc('call_id')->first();
         if ($leg === null) {
@@ -363,6 +364,36 @@ final class LiveCallTracker
             return;
         }
         $this->conference?->channels(array_values((array) Cache::get('confbridge:c-'.substr($room, 2), [])));
+    }
+
+    /**
+     * An auto-dialed customer the campaign's voice bot took ([dialer-auto-bot] dials the bot once the customer picks up): the call
+     * was answered, so the ring timer does not call it "no answer", and its lead is on a call (INCALL) until an agent's disposition.
+     * The customer's channel carries their number as its caller ID (the dialplan sets it).
+     *
+     * @param array<string, string> $event
+     */
+    private function answeredByBot(array $event): void
+    {
+        $from = $this->channel((string) ($event['Channel'] ?? ''));
+        $to = $this->channel((string) ($event['DestChannel'] ?? ''));
+        if (($event['DialStatus'] ?? '') !== 'ANSWER' || $from !== \App\Modules\Provider\AsteriskCallProvider::TRUNK || $to === null || ! str_starts_with($to, 'trk-')) {
+            return;
+        }
+        $digits = preg_replace('/\D/', '', (string) ($event['CallerIDNum'] ?? '')) ?? '';
+        if (strlen($digits) < 7) {
+            return;
+        }
+        // The ring timer may already have closed it as "no answer" when the customer picked up late.
+        $attempt = DB::table('auto_dial_attempts')->whereIn('outcome', ['placed', 'no_answer'])->whereRaw('right(number, 10) = ?', [substr($digits, -10)])
+            ->where('created_at', '>', now()->subMinutes(3))->orderByDesc('id')->first(['id', 'lead_record_id']);
+        if ($attempt === null) {
+            return;
+        }
+        DB::table('auto_dial_attempts')->where('id', $attempt->id)->update(['outcome' => 'answered']);
+        if ($attempt->lead_record_id !== null) {
+            LeadDialState::set([(int) $attempt->lead_record_id], 'INCALL');
+        }
     }
 
     /**

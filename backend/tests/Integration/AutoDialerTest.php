@@ -927,4 +927,38 @@ final class AutoDialerTest extends WorkspaceTestCase
         $this->dialer()->tick();
         self::assertSame(['14155551102'], $this->dialedNumbers(), 'only the 415 lead passes the Lead Filter');
     }
+
+    public function test_a_customer_the_campaigns_bot_answers_is_an_answered_call_not_no_answer(): void
+    {
+        config(['dialer.bot_dialplan' => true, 'dialer.auto_dial.any_number' => true]);
+        $this->attest();
+        $this->online('active');
+        $lead = $this->realLead('4155550901');
+        $other = $this->realLead('4155550902');
+        DB::table('voice_bots')->insert(['organization_id' => $this->org, 'name' => 'Voice bot', 'ip' => '203.0.113.10', 'did' => '77777', 'campaign_id' => $this->campaign,
+            'active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $this->campaignVicidial(['auto_dial_level' => '2']);
+        $this->dialer()->tick();
+        self::assertCount(2, $this->dialed);
+        self::assertSame('77777', $this->dialed[0]['bot_did']);
+        $tracker = app(\App\Modules\CallControl\LiveCallTracker::class);
+        // A bot leg that did not answer, an agent's own call and another number change nothing.
+        $tracker->handle(['Event' => 'DialEnd', 'Channel' => 'PJSIP/connectivo-00000060', 'DestChannel' => 'PJSIP/trk-203-0-113-10-00000061', 'CallerIDNum' => '14155550901', 'DialStatus' => 'NOANSWER']);
+        $tracker->handle(['Event' => 'DialEnd', 'Channel' => 'PJSIP/1001-00000062', 'DestChannel' => 'PJSIP/trk-203-0-113-10-00000063', 'CallerIDNum' => '14155550901', 'DialStatus' => 'ANSWER']);
+        $this->assertDatabaseHas('auto_dial_attempts', ['lead_record_id' => $lead, 'outcome' => 'placed']);
+        // The customer picked up and the bot took the call: answered, the lead is on a call; the ring timer leaves it alone.
+        $tracker->handle(['Event' => 'DialEnd', 'Channel' => 'PJSIP/connectivo-00000060', 'DestChannel' => 'PJSIP/trk-203-0-113-10-00000061', 'CallerIDNum' => '14155550901', 'DialStatus' => 'ANSWER']);
+        $this->assertDatabaseHas('auto_dial_attempts', ['lead_record_id' => $lead, 'outcome' => 'answered']);
+        $this->assertDatabaseHas('lead_records', ['id' => $lead, 'dial_status' => 'INCALL']);
+        DB::table('auto_dial_attempts')->update(['created_at' => now()->subMinutes(2)]);
+        $this->dialer()->tick();
+        $this->assertDatabaseHas('auto_dial_attempts', ['lead_record_id' => $lead, 'outcome' => 'answered']);
+        $this->assertDatabaseHas('lead_records', ['id' => $other, 'dial_status' => 'NA']);
+        // A customer who picks up just after the ring timer closed the call still counts as answered.
+        $late = $this->realLead('4155550903');
+        DB::table('auto_dial_attempts')->insert(['organization_id' => $this->org, 'campaign_id' => $this->campaign, 'lead_record_id' => $late, 'number' => '14155550903',
+            'outcome' => 'no_answer', 'ring_seconds' => 28, 'created_at' => now()->subSeconds(40)]);
+        $tracker->handle(['Event' => 'DialEnd', 'Channel' => 'PJSIP/connectivo-00000064', 'DestChannel' => 'PJSIP/trk-203-0-113-10-00000065', 'CallerIDNum' => '14155550903', 'DialStatus' => 'ANSWER']);
+        $this->assertDatabaseHas('auto_dial_attempts', ['lead_record_id' => $late, 'outcome' => 'answered']);
+    }
 }
