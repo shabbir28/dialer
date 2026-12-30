@@ -63,6 +63,16 @@ final class BotHandoverTest extends WorkspaceTestCase
         $this->assertDatabaseHas('bot_handovers', ['organization_id' => $this->org, 'bot_id' => $this->bot, 'bot_name' => 'Voice bot', 'customer_tail' => '4155550123']);
     }
 
+    public function test_an_auto_dialed_customer_is_handed_to_the_queue_of_their_own_campaign(): void
+    {
+        $campaign = DB::table('campaigns')->insertGetId(['organization_id' => $this->org, 'code' => 'BOTCAMP', 'name' => 'Bot campaign', 'kind' => 'outreach', 'provider_key' => 'botcamp', 'current_version' => 0]);
+        $group = DB::table('campaigns')->insertGetId(['organization_id' => $this->org, 'code' => 'BOTGRP', 'name' => 'Bot group', 'kind' => 'outreach', 'provider_key' => 'botgrp', 'current_version' => 0, 'parent_id' => $campaign]);
+        DB::table('auto_dial_attempts')->insert(['organization_id' => $this->org, 'campaign_id' => $group, 'number' => '14155550123', 'outcome' => 'answered', 'ring_seconds' => 28, 'created_at' => now()->subMinute()]);
+        $this->liveCall('14155550123');
+        $this->handover()->assertOk()->assertJsonPath('data.queue', 'org'.$this->org.'a'.$campaign);
+        self::assertSame('org'.$this->org.'a'.$campaign, $this->sent[0]['queue'], 'a group\'s customer waits in its whole campaign\'s queue');
+    }
+
     public function test_the_token_the_address_and_the_bot_switch_are_all_checked(): void
     {
         $this->liveCall('14155550123');
