@@ -79,6 +79,10 @@ function CampaignRow({ campaign, options, url }: { campaign: CampaignSettings; o
     setRules(!!campaign.vicidial_rules)
   }, [campaign])
   const calls = options.dial_levels.find((l) => l.level === level)?.calls ?? 0
+  const same = (a: string[], b: string[]) => a.length === b.length && a.every((v) => b.includes(v))
+  // Only a row with changes of its own can be saved: a Save button never saves another campaign by mistake.
+  const dirty = level !== campaign.dial_level || Number(timeout) !== campaign.dial_timeout || !same(zones, campaign.time_zones) || !same(states, campaign.states)
+    || amd !== campaign.amd_enabled || rules !== !!campaign.vicidial_rules
   const toggle = (list: string[], value: string) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value])
   const save = useMutation({
     mutationFn: () =>
@@ -100,7 +104,8 @@ function CampaignRow({ campaign, options, url }: { campaign: CampaignSettings; o
           <div className="dset-name">
             <strong>{campaign.name}</strong>
             <span className={'dset-state' + (campaign.ringing > 0 ? ' on' : '')}>
-              <i /> {campaign.ringing > 0 ? campaign.ringing + ' ringing' : campaign.saved ? 'Idle' : 'Not configured'}{amd ? ' · AMD on' : ''}{rules ? ' · VICIdial rules' : ''}
+              <i /> {campaign.ringing > 0 ? campaign.ringing + ' ringing' : campaign.saved ? 'Idle' : 'Not configured'}{campaign.amd_enabled ? ' · AMD on' : ''}{campaign.vicidial_rules ? ' · VICIdial rules' : ''}
+              {dirty && <em className="dset-unsaved"> · Unsaved changes</em>}
             </span>
           </div>
         </td>
@@ -114,9 +119,11 @@ function CampaignRow({ campaign, options, url }: { campaign: CampaignSettings; o
           </button>
         </td>
         <td className="dset-act">
-          <Button variant="primary" disabled={save.isPending} onClick={() => save.mutate()}>
-            {save.isPending ? 'Saving…' : 'Save'}
-          </Button>
+          {dirty && (
+            <Button variant="primary" disabled={save.isPending} onClick={() => save.mutate()} title={'Save ' + campaign.name}>
+              {save.isPending ? 'Saving…' : 'Save'}
+            </Button>
+          )}
         </td>
       </tr>
       {open && (
@@ -172,9 +179,15 @@ function CampaignRow({ campaign, options, url }: { campaign: CampaignSettings; o
                   </span>
                 </label>
               </div>
-              <p className="dset-hint">
-                This campaign rings <b>{calls}</b> {calls === 1 ? 'call' : 'calls'} together (level {level}) and gives up after {timeout} seconds. Change the dial level and dial timeout on Call Monitoring.
-              </p>
+              <div className="dset-foot">
+                <p className="dset-hint">
+                  This campaign rings <b>{calls}</b> {calls === 1 ? 'call' : 'calls'} together (level {level}) and gives up after {timeout} seconds. Change the dial level and dial timeout on Call Monitoring.
+                </p>
+                {dirty && <span className="dset-unsaved">Unsaved changes</span>}
+                <Button variant="primary" disabled={save.isPending || !dirty} onClick={() => save.mutate()}>
+                  {save.isPending ? 'Saving…' : 'Save ' + campaign.name}
+                </Button>
+              </div>
             </div>
           </td>
         </tr>
