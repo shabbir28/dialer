@@ -83,6 +83,13 @@ final class LeadController
         });
     }
 
+    /** The List ID a new list gets when none is typed: the next free ID from 1001, as createList picks it. */
+    public function nextListId(LeadsRequest $request, int $organization): JsonResponse
+    {
+        DirectoryAccess::scope($request->user(), $organization);
+        return ApiResponse::success($request, ['list_id' => max(1000, (int) DB::table('lead_lists')->max('id')) + 1]);
+    }
+
     public function createList(LeadsRequest $request, int $organization): JsonResponse
     {
         $data = $this->access->change(

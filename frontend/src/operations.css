@@ -56,6 +56,7 @@ html:has(dialog[open]) { overflow-y: hidden; }
 
 /* One toolbar, with the table title and total aligned to its controls on wide screens. */
 .data-panel { display: grid; grid-template-columns: minmax(0, 1fr) auto; container-type: inline-size; }
+.data-panel + .data-panel { margin-top: 24px; }
 .data-panel > :not(.panel-heading):not(.table-toolbar) { grid-column: 1 / -1; }
 .data-panel > .panel-heading { justify-content: flex-start; gap: 8px; min-width: 0; border-bottom: 0; }
 .data-panel .meta-number {

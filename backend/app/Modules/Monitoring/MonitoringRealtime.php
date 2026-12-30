@@ -7,6 +7,7 @@ namespace App\Modules\Monitoring;
 use App\Modules\Provider\ProviderRead;
 use App\Modules\Provider\ProviderUnavailable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -256,6 +257,32 @@ final class MonitoringRealtime
             ->map(fn ($t): array => ['code' => $t->code, 'active' => 0, 'today' => 0])->all();
     }
 
+    /**
+     * An agent who transferred the call and sits in it with the customer and the person transferred to (the transfer was answered,
+     * or the agent merged the three). The start is remembered when first seen, so the row can turn green after ten seconds.
+     */
+    private function threeWaySeconds(int $organization, ?int $callId, Carbon $now): ?int
+    {
+        if ($callId === null) {
+            return null;
+        }
+        $warm = Cache::get('warm:'.$organization.':'.$callId);
+        $joined = false;
+        if (is_array($warm) && isset($warm['room'])) {
+            $consult = (string) ($warm['consult'] ?? 'PJSIP/'.($warm['extension'] ?? '').'-');
+            $joined = ! empty($warm['merged']) || collect((array) Cache::get('confbridge:'.$warm['room'], []))->contains(fn ($channel): bool => str_starts_with((string) $channel, $consult));
+        }
+        $key = 'three_way_since:'.$organization.':'.$callId;
+        if (! $joined) {
+            Cache::forget($key);
+
+            return null;
+        }
+        Cache::add($key, $now->timestamp, 7200);
+
+        return max(0, $now->timestamp - (int) Cache::get($key, $now->timestamp));
+    }
+
     private function agents(int $organization, ?object $selected, array $scopeIds, ?array $allowed, ?int $teamId, bool $hidePaused, Carbon $now): array
     {
         $since = $now->copy()->subSeconds(self::LOGGED_IN_SECONDS)->timestamp;
@@ -345,6 +372,7 @@ final class MonitoringRealtime
                 $phase = 'ringing';
                 $since = $ringing[$station];
             }
+            $callId = $station !== null ? ($openCall[$station] ?? null) : null;
             $rows[] = [
                 'id' => 'user:'.$member->id, 'station' => ($stations[$member->id] ?? '') ?: null, 'user' => $member->name, 'team' => $member->team,
                 'status' => match (true) { $phase === 'wrapup' => 'DISPO', in_array($phase, ['dialing', 'ringing'], true) => 'RINGING', $phase !== null => 'INCALL', default => $member->agent_paused ? 'PAUSED' : 'READY' }, 'phase' => $phase,
@@ -359,6 +387,8 @@ final class MonitoringRealtime
                 // Auto dialing only rings agents who are Active; the softphone reports its mode with a heartbeat.
                 'mode' => $member->agent_mode === 'active' && $member->agent_mode_seen_at !== null && Carbon::parse($member->agent_mode_seen_at)->gte($now->copy()->subSeconds(self::MODE_SECONDS)) ? 'active' : 'manual',
                 'dead_air' => $phase !== null && $phase !== 'wrapup' && $station !== null && isset($openCall[$station], $deadAir[$openCall[$station]]),
+                // Seconds the agent has been in a 3-way (the person the agent transferred to has joined), else null.
+                'three_way_seconds' => $phase === 'connected' ? $this->threeWaySeconds($organization, $callId, $now) : null,
             ];
         }
         // Agents reported by the provider (fresh observations only) appear beside signed-in members.

@@ -10,7 +10,7 @@
   --rt-link: #a5b4fc; --rt-accent: #7c83ff; --rt-good: #4cc882; --rt-bad: #ff7a80;
   background: radial-gradient(800px 320px at 8% 0%, #1b1d2e 0%, transparent 70%), radial-gradient(800px 360px at 100% 100%, #241a24 0%, transparent 70%), #111216;
 }
-.rt-bar, .rt-options, .rt-stats, .rt-live, .rt-table, /* Hovering a row keeps its status colour and text colour (the global row hover tint made white text unreadable). */
+/* Hovering a row keeps its status colour and text colour (the global row hover tint made white text unreadable). */
 :root:root .rt-table tbody tr.tone-ready:hover { background: #a9dede; color: #0e2a2a; filter: brightness(.93); }
 :root:root .rt-table tbody tr.tone-ready-1:hover { background: #1f1ff0; color: #fff; filter: brightness(.93); }
 :root:root .rt-table tbody tr.tone-ready-5:hover { background: #1a1a6e; color: #fff; filter: brightness(.93); }
@@ -26,7 +26,7 @@
 :root:root .rt-table tbody tr.tone-chat:hover { background: #ff6b6b; filter: brightness(.93); }
 :root:root .rt-table tbody tr.tone-email:hover { background: #ffa500; filter: brightness(.93); }
 :root:root .rt-table tbody tr.tone-notready:hover { background: #ffd6d6; filter: brightness(.93); }
-:root:root .rt-table tbody tr.tone-threeway:hover { background: #1e6b0a; filter: brightness(.93); }
+:root:root .rt-table tbody tr.tone-threeway:hover { background: #1e8c1e; color: #fff; filter: brightness(.93); }
 :root:root .rt-table tbody tr.tone-dead:hover { background: #000; color: #fff; filter: brightness(.93); }
 
 .rt-legend {
@@ -117,7 +117,7 @@
 .tone-chat, i.tone-chat { background: #ff6b6b; }
 .tone-email, i.tone-email { background: #ffa500; }
 .tone-notready, i.tone-notready { background: #ffd6d6; }
-.tone-threeway, i.tone-threeway { background: #1e6b0a; }
+.tone-threeway, i.tone-threeway { background: #1e8c1e; color: #fff; }
 .tone-dead, i.tone-dead { background: #000; color: #fff; }
 
 .rt-legend { display: grid; grid-auto-flow: column; grid-template-rows: repeat(5, auto); grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px 24px; padding: 8px 14px; font-size: 11px; }
@@ -183,3 +183,46 @@
 @media (max-width: 1100px) { .rt-split { grid-template-columns: minmax(0, 1fr); } }
 
 .rt-note { margin: 0 0 8px; padding: 6px 10px; border: 1px solid #b8c4d0; background: #eef3f8; font-size: 12px; }
+
+/* Dark theme: the shared button/label colours must not turn the page's own text dark on a dark panel. */
+:root[data-theme='dark']:root .rt-page .rt-back, :root[data-theme='dark']:root .rt-page .rt-title, :root[data-theme='dark']:root .rt-page .rt-title span,
+:root[data-theme='dark']:root .rt-page .rt-scope, :root[data-theme='dark']:root .rt-page .rt-scope b, :root[data-theme='dark']:root .rt-page .rt-dialer,
+:root[data-theme='dark']:root .rt-page .rt-count, :root[data-theme='dark']:root .rt-page .rt-inline, :root[data-theme='dark']:root .rt-page .rt-options { color: var(--rt-ink); }
+:root[data-theme='dark']:root .rt-page .rt-back, :root[data-theme='dark']:root .rt-page .rt-quick button { color: var(--rt-link); }
+
+/* Shorter agent rows. */
+:root:root .rt-table td { padding: 1px 8px; line-height: 1.25; }
+:root:root .rt-table th { padding: 4px 8px; }
+:root:root .rt-table .rt-listen-btn { width: 20px; height: 20px; }
+
+/* Compact panels; the colour key is one even block of four columns (dead air included). */
+:root:root .rt-legend { grid-template-rows: repeat(4, auto); grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px 20px; padding: 6px 14px; font-size: 12px; }
+:root:root .rt-legend div { gap: 6px; line-height: 1.2; }
+:root:root .rt-legend i { width: 26px; height: 11px; }
+:root:root .rt-bar { padding: 5px 12px; }
+:root:root .rt-options { padding: 4px 12px; }
+:root:root .rt-stats { padding: 6px 14px; gap: 8px; }
+:root:root .rt-stats dl { gap: 1px; font-size: 12px; }
+:root:root .rt-live { padding: 5px 14px; }
+:root:root .rt-grid { gap: 0 24px; }
+:root:root .rt-metric b { font-size: 24px; line-height: 1.05; }
+:root:root .rt-metric span { font-size: 13px; }
+:root:root .rt-table { padding: 5px 8px; }
+@media (max-width: 1100px) { :root:root .rt-legend { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-auto-flow: row; } }
+@media (max-width: 640px) { :root:root .rt-legend { grid-template-columns: 1fr; } }
+
+/* Light theme: the same teal as the rest of the app instead of indigo, and light buttons instead of heavy navy ones. */
+:root:not([data-theme='dark']):root .rt-page {
+  --rt-accent: #23808f; --rt-link: #1d6f7d; --rt-line: #b5cdd3; --rt-panel: #ffffff;
+  background: radial-gradient(800px 320px at 8% 0%, #d9eef1 0%, transparent 70%), radial-gradient(800px 360px at 100% 100%, #e6f1ef 0%, transparent 70%), #eaf3f4;
+}
+:root:not([data-theme='dark']):root .rt-page .rt-quick button, :root:not([data-theme='dark']):root .rt-page .rt-reload {
+  background: #ffffff; color: #17606d; border: 1px solid #7fb8c4;
+}
+:root:not([data-theme='dark']):root .rt-page .rt-quick button:hover, :root:not([data-theme='dark']):root .rt-page .rt-reload:hover:not(:disabled) { background: #e3f3f6; color: #0f4c58; border-color: #23808f; }
+:root:not([data-theme='dark']):root .rt-page .rt-quick button.is-on { background: linear-gradient(180deg, var(--btn-primary-1), var(--btn-primary-2)); border-color: var(--btn-primary-2); color: #fff; }
+:root:not([data-theme='dark']):root .rt-page select { border-color: #7fb8c4; }
+:root:not([data-theme='dark']):root .rt-page select:disabled { background-color: #eef4f5; color: #6b8087; border-color: #c5d6da; }
+:root:not([data-theme='dark']):root .rt-table th { background: #e3f1f3; color: #123a43; border-bottom-color: #9cc5ce; }
+:root:not([data-theme='dark']):root .rt-metric b { color: #23808f; }
+:root:not([data-theme='dark']):root .rt-page :is(.rt-bar, .rt-options, .rt-stats, .rt-live, .rt-table, .rt-legend) { background: #ffffff; border-color: #b5cdd3; }

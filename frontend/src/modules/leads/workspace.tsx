@@ -245,7 +245,7 @@ export function Leads() {
       {editable&&<Button onClick={()=>setForm('file')}>Import file</Button>}
       {list&&<Button disabled={exporting} onClick={()=>void exportLeads(list)}>Export</Button>}
     </PageHeader>
-    {!list ? <>
+    {!list ? <div className="ll-merged">
       <section className="panel list-source" aria-label="Dialer source">
         <div><strong>Agents work on</strong>
           <p className="list-note">{source.data==='bots'?'Calls the bots transfer to them. Lead lists are not dialed.'
@@ -279,9 +279,6 @@ export function Leads() {
             <select className="ll-subselect" aria-label={'Dial order for '+row.name} title="Dial order"
               value={row.summary?.dial_order??'top'} disabled={!canManage||listStatus(row)==='Archived'||toggling===row.id} onChange={event=>void setDialOrder(row,event.target.value as 'top'|'random')}>
               <option value="top">In order</option><option value="random">Random</option></select></div>},
-          {id:'consent',label:'Consent',value:row=>row.summary?.consent?.attested?'Attested':'Not attested',render:row=><span className="nowrap">
-            {row.summary?.consent?.attested?<span className="ll-chip ok" title={row.summary.consent.evidence??''}>Attested</span>:<span className="ll-chip warn">Not attested</span>}
-          </span>},
           {id:'campaign',label:'Campaign · group · vendor',value:row=>row.summary?.campaign??'Not on a campaign',render:row=>{const open=listStatus(row)!=='Archived'
             // The list's campaign, and under it a user group of that campaign only (or the whole campaign).
             const chosen=liveCampaigns.find(item=>item.id===row.summary?.campaign_id)
@@ -314,7 +311,7 @@ export function Leads() {
             ...(canManage?[{label:'Delete list',icon:Trash2,danger:true,run:()=>{setDeleteError('');setDeleting(row)}}]:[]),
           ]}/>},
         ]}/>
-    </> : <>
+    </div> : <>
       {list.summary?.description&&<p className="list-note">{list.summary.description}</p>}
       <Tabs label="Lead list details" value={tab} onChange={setTab}
         tabs={[{id:'Overview',label:'Overview'},{id:'Leads',label:'Leads · '+(list.summary?.leads??0)},

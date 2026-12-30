@@ -59,7 +59,11 @@ function SettingsForm({kind,id,duplicateId,name,code:storedCode,writable,close,s
   const [tab,setTab]=useState(first)
   const [recordName,setName]=useState(name??'')
   const [code,setCode]=useState(storedCode??'')
-  const [newListId,setNewListId]=useState('')
+  // A new list shows the next free List ID; the member may type another one instead.
+  const [typedListId,setNewListId]=useState<string|null>(null)
+  const nextListId=useQuery({queryKey:['next-list-id',base],enabled:kind==='list'&&!id&&writable,staleTime:0,
+    queryFn:({signal})=>apiRequest<{list_id:number}>(base+'/next-id',{signal}).then(response=>response.data.list_id)})
+  const newListId=typedListId??(nextListId.data?String(nextListId.data):'')
   const [number,setNumber]=useState(storedCode?.match(/^did_([1-9][0-9]{6,14})$/)?.[1]??'')
   const [custom,setCustom]=useState('')
   const [prefs,setPrefs]=useState<Settings>(()=>kind==='did'?{
@@ -119,7 +123,8 @@ function SettingsForm({kind,id,duplicateId,name,code:storedCode,writable,close,s
       if(kind==='list'&&ownWindow&&(!prefs.opens||!prefs.closes||!prefs.timezone)) {
         setTab('Calling window');setError('Choose a time zone, start time and end time.');return
       }
-      const wantedId=newListId.trim()
+      // An untouched suggestion is left to the server, which gives the next free ID even if another list took this one meanwhile.
+      const wantedId=typedListId===null?'':newListId.trim()
       if(kind==='list'&&!id&&wantedId&&(!/^\d+$/.test(wantedId)||Number(wantedId)<1001)){
         setTab(first);setError('A List ID is a whole number from 1001 up. Leave it empty to get the next free one.');return
       }

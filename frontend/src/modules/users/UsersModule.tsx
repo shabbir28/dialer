@@ -622,6 +622,14 @@ function AddUser({ rows, onDone, preset, editing }: { rows: Row[]; onDone: (id: 
   const [inboundDid, setInboundDid] = useState('')
   const [outboundDid, setOutboundDid] = useState('')
   const [extension, setExtension] = useState('')
+  const myDids = useUserDids().get(editing?.id ?? 0)
+  // Editing: the person's own numbers are filled in once, as digits; only a changed box is sent.
+  const [didsLoaded, setDidsLoaded] = useState<{ inbound: string; outbound: string } | null>(null)
+  useEffect(() => {
+    if (!editing || !myDids || didsLoaded) return
+    const first = { inbound: (myDids.inbound[0] ?? '').replace(/\D/g, ''), outbound: (myDids.outbound ?? '').replace(/\D/g, '') }
+    setDidsLoaded(first); setInboundDid(first.inbound); setOutboundDid(first.outbound)
+  }, [editing, myDids, didsLoaded])
   const [extensionTouched, setExtensionTouched] = useState(false)
   const [customRole, setCustomRole] = useState(editing?.role.startsWith('custom:') ? editing.role : '')
   const customRoles = usePlatformRoles()
@@ -667,9 +675,15 @@ function AddUser({ rows, onDone, preset, editing }: { rows: Row[]; onDone: (id: 
       if (email.trim() !== editing!.email) changes.email = email.trim()
       if (password) changes.password = password
       if (Object.keys(changes).length) await apiRequest('/api/v1/identity/users/' + editing!.id, { method: 'PATCH', body: JSON.stringify(changes) })
+      const numbers: Record<string, string> = {}
+      if (didsLoaded && works && !isLead) {
+        if (inboundDid.replace(/\D/g, '') !== didsLoaded.inbound) numbers.inbound_did = inboundDid.replace(/\D/g, '')
+        if (outboundDid.replace(/\D/g, '') !== didsLoaded.outbound) numbers.outbound_did = outboundDid.replace(/\D/g, '')
+      }
+      if (orgId && Object.keys(numbers).length) await apiRequest('/api/v1/organizations/' + orgId + '/user-dids/' + editing!.id, { method: 'PUT', body: JSON.stringify(numbers) })
       if (input.targets && orgId) await apiRequest('/api/v1/organizations/' + orgId + '/campaign-assignments/' + editing!.id, { method: 'PUT', body: JSON.stringify({ campaign_ids: input.targets }) })
     },
-    onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['identity'] }); await cache.invalidateQueries({ queryKey: ['campaign-assignments'] }); notify('Saved ' + name.trim()); onDone(editing!.id) },
+    onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['identity'] }); await cache.invalidateQueries({ queryKey: ['unassigned-dids'] }); await cache.invalidateQueries({ queryKey: ['campaign-assignments'] }); notify('Saved ' + name.trim()); onDone(editing!.id) },
   })
   const busy = create.isPending || edit.isPending
   const roleName = (code: string) => customRoles.data?.find((r) => r.role === code)?.name ?? ''
@@ -765,7 +779,14 @@ function AddUser({ rows, onDone, preset, editing }: { rows: Row[]; onDone: (id: 
             {editing && (
               <>
                 <Field label="Extension" hint="The line this person calls with. Change it under Carriers → Extensions."><input disabled value={ownLine ? String(ownLine.fields.number ?? '') : lines.isPending ? 'Loading…' : 'None'} /></Field>
-                <Field label="Numbers" hint="The inbound and outbound numbers of this person. Change them under Carriers."><input disabled value={(editing.dids ?? []).map((d) => d.number).join(', ') || 'None'} /></Field>
+                <Field label="Inbound DID" hint={ownLine ? 'Calls to this number ring the extension. Choose a free number or type a new one (it joins the DID inventory). Empty removes it.' : 'This person has no extension yet.'}>
+                  <input list="free-dids-in" inputMode="tel" maxLength={20} disabled={!ownLine} value={inboundDid} placeholder={myDids ? 'None' : 'Loading…'} autoComplete="off" onChange={(e) => setInboundDid(e.target.value)} />
+                  <datalist id="free-dids-in">{(freeDids.data ?? []).map((d) => <option key={d.number} value={d.number}>{d.display}{d.label ? ' · ' + d.label : ''}</option>)}</datalist>
+                </Field>
+                <Field label="Outbound DID" hint="The caller ID shown when this extension dials out. Choose a free number or type a new one. Empty removes it.">
+                  <input list="free-dids-out" inputMode="tel" maxLength={20} disabled={!ownLine} value={outboundDid} placeholder={myDids ? 'None' : 'Loading…'} autoComplete="off" onChange={(e) => setOutboundDid(e.target.value)} />
+                  <datalist id="free-dids-out">{(freeDids.data ?? []).map((d) => <option key={d.number} value={d.number}>{d.display}{d.label ? ' · ' + d.label : ''}</option>)}</datalist>
+                </Field>
               </>
             )}
             {!editing && <><Field label="Extension" hint="The next free extension is filled in. Type another number to use it; one that belongs to another user is refused.">

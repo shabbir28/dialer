@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration;
 
 use App\Modules\Identity\User;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -228,6 +229,43 @@ final class MonitoringRealtimeTest extends WorkspaceTestCase
         // A long call the call server has been quiet about still counts once, from the softphone.
         DB::table('call_records')->where('id', $call)->update(['last_event_at' => now()->subMinutes(5)]);
         $this->getJson($path)->assertOk()->assertJsonPath('data.live.active_calls', 1)->assertJsonPath('data.live.ringing', 0);
+    }
+
+    public function test_an_agent_in_a_3_way_shows_the_seconds_since_the_person_transferred_to_joined(): void
+    {
+        [$super, $org] = $this->member();
+        $agent = User::create(['email' => Str::uuid().'@example.test', 'name' => 'Warm', 'password' => Str::random(36), 'platform_role' => 'agent'])->refresh();
+        DB::table('organization_memberships')->insert(['organization_id' => $org->id, 'user_id' => $agent->id, 'role' => 'viewer', 'agent_paused' => false]);
+        DB::table('sessions')->insert(['id' => Str::random(40), 'user_id' => $agent->id, 'payload' => '', 'last_activity' => now()->timestamp]);
+        DB::table('configuration_records')->insert(['organization_id' => $org->id, 'kind' => 'extension-profiles', 'name' => 'Line 1005', 'version' => 1, 'created_at' => now(), 'updated_at' => now(),
+            'fields' => json_encode(['assigned_user_id' => $agent->id, 'number' => '1005', 'status' => 'Active', 'softphone' => 'Yes'])]);
+        $path = '/api/v1/organizations/'.$org->id.'/monitoring/realtime';
+        $call = DB::table('call_records')->insertGetId(['organization_id' => $org->id, 'correlation_id' => 'tw1', 'state' => 'active', 'direction' => 'outbound', 'customer_number' => '15550102777',
+            'started_at' => now()->subMinute(), 'last_event_at' => now(), 'leg_count' => 2, 'has_gaps' => false]);
+        DB::table('call_legs')->insert([
+            ['call_id' => $call, 'leg_ref' => 'PJSIP/trk-1-2-3-4-000000c4', 'state' => 'active', 'started_at' => now()->subMinute(), 'answered_at' => now()->subMinute()],
+            ['call_id' => $call, 'leg_ref' => 'PJSIP/1005-000000c5', 'state' => 'active', 'started_at' => now()->subMinute(), 'answered_at' => now()->subMinute()],
+        ]);
+        $this->asMember($agent);
+        $this->putJson('/api/v1/organizations/'.$org->id.'/softphone/call-state', ['phase' => 'connected'])->assertOk();
+        $this->asMember($super);
+        // A call without a transfer is an ordinary call.
+        $this->assertNull($this->getJson($path)->assertOk()->json('data.agents.0.three_way_seconds'));
+
+        // The transfer is consulting and the person has not joined yet: still an ordinary call.
+        Cache::put('warm:'.$org->id.':'.$call, ['room' => 'c-abc', 'extension' => '1006', 'consult' => 'PJSIP/1006-', 'merged' => false, 'hidden' => false], 600);
+        $this->assertNull($this->getJson($path)->assertOk()->json('data.agents.0.three_way_seconds'));
+
+        // The person transferred to answers and joins the room: the agent is in a 3-way and the timer starts.
+        Cache::put('confbridge:c-abc', ['PJSIP/trk-1-2-3-4-000000c4', 'PJSIP/1005-000000c5', 'PJSIP/1006-000000c6'], 600);
+        $this->assertSame(0, $this->getJson($path)->assertOk()->json('data.agents.0.three_way_seconds'));
+        Cache::put('three_way_since:'.$org->id.':'.$call, now()->subSeconds(25)->timestamp, 600);
+        $this->assertGreaterThanOrEqual(25, $this->getJson($path)->assertOk()->json('data.agents.0.three_way_seconds'));
+
+        // The transfer ends (cancelled or finished): back to an ordinary call, and the timer is forgotten.
+        Cache::forget('warm:'.$org->id.':'.$call);
+        $this->assertNull($this->getJson($path)->assertOk()->json('data.agents.0.three_way_seconds'));
+        $this->assertFalse(Cache::has('three_way_since:'.$org->id.':'.$call));
     }
 
     public function test_the_ready_timer_counts_from_the_last_call_end_or_saved_disposition(): void
