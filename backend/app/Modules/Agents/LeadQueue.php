@@ -89,8 +89,11 @@ final class LeadQueue
         $callLimit = (int) $s['call_count_limit'];
         $dailyLimit = (int) $s['daily_call_count_limit'];
 
-        // The campaign's Lead Filter: only leads whose fields satisfy every condition of the filter are dialed.
-        $filter = LeadFilterController::rulesFor($organization, $s['lead_filter_id']);
+        // The campaign's Lead Filter: only leads that satisfy its Filter SQL (or, an older filter, every condition) are dialed.
+        $condition = LeadFilterController::conditionFor($organization, $s['lead_filter_id']);
+        $filter = $condition === null || $condition['sql'] !== null ? null : $condition['rules'];
+        $passing = $condition === null || $condition['sql'] === null ? null
+            : DB::table('lead_records as r')->whereIn('r.id', $records->keys()->all() ?: [0])->whereRaw($condition['sql'])->pluck('r.id')->flip()->all();
         // The campaign's Local Call Time: a lead is dialed only while its own local time is inside the call time (its state call time, a holiday).
         $zone = CallTimeSchedule::organizationZone($organization);
         $dnc = \App\Modules\Compliance\DncNumbers::all($organization) + \App\Modules\Compliance\DncNumbers::blacklisted($organization) + \App\Modules\Compliance\DncNumbers::forCampaign($organization, $engine['campaign_id'], $s);   // internal list, the blacklisted numbers and the campaign DNC lists
@@ -106,7 +109,7 @@ final class LeadQueue
                 continue;   // the list's Expiration Date has passed
             }
             $attributes = json_decode((string) $record->attributes, true) ?: [];
-            if ($filter !== null && ! LeadFilterMatcher::matches($attributes, $filter)) {
+            if (($filter !== null && ! LeadFilterMatcher::matches($attributes, $filter)) || ($passing !== null && ! isset($passing[(int) $record->id]))) {
                 continue;
             }
             if (! $this->callTimes->open($organization, $callTime, $attributes['state'] ?? null, $now->utc(), $zone)) {

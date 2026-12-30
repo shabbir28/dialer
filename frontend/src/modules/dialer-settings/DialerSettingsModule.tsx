@@ -1,3 +1,4 @@
+import { FiltersPanel } from '../filters/FiltersModule'
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
@@ -310,7 +311,7 @@ function Hopper({ url }: { url: string }) {
 export function DialerSettings() {
   const { orgId } = useWorkspace(),
     [params, setParams] = useSearchParams()
-  const tab = params.get('tab') === 'hopper' ? 'hopper' : 'settings'
+  const tab = params.get('tab') === 'hopper' ? 'hopper' : params.get('tab') === 'settings' ? 'settings' : 'filters'
   const url = '/api/v1/organizations/' + orgId + '/dialer-settings'
   const settings = useQuery({
     queryKey: ['dialer-settings', orgId],
@@ -320,12 +321,15 @@ export function DialerSettings() {
   if (!orgId) return <EmptyState title="Select an organization" />
   return (
     <div className="sc dset-page">
-      <PageHeader title="Dialer Settings" description="Time zones and states for each whole campaign, and the live hopper. Dial level and dial timeout are on Call Monitoring." />
-      <nav className="sc-tabs" aria-label="Dialer settings screens">
-        <button type="button" className={tab === 'settings' ? 'on' : ''} onClick={() => setParams({})}>Campaign settings</button>
+      <PageHeader title="Filters" description="Lead filters (VICIdial Filter SQL) a campaign uses as its Lead Filter, each campaign's time zones, states and dialing switches, and the live hopper." />
+      <nav className="sc-tabs" aria-label="Filters screens">
+        <button type="button" className={tab === 'filters' ? 'on' : ''} onClick={() => setParams({})}>Filters</button>
+        <button type="button" className={tab === 'settings' ? 'on' : ''} onClick={() => setParams({ tab: 'settings' })}>Campaign settings</button>
         <button type="button" className={tab === 'hopper' ? 'on' : ''} onClick={() => setParams({ tab: 'hopper' })}>Hopper (live)</button>
       </nav>
-      {tab === 'hopper' ? (
+      {tab === 'filters' ? (
+        <FiltersPanel />
+      ) : tab === 'hopper' ? (
         <Hopper url={url} />
       ) : settings.isLoading ? (
         <Skeleton />

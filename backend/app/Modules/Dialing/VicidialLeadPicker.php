@@ -106,6 +106,11 @@ final class VicidialLeadPicker
             $query->whereRaw("(select count(*) from auto_dial_attempts a where a.lead_record_id = r.id and a.outcome <> 'refused' and a.created_at >= ?) < ?",
                 [$now->startOfDay()->utc()->toIso8601String(), $limitDay]);
         }
+        // The Lead Filter's Filter SQL is part of the query, as VICIdial's hopper adds it; an older condition-list filter is checked below.
+        $condition = LeadFilterController::conditionFor($organization, (string) $s['lead_filter_id']);
+        if ($condition !== null && $condition['sql'] !== null) {
+            $query->whereRaw($condition['sql']);
+        }
         $random = $this->order($query, (string) $s['lead_order'], (string) $s['lead_order_secondary']);
         $take = max($limit * 4, 40);
         $rows = collect();
@@ -123,7 +128,7 @@ final class VicidialLeadPicker
             $rows = $query->limit($take)->get(['r.id', 'r.attributes']);
         }
 
-        $filter = LeadFilterController::rulesFor($organization, (string) $s['lead_filter_id']);
+        $filter = $condition === null || $condition['sql'] !== null ? null : $condition['rules'];
         $callTime = (string) $s['local_call_time'];
         $zone = CallTimeSchedule::organizationZone($organization);
         $found = collect();

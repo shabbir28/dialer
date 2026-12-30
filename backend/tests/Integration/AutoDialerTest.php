@@ -982,4 +982,20 @@ final class AutoDialerTest extends WorkspaceTestCase
         $this->assertDatabaseHas('lead_records', ['id' => $lead, 'dial_status' => 'DROP']);
         self::assertSame(100.0, \App\Modules\Dialing\AdaptiveDialLevel::dropPercent($this->org, [$this->campaign]));
     }
+
+    public function test_with_vicidial_rules_only_the_leads_the_filter_sql_lets_through_are_dialed(): void
+    {
+        config(['dialer.auto_dial.any_number' => true]);
+        $this->attest();
+        $this->online('active');
+        $this->vicidialRules(true);
+        $this->asMember($this->super);
+        $this->postJson('/api/v1/organizations/'.$this->org.'/filters', ['code' => 'AREA-415', 'name' => 'Area 415', 'sql' => "LEFT(phone_number,3) IN ('415')"])->assertCreated();
+        $this->campaignVicidial(['dial_statuses' => 'NEW -', 'lead_filter_id' => 'AREA-415']);
+        $this->realLead('2125551101');
+        $this->realLead('4155551102');
+        $this->realLead('3055551103');
+        $this->dialer()->tick();
+        self::assertSame(['14155551102'], $this->dialedNumbers(), 'only the 415 lead passes the Lead Filter');
+    }
 }

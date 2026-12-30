@@ -28,7 +28,7 @@ export const managementMenu = [
   },
   { name: 'VICIdial', links: [['/vicidial', 'VICIdial']] },
   { name: 'Lead Vendors', links: [['/lead-vendors', 'Lead Vendors']] },
-  { name: 'Dialer Settings', links: [['/dialer-settings', 'Dialer Settings']] },
+  { name: 'Filters', links: [['/dialer-settings', 'Filters']] },
   { name: 'AMD', links: [['/amd', 'AMD']] },
   {
     name: 'Outbound',
@@ -131,6 +131,8 @@ export const sidebarHidden = new Set([
   '/soundboards', '/global-settings',
   // Campaign screens with nothing set up in production (owner decision, 30 December 2026); their rules still apply if ever used.
   '/dial-settings', '/state-call-times', '/dialing-aids',
+  // The Filters page (formerly Dialer Settings) has the filters as its first tab.
+  '/filters',
 ])
 export const sidebarLinks = (group: { links: [string, string][] }) => group.links.filter(([path]) => !sidebarHidden.has(path))
 

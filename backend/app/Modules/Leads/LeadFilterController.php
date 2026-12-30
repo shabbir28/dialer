@@ -92,6 +92,14 @@ final class LeadFilterController
         $campaign = \App\Modules\Workspace\ConfigurationRecord::where('organization_id', $organization)->where('kind', 'list-preferences')
             ->where('name', (string) $list->id)->value('fields->campaign_id');
         abort_unless(app(\App\Modules\Campaigns\CampaignAccess::class)->allows($request->user(), $organization, $campaign), 404);
+        $condition = self::conditionFor($organization, $filter->code);
+        if (($condition['sql'] ?? null) !== null) {
+            $leads = DB::table('lead_records as r')->where('r.organization_id', $organization)->where('r.list_id', $list->id)->whereNull('r.deleted_at');
+            $total = (clone $leads)->count();
+            $matched = $leads->whereRaw($condition['sql'])->count();
+
+            return ApiResponse::success($request, ['list_id' => $list->id, 'matched' => $matched, 'total' => $total]);
+        }
         $matched = 0;
         $total = 0;
         $rules = json_decode((string) $filter->rules, true) ?: [];
@@ -103,23 +111,50 @@ final class LeadFilterController
         return ApiResponse::success($request, ['list_id' => $list->id, 'matched' => $matched, 'total' => $total]);
     }
 
-    /** The conditions of a campaign's Lead Filter, or null for none ("NONE") or one that no longer exists. */
-    public static function rulesFor(int $organization, string $code): ?array
+
+    /** @return array<string, mixed> */
+    private function values(array $input): array
+    {
+        $sql = trim((string) ($input['sql'] ?? ''));
+        if ($sql !== '') {
+            try {
+                VicidialFilterSql::compile($sql);
+            } catch (\InvalidArgumentException $problem) {
+                throw ValidationException::withMessages(['sql' => [$problem->getMessage()]]);
+            }
+        } elseif (($input['rules'] ?? []) === []) {
+            throw ValidationException::withMessages(['sql' => ['Write the filter SQL.']]);
+        }
+
+        return ['name' => $input['name'], 'comments' => $input['comments'] ?? null, 'user_group_id' => $input['user_group_id'] ?? null,
+            'sql' => $sql === '' ? null : $sql, 'rules' => json_encode($sql === '' ? $input['rules'] : []), 'updated_at' => now()];
+    }
+
+    /**
+     * A campaign's Lead Filter: its Filter SQL as a condition on lead_records as r, or (an older filter) its condition list.
+     * Null for none ("NONE") or one that no longer exists. A Filter SQL that cannot be read lets no lead through.
+     *
+     * @return array{sql: ?string, rules: list<array{field: string, operator: string, values: list<string>}>}|null
+     */
+    public static function conditionFor(int $organization, string $code): ?array
     {
         $code = trim($code);
         if ($code === '' || strtoupper($code) === 'NONE') {
             return null;
         }
-        $rules = DB::table('lead_filters')->where('organization_id', $organization)->where('code', $code)->value('rules');
+        $filter = DB::table('lead_filters')->where('organization_id', $organization)->where('code', $code)->first(['sql', 'rules']);
+        if ($filter === null) {
+            return null;
+        }
+        if (trim((string) $filter->sql) !== '') {
+            try {
+                return ['sql' => VicidialFilterSql::compile((string) $filter->sql)[0], 'rules' => []];
+            } catch (\InvalidArgumentException) {
+                return ['sql' => 'FALSE', 'rules' => []];
+            }
+        }
 
-        return $rules === null ? null : json_decode((string) $rules, true);
-    }
-
-    /** @return array<string, mixed> */
-    private function values(array $input): array
-    {
-        return ['name' => $input['name'], 'comments' => $input['comments'] ?? null, 'user_group_id' => $input['user_group_id'] ?? null,
-            'rules' => json_encode($input['rules']), 'updated_at' => now()];
+        return ['sql' => null, 'rules' => json_decode((string) $filter->rules, true) ?: []];
     }
 
     private function checkGroup(int $organization, ?int $group): void
@@ -144,7 +179,7 @@ final class LeadFilterController
 
     private function find(LeadFilterRequest $request, int $organization, string $code): object
     {
-        abort_unless(preg_match('/^[A-Za-z0-9_]{1,20}$/D', $code) === 1, 404);
+        abort_unless(preg_match('/^[A-Za-z0-9_-]{1,20}$/D', $code) === 1, 404);
 
         return $this->visible($request, $organization)->where('f.code', $code)->firstOrFail($this->columns());
     }
@@ -152,13 +187,13 @@ final class LeadFilterController
     /** @return list<string> */
     private function columns(): array
     {
-        return ['f.id', 'f.code', 'f.name', 'f.comments', 'f.user_group_id', 't.name as user_group', 'f.rules', 'f.revision', 'f.updated_at'];
+        return ['f.id', 'f.code', 'f.name', 'f.comments', 'f.user_group_id', 't.name as user_group', 'f.rules', 'f.sql', 'f.revision', 'f.updated_at'];
     }
 
     private function row(object $f): array
     {
         return ['code' => $f->code, 'name' => $f->name, 'comments' => $f->comments, 'user_group_id' => $f->user_group_id === null ? null : (int) $f->user_group_id,
-            'user_group' => $f->user_group, 'rules' => json_decode((string) $f->rules, true), 'revision' => (int) $f->revision,
+            'user_group' => $f->user_group, 'sql' => $f->sql, 'rules' => json_decode((string) $f->rules, true), 'revision' => (int) $f->revision,
             'updated_at' => \Carbon\CarbonImmutable::parse($f->updated_at)->toIso8601String()];
     }
 }

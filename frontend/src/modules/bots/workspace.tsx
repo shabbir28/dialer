@@ -284,7 +284,7 @@ function BotSettings() {
       <section className="panel bots-plan">
         <h2>Flow</h2>
         <ul>
-          <li><strong>Dialer calls the customer</strong><span>The campaign&apos;s hopper rings the numbers as set in Dialer Settings (level, timeout, time zones, states).</span></li>
+          <li><strong>Dialer calls the customer</strong><span>The campaign&apos;s hopper rings the numbers as set on Filters and Call Monitoring (level, timeout, time zones, states).</span></li>
           <li><strong>Bot talks first</strong><span>When the customer answers, the call goes to the campaign&apos;s bot (the bot that is On and has a DID).</span></li>
           <li><strong>Hand over to an agent</strong><span>When the bot is done, the customer is connected to a free agent of the campaign.</span></li>
         </ul>
