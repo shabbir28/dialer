@@ -706,4 +706,20 @@ final class AutoDialerTest extends WorkspaceTestCase
         self::assertArrayNotHasKey('org'.$this->org.'a'.$group, $sections, 'a group has no queue of its own: it follows its campaign');
         self::assertEqualsCanonicalizing(['PJSIP/1001', 'PJSIP/1002'], $sections['org'.$this->org.'support'], 'the workspace queue is unchanged');
     }
+
+    public function test_a_machine_in_a_campaigns_own_queue_is_recorded_like_one_in_the_workspace_queue(): void
+    {
+        $this->online('active');
+        $lead = $this->lead(self::LAB);
+        $this->dialer()->tick();
+        $tracker = app(\App\Modules\CallControl\LiveCallTracker::class);
+        $event = ['Event' => 'UserEvent', 'UserEvent' => 'AmdMachine', 'Queue' => 'org'.$this->org.'a'.$this->campaign, 'Number' => '12092592594'];
+        $tracker->handle(['Queue' => 'org999999a'.$this->campaign] + $event);
+        $this->assertDatabaseHas('auto_dial_attempts', ['lead_record_id' => $lead, 'outcome' => 'placed']);
+        $tracker->handle($event);
+        $this->assertDatabaseHas('auto_dial_attempts', ['lead_record_id' => $lead, 'outcome' => 'machine', 'disposition' => 'Answering machine']);
+        // The AMD screen's result of the same call is kept for this workspace and campaign.
+        $tracker->handle(['Event' => 'UserEvent', 'UserEvent' => 'AmdResult', 'Kind' => 'auto', 'Queue' => 'org'.$this->org.'a'.$this->campaign, 'Number' => '12092592594', 'Status' => 'MACHINE', 'Cause' => 'LONGGREETING']);
+        $this->assertDatabaseHas('amd_results', ['organization_id' => $this->org, 'campaign_id' => $this->campaign, 'status' => 'MACHINE']);
+    }
 }

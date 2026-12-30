@@ -65,7 +65,8 @@ final class LiveCallTracker
 
             return;
         }
-        if (($event['UserEvent'] ?? '') !== 'AmdMachine' || preg_match('/^org([1-9][0-9]*)support$/D', (string) ($event['Queue'] ?? ''), $match) !== 1) {
+        // The workspace queue, or a campaign's own auto dialer queue (VICIdial rules).
+        if (($event['UserEvent'] ?? '') !== 'AmdMachine' || preg_match('/^org([1-9][0-9]*)(?:support|a[1-9][0-9]*)$/D', (string) ($event['Queue'] ?? ''), $match) !== 1) {
             return;
         }
         $digits = preg_replace('/\D/', '', (string) ($event['Number'] ?? '')) ?? '';
@@ -94,7 +95,7 @@ final class LiveCallTracker
     {
         $kind = (string) ($event['Kind'] ?? '');
         $status = strtoupper((string) ($event['Status'] ?? ''));
-        $organization = preg_match('/^org([1-9][0-9]*)support$/D', (string) ($event['Queue'] ?? ''), $match) === 1 ? (int) $match[1] : (int) ($event['Org'] ?? 0);
+        $organization = preg_match('/^org([1-9][0-9]*)(?:support|a[1-9][0-9]*)$/D', (string) ($event['Queue'] ?? ''), $match) === 1 ? (int) $match[1] : (int) ($event['Org'] ?? 0);
         if (! in_array($kind, ['auto', 'manual'], true) || ! in_array($status, ['HUMAN', 'MACHINE', 'UNSURE'], true) || $organization < 1 || ! DB::table('organizations')->where('id', $organization)->exists()) {
             return;
         }
