@@ -1083,11 +1083,13 @@ final class AutoDialerTest extends WorkspaceTestCase
             $tracker->handle(['Event' => 'DialEnd', 'Channel' => 'PJSIP/connectivo-000000'.$n, 'DestChannel' => 'PJSIP/trk-203-0-113-20-000001'.$n,
                 'CallerIDNum' => $number, 'DialStatus' => 'ANSWER']);
         }
-        // It hands two over to the agents (the customer joins the campaign's queue) and an agent answers one of them.
+        // It hands two over to the agents: the bot calls the hand-over number itself with the customer's number as its caller ID, and
+        // that call joins the campaign's queue (as the production bot does). An agent answers one of them; the other rings out.
         foreach (['14155550911' => '70', '14155550912' => '71'] as $number => $n) {
-            $tracker->handle(['Event' => 'QueueCallerJoin', 'Queue' => $queue, 'Linkedid' => '17650000'.$n.'.1', 'Channel' => 'PJSIP/connectivo-000000'.$n, 'CallerIDNum' => $number]);
+            $tracker->handle(['Event' => 'QueueCallerJoin', 'Queue' => $queue, 'Linkedid' => '17650000'.$n.'.9', 'Channel' => 'PJSIP/trk-203-0-113-20-000002'.$n, 'CallerIDNum' => $number]);
         }
-        $tracker->handle(['Event' => 'DialEnd', 'Channel' => 'PJSIP/connectivo-00000070', 'DestChannel' => 'PJSIP/1001-00000080', 'CallerIDNum' => '14155550911', 'DialStatus' => 'ANSWER']);
+        $tracker->handle(['Event' => 'DialEnd', 'Channel' => 'PJSIP/trk-203-0-113-20-00000271', 'DestChannel' => 'PJSIP/1001-00000081', 'CallerIDNum' => '14155550912', 'DialStatus' => 'NOANSWER']);
+        $tracker->handle(['Event' => 'DialEnd', 'Channel' => 'PJSIP/trk-203-0-113-20-00000270', 'DestChannel' => 'PJSIP/1001-00000080', 'CallerIDNum' => '14155550911', 'DialStatus' => 'ANSWER']);
 
         $this->asMember($this->super);
         $url = '/api/v1/organizations/'.$this->org.'/bots';

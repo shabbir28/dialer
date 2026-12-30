@@ -411,8 +411,9 @@ final class LiveCallTracker
     }
 
     /**
-     * An agent's phone answered an auto-dialed customer from the queue (the customer's channel dialed the agent's extension): the
-     * call reached an agent. For a call the bot handed over, this is the bot's transfer that connected.
+     * An agent's phone answered an auto-dialed customer from the queue: the call reached an agent. The queue call is the customer's
+     * own channel, or for a bot's hand-over the bot's new call carrying the customer's number (the bot keeps the customer and joins
+     * them to the agent itself); either way it is the bot's transfer that connected.
      *
      * @param array<string, string> $event
      */
@@ -420,7 +421,7 @@ final class LiveCallTracker
     {
         $from = $this->channel((string) ($event['Channel'] ?? ''));
         $to = $this->channel((string) ($event['DestChannel'] ?? ''));
-        if (($event['DialStatus'] ?? '') !== 'ANSWER' || $from !== \App\Modules\Provider\AsteriskCallProvider::TRUNK || $to === null || ! ctype_digit($to)) {
+        if (($event['DialStatus'] ?? '') !== 'ANSWER' || $from === null || ($from !== \App\Modules\Provider\AsteriskCallProvider::TRUNK && ! str_starts_with($from, 'trk-')) || $to === null || ! ctype_digit($to)) {
             return;
         }
         $digits = preg_replace('/\D/', '', (string) ($event['CallerIDNum'] ?? '')) ?? '';
