@@ -182,6 +182,19 @@ final class CampaignSettings
         return $settings;
     }
 
+    /**
+     * One campaign's VICIdial settings (with the screen's defaults) and its sub-screen tables (Lead Recycle, List Mix...), for the
+     * auto dialer.
+     *
+     * @return array{settings: array<string, string>, tables: array<string, list<array<string, mixed>>>}
+     */
+    public function campaignEngine(int $organization, int $campaign): array
+    {
+        $tables = $this->saved($organization, $campaign)['tables'] ?? [];
+
+        return ['settings' => $this->forCampaign($organization, $campaign), 'tables' => is_array($tables) ? $tables : []];
+    }
+
     /** @return array<string, string> status code => name: the system statuses and the campaign's own */
     public function statusNames(int $organization, ?int $campaign): array
     {

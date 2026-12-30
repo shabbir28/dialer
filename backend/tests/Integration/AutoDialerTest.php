@@ -722,4 +722,149 @@ final class AutoDialerTest extends WorkspaceTestCase
         $tracker->handle(['Event' => 'UserEvent', 'UserEvent' => 'AmdResult', 'Kind' => 'auto', 'Queue' => 'org'.$this->org.'a'.$this->campaign, 'Number' => '12092592594', 'Status' => 'MACHINE', 'Cause' => 'LONGGREETING']);
         $this->assertDatabaseHas('amd_results', ['organization_id' => $this->org, 'campaign_id' => $this->campaign, 'status' => 'MACHINE']);
     }
+
+    /** Saves VICIdial settings (and sub-screen tables) on the campaign, as the campaign screen does. */
+    private function campaignVicidial(array $settings, array $tables = []): void
+    {
+        $this->asMember($this->super);
+        $base = '/api/v1/organizations/'.$this->org.'/campaigns';
+        $row = collect($this->getJson($base.'?per_page=100')->json('data'))->firstWhere('id', $this->campaign);
+        $options = $row['configuration']['options'];
+        $options['vicidial'] = $settings + ($options['vicidial'] ?? []);
+        if ($tables !== []) {
+            $options['vicidial_tables'] = $tables + ($options['vicidial_tables'] ?? []);
+        }
+        $this->patchJson($base.'/'.$this->campaign, ['expected_revision' => $row['configuration']['revision'], 'options' => $options])->assertOk();
+    }
+
+    /** @return list<string> the numbers dialed so far */
+    private function dialedNumbers(): array
+    {
+        return array_map(fn (array $call): string => (string) $call['destination'], $this->dialed);
+    }
+
+    private function resetList(): void
+    {
+        DB::table('configuration_records')->where('organization_id', $this->org)->where('kind', 'list-vicidial')->where('name', (string) $this->list)->delete();
+        DB::table('configuration_records')->insert(['organization_id' => $this->org, 'kind' => 'list-vicidial', 'name' => (string) $this->list, 'version' => 1,
+            'created_at' => now(), 'updated_at' => now(), 'fields' => json_encode(['reset_at' => now()->toIso8601String()])]);
+    }
+
+    public function test_with_vicidial_rules_a_lead_is_dialed_for_a_dial_status_once_until_its_list_is_reset(): void
+    {
+        config(['dialer.auto_dial.any_number' => true]);
+        $this->attest();
+        $this->online('active');
+        $this->vicidialRules(true);
+        $this->campaignVicidial(['dial_statuses' => 'NEW -', 'local_call_time' => '24hours']);
+        $this->realLead('4155550601');
+        $na = $this->realLead('4155550602');
+        $sale = $this->realLead('4155550603');
+        DB::table('lead_records')->where('id', $na)->update(['dial_status' => 'NA', 'called_count' => 1, 'last_called_at' => now()->subHour()]);
+        DB::table('lead_records')->where('id', $sale)->update(['dial_status' => 'SALE']);
+
+        $this->dialer()->tick();
+        self::assertSame(['14155550601'], $this->dialedNumbers(), 'only the NEW lead: NA and SALE are not dial statuses');
+        $this->dialer()->tick();
+        self::assertCount(1, $this->dialedNumbers(), 'a lead is called once until its list is reset');
+
+        $this->campaignVicidial(['dial_statuses' => 'NEW NA -']);
+        $this->dialer()->tick();
+        self::assertCount(1, $this->dialedNumbers(), 'NA is dialable now, but that lead was called since the last reset');
+
+        $this->resetList();
+        $this->dialer()->tick();
+        self::assertSame(['14155550601', '14155550602'], $this->dialedNumbers(), 'after the reset the NA lead is called; SALE never is');
+        $this->assertDatabaseHas('lead_records', ['id' => $na, 'called_count' => 2]);
+    }
+
+    public function test_lead_recycle_calls_a_status_again_after_its_delay_up_to_its_attempt_maximum(): void
+    {
+        config(['dialer.auto_dial.any_number' => true]);
+        $this->attest();
+        $this->online('active');
+        $this->vicidialRules(true);
+        $this->campaignVicidial(['dial_statuses' => 'NEW -', 'local_call_time' => '24hours'],
+            ['recycle' => [['status' => 'B', 'attempt_delay' => '300', 'attempt_maximum' => '1', 'active' => 'Y']]]);
+        $busy = $this->realLead('4155550611');
+        $soon = $this->realLead('4155550612');
+        foreach ([[$busy, 10], [$soon, 2]] as [$lead, $minutes]) {
+            DB::table('lead_records')->where('id', $lead)->update(['dial_status' => 'B', 'called_count' => 1, 'last_called_at' => now()->subMinutes($minutes)]);
+            DB::table('auto_dial_attempts')->insert(['organization_id' => $this->org, 'campaign_id' => $this->campaign, 'lead_record_id' => $lead,
+                'number' => '1415555061'.($lead === $busy ? '1' : '2'), 'outcome' => 'no_answer', 'ring_seconds' => 37, 'created_at' => now()->subMinutes($minutes)]);
+        }
+
+        $this->dialer()->tick();
+        self::assertSame(['14155550611'], $this->dialedNumbers(), 'B after its 5-minute delay; the other B is too recent');
+
+        // Its one recycle attempt is used: however long it waits, it is not called again until the list is reset.
+        DB::table('auto_dial_attempts')->update(['outcome' => 'no_answer', 'created_at' => now()->subMinutes(30)]);
+        DB::table('lead_records')->whereIn('id', [$busy, $soon])->update(['dial_status' => 'B', 'last_called_at' => now()->subMinutes(30)]);
+        $this->dialer()->tick();
+        self::assertSame(['14155550611', '14155550612'], $this->dialedNumbers(), 'the other B now; the first one has used its attempt');
+    }
+
+    public function test_call_count_limit_and_list_order_decide_which_lead_comes_next(): void
+    {
+        config(['dialer.auto_dial.any_number' => true]);
+        $this->attest();
+        $this->online('active');
+        $this->vicidialRules(true);
+        DB::table('campaign_dialer_settings')->where('campaign_id', $this->campaign)->update(['calls_per_round' => 1]);
+        $this->campaignVicidial(['dial_statuses' => 'NEW NA -', 'local_call_time' => '24hours', 'lead_order' => 'UP', 'call_count_limit' => '2']);
+        $this->realLead('4155550621');
+        $this->realLead('4155550622');
+        $tired = $this->realLead('4155550623');
+        DB::table('lead_records')->where('id', $tired)->update(['dial_status' => 'NA', 'called_count' => 2]);
+
+        $this->dialer()->tick();
+        self::assertSame(['14155550622'], $this->dialedNumbers(), 'UP: the lead loaded last first; the one called twice is over the limit');
+        DB::table('auto_dial_attempts')->update(['outcome' => 'no_answer', 'created_at' => now()->subMinutes(10)]);
+        $this->dialer()->tick();
+        self::assertSame(['14155550622', '14155550621'], $this->dialedNumbers());
+    }
+
+    public function test_the_lead_status_follows_every_call_as_on_a_vicidial_list(): void
+    {
+        config(['dialer.auto_dial.any_number' => true]);
+        $this->attest();
+        $this->online('active');
+        $this->vicidialRules(true);
+        $this->campaignVicidial(['dial_statuses' => 'NEW -', 'local_call_time' => '24hours']);
+        $first = $this->realLead('4155550631');
+        $second = $this->realLead('4155550632');
+        $third = $this->realLead('4155550633');
+        $manual = $this->realLead('4155550634');
+        DB::table('lead_records')->where('id', $manual)->update(['dial_status' => 'CALLBK']);
+        $this->dialer()->tick();
+        $this->assertDatabaseHas('lead_records', ['id' => $first, 'dial_status' => 'NEW', 'called_count' => 1]);
+        self::assertNotNull(DB::table('lead_records')->where('id', $first)->value('last_called_at'));
+
+        // Rung out: NA.
+        DB::table('auto_dial_attempts')->where('lead_record_id', $first)->update(['created_at' => now()->subMinutes(5)]);
+        $this->dialer()->tick();
+        $this->assertDatabaseHas('lead_records', ['id' => $first, 'dial_status' => 'NA']);
+
+        // Answered: INCALL while it waits for an agent, then the agent's disposition.
+        $tracker = app(\App\Modules\CallControl\LiveCallTracker::class);
+        $queue = 'org'.$this->org.'a'.$this->campaign;
+        $tracker->handle(['Event' => 'QueueCallerJoin', 'Queue' => $queue, 'Linkedid' => '1765000040.1', 'Channel' => 'PJSIP/connectivo-00000040', 'CallerIDNum' => '14155550632']);
+        $this->assertDatabaseHas('lead_records', ['id' => $second, 'dial_status' => 'INCALL']);
+        $this->asMember($this->super);
+        $call = ['client_ref' => (string) Str::uuid(), 'direction' => 'inbound', 'number' => '+14155550632', 'outcome' => 'completed', 'duration_seconds' => 40,
+            'started_at' => now()->subMinute()->toIso8601String(), 'disposition' => 'not_interested', 'notes' => null, 'transferred_to' => null];
+        $this->postJson('/api/v1/organizations/'.$this->org.'/softphone/calls', $call)->assertCreated();
+        $this->assertDatabaseHas('lead_records', ['id' => $second, 'dial_status' => 'NOT_INTERESTED']);
+
+        // Answered, but the customer leaves the queue before any agent: DROP.
+        $tracker->handle(['Event' => 'QueueCallerJoin', 'Queue' => $queue, 'Linkedid' => '1765000040.2', 'Channel' => 'PJSIP/connectivo-00000041', 'CallerIDNum' => '14155550633']);
+        $this->assertDatabaseHas('lead_records', ['id' => $third, 'dial_status' => 'INCALL']);
+        $tracker->handle(['Event' => 'Hangup', 'Channel' => 'PJSIP/connectivo-00000041']);
+        $this->assertDatabaseHas('lead_records', ['id' => $third, 'dial_status' => 'DROP']);
+
+        // An agent's own call to a lead counts as a call and gives it its outcome (not answered: NA).
+        $this->postJson('/api/v1/organizations/'.$this->org.'/softphone/calls', ['client_ref' => (string) Str::uuid(), 'direction' => 'outbound', 'number' => '4155550634',
+            'outcome' => 'cancelled', 'duration_seconds' => 0, 'started_at' => now()->toIso8601String(), 'disposition' => null, 'notes' => null, 'transferred_to' => null])->assertCreated();
+        $this->assertDatabaseHas('lead_records', ['id' => $manual, 'dial_status' => 'NA', 'called_count' => 1]);
+    }
 }

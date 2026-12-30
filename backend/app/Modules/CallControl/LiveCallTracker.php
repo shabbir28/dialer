@@ -8,6 +8,7 @@ use App\Modules\Workspace\ConfigurationRecord;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use App\Modules\Dialing\MachineDisposition;
+use App\Modules\Dialing\LeadDialState;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -82,6 +83,8 @@ final class LiveCallTracker
         }
         DB::table('auto_dial_attempts')->where('id', $attempt->id)->update(['outcome' => 'machine',
             'disposition' => MachineDisposition::label($organization, $attempt->campaign_id === null ? null : (int) $attempt->campaign_id)]);
+        LeadDialState::set([(int) DB::table('auto_dial_attempts')->where('id', $attempt->id)->value('lead_record_id')],
+            MachineDisposition::code($organization, $attempt->campaign_id === null ? null : (int) $attempt->campaign_id));
         Log::info('auto_dial.machine', ['organization' => $organization, 'attempt' => (int) $attempt->id]);
     }
 
@@ -200,7 +203,11 @@ final class LiveCallTracker
         $digits = preg_replace('/\D/', '', (string) ($event['CallerIDNum'] ?? '')) ?? '';
         DB::table('call_records')->where('id', $call)->update(['queue_code' => $match[0], 'customer_number' => $digits !== '' ? substr($digits, 0, 16) : null]);
         if ($digits !== '') {   // the customer picked up: the dialer stops counting this call as still ringing, so the next number can go out at once
-            DB::table('auto_dial_attempts')->where('organization_id', $organization)->where('outcome', 'placed')->whereRaw('right(number, 10) = ?', [substr($digits, -10)])->update(['outcome' => 'answered']);
+            $answered = DB::table('auto_dial_attempts')->where('organization_id', $organization)->where('outcome', 'placed')->whereRaw('right(number, 10) = ?', [substr($digits, -10)]);
+            $leads = (clone $answered)->pluck('lead_record_id')->map(fn ($id): int => (int) $id)->all();
+            $answered->update(['outcome' => 'answered']);
+            // The lead is on a call (VICIdial's INCALL) until the agent's disposition, or DROP if nobody takes it.
+            LeadDialState::set($leads, 'INCALL');
         }
         $this->leg($call, $channel, false);
         $this->touch($organization, $call);
@@ -331,6 +338,7 @@ final class LiveCallTracker
         DB::table('call_legs')->where('call_id', $leg->call_id)->where('leg_ref', $channel)->update(['ended_at' => now(), 'state' => 'completed']);
         if (! DB::table('call_legs')->where('call_id', $leg->call_id)->whereNull('ended_at')->exists()) {
             DB::table('call_records')->where('id', $leg->call_id)->update(['state' => 'completed', 'ended_at' => now()]);
+            $this->droppedFromQueue((int) $leg->call_id);
         }
         $this->touchById((int) $leg->call_id);
         $this->listFinishedRecording((int) $leg->call_id);
@@ -352,6 +360,23 @@ final class LiveCallTracker
             return;
         }
         $this->conference?->channels(array_values((array) Cache::get('confbridge:c-'.substr($room, 2), [])));
+    }
+
+    /**
+     * An auto-dialed customer who reached the queue and left it before any agent answered (they hung up, or the queue gave up): the
+     * lead is DROP, VICIdial's "Agent Not Available". A lead an agent already gave a disposition keeps it.
+     */
+    private function droppedFromQueue(int $call): void
+    {
+        $record = DB::table('call_records')->where('id', $call)->first(['organization_id', 'direction', 'queue_code', 'customer_number']);
+        if ($record === null || $record->direction !== 'inbound' || preg_match('/^org[1-9][0-9]*(?:support|a[1-9][0-9]*)$/D', (string) $record->queue_code) !== 1
+            || DB::table('call_legs')->where('call_id', $call)->whereNotNull('answered_at')->where('leg_ref', 'like', 'PJSIP/%')->whereRaw("leg_ref !~ '^PJSIP/(connectivo|trk-)'")->exists()) {
+            return;
+        }
+        $lead = LeadDialState::autoDialed((int) $record->organization_id, (string) $record->customer_number, ['answered'], 30);
+        if ($lead !== null) {
+            LeadDialState::set([$lead], 'DROP', ['INCALL']);
+        }
     }
 
     /** A call that never connected (ringing, no answer) still has the file the dialplan started at the beginning; list it too. */

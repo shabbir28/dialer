@@ -38,6 +38,8 @@ final class AutoDialer
     private const MAX_REFUSALS = 12;
     private const CANDIDATES = 25;
 
+    private readonly VicidialLeadPicker $picker;
+
     /** @var array<int, true> list ids that are dialed in random order */
     private array $random = [];
 
@@ -48,7 +50,10 @@ final class AutoDialer
         private readonly CallProvider $provider,
         private readonly OriginateGuard $guard,
         private readonly CampaignSettings $settings,
-    ) {}
+        ?VicidialLeadPicker $picker = null,
+    ) {
+        $this->picker = $picker ?? app(VicidialLeadPicker::class);
+    }
 
     /** @return list<array{organization: int, campaign: int, lead: int}> the calls placed in this round */
     public function tick(): array
@@ -208,8 +213,14 @@ final class AutoDialer
     /** Calls that were placed and have not rung out yet. They are marked as not answered once their ring time is over. */
     private function closeRungOut(): void
     {
-        DB::table('auto_dial_attempts')->where('outcome', 'placed')
-            ->whereRaw("created_at < now() - (coalesce(ring_seconds, ?) * interval '1 second')", [self::RING_SECONDS])->update(['outcome' => 'no_answer']);
+        $rungOut = DB::table('auto_dial_attempts')->where('outcome', 'placed')
+            ->whereRaw("created_at < now() - (coalesce(ring_seconds, ?) * interval '1 second')", [self::RING_SECONDS])->pluck('lead_record_id', 'id');
+        if ($rungOut->isEmpty()) {
+            return;
+        }
+        DB::table('auto_dial_attempts')->whereIn('id', $rungOut->keys()->all())->where('outcome', 'placed')->update(['outcome' => 'no_answer']);
+        // VICIdial's NA (No Answer AutoDial).
+        LeadDialState::set($rungOut->values()->map(fn ($id): int => (int) $id)->all(), 'NA');
     }
 
     /** Calls ringing at customers (all groups of the campaign) plus answered calls still waiting in its queue for an agent. */
@@ -245,10 +256,13 @@ final class AutoDialer
         }
         $query = DB::table('lead_records as r')->where('r.organization_id', $organization)->whereIn('r.list_id', $lists)->whereNull('r.deleted_at')
             ->whereRaw("(r.attributes->>'phone_number') ~ '^[+]?[0-9][0-9 ().-]*$'")
-            ->whereRaw("(select count(*) from auto_dial_attempts a where a.lead_record_id = r.id and a.outcome <> 'refused') < ?", [self::MAX_ATTEMPTS])
-            ->whereRaw("(select count(*) from auto_dial_attempts a where a.lead_record_id = r.id and a.outcome = 'refused') < ?", [self::MAX_REFUSALS])
-            ->whereNotExists(fn ($a) => $a->selectRaw('1')->from('auto_dial_attempts as a')->whereColumn('a.lead_record_id', 'r.id')
-                ->where('a.created_at', '>', now()->subMinutes(self::RETRY_MINUTES)));
+            ->whereRaw("(select count(*) from auto_dial_attempts a where a.lead_record_id = r.id and a.outcome = 'refused') < ?", [self::MAX_REFUSALS]);
+        if (! $saved['vicidial_rules']) {
+            // Without VICIdial rules: at most three calls to a lead, an hour apart.
+            $query->whereRaw("(select count(*) from auto_dial_attempts a where a.lead_record_id = r.id and a.outcome <> 'refused') < ?", [self::MAX_ATTEMPTS])
+                ->whereNotExists(fn ($a) => $a->selectRaw('1')->from('auto_dial_attempts as a')->whereColumn('a.lead_record_id', 'r.id')
+                    ->where('a.created_at', '>', now()->subMinutes(self::RETRY_MINUTES)));
+        }
         if (! config('dialer.auto_dial.any_number')) {
             $allowed = [];
             foreach (config('dialer.lab_destinations', []) as $lab) {
@@ -270,15 +284,16 @@ final class AutoDialer
         }
         // A list set to random order is dialed in random order; every other list from the top, as uploaded.
         // A random list is entered at a random place and worked from there: sorting a whole list of lakhs of leads at random takes minutes.
-        $randomLists = array_values(array_filter($lists, fn (int $l): bool => isset($this->random[$l])));
-        $candidates = collect();
+        // With VICIdial rules the campaign's own settings choose the leads and their order (Dial Statuses, Lead Recycle, List Order...).
+        $randomLists = $saved['vicidial_rules'] ? [] : array_values(array_filter($lists, fn (int $l): bool => isset($this->random[$l])));
+        $candidates = $saved['vicidial_rules'] ? $this->picker->candidates($organization, $campaign, $lists, $query, self::CANDIDATES) : collect();
         if ($randomLists !== []) {
             $span = DB::table('lead_records')->where('organization_id', $organization)->whereIn('list_id', $randomLists)->selectRaw('min(id) as low, max(id) as high')->first();
             if ($span !== null && $span->low !== null) {
                 $candidates = (clone $query)->where('r.id', '>=', random_int((int) $span->low, (int) $span->high))->orderBy('r.id')->limit(self::CANDIDATES)->get(['r.id', 'r.attributes']);
             }
         }
-        if ($candidates->isEmpty()) {
+        if ($candidates->isEmpty() && ! $saved['vicidial_rules']) {
             $candidates = $query->orderBy('r.id')->limit(self::CANDIDATES)->get(['r.id', 'r.attributes']);
         }
         foreach ($candidates as $lead) {
@@ -302,6 +317,7 @@ final class AutoDialer
             DB::table('auto_dial_attempts')->insert(['organization_id' => $organization, 'campaign_id' => $campaign, 'lead_record_id' => $lead->id,
                 'number' => substr($number, 0, 16), 'provider_ref' => $ref, 'outcome' => $outcome, 'ring_seconds' => $ring, 'created_at' => now()]);
             if ($outcome === 'placed') {
+                LeadDialState::placed((int) $lead->id);
                 Log::info('auto_dial.placed', ['organization' => $organization, 'campaign' => $campaign, 'lead' => (int) $lead->id]);
 
                 return (int) $lead->id;

@@ -534,6 +534,11 @@ const parseStatuses = (value: string) => {
   return list
 }
 const writeStatuses = (list: string[]) => (list.length ? list.join(' ') + ' -' : '-')
+/** A status code as the dialer stores it on a lead: capitals, digits and _ only. */
+const statusCode = (code: string) => code.toUpperCase().replace(/[^A-Z0-9_]/g, '').slice(0, 32)
+/** The web phone's own dispositions, saved as the lead's status in capitals. */
+const BUILT_IN_DISPOSITIONS: [string, string][] = [['INFORMATION_PROVIDED', 'Information provided'], ['CALLBACK_REQUESTED', 'Callback requested'],
+  ['NOT_INTERESTED', 'Not interested'], ['WRONG_NUMBER', 'Wrong number'], ['VOICEMAIL_LEFT', 'Voicemail left']]
 
 /** One "Label: value" line of the campaign screen, with the setting's help on the question mark. */
 function ViewRow({ label, help, bound, children }: { label: string; help?: string; bound?: boolean; children: ReactNode }) {
@@ -599,13 +604,21 @@ function ModifyCampaign({ base, row, rows, canEdit, go }: { base: string; row: C
     mutationFn: () => apiRequest(base + '/' + row.id, { method: 'DELETE' }),
     onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['registry', base] }); notify('Campaign deleted'); go({}) },
   })
-  // Status names: VICIdial's system statuses, then the campaign's own (Statuses screen).
+  // The workspace's dispositions: an agent's disposition becomes the lead's status, so it can be dialed again like any status.
+  const dispositions = useQuery({ queryKey: ['campaign-dispositions', base], retry: false, staleTime: 60_000,
+    queryFn: ({ signal }) => readDirectory<{ id: number; name: string; fields: Record<string, unknown> }>(base.replace(/\/campaigns$/, '') + '/configuration/disposition-codes', signal) })
+  // Status names: VICIdial's system statuses, the campaign's own (Statuses screen), then the dispositions agents give.
   const statusNames = useMemo(() => {
     const map = new Map<string, string>(systemStatuses.map((s) => [s.status, s.status_name]))
     const own = ((optionsOf(row) as Record<string, unknown>).vicidial_tables as Record<string, { status?: string; status_name?: string }[]> | undefined)?.statuses ?? []
     for (const s of own) if (s.status) map.set(String(s.status).toUpperCase(), String(s.status_name ?? ''))
+    for (const [code, label] of BUILT_IN_DISPOSITIONS) if (!map.has(code)) map.set(code, label)
+    for (const d of dispositions.data ?? []) {
+      const code = statusCode(String(d.fields.code ?? ''))
+      if (code && !map.has(code)) map.set(code, d.name)
+    }
     return map
-  }, [row])
+  }, [row, dispositions.data])
   // The search belongs to the Detail View; the Basic View always shows its whole list.
   const needle = view === 'detail' ? filter.trim().toLowerCase() : ''
   const groups = rows.filter((r) => r.parent_id === row.id)
