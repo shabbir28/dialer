@@ -19,6 +19,7 @@ interface CampaignSettings {
   hopper_target: number
   ringing: number
   amd_enabled: boolean
+  vicidial_rules?: boolean
 }
 interface Options {
   dial_levels: { level: number; calls: number }[]
@@ -67,6 +68,7 @@ function CampaignRow({ campaign, options, url }: { campaign: CampaignSettings; o
     [zones, setZones] = useState<string[]>(campaign.time_zones),
     [states, setStates] = useState<string[]>(campaign.states),
     [amd, setAmd] = useState(campaign.amd_enabled),
+    [rules, setRules] = useState(!!campaign.vicidial_rules),
     [open, setOpen] = useState(false)
   useEffect(() => {
     setLevel(campaign.dial_level)
@@ -74,6 +76,7 @@ function CampaignRow({ campaign, options, url }: { campaign: CampaignSettings; o
     setZones(campaign.time_zones)
     setStates(campaign.states)
     setAmd(campaign.amd_enabled)
+    setRules(!!campaign.vicidial_rules)
   }, [campaign])
   const calls = options.dial_levels.find((l) => l.level === level)?.calls ?? 0
   const toggle = (list: string[], value: string) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value])
@@ -81,7 +84,7 @@ function CampaignRow({ campaign, options, url }: { campaign: CampaignSettings; o
     mutationFn: () =>
       apiRequest(url + '/' + campaign.id, {
         method: 'PUT',
-        body: JSON.stringify({ dial_level: level, dial_timeout: Number(timeout), time_zones: zones, states, amd_enabled: amd }),
+        body: JSON.stringify({ dial_level: level, dial_timeout: Number(timeout), time_zones: zones, states, amd_enabled: amd, vicidial_rules: rules }),
       }),
     onSuccess: async () => {
       notify('Dialer settings saved for ' + campaign.name)
@@ -97,7 +100,7 @@ function CampaignRow({ campaign, options, url }: { campaign: CampaignSettings; o
           <div className="dset-name">
             <strong>{campaign.name}</strong>
             <span className={'dset-state' + (campaign.ringing > 0 ? ' on' : '')}>
-              <i /> {campaign.ringing > 0 ? campaign.ringing + ' ringing' : campaign.saved ? 'Idle' : 'Not configured'}{amd ? ' · AMD on' : ''}
+              <i /> {campaign.ringing > 0 ? campaign.ringing + ' ringing' : campaign.saved ? 'Idle' : 'Not configured'}{amd ? ' · AMD on' : ''}{rules ? ' · VICIdial rules' : ''}
             </span>
           </div>
         </td>
@@ -154,6 +157,10 @@ function CampaignRow({ campaign, options, url }: { campaign: CampaignSettings; o
               <label className="dset-pill" style={{ justifySelf: 'start' }}>
                 <input type="checkbox" checked={amd} onChange={() => setAmd(!amd)} />
                 <span>Detect answering machines (AMD). A machine is hung up and logged as the Answering machine disposition.</span>
+              </label>
+              <label className="dset-pill" style={{ justifySelf: 'start' }}>
+                <input type="checkbox" checked={rules} onChange={() => setRules(!rules)} />
+                <span>Follow VICIdial rules. An answered call rings this campaign's own agents only, never another campaign's.</span>
               </label>
               <p className="dset-hint">
                 This campaign rings <b>{calls}</b> {calls === 1 ? 'call' : 'calls'} together (level {level}) and gives up after {timeout} seconds. Change the dial level and dial timeout on Call Monitoring.

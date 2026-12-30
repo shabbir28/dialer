@@ -63,6 +63,8 @@ final class CampaignAssignmentController
                 DB::table('campaign_assignments')->insertOrIgnore(array_map(fn (int $id): array => [
                     'organization_id' => $organization, 'user_id' => $user, 'campaign_id' => $id, 'created_at' => now(),
                 ], $wanted));
+                // The campaigns' own auto dialer queues follow who works in which campaign.
+                DB::afterCommit(static fn () => app(\App\Modules\Agents\ExtensionRouting::class)->sync());
                 $all = DB::table('campaign_assignments')->where('organization_id', $organization)->where('user_id', $user)
                     ->orderBy('campaign_id')->pluck('campaign_id')->map(fn ($id): int => (int) $id)->all();
                 return ['id' => $user, 'user_id' => $user, 'campaign_ids' => $all];

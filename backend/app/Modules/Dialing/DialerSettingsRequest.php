@@ -22,6 +22,7 @@ final class DialerSettingsRequest extends ApiRequest
             'dialer-settings.update' => [
                 'dial_level' => ['required', 'integer:strict', 'between:'.CampaignDialerSettings::MIN_LEVEL.','.CampaignDialerSettings::MAX_LEVEL],
                 'amd_enabled' => ['sometimes', 'boolean:strict'],
+                'vicidial_rules' => ['sometimes', 'boolean:strict'],
                 'calls_per_round' => ['sometimes', 'integer:strict', 'between:'.CampaignDialerSettings::MIN_PER_ROUND.','.CampaignDialerSettings::MAX_PER_ROUND],
                 'dial_timeout' => ['required', 'integer:strict', 'between:'.CampaignDialerSettings::MIN_TIMEOUT.','.CampaignDialerSettings::MAX_TIMEOUT],
                 'time_zones' => ['present', 'array', 'max:'.count(UsTimeZones::keys())],

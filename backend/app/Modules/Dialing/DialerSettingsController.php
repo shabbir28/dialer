@@ -37,7 +37,7 @@ final class DialerSettingsController
 
             return ['id' => (int) $campaign->id, 'name' => $campaign->name, 'saved' => $saved->has($campaign->id),
                 'dial_level' => $settings['dial_level'], 'dial_timeout' => $settings['dial_timeout'], 'time_zones' => $settings['time_zones'], 'states' => $settings['states'],
-                'hopper_target' => $settings['hopper_target'], 'calls_per_round' => $settings['calls_per_round'], 'amd_enabled' => $settings['amd_enabled'], 'ringing' => array_sum(array_map(fn (int $id): int => $ringing[$id] ?? 0, $group))];
+                'hopper_target' => $settings['hopper_target'], 'calls_per_round' => $settings['calls_per_round'], 'vicidial_rules' => $settings['vicidial_rules'], 'amd_enabled' => $settings['amd_enabled'], 'ringing' => array_sum(array_map(fn (int $id): int => $ringing[$id] ?? 0, $group))];
         })->values()->all();
 
         return ApiResponse::success($request, ['campaigns' => $data, 'options' => [
@@ -59,7 +59,8 @@ final class DialerSettingsController
             $values = ['dial_level' => $input['dial_level'], 'dial_timeout' => $input['dial_timeout'],
                 'time_zones' => json_encode(array_values($input['time_zones'])), 'states' => json_encode(array_values($input['states'])), 'updated_at' => now()]
                 + (isset($input['amd_enabled']) ? ['amd_enabled' => $input['amd_enabled']] : [])
-                + (isset($input['calls_per_round']) ? ['calls_per_round' => $input['calls_per_round']] : []);
+                + (isset($input['calls_per_round']) ? ['calls_per_round' => $input['calls_per_round']] : [])
+                + (isset($input['vicidial_rules']) ? ['vicidial_rules' => $input['vicidial_rules']] : []);
             $exists = DB::table('campaign_dialer_settings')->where('organization_id', $organization)->where('campaign_id', $row->id)->exists();
             if ($exists) {
                 DB::table('campaign_dialer_settings')->where('organization_id', $organization)->where('campaign_id', $row->id)->update($values);

@@ -56,13 +56,19 @@ final class SoftphoneQueueController
         $queue->where(fn ($direct) => $direct->whereNull('c.queue_code')->when($number === '', fn ($q) => $q->whereRaw('1 = 0'))
             ->when($number !== '', fn ($q) => $q->whereExists(fn ($legs) => $legs->selectRaw('1')->from('call_legs as dl')->whereColumn('dl.call_id', 'c.id')->whereNull('dl.ended_at')->where('dl.leg_ref', 'like', 'PJSIP/'.$number.'-%'))));
         if ($listing) {
-            // The list shows every queue except the queues of campaigns this agent is not assigned to.
-            $queue->orWhere('c.queue_code', 'not like', 'org'.$organization.'c%');
+            // The list shows every queue except the queues of campaigns this agent is not assigned to (their numbers' queues and
+            // their auto dialer queues).
+            $queue->orWhere(fn ($other) => $other->where('c.queue_code', 'not like', 'org'.$organization.'c%')->where('c.queue_code', 'not like', 'org'.$organization.'a%'));
         } else {
             $queue->orWhereIn('c.queue_code', ['org'.$organization.'support', 'org'.$organization.'in']);
         }
         if ($ids !== []) {
             $queue->orWhereIn('c.queue_code', array_map(fn ($id): string => 'org'.$organization.'c'.$id, $ids));
+        }
+        // The auto dialer queues of this agent's own campaigns.
+        $own = \App\Modules\Dialing\CampaignDialerSettings::queuesOf($organization, $user);
+        if ($own !== []) {
+            $queue->orWhereIn('c.queue_code', $own);
         }
     }
 

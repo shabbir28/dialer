@@ -30170,7 +30170,8 @@
                               "hopper_target",
                               "ringing",
                               "amd_enabled",
-                              "calls_per_round"
+                              "calls_per_round",
+                              "vicidial_rules"
                             ],
                             "properties": {
                               "id": {
@@ -30211,6 +30212,9 @@
                               },
                               "calls_per_round": {
                                 "type": "integer"
+                              },
+                              "vicidial_rules": {
+                                "type": "boolean"
                               }
                             }
                           }
@@ -30694,6 +30698,10 @@
                     "minimum": 1,
                     "maximum": 100,
                     "description": "The most new calls the auto dialer places for the whole campaign in one round. Default 30."
+                  },
+                  "vicidial_rules": {
+                    "type": "boolean",
+                    "description": "Off (default): the auto dialer works as before. On: it follows the campaign's VICIdial settings; its answered calls ring the campaign's own agents only."
                   }
                 }
               }
@@ -30729,7 +30737,8 @@
                         "states",
                         "hopper_target",
                         "amd_enabled",
-                        "calls_per_round"
+                        "calls_per_round",
+                        "vicidial_rules"
                       ],
                       "properties": {
                         "campaign_id": {
@@ -30761,6 +30770,9 @@
                         },
                         "calls_per_round": {
                           "type": "integer"
+                        },
+                        "vicidial_rules": {
+                          "type": "boolean"
                         }
                       }
                     },

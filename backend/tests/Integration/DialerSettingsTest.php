@@ -79,6 +79,19 @@ final class DialerSettingsTest extends WorkspaceTestCase
         $this->assertDatabaseHas('campaign_dialer_settings', ['campaign_id' => $campaign, 'calls_per_round' => 10]);
     }
 
+    public function test_vicidial_rules_are_off_until_switched_on_and_kept_when_another_screen_saves(): void
+    {
+        $campaign = $this->campaign();
+        $this->getJson($this->url())->assertOk()->assertJsonPath('data.campaigns.0.vicidial_rules', false);
+        $body = ['dial_level' => 2, 'dial_timeout' => 37, 'time_zones' => [], 'states' => []];
+        $this->putJson($this->url('/'.$campaign), $body + ['vicidial_rules' => true])->assertOk()->assertJsonPath('data.vicidial_rules', true);
+        // Call Monitoring, Dialer Settings and AMD send no vicidial_rules: the switch stays as it was.
+        $this->putJson($this->url('/'.$campaign), ['dial_level' => 3] + $body)->assertOk()->assertJsonPath('data.vicidial_rules', true);
+        $this->getJson($this->url())->assertJsonPath('data.campaigns.0.vicidial_rules', true);
+        $this->putJson($this->url('/'.$campaign), $body + ['vicidial_rules' => 'yes'])->assertUnprocessable();
+        $this->putJson($this->url('/'.$campaign), $body + ['vicidial_rules' => false])->assertOk()->assertJsonPath('data.vicidial_rules', false);
+    }
+
     public function test_a_group_has_no_settings_of_its_own_and_other_organizations_are_not_reachable(): void
     {
         $whole = $this->campaign();

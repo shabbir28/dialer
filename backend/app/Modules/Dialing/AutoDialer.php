@@ -59,6 +59,10 @@ final class AutoDialer
         $placed = [];
         $this->ready = [];
         $this->closeRungOut();
+        // The campaigns' own queues follow who is assigned to which campaign: rewritten at most once a minute (only when they changed).
+        if (Cache::add('autodial:routing-sync', true, 60)) {
+            app(\App\Modules\Agents\ExtensionRouting::class)->sync();
+        }
         $lists = $this->activeLists();
         foreach ($lists as $organization => $campaigns) {
             foreach ($campaigns as $campaign => $lists) {
@@ -124,15 +128,20 @@ final class AutoDialer
             return null;
         }
         $saved = CampaignDialerSettings::forCampaign($organization, $campaign);
+        // VICIdial rules On: answered calls wait in the campaign's own queue, which rings that campaign's agents only.
+        // Off: they wait in the workspace queue, as before.
+        $queue = $saved['vicidial_rules']
+            ? CampaignDialerSettings::queueName($organization, CampaignDialerSettings::root($organization, $campaign))
+            : 'org'.$organization.'support';
         // At most the campaign's own calls per round (Call Monitoring) are placed in one round, so a round stays short.
-        $free = min($saved['calls_per_round'], $saved['hopper_target'] - $this->ringingAndWaiting($organization, $campaign));
+        $free = min($saved['calls_per_round'], $saved['hopper_target'] - $this->ringingAndWaiting($organization, $campaign, $queue));
         // As many customers may wait as there are agents to take them; more calls are held back until they are connected.
-        if ($this->waitingInQueue($organization) >= $available) {
+        if ($this->waitingInQueue($organization, $queue) >= $available) {
             return null;
         }
         $first = null;
         for ($i = 0; $i < $free; $i++) {
-            $lead = $this->placeNext($organization, $campaign, $lists, $saved);
+            $lead = $this->placeNext($organization, $campaign, $lists, $saved, $queue);
             if ($lead === null) {
                 break;
             }
@@ -203,25 +212,25 @@ final class AutoDialer
             ->whereRaw("created_at < now() - (coalesce(ring_seconds, ?) * interval '1 second')", [self::RING_SECONDS])->update(['outcome' => 'no_answer']);
     }
 
-    /** Calls ringing at customers (all groups of the campaign) plus answered calls still waiting in the queue for an agent. */
-    private function ringingAndWaiting(int $organization, int $campaign): int
+    /** Calls ringing at customers (all groups of the campaign) plus answered calls still waiting in its queue for an agent. */
+    private function ringingAndWaiting(int $organization, int $campaign, string $queue): int
     {
         $group = CampaignDialerSettings::group($organization, CampaignDialerSettings::root($organization, $campaign));
         $ringing = DB::table('auto_dial_attempts')->where('organization_id', $organization)->whereIn('campaign_id', $group ?: [0])->where('outcome', 'placed')
             ->whereRaw("created_at > now() - (coalesce(ring_seconds, ?) * interval '1 second')", [self::RING_SECONDS])->count();
 
-        return $ringing + $this->waitingInQueue($organization);
+        return $ringing + $this->waitingInQueue($organization, $queue);
     }
 
-    private function waitingInQueue(int $organization): int
+    private function waitingInQueue(int $organization, string $queue): int
     {
         return DB::table('call_records as c')->where('c.organization_id', $organization)->where('c.direction', 'inbound')->where('c.state', 'active')
-            ->where('c.queue_code', 'org'.$organization.'support')->where('c.started_at', '>', now()->subSeconds(150))
+            ->where('c.queue_code', $queue)->where('c.started_at', '>', now()->subSeconds(150))
             ->whereNotExists(fn ($legs) => $legs->selectRaw('1')->from('call_legs as l')->whereColumn('l.call_id', 'c.id')->whereNotNull('l.answered_at'))->count();
     }
 
     /** @param list<int> $lists */
-    private function placeNext(int $organization, int $campaign, array $lists, array $saved): ?int
+    private function placeNext(int $organization, int $campaign, array $lists, array $saved, string $queue): ?int
     {
         $ring = $saved['dial_timeout'];
         // An active bot of the campaign takes the answered customer first and hands the call to an agent.
@@ -282,7 +291,7 @@ final class AutoDialer
                     $outcome = 'refused';
                 } else {
                     $ref = $this->provider->perform($organization, 'auto-dial', ['destination' => $number,
-                        'caller_id' => (string) config('dialer.auto_dial.caller_id'), 'ring_seconds' => $ring]
+                        'caller_id' => (string) config('dialer.auto_dial.caller_id'), 'ring_seconds' => $ring, 'queue' => $queue]
                         + ($bot === null ? (($saved['amd_enabled'] ?? false) && in_array($saved['amd_calls'] ?? 'auto', ['auto', 'both'], true) ? ['amd' => true] : []) : ['bot_did' => $bot['did'], 'bot_endpoint' => $bot['endpoint']]))['provider_ref'];
                     $outcome = 'placed';
                 }

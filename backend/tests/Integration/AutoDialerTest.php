@@ -606,4 +606,104 @@ final class AutoDialerTest extends WorkspaceTestCase
         $sent = json_decode((string) DB::table('call_control_actions')->where('organization_id', $this->org)->where('operation', 'click-to-call')->orderByDesc('id')->value('parameters'), true);
         self::assertArrayNotHasKey('amd', $sent, 'a manual call is connected at once');
     }
+
+    /** Turns the campaign's VICIdial rules on or off through Dialer Settings. */
+    private function vicidialRules(bool $on): void
+    {
+        $this->asMember($this->super);
+        $this->putJson('/api/v1/organizations/'.$this->org.'/dialer-settings/'.$this->campaign, ['dial_level' => 2, 'dial_timeout' => 37, 'time_zones' => [], 'states' => [], 'vicidial_rules' => $on])
+            ->assertOk()->assertJsonPath('data.vicidial_rules', $on);
+    }
+
+    public function test_answered_calls_go_to_the_workspace_queue_until_vicidial_rules_send_them_to_the_campaigns_own_queue(): void
+    {
+        config(['dialer.auto_dial.any_number' => true]);
+        $this->attest();
+        $this->online('active');
+        foreach (range(10, 13) as $n) {
+            $this->realLead('41555504'.$n);
+        }
+        $this->settings(['dial_level' => 2, 'calls_per_round' => 1]);
+        $this->dialer()->tick();
+        self::assertSame('org'.$this->org.'support', $this->dialed[0]['queue'], 'off by default: the workspace queue, as before');
+        $this->getJson('/api/v1/organizations/'.$this->org.'/dialer-settings')->assertOk()->assertJsonPath('data.campaigns.0.vicidial_rules', false);
+
+        $this->vicidialRules(true);
+        $this->dialer()->tick();
+        self::assertCount(2, $this->dialed);
+        self::assertSame('org'.$this->org.'a'.$this->campaign, $this->dialed[1]['queue'], 'on: the campaign\'s own queue');
+
+        $this->vicidialRules(false);
+        $this->dialer()->tick();
+        self::assertSame('org'.$this->org.'support', $this->dialed[2]['queue'], 'off again: back to the workspace queue');
+    }
+
+    public function test_with_vicidial_rules_only_customers_waiting_for_this_campaign_hold_its_calls_back(): void
+    {
+        config(['dialer.auto_dial.any_number' => true]);
+        $this->attest();
+        $this->online('active');
+        foreach (range(10, 13) as $n) {
+            $this->realLead('41555505'.$n);
+        }
+        $this->vicidialRules(true);
+        DB::table('campaign_dialer_settings')->where('campaign_id', $this->campaign)->update(['calls_per_round' => 1]);
+        $tracker = app(\App\Modules\CallControl\LiveCallTracker::class);
+        // A customer of the workspace queue (another campaign, or a transfer) is not this campaign's: its one agent still gets calls.
+        $tracker->handle(['Event' => 'QueueCallerJoin', 'Queue' => 'org'.$this->org.'support', 'Linkedid' => '1765000020.1', 'Channel' => 'PJSIP/connectivo-00000020', 'CallerIDNum' => '19995550001']);
+        $this->dialer()->tick();
+        self::assertCount(1, $this->dialed);
+        // A customer waiting in the campaign's own queue fills its one agent: no more calls until they are connected.
+        $tracker->handle(['Event' => 'QueueCallerJoin', 'Queue' => 'org'.$this->org.'a'.$this->campaign, 'Linkedid' => '1765000020.2', 'Channel' => 'PJSIP/connectivo-00000021', 'CallerIDNum' => '19995550002']);
+        $this->assertDatabaseHas('call_records', ['organization_id' => $this->org, 'queue_code' => 'org'.$this->org.'a'.$this->campaign]);
+        $this->dialer()->tick();
+        self::assertCount(1, $this->dialed);
+    }
+
+    public function test_an_agent_lists_and_auto_answers_only_the_auto_dialer_calls_of_their_own_campaigns(): void
+    {
+        $tracker = app(\App\Modules\CallControl\LiveCallTracker::class);
+        $mine = 'org'.$this->org.'a'.$this->campaign;
+        $tracker->handle(['Event' => 'QueueCallerJoin', 'Queue' => 'org'.$this->org.'a999999', 'Linkedid' => '1765000021.1', 'Channel' => 'PJSIP/connectivo-00000030', 'CallerIDNum' => '19995550003']);
+        $this->asMember($this->agent);
+        $this->getJson('/api/v1/organizations/'.$this->org.'/softphone/queue')->assertOk()->assertJsonPath('data.total', 0);
+        $this->getJson('/api/v1/organizations/'.$this->org.'/softphone/extension')->assertOk()->assertJsonPath('data.queue_call', false);
+        $tracker->handle(['Event' => 'QueueCallerJoin', 'Queue' => $mine, 'Linkedid' => '1765000021.2', 'Channel' => 'PJSIP/connectivo-00000031', 'CallerIDNum' => '19995550004']);
+        $this->getJson('/api/v1/organizations/'.$this->org.'/softphone/queue')->assertOk()->assertJsonPath('data.total', 1)->assertJsonPath('data.calls.0.queue', $mine);
+        $this->getJson('/api/v1/organizations/'.$this->org.'/softphone/extension')->assertOk()->assertJsonPath('data.queue_call', true);
+    }
+
+    public function test_each_campaigns_own_queue_has_that_campaigns_agents_only(): void
+    {
+        $queues = tempnam(sys_get_temp_dir(), 'q');
+        config(['dialer.softphone.queues_file' => $queues, 'dialer.softphone.did_routes_file' => tempnam(sys_get_temp_dir(), 'r'),
+            'dialer.softphone.endpoints_file' => tempnam(sys_get_temp_dir(), 'e'), 'dialer.softphone.secret' => 'synthetic-secret']);
+        $other = $this->postJson('/api/v1/organizations/'.$this->org.'/campaigns', ['code' => 'B'.Str::upper(Str::random(5)), 'name' => 'Other', 'kind' => 'outreach'])->assertCreated()->json('data.id');
+        $group = $this->postJson('/api/v1/organizations/'.$this->org.'/campaigns', ['code' => 'G'.Str::upper(Str::random(5)), 'name' => 'Other group', 'kind' => 'outreach', 'parent_id' => $other])->assertCreated()->json('data.id');
+        $second = $this->postJson('/api/v1/identity/users', ['name' => 'Second agent', 'email' => 'auto.'.Str::lower(Str::random(6)).'@goconnectivo.com', 'password' => 'Agent-12345678',
+            'role' => 'agent', 'organization_id' => $this->org])->assertCreated()->json('data.id');
+        // The second agent sits in a group of the other campaign: a member of the other campaign's queue.
+        $this->putJson('/api/v1/organizations/'.$this->org.'/campaign-assignments/'.$second, ['campaign_ids' => [$group]])->assertOk();
+        foreach ([[$second, '1002'], [$this->super->id, '1009']] as [$user, $number]) {
+            DB::table('configuration_records')->insert(['organization_id' => $this->org, 'kind' => 'extension-profiles', 'name' => 'Line '.$number, 'version' => 1, 'created_at' => now(), 'updated_at' => now(),
+                'fields' => json_encode(['assigned_user_id' => $user, 'softphone' => 'Yes', 'status' => 'Active', 'number' => $number, 'asset_code' => 'EP'.$number])]);
+        }
+        DB::table('campaign_assignments')->insertOrIgnore(['organization_id' => $this->org, 'user_id' => $this->super->id, 'campaign_id' => $this->campaign, 'created_at' => now()]);
+        app(\App\Modules\Agents\ExtensionRouting::class)->sync();
+
+        $sections = [];
+        $current = null;
+        foreach (preg_split('/\R/', (string) file_get_contents($queues)) as $line) {
+            if (preg_match('/^\[(.+)\]$/', $line, $m) === 1) {
+                $current = $m[1];
+                $sections[$current] = [];
+            } elseif ($current !== null && str_starts_with($line, 'member => ')) {
+                $sections[$current][] = substr($line, 10);
+            }
+        }
+        self::assertSame(['PJSIP/1001'], $sections['org'.$this->org.'a'.$this->campaign], 'its own agent only; a super admin is never a member');
+        self::assertSame(['PJSIP/1002'], $sections['org'.$this->org.'a'.$other], 'the other campaign\'s agent, through its group');
+        self::assertArrayNotHasKey('org'.$this->org.'a'.$group, $sections, 'a group has no queue of its own: it follows its campaign');
+        self::assertEqualsCanonicalizing(['PJSIP/1001', 'PJSIP/1002'], $sections['org'.$this->org.'support'], 'the workspace queue is unchanged');
+    }
 }

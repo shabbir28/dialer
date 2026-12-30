@@ -86,7 +86,7 @@ final class ExtensionRouting
                 }
             }
             $this->write(array_diff_key($assigned, $voice) + $routes, $voice, $queueDids, $waiting);
-            $this->writeQueues($members, $campaignQueues);
+            $this->writeQueues($members, $campaignQueues, $this->autoDialQueues($extensionOf));
         } catch (Throwable) {
             Log::warning('extension_routing.sync_failed');
         }
@@ -118,6 +118,29 @@ final class ExtensionRouting
         }
 
         return [$dids, $queues];
+    }
+
+    /**
+     * The auto dialer's queue of every whole campaign (org<N>a<campaign>): its members are the softphones of the people assigned to
+     * the campaign or one of its groups. A campaign that follows VICIdial rules sends its answered calls here, so they ring its own
+     * agents only. Super admins, team leads and validators are never members (see $extensionOf).
+     *
+     * @param array<int, string> $extensionOf user id => softphone extension number
+     * @return array<string, list<string>> queue name => member extensions
+     */
+    private function autoDialQueues(array $extensionOf): array
+    {
+        $queues = [];
+        $roots = DB::table('campaigns')->whereNull('archived_at')->whereNull('parent_id')->orderBy('id')->get(['id', 'organization_id']);
+        foreach ($roots as $root) {
+            $ids = DB::table('campaigns')->where('organization_id', $root->organization_id)->whereNull('archived_at')
+                ->where(fn ($q) => $q->where('id', $root->id)->orWhere('parent_id', $root->id))->pluck('id')->all();
+            $users = DB::table('campaign_assignments')->where('organization_id', $root->organization_id)->whereIn('campaign_id', $ids)->pluck('user_id');
+            $queues[\App\Modules\Dialing\CampaignDialerSettings::queueName((int) $root->organization_id, (int) $root->id)]
+                = array_values(array_unique(array_filter($users->map(fn ($id): ?string => $extensionOf[(int) $id] ?? null)->all())));
+        }
+
+        return $queues;
     }
 
     /** The queue of the campaign this person works in (the top campaign when they sit in a user group), or null when they have none. */
@@ -242,7 +265,7 @@ final class ExtensionRouting
 
     /** @param array<int, list<string>> $members organization id => extension numbers
      *  @param array<string, list<string>> $campaignQueues queue name => extension numbers of that campaign's agents */
-    private function writeQueues(array $members, array $campaignQueues = []): void
+    private function writeQueues(array $members, array $campaignQueues = [], array $autoQueues = []): void
     {
         if ($this->queuesFile === '') {
             return;
@@ -264,6 +287,14 @@ final class ExtensionRouting
         foreach ($campaignQueues as $queue => $numbers) {
             $text .= '['.$queue."]\nstrategy=leastrecent\nringinuse=no\ntimeout=37\nretry=2\nwrapuptime=2\n"
                 ."joinempty=yes\nleavewhenempty=no\nmusicclass=default\n";
+        }
+        // A campaign's own auto dialer queue rings like the workspace queue, but only that campaign's agents are members.
+        foreach ($autoQueues as $queue => $numbers) {
+            $text .= '['.$queue."]\nstrategy=leastrecent\nringinuse=no\ntimeout=37\nretry=2\nwrapuptime=2\n"
+                ."joinempty=yes\nleavewhenempty=no\nmusicclass=default\n";
+            foreach (array_unique($numbers) as $number) {
+                $text .= 'member => PJSIP/'.$number."\n";
+            }
         }
         $this->replace($this->queuesFile, $text);
     }

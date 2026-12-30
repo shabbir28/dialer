@@ -62,8 +62,9 @@ final class AsteriskCallProvider implements CallProvider
     }
 
     /**
-     * Dials a customer through the carrier trunk and, once they answer, puts them in the workspace queue (context dialer-auto).
-     * No agent extension rings first: the queue rings the agent who has waited longest.
+     * Dials a customer through the carrier trunk and, once they answer, puts them in the workspace queue (context dialer-auto), or in
+     * the campaign's own queue (org<N>a<campaign>) when the application names it. No agent extension rings first: the queue rings
+     * the agent who has waited longest.
      *
      * @param array<string, mixed> $parameters
      * @return array{mode: string, dispatched: bool, provider_ref: string}
@@ -78,13 +79,18 @@ final class AsteriskCallProvider implements CallProvider
         // A campaign with an active bot (with its DID) hands the answered customer to the bot first; the bot hands the call to an agent.
         $botDid = PhoneNumber::digits((string) ($parameters['bot_did'] ?? ''));
         $botEndpoint = (string) ($parameters['bot_endpoint'] ?? '');
+        // Only this workspace's own queues: its campaign queue (org<N>a<id>) or, by default, the workspace queue.
+        $queue = (string) ($parameters['queue'] ?? '');
+        if ($queue === '' || preg_match('/^org'.$organizationId.'a[1-9][0-9]{0,9}$/D', $queue) !== 1) {
+            $queue = 'org'.$organizationId.'support';
+        }
         if ($botDid !== '' && (! preg_match('/^[0-9]{3,15}$/D', $botDid) || ! preg_match('/^trk-[0-9]{1,3}(-[0-9]{1,3}){3}$/D', $botEndpoint))) {
             throw new RuntimeException('The bot number or address is not valid.');
         }
         $response = $this->manager->action('Originate', [
             'Channel' => 'PJSIP/11256'.$destination.'@connectivo',
             'Context' => $botDid === '' ? 'dialer-auto' : 'dialer-auto-bot',
-            'Exten' => $botDid === '' ? 'org'.$organizationId.'support' : 's',
+            'Exten' => $botDid === '' ? $queue : 's',
             'Priority' => '1',
             'CallerID' => preg_replace('/\D/', '', (string) ($parameters['caller_id'] ?? '')) ?: '4425293660',
             'Variable' => 'AUTO_DEST='.$destination.($botDid === '' ? (($parameters['amd'] ?? false) === true ? ',AMD_ON=1' : '') : ',BOT_DID='.$botDid.',BOT_ENDPOINT='.$botEndpoint.',BOT_QUEUE=org'.$organizationId.'support'),
