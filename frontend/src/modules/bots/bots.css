@@ -38,3 +38,19 @@
 .bots-table td.bots-actions button + button { margin-left: 6px; }
 div.bots-actions { display: flex; gap: 6px; justify-content: flex-end; }
 .bots-actions button { padding: 5px 10px; font-size: 12px; }
+
+/* Bot -> agent conversion: the percent first, the counts behind it underneath. */
+.bots-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 10px 8px; }
+.bots-toolbar > span { font-size: 13px; font-weight: 600; }
+.bots-period { display: inline-flex; border: 1px solid var(--border, #e6e9ef); border-radius: 8px; overflow: hidden; }
+.bots-period button { border: 0; background: transparent; padding: 4px 12px; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; }
+.bots-period button + button { border-left: 1px solid var(--border, #e6e9ef); }
+.bots-period button.on { background: var(--accent, #23808f); color: var(--accent-ink, #fff); }
+.bots-period button:focus-visible { outline: 2px solid var(--accent, #23808f); outline-offset: -2px; }
+.bots-conv { display: inline-grid; gap: 1px; }
+.bots-conv b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.bots-conv b.good { color: #2f9e6a; }
+.bots-conv b.fair { color: #b54708; }
+.bots-conv b.low { color: #b42318; }
+.bots-conv b.none { color: var(--muted); }
+.bots-conv small { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }

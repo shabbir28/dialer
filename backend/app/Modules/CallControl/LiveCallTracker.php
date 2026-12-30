@@ -213,6 +213,8 @@ final class LiveCallTracker
                 ->whereRaw('right(number, 10) = ?', [substr($digits, -10)])->where('created_at', '>', now()->subMinutes(10))->orderByDesc('id')->value('id');
             if ($attempt !== null) {
                 $this->holdsLine($channel, (int) $attempt);
+                // A customer the bot had answered who now waits for an agent: the bot handed the call over.
+                DB::table('auto_dial_attempts')->where('id', $attempt)->whereNotNull('bot_answered_at')->whereNull('handed_over_at')->update(['handed_over_at' => now()]);
             }
         }
         $this->leg($call, $channel, false);
@@ -307,6 +309,7 @@ final class LiveCallTracker
     private function dialEnd(array $event): void
     {
         $this->answeredByBot($event);
+        $this->answeredByAgent($event);
         $dest = (string) ($event['DestChannel'] ?? '');
         $leg = DB::table('call_legs')->where('leg_ref', $dest)->whereNull('ended_at')->orderByDesc('call_id')->first();
         if ($leg === null) {
@@ -393,15 +396,42 @@ final class LiveCallTracker
         }
         // The ring timer may already have closed it as "no answer" when the customer picked up late.
         $attempt = DB::table('auto_dial_attempts')->whereIn('outcome', ['placed', 'no_answer'])->whereRaw('right(number, 10) = ?', [substr($digits, -10)])
-            ->where('created_at', '>', now()->subMinutes(3))->orderByDesc('id')->first(['id', 'lead_record_id']);
+            ->where('created_at', '>', now()->subMinutes(3))->orderByDesc('id')->first(['id', 'organization_id', 'lead_record_id', 'bot_id']);
         if ($attempt === null) {
             return;
         }
-        DB::table('auto_dial_attempts')->where('id', $attempt->id)->update(['outcome' => 'answered']);
+        // Which bot took it: the one the dialer sent the call to, else the bot calling from this endpoint's address.
+        $bot = $attempt->bot_id ?? DB::table('voice_bots')->where('organization_id', $attempt->organization_id)
+            ->where('ip', str_replace('-', '.', substr($to, 4)))->orderBy('id')->value('id');
+        DB::table('auto_dial_attempts')->where('id', $attempt->id)->update(['outcome' => 'answered', 'bot_id' => $bot, 'bot_answered_at' => now()]);
         if ($attempt->lead_record_id !== null) {
             LeadDialState::set([(int) $attempt->lead_record_id], 'INCALL');
         }
         $this->holdsLine((string) ($event['Channel'] ?? ''), (int) $attempt->id);
+    }
+
+    /**
+     * An agent's phone answered an auto-dialed customer from the queue (the customer's channel dialed the agent's extension): the
+     * call reached an agent. For a call the bot handed over, this is the bot's transfer that connected.
+     *
+     * @param array<string, string> $event
+     */
+    private function answeredByAgent(array $event): void
+    {
+        $from = $this->channel((string) ($event['Channel'] ?? ''));
+        $to = $this->channel((string) ($event['DestChannel'] ?? ''));
+        if (($event['DialStatus'] ?? '') !== 'ANSWER' || $from !== \App\Modules\Provider\AsteriskCallProvider::TRUNK || $to === null || ! ctype_digit($to)) {
+            return;
+        }
+        $digits = preg_replace('/\D/', '', (string) ($event['CallerIDNum'] ?? '')) ?? '';
+        if (strlen($digits) < 7) {
+            return;
+        }
+        $attempt = DB::table('auto_dial_attempts')->where('outcome', 'answered')->whereNull('agent_answered_at')->whereRaw('right(number, 10) = ?', [substr($digits, -10)])
+            ->where('created_at', '>', now()->subMinutes(30))->orderByDesc('id')->value('id');
+        if ($attempt !== null) {
+            DB::table('auto_dial_attempts')->where('id', $attempt)->update(['agent_answered_at' => now()]);
+        }
     }
 
     /** The answered auto-dialed call on this customer channel; its hang-up ends the call (see lineHungUp). */

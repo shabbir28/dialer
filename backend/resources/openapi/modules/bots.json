@@ -26,6 +26,20 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "description": "The period of each bot's results: today (the default), the last 7 days or the last 30 days, in the workspace's time zone.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "today",
+                "7d",
+                "30d"
+              ]
+            }
           }
         ],
         "responses": {
@@ -53,7 +67,8 @@
                         "bots",
                         "campaigns",
                         "handover",
-                        "assignments"
+                        "assignments",
+                        "period"
                       ],
                       "properties": {
                         "bots": {
@@ -71,7 +86,8 @@
                               "active",
                               "has_token",
                               "whitelist",
-                              "mode"
+                              "mode",
+                              "results"
                             ],
                             "properties": {
                               "id": {
@@ -123,6 +139,69 @@
                                   "outbound_transfer",
                                   "inbound"
                                 ]
+                              },
+                              "results": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "description": "What the bot did with the auto dialer's customers in the period. Conversion is the share of the calls the bot answered that an agent then answered after the bot's transfer.",
+                                "required": [
+                                  "dialed",
+                                  "answered",
+                                  "transferred",
+                                  "connected",
+                                  "transfer_rate",
+                                  "connect_rate",
+                                  "conversion"
+                                ],
+                                "properties": {
+                                  "dialed": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "description": "Customers the dialer called for this bot."
+                                  },
+                                  "answered": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "description": "Calls the bot answered (the customer picked up and the bot took the call)."
+                                  },
+                                  "transferred": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "description": "Calls the bot handed over to the agents (the customer joined the campaign's queue)."
+                                  },
+                                  "connected": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "description": "Handed-over calls an agent answered."
+                                  },
+                                  "transfer_rate": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ],
+                                    "minimum": 0,
+                                    "maximum": 100,
+                                    "description": "transferred / answered, in percent (null with no answered call)."
+                                  },
+                                  "connect_rate": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ],
+                                    "minimum": 0,
+                                    "maximum": 100,
+                                    "description": "connected / transferred, in percent (null with no transfer)."
+                                  },
+                                  "conversion": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ],
+                                    "minimum": 0,
+                                    "maximum": 100,
+                                    "description": "connected / answered, in percent (null with no answered call)."
+                                  }
+                                }
                               }
                             }
                           }
@@ -194,6 +273,14 @@
                               }
                             }
                           }
+                        },
+                        "period": {
+                          "type": "string",
+                          "enum": [
+                            "today",
+                            "7d",
+                            "30d"
+                          ]
                         }
                       }
                     },

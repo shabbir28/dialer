@@ -20,9 +20,10 @@ use Throwable;
 /**
  * Server-side dialer that works as VICIdial's: the lists switched on for a campaign are dialed by the campaign screen's settings.
  * Dial Method and Auto Dial Level set the lines (agents times the level; ADAPT methods adjust the level, MANUAL dials nothing),
- * Dial Statuses, Lead Recycle, call limits, Lead Filter, Local Call Time and List Order choose the leads (VicidialLeadPicker), the
- * Campaign CID or AC-CID number is the caller ID. An answered call waits in the campaign's own queue, which rings that campaign's
- * agent who has waited longest (Active mode); paused and Manual agents are held out of it.
+ * Dial Statuses, Lead Recycle, call limits, Lead Filter, Local Call Time and List Order choose the leads (VicidialLeadPicker), which
+ * wait in the campaign's hopper up to its hopper level (DialHopper) until they are dialed; the Campaign CID or AC-CID number is the
+ * caller ID. An answered call waits in the campaign's own queue, which rings that campaign's agent who has waited longest (Active
+ * mode); paused and Manual agents are held out of it.
  *
  * Every number passes the same fail-closed check as a manual call (Do Not Call list, consent, calling hours). Unless
  * DIALER_AUTO_DIAL_ANY is true, only the lab numbers in DIALER_LAB_DESTINATIONS are ever dialed.
@@ -40,7 +41,7 @@ final class AutoDialer
     private const MAX_REFUSALS = 12;
     private const CANDIDATES = 25;
 
-    private readonly VicidialLeadPicker $picker;
+    private readonly DialHopper $hopper;
 
 
     /** @var array<int, array<string, true>> organization => extensions of agents who are ready for a direct call */
@@ -50,9 +51,9 @@ final class AutoDialer
         private readonly CallProvider $provider,
         private readonly OriginateGuard $guard,
         private readonly CampaignSettings $settings,
-        ?VicidialLeadPicker $picker = null,
+        ?DialHopper $hopper = null,
     ) {
-        $this->picker = $picker ?? app(VicidialLeadPicker::class);
+        $this->hopper = $hopper ?? app(DialHopper::class);
     }
 
     /** @return list<array{organization: int, campaign: int, lead: int}> the calls placed in this round */
@@ -69,6 +70,9 @@ final class AutoDialer
             app(\App\Modules\Agents\ExtensionRouting::class)->sync();
         }
         $lists = $this->activeLists();
+        // A campaign none of whose lists is switched on keeps no leads in its hopper (VICIdial removes the leads of inactive lists).
+        $working = array_merge(...array_map(fn (array $campaigns): array => array_keys($campaigns), array_values($lists)) ?: [[]]);
+        DB::table('dial_hopper')->whereNotIn('campaign_id', $working ?: [0])->delete();
         foreach ($lists as $organization => $campaigns) {
             foreach ($campaigns as $campaign => $lists) {
                 try {
@@ -118,6 +122,15 @@ final class AutoDialer
                 $this->ready[$organization][$agent['extension']] = true;
             }
         }
+        $saved = CampaignDialerSettings::forCampaign($organization, $campaign);
+        $dialing = $this->settings->dialing($organization, $campaign);
+        // As VICIdial's hopper script does every minute, the campaign's hopper is topped up to its level (whoever is signed in).
+        $leads = $this->leads($organization, $lists);
+        if ($leads !== null) {
+            $level = DialHopper::level($this->settings->hopperLevel($organization, $campaign), $settings, count($agents), $dialing['level'], $saved['dial_timeout']);
+            $this->hopper->fill($organization, $campaign, $lists, $leads, $level, strtoupper($settings['auto_trim_hopper']) === 'Y',
+                array_filter($agents, fn (array $a): bool => $a['available']) !== []);
+        }
         if ($agents === []) {
             return null;
         }
@@ -126,11 +139,9 @@ final class AutoDialer
         if ($available === 0) {
             return null;
         }
-        $saved = CampaignDialerSettings::forCampaign($organization, $campaign);
         // As in VICIdial: answered calls wait in the campaign's own queue, which rings that campaign's agents only.
         $queue = CampaignDialerSettings::queueName($organization, CampaignDialerSettings::root($organization, $campaign));
         // MANUAL (or an Auto Dial Level of 0) dials nothing by itself; otherwise the lines are the agents times the level.
-        $dialing = $this->settings->dialing($organization, $campaign);
         if (in_array($dialing['method'], ['MANUAL', 'INBOUND_MAN'], true) || $dialing['level'] <= 0) {
             return null;
         }
@@ -287,6 +298,33 @@ final class AutoDialer
             ->whereNotExists(fn ($legs) => $legs->selectRaw('1')->from('call_legs as l')->whereColumn('l.call_id', 'c.id')->whereNotNull('l.answered_at'))->count();
     }
 
+    /**
+     * The leads of the campaign's lists that may be dialed at all: a number that looks like one, not refused too often, and only the
+     * lab numbers unless DIALER_AUTO_DIAL_ANY is true. Null when no number may be dialed.
+     *
+     * @param list<int> $lists
+     */
+    private function leads(int $organization, array $lists): ?\Illuminate\Database\Query\Builder
+    {
+        $query = DB::table('lead_records as r')->where('r.organization_id', $organization)->whereIn('r.list_id', $lists)->whereNull('r.deleted_at')
+            ->whereRaw("(r.attributes->>'phone_number') ~ '^[+]?[0-9][0-9 ().-]*$'")
+            ->whereRaw("(select count(*) from auto_dial_attempts a where a.lead_record_id = r.id and a.outcome = 'refused') < ?", [self::MAX_REFUSALS]);
+        if (! config('dialer.auto_dial.any_number')) {
+            $allowed = [];
+            foreach (config('dialer.lab_destinations', []) as $lab) {
+                $digits = PhoneNumber::digits((string) $lab);
+                $allowed[] = $digits;
+                $allowed[] = strlen($digits) === 11 && $digits[0] === '1' ? substr($digits, 1) : $digits;
+            }
+            if ($allowed === []) {
+                return null;
+            }
+            $query->whereRaw("regexp_replace(r.attributes->>'phone_number', '[^0-9]', '', 'g') in (".implode(',', array_fill(0, count($allowed), '?')).')', $allowed);
+        }
+
+        return $query;
+    }
+
     /** @param list<int> $lists */
     private function placeNext(int $organization, int $campaign, array $lists, array $saved, string $queue): ?int
     {
@@ -303,24 +341,12 @@ final class AutoDialer
 
             return null;
         }
-        $query = DB::table('lead_records as r')->where('r.organization_id', $organization)->whereIn('r.list_id', $lists)->whereNull('r.deleted_at')
-            ->whereRaw("(r.attributes->>'phone_number') ~ '^[+]?[0-9][0-9 ().-]*$'")
-            ->whereRaw("(select count(*) from auto_dial_attempts a where a.lead_record_id = r.id and a.outcome = 'refused') < ?", [self::MAX_REFUSALS]);
-        if (! config('dialer.auto_dial.any_number')) {
-            $allowed = [];
-            foreach (config('dialer.lab_destinations', []) as $lab) {
-                $digits = PhoneNumber::digits((string) $lab);
-                $allowed[] = $digits;
-                $allowed[] = strlen($digits) === 11 && $digits[0] === '1' ? substr($digits, 1) : $digits;
-            }
-            if ($allowed === []) {
-                return null;
-            }
-            $query->whereRaw("regexp_replace(r.attributes->>'phone_number', '[^0-9]', '', 'g') in (".implode(',', array_fill(0, count($allowed), '?')).')', $allowed);
+        $query = $this->leads($organization, $lists);
+        if ($query === null) {
+            return null;
         }
-        // The campaign's own settings choose the leads and their order, as VICIdial's hopper does (Dial Statuses, Lead Recycle,
-        // call limits, Lead Filter, Local Call Time, List Order).
-        $candidates = $this->picker->candidates($organization, $campaign, $lists, $query, self::CANDIDATES);
+        // The next leads come from the campaign's hopper, in the order they were loaded (each is checked again first).
+        $candidates = $this->hopper->next($organization, $campaign, $lists, $query, self::CANDIDATES);
         foreach ($candidates as $lead) {
             $number = PhoneNumber::digits((string) (json_decode((string) $lead->attributes, true)['phone_number'] ?? ''));
             $number = strlen($number) === 10 ? '1'.$number : $number;
@@ -340,7 +366,10 @@ final class AutoDialer
                 $outcome = 'refused';
             }
             DB::table('auto_dial_attempts')->insert(['organization_id' => $organization, 'campaign_id' => $campaign, 'lead_record_id' => $lead->id,
-                'number' => substr($number, 0, 16), 'provider_ref' => $ref, 'outcome' => $outcome, 'ring_seconds' => $ring, 'created_at' => now()]);
+                'number' => substr($number, 0, 16), 'provider_ref' => $ref, 'outcome' => $outcome, 'ring_seconds' => $ring, 'created_at' => now(),
+                'bot_id' => $outcome === 'placed' && $bot !== null ? $bot['id'] : null]);
+            // Dialed or refused, the lead leaves the hopper (VICIdial deletes the hopper row once the call is placed).
+            $this->hopper->remove($organization, $campaign, [(int) $lead->id]);
             if ($outcome === 'placed') {
                 LeadDialState::placed((int) $lead->id);
                 Log::info('auto_dial.placed', ['organization' => $organization, 'campaign' => $campaign, 'lead' => (int) $lead->id]);

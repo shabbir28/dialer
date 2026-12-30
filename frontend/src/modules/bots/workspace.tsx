@@ -18,7 +18,24 @@ interface VoiceBot {
   has_token: boolean
   whitelist: 'whitelisted' | 'pending' | 'unsupported' | 'unknown'
   mode: BotMode
+  results: BotResults
 }
+/** What the bot did with the dialer's customers in the period: answered, handed to the agents, answered by an agent (rates in percent). */
+interface BotResults {
+  dialed: number
+  answered: number
+  transferred: number
+  connected: number
+  transfer_rate: number | null
+  connect_rate: number | null
+  conversion: number | null
+}
+type Period = 'today' | '7d' | '30d'
+const periods: { value: Period; label: string }[] = [
+  { value: 'today', label: 'Today' },
+  { value: '7d', label: '7 days' },
+  { value: '30d', label: '30 days' },
+]
 type BotMode = 'auto_dial' | 'outbound_transfer' | 'inbound'
 const modeLabel: Record<BotMode, string> = {
   auto_dial: 'Auto dial → bot',
@@ -60,13 +77,15 @@ function Bots() {
   const url = '/api/v1/organizations/' + orgId + '/bots'
   const [editing, setEditing] = useState<{ id: number | null; draft: Draft } | null>(null),
     [problem, setProblem] = useState(''),
-    [issued, setIssued] = useState<{ name: string; token: string } | null>(null)
+    [issued, setIssued] = useState<{ name: string; token: string } | null>(null),
+    [period, setPeriod] = useState<Period>('today')
   const list = useQuery<BotsResponse>({
-    queryKey: ['voice-bots', orgId],
+    queryKey: ['voice-bots', orgId, period],
     enabled: Boolean(orgId),
-    // While the call server is still letting an address in, look again every 3 seconds.
-    refetchInterval: (query) => (query.state.data?.bots.some((b) => b.whitelist === 'pending') ? 3000 : false),
-    queryFn: ({ signal }) => apiRequest<BotsResponse>(url, { signal }).then((r) => r.data),
+    placeholderData: (previous) => previous,
+    // While the call server is still letting an address in, look again every 3 seconds; the results refresh every 30 seconds.
+    refetchInterval: (query) => (query.state.data?.bots.some((b) => b.whitelist === 'pending') ? 3000 : 30000),
+    queryFn: ({ signal }) => apiRequest<BotsResponse>(url + '?period=' + period, { signal }).then((r) => r.data),
   })
   // A live SIP ping of every bot server, every 2 seconds while the page is open; the last 20 answers give the average and the loss.
   const ping = useQuery<{ pings: BotPing[]; checked_at: string }>({
@@ -83,6 +102,16 @@ function Bots() {
       history.current.set(p.bot_id, [...(history.current.get(p.bot_id) ?? []), p.ms].slice(-HISTORY))
     }
   }, [ping.data])
+  const resultCell = ({ results: r }: VoiceBot) => (
+    <span className="bots-conv" title="Conversion: of the calls the bot answered, the share an agent answered after the bot's transfer">
+      <b className={r.conversion === null ? 'none' : r.conversion >= 50 ? 'good' : r.conversion >= 20 ? 'fair' : 'low'}>{r.conversion === null ? '—' : r.conversion + '%'}</b>
+      <small>
+        {r.answered === 0
+          ? r.dialed + ' dialed · none answered'
+          : r.answered + ' answered → ' + r.transferred + ' transferred' + (r.transfer_rate === null ? '' : ' (' + r.transfer_rate + '%)') + ' → ' + r.connected + ' to agent'}
+      </small>
+    </span>
+  )
   const pingCell = (bot: VoiceBot) => {
     const now = ping.data?.pings.find((p) => p.bot_id === bot.id)
     if (!now) return <span className="bots-ping-wait">{ping.isError ? 'Not available' : 'Checking…'}</span>
@@ -174,14 +203,23 @@ function Bots() {
         </section>
       ) : (
         <section className="panel bots-panel">
+          <div className="bots-toolbar">
+            <span>Bot → agent conversion</span>
+            <div className="bots-period" role="group" aria-label="Results period">
+              {periods.map((p) => (
+                <button key={p.value} type="button" aria-pressed={period === p.value} className={period === p.value ? 'on' : ''} onClick={() => setPeriod(p.value)}>{p.label}</button>
+              ))}
+            </div>
+          </div>
           <table className="bots-table">
             <thead>
-              <tr>{['Name', 'Allowed IP', 'Whitelist', 'Ping', 'DID', 'Campaign', 'Mode', 'State', 'Token', ''].map((h) => <th key={h}>{h}</th>)}</tr>
+              <tr>{['Name', 'Conversion', 'Allowed IP', 'Whitelist', 'Ping', 'DID', 'Campaign', 'Mode', 'State', 'Token', ''].map((h) => <th key={h}>{h}</th>)}</tr>
             </thead>
             <tbody>
               {list.data.bots.map((bot) => (
                 <tr key={bot.id}>
                   <td>{bot.name}</td>
+                  <td>{resultCell(bot)}</td>
                   <td>{bot.ip}</td>
                   <td><Status tone={whitelistChip[bot.whitelist].tone}>{whitelistChip[bot.whitelist].text}</Status></td>
                   <td>{pingCell(bot)}</td>

@@ -9,14 +9,14 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * What the auto dialer will call next, for the Hopper screen: the lead lists switched on for each whole campaign, how many
- * leads each still has, the next leads in line (numbers masked), and the plain reasons nothing is being dialed.
+ * leads each still has, the campaign's hopper (how many leads it holds, its level, and the next leads in it, numbers masked),
+ * and the plain reasons nothing is being dialed.
  */
 final class HopperQueue
 {
     private const NEXT = 15;
 
-    public function __construct(private readonly AutoDialer $dialer, private readonly \App\Modules\Campaigns\CampaignSettings $settings,
-        private readonly VicidialLeadPicker $picker) {}
+    public function __construct(private readonly AutoDialer $dialer, private readonly \App\Modules\Campaigns\CampaignSettings $settings) {}
 
     /**
      * @param list<int> $roots whole campaigns in view
@@ -41,10 +41,13 @@ final class HopperQueue
             $inActive = count(array_filter($agents, fn (array $a): bool => $a['available']));
             $dialing = $this->settings->dialing($organization, (int) $campaign->id);
             $dials = ! in_array($dialing['method'], ['MANUAL', 'INBOUND_MAN'], true) && $dialing['level'] > 0;
+            $level = DialHopper::level($this->settings->hopperLevel($organization, (int) $campaign->id), $this->settings->forCampaign($organization, (int) $campaign->id),
+                count($agents), $dialing['level'], CampaignDialerSettings::forCampaign($organization, (int) $campaign->id)['dial_timeout']);
             $out[] = ['campaign_id' => (int) $campaign->id, 'campaign' => $campaign->name, 'lists' => $lists,
                 'agents_active' => $inActive, 'agents_signed_in' => count($agents),
                 'lines' => $dials ? (int) round($inActive * $dialing['level'], 0, PHP_ROUND_HALF_EVEN) : 0,
-                'next' => $active === [] ? [] : $this->next($organization, (int) $campaign->id, array_column($active, 'id')),
+                'hopper_level' => $level, 'in_hopper' => DB::table('dial_hopper')->where('organization_id', $organization)->whereIn('campaign_id', $group)->count(),
+                'next' => $this->next($organization, $group),
                 'blockers' => $this->blockers($lists, $active, $inActive, count($agents), $dialing)];
         }
 
@@ -63,12 +66,14 @@ final class HopperQueue
         });
     }
 
-    /** The leads the dialer would call next, as it chooses them (Dial Statuses, Lead Recycle, limits, Lead Filter, Local Call Time, List Order). */
-    private function next(int $organization, int $campaign, array $lists): array
+    /**
+     * The next leads in the campaign's hopper, in the order the dialer takes them.
+     *
+     * @param list<int> $group the campaign and its groups
+     */
+    private function next(int $organization, array $group): array
     {
-        $query = DB::table('lead_records as r')->where('r.organization_id', $organization)->whereIn('r.list_id', $lists)->whereNull('r.deleted_at')
-            ->whereRaw("(r.attributes->>'phone_number') ~ '^[+]?[0-9][0-9 ().-]*$'");
-        $ids = $this->picker->candidates($organization, $campaign, $lists, $query, self::NEXT)->pluck('id')->all();
+        $ids = DB::table('dial_hopper')->where('organization_id', $organization)->whereIn('campaign_id', $group)->orderBy('id')->limit(self::NEXT)->pluck('lead_record_id')->all();
         $rows = DB::table('lead_records')->whereIn('id', $ids ?: [0])->get(['id', 'list_id', 'attributes'])->keyBy('id');
 
         return collect($ids)->map(fn ($id) => $rows->get($id))->filter()->values()->map(function (object $row): array {

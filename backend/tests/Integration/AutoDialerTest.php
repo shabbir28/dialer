@@ -7,6 +7,7 @@ namespace Tests\Integration;
 use App\Modules\CallControl\OriginateGuard;
 use App\Modules\Campaigns\CampaignSettings;
 use App\Modules\Dialing\AutoDialer;
+use App\Modules\Dialing\DialHopper;
 use App\Modules\Identity\User;
 use App\Modules\Provider\CallProvider;
 use Illuminate\Support\Facades\DB;
@@ -44,7 +45,8 @@ final class AutoDialerTest extends WorkspaceTestCase
         DB::table('configuration_records')->insert(['organization_id' => $this->org, 'kind' => 'list-preferences', 'name' => (string) $this->list, 'version' => 1, 'created_at' => now(), 'updated_at' => now(),
             'fields' => json_encode(['campaign_id' => $this->campaign, 'active' => true])]);
         // As in VICIdial, a campaign dials by itself only with a Dial Method that dials: one line per agent unless a test says more.
-        $this->campaignVicidial(['dial_method' => 'RATIO', 'auto_dial_level' => '1', 'local_call_time' => '24hours']);
+        // A hopper big enough for every test's leads (the hopper level has its own test).
+        $this->campaignVicidial(['dial_method' => 'RATIO', 'auto_dial_level' => '1', 'local_call_time' => '24hours', 'hopper_level' => '100']);
     }
 
     private function online(string $mode, bool $paused = false): void
@@ -701,6 +703,9 @@ final class AutoDialerTest extends WorkspaceTestCase
         if (isset($settings['campaign_cid'])) {
             $options['caller_number'] = $settings['campaign_cid'];
         }
+        if (isset($settings['hopper_level'])) {
+            $options['hopper_target'] = (int) $settings['hopper_level'];
+        }
         if ($tables !== []) {
             $options['vicidial_tables'] = $tables + ($options['vicidial_tables'] ?? []);
         }
@@ -987,5 +992,112 @@ final class AutoDialerTest extends WorkspaceTestCase
             'outcome' => 'no_answer', 'ring_seconds' => 28, 'created_at' => now()->subSeconds(40)]);
         $tracker->handle(['Event' => 'DialEnd', 'Channel' => 'PJSIP/connectivo-00000064', 'DestChannel' => 'PJSIP/trk-203-0-113-10-00000065', 'CallerIDNum' => '14155550903', 'DialStatus' => 'ANSWER']);
         $this->assertDatabaseHas('auto_dial_attempts', ['lead_record_id' => $late, 'outcome' => 'answered']);
+    }
+
+    public function test_the_hopper_holds_the_minimum_hopper_level_and_the_dialer_takes_its_next_leads_from_it(): void
+    {
+        config(['dialer.auto_dial.any_number' => true]);
+        $this->attest();
+        $this->campaignVicidial(['hopper_level' => '5', 'lead_order' => 'DOWN']);
+        $leads = [];
+        foreach (range(1, 8) as $i) {
+            $leads[] = $this->realLead('41555507'.sprintf('%02d', $i));
+        }
+        $hopper = fn (): array => DB::table('dial_hopper')->where('campaign_id', $this->campaign)->orderBy('id')->pluck('lead_record_id')->map(fn ($id): int => (int) $id)->all();
+
+        // Nobody signed in: the hopper is loaded all the same (as VICIdial's hopper script does) and nothing is dialed.
+        $this->dialer()->tick();
+        self::assertSame(array_slice($leads, 0, 5), $hopper(), 'the first five leads in List Order');
+        self::assertSame([], $this->dialed);
+
+        // An Active agent: the dialer takes the oldest lead in the hopper, and the hopper is topped up again.
+        $this->online('active');
+        $this->dialer()->tick();
+        self::assertSame(['14155550701'], $this->dialedNumbers());
+        self::assertSame(array_slice($leads, 1, 4), $hopper(), 'the dialed lead left the hopper');
+        $this->dialer()->tick();
+        self::assertSame(array_slice($leads, 1, 5), $hopper(), 'topped up to five while the first call rings');
+
+        // A lead that no longer qualifies (an agent gave it SALE) leaves the hopper and is never dialed.
+        DB::table('lead_records')->where('id', $leads[1])->update(['dial_status' => 'SALE']);
+        DB::table('auto_dial_attempts')->update(['created_at' => now()->subMinutes(5)]);
+        $this->dialer()->tick();
+        self::assertSame(['14155550701', '14155550703'], $this->dialedNumbers());
+        self::assertSame(array_slice($leads, 3, 3), $hopper());
+
+        // A lower level: Auto Trim Hopper trims a hopper holding more than twice its level (the newest leads leave).
+        $this->campaignVicidial(['hopper_level' => '1']);
+        $this->dialer()->tick();
+        self::assertSame(array_slice($leads, 3, 2), $hopper());
+
+        // Every list of the campaign switched off: its hopper is emptied.
+        DB::table('configuration_records')->where('kind', 'list-preferences')->where('name', (string) $this->list)
+            ->update(['fields' => json_encode(['campaign_id' => $this->campaign, 'active' => false])]);
+        $this->dialer()->tick();
+        self::assertSame([], $hopper());
+    }
+
+    public function test_the_hopper_level_is_at_most_3000_and_the_automatic_level_follows_vicidial(): void
+    {
+        self::assertSame(3000, DialHopper::level(5000, [], 1, 1.0, 30));
+        self::assertSame(1, DialHopper::level(0, [], 1, 1.0, 30));
+        self::assertSame(50, DialHopper::level(50, ['use_auto_hopper' => 'N'], 10, 2.0, 30));
+        // Automatic Hopper Level: ceil(multiplier x agents x Auto Dial Level x 60 / Dial Timeout), when that is more than the minimum.
+        self::assertSame(40, DialHopper::level(1, ['use_auto_hopper' => 'Y', 'auto_hopper_multi' => '1.0'], 10, 2.0, 30));
+        self::assertSame(50, DialHopper::level(50, ['use_auto_hopper' => 'Y', 'auto_hopper_multi' => '1.0'], 10, 2.0, 30));
+        self::assertSame(3000, DialHopper::level(1, ['use_auto_hopper' => 'Y', 'auto_hopper_multi' => '4.0'], 500, 10.0, 10));
+
+        // The campaign screen offers no level above 3000, and a campaign saved with more is refused.
+        $field = collect(json_decode((string) file_get_contents(resource_path('campaign-vicidial.json')), true)['sections'])
+            ->flatMap(fn (array $section): array => $section['fields'])->firstWhere('key', 'hopper_level');
+        self::assertSame('3000', end($field['options']));
+        $this->campaignVicidial(['hopper_level' => '3000']);
+        self::assertSame(3000, app(CampaignSettings::class)->hopperLevel($this->org, $this->campaign));
+        $base = '/api/v1/organizations/'.$this->org.'/campaigns';
+        $row = collect($this->getJson($base.'?per_page=100')->json('data'))->firstWhere('id', $this->campaign);
+        $options = $row['configuration']['options'];
+        foreach ([['vicidial' => ['hopper_level' => '4000'] + $options['vicidial']], ['hopper_target' => 4000]] as $change) {
+            $this->patchJson($base.'/'.$this->campaign, ['expected_revision' => $row['configuration']['revision'], 'options' => $change + $options])->assertStatus(422);
+        }
+    }
+
+    public function test_each_bot_shows_how_many_of_its_calls_it_handed_to_an_agent_and_its_conversion(): void
+    {
+        config(['dialer.bot_dialplan' => true, 'dialer.auto_dial.any_number' => true]);
+        $this->attest();
+        $this->online('active');
+        foreach (['4155550911', '4155550912', '4155550913', '4155550914'] as $phone) {
+            $this->realLead($phone);
+        }
+        $bot = DB::table('voice_bots')->insertGetId(['organization_id' => $this->org, 'name' => 'Sales bot', 'ip' => '203.0.113.20', 'did' => '77778',
+            'campaign_id' => $this->campaign, 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $this->campaignVicidial(['auto_dial_level' => '4']);
+        $this->dialer()->tick();
+        self::assertCount(4, $this->dialed);
+        self::assertSame(4, DB::table('auto_dial_attempts')->where('bot_id', $bot)->count(), 'each call records the bot it was sent to');
+
+        $tracker = app(\App\Modules\CallControl\LiveCallTracker::class);
+        $queue = 'org'.$this->org.'a'.$this->campaign;
+        // The bot answers three customers (the fourth never picks up).
+        foreach (['14155550911' => '70', '14155550912' => '71', '14155550913' => '72'] as $number => $n) {
+            $tracker->handle(['Event' => 'DialEnd', 'Channel' => 'PJSIP/connectivo-000000'.$n, 'DestChannel' => 'PJSIP/trk-203-0-113-20-000001'.$n,
+                'CallerIDNum' => $number, 'DialStatus' => 'ANSWER']);
+        }
+        // It hands two over to the agents (the customer joins the campaign's queue) and an agent answers one of them.
+        foreach (['14155550911' => '70', '14155550912' => '71'] as $number => $n) {
+            $tracker->handle(['Event' => 'QueueCallerJoin', 'Queue' => $queue, 'Linkedid' => '17650000'.$n.'.1', 'Channel' => 'PJSIP/connectivo-000000'.$n, 'CallerIDNum' => $number]);
+        }
+        $tracker->handle(['Event' => 'DialEnd', 'Channel' => 'PJSIP/connectivo-00000070', 'DestChannel' => 'PJSIP/1001-00000080', 'CallerIDNum' => '14155550911', 'DialStatus' => 'ANSWER']);
+
+        $this->asMember($this->super);
+        $url = '/api/v1/organizations/'.$this->org.'/bots';
+        $results = collect($this->getJson($url)->assertOk()->assertJsonPath('data.period', 'today')->json('data.bots'))->firstWhere('id', $bot)['results'];
+        self::assertSame(['dialed' => 4, 'answered' => 3, 'transferred' => 2, 'connected' => 1, 'transfer_rate' => 66.7, 'connect_rate' => 50, 'conversion' => 33.3], $results);
+        // Older calls count in the longer periods only.
+        DB::table('auto_dial_attempts')->where('bot_id', $bot)->update(['created_at' => now()->subDays(3)]);
+        $today = collect($this->getJson($url)->json('data.bots'))->firstWhere('id', $bot)['results'];
+        self::assertSame(['dialed' => 0, 'answered' => 0, 'transferred' => 0, 'connected' => 0, 'transfer_rate' => null, 'connect_rate' => null, 'conversion' => null], $today);
+        self::assertSame(33.3, collect($this->getJson($url.'?period=7d')->assertOk()->json('data.bots'))->firstWhere('id', $bot)['results']['conversion']);
+        $this->getJson($url.'?period=year')->assertStatus(422);
     }
 }

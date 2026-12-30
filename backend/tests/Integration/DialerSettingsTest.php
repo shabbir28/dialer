@@ -136,8 +136,10 @@ final class DialerSettingsTest extends WorkspaceTestCase
         $empty = DB::table('lead_lists')->insertGetId(['organization_id' => $this->org, 'name' => 'Empty list', 'fields' => '[]']);
         $full = DB::table('lead_lists')->insertGetId(['organization_id' => $this->org, 'name' => 'Full list', 'fields' => '[]']);
         foreach (['14155550111', '14155550112', '14155550113'] as $number) {
-            DB::table('lead_records')->insert(['organization_id' => $this->org, 'list_id' => $full, 'subject_ref' => 'sub_'.Str::lower(Str::random(8)),
+            $lead = DB::table('lead_records')->insertGetId(['organization_id' => $this->org, 'list_id' => $full, 'subject_ref' => 'sub_'.Str::lower(Str::random(8)),
                 'attributes' => json_encode(['phone_number' => $number, 'state' => 'TX']), 'provenance' => 'authorized-import']);
+            // The auto dialer loaded them into the campaign's hopper (see AutoDialerTest for how).
+            DB::table('dial_hopper')->insert(['organization_id' => $this->org, 'campaign_id' => $campaign, 'lead_record_id' => $lead, 'list_id' => $full]);
         }
         foreach ([[$empty, true], [$full, true]] as [$list, $active]) {
             DB::table('configuration_records')->insert(['organization_id' => $this->org, 'kind' => 'list-preferences', 'name' => (string) $list, 'version' => 1,
@@ -150,6 +152,8 @@ final class DialerSettingsTest extends WorkspaceTestCase
         self::assertSame(3, $lists['Full list']['leads']);
         self::assertSame(3, $lists['Full list']['left']);
         self::assertSame(['••••0111', '••••0112', '••••0113'], array_column($row['next'], 'number'));
+        self::assertSame(3, $row['in_hopper']);
+        self::assertSame(1, $row['hopper_level'], 'the Minimum Hopper Level of a new campaign');
         self::assertTrue(collect($row['blockers'])->contains(fn (string $why): bool => str_contains($why, 'Empty list') && str_contains($why, 'no leads')));
         self::assertTrue(collect($row['blockers'])->contains(fn (string $why): bool => str_contains($why, 'Active mode') || str_contains($why, 'signed in')));
     }

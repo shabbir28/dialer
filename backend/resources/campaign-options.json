@@ -826,7 +826,7 @@
       "label": "Keep this many leads ready",
       "type": "number",
       "group": "Hopper",
-      "max": 100000
+      "max": 3000
     },
     {
       "key": "hopper_refill",

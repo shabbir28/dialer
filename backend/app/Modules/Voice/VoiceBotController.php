@@ -29,8 +29,14 @@ final class VoiceBotController
         $campaigns = $this->campaigns->scope(DB::table('campaigns')->where('organization_id', $organization)->whereNull('archived_at')->whereNull('parent_id'), $request->user(), $organization)
             ->orderBy('name')->get(['id', 'name']);
 
+        $period = (string) $request->validated('period', 'today');
+        $results = VoiceBotResults::forBots($organization, $bots->pluck('id')->map(fn ($id): int => (int) $id)->all(), $period,
+            \App\Modules\CallTimes\CallTimeSchedule::organizationZone($organization));
+
         return ApiResponse::success($request, [
-            'bots' => $bots->map(fn (object $bot): array => $this->present($bot) + ['whitelist' => $this->whitelist((string) $bot->ip)])->values()->all(),
+            'bots' => $bots->map(fn (object $bot): array => $this->present($bot) + ['whitelist' => $this->whitelist((string) $bot->ip),
+                'results' => $results[(int) $bot->id]])->values()->all(),
+            'period' => $period,
             'campaigns' => $campaigns->map(fn (object $c): array => ['id' => (int) $c->id, 'name' => $c->name])->values()->all(),
             // The bot chosen for a campaign or group in the campaign listing (bot_id null: no bot there).
             'assignments' => DB::table('campaign_bots')->where('organization_id', $organization)->get(['campaign_id', 'bot_id'])

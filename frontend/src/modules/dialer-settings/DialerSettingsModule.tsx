@@ -24,6 +24,8 @@ interface HopperQueue {
   agents_active: number
   agents_signed_in: number
   lines: number
+  hopper_level: number
+  in_hopper: number
   next: { number: string; state: string | null; list: number }[]
   blockers: string[]
 }
@@ -50,7 +52,7 @@ function Hopper({ url }: { url: string }) {
   if (query.isLoading) return <Skeleton />
   if (query.isError || !query.data) return <ErrorState message="Could not load the hopper." retry={() => void query.refetch()} />
   const { summary, calls, queue } = query.data
-  const waiting = queue.reduce((sum, c) => sum + c.next.length, 0)
+  const waiting = queue.reduce((sum, c) => sum + c.in_hopper, 0)
   const elapsed = Math.max(0, Math.floor((now - query.dataUpdatedAt) / 1000))
   const ringing = calls.filter((call) => call.status === 'ringing'),
     finished = calls.filter((call) => call.status !== 'ringing')
@@ -59,14 +61,14 @@ function Hopper({ url }: { url: string }) {
       <div className="dset-tiles">
         <div><b>{summary.ringing}</b><span>Ringing now</span></div>
         <div><b>{summary.target}</b><span>Lines now (agents × level)</span></div>
-        <div><b>{waiting}</b><span>Next in line</span></div>
+        <div><b>{waiting.toLocaleString()}</b><span>Leads in hopper</span></div>
         <div><b>{summary.answered_today}</b><span>Answered today</span></div>
         <div><b>{summary.no_answer_today}</b><span>No answer today (NA)</span></div>
       </div>
       {queue.map((q) => (
         <section key={q.campaign_id} className="rt-hopper dset-queue" aria-label={'Leads waiting for ' + q.campaign}>
           <p className="rt-hopper-caption">
-            Leads waiting · {q.campaign} · agents Active {q.agents_active} of {q.agents_signed_in} signed in · {q.lines} {q.lines === 1 ? 'line' : 'lines'}
+            Leads waiting · {q.campaign} · in hopper {q.in_hopper.toLocaleString()} of {q.hopper_level.toLocaleString()} (hopper level) · agents Active {q.agents_active} of {q.agents_signed_in} signed in · {q.lines} {q.lines === 1 ? 'line' : 'lines'}
           </p>
           {q.blockers.map((why) => <p key={why} className="dset-why" role="status">{why}</p>)}
           <table>

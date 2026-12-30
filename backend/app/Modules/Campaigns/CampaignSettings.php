@@ -209,6 +209,23 @@ final class CampaignSettings
         return ['method' => $method ?? 'MANUAL', 'level' => max(0.0, min(100.0, $level ?? 0.0)), 'cid' => preg_replace('/\D/', '', $cid) ?? ''];
     }
 
+    /**
+     * The campaign's Minimum Hopper Level as its campaign screen shows it (VICIdial's hopper_level, also kept as the dialer option
+     * hopper_target; the option wins when the two differ), between 1 and 3000.
+     */
+    public function hopperLevel(int $organization, int $campaign): int
+    {
+        $options = $this->options($organization, $campaign);
+        $own = $options['vicidial']['hopper_level'] ?? null;
+        $level = is_numeric($own) ? (int) $own : 1;
+        $core = $options['hopper_target'] ?? null;
+        if (is_int($core) && $core !== $level) {
+            $level = $core;
+        }
+
+        return max(1, min(\App\Modules\Dialing\DialHopper::MAX_LEVEL, $level));
+    }
+
     /** @return array<string, string> every VICIdial setting of one campaign with the screen's defaults for what was never saved */
     public function forCampaign(int $organization, int $campaign): array
     {

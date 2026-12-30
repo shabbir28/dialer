@@ -20,9 +20,11 @@ final class CampaignSummaryTest extends WorkspaceTestCase
         DB::table('configuration_records')->insert(['organization_id' => $org, 'kind' => 'list-preferences', 'name' => (string) $list, 'fields' => json_encode(['campaign_id' => $campaign]),
             'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
         foreach (['2145550001', '2145550002'] as $phone) {
-            DB::table('lead_records')->insert(['organization_id' => $org, 'list_id' => $list, 'subject_ref' => 'sub_'.Str::lower(Str::random(10)),
+            $lead = DB::table('lead_records')->insertGetId(['organization_id' => $org, 'list_id' => $list, 'subject_ref' => 'sub_'.Str::lower(Str::random(10)),
                 'attributes' => json_encode(['phone_number' => $phone]), 'provenance' => 'lab']);
         }
+        // The hopper shows the leads it really holds (the auto dialer loads them).
+        DB::table('dial_hopper')->insert(['organization_id' => $org, 'campaign_id' => $campaign, 'lead_record_id' => $lead, 'list_id' => $list]);
         $url = '/api/v1/organizations/'.$org.'/monitoring/campaign-summary';
         $row = $this->getJson($url)->assertOk()->json('data.campaigns.0');
         $this->assertSame('Summary', $row['name']);
