@@ -117,4 +117,18 @@ final class LeadFiltersTest extends WorkspaceTestCase
         $this->assertSame(2, $this->postJson($this->url('/TX_ONLY/preview'), ['list_id' => $list])->json('data.matched'));
         $this->putJson($this->url('/TX_ONLY'), ['expected_revision' => 2, 'name' => 'Texas', 'sql' => "state = "])->assertStatus(422);
     }
+
+    public function test_a_filter_with_thousands_of_prefixes_like_vicidials_prefix_filter_is_kept_and_counted(): void
+    {
+        $this->boot();
+        $list = DB::table('lead_lists')->insertGetId(['organization_id' => $this->org, 'name' => 'Prefix list', 'fields' => '[]']);
+        foreach (['2022040101', '+1 (267) 708-1234', '3055550000'] as $i => $phone) {
+            DB::table('lead_records')->insert(['organization_id' => $this->org, 'list_id' => $list, 'subject_ref' => 'sub_px'.$i, 'provenance' => 'lab', 'attributes' => json_encode(['phone_number' => $phone])]);
+        }
+        $prefixes = array_map(fn (int $n): string => "'".(202000 + $n)."'", range(0, 7277));
+        $sql = 'LEFT(phone_number,6)IN('.implode(',', [...$prefixes, "'267708'"]).')';
+        $this->assertGreaterThan(60000, strlen($sql));
+        $this->postJson($this->url(), ['code' => 'PREFIX', 'name' => 'Prefix', 'sql' => $sql])->assertCreated();
+        $this->assertSame(2, $this->postJson($this->url('/PREFIX/preview'), ['list_id' => $list])->assertOk()->json('data.matched'));
+    }
 }

@@ -33306,7 +33306,7 @@
                       "string",
                       "null"
                     ],
-                    "maxLength": 60000,
+                    "maxLength": 200000,
                     "description": "VICIdial's Filter SQL (e.g. LEFT(phone_number,3) IN ('210','214')). When set it is the filter; rules is then not needed."
                   }
                 }
@@ -33549,7 +33549,7 @@
                       "string",
                       "null"
                     ],
-                    "maxLength": 60000,
+                    "maxLength": 200000,
                     "description": "VICIdial's Filter SQL (e.g. LEFT(phone_number,3) IN ('210','214')). When set it is the filter; rules is then not needed."
                   }
                 }
