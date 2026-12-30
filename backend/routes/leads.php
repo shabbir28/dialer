@@ -28,6 +28,7 @@ Route::post('organizations/{organization}/lead-search/calls', \App\Modules\Leads
 Route::prefix('organizations/{organization}/lead-lists')->whereNumber('organization')->controller(LeadController::class)->group(function (): void {
     Route::get('', 'lists');
     Route::post('', 'createList');
+    Route::get('next-id', 'nextListId');
     Route::prefix('{list}')->whereNumber('list')->group(function (): void {
         Route::patch('', 'rename');
         Route::delete('', 'archiveList');
