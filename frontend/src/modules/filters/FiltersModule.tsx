@@ -80,16 +80,15 @@ export function FiltersPanel() {
             <div className="vc-card-head"><h2>Filter listings</h2><span className="vc-sub">{list.data.length} {list.data.length === 1 ? 'filter' : 'filters'}</span></div>
             <div className="vc-scroll">
               <table className="vc-table">
-                <thead><tr><th>Filter ID</th><th>Filter Name</th><th>Admin Group</th><th>Filter SQL</th><th>Modify</th></tr></thead>
+                <thead><tr><th>Filter ID</th><th>Filter Name</th><th>Filter SQL</th><th>Modify</th></tr></thead>
                 <tbody>
-                  {list.data.length === 0 && <tr><td colSpan={5} className="vc-muted">No filters yet. {canEdit ? 'Add one with Add A New Filter.' : ''}</td></tr>}
+                  {list.data.length === 0 && <tr><td colSpan={4} className="vc-muted">No filters yet. {canEdit ? 'Add one with Add A New Filter.' : ''}</td></tr>}
                   {list.data.map((f) => {
                     const sql = f.sql ?? rulesToSql(f.rules)
                     return (
                       <tr key={f.code}>
                         <td><button type="button" className="vc-link vc-code" onClick={() => go({ view: 'modify', filter: f.code })}>{f.code}</button></td>
                         <td>{f.name}</td>
-                        <td>{f.user_group ?? '---ALL---'}</td>
                         <td className="fl-sql-cell" title={sql}>{sql}</td>
                         <td><button type="button" className="vc-link" onClick={() => go({ view: 'modify', filter: f.code })}>MODIFY</button></td>
                       </tr>
@@ -127,14 +126,13 @@ function FilterForm({ base, orgId, filter, canEdit = true, onDone }: { base: str
   const [code, setCode] = useState(filter?.code ?? '')
   const [name, setName] = useState(filter?.name ?? '')
   const [comments, setComments] = useState(filter?.comments ?? '')
-  const [group, setGroup] = useState(filter?.user_group_id ? String(filter.user_group_id) : '')
   const [sql, setSql] = useState(filter?.sql ?? (converted ? rulesToSql(filter.rules) : ''))
   const [listId, setListId] = useState('')
   const [deleting, setDeleting] = useState(false)
-  const teams = useQuery({ queryKey: ['filter-groups', orgId], queryFn: ({ signal }) => readDirectory<{ id: number; name: string }>(base.replace(/\/filters$/, '/teams'), signal) })
   const lists = useQuery({ queryKey: ['filter-lists', orgId], queryFn: ({ signal }) => readDirectory<{ id: number; name: string }>(base.replace(/\/filters$/, '/lead-lists'), signal) })
-  const body = { name, comments: comments || null, user_group_id: group ? Number(group) : null, sql }
-  const dirty = !filter || converted || name !== filter.name || (comments || null) !== filter.comments || (group ? Number(group) : null) !== filter.user_group_id || sql !== (filter.sql ?? '')
+  // Every admin sees every filter (VICIdial's ---ALL---); a filter keeps the admin group it may already have.
+  const body = { name, comments: comments || null, user_group_id: filter?.user_group_id ?? null, sql }
+  const dirty = !filter || converted || name !== filter.name || (comments || null) !== filter.comments || sql !== (filter.sql ?? '')
   const save = useMutation({
     mutationFn: async () => (await apiRequest<LeadFilter>(filter ? base + '/' + filter.code : base, { method: filter ? 'PUT' : 'POST',
       body: JSON.stringify(filter ? { expected_revision: filter.revision, ...body } : { code, ...body }) })).data,
@@ -158,12 +156,6 @@ function FilterForm({ base, orgId, filter, canEdit = true, onDone }: { base: str
         </Row>
         <Row label="Filter Name"><input aria-label="Filter Name" value={name} onChange={(e) => setName(e.target.value)} maxLength={30} disabled={!canEdit} required /></Row>
         <Row label="Filter Comments"><input aria-label="Filter Comments" value={comments} onChange={(e) => setComments(e.target.value)} maxLength={255} disabled={!canEdit} /></Row>
-        <Row label="Admin User Group">
-          <select aria-label="Admin User Group" value={group} onChange={(e) => setGroup(e.target.value)} disabled={!canEdit}>
-            <option value="">All Admin User Groups</option>
-            {teams.data?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </select>
-        </Row>
         <div className="vd-row fl-sql-row">
           <span className="vd-label">Filter SQL:</span>
           <span className="vd-value fl-sql-value">
