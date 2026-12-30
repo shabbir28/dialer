@@ -606,7 +606,8 @@ function ModifyCampaign({ base, row, rows, canEdit, go }: { base: string; row: C
     for (const s of own) if (s.status) map.set(String(s.status).toUpperCase(), String(s.status_name ?? ''))
     return map
   }, [row])
-  const needle = filter.trim().toLowerCase()
+  // The search belongs to the Detail View; the Basic View always shows its whole list.
+  const needle = view === 'detail' ? filter.trim().toLowerCase() : ''
   const groups = rows.filter((r) => r.parent_id === row.id)
   const parent = rows.find((r) => r.id === row.parent_id)
   const set = (key: string) => (v: string) => setValues((s) => ({ ...s, [key]: v }))
