@@ -152,8 +152,9 @@ function FilterForm({ base, orgId, filter, canEdit = true, onDone }: { base: str
     <form className="vc-card fl-form" onSubmit={submit}>
       <div className="vc-card-head"><h2>{filter ? <>Modify a filter: <b>{filter.code}</b></> : 'Add a new filter'}</h2></div>
       <div className="vd-list">
-        <Row label="Filter ID" help={filter ? undefined : 'Letters, digits, - and _ (no spaces), up to 20.'}>
-          <input aria-label="Filter ID" value={code} onChange={(e) => setCode(e.target.value)} maxLength={20} disabled={!!filter} required pattern="[A-Za-z0-9_\-]{1,20}" />
+        <Row label="Filter ID">
+          <input aria-label="Filter ID" value={code} onChange={(e) => setCode(e.target.value)} maxLength={20} disabled={!!filter} required pattern="[A-Za-z0-9_\-]{1,20}"
+            title="Letters, digits, - and _ (no spaces), up to 20" />
         </Row>
         <Row label="Filter Name"><input aria-label="Filter Name" value={name} onChange={(e) => setName(e.target.value)} maxLength={30} disabled={!canEdit} required /></Row>
         <Row label="Filter Comments"><input aria-label="Filter Comments" value={comments} onChange={(e) => setComments(e.target.value)} maxLength={255} disabled={!canEdit} /></Row>
@@ -166,14 +167,9 @@ function FilterForm({ base, orgId, filter, canEdit = true, onDone }: { base: str
         <div className="vd-row fl-sql-row">
           <span className="vd-label">Filter SQL:</span>
           <span className="vd-value fl-sql-value">
-            <textarea aria-label="Filter SQL" value={sql} onChange={(e) => setSql(e.target.value)} disabled={!canEdit} required rows={7} spellCheck={false}
+            <textarea aria-label="Filter SQL" value={sql} onChange={(e) => setSql(e.target.value)} disabled={!canEdit} required rows={5} spellCheck={false}
               placeholder={"LEFT(phone_number,3) IN ('210','214','305')"} />
             {converted && <small className="fl-note">This filter was made with conditions. They are shown here as Filter SQL; Submit saves them that way.</small>}
-            <small className="fl-help">
-              As in VICIdial, without a leading AND. Fields: phone_number (the 10-digit number), alt_phone, status, called_count, last_local_call_time,
-              list_id, lead_id and any lead field (state, postal_code, first_name…). Examples: <code>LEFT(phone_number,3) IN ('210','214')</code>{' '}
-              <code>status = 'DROP' AND last_local_call_time &lt; DATE_ADD(NOW(), INTERVAL -3 DAY)</code> <code>called_count &lt; 5</code>
-            </small>
           </span>
         </div>
         {filter && (
