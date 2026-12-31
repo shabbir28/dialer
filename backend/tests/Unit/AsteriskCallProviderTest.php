@@ -171,6 +171,26 @@ final class AsteriskCallProviderTest extends TestCase
         self::assertStringContainsString('Variable: AUTO_DEST=15551234567,AUTO_QUEUE=org7a12|', $log, 'seconds out of range: the dialplan keeps its own wait');
     }
 
+    public function test_an_amd_call_carries_the_machine_action_and_nothing_unsafe(): void
+    {
+        $port = $this->server();
+        $provider = new AsteriskCallProvider(new AsteriskManager('127.0.0.1', $port, 'dialer', 'a-long-lab-secret'), new MockCallProvider(), 'dialer-out');
+        $call = ['destination' => '15551234567', 'caller_id' => '4425293660', 'queue' => 'org7a12', 'amd' => true];
+        $provider->perform(7, 'auto-dial', $call + ['amd_action' => 'MESSAGE', 'amd_unknown' => 'INGROUP', 'amd_audio' => '/var/lib/dialer-asterisk/sounds/am-message-1a2b3c4d',
+            'amd_wfs' => '2000^2^30', 'amd_queue' => 'org7a40']);
+        // A bad path, another workspace's queue and a WaitForSilence that could carry more variables are left out.
+        $provider->perform(7, 'auto-dial', $call + ['amd_action' => 'MESSAGE', 'amd_unknown' => 'INGROUP', 'amd_audio' => '/tmp/a,X=1', 'amd_queue' => 'org8a40', 'amd_wfs' => '2000,2,30']);
+        // Without AMD nothing about machines is sent.
+        $provider->perform(7, 'auto-dial', ['amd' => false, 'amd_action' => 'MESSAGE', 'amd_audio' => '/var/x'] + $call);
+        usleep(300000);
+        $log = (string) file_get_contents($this->log);
+        self::assertStringContainsString('AUTO_QUEUE=org7a12,AMD_ON=1,AMD_ACTION=MESSAGE,AMD_UNKNOWN=INGROUP,AMD_AUDIO=/var/lib/dialer-asterisk/sounds/am-message-1a2b3c4d,AMD_WFS=2000^2^30,AMD_QUEUE=org7a40|', $log);
+        self::assertStringContainsString('AUTO_QUEUE=org7a12,AMD_ON=1|', $log);
+        self::assertStringNotContainsString('org8a40', $log);
+        self::assertStringNotContainsString('X=1', $log);
+        self::assertSame(2, substr_count($log, 'AMD_ON=1'));
+    }
+
     public function test_a_member_penalty_is_set_only_in_this_workspaces_campaign_queue(): void
     {
         $port = $this->server();

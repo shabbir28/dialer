@@ -95,7 +95,7 @@ final class AsteriskCallProvider implements CallProvider
             'Priority' => '1',
             'CallerID' => preg_replace('/\D/', '', (string) ($parameters['caller_id'] ?? '')) ?: '4425293660',
             // AUTO_QUEUE stays on the customer's channel: a bot that hands the customer over (SIP REFER) sends them to this queue.
-            'Variable' => 'AUTO_DEST='.$destination.',AUTO_QUEUE='.$queue.($botDid === '' ? (($parameters['amd'] ?? false) === true ? ',AMD_ON=1' : '') : ',BOT_DID='.$botDid.',BOT_ENDPOINT='.$botEndpoint.',BOT_QUEUE='.$queue)
+            'Variable' => 'AUTO_DEST='.$destination.',AUTO_QUEUE='.$queue.($botDid === '' ? (($parameters['amd'] ?? false) === true ? ',AMD_ON=1'.$this->amdVariables($organizationId, $parameters, $queue) : '') : ',BOT_DID='.$botDid.',BOT_ENDPOINT='.$botEndpoint.',BOT_QUEUE='.$queue)
                 .$this->dropVariables($organizationId, $parameters, $queue),
             'Timeout' => (string) (max(10, min(90, (int) ($parameters['ring_seconds'] ?? 37))) * 1000),
             'Async' => 'true',
@@ -133,6 +133,41 @@ final class AsteriskCallProvider implements CallProvider
         }
 
         return $text.',DROP_ACTION=HANGUP';
+    }
+
+    /**
+     * What the dialplan does with a machine (AMD_ACTION) and with an unsure result (AMD_UNKNOWN; none: an agent takes it): HANGUP,
+     * MESSAGE (AMD_AUDIO, after WaitForSilence AMD_WFS "ms^times^seconds") or INGROUP (AMD_QUEUE, another campaign queue of this
+     * workspace). Anything not valid is left out, and a machine is then hung up on as before.
+     *
+     * @param array<string, mixed> $parameters
+     */
+    private function amdVariables(int $organizationId, array $parameters, string $queue): string
+    {
+        $audio = (string) ($parameters['amd_audio'] ?? '');
+        $other = (string) ($parameters['amd_queue'] ?? '');
+        $audioOk = preg_match('#^/[A-Za-z0-9/_.-]{1,200}$#D', $audio) === 1 && ! str_contains($audio, '..');
+        $queueOk = $other !== $queue && preg_match('/^org'.$organizationId.'a[1-9][0-9]{0,9}$/D', $other) === 1;
+        $valid = fn (string $action): bool => $action === 'HANGUP' || ($action === 'MESSAGE' && $audioOk) || ($action === 'INGROUP' && $queueOk);
+        $text = '';
+        foreach (['amd_action' => 'AMD_ACTION', 'amd_unknown' => 'AMD_UNKNOWN'] as $key => $variable) {
+            $action = (string) ($parameters[$key] ?? '');
+            if ($valid($action)) {
+                $text .= ','.$variable.'='.$action;
+            }
+        }
+        if ($audioOk && str_contains($text, '=MESSAGE')) {
+            $text .= ',AMD_AUDIO='.$audio;
+            $wait = (string) ($parameters['amd_wfs'] ?? '');
+            if (preg_match('/^[0-9]{3,5}\^[0-9]{1,2}\^[0-9]{1,2}$/D', $wait) === 1) {
+                $text .= ',AMD_WFS='.$wait;
+            }
+        }
+        if ($queueOk && str_contains($text, '=INGROUP')) {
+            $text .= ',AMD_QUEUE='.$other;
+        }
+
+        return $text;
     }
 
     /** Whether the call server knows this PJSIP endpoint (a trunk or bot address that has been let in). */

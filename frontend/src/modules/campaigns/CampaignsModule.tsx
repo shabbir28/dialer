@@ -463,23 +463,26 @@ function CallTimeSelect({ field, value, onChange, disabled }: { field: ViciField
   )
 }
 
-/** Safe Harbor Audio: the built-in message ("We're sorry, all of our representatives are busy...") or a clip of the Audio Library. */
-function SafeHarborSelect({ field, value, onChange, disabled }: { field: ViciField; value: string; onChange: (value: string) => void; disabled?: boolean }) {
+/**
+ * Safe Harbor Audio or Answering Machine Message: a built-in message ("We're sorry, all of our representatives are busy..." or "this is a
+ * courtesy call...") or a clip of the Audio Library.
+ */
+function SafeHarborSelect({ field, value, onChange, disabled, builtIn = 'safe-harbor', builtInLabel = 'Built-in message (all agents busy)' }: { field: ViciField; value: string; onChange: (value: string) => void; disabled?: boolean; builtIn?: string; builtInLabel?: string }) {
   const { orgId } = useWorkspace()
   const url = '/api/v1/organizations/' + orgId + '/configuration-references/audio-library'
   const clips = useQuery({ queryKey: ['safe-harbor-clips', url], enabled: !!orgId, staleTime: 60_000, retry: false,
     queryFn: ({ signal }) => readDirectory<{ id: number; name: string }>(url, signal) })
   const list = clips.data ?? []
-  const known = value === 'safe-harbor' || list.some((c) => String(c.id) === value)
+  const known = value === builtIn || list.some((c) => String(c.id) === value)
   return (
-    <select aria-label={field.label} value={known ? value : 'safe-harbor'} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
-      <option value="safe-harbor">Built-in message (all agents busy)</option>
+    <select aria-label={field.label} value={known ? value : builtIn} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
+      <option value={builtIn}>{builtInLabel}</option>
       {list.map((c) => <option key={c.id} value={String(c.id)}>Audio Library: {c.name}</option>)}
     </select>
   )
 }
 
-/** Drop Transfer Group: another campaign whose agents take the customer when the Drop Action is IN_GROUP. */
+/** Drop Transfer Group or AMD Inbound Group: another campaign whose agents take the call (Drop Action IN_GROUP, AMD action INGROUP). */
 function DropGroupSelect({ field, value, onChange, disabled }: { field: ViciField; value: string; onChange: (value: string) => void; disabled?: boolean }) {
   const { orgId } = useWorkspace()
   const base = '/api/v1/organizations/' + orgId + '/campaigns'
@@ -497,7 +500,8 @@ function DropGroupSelect({ field, value, onChange, disabled }: { field: ViciFiel
 function Control({ field, value, onChange, disabled, choices }: { field: ViciField; value: string; onChange: (value: string) => void; disabled?: boolean; choices?: string[] }) {
   if (field.key === 'local_call_time' && !choices) return <CallTimeSelect field={field} value={value} onChange={onChange} disabled={disabled} />
   if (field.key === 'safe_harbor_audio' && !choices) return <SafeHarborSelect field={field} value={value} onChange={onChange} disabled={disabled} />
-  if (field.key === 'drop_inbound_group' && !choices) return <DropGroupSelect field={field} value={value} onChange={onChange} disabled={disabled} />
+  if (field.key === 'am_message_exten' && !choices) return <SafeHarborSelect field={field} value={value} onChange={onChange} disabled={disabled} builtIn="am-message" builtInLabel="Built-in message (courtesy call)" />
+  if ((field.key === 'drop_inbound_group' || field.key === 'amd_inbound_group') && !choices) return <DropGroupSelect field={field} value={value} onChange={onChange} disabled={disabled} />
   if (field.type === 'choice' || choices) {
     const options = choices ?? field.options ?? []
     return (

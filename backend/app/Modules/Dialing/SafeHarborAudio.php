@@ -12,7 +12,8 @@ use Throwable;
 /**
  * The Safe Harbor Audio of a campaign as a file the call server can play (VICIdial's safe_harbor_audio, played to a customer nobody
  * took within Drop Call Seconds). The value is "safe-harbor" (the built-in message, also used for VICIdial's old default "buzz") or
- * the id of a clip of the workspace's Audio Library.
+ * the id of a clip of the workspace's Audio Library. The same goes for the Answering Machine Message (am_message_exten), whose built-in
+ * message is "am-message" (also used for VICIdial's default "vm-goodbye").
  *
  * Asterisk plays raw 16-bit mono audio (sln at 8 kHz, sln16 at 16 kHz...), so each clip is written once as such a file into the sounds
  * directory next to the generated call server files, readable by the call server's group. The file name carries a checksum of the
@@ -21,6 +22,10 @@ use Throwable;
 final class SafeHarborAudio
 {
     public const BUILT_IN = 'safe-harbor';
+    public const MACHINE = 'am-message';
+
+    /** The built-in messages (backend/resources/sounds). */
+    private const BUILT_INS = [self::BUILT_IN => 'sounds/safe-harbor.wav', self::MACHINE => 'sounds/am-message.wav'];
 
     /** Sample rates Asterisk plays as raw signed linear audio, with the file extension of each. */
     private const RATES = [8000 => 'sln', 12000 => 'sln12', 16000 => 'sln16', 24000 => 'sln24', 32000 => 'sln32', 44100 => 'sln44', 48000 => 'sln48'];
@@ -42,10 +47,14 @@ final class SafeHarborAudio
 
     /**
      * What Playback() is given (the file's path without its extension), or null when the audio cannot be played: no sounds directory,
-     * or the file could not be written. A clip that no longer exists plays the built-in message.
+     * or the file could not be written. A clip that no longer exists, or any other value, plays the built-in message $builtIn.
      */
-    public function path(int $organization, string $value): ?string
+    public function path(int $organization, string $value, string $builtIn = self::BUILT_IN): ?string
     {
+        $builtIn = isset(self::BUILT_INS[$builtIn]) ? $builtIn : self::BUILT_IN;
+        if (! ctype_digit($value)) {
+            $value = isset(self::BUILT_INS[$value]) ? $value : $builtIn;
+        }
         $directory = $this->directory();
         if ($directory === '') {
             return null;
@@ -54,7 +63,7 @@ final class SafeHarborAudio
         if ($known !== null && $known[0] > time() - 60 && glob($known[1].'.sln*') !== []) {
             return $known[1];
         }
-        $path = $this->resolve($directory, $organization, $value);
+        $path = $this->resolve($directory, $organization, $value, $builtIn);
         if ($path !== null) {
             $this->found[$organization.':'.$value] = [time(), $path];
         }
@@ -62,7 +71,7 @@ final class SafeHarborAudio
         return $path;
     }
 
-    private function resolve(string $directory, int $organization, string $value): ?string
+    private function resolve(string $directory, int $organization, string $value, string $builtIn): ?string
     {
         try {
             $clip = ctype_digit($value) ? DB::table('configuration_records as r')->join('local_audio_clips as a', 'a.record_id', '=', 'r.id')
@@ -72,7 +81,9 @@ final class SafeHarborAudio
                 return $this->written($directory, 'org'.$organization.'-clip'.$clip->id, (string) base64_decode((string) $clip->pcm_wave, true));
             }
 
-            return $this->written($directory, self::BUILT_IN, (string) base64_decode(PcmClip::normalize(base64_encode((string) file_get_contents(resource_path('sounds/safe-harbor.wav')))), true));
+            $name = isset(self::BUILT_INS[$value]) ? $value : $builtIn;
+
+            return $this->written($directory, $name, (string) base64_decode(PcmClip::normalize(base64_encode((string) file_get_contents(resource_path(self::BUILT_INS[$name])))), true));
         } catch (Throwable $error) {
             Log::warning('safe_harbor.audio_unavailable', ['organization' => $organization, 'error' => class_basename($error)]);
 

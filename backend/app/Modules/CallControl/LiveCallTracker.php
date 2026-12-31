@@ -58,6 +58,19 @@ final class LiveCallTracker
 
             return;
         }
+        if (($event['UserEvent'] ?? '') === 'AmdMessage') {
+            // The Answering Machine Message started on this machine: it counts for the lead's Voicemail Message Daily Limit.
+            $digits = preg_replace('/\D/', '', (string) ($event['Number'] ?? '')) ?? '';
+            if (strlen($digits) >= 7 && preg_match('/^org([1-9][0-9]*)(?:support|a[1-9][0-9]*)$/D', (string) ($event['Queue'] ?? ''), $match) === 1) {
+                $attempt = DB::table('auto_dial_attempts')->where('organization_id', (int) $match[1])->where('outcome', 'machine')->whereNull('amd_message_at')
+                    ->whereRaw('right(number, 10) = ?', [substr($digits, -10)])->where('created_at', '>', now()->subMinutes(5))->orderByDesc('id')->value('id');
+                if ($attempt !== null) {
+                    DB::table('auto_dial_attempts')->where('id', $attempt)->update(['amd_message_at' => now()]);
+                }
+            }
+
+            return;
+        }
         if (($event['UserEvent'] ?? '') === 'AutoDrop') {
             // Nobody took the customer within the campaign's Drop Call Seconds (dialer-autowait): dropped now, whatever the Drop Action does next.
             if (preg_match('/^org([1-9][0-9]*)(?:support|a[1-9][0-9]*)$/D', (string) ($event['Queue'] ?? ''), $match) === 1) {

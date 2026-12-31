@@ -1488,21 +1488,24 @@
      "label": "Answering Machine Message",
      "type": "text",
      "max": 100,
-     "default": "vm-goodbye"
+     "default": "am-message",
+     "note": "Left on an answering machine when the AMD action is MESSAGE: the built-in message or a clip of the Audio Library"
     },
     {
      "key": "vmm_daily_limit",
      "label": "Voicemail Message Daily Limit",
      "type": "text",
      "max": 3,
-     "default": "0"
+     "default": "0",
+     "note": "How many messages one lead's machine may get in a day (0: no limit); past it the machine is hung up on"
     },
     {
      "key": "waitforsilence_options",
      "label": "WaitForSilence Options",
      "type": "text",
      "max": 25,
-     "default": ""
+     "default": "",
+     "note": "Before the message: silence in ms, times, at most seconds (e.g. 2000,2,30 waits for the greeting and the beep). Empty plays at once"
     },
     {
      "key": "am_message_wildcards",
@@ -1512,7 +1515,8 @@
       "Y",
       "N"
      ],
-     "default": "N"
+     "default": "N",
+     "note": "Not used: the message is one file"
     },
     {
      "key": "amd_type",
@@ -1523,7 +1527,8 @@
       "KHOMP",
       "CPD"
      ],
-     "default": "AMD"
+     "default": "AMD",
+     "note": "This dialer detects machines with AMDY.IO (switched on under Dialer Settings > AMD); the type is not used"
     },
     {
      "key": "amd_send_to_vmx",
@@ -1533,7 +1538,8 @@
       "Y",
       "N"
      ],
-     "default": "N"
+     "default": "N",
+     "note": "N: a machine is hung up on. Y: it gets the CPD AMD Action (DISABLED leaves the Answering Machine Message)"
     },
     {
      "key": "amd_agent_route_options",
@@ -1544,7 +1550,8 @@
       "PENDING",
       "DISABLED"
      ],
-     "default": "DISABLED"
+     "default": "DISABLED",
+     "note": "Not used yet: machines never go to agents"
     },
     {
      "key": "cpd_amd_action",
@@ -1557,7 +1564,8 @@
       "INGROUP",
       "CALLMENU"
      ],
-     "default": "DISABLED"
+     "default": "DISABLED",
+     "note": "With AMD send to Action Y: DISPO hangs up, MESSAGE leaves the message, INGROUP sends the call to the AMD Inbound Group; CALLMENU hangs up for now"
     },
     {
      "key": "cpd_unknown_action",
@@ -1570,7 +1578,8 @@
       "INGROUP",
       "CALLMENU"
      ],
-     "default": "DISABLED"
+     "default": "DISABLED",
+     "note": "When AMD cannot tell (unsure): DISABLED sends the call to an agent; the others act as for a machine"
     },
     {
      "key": "amd_inbound_group",
@@ -1578,7 +1587,7 @@
      "type": "text",
      "max": 255,
      "default": "---NONE---",
-     "note": "Set from this workspace"
+     "note": "The campaign whose agents take a machine call when the action is INGROUP"
     },
     {
      "key": "amd_callmenu",
@@ -1586,7 +1595,7 @@
      "type": "text",
      "max": 255,
      "default": "---NONE---",
-     "note": "Set from this workspace"
+     "note": "Not used yet: call menus are not available"
     },
     {
      "key": "leave_vm_message_group_id",

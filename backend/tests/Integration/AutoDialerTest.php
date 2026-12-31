@@ -414,10 +414,11 @@ final class AutoDialerTest extends WorkspaceTestCase
         $dialer = $this->dialer();
         self::assertCount(1, $dialer->tick());
         self::assertSame(36, $this->dialed[0]['ring_seconds']);
-        DB::table('auto_dial_attempts')->update(['created_at' => now()->subSeconds(35)]);
+        // The database's now() is the start of the test's transaction, so the times are set from it, not from the clock.
+        DB::statement("update auto_dial_attempts set created_at = now() - interval '35 seconds'");
         $dialer->tick();
         $this->assertDatabaseHas('auto_dial_attempts', ['lead_record_id' => $first, 'outcome' => 'placed']);
-        DB::table('auto_dial_attempts')->update(['created_at' => now()->subSeconds(37)]);
+        DB::statement("update auto_dial_attempts set created_at = now() - interval '37 seconds'");
         $dialer->tick();
         $this->assertDatabaseHas('auto_dial_attempts', ['lead_record_id' => $first, 'outcome' => 'no_answer']);
     }
@@ -1081,6 +1082,75 @@ final class AutoDialerTest extends WorkspaceTestCase
             $this->dialer()->tick();
             self::assertSame('HANGUP', end($this->dialed)['drop_action']);
             self::assertArrayNotHasKey('drop_audio', end($this->dialed));
+        } finally {
+            array_map('unlink', glob($sounds.'/*') ?: []);
+            @rmdir($sounds);
+        }
+    }
+
+    public function test_the_campaigns_machine_settings_go_with_each_call_that_amd_listens_to(): void
+    {
+        config(['dialer.auto_dial.any_number' => true]);
+        $this->attest();
+        $this->online('active');
+        foreach (range(10, 19) as $n) {
+            $this->realLead('41555514'.$n);
+        }
+        $sounds = sys_get_temp_dir().'/dialer-sounds-'.Str::random(8);
+        config(['dialer.asterisk.sounds_directory' => $sounds]);
+        $next = function (array $vicidial = []): array {
+            DB::table('auto_dial_attempts')->update(['outcome' => 'answered', 'ended_at' => now()]);
+            if ($vicidial !== []) {
+                $this->campaignVicidial($vicidial);
+            }
+            $this->dialer()->tick();
+
+            return end($this->dialed);
+        };
+        try {
+            // AMD off: nothing about machines goes with the call.
+            $this->settings(['amd_enabled' => false]);
+            self::assertArrayNotHasKey('amd_action', $next());
+
+            // AMD on, AMD send to Action N (VICIdial's default): a machine is hung up on, an unsure call goes to an agent.
+            $this->settings(['amd_enabled' => true, 'amd_calls' => 'auto']);
+            $call = $next();
+            self::assertTrue($call['amd']);
+            self::assertSame('HANGUP', $call['amd_action']);
+            self::assertArrayNotHasKey('amd_unknown', $call);
+
+            // Y with CPD AMD Action DISABLED: the Answering Machine Message (VICIdial's default vm-goodbye plays the built-in one), after WaitForSilence.
+            $call = $next(['amd_send_to_vmx' => 'Y', 'cpd_amd_action' => 'DISABLED', 'am_message_exten' => 'vm-goodbye', 'waitforsilence_options' => '2000,2']);
+            self::assertSame('MESSAGE', $call['amd_action']);
+            self::assertStringStartsWith($sounds.'/am-message-', $call['amd_audio']);
+            self::assertFileExists($call['amd_audio'].'.sln');
+            self::assertSame('2000^2^30', $call['amd_wfs']);
+
+            // INGROUP: another campaign's queue; the unknown action MESSAGE leaves the message on an unsure call too.
+            $this->asMember($this->super);
+            $other = $this->postJson('/api/v1/organizations/'.$this->org.'/campaigns', ['code' => 'AMG'.Str::upper(Str::random(4)), 'name' => 'Machines', 'kind' => 'outreach'])->assertCreated()->json('data');
+            $call = $next(['cpd_amd_action' => 'INGROUP', 'amd_inbound_group' => $other['code'], 'cpd_unknown_action' => 'MESSAGE', 'waitforsilence_options' => '']);
+            self::assertSame('INGROUP', $call['amd_action']);
+            self::assertSame('org'.$this->org.'a'.$other['id'], $call['amd_queue']);
+            self::assertSame('MESSAGE', $call['amd_unknown']);
+            self::assertArrayNotHasKey('amd_wfs', $call);
+            // DISPO and CALLMENU hang up.
+            self::assertSame('HANGUP', $next(['cpd_amd_action' => 'CALLMENU', 'cpd_unknown_action' => 'DISABLED'])['amd_action']);
+
+            // Voicemail Message Daily Limit 1: once a lead's machine got the message today, it is hung up on.
+            $call = $next(['cpd_amd_action' => 'MESSAGE', 'vmm_daily_limit' => '1']);
+            self::assertSame('MESSAGE', $call['amd_action']);
+            $tracker = app(\App\Modules\CallControl\LiveCallTracker::class);
+            $placed = DB::table('auto_dial_attempts')->orderByDesc('id')->first();
+            DB::table('auto_dial_attempts')->where('id', $placed->id)->update(['outcome' => 'placed']);
+            $tracker->handle(['Event' => 'UserEvent', 'UserEvent' => 'AmdMachine', 'Queue' => 'org'.$this->org.'a'.$this->campaign, 'Number' => $placed->number]);
+            $tracker->handle(['Event' => 'UserEvent', 'UserEvent' => 'AmdMessage', 'Queue' => 'org'.$this->org.'a'.$this->campaign, 'Number' => $placed->number]);
+            self::assertNotNull(DB::table('auto_dial_attempts')->where('id', $placed->id)->value('amd_message_at'));
+            $method = new \ReflectionMethod(AutoDialer::class, 'forLead');
+            $plan = ['amd_action' => 'MESSAGE', 'amd_unknown' => 'MESSAGE', 'amd_audio' => '/x/y', 'amd_daily_limit' => 1];
+            self::assertSame('HANGUP', $method->invoke($this->dialer(), $plan, (int) $placed->lead_record_id, true)['amd_action']);
+            self::assertSame('HANGUP', $method->invoke($this->dialer(), $plan, (int) $placed->lead_record_id, true)['amd_unknown']);
+            self::assertSame('MESSAGE', $method->invoke($this->dialer(), ['amd_daily_limit' => 2] + $plan, (int) $placed->lead_record_id, true)['amd_action']);
         } finally {
             array_map('unlink', glob($sounds.'/*') ?: []);
             @rmdir($sounds);

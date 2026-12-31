@@ -187,7 +187,7 @@ final class AutoDialer
         // At most the campaign's own calls per round (Call Monitoring) are placed in one round, so a round stays short.
         $free = min($saved['calls_per_round'], $target - $this->inProgress($organization, $campaign));
         $first = null;
-        $drop = $free > 0 ? $this->dropPlan($organization, $settings, $queue) : [];
+        $drop = $free > 0 ? $this->dropPlan($organization, $settings, $queue) + $this->amdPlan($organization, $settings, $queue) : [];
         for ($i = 0; $i < $free; $i++) {
             $lead = $this->placeNext($organization, $campaign, $lists, $saved, $queue, $drop);
             if ($lead === null) {
@@ -282,6 +282,31 @@ final class AutoDialer
                 Cache::put($key, $penalty, 15);
             }
         }
+    }
+
+    /**
+     * The call's drop and machine settings for one lead: the machine settings only when AMD listens to the call, and a machine message
+     * only while the lead's Voicemail Message Daily Limit is not reached (past it the machine is hung up on).
+     *
+     * @param array<string, mixed> $plan
+     * @return array<string, mixed>
+     */
+    private function forLead(array $plan, int $lead, bool $amd): array
+    {
+        $limit = (int) ($plan['amd_daily_limit'] ?? 0);
+        unset($plan['amd_daily_limit']);
+        if (! $amd) {
+            return array_diff_key($plan, array_flip(['amd_action', 'amd_unknown', 'amd_audio', 'amd_queue', 'amd_wfs']));
+        }
+        if ($limit > 0 && DB::table('auto_dial_attempts')->where('lead_record_id', $lead)->where('amd_message_at', '>=', now()->startOfDay())->count() >= $limit) {
+            foreach (['amd_action', 'amd_unknown'] as $key) {
+                if (($plan[$key] ?? null) === 'MESSAGE') {
+                    $plan[$key] = 'HANGUP';
+                }
+            }
+        }
+
+        return $plan;
     }
 
     /**
@@ -420,8 +445,62 @@ final class AutoDialer
     }
 
     /**
+     * The campaign's answering machine settings: what happens when AMD hears a machine (amd_action) and when it cannot tell
+     * (amd_unknown, VICIdial's CPD Unknown Action; none sends the call to an agent).
+     *
+     *   AMD send to Action N             HANGUP (the machine gets its disposition, as before)
+     *   Y and CPD AMD Action DISABLED    MESSAGE: the Answering Machine Message, as VICIdial's AMD send to vm exten
+     *   DISPO / CALLMENU                 HANGUP (call menus are not available yet)
+     *   MESSAGE                          the Answering Machine Message, after WaitForSilence when it is set, then hang up
+     *   INGROUP                          the queue of the campaign chosen as AMD Inbound Group
+     *
+     * A MESSAGE without a file the call server can play, or an INGROUP without another campaign, hangs up.
+     *
+     * @param array<string, string> $settings
+     * @return array<string, int|string>
+     */
+    private function amdPlan(int $organization, array $settings, string $queue): array
+    {
+        $resolve = function (string $action) use ($organization, $settings, $queue): array {
+            if ($action === 'MESSAGE') {
+                $path = $this->audio->path($organization, trim((string) ($settings['am_message_exten'] ?? '')), SafeHarborAudio::MACHINE);
+
+                return $path === null ? ['HANGUP', []] : ['MESSAGE', ['amd_audio' => $path]];
+            }
+            if ($action === 'INGROUP') {
+                $target = DB::table('campaigns')->where('organization_id', $organization)->whereNull('archived_at')
+                    ->where('code', trim((string) ($settings['amd_inbound_group'] ?? '')))->first(['id', 'parent_id']);
+                $other = $target === null ? null : CampaignDialerSettings::queueName($organization, (int) ($target->parent_id ?? $target->id));
+
+                return $other !== null && $other !== $queue ? ['INGROUP', ['amd_queue' => $other]] : ['HANGUP', []];
+            }
+
+            return ['HANGUP', []];
+        };
+        $machine = strtoupper((string) ($settings['amd_send_to_vmx'] ?? 'N')) !== 'Y' ? 'HANGUP'
+            : match (strtoupper((string) ($settings['cpd_amd_action'] ?? 'DISABLED'))) { 'DISABLED', 'MESSAGE' => 'MESSAGE', 'INGROUP' => 'INGROUP', default => 'HANGUP' };
+        [$action, $extra] = $resolve($machine);
+        $plan = ['amd_action' => $action] + $extra;
+        $unknown = strtoupper((string) ($settings['cpd_unknown_action'] ?? 'DISABLED'));
+        if ($unknown !== 'DISABLED') {
+            [$action, $extra] = $resolve(match ($unknown) { 'MESSAGE' => 'MESSAGE', 'INGROUP' => 'INGROUP', default => 'HANGUP' });
+            $plan += ['amd_unknown' => $action] + $extra;
+        }
+        if (in_array('MESSAGE', [$plan['amd_action'], $plan['amd_unknown'] ?? ''], true)) {
+            // WaitForSilence(silence ms, times, at most seconds): three numbers, so it never waits without end.
+            if (preg_match('/^\s*(\d{1,5})\s*(?:,\s*(\d{1,2})\s*)?(?:,\s*(\d{1,3})\s*)?$/D', (string) ($settings['waitforsilence_options'] ?? ''), $m) === 1) {
+                $plan['amd_wfs'] = max(100, min(10000, (int) $m[1])).'^'.max(1, min(10, (int) ($m[2] ?? 1) ?: 1)).'^'.max(1, min(60, (int) ($m[3] ?? 30) ?: 30));
+            }
+            $limit = trim((string) ($settings['vmm_daily_limit'] ?? '0'));
+            $plan['amd_daily_limit'] = ctype_digit($limit) ? (int) $limit : 0;
+        }
+
+        return $plan;
+    }
+
+    /**
      * @param list<int> $lists
-     * @param array<string, mixed> $drop what happens to an answered customer nobody takes (see dropPlan)
+     * @param array<string, mixed> $drop what happens to an answered customer nobody takes (see dropPlan) and to a machine (see amdPlan)
      */
     private function placeNext(int $organization, int $campaign, array $lists, array $saved, string $queue, array $drop = []): ?int
     {
@@ -456,9 +535,10 @@ final class AutoDialer
                 if (! $decision['eligible']) {
                     $outcome = 'refused';
                 } else {
+                    $amd = ($saved['amd_enabled'] ?? false) && in_array($saved['amd_calls'] ?? 'auto', ['auto', 'both'], true);
                     $ref = $this->provider->perform($organization, 'auto-dial', ['destination' => $number,
-                        'caller_id' => $this->callerId($number, $dialing, $engine, $listCids[(int) ($lead->list_id ?? 0)] ?? ''), 'ring_seconds' => $ring, 'queue' => $queue] + $drop
-                        + ($bot === null ? (($saved['amd_enabled'] ?? false) && in_array($saved['amd_calls'] ?? 'auto', ['auto', 'both'], true) ? ['amd' => true] : []) : ['bot_did' => $bot['did'], 'bot_endpoint' => $bot['endpoint']]))['provider_ref'];
+                        'caller_id' => $this->callerId($number, $dialing, $engine, $listCids[(int) ($lead->list_id ?? 0)] ?? ''), 'ring_seconds' => $ring, 'queue' => $queue] + $this->forLead($drop, (int) $lead->id, $bot === null && $amd)
+                        + ($bot === null ? ($amd ? ['amd' => true] : []) : ['bot_did' => $bot['did'], 'bot_endpoint' => $bot['endpoint']]))['provider_ref'];
                     $outcome = 'placed';
                 }
             } catch (ValidationException) {
