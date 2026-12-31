@@ -90089,7 +90089,9 @@
               },
               {
                 "type": "string",
-                "pattern": "^(\\+?[0-9*#]{1,24}|ext_[A-Za-z0-9_]{1,32})$"
+                "minLength": 1,
+                "maxLength": 60,
+                "description": "An extension or number, or the name of the transfer number or preset the agent picked."
               }
             ]
           },
@@ -90200,7 +90202,9 @@
               },
               {
                 "type": "string",
-                "pattern": "^(\\+?[0-9*#]{1,24}|ext_[A-Za-z0-9_]{1,32})$"
+                "minLength": 1,
+                "maxLength": 60,
+                "description": "An extension or number, or the name of the transfer number or preset the agent picked."
               }
             ]
           },
@@ -90546,7 +90550,9 @@
               },
               {
                 "type": "string",
-                "pattern": "^(\\+?[0-9*#]{1,24}|ext_[A-Za-z0-9_]{1,32})$"
+                "minLength": 1,
+                "maxLength": 60,
+                "description": "An extension or number, or the name of the transfer number or preset the agent picked."
               }
             ]
           },

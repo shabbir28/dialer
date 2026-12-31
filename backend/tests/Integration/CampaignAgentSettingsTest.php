@@ -48,6 +48,11 @@ final class CampaignAgentSettingsTest extends WorkspaceTestCase
         // A Super Admin is not bound to one campaign.
         $this->asMember($super);
         $this->getJson($base.'/softphone/campaign-settings')->assertOk()->assertJsonPath('data.settings', null);
+        // A call transferred to a named number or preset is saved with that name ("D1"): the agent never sees its number.
+        $named = ['client_ref' => (string) Str::uuid()] + ['transferred_to' => 'D1'] + $call;
+        $this->postJson($base.'/softphone/calls', $named)->assertCreated()->assertJsonPath('data.transferred_to', 'D1');
+        $this->postJson($base.'/softphone/calls', ['client_ref' => (string) Str::uuid(), 'transferred_to' => "D1\nX"] + $call)->assertUnprocessable();
+        $this->postJson($base.'/softphone/calls', ['client_ref' => (string) Str::uuid(), 'transferred_to' => str_repeat('a', 61)] + $call)->assertUnprocessable();
     }
 
     public function test_manual_dial_filter_limits_manual_calls_to_the_campaigns_lead_lists(): void

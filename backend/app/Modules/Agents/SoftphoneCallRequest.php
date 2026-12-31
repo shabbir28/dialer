@@ -37,7 +37,8 @@ final class SoftphoneCallRequest extends ApiRequest
             'auto_status' => ['sometimes', 'nullable', 'string', 'regex:/^[A-Za-z0-9]{1,6}$/D', 'prohibits:disposition_id'],
             'hangup_party' => ['sometimes', 'nullable', 'in:agent,customer'],
             'notes' => ['present', 'nullable', 'string', 'max:500'],
-            'transferred_to' => $completed ? ['present', 'nullable', 'string', self::NUMBER] : ['present', 'prohibited'],
+            // An extension or number, or the name of a transfer number or preset the agent picked ("D1"): the agent never sees its number.
+            'transferred_to' => $completed ? ['present', 'nullable', 'string', 'regex:/^[^\x00-\x1F\x7F]{1,60}$/u'] : ['present', 'prohibited'],
         ];
     }
 }
