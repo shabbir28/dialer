@@ -40,7 +40,8 @@ final class HopperQueue
             $agents = $this->dialer->agents($organization, (int) $campaign->id);
             $inActive = count(array_filter($agents, fn (array $a): bool => $a['available']));
             $dialing = $this->settings->dialing($organization, (int) $campaign->id);
-            $dials = ! in_array($dialing['method'], ['MANUAL', 'INBOUND_MAN'], true) && $dialing['level'] > 0;
+            $on = $this->settings->active($organization, (int) $campaign->id);
+            $dials = $on && ! in_array($dialing['method'], ['MANUAL', 'INBOUND_MAN'], true) && $dialing['level'] > 0;
             $level = DialHopper::level($this->settings->hopperLevel($organization, (int) $campaign->id), $this->settings->forCampaign($organization, (int) $campaign->id),
                 count($agents), $dialing['level'], CampaignDialerSettings::forCampaign($organization, (int) $campaign->id)['dial_timeout']);
             $out[] = ['campaign_id' => (int) $campaign->id, 'campaign' => $campaign->name, 'lists' => $lists,
@@ -48,7 +49,8 @@ final class HopperQueue
                 'lines' => $dials ? (int) round($inActive * $dialing['level'], 0, PHP_ROUND_HALF_EVEN) : 0,
                 'hopper_level' => $level, 'in_hopper' => DB::table('dial_hopper')->where('organization_id', $organization)->whereIn('campaign_id', $group)->count(),
                 'next' => $this->next($organization, $group),
-                'blockers' => $this->blockers($lists, $active, $inActive, count($agents), $dialing)];
+                'blockers' => [...($on ? [] : ['The campaign is not active (Active is N on the campaign screen): nothing is dialed. Set Active to Y to dial its lists.']),
+                    ...$this->blockers($lists, $active, $inActive, count($agents), $dialing)]];
         }
 
         return $out;

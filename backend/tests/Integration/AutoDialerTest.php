@@ -706,6 +706,9 @@ final class AutoDialerTest extends WorkspaceTestCase
         if (isset($settings['hopper_level'])) {
             $options['hopper_target'] = (int) $settings['hopper_level'];
         }
+        if (isset($settings['active'])) {
+            $options['requested_status'] = $settings['active'] === 'Y' ? 'Active' : 'Paused';
+        }
         if ($tables !== []) {
             $options['vicidial_tables'] = $tables + ($options['vicidial_tables'] ?? []);
         }
@@ -1138,5 +1141,38 @@ final class AutoDialerTest extends WorkspaceTestCase
         } finally {
             \Illuminate\Support\Carbon::setTestNow();
         }
+    }
+
+    public function test_a_campaign_set_to_active_n_dials_nothing_and_its_hopper_empties(): void
+    {
+        config(['dialer.auto_dial.any_number' => true]);
+        $this->attest();
+        $this->online('active');
+        $this->realLead('4155550801');
+        $this->realLead('4155550802');
+        $hopper = fn (): int => DB::table('dial_hopper')->where('campaign_id', $this->campaign)->count();
+
+        $this->campaignVicidial(['active' => 'N']);
+        $this->dialer()->tick();
+        self::assertSame([], $this->dialed, 'Active N: nothing is dialed');
+        self::assertSame(0, $hopper(), 'and no lead waits in its hopper');
+        $this->asMember($this->super);
+        $row = collect($this->getJson('/api/v1/organizations/'.$this->org.'/dialer-settings/hopper')->assertOk()->json('data.queue'))->firstWhere('campaign_id', $this->campaign);
+        self::assertSame(0, $row['lines']);
+        self::assertStringContainsString('not active', $row['blockers'][0]);
+
+        $this->campaignVicidial(['active' => 'Y']);
+        $this->dialer()->tick();
+        self::assertCount(1, $this->dialed, 'Active Y: it dials again');
+
+        // The dialer's own option (set from the campaign list or the assistant) counts too: Paused stops it.
+        DB::table('auto_dial_attempts')->update(['created_at' => now()->subMinutes(5)]);
+        $this->asMember($this->super);
+        $base = '/api/v1/organizations/'.$this->org.'/campaigns';
+        $row = collect($this->getJson($base.'?per_page=100')->json('data'))->firstWhere('id', $this->campaign);
+        $this->patchJson($base.'/'.$this->campaign, ['expected_revision' => $row['configuration']['revision'],
+            'options' => ['requested_status' => 'Paused'] + $row['configuration']['options']])->assertOk();
+        $this->dialer()->tick();
+        self::assertCount(1, $this->dialed, 'Paused: nothing more is dialed');
     }
 }
