@@ -29,6 +29,8 @@ sed -i 's|^directory=moh$|directory=/var/lib/asterisk/moh|' /etc/asterisk/musico
 backup /etc/asterisk/confbridge.conf; ensure_line /etc/asterisk/confbridge.conf '#include confbridge_dialer.conf'
 [[ -e /var/lib/dialer-asterisk/queues_dialer.conf ]] || install -m 0640 -o www-data -g asterisk /dev/null /var/lib/dialer-asterisk/queues_dialer.conf
 backup /etc/asterisk/queues.conf; ensure_line /etc/asterisk/queues.conf '#include /var/lib/dialer-asterisk/queues_dialer.conf'
+# Safe Harbor Audio: the dialer writes the files the call server plays to a dropped customer (dialer-autowait); the call server reads them.
+install -d -m 2750 -o www-data -g asterisk /var/lib/dialer-asterisk/sounds
 
 # The dialer may start listening to call events, move calls and pause recordings (loopback manager login only)
 backup /etc/asterisk/manager_dialer.conf

@@ -2154,7 +2154,8 @@
      "label": "Drop Call Seconds",
      "type": "text",
      "max": 2,
-     "default": "5"
+     "default": "30",
+     "note": "How long an answered customer waits for an agent (1-99 seconds) before the Drop Action"
     },
     {
      "key": "drop_action",
@@ -2169,7 +2170,8 @@
       "IN_GROUP",
       "CALLMENU"
      ],
-     "default": "AUDIO"
+     "default": "HANGUP",
+     "note": "HANGUP, AUDIO (MESSAGE) and IN_GROUP are used now; the others hang up"
     },
     {
      "key": "safe_harbor_exten",
@@ -2183,7 +2185,8 @@
      "label": "Safe Harbor Audio",
      "type": "text",
      "max": 100,
-     "default": "buzz"
+     "default": "safe-harbor",
+     "note": "Played when the Drop Action is AUDIO: the built-in message or a clip of the Audio Library"
     },
     {
      "key": "safe_harbor_audio_field",
@@ -2240,7 +2243,7 @@
      "type": "text",
      "max": 255,
      "default": "---NONE---",
-     "note": "Set from this workspace"
+     "note": "The campaign whose agents take the customer when the Drop Action is IN_GROUP"
     }
    ]
   },

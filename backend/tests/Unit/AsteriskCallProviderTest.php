@@ -144,6 +144,33 @@ final class AsteriskCallProviderTest extends TestCase
         self::assertStringNotContainsString('AMD_ON', $log);
     }
 
+    public function test_an_auto_dialed_call_carries_the_campaigns_drop_seconds_and_drop_action_and_nothing_unsafe(): void
+    {
+        $port = $this->server();
+        $provider = new AsteriskCallProvider(new AsteriskManager('127.0.0.1', $port, 'dialer', 'a-long-lab-secret'), new MockCallProvider(), 'dialer-out');
+        $call = ['destination' => '15551234567', 'caller_id' => '4425293660', 'queue' => 'org7a12'];
+        $provider->perform(7, 'auto-dial', $call + ['drop_seconds' => 30, 'drop_action' => 'HANGUP']);
+        $provider->perform(7, 'auto-dial', $call + ['drop_seconds' => 20, 'drop_action' => 'AUDIO', 'drop_audio' => '/var/lib/dialer-asterisk/sounds/safe-harbor-1a2b3c4d']);
+        $provider->perform(7, 'auto-dial', $call + ['drop_seconds' => 15, 'drop_action' => 'IN_GROUP', 'drop_queue' => 'org7a40']);
+        // Another workspace's queue, a path that climbs out or carries more variables, and seconds out of range are never sent.
+        $provider->perform(7, 'auto-dial', $call + ['drop_seconds' => 10, 'drop_action' => 'IN_GROUP', 'drop_queue' => 'org8a40']);
+        $provider->perform(7, 'auto-dial', $call + ['drop_seconds' => 11, 'drop_action' => 'AUDIO', 'drop_audio' => '/var/../etc/passwd']);
+        $provider->perform(7, 'auto-dial', $call + ['drop_seconds' => 12, 'drop_action' => 'AUDIO', 'drop_audio' => '/tmp/a,AMD_ON=1']);
+        $provider->perform(7, 'auto-dial', $call + ['drop_seconds' => 500, 'drop_action' => 'HANGUP']);
+        usleep(300000);
+        $log = (string) file_get_contents($this->log);
+        self::assertStringContainsString('Variable: AUTO_DEST=15551234567,AUTO_QUEUE=org7a12,DROP_SECONDS=30,DROP_ACTION=HANGUP|', $log);
+        self::assertStringContainsString(',DROP_SECONDS=20,DROP_ACTION=AUDIO,DROP_AUDIO=/var/lib/dialer-asterisk/sounds/safe-harbor-1a2b3c4d|', $log);
+        self::assertStringContainsString(',DROP_SECONDS=15,DROP_ACTION=IN_GROUP,DROP_QUEUE=org7a40|', $log);
+        self::assertStringContainsString(',DROP_SECONDS=10,DROP_ACTION=HANGUP|', $log);
+        self::assertStringContainsString(',DROP_SECONDS=11,DROP_ACTION=HANGUP|', $log);
+        self::assertStringContainsString(',DROP_SECONDS=12,DROP_ACTION=HANGUP|', $log);
+        self::assertStringNotContainsString('org8a40', $log);
+        self::assertStringNotContainsString('passwd', $log);
+        self::assertStringNotContainsString('AMD_ON', $log);
+        self::assertStringContainsString('Variable: AUTO_DEST=15551234567,AUTO_QUEUE=org7a12|', $log, 'seconds out of range: the dialplan keeps its own wait');
+    }
+
     public function test_an_outside_transfer_sends_the_customer_to_the_trunk_context_with_the_callers_id(): void
     {
         $port = $this->server();

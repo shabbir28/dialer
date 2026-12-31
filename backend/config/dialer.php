@@ -45,6 +45,8 @@ return [
         'context' => env('ASTERISK_ORIGINATE_CONTEXT', 'dialer-out'),
         // The call server's call detail log, read only to list calls that did not connect on the trunks. Empty turns the list off.
         'cdr_file' => env('ASTERISK_CDR_FILE', ''),
+        // Where the dialer writes audio the call server plays (Safe Harbor Audio). Empty: next to the generated queues file (sounds/).
+        'sounds_directory' => env('ASTERISK_SOUNDS_DIRECTORY', ''),
     ],
     // AI assistant. The key is only ever read from the environment; it is never sent to the browser.
     'assistant' => [

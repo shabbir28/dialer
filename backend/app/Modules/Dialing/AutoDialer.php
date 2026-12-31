@@ -42,7 +42,7 @@ final class AutoDialer
     private const CANDIDATES = 25;
 
     private readonly DialHopper $hopper;
-
+    private readonly SafeHarborAudio $audio;
 
     /** @var array<int, array<string, true>> organization => extensions of agents who are ready for a direct call */
     private array $ready = [];
@@ -52,8 +52,10 @@ final class AutoDialer
         private readonly OriginateGuard $guard,
         private readonly CampaignSettings $settings,
         ?DialHopper $hopper = null,
+        ?SafeHarborAudio $audio = null,
     ) {
         $this->hopper = $hopper ?? app(DialHopper::class);
+        $this->audio = $audio ?? app(SafeHarborAudio::class);
     }
 
     /** @return list<array{organization: int, campaign: int, lead: int}> the calls placed in this round */
@@ -176,8 +178,9 @@ final class AutoDialer
         // At most the campaign's own calls per round (Call Monitoring) are placed in one round, so a round stays short.
         $free = min($saved['calls_per_round'], $target - $this->inProgress($organization, $campaign));
         $first = null;
+        $drop = $free > 0 ? $this->dropPlan($organization, $settings, $queue) : [];
         for ($i = 0; $i < $free; $i++) {
-            $lead = $this->placeNext($organization, $campaign, $lists, $saved, $queue);
+            $lead = $this->placeNext($organization, $campaign, $lists, $saved, $queue, $drop);
             if ($lead === null) {
                 break;
             }
@@ -345,8 +348,42 @@ final class AutoDialer
         return $query;
     }
 
-    /** @param list<int> $lists */
-    private function placeNext(int $organization, int $campaign, array $lists, array $saved, string $queue): ?int
+    /**
+     * VICIdial's Drop Call Seconds and Drop Action: how long an answered customer waits in the queue for an agent, and what happens
+     * when nobody took them by then. HANGUP ends the call; AUDIO (and MESSAGE) plays the Safe Harbor Audio first; IN_GROUP sends the
+     * customer to the queue of the campaign chosen as Drop Transfer Group. VOICEMAIL and CALLMENU are not offered yet and hang up, as
+     * does AUDIO without a file the call server can play, or IN_GROUP without another campaign.
+     *
+     * @param array<string, string> $settings the campaign's VICIdial settings (with the screen's defaults)
+     * @return array{drop_seconds: int, drop_action: string, drop_audio?: string, drop_queue?: string}
+     */
+    private function dropPlan(int $organization, array $settings, string $queue): array
+    {
+        $seconds = trim((string) ($settings['drop_call_seconds'] ?? ''));
+        $plan = ['drop_seconds' => ctype_digit($seconds) ? max(1, min(99, (int) $seconds)) : 30, 'drop_action' => 'HANGUP'];
+        $action = strtoupper((string) ($settings['drop_action'] ?? 'HANGUP'));
+        if (in_array($action, ['AUDIO', 'MESSAGE'], true)) {
+            $path = $this->audio->path($organization, trim((string) ($settings['safe_harbor_audio'] ?? '')));
+            if ($path !== null) {
+                $plan = ['drop_action' => 'AUDIO', 'drop_audio' => $path] + $plan;
+            }
+        } elseif ($action === 'IN_GROUP') {
+            $target = DB::table('campaigns')->where('organization_id', $organization)->whereNull('archived_at')
+                ->where('code', trim((string) ($settings['drop_inbound_group'] ?? '')))->first(['id', 'parent_id']);
+            $other = $target === null ? null : CampaignDialerSettings::queueName($organization, (int) ($target->parent_id ?? $target->id));
+            if ($other !== null && $other !== $queue) {
+                $plan = ['drop_action' => 'IN_GROUP', 'drop_queue' => $other] + $plan;
+            }
+        }
+
+        return $plan;
+    }
+
+    /**
+     * @param list<int> $lists
+     * @param array<string, mixed> $drop what happens to an answered customer nobody takes (see dropPlan)
+     */
+    private function placeNext(int $organization, int $campaign, array $lists, array $saved, string $queue, array $drop = []): ?int
     {
         $ring = $saved['dial_timeout'];
         $dialing = $this->settings->dialing($organization, $campaign);
@@ -380,7 +417,7 @@ final class AutoDialer
                     $outcome = 'refused';
                 } else {
                     $ref = $this->provider->perform($organization, 'auto-dial', ['destination' => $number,
-                        'caller_id' => $this->callerId($number, $dialing, $engine, $listCids[(int) ($lead->list_id ?? 0)] ?? ''), 'ring_seconds' => $ring, 'queue' => $queue]
+                        'caller_id' => $this->callerId($number, $dialing, $engine, $listCids[(int) ($lead->list_id ?? 0)] ?? ''), 'ring_seconds' => $ring, 'queue' => $queue] + $drop
                         + ($bot === null ? (($saved['amd_enabled'] ?? false) && in_array($saved['amd_calls'] ?? 'auto', ['auto', 'both'], true) ? ['amd' => true] : []) : ['bot_did' => $bot['did'], 'bot_endpoint' => $bot['endpoint']]))['provider_ref'];
                     $outcome = 'placed';
                 }

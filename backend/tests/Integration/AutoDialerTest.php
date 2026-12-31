@@ -947,6 +947,91 @@ final class AutoDialerTest extends WorkspaceTestCase
         self::assertSame(100.0, \App\Modules\Dialing\AdaptiveDialLevel::dropPercent($this->org, [$this->campaign]));
     }
 
+    public function test_drop_call_seconds_and_drop_action_go_with_each_call_and_the_safe_harbor_audio_is_written_for_the_call_server(): void
+    {
+        config(['dialer.auto_dial.any_number' => true]);
+        $this->attest();
+        $this->online('active');
+        foreach (range(10, 15) as $n) {
+            $this->realLead('41555512'.$n);
+        }
+        $sounds = sys_get_temp_dir().'/dialer-sounds-'.Str::random(8);
+        config(['dialer.asterisk.sounds_directory' => $sounds]);
+        try {
+            // A campaign that never set them: 30 seconds, then the call is hung up.
+            $this->dialer()->tick();
+            self::assertSame(30, $this->dialed[0]['drop_seconds']);
+            self::assertSame('HANGUP', $this->dialed[0]['drop_action']);
+
+            // AUDIO with the built-in message (also what VICIdial's old default "buzz" plays): written once as 8 kHz audio.
+            DB::table('auto_dial_attempts')->update(['outcome' => 'answered', 'ended_at' => now()]);
+            $this->campaignVicidial(['drop_call_seconds' => '12', 'drop_action' => 'AUDIO', 'safe_harbor_audio' => 'buzz']);
+            $this->dialer()->tick();
+            $last = end($this->dialed);
+            self::assertSame(12, $last['drop_seconds']);
+            self::assertSame('AUDIO', $last['drop_action']);
+            self::assertStringStartsWith($sounds.'/safe-harbor-', $last['drop_audio']);
+            self::assertFileExists($last['drop_audio'].'.sln');
+            self::assertGreaterThan(100000, filesize($last['drop_audio'].'.sln'), 'about 13 seconds of 8 kHz 16-bit audio');
+
+            // A clip of the Audio Library (16 kHz): played as it is, from its own file.
+            $samples = pack('v*', ...array_map(fn (int $i): int => (int) (8000 * sin($i / 10)) & 0xFFFF, range(0, 15999)));
+            $wave = 'RIFF'.pack('V', 36 + strlen($samples)).'WAVEfmt '.pack('VvvVVvv', 16, 1, 1, 16000, 32000, 2, 16).'data'.pack('V', strlen($samples)).$samples;
+            $clip = DB::table('configuration_records')->insertGetId(['organization_id' => $this->org, 'kind' => 'audio-library', 'name' => 'Busy message', 'version' => 1,
+                'fields' => json_encode(['purpose' => 'safe harbor']), 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('local_audio_clips')->insert(['record_id' => $clip, 'pcm_wave' => base64_encode($wave)]);
+            DB::table('auto_dial_attempts')->update(['outcome' => 'answered', 'ended_at' => now()]);
+            $this->campaignVicidial(['safe_harbor_audio' => (string) $clip]);
+            $this->dialer()->tick();
+            $last = end($this->dialed);
+            self::assertStringStartsWith($sounds.'/org'.$this->org.'-clip'.$clip.'-', $last['drop_audio']);
+            self::assertSame($samples, file_get_contents($last['drop_audio'].'.sln16'));
+
+            // IN_GROUP: the queue of the campaign chosen as Drop Transfer Group; the campaign itself or none hangs up.
+            $this->asMember($this->super);
+            $other = $this->postJson('/api/v1/organizations/'.$this->org.'/campaigns', ['code' => 'DRP'.Str::upper(Str::random(4)), 'name' => 'Overflow', 'kind' => 'outreach'])->assertCreated()->json('data');
+            DB::table('auto_dial_attempts')->update(['outcome' => 'answered', 'ended_at' => now()]);
+            $this->campaignVicidial(['drop_action' => 'IN_GROUP', 'drop_inbound_group' => $other['code']]);
+            $this->dialer()->tick();
+            $last = end($this->dialed);
+            self::assertSame('IN_GROUP', $last['drop_action']);
+            self::assertSame('org'.$this->org.'a'.$other['id'], $last['drop_queue']);
+            DB::table('auto_dial_attempts')->update(['outcome' => 'answered', 'ended_at' => now()]);
+            $this->campaignVicidial(['drop_inbound_group' => '---NONE---']);
+            $this->dialer()->tick();
+            self::assertSame('HANGUP', end($this->dialed)['drop_action']);
+
+            // Without a sounds directory AUDIO cannot play: the call is hung up.
+            config(['dialer.asterisk.sounds_directory' => '', 'dialer.softphone.queues_file' => '']);
+            DB::table('auto_dial_attempts')->update(['outcome' => 'answered', 'ended_at' => now()]);
+            $this->campaignVicidial(['drop_action' => 'AUDIO']);
+            $this->dialer()->tick();
+            self::assertSame('HANGUP', end($this->dialed)['drop_action']);
+            self::assertArrayNotHasKey('drop_audio', end($this->dialed));
+        } finally {
+            array_map('unlink', glob($sounds.'/*') ?: []);
+            @rmdir($sounds);
+        }
+    }
+
+    public function test_a_customer_nobody_took_within_drop_call_seconds_is_dropped_even_if_the_drop_group_takes_them(): void
+    {
+        config(['dialer.auto_dial.any_number' => true]);
+        $this->attest();
+        $this->online('active');
+        $lead = $this->realLead('4155551301');
+        $this->dialer()->tick();
+        $tracker = app(\App\Modules\CallControl\LiveCallTracker::class);
+        $tracker->handle(['Event' => 'QueueCallerJoin', 'Queue' => 'org'.$this->org.'a'.$this->campaign, 'Linkedid' => '1765000060.1', 'Channel' => 'PJSIP/connectivo-00000060', 'CallerIDNum' => '14155551301']);
+        // Another workspace's queue is ignored.
+        $tracker->handle(['Event' => 'UserEvent', 'UserEvent' => 'AutoDrop', 'Queue' => 'org'.($this->org + 1000).'support', 'Number' => '14155551301', 'Action' => 'IN_GROUP']);
+        self::assertNull(DB::table('auto_dial_attempts')->where('lead_record_id', $lead)->value('dropped_at'));
+        $tracker->handle(['Event' => 'UserEvent', 'UserEvent' => 'AutoDrop', 'Queue' => 'org'.$this->org.'a'.$this->campaign, 'Number' => '14155551301', 'Action' => 'IN_GROUP', 'Status' => 'TIMEOUT']);
+        self::assertNotNull(DB::table('auto_dial_attempts')->where('lead_record_id', $lead)->value('dropped_at'));
+        $this->assertDatabaseHas('lead_records', ['id' => $lead, 'dial_status' => 'DROP']);
+        self::assertSame(100.0, \App\Modules\Dialing\AdaptiveDialLevel::dropPercent($this->org, [$this->campaign]));
+    }
+
     public function test_with_vicidial_rules_only_the_leads_the_filter_sql_lets_through_are_dialed(): void
     {
         config(['dialer.auto_dial.any_number' => true]);

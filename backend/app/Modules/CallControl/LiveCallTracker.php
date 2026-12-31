@@ -58,6 +58,14 @@ final class LiveCallTracker
 
             return;
         }
+        if (($event['UserEvent'] ?? '') === 'AutoDrop') {
+            // Nobody took the customer within the campaign's Drop Call Seconds (dialer-autowait): dropped now, whatever the Drop Action does next.
+            if (preg_match('/^org([1-9][0-9]*)(?:support|a[1-9][0-9]*)$/D', (string) ($event['Queue'] ?? ''), $match) === 1) {
+                $this->markDropped((int) $match[1], preg_replace('/\D/', '', (string) ($event['Number'] ?? '')) ?? '');
+            }
+
+            return;
+        }
         if (($event['UserEvent'] ?? '') === 'DeadAirWatch') {
             // The dialplan switched TALK_DETECT on for this call's customer channel: only such calls are judged for dead air.
             if (($linked = (string) ($event['Linkedid'] ?? '')) !== '') {
@@ -463,11 +471,16 @@ final class LiveCallTracker
             || DB::table('call_legs')->where('call_id', $call)->whereNotNull('answered_at')->where('leg_ref', 'like', 'PJSIP/%')->whereRaw("leg_ref !~ '^PJSIP/(connectivo|trk-)'")->exists()) {
             return;
         }
-        $digits = preg_replace('/\D/', '', (string) $record->customer_number) ?? '';
+        $this->markDropped((int) $record->organization_id, preg_replace('/\D/', '', (string) $record->customer_number) ?? '');
+    }
+
+    /** The answered auto-dial attempt of this number (in the last 30 minutes) counts as dropped, and its lead becomes DROP. */
+    private function markDropped(int $organization, string $digits): void
+    {
         if (strlen($digits) < 7) {
             return;
         }
-        $attempt = DB::table('auto_dial_attempts')->where('organization_id', $record->organization_id)->where('outcome', 'answered')->whereNull('dropped_at')
+        $attempt = DB::table('auto_dial_attempts')->where('organization_id', $organization)->where('outcome', 'answered')->whereNull('dropped_at')
             ->whereRaw('right(number, 10) = ?', [substr($digits, -10)])->where('created_at', '>', now()->subMinutes(30))->orderByDesc('id')->first(['id', 'lead_record_id']);
         if ($attempt === null) {
             return;

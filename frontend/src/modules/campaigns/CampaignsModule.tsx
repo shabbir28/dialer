@@ -463,8 +463,41 @@ function CallTimeSelect({ field, value, onChange, disabled }: { field: ViciField
   )
 }
 
+/** Safe Harbor Audio: the built-in message ("We're sorry, all of our representatives are busy...") or a clip of the Audio Library. */
+function SafeHarborSelect({ field, value, onChange, disabled }: { field: ViciField; value: string; onChange: (value: string) => void; disabled?: boolean }) {
+  const { orgId } = useWorkspace()
+  const url = '/api/v1/organizations/' + orgId + '/configuration-references/audio-library'
+  const clips = useQuery({ queryKey: ['safe-harbor-clips', url], enabled: !!orgId, staleTime: 60_000, retry: false,
+    queryFn: ({ signal }) => readDirectory<{ id: number; name: string }>(url, signal) })
+  const list = clips.data ?? []
+  const known = value === 'safe-harbor' || list.some((c) => String(c.id) === value)
+  return (
+    <select aria-label={field.label} value={known ? value : 'safe-harbor'} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
+      <option value="safe-harbor">Built-in message (all agents busy)</option>
+      {list.map((c) => <option key={c.id} value={String(c.id)}>Audio Library: {c.name}</option>)}
+    </select>
+  )
+}
+
+/** Drop Transfer Group: another campaign whose agents take the customer when the Drop Action is IN_GROUP. */
+function DropGroupSelect({ field, value, onChange, disabled }: { field: ViciField; value: string; onChange: (value: string) => void; disabled?: boolean }) {
+  const { orgId } = useWorkspace()
+  const base = '/api/v1/organizations/' + orgId + '/campaigns'
+  const registry = useQuery({ queryKey: ['registry', base], enabled: !!orgId, queryFn: ({ signal }) => readDirectory<CampaignRow>(base, signal) })
+  const list = (registry.data ?? []).filter((c) => !c.archived_at && !c.parent_id)
+  return (
+    <select aria-label={field.label} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
+      <option value="---NONE---">---NONE---</option>
+      {value !== '---NONE---' && value !== '' && !list.some((c) => c.code === value) && <option value={value}>{value}</option>}
+      {list.map((c) => <option key={c.id} value={c.code}>{c.code} - {c.name}</option>)}
+    </select>
+  )
+}
+
 function Control({ field, value, onChange, disabled, choices }: { field: ViciField; value: string; onChange: (value: string) => void; disabled?: boolean; choices?: string[] }) {
   if (field.key === 'local_call_time' && !choices) return <CallTimeSelect field={field} value={value} onChange={onChange} disabled={disabled} />
+  if (field.key === 'safe_harbor_audio' && !choices) return <SafeHarborSelect field={field} value={value} onChange={onChange} disabled={disabled} />
+  if (field.key === 'drop_inbound_group' && !choices) return <DropGroupSelect field={field} value={value} onChange={onChange} disabled={disabled} />
   if (field.type === 'choice' || choices) {
     const options = choices ?? field.options ?? []
     return (

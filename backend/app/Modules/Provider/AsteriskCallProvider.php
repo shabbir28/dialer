@@ -90,11 +90,13 @@ final class AsteriskCallProvider implements CallProvider
         $response = $this->manager->action('Originate', [
             'Channel' => 'PJSIP/'.\App\Modules\Carriers\TechPrefix::carrier().$destination.'@connectivo',
             'Context' => $botDid === '' ? 'dialer-auto' : 'dialer-auto-bot',
+            // The campaign's Drop Call Seconds and Drop Action go with the call too (see dialer-autowait).
             'Exten' => $botDid === '' ? $queue : 's',
             'Priority' => '1',
             'CallerID' => preg_replace('/\D/', '', (string) ($parameters['caller_id'] ?? '')) ?: '4425293660',
             // AUTO_QUEUE stays on the customer's channel: a bot that hands the customer over (SIP REFER) sends them to this queue.
-            'Variable' => 'AUTO_DEST='.$destination.',AUTO_QUEUE='.$queue.($botDid === '' ? (($parameters['amd'] ?? false) === true ? ',AMD_ON=1' : '') : ',BOT_DID='.$botDid.',BOT_ENDPOINT='.$botEndpoint.',BOT_QUEUE='.$queue),
+            'Variable' => 'AUTO_DEST='.$destination.',AUTO_QUEUE='.$queue.($botDid === '' ? (($parameters['amd'] ?? false) === true ? ',AMD_ON=1' : '') : ',BOT_DID='.$botDid.',BOT_ENDPOINT='.$botEndpoint.',BOT_QUEUE='.$queue)
+                .$this->dropVariables($organizationId, $parameters, $queue),
             'Timeout' => (string) (max(10, min(90, (int) ($parameters['ring_seconds'] ?? 37))) * 1000),
             'Async' => 'true',
             'ActionID' => $actionId,
@@ -104,6 +106,33 @@ final class AsteriskCallProvider implements CallProvider
         }
 
         return ['mode' => 'live', 'dispatched' => true, 'provider_ref' => $actionId];
+    }
+
+    /**
+     * DROP_SECONDS (how long the answered customer waits in the queue), DROP_ACTION (HANGUP, AUDIO or IN_GROUP), DROP_AUDIO (the file
+     * played, its path without extension) and DROP_QUEUE (another campaign queue of this workspace). Anything not valid is left out:
+     * the dialplan then waits 120 seconds and hangs up, as before.
+     *
+     * @param array<string, mixed> $parameters
+     */
+    private function dropVariables(int $organizationId, array $parameters, string $queue): string
+    {
+        $seconds = $parameters['drop_seconds'] ?? null;
+        if (! is_int($seconds) || $seconds < 1 || $seconds > 99) {
+            return '';
+        }
+        $text = ',DROP_SECONDS='.$seconds;
+        $action = (string) ($parameters['drop_action'] ?? 'HANGUP');
+        $audio = (string) ($parameters['drop_audio'] ?? '');
+        $other = (string) ($parameters['drop_queue'] ?? '');
+        if ($action === 'AUDIO' && preg_match('#^/[A-Za-z0-9/_.-]{1,200}$#D', $audio) === 1 && ! str_contains($audio, '..')) {
+            return $text.',DROP_ACTION=AUDIO,DROP_AUDIO='.$audio;
+        }
+        if ($action === 'IN_GROUP' && $other !== $queue && preg_match('/^org'.$organizationId.'a[1-9][0-9]{0,9}$/D', $other) === 1) {
+            return $text.',DROP_ACTION=IN_GROUP,DROP_QUEUE='.$other;
+        }
+
+        return $text.',DROP_ACTION=HANGUP';
     }
 
     /** Whether the call server knows this PJSIP endpoint (a trunk or bot address that has been let in). */
