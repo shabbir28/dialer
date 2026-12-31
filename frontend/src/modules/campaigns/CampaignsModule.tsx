@@ -14,6 +14,7 @@ import { usePaging } from '../../usePaging'
 import { RowActions } from '../../DataTable'
 import { CampaignUsersButton } from './CampaignUsers'
 import { CampaignSummary } from '../monitoring/CampaignSummary'
+import { Dialing } from '../dialing/workspace'
 import '../reports/vicidial-reports.css'
 import './campaigns.css'
 
@@ -82,6 +83,7 @@ function Campaigns({ orgId }: { orgId: number }) {
   const table = tables.find((t) => t.key === params.get('t'))
   const ordered = rows.filter((r) => !r.parent_id).flatMap((parent) => [parent, ...rows.filter((r) => r.parent_id === parent.id)])
   const canSummary = !!context.session?.permissions.includes('monitoring.read')
+  const canDialing = !!context.session?.permissions.includes('dialing.read')
 
   return (
     <section className="vc-page" aria-label="Campaigns">
@@ -93,9 +95,13 @@ function Campaigns({ orgId }: { orgId: number }) {
             <button type="button" className={['', 'modify', 'add', 'copy', 'summary'].includes(view) ? 'on' : ''} onClick={() => go({})}>Campaigns Main</button>
             {tables.map((t) => <button key={t.key} type="button" className={view === 'table' && table?.key === t.key ? 'on' : ''} onClick={() => go({ view: 'table', t: t.key })}>{t.label}</button>)}
           </div>
+          {canDialing && <div>
+            <h3>More</h3>
+            <button type="button" className={view === 'dialing' ? 'on' : ''} onClick={() => go({ view: 'dialing' })}>Dialing</button>
+          </div>}
         </nav>
         <div className="vr-main">
-      <header className="vc-head"><h1>{view === 'table' && table ? table.label : view === 'add' ? 'Add A New Campaign' : view === 'copy' ? 'Copy Campaign' : view === 'summary' ? 'Real-Time Campaigns Summary' : 'Campaigns'}</h1></header>
+      {view !== 'dialing' && <header className="vc-head"><h1>{view === 'table' && table ? table.label : view === 'add' ? 'Add A New Campaign' : view === 'copy' ? 'Copy Campaign' : view === 'summary' ? 'Real-Time Campaigns Summary' : 'Campaigns'}</h1></header>}
       {/* Campaigns Main's own links, as on VICIdial's campaign screen. */}
       {['', 'add', 'copy', 'summary'].includes(view) && <nav className="vc-links" aria-label="Campaigns Main">
         <button type="button" className={view === '' ? 'on' : ''} onClick={() => go({})}>Show Campaigns</button>
@@ -107,6 +113,7 @@ function Campaigns({ orgId }: { orgId: number }) {
         : registry.isError ? <ErrorState message="Campaigns could not be loaded." retry={() => void registry.refetch()} />
         : view === 'add' && canEdit ? <AddCampaign base={base} rows={rows} parentId={params.get('parent')} onDone={(id) => go({ view: 'modify', campaign: String(id) })} />
         : view === 'summary' && canSummary ? <div className="vc-summary"><CampaignSummary /></div>
+        : view === 'dialing' && canDialing ? <div className="vc-summary"><Dialing /></div>
         : view === 'copy' && canEdit ? <CopyCampaign base={base} rows={rows} onDone={(id) => go({ view: 'modify', campaign: String(id) })} />
         : view === 'table' && table && selected ? <TableEditor key={table.key + ':' + selected.id + ':' + selected.configuration.revision} base={base} table={table} row={selected} canEdit={canEdit} />
         : view === 'table' && table ? <TableListing table={table} rows={ordered} onModify={(id) => go({ view: 'table', t: table.key, campaign: String(id) })} />

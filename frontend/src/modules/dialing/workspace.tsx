@@ -34,7 +34,7 @@ interface Call {
   id: number
   correlation_id: string
 }
-function Dialing() {
+export function Dialing() {
   const { orgId, organizations, session, notify } = useWorkspace(),
     client = useQueryClient()
   const prefix = '/api/v1/organizations/' + orgId,
