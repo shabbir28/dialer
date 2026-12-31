@@ -54,6 +54,28 @@ final class IpAccessTest extends WorkspaceTestCase
         $update([], $updated, false)->assertOk()->assertJsonPath('data.enabled', false);
     }
 
+    public function test_each_allowed_address_keeps_a_description_of_where_it_is(): void
+    {
+        [$user] = $this->member();
+        $this->asMember($user);
+        $this->withServerVariables(['REMOTE_ADDR' => self::OFFICE]);
+        $revision = IpAccessPolicy::current()->revision;
+        $put = function (array $body) use (&$revision) {
+            return $this->putJson(self::POLICY, $body + ['enabled' => false, 'expected_revision' => $revision]);
+        };
+        $put(['addresses' => [self::OFFICE, self::HOME], 'labels' => [' Karachi office ', null]])->assertOk()
+            ->assertJsonPath('data.addresses', [self::OFFICE, self::HOME])->assertJsonPath('data.labels', ['Karachi office', '']);
+        $revision++;
+        // A changed description is a change of the policy; a description without its address, or too long, is refused.
+        $put(['addresses' => [self::OFFICE, self::HOME], 'labels' => ['Karachi office', 'Home VPN']])->assertOk()->assertJsonPath('data.revision', $revision + 1);
+        $revision++;
+        $put(['addresses' => [self::OFFICE], 'labels' => ['a', 'b']])->assertUnprocessable();
+        $put(['addresses' => [self::OFFICE], 'labels' => [str_repeat('x', 81)]])->assertUnprocessable();
+        // Saved without descriptions (an older client): the addresses that stay keep theirs.
+        $put(['addresses' => [self::HOME, self::OFFICE]])->assertOk()->assertJsonPath('data.labels', ['Home VPN', 'Karachi office']);
+        $this->getJson(self::POLICY)->assertOk()->assertJsonPath('data.labels', ['Home VPN', 'Karachi office']);
+    }
+
     public function test_enforcement_covers_bootstrap_sessions_api_keys_and_new_edge_connections(): void
     {
         [$admin] = $this->member();

@@ -14,7 +14,7 @@ final class IpAccessPolicy extends Model
 
     protected function casts(): array
     {
-        return ['enabled' => 'boolean', 'addresses' => 'array', 'revision' => 'integer'];
+        return ['enabled' => 'boolean', 'addresses' => 'array', 'labels' => 'array', 'revision' => 'integer'];
     }
 
     public static function current(bool $lock = false): self
@@ -50,12 +50,28 @@ final class IpAccessPolicy extends Model
         return !$this->enabled || ($peer !== null && in_array($peer, $this->addresses, true));
     }
 
-    public function replace(bool $enabled, array $addresses, string $currentIp): void
+    /**
+     * @param list<string> $addresses
+     * @param list<string|null>|null $labels a note for each address, in the same order; null keeps the notes of the addresses that stay
+     */
+    public function replace(bool $enabled, array $addresses, string $currentIp, ?array $labels = null): void
     {
         $normalized = array_map(self::normalize(...), $addresses);
         if (in_array(null, $normalized, true) || count($normalized) !== count(array_unique($normalized)) || count($normalized) > 128) {
             throw ValidationException::withMessages(['addresses' => ['Enter up to 128 distinct IPv4 or IPv6 addresses.']]);
         }
+        if ($labels !== null && count($labels) !== count($normalized)) {
+            throw ValidationException::withMessages(['labels' => ['Give one description for each address (it may be empty).']]);
+        }
+        $old = (array) ($this->labels ?? []);
+        $notes = [];
+        foreach ($normalized as $i => $ip) {
+            $note = trim((string) ($labels === null ? ($old[$ip] ?? '') : ($labels[$i] ?? '')));
+            if ($note !== '') {
+                $notes[$ip] = $note;
+            }
+        }
+        $this->labels = $notes;
         if ($enabled && !in_array($currentIp, $normalized, true)) {
             throw ValidationException::withMessages(['addresses' => ['Add your current IP before enforcing this list.']]);
         }
@@ -69,6 +85,10 @@ final class IpAccessPolicy extends Model
 
     public function summary(string $peer): array
     {
-        return ['enabled' => $this->enabled, 'addresses' => $this->addresses, 'revision' => $this->revision, 'current_ip' => $peer];
+        $notes = (array) ($this->labels ?? []);
+
+        return ['enabled' => $this->enabled, 'addresses' => $this->addresses,
+            'labels' => array_map(fn (string $ip): string => (string) ($notes[$ip] ?? ''), $this->addresses),
+            'revision' => $this->revision, 'current_ip' => $peer];
     }
 }

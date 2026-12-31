@@ -58542,6 +58542,18 @@
                       "description": "One literal IPv4 or IPv6 address."
                     }
                   },
+                  "labels": {
+                    "type": "array",
+                    "maxItems": 128,
+                    "description": "Optional: a description for each address, in the same order (null or empty for none). Left out, the descriptions of the addresses that stay are kept.",
+                    "items": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 80
+                    }
+                  },
                   "expected_revision": {
                     "type": "integer",
                     "minimum": 1
@@ -89775,6 +89787,7 @@
         "required": [
           "enabled",
           "addresses",
+          "labels",
           "revision",
           "current_ip"
         ],
@@ -89791,6 +89804,15 @@
               "minLength": 2,
               "maxLength": 45,
               "description": "One literal IPv4 or IPv6 address."
+            }
+          },
+          "labels": {
+            "type": "array",
+            "maxItems": 128,
+            "description": "A short description of each address (where it is: office, VPN, an integration), in the same order as addresses; empty when none was given.",
+            "items": {
+              "type": "string",
+              "maxLength": 80
             }
           },
           "revision": {
