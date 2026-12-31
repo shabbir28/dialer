@@ -131,3 +131,16 @@
 :root:root .leads-hub .ll-kpi.on .ll-kpi-name { color: var(--accent); }
 :root:root .leads-hub .ll-kpi-count { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
 :root:root .leads-hub .ll-kpi-count b { font-size: 14px; font-weight: 750; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* Show Lists, compact: no row checkboxes, shorter rows, the dialing switch and its order on one line, the list ID as the link to Modify. */
+:root:root .leads-hub .list-workspace .ll-table table td { height: 40px; padding-top: 3px; padding-bottom: 3px; }
+:root:root .leads-hub .list-workspace .ll-table table th { padding-top: 6px; padding-bottom: 6px; }
+:root:root .leads-hub .ll-table .ll-stack.ll-inline { grid-auto-flow: column; justify-content: start; align-items: center; gap: 10px; }
+:root:root .leads-hub .ll-table .ll-name .ll-id { transition: background .12s, color .12s; }
+:root:root .leads-hub .ll-table .ll-name:hover .ll-id { background: var(--accent); color: #fff; }
+:root:root .leads-hub .ll-table .ll-progress > i { height: 3px; }
+:root:root .leads-hub .ll-merged > .list-source { padding: 7px 14px; }
+:root:root .leads-hub .ll-merged > .list-source .list-note { margin: 0; font-size: 11.5px; }
+:root:root .leads-hub .ll-table td[data-column=campaign] .ll-stack { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+:root:root .leads-hub .ll-table td[data-column=campaign] .ll-subrow { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+:root:root .leads-hub .list-workspace .ll-table table td[data-column=campaign] select:not(.ll-subselect) { height: 26px !important; min-height: 26px !important; }

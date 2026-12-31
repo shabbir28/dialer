@@ -289,12 +289,12 @@ export function Leads() {
               disabled={!canManage||savingSource||source.isPending} onClick={()=>void chooseSource(value)}>{label}</Button>)}
         </div>
       </section>
-      <DataTable title="Lists" className="ll-table" rows={shownRows} rowId={row=>row.id} pageSize={25} empty="No lead lists"
+      <DataTable title="Lists" className="ll-table" rows={shownRows} rowId={row=>row.id} pageSize={25} empty="No lead lists" selectRows={false}
         searchPlaceholder="Search list, description or campaign" searchValue={row=>[row.name,row.summary?.description,row.summary?.campaign].join(' ')}
         initialFilter="Active" filter={{label:'Status',segmented:true,options:['Active','Enabled','Disabled','Archived'].map(value=>({value,label:value})),match:(row,value)=>value==='Active'?listStatus(row)!=='Archived':listStatus(row)===value}}
         initialSort={{id:'id',direction:'asc'}} actionLabel={row=>row.name}
         columns={[
-          {id:'id',label:'List',value:row=>row.id,render:row=><button type="button" className="ll-name" title={'Open '+row.name+(row.summary?.description?'\n'+row.summary.description:'')} onClick={()=>setList(row)}>
+          {id:'id',label:'List',value:row=>row.id,render:row=><button type="button" className="ll-name" title={'Open list '+row.id+' · '+row.name+(row.summary?.description?'\n'+row.summary.description:'')} onClick={()=>setList(row)}>
             <span className="ll-id">#{row.id}</span><span><b>{row.name}</b>
               <small>{[row.summary?.last_call_at?'Last call '+new Date(row.summary.last_call_at).toLocaleString(undefined,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'Not called yet',
                 row.summary?.call_time&&row.summary.call_time!=='campaign'?'Calls '+row.summary.call_time:null,row.summary?.description].filter(Boolean).join(' · ')}</small></span></button>},
@@ -303,7 +303,7 @@ export function Leads() {
             return <span className="ll-progress" title={dialed.toLocaleString()+' of '+total.toLocaleString()+' leads have been called'}>
               <span><b>{dialed.toLocaleString()}</b> / {total.toLocaleString()}<small>{total>0?percent+'%':''}</small></span>
               <i aria-hidden="true"><i style={{width:percent+'%'}}/></i></span>}},
-          {id:'active',label:'Dialing',value:row=>row.summary?.active!==false?'Y':'N',render:row=><div className="ll-stack">
+          {id:'active',label:'Dialing',value:row=>row.summary?.active!==false?'Y':'N',render:row=><div className="ll-stack ll-inline">
             <label className={'ll-switch'+(row.summary?.active!==false?' on':'')} title={row.summary?.active!==false?'Agents dial from this list':'This list is paused'}>
               <input type="checkbox" role="switch" aria-label={'Dial from '+row.name} checked={row.summary?.active!==false}
                 disabled={!canManage||listStatus(row)==='Archived'||toggling===row.id} onChange={event=>void setDialing(row,event.target.checked)}/>
