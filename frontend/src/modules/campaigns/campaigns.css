@@ -272,3 +272,14 @@
 /* Narrower screens: the number buttons show their icons only (their names stay in the tooltip), slimmer bot and status cells. */
 @media (max-width: 1560px) { :root:root .vc-hub .vc-didbtns .vc-mini span { display: none; } :root:root .vc-hub .vc-mini { padding: 4px 6px; } :root:root .vc-hub .vc-bot-select { width: 96px; } :root:root .vc-hub .vc-table td.vc-statuses { max-width: 96px; } :root:root .vc-hub .vc-table :is(th, td) { padding-left: 5px; padding-right: 5px; } }
 @media (max-width: 1400px) { :root:root .vc-hub .vc-bot-select { width: 84px; } :root:root .vc-hub .vc-table td.vc-name { max-width: 120px; } :root:root .vc-hub { grid-template-columns: 160px minmax(0, 1fr); } }
+
+/* Add A New Campaign as on VICIdial: one column of Label: value lines, compact, the Submit under them. */
+.vc-addform { max-width: 660px; --glass-r-sm: 6px; --lh-h: 28px; }
+.vc-addform .vc-grid { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 2px 0; }
+.vc-addform .vc-row { grid-template-columns: 40% minmax(0, 1fr); gap: 2px 12px; padding: 4px 14px; }
+.vc-addform .vc-row + .vc-row { border-top: 1px solid var(--line); }
+.vc-addform .vc-label { text-align: right; color: var(--ink); font-weight: 600; }
+:root:root:root .vc-addform .vc-row :is(input, select) { height: 28px; min-height: 28px; max-width: 300px; padding-top: 0; padding-bottom: 0; }
+.vc-addform .vc-row small { grid-column: 2; margin: 0; }
+.vc-addform .vc-actions { justify-content: center; padding: 10px 14px 12px; border-top: 1px solid var(--line); }
+@media (max-width: 640px) { .vc-addform .vc-row { grid-template-columns: minmax(0, 1fr); } .vc-addform .vc-label { text-align: left; } .vc-addform .vc-row small { grid-column: 1; } }

@@ -111,7 +111,7 @@ function Campaigns({ orgId }: { orgId: number }) {
       </nav>}
       {registry.isPending ? <Skeleton label="Loading campaigns" />
         : registry.isError ? <ErrorState message="Campaigns could not be loaded." retry={() => void registry.refetch()} />
-        : view === 'add' && canEdit ? <AddCampaign base={base} rows={rows} parentId={params.get('parent')} onDone={(id) => go({ view: 'modify', campaign: String(id) })} />
+        : view === 'add' && canEdit ? <AddCampaign base={base} onDone={(id) => go({ view: 'modify', campaign: String(id) })} />
         : view === 'summary' && canSummary ? <div className="vc-summary"><CampaignSummary /></div>
         : view === 'dialing' && canDialing ? <div className="vc-summary"><Dialing /></div>
         : view === 'copy' && canEdit ? <CopyCampaign base={base} rows={rows} onDone={(id) => go({ view: 'modify', campaign: String(id) })} />
@@ -471,19 +471,19 @@ function useCreate(base: string, onDone: (id: number) => void) {
   })
 }
 
-function AddCampaign({ base, rows, parentId, onDone }: { base: string; rows: CampaignRow[]; parentId: string | null; onDone: (id: number) => void }) {
+/** A new (top-level) campaign. User groups inside a campaign are added on the User Groups page. */
+function AddCampaign({ base, onDone }: { base: string; onDone: (id: number) => void }) {
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
   const [kind, setKind] = useState('outreach')
-  const [parent, setParent] = useState(parentId ?? '')
   const [values, setValues] = useState(defaultSettings)
   const create = useCreate(base, onDone)
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    create.mutate({ code: code.trim().toUpperCase(), name: name.trim(), kind, options: writeSettings({}, values), ...(parent ? { parent_id: Number(parent) } : {}) })
+    create.mutate({ code: code.trim().toUpperCase(), name: name.trim(), kind, options: writeSettings({}, values) })
   }
   return (
-    <form className="vc-card vc-form" onSubmit={submit}>
+    <form className="vc-card vc-form vc-addform" onSubmit={submit}>
       <div className="vc-card-head"><h2>Add a new campaign</h2></div>
       <div className="vc-grid">
         <label className="vc-row"><span className="vc-label">Campaign ID</span>
@@ -492,11 +492,6 @@ function AddCampaign({ base, rows, parentId, onDone }: { base: string; rows: Cam
         <label className="vc-row"><span className="vc-label">Campaign Name</span><input aria-label="Campaign Name" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} /></label>
         <label className="vc-row"><span className="vc-label">Campaign Type</span>
           <select aria-label="Campaign Type" value={kind} onChange={(e) => setKind(e.target.value)}><option value="outreach">Outbound</option><option value="service">Inbound / service</option></select></label>
-        <label className="vc-row"><span className="vc-label">Group of campaign</span>
-          <select aria-label="Group of campaign" value={parent} onChange={(e) => setParent(e.target.value)}>
-            <option value="">None (top-level campaign)</option>
-            {rows.filter((r) => !r.parent_id).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-          </select></label>
         {ADD_FIELDS.map((key) => fieldByKey.get(key)).filter((f): f is ViciField => !!f).map((field) => (
           <Row key={field.key} field={field} value={values[field.key] ?? ''} onChange={(v) => setValues((s) => ({ ...s, [field.key]: v }))} />
         ))}
