@@ -1021,6 +1021,16 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     controls.mutate({ paused: true, ...(code ? { pause_code: code } : {}) }, { onSettled: () => { pauseRequested.current = false } })
   }
 
+  // Manual dialing turned off while the agent sits in Manual mode (no customer calls either): they are paused instead, as on VICIdial.
+  const manualOff = rules?.manual_dial_allowed === 'N'
+  const pausedForManualOff = useRef(false)   // tried once each time manual dialing turns off, never in a loop
+  useEffect(() => {
+    if (!manualOff) { pausedForManualOff.current = false; return }
+    if (pausedForManualOff.current || mode !== 'manual' || paused || phase !== 'idle' || changingControls || !assignment.data?.data.can_pause) return
+    pausedForManualOff.current = true
+    pauseNow(null)
+  }, [manualOff, mode, paused, phase, changingControls, assignment.data?.data.can_pause]) // eslint-disable-line react-hooks/exhaustive-deps
+
   function rememberMode(next: 'active' | 'manual') {
     try { localStorage.setItem(modeKey, next) } catch { /* the choice then lasts for this visit only */ }
   }
@@ -1127,7 +1137,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                 {inventory.unconfigured.map(line => <option key={line.code} value={'asset-'+line.code} disabled>{line.name} · {line.code} — Unconfigured</option>)}
               </select>
             </div>
-            <AutoDialMode mode={paused ? 'pause' : mode} onChange={changeMode}
+            <AutoDialMode mode={paused ? 'pause' : mode} onChange={changeMode} manualHidden={rules?.manual_dial_allowed === 'N'}
               disabled={!assignment.isSuccess || changingControls || (phase !== 'idle' && !autoCall)}
               activeDisabled={!!autoUnavailable} pauseDisabled={!assignment.data?.data.can_pause && !paused} />
             
