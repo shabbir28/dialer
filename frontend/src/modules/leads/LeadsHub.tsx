@@ -2,8 +2,6 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { EmptyState } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
-import { Records } from '../callbacks/workspace'
-import { CompliancePage } from '../compliance/workspace'
 import { SuppressionRegister } from '../compliance/SuppressionRegister'
 import { DncNumbers } from '../dnc/DncModule'
 import { SearchLead } from './SearchLead'
@@ -25,10 +23,10 @@ const MENU: { group: string; items: Item[] }[] = [
     { key: 'add-lead', label: 'Add A New Lead', permission: 'leads.manage', view: () => null },
     { key: 'dnc', label: 'DNC Numbers', permission: 'compliance.read', view: () => <DncNumbers /> },
   ] },
+  // Callbacks (agents schedule theirs from the phone) and Compliance (consent is not required; DNC Numbers and the Blacklist stop
+  // numbers) are not in this menu.
   { group: 'More', items: [
-    { key: 'callbacks', label: 'Callbacks', permission: null, view: () => <Records kind="callbacks" /> },
     { key: 'blacklist', label: 'Blacklist', permission: 'compliance.read', view: () => <SuppressionRegister blacklist /> },
-    { key: 'compliance', label: 'Compliance', permission: 'compliance.read', view: () => <CompliancePage /> },
   ] },
 ]
 
