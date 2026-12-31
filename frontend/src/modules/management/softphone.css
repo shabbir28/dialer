@@ -486,3 +486,4 @@ input.xfer-number::placeholder { color: var(--quiet); font-weight: 400; letter-s
 :root:root .xfer-campaign .xfer-contacts { flex: 1; }
 :root:root .xfer-campaign .xfer-contacts ul { max-height: 11rem; overflow-y: auto; scrollbar-width: thin; border: 0; }
 :root:root .xfer-campaign .xfer-contacts .phone-target em { font-variant-numeric: tabular-nums; font-weight: 600; }
+.xfer-contacts .phone-target small { display: block; font-weight: 400; font-size: 12px; opacity: .7; letter-spacing: .02em; }

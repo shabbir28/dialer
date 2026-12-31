@@ -281,6 +281,44 @@ final class SoftphoneControlTest extends TestCase
         self::assertSame('15550100003', $this->sent[2][1]['destination']);
     }
 
+    public function test_the_presets_screen_adds_named_numbers_to_the_transfer_panel_and_hide_number_decides_if_the_number_shows(): void
+    {
+        $campaign = fn (?int $parent, string $code, array $presets) => (function () use ($parent, $code, $presets): int {
+            $id = DB::table('campaigns')->insertGetId(['organization_id' => $this->org->id, 'parent_id' => $parent, 'code' => $code, 'name' => $code, 'kind' => 'service', 'provider_key' => strtolower($code),
+                'current_version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+            $version = DB::table('campaign_configuration_versions')->insertGetId(['registry_id' => $id, 'version' => 1, 'base_version' => 0, 'desired_state' => 'active',
+                'rollback_plan' => 'none', 'review_state' => 'published', 'author_id' => $this->user->id, 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('campaign_version_options')->insert(['version_id' => $version, 'options' => json_encode(['vicidial_tables' => ['presets' => $presets]])]);
+
+            return $id;
+        })();
+        $parent = $campaign(null, 'MEDI', [['preset_name' => 'Campaign preset', 'preset_number' => '5550100001', 'preset_dtmf' => '', 'preset_hide_number' => 'Y']]);
+        $group = $campaign($parent, 'SRV', [
+            ['preset_name' => 'Sadam Shah', 'preset_number' => '5550100002', 'preset_dtmf' => '', 'preset_hide_number' => 'Y'],
+            ['preset_name' => 'Open desk', 'preset_number' => '5550100003', 'preset_dtmf' => '', 'preset_hide_number' => 'N'],
+            ['preset_name' => 'Broken', 'preset_number' => 'abc', 'preset_dtmf' => '', 'preset_hide_number' => 'N'],
+        ]);
+        $elsewhere = $campaign(null, 'ELSE', [['preset_name' => 'Not mine', 'preset_number' => '5550100009', 'preset_dtmf' => '', 'preset_hide_number' => 'N']]);
+        DB::table('campaign_assignments')->insert(['organization_id' => $this->org->id, 'user_id' => $this->user->id, 'campaign_id' => $group, 'created_at' => now()]);
+
+        // The user group's presets come first, then the campaign's. Hide number = Y sends the name only; N sends the number as well.
+        $targets = $this->getJson($this->url('transfer-targets'))->assertOk()->assertJsonCount(3, 'data.contacts')
+            ->assertJsonPath('data.contacts.0.name', 'Sadam Shah')->assertJsonMissingPath('data.contacts.0.number')
+            ->assertJsonPath('data.contacts.1.name', 'Open desk')->assertJsonPath('data.contacts.1.number', '5550100003')
+            ->assertJsonPath('data.contacts.2.name', 'Campaign preset')->assertJsonMissingPath('data.contacts.2.number');
+        self::assertStringNotContainsString('5550100002', $targets->getContent());
+        self::assertStringNotContainsString('5550100009', $targets->getContent());
+        $id = fn (string $name): int => (int) collect($targets->json('data.contacts'))->firstWhere('name', $name)['id'];
+
+        // A preset is transferred by id like any named number: the server dials it and answers with the name only.
+        $this->connect();
+        config(['dialer.outside_transfer_dialplan' => true]);
+        $moved = $this->postJson($this->url('transfer'), ['contact' => $id('Sadam Shah')])->assertOk()->assertJsonPath('data.contact', 'Sadam Shah')->assertJsonMissingPath('data.number');
+        self::assertStringNotContainsString('5550100002', $moved->getContent());
+        self::assertSame('15550100002', $this->sent[0][1]['destination']);
+        self::assertNotNull($elsewhere);
+    }
+
     public function test_a_campaign_transfer_goes_only_to_the_free_agent_who_has_been_ready_the_longest(): void
     {
         // No transfer route yet: no campaign is offered.

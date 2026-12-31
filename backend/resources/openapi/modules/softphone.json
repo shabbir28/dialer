@@ -1206,7 +1206,7 @@
                         "contacts": {
                           "type": "array",
                           "maxItems": 200,
-                          "description": "Named transfer numbers the Transfer page set for this member's user group or campaign. Only the name is sent: the agent transfers by id and never sees the number.",
+                          "description": "Named transfer numbers the Transfer page set for this member's user group or campaign. Named numbers also come from the campaign's Presets screen. Only the name is sent, unless a preset has Hide number = N, which also sends its number; the agent transfers by id.",
                           "items": {
                             "type": "object",
                             "additionalProperties": false,
@@ -1222,6 +1222,11 @@
                               "name": {
                                 "type": "string",
                                 "maxLength": 60
+                              },
+                              "number": {
+                                "type": "string",
+                                "maxLength": 50,
+                                "description": "Only sent for a Presets-screen preset whose Hide number is N."
                               }
                             }
                           }

@@ -20,6 +20,7 @@ use Illuminate\Validation\ValidationException;
 final class CampaignTransferContactController
 {
     public const MAX = 50;
+    private const PRESET_BASE = 4294967296;
 
     public function __construct(private readonly DirectoryAccess $directory, private readonly CampaignAccess $access) {}
 
@@ -73,7 +74,7 @@ final class CampaignTransferContactController
      * The named numbers a member's transfer panel offers: those of the member's user groups first, then of their campaigns.
      * The agent is shown the name only; the number stays on the server (see numberFor).
      *
-     * @return list<array{id: int, name: string, number: string}>
+     * @return list<array{id: int, name: string, number: string, hide: bool}>
      */
     public static function forMember(int $organization, int $userId): array
     {
@@ -91,10 +92,44 @@ final class CampaignTransferContactController
             ->sortBy(fn ($row): int => $rank[(int) $row->campaign_id] ?? PHP_INT_MAX)->values();
         $out = [];
         foreach ($rows as $row) {
-            $out[(string) $row->number] ??= ['id' => (int) $row->id, 'name' => (string) $row->name, 'number' => (string) $row->number];
+            $out[(string) $row->number] ??= ['id' => (int) $row->id, 'name' => (string) $row->name, 'number' => (string) $row->number, 'hide' => true];
+        }
+        // The campaign's Presets screen (name, number, "Hide number" Y/N) adds to the same list, after the named numbers.
+        foreach (self::presets($organization, $ids) as $row) {
+            $out[$row['number']] ??= $row;
         }
 
         return array_values($out);
+    }
+
+    /**
+     * The presets of the Presets screen for these campaigns or user groups, in the order given. A preset has no row of its own,
+     * so its id is a number above 2^32 (never a row id) made from its campaign and name (the name is unique in a campaign).
+     *
+     * @param  list<int>  $ids
+     * @return list<array{id: int, name: string, number: string, hide: bool}>
+     */
+    private static function presets(int $organization, array $ids): array
+    {
+        $options = DB::table('campaigns as c')
+            ->leftJoin('campaign_configuration_versions as v', fn ($join) => $join->on('v.registry_id', '=', 'c.id')->on('v.version', '=', 'c.current_version'))
+            ->leftJoin('campaign_version_options as o', 'o.version_id', '=', 'v.id')
+            ->where('c.organization_id', $organization)->whereIn('c.id', $ids)->pluck('o.options', 'c.id');
+        $out = [];
+        foreach ($ids as $campaign) {
+            $saved = json_decode((string) ($options[$campaign] ?? ''), true);
+            foreach ((is_array($saved) ? ($saved['vicidial_tables']['presets'] ?? []) : []) as $preset) {
+                $name = trim((string) ($preset['preset_name'] ?? ''));
+                $number = (string) ($preset['preset_number'] ?? '');
+                if ($name === '' || preg_match('/^[0-9*#]{1,50}$/', $number) !== 1) {
+                    continue;
+                }
+                $out[] = ['id' => self::PRESET_BASE + crc32($campaign.'|'.strtoupper($name)), 'name' => $name, 'number' => $number,
+                    'hide' => strtoupper((string) ($preset['preset_hide_number'] ?? 'N')) === 'Y'];
+            }
+        }
+
+        return $out;
     }
 
     /** @return array{id: int, name: string, number: string}|null One of the member's own named numbers, chosen by its id. */

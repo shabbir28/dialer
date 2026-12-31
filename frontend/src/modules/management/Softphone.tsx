@@ -563,7 +563,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   }, [incomingFrom, offerReady]) // eslint-disable-line react-hooks/exhaustive-deps
   const targets = useQuery({
     queryKey: ['softphone-targets', org],
-    queryFn: ({ signal }) => apiRequest<{ campaign?: TransferCampaign | null; contacts?: { id: number; name: string }[]; extensions: TransferTarget[]; queues: { id: string; name: string }[]; bot?: { name: string } | null }>(base + '/transfer-targets', { signal }),
+    queryFn: ({ signal }) => apiRequest<{ campaign?: TransferCampaign | null; contacts?: { id: number; name: string; number?: string }[]; extensions: TransferTarget[]; queues: { id: string; name: string }[]; bot?: { name: string } | null }>(base + '/transfer-targets', { signal }),
     enabled: phase === 'connected' && panel === 'transfer' && (canDispatch || canUseBrowserPhone),
     refetchInterval: 4000,
   })
@@ -1362,7 +1362,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                                         <li key={row.id} role="option" aria-selected={pickedContact?.id === row.id}>
                                           <button type="button" aria-pressed={pickedContact?.id === row.id} className="phone-target is-available" onClick={() => { setTransferQuery(''); setTransfer(''); setContactId(row.id) }}>
                                             <span className="phone-target-dot" aria-hidden="true" />
-                                            <span><b>{row.name}</b></span>
+                                            <span><b>{row.name}</b>{row.number ? <small>{row.number}</small> : null}</span>
                                           </button>
                                         </li>
                                       ))}
