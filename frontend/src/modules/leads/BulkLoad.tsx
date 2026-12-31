@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Button, ErrorState, Field, Modal } from '../../ui'
 import { apiRequest } from '../../workspace-api'
+import './bulk-load.css'
 import { TARGETS, guessTarget, mapRows, parsePasted, partsOf, readSheetFile, sendParts, uniqueByPhone, type ParsedSheet, type Target } from './bulk-load'
 
 interface Totals { accepted: number; duplicates: number; quarantined: number }
@@ -91,7 +92,7 @@ export function BulkLoad({ kind, base, lists, initialList, onClose, onDone }: {
       <p role="status">{totals.accepted.toLocaleString()} numbers loaded · {totals.duplicates.toLocaleString()} repeats skipped · {totals.quarantined.toLocaleString()} rejected (invalid or suppressed).</p>
       <p className="list-note">Switch the list on in the Dialing column and agents will start receiving these numbers.</p>
       <div className="actions"><Button variant="primary" onClick={onClose}>Close</Button></div>
-    </div> : <form className="grid gap-3" onSubmit={event => { event.preventDefault(); if (ready && !busy) void run() }}>
+    </div> : <form className="bl-form" onSubmit={event => { event.preventDefault(); if (ready && !busy) void run() }}>
       <Field label="Lead list">
         <select value={destination} disabled={busy} onChange={event => { setDestination(event.target.value); setOrder(event.target.value === 'new' || event.target.value === '' ? 'top' : 'keep') }}>
           <option value="" disabled>Choose a list…</option>
@@ -100,13 +101,17 @@ export function BulkLoad({ kind, base, lists, initialList, onClose, onDone }: {
         </select>
       </Field>
       {destination === 'new' && <Field label="New list name"><input value={name} maxLength={100} disabled={busy} onChange={event => setName(event.target.value)} /></Field>}
-      {kind === 'paste' ? <>
-        <Field label="Phone numbers">
-          <textarea rows={9} disabled={busy} value={text} onChange={event => setText(event.target.value)}
-            placeholder={'One per line, or separated by commas or spaces:\n+18175550144\n8175550145\n(214) 555-0199'} />
-        </Field>
-        <p className="list-note">{pasted.total.toLocaleString()} pasted · {pasted.unique.length.toLocaleString()} unique · {(pasted.all.length - pasted.unique.length).toLocaleString()} repeated in this paste · {pasted.invalid.toLocaleString()} not a phone number</p>
-      </> : <>
+      {kind === 'paste' ? <div className="bl-paste">
+        <label htmlFor="bl-numbers"><span>Phone numbers</span><small>One per line, or separated by commas or spaces</small></label>
+        <textarea id="bl-numbers" rows={8} disabled={busy} value={text} onChange={event => setText(event.target.value)} spellCheck={false}
+          placeholder={'+18175550144\n8175550145\n(214) 555-0199'} />
+        <div className="bl-counts" aria-live="polite">
+          <span><b>{pasted.total.toLocaleString()}</b> pasted</span>
+          <span className="good"><b>{pasted.unique.length.toLocaleString()}</b> unique</span>
+          <span className={pasted.all.length - pasted.unique.length ? 'warn' : ''}><b>{(pasted.all.length - pasted.unique.length).toLocaleString()}</b> repeated</span>
+          <span className={pasted.invalid ? 'bad' : ''}><b>{pasted.invalid.toLocaleString()}</b> not a number</span>
+        </div>
+      </div> : <>
         <Field label="File (.csv or .xlsx, first row is the header)">
           <input type="file" disabled={busy} accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={event => void choose(event.target.files?.[0])} />
         </Field>
@@ -130,13 +135,13 @@ export function BulkLoad({ kind, base, lists, initialList, onClose, onDone }: {
           <option value="random">Random order</option>
         </select>
       </Field>
-      <label className="checkbox-row"><input type="checkbox" checked={duplicates} disabled={busy} onChange={event => setDuplicates(event.target.checked)} />
-        {' '}Go with duplicate leads: load every number, repeats included. Left off, repeats and numbers already in any list are skipped.</label>
-      <label className="checkbox-row"><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => setConfirmed(event.target.checked)} />
-        {' '}I confirm these numbers come from an authorised source. Suppressed numbers are always refused.</label>
+      <label className="bl-check"><input type="checkbox" checked={duplicates} disabled={busy} onChange={event => setDuplicates(event.target.checked)} />
+        <span><b>Keep duplicate leads</b><small>Load every number, repeats included. Off: repeats and numbers already in any list are skipped.</small></span></label>
+      <label className="bl-check"><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => setConfirmed(event.target.checked)} />
+        <span><b>These numbers come from an authorised source</b><small>Required. Suppressed and Do Not Call numbers are always refused.</small></span></label>
       {error && <ErrorState message={error} />}
       {progress && <p role="status">{progress}</p>}
-      <div className="actions">
+      <div className="actions bl-actions">
         <Button disabled={busy} onClick={onClose}>Cancel</Button>
         <Button type="submit" variant="primary" disabled={!ready || busy}>{busy ? 'Loading…' : 'Save ' + rowCount.toLocaleString() + ' numbers'}</Button>
       </div>

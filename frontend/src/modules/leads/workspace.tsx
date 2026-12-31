@@ -270,7 +270,6 @@ export function Leads() {
       (list.summary?.leads??0)+' leads · '+(list.summary?.campaign??'No campaign'):
       count(activeRows.length,'list','lists')+' · '+count(activeTotal,'lead','leads')+' · '+dialingCount+' dialing'}>
       {editable&&<Button onClick={()=>setForm('paste')}>Paste numbers</Button>}
-      {editable&&<Button onClick={()=>setForm('file')}>Import file</Button>}
       {list&&<Button disabled={exporting} onClick={()=>void exportLeads(list)}>Export</Button>}
     </PageHeader>
     {!list&&campaignCards.length>0&&<div className="ll-kpis" role="group" aria-label="Lists by campaign">
