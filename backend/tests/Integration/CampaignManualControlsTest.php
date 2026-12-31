@@ -73,6 +73,37 @@ final class CampaignManualControlsTest extends WorkspaceTestCase
         $this->assertNull(app(\App\Modules\Campaigns\CampaignSettings::class)->manualDialRefusal($open, $org2, '2145550001'));
     }
 
+    public function test_an_agent_of_a_user_group_follows_the_campaigns_manual_dial_override_unless_the_group_sets_its_own(): void
+    {
+        [$super, $org] = $this->member();
+        $this->asMember($super);
+        $base = '/api/v1/organizations/'.$org->id;
+        $campaign = $this->postJson($base.'/campaigns', ['code' => 'MDO', 'name' => 'Medicare', 'kind' => 'outreach', 'options' => ['vicidial' => ['manual_dial_override' => 'DISABLE_ALL']]])
+            ->assertCreated()->json('data.id');
+        $group = $this->postJson($base.'/campaigns', ['code' => 'MDO-G', 'name' => 'Jr verifier', 'kind' => 'outreach', 'parent_id' => $campaign,
+            'options' => ['vicidial' => ['manual_dial_override' => 'NONE']]])->assertCreated()->json('data.id');
+        $agent = User::find($this->postJson('/api/v1/identity/users', ['name' => 'Group agent', 'email' => 'group.'.Str::lower(Str::random(6)).'@goconnectivo.com',
+            'password' => 'Lead-12345678', 'role' => 'team_lead', 'organization_id' => $org->id])->assertCreated()->json('data.id'));
+        // The agent works in the group only, as every production agent does.
+        $this->putJson($base.'/campaign-assignments/'.$agent->id, ['campaign_ids' => [$group]])->assertOk();
+        $settings = app(\App\Modules\Campaigns\CampaignSettings::class);
+
+        $this->asMember($agent);
+        $this->getJson($base.'/softphone/campaign-settings')->assertOk()->assertJsonPath('data.settings.manual_dial_allowed', 'N')
+            ->assertJsonPath('data.settings.manual_dial_off', 'campaign');
+        $this->assertSame('Manual dialing is turned off for your campaign.', $settings->manualDialRefusal($agent, $org->id, '2145550001'));
+
+        // The group's own choice wins over its campaign's.
+        $this->asMember($super);
+        $row = collect($this->getJson($base.'/campaigns?per_page=100')->json('data'))->firstWhere('id', $group);
+        $options = $row['configuration']['options'];
+        $options['vicidial']['manual_dial_override'] = 'ALLOW_ALL';
+        $this->patchJson($base.'/campaigns/'.$group, ['expected_revision' => $row['configuration']['revision'], 'options' => $options])->assertOk();
+        $this->asMember($agent);
+        $this->getJson($base.'/softphone/campaign-settings')->assertOk()->assertJsonPath('data.settings.manual_dial_allowed', 'Y')->assertJsonPath('data.settings.manual_dial_off', '');
+        $this->assertNull($settings->manualDialRefusal($agent, $org->id, '2145550001'));
+    }
+
     public function test_manual_dial_prefix_wins_over_the_campaign_dial_prefix_and_the_untouched_9_adds_nothing(): void
     {
         $prefix = \App\Modules\Campaigns\CampaignSettings::dialPrefix(...);

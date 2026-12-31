@@ -3257,7 +3257,8 @@
                             "comments_callback_screen",
                             "comments_all_tabs",
                             "dial_prefix",
-                            "manual_dial_prefix"
+                            "manual_dial_prefix",
+                            "manual_dial_off"
                           ],
                           "properties": {
                             "per_call_notes": {
@@ -3491,6 +3492,15 @@
                             },
                             "manual_dial_prefix": {
                               "type": "string"
+                            },
+                            "manual_dial_off": {
+                              "type": "string",
+                              "enum": [
+                                "",
+                                "campaign",
+                                "user"
+                              ],
+                              "description": "Why manual dialing is off: campaign (the campaign's Manual Dial Override, also for the agents of its user groups) or user (the agent's own setting); empty while it is allowed."
                             }
                           },
                           "description": "Null unless the member's campaign was saved on the VICIdial campaign screens or the member has VICIdial user settings."

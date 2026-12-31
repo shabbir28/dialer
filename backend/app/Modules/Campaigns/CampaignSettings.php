@@ -38,13 +38,17 @@ final class CampaignSettings
 
     public function __construct(private readonly CampaignAccess $access) {}
 
-    /** Manual Dial Override: ALLOW_ALL lets every agent of the campaign dial manually, DISABLE_ALL stops them, whatever their own user setting says. */
+    /**
+     * Manual Dial Override: ALLOW_ALL lets every agent of the campaign dial manually, DISABLE_ALL stops them, whatever their own user
+     * setting says. manual_dial_off tells the softphone why dialing is off: "campaign" (this override) or "user" (their own setting).
+     */
     private static function manualOverride(array $settings): array
     {
         $override = $settings['manual_dial_override'] ?? 'NONE';
         if ($override === 'ALLOW_ALL' || $override === 'DISABLE_ALL') {
             $settings['manual_dial_allowed'] = $override === 'ALLOW_ALL' ? 'Y' : 'N';
         }
+        $settings['manual_dial_off'] = ($settings['manual_dial_allowed'] ?? 'Y') !== 'N' ? '' : ($override === 'DISABLE_ALL' ? 'campaign' : 'user');
 
         return $settings;
     }
@@ -153,7 +157,7 @@ final class CampaignSettings
             ->leftJoin('campaign_configuration_versions as v', fn ($join) => $join->on('v.registry_id', '=', 'c.id')->on('v.version', '=', 'c.current_version'))
             ->leftJoin('campaign_version_options as o', 'o.version_id', '=', 'v.id')
             ->where('c.organization_id', $organization)->whereNull('c.archived_at')->whereIn('c.id', $ids)
-            ->orderByRaw('c.parent_id is not null')->orderBy('c.id')->first(['c.id', 'c.name', 'o.options']);
+            ->orderByRaw('c.parent_id is not null')->orderBy('c.id')->first(['c.id', 'c.name', 'c.parent_id', 'o.options']);
     }
 
     /** The VICIdial settings and sub-screen tables of one campaign (null when it was never saved on the VICIdial screens). */
@@ -305,6 +309,11 @@ final class CampaignSettings
         foreach (self::AGENT_KEYS as $key) {
             $settings[$key] = (string) ($saved[$key] ?? $defaults[$key] ?? '');
         }
+        // A user group (a group inside a campaign) follows its campaign's Manual Dial Override unless the group sets its own.
+        if ($row->parent_id !== null && $settings['manual_dial_override'] === 'NONE') {
+            $parent = $this->saved($organization, (int) $row->parent_id)['settings'] ?? [];
+            $settings['manual_dial_override'] = (string) ($parent['manual_dial_override'] ?? 'NONE');
+        }
         // Campaign Recording NEVER: nobody on this campaign controls (or starts) recordings.
         $settings += ['hotkeys_active' => 'Y', 'manual_dial_allowed' => 'Y', 'transfers_allowed' => 'Y', 'recording_allowed' => $settings['campaign_recording'] === 'NEVER' ? 'N' : 'Y', 'agent_only_callbacks_allowed' => 'N'];
 
@@ -356,7 +365,7 @@ final class CampaignSettings
             return null;
         }
         if (($s['manual_dial_allowed'] ?? 'Y') === 'N') {
-            return 'Manual dialing is turned off for your account.';
+            return ($s['manual_dial_off'] ?? '') === 'campaign' ? 'Manual dialing is turned off for your campaign.' : 'Manual dialing is turned off for your account.';
         }
         $digits = preg_replace('/\D/', '', $destination) ?? '';
         $national = strlen($digits) === 11 && $digits[0] === '1' ? substr($digits, 1) : $digits;
