@@ -62,6 +62,7 @@ function PolicyEditor({ saved, reload }: { saved: Policy; reload: () => void }) 
       <label className="flex items-center gap-2"><input type="checkbox" checked={enabled} disabled={save.isPending}
         onChange={e => { setEnabled(e.target.checked); save.reset() }} />Restrict access to listed IPs</label>
       <p className="text-sm">This applies to all workspaces, users and API clients. Include the public IPs used by your integrations.</p>
+      <p className="text-sm">Any other IP gets 403 Forbidden for the whole site: the sign-in page, the agent phone and the API do not open.</p>
       <div className="flex flex-wrap items-center gap-3"><span>Your current IP <strong className="font-mono">{saved.current_ip}</strong></span>
         <Button disabled={save.isPending || addresses.includes(saved.current_ip)} onClick={() => add(saved.current_ip)}>Allow my IP</Button></div>
       {missingSelf && <p role="status">Add your current IP before saving this restriction.</p>}
@@ -88,5 +89,5 @@ function PolicyEditor({ saved, reload }: { saved: Policy; reload: () => void }) 
   </div>
 }
 
-export default [{ path: '/security', title: 'Security', group: 'Access', permission: 'security.manage',
+export default [{ path: '/security', title: 'Security', group: 'Security', permission: 'security.manage',
   icon: ShieldCheck, Component: Security }] satisfies WorkspacePage[]
