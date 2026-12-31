@@ -52,4 +52,35 @@ final class IpAccessController
 
         return ApiResponse::success($request, $policy->summary($peer));
     }
+
+    /** A new access link (the old one stops working at once). */
+    public function createAccessLink(Request $request): JsonResponse
+    {
+        return $this->accessLink($request, \Illuminate\Support\Str::random(40), 'security.ip_allowlist.access_link_created');
+    }
+
+    /** No access link: every network outside the allowlist sees nothing. */
+    public function closeAccessLink(Request $request): JsonResponse
+    {
+        return $this->accessLink($request, null, 'security.ip_allowlist.access_link_closed');
+    }
+
+    private function accessLink(Request $request, ?string $token, string $action): JsonResponse
+    {
+        Gate::authorize('manageNetworkAccess', User::class);
+        IdentityInput::read($request, []);
+        $peer = IpAccessPolicy::peer($request);
+        abort_if($peer === null, 503);
+        $policy = DB::transaction(function () use ($request, $token, $action, $peer): IpAccessPolicy {
+            $policy = IpAccessPolicy::current(true);
+            abort_unless($policy->permits($peer), 403);
+            $policy->portal_token = $token;
+            $policy->save();
+            AuditTrail::record($request, $action, 'security', 1);
+
+            return $policy;
+        }, 3);
+
+        return ApiResponse::success($request, $policy->summary($peer));
+    }
 }

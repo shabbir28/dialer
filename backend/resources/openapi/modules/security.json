@@ -152,6 +152,111 @@
           }
         }
       }
+    },
+    "/api/v1/security/ip-allowlist/access-link": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/RequestId"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Security"
+        ],
+        "operationId": "createIpAccessLink",
+        "summary": "Make a new secret access link; the previous one stops working (Super Admin)",
+        "responses": {
+          "200": {
+            "description": "Current policy",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/IpAccessPolicy"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Security"
+        ],
+        "operationId": "closeIpAccessLink",
+        "summary": "Close the access link: networks outside the allowlist see nothing (Super Admin)",
+        "responses": {
+          "200": {
+            "description": "Current policy",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/IpAccessPolicy"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkspaceError422"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -163,7 +268,8 @@
           "addresses",
           "labels",
           "revision",
-          "current_ip"
+          "current_ip",
+          "access_path"
         ],
         "properties": {
           "enabled": {
@@ -197,6 +303,14 @@
             "type": "string",
             "minLength": 2,
             "maxLength": 45
+          },
+          "access_path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^/access/[A-Za-z0-9]{40}$",
+            "description": "The secret access link (path on this site), or null when there is none. A super admin who signs in there from a network outside the allowlist adds that network for good."
           }
         },
         "additionalProperties": false

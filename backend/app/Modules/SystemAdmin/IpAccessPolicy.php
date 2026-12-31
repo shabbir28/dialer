@@ -89,6 +89,31 @@ final class IpAccessPolicy extends Model
 
         return ['enabled' => $this->enabled, 'addresses' => $this->addresses,
             'labels' => array_map(fn (string $ip): string => (string) ($notes[$ip] ?? ''), $this->addresses),
-            'revision' => $this->revision, 'current_ip' => $peer];
+            'revision' => $this->revision, 'current_ip' => $peer,
+            'access_path' => $this->portal_token === null ? null : '/access/'.$this->portal_token];
+    }
+
+    /** Whether a token is the access link's secret (compared in constant time). */
+    public function portalAccepts(string $token): bool
+    {
+        return is_string($this->portal_token) && $this->portal_token !== '' && hash_equals($this->portal_token, $token);
+    }
+
+    /**
+     * Adds a network from the access link, for good, with a note of who added it and when. Returns false when the list is full.
+     */
+    public function allowFromPortal(string $ip, string $note): bool
+    {
+        if (in_array($ip, $this->addresses, true)) {
+            return true;
+        }
+        if (count($this->addresses) >= 128) {
+            return false;
+        }
+        $notes = (array) ($this->labels ?? []);
+        $addresses = [...$this->addresses, $ip];
+        $this->replace($this->enabled, $addresses, $ip, array_map(fn (string $a): string => $a === $ip ? $note : (string) ($notes[$a] ?? ''), $addresses));
+
+        return true;
     }
 }

@@ -19,6 +19,9 @@ $app = Application::configure(basePath: dirname(__DIR__))
         then: static function (): void {
             \Illuminate\Support\Facades\Route::get('/internal/network-access', static fn () => response()->noContent())
                 ->middleware(\App\Modules\SystemAdmin\EnforceIpAccess::class);
+            // The access link: open to every network (that is its purpose); only its secret token and a super admin's sign-in add one.
+            \Illuminate\Support\Facades\Route::match(['GET', 'POST'], '/access/{token}', \App\Modules\SystemAdmin\AccessPortalController::class)
+                ->where('token', '[A-Za-z0-9]{40}')->name('network.access-portal');
         },
     )
     ->withCommands([\App\Modules\SystemAdmin\RecoverIpAccess::class])
