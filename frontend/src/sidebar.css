@@ -52,7 +52,7 @@
 .shell.is-collapsed .sidebar { padding-inline: 8px; }
 .shell.is-collapsed .sidebar .brand-logo { justify-content: center; padding: 0; }
 .shell.is-collapsed .sidebar .brand-name { display: none; }
-.shell.is-collapsed .sidebar :is(.rail-caption, .nav-link.folded, .group-switch > span:not(.nav-tile), .group-switch .group-chevron) { display: none; }
+.shell.is-collapsed .sidebar :is(.rail-caption, .nav-sub.folded, .group-switch > span:not(.nav-tile), .group-switch .group-chevron) { display: none; }
 .shell.is-collapsed .sidebar .group-switch { display: flex; justify-content: center; padding-inline: 0; }
 .shell.is-collapsed .sidebar .group-switch .nav-tile { display: inline-grid; flex: none; }
 .shell.is-collapsed .sidebar .nav-link { justify-content: center; padding-inline: 0; }
@@ -68,7 +68,7 @@
   .shell .sidebar { padding-inline: 8px; }
   .shell .sidebar .brand-logo { justify-content: center; padding: 0; }
   .shell .sidebar .brand-name { display: none; }
-  .shell .sidebar :is(.rail-caption, .nav-link.folded, .group-switch > span:not(.nav-tile), .group-switch .group-chevron) { display: none; }
+  .shell .sidebar :is(.rail-caption, .nav-sub.folded, .group-switch > span:not(.nav-tile), .group-switch .group-chevron) { display: none; }
   .shell .sidebar .group-switch { display: flex; justify-content: center; padding-inline: 0; }
   .shell .sidebar .group-switch .nav-tile { display: inline-grid; flex: none; }
   .shell .sidebar .nav-link { justify-content: center; padding-inline: 0; }
@@ -113,8 +113,8 @@
 /* Same icon size for every top-level entry (single links and group headers); entries inside an open group are a little smaller */
 :root .shell .sidebar nav .nav-group > .group-switch .nav-tile, :root .shell .sidebar nav > .nav-link .nav-tile { width: 26px; height: 26px; }
 :root .shell .sidebar nav .nav-group > .group-switch .nav-tile svg, :root .shell .sidebar nav > .nav-link .nav-tile svg { width: 17px; height: 17px; }
-:root .shell .sidebar nav .nav-group > .nav-link .nav-tile { width: 22px; height: 22px; }
-:root .shell .sidebar nav .nav-group > .nav-link .nav-tile svg { width: 15px; height: 15px; }
+:root .shell .sidebar nav .nav-group .nav-link .nav-tile { width: 22px; height: 22px; }
+:root .shell .sidebar nav .nav-group .nav-link .nav-tile svg { width: 15px; height: 15px; }
 
 /* Collapse / expand button: a round handle on the sidebar's top-right edge, a little below the top */
 .sidebar-toggle { display: none; }
@@ -135,3 +135,10 @@
 /* The menu list scrolls vertically only; nothing inside it may push the sidebar sideways */
 :root .shell .sidebar > nav { overflow-x: hidden; }
 :root .shell > .sidebar { overflow: clip; }
+
+/* Smooth dropdown: rows slide open/closed instead of popping */
+.sidebar .nav-sub, .mobile-nav .nav-sub { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows .28s cubic-bezier(.4,0,.2,1), opacity .22s ease; }
+.sidebar .nav-sub.folded, .mobile-nav .nav-sub.folded { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }
+.sidebar .nav-sub > .nav-sub-inner, .mobile-nav .nav-sub > .nav-sub-inner { overflow: hidden; min-height: 0; }
+.sidebar .nav-sub.folded .nav-link { visibility: hidden; transition: visibility 0s .28s; }
+@media (prefers-reduced-motion: reduce) { .sidebar .nav-sub, .mobile-nav .nav-sub { transition: none; } }
