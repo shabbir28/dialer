@@ -214,6 +214,22 @@ final class CampaignSettings
     }
 
     /**
+     * Whether the campaign is Active as its campaign screen shows it: VICIdial's Active (Y/N), also kept as the option
+     * requested_status (Active, Paused...; the option wins when the two differ). A campaign that never set either is active.
+     */
+    public function active(int $organization, int $campaign): bool
+    {
+        $options = $this->options($organization, $campaign);
+        $own = $options['vicidial']['active'] ?? null;
+        $core = $options['requested_status'] ?? null;
+        if (is_string($core) && $core !== '' && ($own === null || ($own === 'N' ? 'Paused' : 'Active') !== $core)) {
+            return $core === 'Active';
+        }
+
+        return $own !== 'N';
+    }
+
+    /**
      * The campaign's Minimum Hopper Level as its campaign screen shows it (VICIdial's hopper_level, also kept as the dialer option
      * hopper_target; the option wins when the two differ), between 1 and 3000.
      */

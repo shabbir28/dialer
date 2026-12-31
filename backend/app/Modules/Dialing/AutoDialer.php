@@ -102,8 +102,24 @@ final class AutoDialer
             }
             $found[(int) $row->organization_id][(int) $row->fields['campaign_id']][] = (int) $row->name;
         }
+        // As on VICIdial a campaign set to Active N dials nothing, nor do its user groups: their lists are left out (and so their hopper empties).
+        foreach ($found as $organization => $campaigns) {
+            foreach (array_keys($campaigns) as $campaign) {
+                if (! $this->campaignActive($organization, $campaign)) {
+                    unset($found[$organization][$campaign]);
+                }
+            }
+        }
 
-        return $found;
+        return array_filter($found);
+    }
+
+    /** A campaign is active when it and, for a user group, its campaign are both Active. */
+    private function campaignActive(int $organization, int $campaign): bool
+    {
+        $root = CampaignDialerSettings::root($organization, $campaign);
+
+        return $this->settings->active($organization, $campaign) && ($root === $campaign || $this->settings->active($organization, $root));
     }
 
     /** @param list<int> $lists */
