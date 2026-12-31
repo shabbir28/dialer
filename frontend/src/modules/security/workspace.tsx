@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus, ShieldCheck, Trash2 } from 'lucide-react'
+import { Copy, Link2, Plus, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react'
 import { Button, DirtyFormGuard, ErrorState, PageHeader, Skeleton, Status } from '../../ui'
 import { ApiError, apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 import type { WorkspacePage } from '../../workspace-types'
 import './security.css'
 
-interface Policy { enabled: boolean; addresses: string[]; labels: string[]; revision: number; current_ip: string }
+interface Policy { enabled: boolean; addresses: string[]; labels: string[]; revision: number; current_ip: string; access_path: string | null }
 interface Entry { ip: string; label: string }
 const endpoint = '/api/v1/security/ip-allowlist'
 const queryKey = ['security', 'ip-allowlist']
@@ -48,6 +48,12 @@ function PolicyEditor({ saved, reload }: { saved: Policy; reload: () => void }) 
     })).data,
     onSuccess: policy => { cache.setQueryData(queryKey, policy); notify('IP access saved') },
   })
+  const link = useMutation({
+    mutationFn: async (make: boolean) => (await apiRequest<Policy>(endpoint + '/access-link', { method: make ? 'POST' : 'DELETE' })).data,
+    onSuccess: (policy, make) => { cache.setQueryData(queryKey, policy); notify(make ? 'New access link made' : 'Access link turned off') },
+  })
+  const fullLink = saved.access_path ? window.location.origin + saved.access_path : ''
+  const copyLink = () => void navigator.clipboard?.writeText(fullLink).then(() => notify('Access link copied'), () => notify('Copy the link by hand'))
 
   function add(value: string, note: string) {
     const address = value.trim()
@@ -90,6 +96,27 @@ function PolicyEditor({ saved, reload }: { saved: Policy; reload: () => void }) 
           : <Button variant="secondary" disabled={save.isPending} onClick={() => add(saved.current_ip, 'This computer')}>Allow my IP</Button>}
       </div>
       {missingSelf && <p className="sec-warn" role="status">Add your own IP before you switch the allowlist on.</p>}
+    </section>
+
+    <section className="panel sec-card" aria-labelledby="sec-link-title">
+      <div className="sec-gate">
+        <div>
+          <h2 id="sec-link-title">Access link <Status tone={saved.access_path ? 'good' : 'neutral'}>{saved.access_path ? 'On' : 'Off'}</Status></h2>
+          <p>Open it from a blocked network and sign in as a super admin: that network is added to the list for good.</p>
+        </div>
+        <div className="sec-link-actions">
+          {saved.access_path ? <>
+            <Button variant="secondary" onClick={copyLink}><Copy size={14} aria-hidden="true" />Copy link</Button>
+            <Button variant="quiet" disabled={link.isPending} onClick={() => { if (window.confirm('Make a new link? The current link stops working.')) link.mutate(true) }}><RefreshCw size={14} aria-hidden="true" />New link</Button>
+            <Button variant="quiet" disabled={link.isPending} onClick={() => { if (window.confirm('Turn off the access link?')) link.mutate(false) }}>Turn off</Button>
+          </> : <Button variant="primary" disabled={link.isPending} onClick={() => link.mutate(true)}><Link2 size={14} aria-hidden="true" />Create link</Button>}
+        </div>
+      </div>
+      {saved.access_path && <div className="sec-link" title="Keep this link private: anyone with it can try to sign in there">
+        <code>{window.location.origin}/access/{saved.access_path.slice(8, 12)}<span aria-hidden="true">••••••••••••</span>{saved.access_path.slice(-4)}</code>
+        <span>Keep it private. Five tries per network every 15 minutes.</span>
+      </div>}
+      {link.isError && <ErrorState message={link.error.message} />}
     </section>
 
     <section className="panel sec-card" aria-labelledby="sec-list-title">

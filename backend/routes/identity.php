@@ -16,6 +16,8 @@ Route::middleware('web')->name('identity.')->group(function (): void {
     Route::middleware(['auth:sanctum', 'identity.session'])->group(function (): void {
         Route::get('security/ip-allowlist', [\App\Modules\SystemAdmin\IpAccessController::class, 'show'])->name('network.show');
         Route::put('security/ip-allowlist', [\App\Modules\SystemAdmin\IpAccessController::class, 'update'])->name('network.update');
+        Route::post('security/ip-allowlist/access-link', [\App\Modules\SystemAdmin\IpAccessController::class, 'createAccessLink'])->name('network.access-link.create');
+        Route::delete('security/ip-allowlist/access-link', [\App\Modules\SystemAdmin\IpAccessController::class, 'closeAccessLink'])->name('network.access-link.close');
         Route::get('auth/me', [SessionController::class, 'me'])->name('me');
         Route::get('auth/two-factor', [\App\Modules\Identity\TwoFactorController::class, 'show'])->name('two-factor.show');
         Route::middleware('throttle:10,1')->group(function (): void {
