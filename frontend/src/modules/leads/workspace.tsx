@@ -155,6 +155,15 @@ export function Leads() {
   const byName=(a:{name:string},b:{name:string})=>a.name.localeCompare(b.name)
   const campaignParents=liveCampaigns.filter(item=>!item.parent_id).sort(byName)
   const campaignGroups=liveCampaigns.filter(item=>item.parent_id).sort(byName)
+  // A KPI card per campaign: its lists (a user group's list counts under its campaign); a click shows only that campaign's lists.
+  const [campaignPick,setCampaignPick]=useState('')
+  const campaignOf=(row:List):{key:string;name:string}=>{
+    const id=row.summary?.campaign_id
+    if(id===null||id===undefined)return{key:'none',name:'No campaign'}
+    const own=liveCampaigns.find(item=>item.id===id)
+    const top=own?.parent_id?liveCampaigns.find(item=>item.id===own.parent_id)??own:own
+    return top?{key:String(top.id),name:top.name}:{key:'name:'+(row.summary?.campaign??id),name:row.summary?.campaign??'Campaign '+id}
+  }
   const [vendoring,setVendoring]=useState<number|null>(null)
   const canPickVendor=!!canManage&&session?.permissions.includes('leads.read')===true
   const vendors=useQuery({queryKey:['preference-directory','/api/v1/organizations/'+orgId+'/configuration/lead-vendors'],enabled:canPickVendor,
@@ -234,6 +243,29 @@ export function Leads() {
   const activeTotal=activeRows.reduce((sum,row)=>sum+(row.summary?.leads??0),0)
   const dialingCount=activeRows.filter(row=>row.summary?.active!==false).length
   const count=(n:number,one:string,many:string)=>n.toLocaleString()+' '+(n===1?one:many)
+  type CampaignCard={key:string;name:string;lists:number;leads:number;dialed:number;dialing:number}
+  const cardMap=new Map<string,CampaignCard>()
+  for(const row of activeRows){
+    const {key,name}=campaignOf(row)
+    const card=cardMap.get(key)??{key,name,lists:0,leads:0,dialed:0,dialing:0}
+    card.lists++;card.leads+=row.summary?.leads??0;card.dialed+=row.summary?.dialed??0;if(row.summary?.active!==false)card.dialing++
+    cardMap.set(key,card)
+  }
+  const campaignCards=[...cardMap.values()].sort((a,b)=>a.key==='none'?1:b.key==='none'?-1:a.name.localeCompare(b.name))
+  const picked=campaignCards.some(card=>card.key===campaignPick)?campaignPick:''
+  const shownRows=picked?rows.filter(row=>campaignOf(row).key===picked):rows
+  const percent=(part:number,whole:number)=>whole>0?Math.min(100,Math.round(part/whole*100)):0
+  const kpiCard=(card:CampaignCard,all=false)=>{
+    const on=all?picked==='':picked===card.key
+    return <button key={card.key} type="button" className={'ll-kpi'+(on?' on':'')} aria-pressed={on}
+      title={all?'Show the lists of every campaign':'Show only the lists of '+card.name}
+      onClick={()=>setCampaignPick(all||on?'':card.key)}>
+      <span className="ll-kpi-name">{card.name}</span>
+      <span className="ll-kpi-value"><b>{card.leads.toLocaleString()}</b> leads</span>
+      <span className="ll-kpi-bar" aria-hidden="true"><i style={{width:percent(card.dialed,card.leads)+'%'}}/></span>
+      <span className="ll-kpi-meta">{count(card.lists,'list','lists')} · {card.dialing} dialing · {percent(card.dialed,card.leads)}% dialed</span>
+    </button>
+  }
   const prefs=preferences.data?.settings
   return <div className="list-workspace">
     {list && <Button className="justify-self-start" variant="quiet" onClick={()=>setList(null)}>‹ Lead Lists</Button>}
@@ -245,6 +277,10 @@ export function Leads() {
       {editable&&<Button onClick={()=>setForm('file')}>Import file</Button>}
       {list&&<Button disabled={exporting} onClick={()=>void exportLeads(list)}>Export</Button>}
     </PageHeader>
+    {!list&&campaignCards.length>0&&<div className="ll-kpis" role="group" aria-label="Lists by campaign">
+      {kpiCard({key:'',name:'All campaigns',lists:activeRows.length,leads:activeTotal,dialed:activeRows.reduce((sum,row)=>sum+(row.summary?.dialed??0),0),dialing:dialingCount},true)}
+      {campaignCards.map(card=>kpiCard(card))}
+    </div>}
     {!list ? <div className="ll-merged">
       <section className="panel list-source" aria-label="Dialer source">
         <div><strong>Agents work on</strong>
@@ -257,7 +293,7 @@ export function Leads() {
               disabled={!canManage||savingSource||source.isPending} onClick={()=>void chooseSource(value)}>{label}</Button>)}
         </div>
       </section>
-      <DataTable title="Lists" className="ll-table" rows={rows} rowId={row=>row.id} pageSize={25} empty="No lead lists"
+      <DataTable title="Lists" className="ll-table" rows={shownRows} rowId={row=>row.id} pageSize={25} empty="No lead lists"
         searchPlaceholder="Search list, description or campaign" searchValue={row=>[row.name,row.summary?.description,row.summary?.campaign].join(' ')}
         initialFilter="Active" filter={{label:'Status',segmented:true,options:['Active','Enabled','Disabled','Archived'].map(value=>({value,label:value})),match:(row,value)=>value==='Active'?listStatus(row)!=='Archived':listStatus(row)===value}}
         initialSort={{id:'id',direction:'asc'}} actionLabel={row=>row.name}
