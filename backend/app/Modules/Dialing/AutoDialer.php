@@ -72,6 +72,7 @@ final class AutoDialer
             app(\App\Modules\Agents\ExtensionRouting::class)->sync();
         }
         $lists = $this->activeLists();
+        $byOrganization = $lists;
         // A campaign none of whose lists is switched on keeps no leads in its hopper (VICIdial removes the leads of inactive lists).
         $working = array_merge(...array_map(fn (array $campaigns): array => array_keys($campaigns), array_values($lists)) ?: [[]]);
         DB::table('dial_hopper')->whereNotIn('campaign_id', $working ?: [0])->delete();
@@ -87,8 +88,16 @@ final class AutoDialer
                 }
             }
         }
-        foreach (array_keys($lists) as $organization) {
+        foreach ($byOrganization as $organization => $campaigns) {
             $this->syncQueue($organization);
+            $roots = array_unique(array_map(fn (int $campaign): int => CampaignDialerSettings::root($organization, $campaign), array_keys($campaigns)));
+            foreach ($roots as $root) {
+                try {
+                    $this->rankAgents($organization, $root);
+                } catch (Throwable $failure) {
+                    Log::warning('auto_dial.rank_failed', ['organization' => $organization, 'campaign' => $root, 'reason' => class_basename($failure)]);
+                }
+            }
         }
 
         return $placed;
@@ -240,6 +249,37 @@ final class AutoDialer
                 } catch (Throwable) {
                     Log::warning('auto_dial.queue_pause_failed', ['organization' => $organization]);
                 }
+            }
+        }
+    }
+
+    /**
+     * Next Agent Call: each signed-in agent's penalty in the campaign's queue (see NextAgentCall). A penalty is sent when it changed,
+     * and again every 15 seconds, since reloading the queues (when who works where changes) puts back the file's penalties.
+     */
+    private function rankAgents(int $organization, int $root): void
+    {
+        if (! $this->provider instanceof AsteriskCallProvider) {
+            return;
+        }
+        $next = app(NextAgentCall::class);
+        $method = $next->method($organization, $root);
+        $queue = CampaignDialerSettings::queueName($organization, $root);
+        // A grade-weighted random order is drawn again every 5 seconds, not on every round.
+        if ($method === 'campaign_grade_random' && ! Cache::add('autodial:grade-draw:'.$queue, true, 5)) {
+            return;
+        }
+        $members = [];
+        foreach ($this->agents($organization, $root) as $agent) {
+            if ($agent['extension'] !== null) {
+                $members[$agent['extension']] = $agent['user'];
+            }
+        }
+        foreach ($next->penalties($organization, $root, $method, $members) as $extension => $penalty) {
+            $key = 'autodial:penalty:'.$queue.':'.$extension;
+            if (Cache::get($key) !== $penalty) {
+                $this->provider->memberPenalty($organization, $queue, (string) $extension, $penalty);
+                Cache::put($key, $penalty, 15);
             }
         }
     }

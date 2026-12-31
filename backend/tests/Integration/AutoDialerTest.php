@@ -669,6 +669,79 @@ final class AutoDialerTest extends WorkspaceTestCase
         self::assertEqualsCanonicalizing(['PJSIP/1001', 'PJSIP/1002'], $sections['org'.$this->org.'support'], 'the workspace queue is unchanged');
     }
 
+    public function test_next_agent_call_sets_the_campaign_queues_strategy_and_who_rings_first(): void
+    {
+        $queues = tempnam(sys_get_temp_dir(), 'q');
+        config(['dialer.softphone.queues_file' => $queues, 'dialer.softphone.did_routes_file' => tempnam(sys_get_temp_dir(), 'r'),
+            'dialer.softphone.endpoints_file' => tempnam(sys_get_temp_dir(), 'e'), 'dialer.softphone.secret' => 'synthetic-secret']);
+        $second = $this->postJson('/api/v1/identity/users', ['name' => 'Second agent', 'email' => 'auto.'.Str::lower(Str::random(6)).'@goconnectivo.com', 'password' => 'Agent-12345678',
+            'role' => 'agent', 'organization_id' => $this->org])->assertCreated()->json('data.id');
+        $this->putJson('/api/v1/organizations/'.$this->org.'/campaign-assignments/'.$second, ['campaign_ids' => [$this->campaign]])->assertOk();
+        DB::table('configuration_records')->insert(['organization_id' => $this->org, 'kind' => 'extension-profiles', 'name' => 'Line 1002', 'version' => 1, 'created_at' => now(), 'updated_at' => now(),
+            'fields' => json_encode(['assigned_user_id' => $second, 'softphone' => 'Yes', 'status' => 'Active', 'number' => '1002', 'asset_code' => 'EP1002'])]);
+        $queue = 'org'.$this->org.'a'.$this->campaign;
+        $section = function () use ($queues, $queue): array {
+            app(\App\Modules\Agents\ExtensionRouting::class)->sync();
+            preg_match('/^\['.$queue.'\]\R(.*?)(?=^\[|\z)/ms', (string) file_get_contents($queues), $m);
+
+            return array_values(array_filter(preg_split('/\R/', $m[1] ?? ''), fn (string $line): bool => str_starts_with($line, 'strategy=') || str_starts_with($line, 'member => ')));
+        };
+        $next = app(\App\Modules\Dialing\NextAgentCall::class);
+        $members = ['1001' => $this->agent->id, '1002' => $second];
+
+        // A campaign that never chose: VICIdial's default, the agent who has waited longest.
+        self::assertSame(['strategy=leastrecent', 'member => PJSIP/1001', 'member => PJSIP/1002'], $section());
+
+        $this->campaignVicidial(['next_agent_call' => 'random']);
+        self::assertSame(['strategy=random', 'member => PJSIP/1001', 'member => PJSIP/1002'], $section());
+
+        // Campaign rank (user screen, per campaign): the higher rank rings first; the others wait behind with a higher penalty.
+        $this->asMember($this->super);
+        $this->putJson('/api/v1/identity/users/'.$second.'/settings', ['campaign_ranks' => [(string) $this->campaign => 7], 'campaign_grades' => [(string) $this->campaign => 9]])->assertOk()
+            ->assertJsonPath('data.campaign_grades.'.$this->campaign, 9);
+        $this->campaignVicidial(['next_agent_call' => 'campaign_rank_wait_time']);
+        self::assertSame(['strategy=leastrecent', 'member => PJSIP/1001,9', 'member => PJSIP/1002,2'], $section());
+
+        // User level: the higher level first (agents are level 1: equal penalties, the order of a higher level shown directly).
+        $this->campaignVicidial(['next_agent_call' => 'overall_user_level']);
+        self::assertSame(['strategy=random', 'member => PJSIP/1001,8', 'member => PJSIP/1002,8'], $section());
+        $this->putJson('/api/v1/identity/users/'.$second.'/settings', ['user_level' => 2])->assertOk();
+        self::assertSame([1001 => 8, 1002 => 7], $next->penalties($this->org, $this->campaign, 'overall_user_level', $members));
+        $this->putJson('/api/v1/identity/users/'.$second.'/settings', ['user_level' => 1])->assertOk();
+
+        // Fewest calls today in this campaign: penalties follow each call, so the file keeps none and the dialer sets them.
+        $this->campaignVicidial(['next_agent_call' => 'fewest_calls']);
+        self::assertSame(['strategy=random', 'member => PJSIP/1001', 'member => PJSIP/1002'], $section());
+        $attempt = fn (string $extension, \DateTimeInterface $answered): array => ['organization_id' => $this->org, 'campaign_id' => $this->campaign, 'lead_record_id' => null, 'number' => '14155550000',
+            'outcome' => 'answered', 'ring_seconds' => 37, 'created_at' => now(), 'agent_answered_at' => $answered, 'agent_extension' => $extension];
+        DB::table('auto_dial_attempts')->insert([$attempt('1001', now()->subMinutes(30)), $attempt('1001', now()->subMinutes(20)), $attempt('1002', now()->subMinutes(40)),
+            $attempt('1002', now()->subDays(2))]);
+        self::assertSame([1001 => 1, 1002 => 0], $next->penalties($this->org, $this->campaign, 'fewest_calls', $members), 'two calls today against one');
+        // Oldest call start: the agent whose last call started longest ago first (1002's started 40 minutes ago, 1001's 20).
+        self::assertSame([1001 => 1, 1002 => 0], $next->penalties($this->org, $this->campaign, 'oldest_call_start', $members));
+
+        // Grade random: a weighted draw, so the grade 9 agent (1002) comes first far more often than the grade 1 agent.
+        $first = 0;
+        for ($i = 0; $i < 200; $i++) {
+            $first += $next->penalties($this->org, $this->campaign, 'campaign_grade_random', $members)[1002] === 0 ? 1 : 0;
+        }
+        self::assertGreaterThan(150, $first);
+        self::assertLessThan(200, $first, 'the grade 1 agent still gets some');
+    }
+
+    public function test_the_agent_who_took_an_auto_dialed_customer_is_recorded(): void
+    {
+        config(['dialer.auto_dial.any_number' => true]);
+        $this->attest();
+        $this->online('active');
+        $lead = $this->realLead('4155551401');
+        $this->dialer()->tick();
+        DB::table('auto_dial_attempts')->where('lead_record_id', $lead)->update(['outcome' => 'answered']);
+        app(\App\Modules\CallControl\LiveCallTracker::class)->handle(['Event' => 'DialEnd', 'Channel' => 'PJSIP/connectivo-00000070', 'DestChannel' => 'PJSIP/1001-00000071',
+            'CallerIDNum' => '14155551401', 'DialStatus' => 'ANSWER']);
+        $this->assertDatabaseHas('auto_dial_attempts', ['lead_record_id' => $lead, 'agent_extension' => '1001']);
+    }
+
     public function test_a_machine_in_a_campaigns_own_queue_is_recorded_like_one_in_the_workspace_queue(): void
     {
         $this->online('active');

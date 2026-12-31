@@ -126,7 +126,7 @@ final class ExtensionRouting
      * agents only. Super admins, team leads and validators are never members (see $extensionOf).
      *
      * @param array<int, string> $extensionOf user id => softphone extension number
-     * @return array<string, list<string>> queue name => member extensions
+     * @return array<string, array<string, int>> queue name => member extension => user id
      */
     private function autoDialQueues(array $extensionOf): array
     {
@@ -136,8 +136,13 @@ final class ExtensionRouting
             $ids = DB::table('campaigns')->where('organization_id', $root->organization_id)->whereNull('archived_at')
                 ->where(fn ($q) => $q->where('id', $root->id)->orWhere('parent_id', $root->id))->pluck('id')->all();
             $users = DB::table('campaign_assignments')->where('organization_id', $root->organization_id)->whereIn('campaign_id', $ids)->pluck('user_id');
-            $queues[\App\Modules\Dialing\CampaignDialerSettings::queueName((int) $root->organization_id, (int) $root->id)]
-                = array_values(array_unique(array_filter($users->map(fn ($id): ?string => $extensionOf[(int) $id] ?? null)->all())));
+            $members = [];
+            foreach ($users as $id) {
+                if (($extensionOf[(int) $id] ?? null) !== null) {
+                    $members[$extensionOf[(int) $id]] = (int) $id;
+                }
+            }
+            $queues[\App\Modules\Dialing\CampaignDialerSettings::queueName((int) $root->organization_id, (int) $root->id)] = $members;
         }
 
         return $queues;
@@ -288,12 +293,18 @@ final class ExtensionRouting
             $text .= '['.$queue."]\nstrategy=leastrecent\nringinuse=no\ntimeout=37\nretry=2\nwrapuptime=2\n"
                 ."joinempty=yes\nleavewhenempty=no\nmusicclass=default\n";
         }
-        // A campaign's own auto dialer queue rings like the workspace queue, but only that campaign's agents are members.
+        // A campaign's own auto dialer queue rings only that campaign's agents, in the order of its Next Agent Call: the strategy, and
+        // the penalties that do not change with each call (user level, campaign rank). The auto dialer sets the others while it dials.
+        $next = app(\App\Modules\Dialing\NextAgentCall::class);
         foreach ($autoQueues as $queue => $numbers) {
-            $text .= '['.$queue."]\nstrategy=leastrecent\nringinuse=no\ntimeout=37\nretry=2\nwrapuptime=2\n"
+            [$organization, $root] = array_map('intval', explode('a', substr($queue, 3), 2));
+            $method = $next->method($organization, $root);
+            $penalties = in_array($method, \App\Modules\Dialing\NextAgentCall::MOVING, true) ? [] : $next->penalties($organization, $root, $method, $numbers);
+            $text .= '['.$queue."]\nstrategy=".\App\Modules\Dialing\NextAgentCall::strategy($method)."\nringinuse=no\ntimeout=37\nretry=2\nwrapuptime=2\n"
                 ."joinempty=yes\nleavewhenempty=no\nmusicclass=default\n";
-            foreach (array_unique($numbers) as $number) {
-                $text .= 'member => PJSIP/'.$number."\n";
+            foreach (array_keys($numbers) as $number) {
+                $penalty = (int) ($penalties[$number] ?? 0);
+                $text .= 'member => PJSIP/'.$number.($penalty > 0 ? ','.$penalty : '')."\n";
             }
         }
         $this->replace($this->queuesFile, $text);

@@ -32,15 +32,16 @@ final class UserSettingsController
     {
         $catalog = self::catalog();
         $rules = ['user_level' => ['sometimes', 'integer:strict', 'between:1,8'], 'vicidial' => ['sometimes', 'array:'.implode(',', array_keys($catalog))],
-            'campaign_ranks' => ['sometimes', 'array'], 'campaign_ranks.*' => ['integer:strict', 'between:-9,9']];
+            'campaign_ranks' => ['sometimes', 'array'], 'campaign_ranks.*' => ['integer:strict', 'between:-9,9'],
+            'campaign_grades' => ['sometimes', 'array'], 'campaign_grades.*' => ['integer:strict', 'between:1,10']];
         foreach ($catalog as $key => $field) {
             $rules['vicidial.'.$key] = $field['type'] === 'choice' ? ['sometimes', 'string', Rule::in($field['options'])] : ['sometimes', 'nullable', 'string', 'max:'.$field['max']];
         }
         $input = IdentityInput::read($request, $rules);
         $target = $this->visible($request, $user);
         Gate::authorize('update', $target);
-        foreach (array_keys($input['campaign_ranks'] ?? []) as $campaign) {
-            abort_unless(preg_match('/^[1-9][0-9]{0,17}$/D', (string) $campaign) === 1, 422, 'Campaign ranks are keyed by campaign id.');
+        foreach (array_merge(array_keys($input['campaign_ranks'] ?? []), array_keys($input['campaign_grades'] ?? [])) as $campaign) {
+            abort_unless(preg_match('/^[1-9][0-9]{0,17}$/D', (string) $campaign) === 1, 422, 'Campaign ranks and grades are keyed by campaign id.');
         }
         // Admin Interface Options change what an Admin may do: only full user management, and never on your own account.
         $current = $this->view($target)['vicidial'];
@@ -64,7 +65,8 @@ final class UserSettingsController
         $settings = array_merge($stored['settings'] ?? [], $input['vicidial'] ?? []);
         unset($settings['user_level']);
         $next = ['user_level' => $level ?? ($stored['user_level'] ?? $target->userLevel()), 'settings' => $settings,
-            'campaign_ranks' => array_key_exists('campaign_ranks', $input) ? $input['campaign_ranks'] : ($stored['campaign_ranks'] ?? [])];
+            'campaign_ranks' => array_key_exists('campaign_ranks', $input) ? $input['campaign_ranks'] : ($stored['campaign_ranks'] ?? []),
+            'campaign_grades' => array_key_exists('campaign_grades', $input) ? $input['campaign_grades'] : ($stored['campaign_grades'] ?? [])];
         DB::table('users')->where('id', $target->id)->update(['vicidial' => json_encode($next, JSON_THROW_ON_ERROR), 'user_level' => (int) $next['user_level'], 'updated_at' => now()]);
         AuditTrail::record($request, 'identity.user.settings.updated', 'platform', $target->id);
 
@@ -114,6 +116,7 @@ final class UserSettingsController
         }
         $values['user_level'] = (string) $user->userLevel();
 
-        return ['id' => $user->id, 'user_level' => $user->userLevel(), 'vicidial' => $values, 'campaign_ranks' => (object) ($stored['campaign_ranks'] ?? [])];
+        return ['id' => $user->id, 'user_level' => $user->userLevel(), 'vicidial' => $values, 'campaign_ranks' => (object) ($stored['campaign_ranks'] ?? []),
+            'campaign_grades' => (object) ($stored['campaign_grades'] ?? [])];
     }
 }

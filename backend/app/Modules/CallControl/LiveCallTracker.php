@@ -439,7 +439,7 @@ final class LiveCallTracker
         $attempt = DB::table('auto_dial_attempts')->where('outcome', 'answered')->whereNull('agent_answered_at')->whereRaw('right(number, 10) = ?', [substr($digits, -10)])
             ->where('created_at', '>', now()->subMinutes(30))->orderByDesc('id')->value('id');
         if ($attempt !== null) {
-            DB::table('auto_dial_attempts')->where('id', $attempt)->update(['agent_answered_at' => now()]);
+            DB::table('auto_dial_attempts')->where('id', $attempt)->update(['agent_answered_at' => now(), 'agent_extension' => substr($to, 0, 8)]);
         }
     }
 

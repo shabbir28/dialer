@@ -1163,7 +1163,8 @@
       "campaign_rank_wait_time",
       "fewest_calls_wait_time"
      ],
-     "default": "random"
+     "default": "longest_wait_time",
+     "note": "Which free agent gets the next answered customer. Ranks and grades are set per campaign on the user screen"
     },
     {
      "key": "local_call_time",

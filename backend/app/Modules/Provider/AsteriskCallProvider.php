@@ -157,6 +157,15 @@ final class AsteriskCallProvider implements CallProvider
         $this->manager->action('QueuePause', ['Interface' => 'PJSIP/'.$extension, 'Paused' => $paused ? 'true' : 'false', 'Reason' => 'dialer']);
     }
 
+    /** Sets one extension's penalty in one campaign queue of this workspace (Next Agent Call: the lowest penalty rings first). */
+    public function memberPenalty(int $organizationId, string $queue, string $extension, int $penalty): void
+    {
+        if (! preg_match('/^[0-9]{2,8}$/D', $extension) || preg_match('/^org'.$organizationId.'a[1-9][0-9]{0,9}$/D', $queue) !== 1 || $penalty < 0 || $penalty > 1000) {
+            return;
+        }
+        $this->manager->action('QueuePenalty', ['Interface' => 'PJSIP/'.$extension, 'Penalty' => (string) $penalty, 'Queue' => $queue]);
+    }
+
     /** The carrier trunk endpoint; its calls dial the tech prefix (default 11256, see TechPrefix) before the number (see [dialer-out] in infrastructure/asterisk). */
     public const TRUNK = 'connectivo';
 

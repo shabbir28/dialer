@@ -43,7 +43,7 @@ final class UserVicidialTest extends WorkspaceTestCase
         $this->putJson($url, ['user_level' => 1])->assertOk();
         $this->assertSame('agent', User::find($id)->platform_role);
 
-        foreach ([['user_level' => 10], ['user_level' => 9], ['vicidial' => ['not_a_setting' => 'x']], ['vicidial' => ['hotkeys_active' => '7']], ['campaign_ranks' => [(string) $campaign => 10]], ['role' => 'admin']] as $bad) {
+        foreach ([['user_level' => 10], ['user_level' => 9], ['vicidial' => ['not_a_setting' => 'x']], ['vicidial' => ['hotkeys_active' => '7']], ['campaign_ranks' => [(string) $campaign => 10]], ['campaign_grades' => [(string) $campaign => 0]], ['campaign_grades' => [(string) $campaign => 11]], ['campaign_grades' => ['x' => 5]], ['role' => 'admin']] as $bad) {
             $this->putJson($url, $bad)->assertStatus(422);
         }
         $this->putJson('/api/v1/identity/users/'.$super->id.'/settings', ['user_level' => 1])->assertForbidden();

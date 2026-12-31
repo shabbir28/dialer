@@ -171,6 +171,21 @@ final class AsteriskCallProviderTest extends TestCase
         self::assertStringContainsString('Variable: AUTO_DEST=15551234567,AUTO_QUEUE=org7a12|', $log, 'seconds out of range: the dialplan keeps its own wait');
     }
 
+    public function test_a_member_penalty_is_set_only_in_this_workspaces_campaign_queue(): void
+    {
+        $port = $this->server();
+        $provider = new AsteriskCallProvider(new AsteriskManager('127.0.0.1', $port, 'dialer', 'a-long-lab-secret'), new MockCallProvider(), 'dialer-out');
+        $provider->memberPenalty(7, 'org7a12', '1001', 3);
+        $provider->memberPenalty(7, 'org8a12', '1001', 4);
+        $provider->memberPenalty(7, 'org7support', '1001', 5);
+        $provider->memberPenalty(7, 'org7a12', '10x1', 6);
+        $provider->memberPenalty(7, 'org7a12', '1001', -1);
+        usleep(200000);
+        $log = (string) file_get_contents($this->log);
+        self::assertStringContainsString('Action: QueuePenalty|Interface: PJSIP/1001|Penalty: 3|Queue: org7a12', $log);
+        self::assertSame(1, substr_count($log, 'QueuePenalty'));
+    }
+
     public function test_an_outside_transfer_sends_the_customer_to_the_trunk_context_with_the_callers_id(): void
     {
         $port = $this->server();

@@ -3031,7 +3031,8 @@
                         "id",
                         "user_level",
                         "vicidial",
-                        "campaign_ranks"
+                        "campaign_ranks",
+                        "campaign_grades"
                       ],
                       "properties": {
                         "id": {
@@ -3929,6 +3930,15 @@
                             "maximum": 9
                           },
                           "description": "Rank per campaign id, -9 to 9."
+                        },
+                        "campaign_grades": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 10
+                          },
+                          "description": "Grade per campaign id, 1 to 10 (Next Agent Call campaign_grade_random)."
                         }
                       }
                     },
@@ -4004,7 +4014,8 @@
                         "id",
                         "user_level",
                         "vicidial",
-                        "campaign_ranks"
+                        "campaign_ranks",
+                        "campaign_grades"
                       ],
                       "properties": {
                         "id": {
@@ -4902,6 +4913,15 @@
                             "maximum": 9
                           },
                           "description": "Rank per campaign id, -9 to 9."
+                        },
+                        "campaign_grades": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 10
+                          },
+                          "description": "Grade per campaign id, 1 to 10 (Next Agent Call campaign_grade_random)."
                         }
                       }
                     },
@@ -5837,6 +5857,15 @@
                       "maximum": 9
                     },
                     "description": "Rank per campaign id, -9 to 9."
+                  },
+                  "campaign_grades": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 10
+                    },
+                    "description": "Grade per campaign id, 1 to 10 (Next Agent Call campaign_grade_random)."
                   }
                 }
               }

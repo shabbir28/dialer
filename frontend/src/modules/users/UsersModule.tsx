@@ -17,7 +17,7 @@ import './users.css'
 type Field = { key: string; label: string; type: 'choice' | 'text'; options?: string[]; max?: number; default: string; note?: string }
 type Section = { name: string; fields: Field[]; min_level?: number; note?: string }
 type Row = PlatformUser & { user_level?: number }
-type Settings = { id: number; user_level: number; vicidial: Record<string, string>; campaign_ranks: Record<string, number> }
+type Settings = { id: number; user_level: number; vicidial: Record<string, string>; campaign_ranks: Record<string, number>; campaign_grades?: Record<string, number> }
 type Team = { id: number; name: string }
 type Member = { id: number; team_id: number | null }
 type Campaign = { id: number; code: string; name: string; parent_id?: number | null; archived_at?: string | null }
@@ -708,16 +708,18 @@ function ModifyForm({ user, data, campaigns, canEdit, canLevel, group, url, onSa
   const [name, setName] = useState(user.name)
   const [values, setValues] = useState(data.vicidial)
   const [ranks, setRanks] = useState<Record<string, number>>(data.campaign_ranks ?? {})
+  const [grades, setGrades] = useState<Record<string, number>>(data.campaign_grades ?? {})
   const [closed, setClosed] = useState<Set<string>>(() => new Set(sections.slice(1).map((s) => s.name)))
   const [editor, setEditor] = useState(false)
   const [action, setAction] = useState<'revoke' | 'deactivate' | 'delete' | null>(null)
   const dirty = name !== user.name || JSON.stringify(values) !== JSON.stringify(data.vicidial) || JSON.stringify(ranks) !== JSON.stringify(data.campaign_ranks ?? {})
+    || JSON.stringify(grades) !== JSON.stringify(data.campaign_grades ?? {})
   const levelChanged = values.user_level !== String(data.user_level)
   const save = useMutation({
     mutationFn: async () => {
       if (name.trim() !== user.name) await apiRequest('/api/v1/identity/users/' + user.id, { method: 'PATCH', body: JSON.stringify({ name: name.trim() }) })
       const { user_level, ...vicidial } = values
-      await apiRequest(url, { method: 'PUT', body: JSON.stringify({ ...(levelChanged ? { user_level: Number(user_level) } : {}), vicidial, campaign_ranks: ranks }) })
+      await apiRequest(url, { method: 'PUT', body: JSON.stringify({ ...(levelChanged ? { user_level: Number(user_level) } : {}), vicidial, campaign_ranks: ranks, campaign_grades: grades }) })
     },
     onSuccess: onSaved,
   })
@@ -774,13 +776,19 @@ function ModifyForm({ user, data, campaigns, canEdit, canLevel, group, url, onSa
       })}
       <div className="vc-card vc-section">
         <button type="button" className="vc-section-head" aria-expanded={!closed.has('ranks')} onClick={() => toggle('ranks')}>
-          {!closed.has('ranks') ? <ChevronDown size={15} /> : <ChevronRight size={15} />}<span>Campaign ranks</span><em>{tops.length}</em></button>
+          {!closed.has('ranks') ? <ChevronDown size={15} /> : <ChevronRight size={15} />}<span>Campaign ranks and grades</span><em>{tops.length}</em></button>
+        {!closed.has('ranks') && <p className="vc-muted">For Next Agent Call: a higher rank rings first, a higher grade gets more calls.</p>}
         {!closed.has('ranks') && (tops.length === 0 ? <p className="vc-muted">No campaigns.</p> : (
           <div className="vc-grid">{tops.map((c) => (
-            <label key={c.id} className="vc-row"><span className="vc-label">{c.code} - {c.name}</span>
-              <select aria-label={'Rank ' + c.code} value={String(ranks[String(c.id)] ?? 0)} disabled={!canEdit || !user.active}
-                onChange={(e) => setRanks((r) => ({ ...r, [String(c.id)]: Number(e.target.value) }))}>
-                {Array.from({ length: 19 }, (_, i) => 9 - i).map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
+            <div key={c.id} className="vc-row"><span className="vc-label">{c.code} - {c.name}</span>
+              <span className="vc-pair">
+                <label>Rank <select aria-label={'Rank ' + c.code} value={String(ranks[String(c.id)] ?? 0)} disabled={!canEdit || !user.active}
+                  onChange={(e) => setRanks((r) => ({ ...r, [String(c.id)]: Number(e.target.value) }))}>
+                  {Array.from({ length: 19 }, (_, i) => 9 - i).map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
+                <label>Grade <select aria-label={'Grade ' + c.code} value={String(grades[String(c.id)] ?? 1)} disabled={!canEdit || !user.active}
+                  onChange={(e) => setGrades((g) => ({ ...g, [String(c.id)]: Number(e.target.value) }))}>
+                  {Array.from({ length: 10 }, (_, i) => 10 - i).map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
+              </span></div>
           ))}</div>
         ))}
       </div>

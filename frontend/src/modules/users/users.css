@@ -205,3 +205,8 @@ th .user-pw-btn { margin-left: 8px; vertical-align: middle; }
 .xf-row-remove:hover { background: color-mix(in srgb, #c93a3a 12%, transparent); color: #c93a3a; }
 .xf-add { justify-self: start; display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--accent); font-size: 12.5px; font-weight: 600; cursor: pointer; padding: 2px 0; }
 .xf-add:disabled { opacity: .5; cursor: not-allowed; }
+
+/* Campaign rank and grade side by side on the user screen. */
+.vc-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; min-width: 0; }
+.vc-pair label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); min-width: 0; }
+.vc-pair select { flex: 1; }
