@@ -232,7 +232,7 @@ final class AutoDialer
      * @param array{method: string, level: float, cid: string}|null $dialing
      * @param array{settings: array<string, string>, tables: array<string, list<array<string, mixed>>>}|null $engine
      */
-    private function callerId(string $number, ?array $dialing, ?array $engine): string
+    private function callerId(string $number, ?array $dialing, ?array $engine, string $listCid = ''): string
     {
         $default = (string) config('dialer.auto_dial.caller_id');
         if ($dialing === null || $engine === null) {
@@ -257,6 +257,10 @@ final class AutoDialer
                 // Several numbers for one area code take turns at random, as VICIdial rotates them.
                 return $best[array_rand($best)];
             }
+        }
+        // The lead's list may carry its own Campaign CID Override.
+        if (strlen($listCid) >= 7) {
+            return $listCid;
         }
 
         return strlen($dialing['cid']) >= 7 ? $dialing['cid'] : $default;
@@ -347,6 +351,9 @@ final class AutoDialer
         }
         // The next leads come from the campaign's hopper, in the order they were loaded (each is checked again first).
         $candidates = $this->hopper->next($organization, $campaign, $lists, $query, self::CANDIDATES);
+        // Each list's Campaign CID Override (Modify list), used for its leads' calls.
+        $listCids = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'list-vicidial')->whereIn('name', array_map('strval', $lists))->get(['name', 'fields'])
+            ->mapWithKeys(fn ($r): array => [(int) $r->name => preg_replace('/\D/', '', (string) ($r->fields['campaign_cid_override'] ?? '')) ?? ''])->all();
         foreach ($candidates as $lead) {
             $number = PhoneNumber::digits((string) (json_decode((string) $lead->attributes, true)['phone_number'] ?? ''));
             $number = strlen($number) === 10 ? '1'.$number : $number;
@@ -357,7 +364,7 @@ final class AutoDialer
                     $outcome = 'refused';
                 } else {
                     $ref = $this->provider->perform($organization, 'auto-dial', ['destination' => $number,
-                        'caller_id' => $this->callerId($number, $dialing, $engine), 'ring_seconds' => $ring, 'queue' => $queue]
+                        'caller_id' => $this->callerId($number, $dialing, $engine, $listCids[(int) ($lead->list_id ?? 0)] ?? ''), 'ring_seconds' => $ring, 'queue' => $queue]
                         + ($bot === null ? (($saved['amd_enabled'] ?? false) && in_array($saved['amd_calls'] ?? 'auto', ['auto', 'both'], true) ? ['amd' => true] : []) : ['bot_did' => $bot['did'], 'bot_endpoint' => $bot['endpoint']]))['provider_ref'];
                     $outcome = 'placed';
                 }

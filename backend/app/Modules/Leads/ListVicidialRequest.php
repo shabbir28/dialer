@@ -23,6 +23,10 @@ final class ListVicidialRequest extends ApiRequest
         foreach (ListVicidial::catalog() as $key => $field) {
             $rules['settings.'.$key] = $field['type'] === 'choice' ? ['sometimes', 'string', Rule::in($field['options'])] : ['sometimes', 'nullable', 'string', 'max:'.$field['max']];
         }
+        // Local Call Time: "campaign" (the campaign's), VICIdial's standard call times, or any call time made on Admin > Call Times.
+        $organization = (int) $this->route('organization');
+        $rules['settings.local_call_time'] = ['sometimes', 'string', 'max:20', Rule::in([...ListVicidial::catalog()['local_call_time']['options'],
+            ...\Illuminate\Support\Facades\DB::table('call_times')->where('organization_id', $organization)->where('kind', 'call')->pluck('code')->all()])];
 
         return $rules;
     }

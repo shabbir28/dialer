@@ -2451,6 +2451,14 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "changed_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time",
+                          "description": "When the list's settings on this screen last changed (List Change Date); null if never."
                         }
                       }
                     },
@@ -2628,6 +2636,14 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "changed_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time",
+                          "description": "When the list's settings on this screen last changed (List Change Date); null if never."
                         }
                       }
                     },
@@ -2733,6 +2749,14 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "changed_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time",
+                          "description": "When the list's settings on this screen last changed (List Change Date); null if never."
                         }
                       }
                     },

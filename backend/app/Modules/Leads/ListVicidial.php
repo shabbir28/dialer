@@ -46,7 +46,8 @@ final class ListVicidial
             $values[$key] = (string) ($stored[$key] ?? $field['default']);
         }
 
-        return ['version' => $record?->version ?? 0, 'settings' => $values, 'reset_at' => self::resetCutoff($stored)?->toIso8601String()];
+        return ['version' => $record?->version ?? 0, 'settings' => $values, 'reset_at' => self::resetCutoff($stored)?->toIso8601String(),
+            'changed_at' => $record?->updated_at?->toIso8601String()];
     }
 
     /**

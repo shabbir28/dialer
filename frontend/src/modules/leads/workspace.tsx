@@ -13,7 +13,7 @@ import { Button, EmptyState, ErrorState, Field, Modal, PageHeader, RegisterSumma
 import '../call-times/call-times.css'
 import { DataTable } from '../../DataTable'
 import { downloadInventory } from '../inventory-csv'
-import { ListReset, ListSettings, ListStatistics } from './ListVicidialPanels'
+import { ListModify } from './ListModify'
 import { BulkLoad } from './BulkLoad'
 import { AddLead } from './AddLead'
 import '../list-register.css'
@@ -269,7 +269,6 @@ export function Leads() {
     <PageHeader title={list?.name??'Lead Lists'} description={list?
       (list.summary?.leads??0)+' leads · '+(list.summary?.campaign??'No campaign'):
       count(activeRows.length,'list','lists')+' · '+count(activeTotal,'lead','leads')+' · '+dialingCount+' dialing'}>
-      {list&&editable&&<Button onClick={()=>setForm('settings')}>Edit</Button>}
       {editable&&<Button onClick={()=>setForm('paste')}>Paste numbers</Button>}
       {editable&&<Button onClick={()=>setForm('file')}>Import file</Button>}
       {list&&<Button disabled={exporting} onClick={()=>void exportLeads(list)}>Export</Button>}
@@ -339,36 +338,18 @@ export function Leads() {
             </div>}},
           {id:'actions',label:'Actions',sortable:false,value:()=>'',render:row=><ListActions name={row.name} items={[
             {label:'Open list',icon:Eye,run:()=>setList(row)},
-            ...(canManage&&listStatus(row)!=='Archived'?[{label:'Edit settings',icon:Pencil,run:()=>{setList(row);setForm('settings')}}]:[]),
+            ...(canManage&&listStatus(row)!=='Archived'?[{label:'Modify list',icon:Pencil,run:()=>setList(row)}]:[]),
             {label:exporting?'Exporting…':'Export leads',icon:Download,disabled:exporting,run:()=>void exportLeads(row)},
             ...(canManage?[{label:'Delete list',icon:Trash2,danger:true,run:()=>{setDeleteError('');setDeleting(row)}}]:[]),
           ]}/>},
         ]}/>
     </div> : <>
-      {list.summary?.description&&<p className="list-note">{list.summary.description}</p>}
-      <Tabs label="Lead list details" value={tab} onChange={setTab}
-        tabs={[{id:'Overview',label:'Overview'},{id:'Leads',label:'Leads · '+(list.summary?.leads??0)},
-          {id:'Statistics',label:'Statuses & counts'},{id:'Settings',label:'Modify list'},{id:'Reset',label:'Reset'}]}/>
-      {tab==='Overview'&&<>
-        <RegisterSummary metrics={[{label:'Total leads',value:list.summary?.leads??0},{label:'Dialled',value:list.summary?.dialed??0},
-          {label:'Remaining',value:Math.max(0,(list.summary?.leads??0)-(list.summary?.dialed??0))},{label:'Sales',value:'—'}]}/>
-        {preferences.isError?<ErrorState message={preferences.error.message} retry={()=>void preferences.refetch()}/>:preferences.isPending?<Skeleton/>:
-        <div className="list-detail-panels">
-          {Object.entries({
-            'List information': {Status:listStatus(list),Campaign:list.summary?.campaign??'Not on a campaign','Lead vendor':list.summary?.vendor??'No vendor','Bought on':prefs?.bought_on??'—',
-              'Total cost':prefs?.total_cost_cents===undefined?'—':String(prefs.total_cost_cents)+' cents','Expires':prefs?.expires_on??'Never'},
-            'Calling rules': {'Timezone from':prefs?.timezone_from??prefs?.timezone??'—',
-              'Calling window':prefs?.opens?String(prefs.opens)+'–'+String(prefs.closes)+' '+String(prefs.timezone):'Use campaign window',
-              'Caller ID override':prefs?.caller_id??'Use campaign caller ID','Dial order':prefs?.dial_order??0},
-          }).map(([title,facts])=><section className="panel list-detail-panel" key={title}><h2>{title}</h2>
-            <dl>{Object.entries(facts).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{String(value)}</dd></div>)}</dl>
-          </section>)}
-        </div>}
-        {listStatus(list)!=='Archived'&&<Button className="justify-self-start" onClick={()=>void compare()}>Compare fixture</Button>}
-      </>}
-      {tab==='Statistics'&&<ListStatistics base={listUrl+'/vicidial'}/>}
-      {tab==='Settings'&&<ListSettings base={listUrl+'/vicidial'} writable={!!editable}/>}
-      {tab==='Reset'&&<ListReset base={listUrl+'/vicidial'} writable={!!editable}/>}
+      <div className="lm-switch" role="group" aria-label="List screens">
+        <Button aria-pressed={tab!=='Leads'} variant={tab!=='Leads'?'primary':'secondary'} onClick={()=>setTab('Overview')}>Modify list</Button>
+        <Button aria-pressed={tab==='Leads'} variant={tab==='Leads'?'primary':'secondary'} onClick={()=>setTab('Leads')}>Leads · {(list.summary?.leads??0).toLocaleString()}</Button>
+      </div>
+      {tab!=='Leads'&&<ListModify key={list.id} list={list} listUrl={listUrl} campaigns={liveCampaigns} campaignsKnown={campaigns.isSuccess}
+        writable={!!editable} onSaved={changed}/>}
       {tab==='Leads'&&<>
           {editable&&<Button className="justify-self-start" onClick={()=>setForm('lead')}>Add record</Button>}
           <Register<Lead>
