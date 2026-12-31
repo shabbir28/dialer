@@ -8,6 +8,8 @@ import { readDirectory } from './organizations/directory'
 import { PreferencePreview } from './PreferencePreview'
 import { NumberHeaderMappings, NumberRouteFields, NumberScreeningRules, NumberVoiceFields, useNumberTargets } from './inbound/NumberSettingsFields'
 import type { NumberHeader, NumberRouteKind, NumberRule, Preferences } from './preference-preview'
+import './campaigns/campaigns.css'
+import './new-list.css'
 
 type Kind = 'list' | 'queue' | 'did'
 type Value = Preferences[string]
@@ -40,6 +42,24 @@ function ReferenceField({property,value,change,disabled}:{property:Property;valu
   {allowed&&items.isSuccess&&!options.length&&<small>No eligible records available.</small>}</div>
 }
 
+/** One "Label: value" line, as on VICIdial's screens. */
+function Row({label,children}:{label:string;children:React.ReactNode}) {
+  return <div className="vd-row"><span className="vd-label">{label}:</span><span className="vd-value">{children}</span></div>
+}
+
+/** The campaign of a new list: one whole campaign or group, or none (VICIdial's Campaign drop-down). */
+function CampaignSelect({value,change,disabled}:{value?:Value;change:(v?:number)=>void;disabled:boolean}) {
+  const {orgId,session}=useWorkspace()
+  const allowed=!!session?.permissions.includes('campaigns.read')
+  const url='/api/v1/organizations/'+orgId+'/campaigns'
+  const items=useQuery({queryKey:['preference-directory',url],enabled:allowed,queryFn:({signal})=>readDirectory<Item>(url,signal)})
+  const options=(items.data??[]).filter(i=>!i.archived_at)
+  return <select aria-label="Campaign" disabled={disabled||!allowed||items.isPending||items.isError} value={typeof value==='number'?String(value):''}
+    onChange={e=>change(e.target.value?Number(e.target.value):undefined)}>
+    <option value=""></option>{options.map(i=><option key={i.id} value={i.id}>{i.name}</option>)}
+  </select>
+}
+
 export function ResourceSettingsEditor(props:Props) {
   const {orgId}=useWorkspace()
   const base='/api/v1/organizations/'+orgId+'/'+(props.kind==='list'?'lead-lists':'inbound/destinations')
@@ -70,7 +90,7 @@ function SettingsForm({kind,id,duplicateId,name,code:storedCode,writable,close,s
     ...initial?.settings,
     ...(duplicateId?{description:(String(initial?.settings.description??name??'Number')+' (copy)').slice(0,300)}
       : !initial?.settings.description&&name?{description:name}:{}),
-  }:initial?.settings??(kind==='list'?{active:true,dial_order:0}:{}))
+  }:initial?.settings??(kind==='list'?{active:false,dial_order:0}:{}))
   const targets=useNumberTargets(kind==='did')
   const [routeKind,setRouteKind]=useState<NumberRouteKind|''>(()=>
     (initial?.settings.route_type as NumberRouteKind|undefined)??(initial?.settings.queue_id?'queue':''))
@@ -241,6 +261,27 @@ function SettingsForm({kind,id,duplicateId,name,code:storedCode,writable,close,s
   const actions=<><Button disabled={busy} onClick={finish}>{writable?'Cancel':'Close'}</Button>
     {writable&&<Button type="submit" variant="primary" disabled={busy}>{busy?'Saving…':kind==='list'?(id?'Save changes':'Create list'):
       kind==='did'?(id?'Save changes':'Add number'):'Save'}</Button>}</>
+  // A new list, as VICIdial's Add A New List: List ID, List Name, List Description, Campaign and Active only. Its other settings
+  // (calling window, where it came from...) are on the list's own settings once it exists.
+  if(kind==='list'&&!id)return <section role="region" aria-label="Record editor" className="list-workspace">
+    <form onSubmit={submit} noValidate className="nl-form">
+      <PageHeader title="Add a new list" />
+      <fieldset className="vc-card" disabled={busy||!writable} onChange={()=>setDirty(true)}>
+        <div className="vd-list">
+          <Row label="List ID"><input aria-label="List ID" inputMode="numeric" maxLength={10} placeholder="Next free number" value={newListId}
+            onChange={event=>setNewListId(event.target.value.replace(/\D/g,''))}/><small className="nl-hint">(digits only)</small></Row>
+          <Row label="List Name"><input aria-label="List Name" required maxLength={100} value={recordName} onChange={event=>setName(event.target.value)}/></Row>
+          <Row label="List Description"><input aria-label="List Description" maxLength={properties.description?.maxLength} value={String(prefs.description??'')}
+            onChange={event=>change('description',event.target.value||undefined)}/></Row>
+          <Row label="Campaign"><CampaignSelect value={prefs.campaign_id} change={next=>change('campaign_id',next)} disabled={busy||!writable}/></Row>
+          <Row label="Active"><select aria-label="Active" className="nl-yn" value={prefs.active===true?'Y':'N'} onChange={event=>change('active',event.target.value==='Y')}>
+            <option value="Y">Y</option><option value="N">N</option></select></Row>
+        </div>
+        {error&&<p className="vc-error nl-error" role="alert">{error}</p>}
+        <div className="nl-actions">{actions}</div>
+      </fieldset>
+    </form>
+  </section>
   if(kind==='list')return <section role="region" aria-label="Record editor" className="list-workspace">
     <form onSubmit={submit} noValidate className="grid gap-4">
       <PageHeader title={id?name??'List settings':'New lead list'} description={tab==='Overview'?'List identity and dialling settings':tab}>{actions}</PageHeader>
