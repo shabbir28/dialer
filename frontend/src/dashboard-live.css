@@ -174,3 +174,6 @@
   .dash .page-intro, .dash .page-intro .page-actions, .dash .page-actions .dash-filters { flex-wrap: wrap; }
   .dash .page-intro .page-actions { flex-basis: 100%; justify-content: flex-start; }
 }
+
+/* The timed refresh choice is narrower than the other filters. */
+:root .dash .page-actions .dash-filters .dash-refresh select { min-width: 128px; }

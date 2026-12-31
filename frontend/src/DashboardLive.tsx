@@ -72,8 +72,26 @@ function loadFilters(): Filters {
   } catch { return fallback }
 }
 
-/** Only used while the WebSocket is down; a connected socket pushes every change. */
+/** Used while the WebSocket is down and the timed refresh is off. */
 const FALLBACK_MS = 30000
+/** How often the dashboard reloads by itself, whatever the live stream does (the stream does not report every change). */
+const REFRESH_KEY = 'dashboard.refresh'
+const refreshChoices = [
+  { value: 0, label: 'Off' },
+  { value: 10000, label: 'Every 10 sec' },
+  { value: 15000, label: 'Every 15 sec' },
+  { value: 30000, label: 'Every 30 sec' },
+  { value: 60000, label: 'Every 1 min' },
+  { value: 300000, label: 'Every 5 min' },
+] as const
+const DEFAULT_REFRESH = 15000
+function loadRefresh(): number {
+  try {
+    const saved = Number(localStorage.getItem(REFRESH_KEY))
+    return refreshChoices.some((c) => c.value === saved) && localStorage.getItem(REFRESH_KEY) !== null ? saved : DEFAULT_REFRESH
+  } catch { return DEFAULT_REFRESH }
+}
+const refreshText = (ms: number) => (ms >= 60000 ? ms / 60000 + ' min' : ms / 1000 + ' sec')
 const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 1000) / 10 : null)
 const fmtPct = (v: number | null) => (v === null ? '—' : v.toFixed(1) + '%')
 const clock = (s: number) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0')
@@ -302,23 +320,30 @@ export function LiveDashboard() {
     void cache.invalidateQueries({ queryKey: ['org', orgId, 'dashboard-kpis'] })
   }, { enabled: canMonitor })
   const socketLive = stream === 'live'
+  const [refreshMs, setRefreshMs] = useState<number>(loadRefresh)
+  const chooseRefresh = (ms: number) => {
+    setRefreshMs(ms)
+    try { localStorage.setItem(REFRESH_KEY, String(ms)) } catch { /* private mode: the choice just is not remembered */ }
+  }
+  // The chosen timed refresh always runs; with it Off, the live stream alone, or every 30 seconds while the stream is down.
+  const every: number | false = refreshMs > 0 ? refreshMs : socketLive ? false : FALLBACK_MS
   const overview = useQuery({
     queryKey: overviewKey,
     enabled: orgId !== null,
-    refetchInterval: canMonitor && !socketLive ? FALLBACK_MS : false,
+    refetchInterval: canMonitor ? every : false,
     queryFn: ({ signal }) => apiRequest<OrganizationOverview>(base + '/overview', { signal }),
   })
   const kpiQuery = useQuery<DashboardKpis>({
     queryKey: ['org', orgId, 'dashboard-kpis', kpiParams.toString()],
     enabled: orgId !== null && customReady,
     placeholderData: keepPreviousData,
-    refetchInterval: socketLive ? false : FALLBACK_MS,
+    refetchInterval: every,
     queryFn: ({ signal }) => apiRequest<DashboardKpis>(base + '/dashboard/kpis?' + kpiParams.toString(), { signal }).then((r) => r.data),
   })
   const live = useQuery({
     queryKey: liveKey,
     enabled: canMonitor,
-    refetchInterval: socketLive ? false : FALLBACK_MS,
+    refetchInterval: every,
     queryFn: ({ signal }) => apiRequest<LiveReport>(base + '/monitoring/report?source=workspace', { signal }).then((r) => r.data),
   })
   const probes = useQuery({ queryKey: ['foundation', 'dashboard-probes'], queryFn: ({ signal }) => loadLocalProbes(signal), staleTime: 60000 })
@@ -364,6 +389,12 @@ export function LiveDashboard() {
                 {rangeChoices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
               </select>
             </label>
+            <label className="dash-refresh">
+              <span>Refresh</span>
+              <select value={refreshMs} onChange={(e) => chooseRefresh(Number(e.target.value))} aria-label="Refresh the dashboard">
+                {refreshChoices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+              </select>
+            </label>
             {filters.range === 'custom' && (
               <>
                 <label><span>From</span><input type="date" value={filters.from} max={filters.to || undefined} onChange={(e) => setFilter({ from: e.target.value })} aria-label="From date" /></label>
@@ -377,8 +408,8 @@ export function LiveDashboard() {
         )}
         {canMonitor && (
           <span className="live-status" data-state={socketLive ? 'live' : stream === 'connecting' ? 'connecting' : 'error'} aria-live="polite"
-            title={socketLive ? 'Connected to the live stream. Changes appear as they happen.' : 'Live stream unavailable. Data refreshes every 30 seconds until it reconnects.'}>
-            <i />{socketLive ? 'Live' : stream === 'connecting' ? 'Connecting…' : stream === 'denied' ? 'Stream access denied · 30s refresh' : stream === 'unavailable' ? 'Snapshot · 30s refresh' : 'Reconnecting · 30s refresh'}
+            title={(socketLive ? 'Connected to the live stream. ' : 'Live stream unavailable. ') + (every === false ? 'Changes appear as they happen.' : 'The dashboard also reloads every ' + refreshText(every) + '.')}>
+            <i />{socketLive ? 'Live' : stream === 'connecting' ? 'Connecting…' : stream === 'denied' ? 'Stream access denied' : stream === 'unavailable' ? 'Snapshot' : 'Reconnecting'}{every === false ? '' : ' · ' + refreshText(every)}
           </span>
         )}
         {can('reports.read') && <Link className="dash-btn" to="/admin/reports"><BarChart3 size={15} aria-hidden="true" />Reports</Link>}
