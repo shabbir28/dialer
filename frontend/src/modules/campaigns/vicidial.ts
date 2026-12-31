@@ -45,7 +45,7 @@ const bindings: Record<string, { toCore: (value: string) => unknown; fromCore: (
   active: { toCore: (v) => (v === 'Y' ? 'Active' : 'Paused'), fromCore: (c) => (c === undefined ? undefined : c === 'Active' ? 'Y' : 'N') },
   dial_method: { toCore: (v) => dialMethod[v], fromCore: (c) => dialMethodBack[String(c)] },
   auto_dial_level: { toCore: (v) => { const n = Number(v); return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : undefined }, fromCore: (c) => (typeof c === 'number' ? String(c) : undefined) },
-  hopper_level: { toCore: (v) => clampInt(v, 100000), fromCore: (c) => (typeof c === 'number' ? String(c) : undefined) },
+  hopper_level: { toCore: (v) => clampInt(v, 3000), fromCore: (c) => (typeof c === 'number' ? String(c) : undefined) },
   lead_order: { toCore: (v) => leadOrder[v], fromCore: (c) => leadOrderBack[String(c)] },
   dial_timeout: { toCore: (v) => clampInt(v, 180), fromCore: (c) => (typeof c === 'number' ? String(c) : undefined) },
   campaign_recording: { toCore: (v) => recording[v], fromCore: (c) => recordingBack[String(c)] },

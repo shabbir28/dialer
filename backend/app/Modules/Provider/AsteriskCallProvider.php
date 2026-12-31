@@ -93,7 +93,8 @@ final class AsteriskCallProvider implements CallProvider
             'Exten' => $botDid === '' ? $queue : 's',
             'Priority' => '1',
             'CallerID' => preg_replace('/\D/', '', (string) ($parameters['caller_id'] ?? '')) ?: '4425293660',
-            'Variable' => 'AUTO_DEST='.$destination.($botDid === '' ? (($parameters['amd'] ?? false) === true ? ',AMD_ON=1' : '') : ',BOT_DID='.$botDid.',BOT_ENDPOINT='.$botEndpoint.',BOT_QUEUE=org'.$organizationId.'support'),
+            // AUTO_QUEUE stays on the customer's channel: a bot that hands the customer over (SIP REFER) sends them to this queue.
+            'Variable' => 'AUTO_DEST='.$destination.',AUTO_QUEUE='.$queue.($botDid === '' ? (($parameters['amd'] ?? false) === true ? ',AMD_ON=1' : '') : ',BOT_DID='.$botDid.',BOT_ENDPOINT='.$botEndpoint.',BOT_QUEUE='.$queue),
             'Timeout' => (string) (max(10, min(90, (int) ($parameters['ring_seconds'] ?? 37))) * 1000),
             'Async' => 'true',
             'ActionID' => $actionId,
@@ -186,7 +187,7 @@ final class AsteriskCallProvider implements CallProvider
                 $this->ok($this->manager->action('Hangup', ['Channel' => $channel, 'Cause' => '16']));
                 break;
             case 'queue-transfer':
-                if (! $valid($channel) || ! preg_match('/^org[0-9]{1,9}support$/D', (string) ($parameters['queue'] ?? ''))) {
+                if (! $valid($channel) || ! preg_match('/^org[0-9]{1,9}(?:support|a[1-9][0-9]{0,9})$/D', (string) ($parameters['queue'] ?? ''))) {
                     throw new RuntimeException('A queue transfer needs a call channel and a queue.');
                 }
                 $this->ok($this->manager->action('Redirect', ['Channel' => $channel, 'Context' => 'dialer-queue', 'Exten' => (string) $parameters['queue'], 'Priority' => '1']));

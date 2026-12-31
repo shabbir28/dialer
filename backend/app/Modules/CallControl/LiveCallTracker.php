@@ -208,6 +208,14 @@ final class LiveCallTracker
             $answered->update(['outcome' => 'answered']);
             // The lead is on a call (VICIdial's INCALL) until the agent's disposition, or DROP if nobody takes it.
             LeadDialState::set($leads, 'INCALL');
+            // The call holds one of its campaign's lines until this customer's line hangs up (a bot's hand-over keeps the same line).
+            $attempt = DB::table('auto_dial_attempts')->where('organization_id', $organization)->where('outcome', 'answered')->whereNull('ended_at')
+                ->whereRaw('right(number, 10) = ?', [substr($digits, -10)])->where('created_at', '>', now()->subMinutes(10))->orderByDesc('id')->value('id');
+            if ($attempt !== null) {
+                $this->holdsLine($channel, (int) $attempt);
+                // A customer the bot had answered who now waits for an agent: the bot handed the call over.
+                DB::table('auto_dial_attempts')->where('id', $attempt)->whereNotNull('bot_answered_at')->whereNull('handed_over_at')->update(['handed_over_at' => now()]);
+            }
         }
         $this->leg($call, $channel, false);
         $this->touch($organization, $call);
@@ -300,6 +308,8 @@ final class LiveCallTracker
     /** @param array<string, string> $event */
     private function dialEnd(array $event): void
     {
+        $this->answeredByBot($event);
+        $this->answeredByAgent($event);
         $dest = (string) ($event['DestChannel'] ?? '');
         $leg = DB::table('call_legs')->where('leg_ref', $dest)->whereNull('ended_at')->orderByDesc('call_id')->first();
         if ($leg === null) {
@@ -326,6 +336,7 @@ final class LiveCallTracker
         }
         $this->customerLeftWhileWaiting($channel);
         $this->conferenceChannelHungUp($channel);
+        $this->lineHungUp($channel);
         // The hangup cause (Q.850) says why the leg ended: busy, no answer, rejected, no route, network failure and so on. A leg the
         // dial result already closed (not answered) still gets it.
         $cause = isset($event['Cause']) && ctype_digit((string) $event['Cause']) ? (int) $event['Cause'] : null;
@@ -363,6 +374,82 @@ final class LiveCallTracker
             return;
         }
         $this->conference?->channels(array_values((array) Cache::get('confbridge:c-'.substr($room, 2), [])));
+    }
+
+    /**
+     * An auto-dialed customer the campaign's voice bot took ([dialer-auto-bot] dials the bot once the customer picks up): the call
+     * was answered, so the ring timer does not call it "no answer", and its lead is on a call (INCALL) until an agent's disposition.
+     * The customer's channel carries their number as its caller ID (the dialplan sets it).
+     *
+     * @param array<string, string> $event
+     */
+    private function answeredByBot(array $event): void
+    {
+        $from = $this->channel((string) ($event['Channel'] ?? ''));
+        $to = $this->channel((string) ($event['DestChannel'] ?? ''));
+        if (($event['DialStatus'] ?? '') !== 'ANSWER' || $from !== \App\Modules\Provider\AsteriskCallProvider::TRUNK || $to === null || ! str_starts_with($to, 'trk-')) {
+            return;
+        }
+        $digits = preg_replace('/\D/', '', (string) ($event['CallerIDNum'] ?? '')) ?? '';
+        if (strlen($digits) < 7) {
+            return;
+        }
+        // The ring timer may already have closed it as "no answer" when the customer picked up late.
+        $attempt = DB::table('auto_dial_attempts')->whereIn('outcome', ['placed', 'no_answer'])->whereRaw('right(number, 10) = ?', [substr($digits, -10)])
+            ->where('created_at', '>', now()->subMinutes(3))->orderByDesc('id')->first(['id', 'organization_id', 'lead_record_id', 'bot_id']);
+        if ($attempt === null) {
+            return;
+        }
+        // Which bot took it: the one the dialer sent the call to, else the bot calling from this endpoint's address.
+        $bot = $attempt->bot_id ?? DB::table('voice_bots')->where('organization_id', $attempt->organization_id)
+            ->where('ip', str_replace('-', '.', substr($to, 4)))->orderBy('id')->value('id');
+        DB::table('auto_dial_attempts')->where('id', $attempt->id)->update(['outcome' => 'answered', 'bot_id' => $bot, 'bot_answered_at' => now()]);
+        if ($attempt->lead_record_id !== null) {
+            LeadDialState::set([(int) $attempt->lead_record_id], 'INCALL');
+        }
+        $this->holdsLine((string) ($event['Channel'] ?? ''), (int) $attempt->id);
+    }
+
+    /**
+     * An agent's phone answered an auto-dialed customer from the queue: the call reached an agent. The queue call is the customer's
+     * own channel, or for a bot's hand-over the bot's new call carrying the customer's number (the bot keeps the customer and joins
+     * them to the agent itself); either way it is the bot's transfer that connected.
+     *
+     * @param array<string, string> $event
+     */
+    private function answeredByAgent(array $event): void
+    {
+        $from = $this->channel((string) ($event['Channel'] ?? ''));
+        $to = $this->channel((string) ($event['DestChannel'] ?? ''));
+        if (($event['DialStatus'] ?? '') !== 'ANSWER' || $from === null || ($from !== \App\Modules\Provider\AsteriskCallProvider::TRUNK && ! str_starts_with($from, 'trk-')) || $to === null || ! ctype_digit($to)) {
+            return;
+        }
+        $digits = preg_replace('/\D/', '', (string) ($event['CallerIDNum'] ?? '')) ?? '';
+        if (strlen($digits) < 7) {
+            return;
+        }
+        $attempt = DB::table('auto_dial_attempts')->where('outcome', 'answered')->whereNull('agent_answered_at')->whereRaw('right(number, 10) = ?', [substr($digits, -10)])
+            ->where('created_at', '>', now()->subMinutes(30))->orderByDesc('id')->value('id');
+        if ($attempt !== null) {
+            DB::table('auto_dial_attempts')->where('id', $attempt)->update(['agent_answered_at' => now()]);
+        }
+    }
+
+    /** The answered auto-dialed call on this customer channel; its hang-up ends the call (see lineHungUp). */
+    private function holdsLine(string $channel, int $attempt): void
+    {
+        if ($this->channel($channel) !== null) {
+            Cache::put('autodial.line.'.$channel, $attempt, 14400);
+        }
+    }
+
+    /** The customer of an answered auto-dialed call hung up: the call no longer holds one of its campaign's lines. */
+    private function lineHungUp(string $channel): void
+    {
+        $attempt = Cache::pull('autodial.line.'.$channel);
+        if (is_int($attempt) || ctype_digit((string) $attempt)) {
+            DB::table('auto_dial_attempts')->where('id', (int) $attempt)->whereNull('ended_at')->update(['ended_at' => now()]);
+        }
     }
 
     /**

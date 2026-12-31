@@ -68,6 +68,10 @@
 :root:root .dset-toggle b { font-size: 12.5px; font-weight: 600; color: var(--ink); }
 :root:root .dset-toggle small { font-size: 11.5px; line-height: 1.35; color: var(--quiet); }
 @media (prefers-reduced-motion: reduce) { :root:root .dset-toggle i, :root:root .dset-toggle i::after { transition: none; } }
+:root:root .dset-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+:root:root .dset-foot .dset-hint { flex: 1 1 320px; }
+:root:root .dset-unsaved { font-style: normal; font-size: 11.5px; font-weight: 600; color: #b7791f; }
+:root[data-theme='dark'] .dset-unsaved { color: #f0b54d; }
 
 /* Hopper */
 :root:root .dset-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 0 0 10px; }

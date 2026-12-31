@@ -156,14 +156,13 @@
         "type": "object",
         "required": [
          "code",
-         "name",
-         "rules"
+         "name"
         ],
         "additionalProperties": false,
         "properties": {
          "code": {
           "type": "string",
-          "pattern": "^[A-Za-z0-9_]{1,20}$"
+          "pattern": "^[A-Za-z0-9_-]{1,20}$"
          },
          "name": {
           "type": "string",
@@ -224,6 +223,14 @@
             }
            }
           }
+         },
+         "sql": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "maxLength": 200000,
+          "description": "VICIdial's Filter SQL (e.g. LEFT(phone_number,3) IN ('210','214')). When set it is the filter; rules is then not needed."
          }
         }
        }
@@ -249,7 +256,7 @@
      "required": true,
      "schema": {
       "type": "string",
-      "pattern": "^[A-Za-z0-9_]{1,20}$"
+      "pattern": "^[A-Za-z0-9_-]{1,20}$"
      }
     }
    ],
@@ -388,8 +395,7 @@
         "type": "object",
         "required": [
          "expected_revision",
-         "name",
-         "rules"
+         "name"
         ],
         "additionalProperties": false,
         "properties": {
@@ -456,6 +462,14 @@
             }
            }
           }
+         },
+         "sql": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "maxLength": 200000,
+          "description": "VICIdial's Filter SQL (e.g. LEFT(phone_number,3) IN ('210','214')). When set it is the filter; rules is then not needed."
          }
         }
        }
@@ -553,7 +567,7 @@
      "required": true,
      "schema": {
       "type": "string",
-      "pattern": "^[A-Za-z0-9_]{1,20}$"
+      "pattern": "^[A-Za-z0-9_-]{1,20}$"
      }
     }
    ],
@@ -668,7 +682,8 @@
      "name",
      "rules",
      "revision",
-     "updated_at"
+     "updated_at",
+     "sql"
     ],
     "properties": {
      "code": {
@@ -740,6 +755,12 @@
      "updated_at": {
       "type": "string",
       "format": "date-time"
+     },
+     "sql": {
+      "type": [
+       "string",
+       "null"
+      ]
      }
     }
    }

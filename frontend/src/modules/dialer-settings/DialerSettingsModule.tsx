@@ -1,36 +1,12 @@
+import { FiltersPanel } from '../filters/FiltersModule'
 import { useEffect, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router-dom'
-import { ChevronDown } from 'lucide-react'
-import { Button, EmptyState, ErrorState, PageHeader, Skeleton, Status } from '../../ui'
+import { useQuery } from '@tanstack/react-query'
+import { EmptyState, ErrorState, PageHeader, Skeleton } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
 import { apiRequest } from '../../workspace-api'
 import '../scripts/scripts.css'
 import './dialer-settings.css'
 
-interface CampaignSettings {
-  id: number
-  name: string
-  saved: boolean
-  dial_level: number
-  dial_timeout: number
-  time_zones: string[]
-  states: string[]
-  hopper_target: number
-  ringing: number
-  amd_enabled: boolean
-  vicidial_rules?: boolean
-}
-interface Options {
-  dial_levels: { level: number; calls: number }[]
-  timeout: { min: number; max: number; default: number }
-  time_zones: { key: string; label: string; states: string[] }[]
-  states: string[]
-}
-interface SettingsResponse {
-  campaigns: CampaignSettings[]
-  options: Options
-}
 interface HopperCall {
   id: number
   campaign: string
@@ -47,6 +23,9 @@ interface HopperQueue {
   lists: { id: number; name: string; active: boolean; order: string; leads: number; left: number }[]
   agents_active: number
   agents_signed_in: number
+  lines: number
+  hopper_level: number
+  in_hopper: number
   next: { number: string; state: string | null; list: number }[]
   blockers: string[]
 }
@@ -54,133 +33,6 @@ interface HopperResponse {
   summary: { ringing: number; target: number; answered_today: number; no_answer_today: number }
   calls: HopperCall[]
   queue: HopperQueue[]
-}
-
-const summarize = (chosen: string[], all: string, short = (v: string) => v) =>
-  chosen.length === 0 ? all : chosen.length <= 3 ? chosen.map(short).join(', ') : chosen.slice(0, 3).map(short).join(', ') + ' +' + (chosen.length - 3)
-
-/** One whole campaign as one row: how many calls ring together (dial level), how long they ring, and which time zones and states may be called. */
-function CampaignRow({ campaign, options, url }: { campaign: CampaignSettings; options: Options; url: string }) {
-  const { notify } = useWorkspace(),
-    client = useQueryClient()
-  const [level, setLevel] = useState(campaign.dial_level),
-    [timeout, setTimeoutValue] = useState(String(campaign.dial_timeout)),
-    [zones, setZones] = useState<string[]>(campaign.time_zones),
-    [states, setStates] = useState<string[]>(campaign.states),
-    [amd, setAmd] = useState(campaign.amd_enabled),
-    [rules, setRules] = useState(!!campaign.vicidial_rules),
-    [open, setOpen] = useState(false)
-  useEffect(() => {
-    setLevel(campaign.dial_level)
-    setTimeoutValue(String(campaign.dial_timeout))
-    setZones(campaign.time_zones)
-    setStates(campaign.states)
-    setAmd(campaign.amd_enabled)
-    setRules(!!campaign.vicidial_rules)
-  }, [campaign])
-  const calls = options.dial_levels.find((l) => l.level === level)?.calls ?? 0
-  const toggle = (list: string[], value: string) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value])
-  const save = useMutation({
-    mutationFn: () =>
-      apiRequest(url + '/' + campaign.id, {
-        method: 'PUT',
-        body: JSON.stringify({ dial_level: level, dial_timeout: Number(timeout), time_zones: zones, states, amd_enabled: amd, vicidial_rules: rules }),
-      }),
-    onSuccess: async () => {
-      notify('Dialer settings saved for ' + campaign.name)
-      await client.invalidateQueries({ queryKey: ['dialer-settings'] })
-    },
-    onError: (cause) => notify(cause instanceof Error ? cause.message : 'Could not save the dialer settings'),
-  })
-  const zoneShort = (key: string) => options.time_zones.find((z) => z.key === key)?.label.replace(/ \(.*\)/, '') ?? key
-  return (
-    <>
-      <tr className={'dset-row-main' + (open ? ' open' : '')}>
-        <td>
-          <div className="dset-name">
-            <strong>{campaign.name}</strong>
-            <span className={'dset-state' + (campaign.ringing > 0 ? ' on' : '')}>
-              <i /> {campaign.ringing > 0 ? campaign.ringing + ' ringing' : campaign.saved ? 'Idle' : 'Not configured'}{amd ? ' · AMD on' : ''}{rules ? ' · VICIdial rules' : ''}
-            </span>
-          </div>
-        </td>
-        <td>
-          <button type="button" className="dset-cover" aria-expanded={open} onClick={() => setOpen(!open)}>
-            <span>
-              <b>{summarize(zones, 'All zones', zoneShort)}</b>
-              <small>{summarize(states, 'All states')}</small>
-            </span>
-            <ChevronDown size={14} aria-hidden="true" />
-          </button>
-        </td>
-        <td className="dset-act">
-          <Button variant="primary" disabled={save.isPending} onClick={() => save.mutate()}>
-            {save.isPending ? 'Saving…' : 'Save'}
-          </Button>
-        </td>
-      </tr>
-      {open && (
-        <tr className="dset-row-open">
-          <td colSpan={3}>
-            <div className="dset-picker">
-              <div>
-                <h3>
-                  Time zones <em>{zones.length === 0 ? 'all zones are called' : zones.length + ' selected'}</em>
-                </h3>
-                <div className="dset-pills">
-                  {options.time_zones.map((zone) => (
-                    <label key={zone.key} className="dset-pill">
-                      <input type="checkbox" checked={zones.includes(zone.key)} onChange={() => setZones(toggle(zones, zone.key))} />
-                      <span>{zone.label}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <h3>
-                  States <em>{states.length === 0 ? 'all states are called' : states.length + ' selected'}</em>
-                  {states.length > 0 && (
-                    <button type="button" className="dset-clear" onClick={() => setStates([])}>
-                      Clear
-                    </button>
-                  )}
-                </h3>
-                <div className="dset-pills">
-                  {options.states.map((state) => (
-                    <label key={state} className="dset-pill">
-                      <input type="checkbox" checked={states.includes(state)} onChange={() => setStates(toggle(states, state))} />
-                      <span>{state}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-              <div className="dset-toggles">
-                <label className="dset-toggle">
-                  <input type="checkbox" role="switch" checked={amd} onChange={() => setAmd(!amd)} />
-                  <i aria-hidden="true" />
-                  <span>
-                    <b>Detect answering machines</b>
-                    <small>A machine is hung up and saved as the Answering machine disposition.</small>
-                  </span>
-                </label>
-                <label className="dset-toggle">
-                  <input type="checkbox" role="switch" checked={rules} onChange={() => setRules(!rules)} />
-                  <i aria-hidden="true" />
-                  <span>
-                    <b>Follow VICIdial rules</b>
-                    <small>Dial Method, Auto Dial Level, Dial Statuses and Lead Recycle come from the campaign screen. Answered calls ring this campaign's agents only. MANUAL dials nothing.</small>
-                  </span>
-                </label>
-              </div>
-              <p className="dset-hint">
-                This campaign rings <b>{calls}</b> {calls === 1 ? 'call' : 'calls'} together (level {level}) and gives up after {timeout} seconds. Change the dial level and dial timeout on Call Monitoring.
-              </p>
-            </div>
-          </td>
-        </tr>
-      )}
-    </>
-  )
 }
 
 const clock = (seconds: number) => String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0')
@@ -200,7 +52,7 @@ function Hopper({ url }: { url: string }) {
   if (query.isLoading) return <Skeleton />
   if (query.isError || !query.data) return <ErrorState message="Could not load the hopper." retry={() => void query.refetch()} />
   const { summary, calls, queue } = query.data
-  const waiting = queue.reduce((sum, c) => sum + c.next.length, 0)
+  const waiting = queue.reduce((sum, c) => sum + c.in_hopper, 0)
   const elapsed = Math.max(0, Math.floor((now - query.dataUpdatedAt) / 1000))
   const ringing = calls.filter((call) => call.status === 'ringing'),
     finished = calls.filter((call) => call.status !== 'ringing')
@@ -208,26 +60,26 @@ function Hopper({ url }: { url: string }) {
     <>
       <div className="dset-tiles">
         <div><b>{summary.ringing}</b><span>Ringing now</span></div>
-        <div><b>{summary.target}</b><span>Hopper target</span></div>
-        <div><b>{waiting}</b><span>Next in line</span></div>
+        <div><b>{summary.target}</b><span>Lines now (agents × level)</span></div>
+        <div><b>{waiting.toLocaleString()}</b><span>Leads in hopper</span></div>
         <div><b>{summary.answered_today}</b><span>Answered today</span></div>
         <div><b>{summary.no_answer_today}</b><span>No answer today (NA)</span></div>
       </div>
       {queue.map((q) => (
         <section key={q.campaign_id} className="rt-hopper dset-queue" aria-label={'Leads waiting for ' + q.campaign}>
           <p className="rt-hopper-caption">
-            Leads waiting · {q.campaign} · agents Active {q.agents_active} of {q.agents_signed_in} signed in
+            Leads waiting · {q.campaign} · in hopper {q.in_hopper.toLocaleString()} of {q.hopper_level.toLocaleString()} (hopper level) · agents Active {q.agents_active} of {q.agents_signed_in} signed in · {q.lines} {q.lines === 1 ? 'line' : 'lines'}
           </p>
           {q.blockers.map((why) => <p key={why} className="dset-why" role="status">{why}</p>)}
           <table>
             <thead>
-              <tr>{['LEAD LIST', 'SWITCH', 'ORDER', 'LEADS', 'NOT CALLED YET'].map((h) => <th key={h}>{h}</th>)}</tr>
+              <tr>{['LEAD LIST', 'SWITCH', 'LEADS', 'NOT CALLED YET'].map((h) => <th key={h}>{h}</th>)}</tr>
             </thead>
             <tbody>
-              {q.lists.length === 0 && <tr><td className="rt-hopper-empty" colSpan={5}>No lead list is attached to this campaign.</td></tr>}
+              {q.lists.length === 0 && <tr><td className="rt-hopper-empty" colSpan={4}>No lead list is attached to this campaign.</td></tr>}
               {q.lists.map((l) => (
                 <tr key={l.id} className={l.active ? 'rt-answered' : ''}>
-                  <td>{l.name}</td><td><span className={'dset-switch ' + (l.active ? 'on' : 'off')}>{l.active ? 'ON' : 'OFF'}</span></td><td>{l.order === 'random' ? 'Random' : 'From the top'}</td><td>{l.leads.toLocaleString()}</td><td>{l.left.toLocaleString()}</td>
+                  <td>{l.name}</td><td><span className={'dset-switch ' + (l.active ? 'on' : 'off')}>{l.active ? 'ON' : 'OFF'}</span></td><td>{l.leads.toLocaleString()}</td><td>{l.left.toLocaleString()}</td>
                 </tr>
               ))}
             </tbody>
@@ -295,49 +147,13 @@ function Hopper({ url }: { url: string }) {
 
 /** The campaign-wise dialer settings page and the live hopper. */
 export function DialerSettings() {
-  const { orgId } = useWorkspace(),
-    [params, setParams] = useSearchParams()
-  const tab = params.get('tab') === 'hopper' ? 'hopper' : 'settings'
+  const { orgId } = useWorkspace()
   const url = '/api/v1/organizations/' + orgId + '/dialer-settings'
-  const settings = useQuery({
-    queryKey: ['dialer-settings', orgId],
-    enabled: Boolean(orgId),
-    queryFn: ({ signal }) => apiRequest<SettingsResponse>(url, { signal }).then((r) => r.data),
-  })
   if (!orgId) return <EmptyState title="Select an organization" />
   return (
     <div className="sc dset-page">
-      <PageHeader title="Dialer Settings" description="Time zones and states for each whole campaign, and the live hopper. Dial level and dial timeout are on Call Monitoring." />
-      <nav className="sc-tabs" aria-label="Dialer settings screens">
-        <button type="button" className={tab === 'settings' ? 'on' : ''} onClick={() => setParams({})}>Campaign settings</button>
-        <button type="button" className={tab === 'hopper' ? 'on' : ''} onClick={() => setParams({ tab: 'hopper' })}>Hopper (live)</button>
-      </nav>
-      {tab === 'hopper' ? (
-        <Hopper url={url} />
-      ) : settings.isLoading ? (
-        <Skeleton />
-      ) : settings.isError || !settings.data ? (
-        <ErrorState message="Could not load the dialer settings." retry={() => void settings.refetch()} />
-      ) : settings.data.campaigns.length === 0 ? (
-        <EmptyState title="No campaigns yet" />
-      ) : (
-        <div className="dset-wrap">
-          <table className="dset-list">
-            <thead>
-              <tr>
-                <th>Campaign</th>
-                <th>Calls only to</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {settings.data.campaigns.map((campaign) => (
-                <CampaignRow key={campaign.id} campaign={campaign} options={settings.data.options} url={url} />
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <PageHeader title="Filters" description="The lead filters a campaign can use as its Lead Filter, written in VICIdial's Filter SQL, and what the dialer is calling right now." />
+      <FiltersPanel hopper={<Hopper url={url} />} />
     </div>
   )
 }

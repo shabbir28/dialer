@@ -32,6 +32,9 @@ final class IpAccessController
             'enabled' => ['required', 'boolean:strict'],
             'addresses' => ['present', 'array', 'list', 'max:128'],
             'addresses.*' => ['required', 'string', 'ip'],
+            // Where each address is (office, VPN...), in the same order; optional.
+            'labels' => ['sometimes', 'array', 'list', 'max:128'],
+            'labels.*' => ['nullable', 'string', 'max:80'],
             'expected_revision' => ['required', 'integer:strict', 'min:1'],
         ]);
         $peer = IpAccessPolicy::peer($request);
@@ -40,7 +43,7 @@ final class IpAccessController
             $policy = IpAccessPolicy::current(true);
             abort_unless($policy->permits($peer), 403);
             abort_if($policy->revision !== $input['expected_revision'], 409);
-            $policy->replace($input['enabled'], $input['addresses'], $peer);
+            $policy->replace($input['enabled'], $input['addresses'], $peer, $input['labels'] ?? null);
             if ($policy->wasChanged()) {
                 AuditTrail::record($request, 'security.ip_allowlist.updated', 'security', 1);
             }

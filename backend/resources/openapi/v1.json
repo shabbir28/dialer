@@ -15565,6 +15565,20 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "description": "The period of each bot's results: today (the default), the last 7 days or the last 30 days, in the workspace's time zone.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "today",
+                "7d",
+                "30d"
+              ]
+            }
           }
         ],
         "responses": {
@@ -15592,7 +15606,8 @@
                         "bots",
                         "campaigns",
                         "handover",
-                        "assignments"
+                        "assignments",
+                        "period"
                       ],
                       "properties": {
                         "bots": {
@@ -15610,7 +15625,8 @@
                               "active",
                               "has_token",
                               "whitelist",
-                              "mode"
+                              "mode",
+                              "results"
                             ],
                             "properties": {
                               "id": {
@@ -15662,6 +15678,69 @@
                                   "outbound_transfer",
                                   "inbound"
                                 ]
+                              },
+                              "results": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "description": "What the bot did with the auto dialer's customers in the period. Conversion is the share of the calls the bot answered that an agent then answered after the bot's transfer.",
+                                "required": [
+                                  "dialed",
+                                  "answered",
+                                  "transferred",
+                                  "connected",
+                                  "transfer_rate",
+                                  "connect_rate",
+                                  "conversion"
+                                ],
+                                "properties": {
+                                  "dialed": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "description": "Customers the dialer called for this bot."
+                                  },
+                                  "answered": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "description": "Calls the bot answered (the customer picked up and the bot took the call)."
+                                  },
+                                  "transferred": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "description": "Calls the bot handed over to the agents (the customer joined the campaign's queue)."
+                                  },
+                                  "connected": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "description": "Handed-over calls an agent answered."
+                                  },
+                                  "transfer_rate": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ],
+                                    "minimum": 0,
+                                    "maximum": 100,
+                                    "description": "transferred / answered, in percent (null with no answered call)."
+                                  },
+                                  "connect_rate": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ],
+                                    "minimum": 0,
+                                    "maximum": 100,
+                                    "description": "connected / transferred, in percent (null with no transfer)."
+                                  },
+                                  "conversion": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ],
+                                    "minimum": 0,
+                                    "maximum": 100,
+                                    "description": "connected / answered, in percent (null with no answered call)."
+                                  }
+                                }
                               }
                             }
                           }
@@ -15733,6 +15812,14 @@
                               }
                             }
                           }
+                        },
+                        "period": {
+                          "type": "string",
+                          "enum": [
+                            "today",
+                            "7d",
+                            "30d"
+                          ]
                         }
                       }
                     },
@@ -30171,7 +30258,6 @@
                               "ringing",
                               "amd_enabled",
                               "calls_per_round",
-                              "vicidial_rules",
                               "dial_method",
                               "auto_dial_level",
                               "adaptive_level",
@@ -30216,9 +30302,6 @@
                               },
                               "calls_per_round": {
                                 "type": "integer"
-                              },
-                              "vicidial_rules": {
-                                "type": "boolean"
                               },
                               "dial_method": {
                                 "type": "string",
@@ -30525,7 +30608,10 @@
                               "agents_active",
                               "agents_signed_in",
                               "next",
-                              "blockers"
+                              "blockers",
+                              "lines",
+                              "hopper_level",
+                              "in_hopper"
                             ],
                             "properties": {
                               "campaign_id": {
@@ -30599,13 +30685,29 @@
                                       "type": "integer"
                                     }
                                   }
-                                }
+                                },
+                                "description": "The next leads in the campaign's hopper, in the order the dialer takes them (numbers masked)."
                               },
                               "blockers": {
                                 "type": "array",
                                 "items": {
                                   "type": "string"
                                 }
+                              },
+                              "lines": {
+                                "type": "integer",
+                                "description": "Lines the campaign may use now: its agents in Active mode times its Auto Dial Level (0 when MANUAL)."
+                              },
+                              "hopper_level": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 3000,
+                                "description": "The campaign's hopper level: its Minimum Hopper Level, or with Automatic Hopper Level Y the automatic level when that is more (at most 3000)."
+                              },
+                              "in_hopper": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Leads in the campaign's hopper now, chosen ahead by its rules; the auto dialer takes its next numbers from them."
                               }
                             }
                           }
@@ -30721,10 +30823,6 @@
                     "minimum": 1,
                     "maximum": 100,
                     "description": "The most new calls the auto dialer places for the whole campaign in one round. Default 30."
-                  },
-                  "vicidial_rules": {
-                    "type": "boolean",
-                    "description": "Off (default): the auto dialer works as before. On: it follows the campaign's VICIdial settings; its answered calls ring the campaign's own agents only."
                   }
                 }
               }
@@ -30760,8 +30858,7 @@
                         "states",
                         "hopper_target",
                         "amd_enabled",
-                        "calls_per_round",
-                        "vicidial_rules"
+                        "calls_per_round"
                       ],
                       "properties": {
                         "campaign_id": {
@@ -30793,9 +30890,6 @@
                         },
                         "calls_per_round": {
                           "type": "integer"
-                        },
-                        "vicidial_rules": {
-                          "type": "boolean"
                         }
                       }
                     },
@@ -33233,14 +33327,13 @@
                 "type": "object",
                 "required": [
                   "code",
-                  "name",
-                  "rules"
+                  "name"
                 ],
                 "additionalProperties": false,
                 "properties": {
                   "code": {
                     "type": "string",
-                    "pattern": "^[A-Za-z0-9_]{1,20}$"
+                    "pattern": "^[A-Za-z0-9_-]{1,20}$"
                   },
                   "name": {
                     "type": "string",
@@ -33301,6 +33394,14 @@
                         }
                       }
                     }
+                  },
+                  "sql": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 200000,
+                    "description": "VICIdial's Filter SQL (e.g. LEFT(phone_number,3) IN ('210','214')). When set it is the filter; rules is then not needed."
                   }
                 }
               }
@@ -33327,7 +33428,7 @@
           "required": true,
           "schema": {
             "type": "string",
-            "pattern": "^[A-Za-z0-9_]{1,20}$"
+            "pattern": "^[A-Za-z0-9_-]{1,20}$"
           }
         }
       ],
@@ -33469,8 +33570,7 @@
                 "type": "object",
                 "required": [
                   "expected_revision",
-                  "name",
-                  "rules"
+                  "name"
                 ],
                 "additionalProperties": false,
                 "properties": {
@@ -33537,6 +33637,14 @@
                         }
                       }
                     }
+                  },
+                  "sql": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 200000,
+                    "description": "VICIdial's Filter SQL (e.g. LEFT(phone_number,3) IN ('210','214')). When set it is the filter; rules is then not needed."
                   }
                 }
               }
@@ -33638,7 +33746,7 @@
           "required": true,
           "schema": {
             "type": "string",
-            "pattern": "^[A-Za-z0-9_]{1,20}$"
+            "pattern": "^[A-Za-z0-9_-]{1,20}$"
           }
         }
       ],
@@ -58434,6 +58542,18 @@
                       "description": "One literal IPv4 or IPv6 address."
                     }
                   },
+                  "labels": {
+                    "type": "array",
+                    "maxItems": 128,
+                    "description": "Optional: a description for each address, in the same order (null or empty for none). Left out, the descriptions of the addresses that stay are kept.",
+                    "items": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 80
+                    }
+                  },
                   "expected_revision": {
                     "type": "integer",
                     "minimum": 1
@@ -81339,7 +81459,7 @@
           "hopper_target": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 100000
+            "maximum": 3000
           },
           "lead_order": {
             "type": "string",
@@ -81807,9 +81927,7 @@
                   "700",
                   "1000",
                   "2000",
-                  "3000",
-                  "4000",
-                  "5000"
+                  "3000"
                 ]
               },
               "use_auto_hopper": {
@@ -85624,7 +85742,8 @@
           "name",
           "rules",
           "revision",
-          "updated_at"
+          "updated_at",
+          "sql"
         ],
         "properties": {
           "code": {
@@ -85696,6 +85815,12 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "sql": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -89662,6 +89787,7 @@
         "required": [
           "enabled",
           "addresses",
+          "labels",
           "revision",
           "current_ip"
         ],
@@ -89678,6 +89804,15 @@
               "minLength": 2,
               "maxLength": 45,
               "description": "One literal IPv4 or IPv6 address."
+            }
+          },
+          "labels": {
+            "type": "array",
+            "maxItems": 128,
+            "description": "A short description of each address (where it is: office, VPN, an integration), in the same order as addresses; empty when none was given.",
+            "items": {
+              "type": "string",
+              "maxLength": 80
             }
           },
           "revision": {

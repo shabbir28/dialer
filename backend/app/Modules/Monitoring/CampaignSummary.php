@@ -58,7 +58,7 @@ final class CampaignSummary
                     'avail_only' => $s['available_only_ratio_tally'], 'filter' => $s['lead_filter_id'], 'dial_method' => $method, 'hopper_level' => $s['hopper_level'],
                     'statuses' => implode(', ', $dial), 'order' => $s['lead_order'],
                 ],
-                'dialable_leads' => $dialable, 'leads_in_hopper' => min($dialable, (int) $s['hopper_level']), 'calls_today' => $today->count(),
+                'dialable_leads' => $dialable, 'leads_in_hopper' => DB::table('dial_hopper')->where('organization_id', $organization)->whereIn('campaign_id', $ids)->count(), 'calls_today' => $today->count(),
                 'dropped_answered' => number_format($dropped, 0).' / '.$answered, 'dropped_percent' => $answered + $dropped > 0 ? round(100 * $dropped / ($answered + $dropped), 1) : 0,
                 'dnc_numbers' => count($dnc),
                 'agents' => [

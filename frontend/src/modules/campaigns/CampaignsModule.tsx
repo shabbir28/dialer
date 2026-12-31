@@ -420,9 +420,9 @@ function AddDid({ orgBase, trunks, campaign, edit, initial, onClose }: { orgBase
   )
 }
 
-function Control({ field, value, onChange, disabled }: { field: ViciField; value: string; onChange: (value: string) => void; disabled?: boolean }) {
-  if (field.type === 'choice') {
-    const options = field.options ?? []
+function Control({ field, value, onChange, disabled, choices }: { field: ViciField; value: string; onChange: (value: string) => void; disabled?: boolean; choices?: string[] }) {
+  if (field.type === 'choice' || choices) {
+    const options = choices ?? field.options ?? []
     return (
       <select aria-label={field.label} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
         {!options.includes(value) && <option value={value}>{value}</option>}
@@ -550,10 +550,10 @@ function ViewRow({ label, help, bound, children }: { label: string; help?: strin
   )
 }
 
-function FieldRow({ field, value, onChange, disabled }: { field: ViciField; value: string; onChange: (value: string) => void; disabled?: boolean }) {
+function FieldRow({ field, value, onChange, disabled, choices }: { field: ViciField; value: string; onChange: (value: string) => void; disabled?: boolean; choices?: string[] }) {
   return (
     <ViewRow label={field.label} help={field.note ?? 'VICIdial setting ' + field.key} bound={!!field.bind}>
-      <Control field={field} value={value} onChange={onChange} disabled={disabled} />
+      <Control field={field} value={value} onChange={onChange} disabled={disabled} choices={choices} />
     </ViewRow>
   )
 }
@@ -624,7 +624,11 @@ function ModifyCampaign({ base, row, rows, canEdit, go }: { base: string; row: C
   const groups = rows.filter((r) => r.parent_id === row.id)
   const parent = rows.find((r) => r.id === row.parent_id)
   const set = (key: string) => (v: string) => setValues((s) => ({ ...s, [key]: v }))
-  const field = (f: ViciField) => <FieldRow key={f.key} field={f} value={values[f.key] ?? ''} disabled={!canEdit} onChange={set(f.key)} />
+  // Lead Filter: NONE or one of the workspace's filters (Filters page), as VICIdial's select offers them.
+  const filters = useQuery({ queryKey: ['filters', base], retry: false, staleTime: 60_000,
+    queryFn: ({ signal }) => readDirectory<{ code: string; name: string }>(base.replace(/\/campaigns$/, '') + '/filters', signal) })
+  const choicesOf = (f: ViciField) => f.key === 'lead_filter_id' && filters.data ? ['NONE', ...filters.data.map((x) => x.code)] : undefined
+  const field = (f: ViciField) => <FieldRow key={f.key} field={f} value={values[f.key] ?? ''} disabled={!canEdit} onChange={set(f.key)} choices={choicesOf(f)} />
   const statuses = <DialStatuses key="#statuses" value={values.dial_statuses ?? ''} names={statusNames} disabled={!canEdit} onChange={set('dial_statuses')} />
   const matches = (f: ViciField) => !needle || f.label.toLowerCase().includes(needle) || f.key.includes(needle)
 

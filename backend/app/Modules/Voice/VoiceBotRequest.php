@@ -38,6 +38,10 @@ final class VoiceBotRequest extends ApiRequest
         if ($this->route()->getName() === 'bots.assign') {
             return ['bot_id' => ['present', 'nullable', 'integer:strict', 'min:1']];
         }
+        if ($this->route()->getName() === 'bots.index') {
+            // The period of the bots' results: today (the default), the last 7 or the last 30 days.
+            return ['period' => ['sometimes', 'string', Rule::in(VoiceBotResults::PERIODS)]];
+        }
         $write = in_array($this->route()->getName(), ['bots.store', 'bots.update'], true);
         if (! $write) {
             return [];

@@ -54,6 +54,28 @@ final class IpAccessTest extends WorkspaceTestCase
         $update([], $updated, false)->assertOk()->assertJsonPath('data.enabled', false);
     }
 
+    public function test_each_allowed_address_keeps_a_description_of_where_it_is(): void
+    {
+        [$user] = $this->member();
+        $this->asMember($user);
+        $this->withServerVariables(['REMOTE_ADDR' => self::OFFICE]);
+        $revision = IpAccessPolicy::current()->revision;
+        $put = function (array $body) use (&$revision) {
+            return $this->putJson(self::POLICY, $body + ['enabled' => false, 'expected_revision' => $revision]);
+        };
+        $put(['addresses' => [self::OFFICE, self::HOME], 'labels' => [' Karachi office ', null]])->assertOk()
+            ->assertJsonPath('data.addresses', [self::OFFICE, self::HOME])->assertJsonPath('data.labels', ['Karachi office', '']);
+        $revision++;
+        // A changed description is a change of the policy; a description without its address, or too long, is refused.
+        $put(['addresses' => [self::OFFICE, self::HOME], 'labels' => ['Karachi office', 'Home VPN']])->assertOk()->assertJsonPath('data.revision', $revision + 1);
+        $revision++;
+        $put(['addresses' => [self::OFFICE], 'labels' => ['a', 'b']])->assertUnprocessable();
+        $put(['addresses' => [self::OFFICE], 'labels' => [str_repeat('x', 81)]])->assertUnprocessable();
+        // Saved without descriptions (an older client): the addresses that stay keep theirs.
+        $put(['addresses' => [self::HOME, self::OFFICE]])->assertOk()->assertJsonPath('data.labels', ['Home VPN', 'Karachi office']);
+        $this->getJson(self::POLICY)->assertOk()->assertJsonPath('data.labels', ['Home VPN', 'Karachi office']);
+    }
+
     public function test_enforcement_covers_bootstrap_sessions_api_keys_and_new_edge_connections(): void
     {
         [$admin] = $this->member();
@@ -65,11 +87,14 @@ final class IpAccessTest extends WorkspaceTestCase
         $this->withServerVariables(['REMOTE_ADDR' => '::ffff:192.0.2.10'])->getJson(self::POLICY)->assertOk();
         $this->get('/api/v1/openapi.json')->assertOk();
         $this->withServerVariables(['REMOTE_ADDR' => self::HOME])->withHeaders(['X-Forwarded-For' => self::OFFICE, 'X-Real-IP' => self::OFFICE]);
+        // Another network sees what an address that does not exist gives (404), so it cannot tell that the site is here.
         foreach ([self::POLICY, '/api/v1/auth/me', '/api/v1/auth/csrf', '/api/v1/openapi.json',
-            '/api/v1/integration-data/organizations/1/summary', '/api/v1/call-control/dids', '/internal/network-access'] as $path) {
-            $this->getJson($path)->assertForbidden()->assertJsonPath('error.code', 'ip_not_allowed');
+            '/api/v1/integration-data/organizations/1/summary', '/api/v1/call-control/dids'] as $path) {
+            $this->getJson($path)->assertNotFound()->assertJsonPath('error.code', 'not_found')->assertJsonPath('error.message', 'Not Found');
         }
-        $this->postJson('/api/v1/auth/login', [])->assertForbidden()->assertJsonPath('error.code', 'ip_not_allowed');
+        $this->postJson('/api/v1/auth/login', [])->assertNotFound()->assertJsonPath('error.code', 'not_found');
+        // Nginx's own check (not reachable from outside) still refuses with 403, which is what auth_request needs.
+        $this->getJson('/internal/network-access')->assertForbidden()->assertJsonPath('error.code', 'ip_not_allowed');
         $this->getJson('/api/v1/health')->assertOk();
         $this->artisan('security:allow-ip', ['address' => self::HOME])->assertSuccessful();
         $this->getJson(self::POLICY)->assertOk()->assertJsonPath('data.enabled', true)->assertJsonPath('data.revision', $initial + 2);

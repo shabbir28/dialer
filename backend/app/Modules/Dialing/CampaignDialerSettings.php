@@ -23,7 +23,7 @@ final class CampaignDialerSettings
     public const DEFAULT_PER_ROUND = 30;
     public const MIN_PER_ROUND = 1;
     public const MAX_PER_ROUND = 100;
-    /** The auto dialer's queue for the answered calls of a whole campaign that follows VICIdial rules: only its own agents are members. */
+    /** The auto dialer's queue for the answered calls of a whole campaign: only its own agents are members. */
     public static function queueName(int $organization, int $root): string
     {
         return 'org'.$organization.'a'.$root;
@@ -73,7 +73,7 @@ final class CampaignDialerSettings
     /**
      * What was saved for the whole campaign; a campaign nobody configured uses the defaults (level 1, 37 seconds, every zone and state).
      *
-     * @return array{campaign_id: int|null, dial_level: int, dial_timeout: int, time_zones: list<string>, states: list<string>, hopper_target: int, calls_per_round: int, vicidial_rules: bool}
+     * @return array{campaign_id: int|null, dial_level: int, dial_timeout: int, time_zones: list<string>, states: list<string>, hopper_target: int, calls_per_round: int}
      */
     public static function forCampaign(int $organization, int $campaign): ?array
     {
@@ -91,7 +91,7 @@ final class CampaignDialerSettings
         return $settings['amd_enabled'] && in_array($settings['amd_calls'], [$kind, 'both'], true);
     }
 
-    /** @return array{campaign_id: int, dial_level: int, dial_timeout: int, time_zones: list<string>, states: list<string>, hopper_target: int, calls_per_round: int, vicidial_rules: bool} */
+    /** @return array{campaign_id: int, dial_level: int, dial_timeout: int, time_zones: list<string>, states: list<string>, hopper_target: int, calls_per_round: int} */
     public static function describe(object $row): array
     {
         $level = (int) $row->dial_level;
@@ -99,15 +99,14 @@ final class CampaignDialerSettings
         return ['campaign_id' => (int) $row->campaign_id, 'dial_level' => $level, 'dial_timeout' => max(self::MIN_TIMEOUT, min(self::MAX_TIMEOUT, (int) $row->dial_timeout)),
             'time_zones' => array_values((array) (json_decode((string) $row->time_zones, true) ?: [])), 'states' => array_values((array) (json_decode((string) $row->states, true) ?: [])),
             'hopper_target' => self::hopperTarget($level), 'amd_enabled' => (bool) ($row->amd_enabled ?? true), 'amd_calls' => (string) ($row->amd_calls ?? 'auto'),
-            'calls_per_round' => max(self::MIN_PER_ROUND, min(self::MAX_PER_ROUND, (int) ($row->calls_per_round ?? self::DEFAULT_PER_ROUND))),
-            'vicidial_rules' => (bool) ($row->vicidial_rules ?? false)];
+            'calls_per_round' => max(self::MIN_PER_ROUND, min(self::MAX_PER_ROUND, (int) ($row->calls_per_round ?? self::DEFAULT_PER_ROUND)))];
     }
 
-    /** @return array{campaign_id: null, dial_level: int, dial_timeout: int, time_zones: list<string>, states: list<string>, hopper_target: int, calls_per_round: int, vicidial_rules: bool} */
+    /** @return array{campaign_id: null, dial_level: int, dial_timeout: int, time_zones: list<string>, states: list<string>, hopper_target: int, calls_per_round: int} */
     public static function defaults(): array
     {
         return ['campaign_id' => null, 'dial_level' => 1, 'dial_timeout' => self::DEFAULT_TIMEOUT, 'time_zones' => [], 'states' => [], 'hopper_target' => self::hopperTarget(1), 'amd_enabled' => true, 'amd_calls' => 'auto',
-            'calls_per_round' => self::DEFAULT_PER_ROUND, 'vicidial_rules' => false];
+            'calls_per_round' => self::DEFAULT_PER_ROUND];
     }
 
     /**

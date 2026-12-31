@@ -28,7 +28,7 @@ export const managementMenu = [
   },
   { name: 'VICIdial', links: [['/vicidial', 'VICIdial']] },
   { name: 'Lead Vendors', links: [['/lead-vendors', 'Lead Vendors']] },
-  { name: 'Dialer Settings', links: [['/dialer-settings', 'Dialer Settings']] },
+  { name: 'Filters', links: [['/dialer-settings', 'Filters']] },
   { name: 'AMD', links: [['/amd', 'AMD']] },
   {
     name: 'Outbound',
@@ -66,9 +66,10 @@ export const managementMenu = [
       ['/organizations', 'Organizations'],
       ['/organization-structure', 'Org Structure'],
       ['/time-clock', 'Time Clock'],
-      ['/security', 'Security'],
     ],
   },
+  // Who may reach the site at all: its own place in the sidebar, apart from users and roles.
+  { name: 'Security', links: [['/security', 'Security']] },
   {
     name: 'Admin',
     links: [
@@ -131,6 +132,8 @@ export const sidebarHidden = new Set([
   '/soundboards', '/global-settings',
   // Campaign screens with nothing set up in production (owner decision, 30 December 2026); their rules still apply if ever used.
   '/dial-settings', '/state-call-times', '/dialing-aids',
+  // The Filters page (formerly Dialer Settings) has the filters as its first tab.
+  '/filters',
 ])
 export const sidebarLinks = (group: { links: [string, string][] }) => group.links.filter(([path]) => !sidebarHidden.has(path))
 
