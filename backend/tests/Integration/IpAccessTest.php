@@ -87,11 +87,14 @@ final class IpAccessTest extends WorkspaceTestCase
         $this->withServerVariables(['REMOTE_ADDR' => '::ffff:192.0.2.10'])->getJson(self::POLICY)->assertOk();
         $this->get('/api/v1/openapi.json')->assertOk();
         $this->withServerVariables(['REMOTE_ADDR' => self::HOME])->withHeaders(['X-Forwarded-For' => self::OFFICE, 'X-Real-IP' => self::OFFICE]);
+        // Another network sees what an address that does not exist gives (404), so it cannot tell that the site is here.
         foreach ([self::POLICY, '/api/v1/auth/me', '/api/v1/auth/csrf', '/api/v1/openapi.json',
-            '/api/v1/integration-data/organizations/1/summary', '/api/v1/call-control/dids', '/internal/network-access'] as $path) {
-            $this->getJson($path)->assertForbidden()->assertJsonPath('error.code', 'ip_not_allowed');
+            '/api/v1/integration-data/organizations/1/summary', '/api/v1/call-control/dids'] as $path) {
+            $this->getJson($path)->assertNotFound()->assertJsonPath('error.code', 'not_found')->assertJsonPath('error.message', 'Not Found');
         }
-        $this->postJson('/api/v1/auth/login', [])->assertForbidden()->assertJsonPath('error.code', 'ip_not_allowed');
+        $this->postJson('/api/v1/auth/login', [])->assertNotFound()->assertJsonPath('error.code', 'not_found');
+        // Nginx's own check (not reachable from outside) still refuses with 403, which is what auth_request needs.
+        $this->getJson('/internal/network-access')->assertForbidden()->assertJsonPath('error.code', 'ip_not_allowed');
         $this->getJson('/api/v1/health')->assertOk();
         $this->artisan('security:allow-ip', ['address' => self::HOME])->assertSuccessful();
         $this->getJson(self::POLICY)->assertOk()->assertJsonPath('data.enabled', true)->assertJsonPath('data.revision', $initial + 2);
@@ -102,5 +105,74 @@ final class IpAccessTest extends WorkspaceTestCase
         $this->withServerVariables(['REMOTE_ADDR' => self::HOME])->get('/internal/network-access')->assertForbidden();
         IpAccessPolicy::query()->whereKey(1)->delete();
         $this->get('/internal/network-access')->assertServiceUnavailable();
+    }
+
+    public function test_a_super_admin_adds_a_blocked_network_for_good_from_the_secret_access_link(): void
+    {
+        // The tries are counted in the shared cache: start from none.
+        foreach (['access-portal:all', 'access-portal:'.self::HOME, 'access-portal:198.51.100.9'] as $key) {
+            \Illuminate\Support\Facades\RateLimiter::clear($key);
+        }
+        [$admin] = $this->member();
+        $admin->forceFill(['password' => 'Portal-secret-123', 'name' => 'Owner Admin'])->save();
+        [$operator] = $this->member('owner', 'operator');
+        $operator->forceFill(['password' => 'Operator-secret-123'])->save();
+        $this->asMember($admin);
+        $this->withServerVariables(['REMOTE_ADDR' => self::OFFICE]);
+        $revision = IpAccessPolicy::current()->revision;
+        $this->putJson(self::POLICY, ['enabled' => true, 'addresses' => [self::OFFICE], 'labels' => ['Office'], 'expected_revision' => $revision])->assertOk()
+            ->assertJsonPath('data.access_path', null);
+        // No link yet: nothing answers there.
+        $this->get('/access/'.str_repeat('a', 40))->assertNotFound();
+
+        $path = $this->postJson(self::POLICY.'/access-link')->assertOk()->json('data.access_path');
+        self::assertMatchesRegularExpression('~^/access/[A-Za-z0-9]{40}$~D', $path);
+        $this->postJson(self::POLICY.'/access-link', ['unexpected' => 1])->assertUnprocessable();
+
+        // From a blocked network: the site is hidden, the link shows its form; a wrong token is a plain 404.
+        app('auth')->forgetGuards();
+        $this->flushSession();
+        $this->withServerVariables(['REMOTE_ADDR' => self::HOME]);
+        $this->getJson('/api/v1/auth/me')->assertNotFound();
+        $this->get(substr($path, 0, -1).'x')->assertNotFound();
+        $form = $this->get($path)->assertOk()->assertHeader('Referrer-Policy', 'no-referrer')->assertSee('Allow this network')->assertSee(self::HOME);
+        self::assertStringContainsString('no-store', (string) $form->headers->get('Cache-Control'));
+        $form->assertDontSee('Two-step code');
+
+        // A wrong password, or an account that is not a super admin, adds nothing.
+        $this->post($path, ['email' => $admin->email, 'password' => 'wrong-password'])->assertOk()->assertSee('Not allowed.');
+        $this->post($path, ['email' => $operator->email, 'password' => 'Operator-secret-123'])->assertOk()->assertSee('Not allowed.');
+        self::assertSame([self::OFFICE], IpAccessPolicy::current()->addresses);
+
+        // The super admin: this network is allowed for good, with a note of who added it, and the page moves on to the sign-in page.
+        $this->post($path, ['email' => $admin->email, 'password' => 'Portal-secret-123'])->assertOk()->assertSee('Access granted')
+            ->assertSee('url=/sign-in', false);
+        $policy = IpAccessPolicy::current();
+        self::assertSame([self::OFFICE, self::HOME], $policy->addresses);
+        self::assertStringStartsWith('Access link · Owner Admin · ', $policy->summary(self::HOME)['labels'][1]);
+        self::assertSame('Office', $policy->summary(self::HOME)['labels'][0]);
+        self::assertSame($revision + 2, $policy->revision);
+        $this->assertDatabaseHas('identity_audit_events', ['action' => 'security.ip_allowlist.access_link_used', 'actor_id' => $admin->id]);
+        $this->getJson('/api/v1/auth/me')->assertUnauthorized();
+
+        // Five tries per network every 15 minutes.
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.9']);
+        foreach (range(1, 5) as $try) {
+            $this->post($path, ['email' => $admin->email, 'password' => 'wrong-'.$try])->assertOk();
+        }
+        $this->post($path, ['email' => $admin->email, 'password' => 'Portal-secret-123'])->assertStatus(429);
+        self::assertNotContains('198.51.100.9', IpAccessPolicy::current()->addresses);
+
+        // A new link stops the old one; closing it leaves no link at all.
+        $this->asMember($admin);
+        $this->withServerVariables(['REMOTE_ADDR' => self::OFFICE]);
+        $next = $this->postJson(self::POLICY.'/access-link')->assertOk()->json('data.access_path');
+        self::assertNotSame($path, $next);
+        $this->get($path)->assertNotFound();
+        $this->deleteJson(self::POLICY.'/access-link')->assertOk()->assertJsonPath('data.access_path', null);
+        $this->get($next)->assertNotFound();
+        // Only a super admin manages the link.
+        $this->asMember($operator);
+        $this->postJson(self::POLICY.'/access-link')->assertForbidden();
     }
 }

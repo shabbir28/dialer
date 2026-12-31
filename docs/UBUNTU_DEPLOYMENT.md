@@ -141,6 +141,7 @@ server {
 
     location ^~ /api/v1/ {
         auth_request off; # Laravel enforces the policy here and preserves the two operational probes.
+        allow all;        # The allowlist snippet denies at server level; here Laravel decides.
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME /srv/custom-dialer/backend/public/index.php;
         fastcgi_param SCRIPT_NAME /index.php;

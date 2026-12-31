@@ -539,6 +539,7 @@ function AdminLayout({
                   <span>{group}</span>
                   <ChevronRight size={12} className="group-chevron" aria-hidden="true" />
                 </button>
+                <div className={'nav-sub' + (!isOpen(group) ? ' folded' : '')} aria-hidden={!isOpen(group)}><div className="nav-sub-inner">
                 {links.map(({page:p, label}) => (
                     <NavLink
                       key={p.path}
@@ -547,13 +548,14 @@ function AdminLayout({
                       title={label}
                       onClick={close}
                       className={({ isActive }) =>
-                        'nav-link' + (isActive ? ' selected' : '') + (!isOpen(group) ? ' folded' : '')
+                        'nav-link' + (isActive ? ' selected' : '')
                       }
                     >
                       <DestinationIcon path={p.path} fallback={p.icon} />
                       <span>{label}</span>
                     </NavLink>
                   ))}
+                </div></div>
               </section></Fragment>
             )
           })}

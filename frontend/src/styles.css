@@ -1154,8 +1154,6 @@
 .group-switch {width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;}
 .group-switch[aria-expanded=true] .group-chevron {transform:rotate(90deg);}
 .group-switch svg {opacity:.75;}
-.mobile-nav .nav-link.folded {display:none;}
-@media(min-width:1001px){.shell:not(.is-collapsed) .sidebar .nav-link.folded {display:none;}}
 .plot-scroll {max-width:100%;overflow-x:auto;}
 .week-plot ol {grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);}
 .week-plot ol.long-period {grid-auto-columns:minmax(42px,1fr);}
