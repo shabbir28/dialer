@@ -120,8 +120,9 @@ final class CampaignTransferContactController
             $saved = json_decode((string) ($options[$campaign] ?? ''), true);
             foreach ((is_array($saved) ? ($saved['vicidial_tables']['presets'] ?? []) : []) as $preset) {
                 $name = trim((string) ($preset['preset_name'] ?? ''));
-                $number = (string) ($preset['preset_number'] ?? '');
-                if ($name === '' || preg_match('/^[0-9*#]{1,50}$/', $number) !== 1) {
+                // Any way of writing a number is accepted ("(205) 947-8503", "+1 205-947-8503"): only its digits, * and # are dialed.
+                $number = (string) preg_replace('/[^0-9*#]/', '', (string) ($preset['preset_number'] ?? ''));
+                if ($name === '' || preg_match('/^[0-9*#]{3,50}$/', $number) !== 1) {
                     continue;
                 }
                 $out[] = ['id' => self::PRESET_BASE + crc32($campaign.'|'.strtoupper($name)), 'name' => $name, 'number' => $number,

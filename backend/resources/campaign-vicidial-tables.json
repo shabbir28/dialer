@@ -564,14 +564,16 @@
     {
      "key": "preset_number",
      "label": "Number",
+     "hint": "Any format, e.g. (205) 947-8503",
      "type": "text",
-     "pattern": "^[0-9*#]{1,50}$",
+     "pattern": "^(?=(?:.*[0-9]){3})[-0-9*#+(). ]{1,50}$",
      "max": 50,
      "required": true
     },
     {
      "key": "preset_dtmf",
      "label": "DTMF",
+     "hint": "Tones sent once connected, e.g. 123",
      "type": "text",
      "max": 50,
      "default": ""

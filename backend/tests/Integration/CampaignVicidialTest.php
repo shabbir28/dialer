@@ -47,7 +47,7 @@ final class CampaignVicidialTest extends WorkspaceTestCase
             'auto_alt' => [['status' => 'B'], ['status' => 'NA']],
             'list_mix' => [['vcl_id' => 'MIX1', 'vcl_name' => 'Evening', 'mix_method' => 'EVEN_MIX', 'status' => 'INACTIVE', 'list_mix_container' => '2001|1|50|NEW']],
             'pause_codes' => [['pause_code' => 'LUNCH', 'pause_code_name' => 'Lunch', 'billable' => 'NO', 'require_mgr_approval' => 'NO']],
-            'presets' => [['preset_name' => 'Closer', 'preset_number' => '18005550100', 'preset_dtmf' => '', 'preset_hide_number' => 'N']],
+            'presets' => [['preset_name' => 'Closer', 'preset_number' => '18005550100', 'preset_dtmf' => '', 'preset_hide_number' => 'N'], ['preset_name' => 'D1', 'preset_number' => '(205) 947-8503', 'preset_dtmf' => '123', 'preset_hide_number' => 'Y']],
             'ac_cid' => [['areacode' => '305', 'outbound_cid' => '3055550100', 'cid_description' => 'Miami', 'active' => 'Y']],
         ];
         $id = $this->postJson($base, ['code' => 'TBL', 'name' => 'Tables', 'kind' => 'outreach', 'options' => ['vicidial_tables' => $tables]])->assertCreated()->json('data.id');

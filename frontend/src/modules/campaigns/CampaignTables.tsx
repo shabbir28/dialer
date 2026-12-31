@@ -8,7 +8,7 @@ import { ApiError, apiRequest } from '../../workspace-api'
 import type { CampaignRow } from '../configuration-review/CampaignWorkspace'
 import catalog from '../../../../backend/resources/campaign-vicidial-tables.json'
 
-type Column = { key: string; label: string; type: 'code' | 'text' | 'choice' | 'number' | 'status'; options?: string[]; max?: number; min?: number; pattern?: string; required?: boolean; default?: string }
+type Column = { key: string; label: string; type: 'code' | 'text' | 'choice' | 'number' | 'status'; options?: string[]; max?: number; min?: number; pattern?: string; required?: boolean; default?: string; hint?: string }
 type Table = { key: string; label: string; title: string; unique: string; max_rows: number; columns: Column[] }
 type TableRow = Record<string, string | null>
 export const tables = (catalog as { tables: Table[] }).tables
@@ -60,7 +60,7 @@ function Cell({ column, value, onChange, statuses, disabled }: { column: Column;
     )
   }
   if (column.key === 'list_mix_container') return <textarea aria-label={column.label} rows={2} value={value} disabled={disabled} maxLength={column.max} onChange={(e) => onChange(e.target.value)} />
-  return <input aria-label={column.label} value={value} disabled={disabled} maxLength={column.max} inputMode={column.type === 'number' ? 'numeric' : undefined} onChange={(e) => onChange(e.target.value)} />
+  return <input aria-label={column.label} placeholder={column.hint} title={column.hint} value={value} disabled={disabled} maxLength={column.max} inputMode={column.type === 'number' ? 'numeric' : undefined} onChange={(e) => onChange(e.target.value)} />
 }
 
 /** The rows of one sub-screen for one campaign: edit, delete and add, then save them all at once. */

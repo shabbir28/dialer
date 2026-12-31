@@ -297,15 +297,17 @@ final class SoftphoneControlTest extends TestCase
             ['preset_name' => 'Sadam Shah', 'preset_number' => '5550100002', 'preset_dtmf' => '', 'preset_hide_number' => 'Y'],
             ['preset_name' => 'Open desk', 'preset_number' => '5550100003', 'preset_dtmf' => '', 'preset_hide_number' => 'N'],
             ['preset_name' => 'Broken', 'preset_number' => 'abc', 'preset_dtmf' => '', 'preset_hide_number' => 'N'],
+            ['preset_name' => 'Formatted', 'preset_number' => '+1 (555) 010-0004', 'preset_dtmf' => '123', 'preset_hide_number' => 'N'],
         ]);
         $elsewhere = $campaign(null, 'ELSE', [['preset_name' => 'Not mine', 'preset_number' => '5550100009', 'preset_dtmf' => '', 'preset_hide_number' => 'N']]);
         DB::table('campaign_assignments')->insert(['organization_id' => $this->org->id, 'user_id' => $this->user->id, 'campaign_id' => $group, 'created_at' => now()]);
 
         // The user group's presets come first, then the campaign's. Hide number = Y sends the name only; N sends the number as well.
-        $targets = $this->getJson($this->url('transfer-targets'))->assertOk()->assertJsonCount(3, 'data.contacts')
+        $targets = $this->getJson($this->url('transfer-targets'))->assertOk()->assertJsonCount(4, 'data.contacts')
             ->assertJsonPath('data.contacts.0.name', 'Sadam Shah')->assertJsonMissingPath('data.contacts.0.number')
             ->assertJsonPath('data.contacts.1.name', 'Open desk')->assertJsonPath('data.contacts.1.number', '5550100003')
-            ->assertJsonPath('data.contacts.2.name', 'Campaign preset')->assertJsonMissingPath('data.contacts.2.number');
+            ->assertJsonPath('data.contacts.2.name', 'Formatted')->assertJsonPath('data.contacts.2.number', '15550100004')
+            ->assertJsonPath('data.contacts.3.name', 'Campaign preset')->assertJsonMissingPath('data.contacts.3.number');
         self::assertStringNotContainsString('5550100002', $targets->getContent());
         self::assertStringNotContainsString('5550100009', $targets->getContent());
         $id = fn (string $name): int => (int) collect($targets->json('data.contacts'))->firstWhere('name', $name)['id'];
