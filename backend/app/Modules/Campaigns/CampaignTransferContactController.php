@@ -95,7 +95,7 @@ final class CampaignTransferContactController
             $out[(string) $row->number] ??= ['id' => (int) $row->id, 'name' => (string) $row->name, 'number' => (string) $row->number, 'hide' => true];
         }
         // The campaign's Presets screen (name, number, "Hide number" Y/N) adds to the same list, after the named numbers.
-        foreach (self::presets($organization, $ids) as $row) {
+        foreach (self::presets($organization, $ids, self::switchedOff($organization, $mine)) as $row) {
             $out[$row['number']] ??= $row;
         }
 
@@ -103,13 +103,56 @@ final class CampaignTransferContactController
     }
 
     /**
+     * A campaign's presets belong to all its user groups, and a user group can switch some off (its Presets screen keeps them under
+     * "presets_off"). A member's campaign preset is left out when every user group of that campaign the member works in has it off.
+     *
+     * @param  \Illuminate\Support\Collection<int, object>  $mine  the member's assignments (id, parent_id)
+     * @return array<int, array<string, true>>
+     */
+    private static function switchedOff(int $organization, \Illuminate\Support\Collection $mine): array
+    {
+        $groups = $mine->filter(fn ($row): bool => $row->parent_id !== null)->values();
+        if ($groups->isEmpty()) {
+            return [];
+        }
+        $options = DB::table('campaigns as c')
+            ->leftJoin('campaign_configuration_versions as v', fn ($join) => $join->on('v.registry_id', '=', 'c.id')->on('v.version', '=', 'c.current_version'))
+            ->leftJoin('campaign_version_options as o', 'o.version_id', '=', 'v.id')
+            ->where('c.organization_id', $organization)->whereIn('c.id', $groups->pluck('id')->all())->pluck('o.options', 'c.id');
+        $count = [];
+        $named = [];
+        foreach ($groups as $group) {
+            $parent = (int) $group->parent_id;
+            $count[$parent] = ($count[$parent] ?? 0) + 1;
+            $saved = json_decode((string) ($options[$group->id] ?? ''), true);
+            foreach ((is_array($saved) ? ($saved['vicidial_tables']['presets_off'] ?? []) : []) as $row) {
+                $name = strtoupper(trim((string) ($row['preset_name'] ?? '')));
+                if ($name !== '') {
+                    $named[$parent][$name] = ($named[$parent][$name] ?? 0) + 1;
+                }
+            }
+        }
+        $off = [];
+        foreach ($named as $parent => $names) {
+            foreach ($names as $name => $groupsOff) {
+                if ($groupsOff >= $count[$parent]) {
+                    $off[$parent][(string) $name] = true;
+                }
+            }
+        }
+
+        return $off;
+    }
+
+    /**
      * The presets of the Presets screen for these campaigns or user groups, in the order given. A preset has no row of its own,
      * so its id is a number above 2^32 (never a row id) made from its campaign and name (the name is unique in a campaign).
      *
      * @param  list<int>  $ids
+     * @param  array<int, array<string, true>>  $off  upper-case preset names a campaign's presets are switched off by, per campaign id
      * @return list<array{id: int, name: string, number: string, hide: bool}>
      */
-    private static function presets(int $organization, array $ids): array
+    private static function presets(int $organization, array $ids, array $off = []): array
     {
         $options = DB::table('campaigns as c')
             ->leftJoin('campaign_configuration_versions as v', fn ($join) => $join->on('v.registry_id', '=', 'c.id')->on('v.version', '=', 'c.current_version'))
@@ -122,7 +165,7 @@ final class CampaignTransferContactController
                 $name = trim((string) ($preset['preset_name'] ?? ''));
                 // Any way of writing a number is accepted ("(205) 947-8503", "+1 205-947-8503"): only its digits, * and # are dialed.
                 $number = (string) preg_replace('/[^0-9*#]/', '', (string) ($preset['preset_number'] ?? ''));
-                if ($name === '' || preg_match('/^[0-9*#]{3,50}$/', $number) !== 1) {
+                if ($name === '' || preg_match('/^[0-9*#]{3,50}$/', $number) !== 1 || isset($off[$campaign][strtoupper($name)])) {
                     continue;
                 }
                 $out[] = ['id' => self::PRESET_BASE + crc32($campaign.'|'.strtoupper($name)), 'name' => $name, 'number' => $number,

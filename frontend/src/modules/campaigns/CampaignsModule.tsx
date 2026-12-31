@@ -9,6 +9,7 @@ import { readDirectory } from '../organizations/directory'
 import type { CampaignRow } from '../configuration-review/CampaignWorkspace'
 import { defaultSettings, fieldByKey, readSettings, sections, writeSettings, type CoreOptions, type ViciField } from './vicidial'
 import { TableEditor, TableListing, tables } from './CampaignTables'
+import { GroupTransfer } from './GroupTransfer'
 import tablesCatalog from '../../../../backend/resources/campaign-vicidial-tables.json'
 import { usePaging } from '../../usePaging'
 import { RowActions } from '../../DataTable'
@@ -59,12 +60,19 @@ export function CampaignUserGroups({ orgId }: { orgId: number }) {
   const canEdit = !!membership && ['manager', 'owner'].includes(membership.role) && !!context.session?.permissions.includes('campaigns.manage')
   const base = '/api/v1/organizations/' + orgId + '/campaigns'
   const registry = useQuery({ queryKey: ['registry', base], queryFn: ({ signal }) => readDirectory<CampaignRow>(base, signal) })
+  const [screen, setScreen] = useState<'groups' | 'transfer'>('groups')
   if (registry.isPending) return <Skeleton label="Loading user groups" />
   if (registry.isError) return <ErrorState message="User groups could not be loaded." retry={() => void registry.refetch()} />
   return (
     <section className="vc-page" aria-label="Campaign user groups">
-      <CampaignList base={base} canEdit={canEdit} rows={registry.data.filter((r) => !r.archived_at)} groups
-        onModify={(id) => navigate('/campaigns?view=modify&campaign=' + id)} />
+      <nav className="vc-nav" aria-label="User group screens">
+        <button type="button" className={screen === 'groups' ? 'on' : ''} onClick={() => setScreen('groups')}>Show User Groups</button>
+        <button type="button" className={screen === 'transfer' ? 'on' : ''} onClick={() => setScreen('transfer')}>Transfer</button>
+      </nav>
+      {screen === 'transfer' ? <GroupTransfer /> : (
+        <CampaignList base={base} canEdit={canEdit} rows={registry.data.filter((r) => !r.archived_at)} groups
+          onModify={(id) => navigate('/campaigns?view=modify&campaign=' + id)} />
+      )}
     </section>
   )
 }

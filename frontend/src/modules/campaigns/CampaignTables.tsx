@@ -9,22 +9,23 @@ import type { CampaignRow } from '../configuration-review/CampaignWorkspace'
 import catalog from '../../../../backend/resources/campaign-vicidial-tables.json'
 
 type Column = { key: string; label: string; type: 'code' | 'text' | 'choice' | 'number' | 'status'; options?: string[]; max?: number; min?: number; pattern?: string; required?: boolean; default?: string; hint?: string }
-type Table = { key: string; label: string; title: string; unique: string; max_rows: number; columns: Column[] }
+type Table = { key: string; label: string; title: string; unique: string; max_rows: number; columns: Column[]; hidden?: boolean }
 type TableRow = Record<string, string | null>
-export const tables = (catalog as { tables: Table[] }).tables
+export const tables = (catalog as { tables: Table[] }).tables.filter((t) => !t.hidden)
 const systemStatuses = (catalog as { system_statuses: { status: string; status_name: string }[] }).system_statuses
 
 const tablesOf = (row: CampaignRow) => ((row.configuration.options as Record<string, unknown>).vicidial_tables ?? {}) as Record<string, TableRow[]>
 const errorText = (error: unknown) => error instanceof ApiError ? (Object.values(error.fields)[0] ?? error.message) : 'The change could not be saved.'
 const blank = (table: Table): TableRow => Object.fromEntries(table.columns.map((c) => [c.key, c.default ?? (c.type === 'choice' ? (c.options?.[0] ?? '') : '')]))
 
-/** One line per campaign, like VICIdial's sub-screen listings. */
+/** One line per campaign, like VICIdial's sub-screen listings. The Presets listing shows campaigns only: a campaign's presets belong to all its user groups. */
 export function TableListing({ table, rows, onModify }: { table: Table; rows: CampaignRow[]; onModify: (id: number) => void }) {
-  const paged = usePaging(rows, 10, 'campaigns')
+  const shown = table.key === 'presets' ? rows.filter((r) => !r.parent_id) : rows
+  const paged = usePaging(shown, 10, 'campaigns')
   return (
     <div className="vc-card">
       <div className="vc-card-head"><h2>{table.label} listings</h2></div>
-      {rows.length === 0 ? <EmptyState title="No campaigns yet" /> : (
+      {shown.length === 0 ? <EmptyState title="No campaigns yet" /> : (
         <div className="vc-scroll">
           <table className="vc-table">
             <thead><tr><th>Campaign</th><th>{table.label}</th><th aria-label="Actions" /></tr></thead>

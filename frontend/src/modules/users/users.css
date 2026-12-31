@@ -162,10 +162,13 @@
 :root:root .xf-table :is(th, td) { padding: 0 16px; }
 :root:root .xf-table thead th { height: 44px; }
 :root:root .xf-table tbody td { height: 56px; box-sizing: border-box; vertical-align: middle; }
-:root:root .xf-table :is(th, td):nth-child(1) { width: 26%; }
-:root:root .xf-table :is(th, td):nth-child(2) { width: 12%; }
-:root:root .xf-table :is(th, td):nth-child(3) { width: 42%; }
-:root:root .xf-table :is(th, td):nth-child(4) { width: 20%; }
+:root:root .xf-table :is(th, td):nth-child(1) { width: 20%; }
+:root:root .xf-table :is(th, td):nth-child(2) { width: 10%; }
+:root:root .xf-table :is(th, td):nth-child(3) { width: 28%; }
+:root:root .xf-table :is(th, td):nth-child(4) { width: 26%; }
+:root:root .xf-table :is(th, td):nth-child(5) { width: 16%; }
+:root:root .xf-table .user-move { min-width: 0; width: 100%; }
+:root:root .xf-table td.vc-statuses { white-space: normal; }
 :root:root .xf-table td.xf-group { padding-left: 36px; }
 .xf-table td b { font-weight: 700; }
 .xf-table td.xf-group b { font-weight: 500; }

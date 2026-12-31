@@ -312,6 +312,13 @@ final class SoftphoneControlTest extends TestCase
         self::assertStringNotContainsString('5550100009', $targets->getContent());
         $id = fn (string $name): int => (int) collect($targets->json('data.contacts'))->firstWhere('name', $name)['id'];
 
+        // The user group switches the campaign's preset off (its Presets screen): its agents no longer get it, their own presets stay.
+        $options = json_decode((string) DB::table('campaign_version_options')->whereIn('version_id', DB::table('campaign_configuration_versions')->where('registry_id', $group)->pluck('id'))->value('options'), true);
+        $options['vicidial_tables']['presets_off'] = [['preset_name' => 'campaign PRESET']];
+        DB::table('campaign_version_options')->whereIn('version_id', DB::table('campaign_configuration_versions')->where('registry_id', $group)->pluck('id'))->update(['options' => json_encode($options)]);
+        $this->getJson($this->url('transfer-targets'))->assertOk()->assertJsonCount(3, 'data.contacts')->assertJsonMissing(['name' => 'Campaign preset'])
+            ->assertJsonPath('data.contacts.0.name', 'Sadam Shah');
+
         // A preset is transferred by id like any named number: the server dials it and answers with the name only.
         $this->connect();
         config(['dialer.outside_transfer_dialplan' => true]);

@@ -631,6 +631,23 @@
      "default": "Y"
     }
    ]
+  },
+  {
+   "key": "presets_off",
+   "label": "Presets switched off",
+   "title": "Campaign presets this user group does not use",
+   "hidden": true,
+   "unique": "preset_name",
+   "max_rows": 100,
+   "columns": [
+    {
+     "key": "preset_name",
+     "label": "Preset name",
+     "type": "text",
+     "max": 40,
+     "required": true
+    }
+   ]
   }
  ]
 }
