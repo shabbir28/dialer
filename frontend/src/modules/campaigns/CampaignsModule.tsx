@@ -13,6 +13,7 @@ import tablesCatalog from '../../../../backend/resources/campaign-vicidial-table
 import { usePaging } from '../../usePaging'
 import { RowActions } from '../../DataTable'
 import { CampaignUsersButton } from './CampaignUsers'
+import '../reports/vicidial-reports.css'
 import './campaigns.css'
 
 /** The fields VICIdial asks for on "Add A New Campaign", in its order. */
@@ -82,17 +83,22 @@ function Campaigns({ orgId }: { orgId: number }) {
 
   return (
     <section className="vc-page" aria-label="Campaigns">
-      <header className="vc-head">
-        <h1>Campaigns</h1>
-        <nav className="vc-nav" aria-label="Campaign screens">
-          <button type="button" className={view === '' ? 'on' : ''} onClick={() => go({})}>Show Campaigns</button>
-          {canEdit && <button type="button" className={view === 'add' ? 'on' : ''} onClick={() => go({ view: 'add' })}>Add A New Campaign</button>}
-          {canEdit && <button type="button" className={view === 'copy' ? 'on' : ''} onClick={() => go({ view: 'copy' })}>Copy Campaign</button>}
+      {/* As VICIdial's Campaigns menu: the campaign screens on the left (like the Lists menu), the chosen one on the right. */}
+      <div className="vr vc-hub">
+        <nav className="vr-menu" aria-label="Campaign screens">
+          <div>
+            <h3>Campaigns</h3>
+            <button type="button" className={view === '' || view === 'modify' ? 'on' : ''} onClick={() => go({})}>Campaigns Main</button>
+            {tables.map((t) => <button key={t.key} type="button" className={view === 'table' && table?.key === t.key ? 'on' : ''} onClick={() => go({ view: 'table', t: t.key })}>{t.label}</button>)}
+          </div>
+          {canEdit && <div>
+            <h3>More</h3>
+            <button type="button" className={view === 'add' ? 'on' : ''} onClick={() => go({ view: 'add' })}>Add A New Campaign</button>
+            <button type="button" className={view === 'copy' ? 'on' : ''} onClick={() => go({ view: 'copy' })}>Copy Campaign</button>
+          </div>}
         </nav>
-        <nav className="vc-nav vc-subnav" aria-label="Campaign sub-screens">
-          {tables.map((t) => <button key={t.key} type="button" className={view === 'table' && table?.key === t.key ? 'on' : ''} onClick={() => go({ view: 'table', t: t.key })}>{t.label}</button>)}
-        </nav>
-      </header>
+        <div className="vr-main">
+      <header className="vc-head"><h1>{view === 'table' && table ? table.label : view === 'add' ? 'Add A New Campaign' : view === 'copy' ? 'Copy Campaign' : 'Campaigns'}</h1></header>
       {registry.isPending ? <Skeleton label="Loading campaigns" />
         : registry.isError ? <ErrorState message="Campaigns could not be loaded." retry={() => void registry.refetch()} />
         : view === 'add' && canEdit ? <AddCampaign base={base} rows={rows} parentId={params.get('parent')} onDone={(id) => go({ view: 'modify', campaign: String(id) })} />
@@ -101,6 +107,8 @@ function Campaigns({ orgId }: { orgId: number }) {
         : view === 'table' && table ? <TableListing table={table} rows={ordered} onModify={(id) => go({ view: 'table', t: table.key, campaign: String(id) })} />
         : view === 'modify' && selected ? <ModifyCampaign key={selected.id + ':' + selected.configuration.revision} base={base} row={selected} rows={rows} canEdit={canEdit} go={go} />
         : <CampaignList base={base} canEdit={canEdit} rows={rows} onModify={(id) => go({ view: 'modify', campaign: String(id) })} />}
+        </div>
+      </div>
     </section>
   )
 }

@@ -241,3 +241,15 @@
   .vd-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .vd-label { text-align: left; }
 }
+
+/* The Campaigns menu on the left, the same look as the Lists menu. */
+:root:root .vc-hub { grid-template-columns: 172px minmax(0, 1fr); gap: 10px; }
+:root:root .vc-hub .vr-main { display: grid; gap: 10px; min-width: 0; align-content: start; }
+:root:root .vc-hub .vr-menu { padding: 6px; gap: 6px; border-radius: 8px; }
+:root:root .vc-hub .vr-menu h3 { margin: 2px 8px 2px; font-size: 10.5px; font-weight: 600; letter-spacing: .02em; text-transform: none; color: var(--quiet); opacity: 1; }
+:root:root .vc-hub .vr-menu button { position: relative; padding: 0 8px; min-height: 28px; display: flex; align-items: center; font-size: 12.5px; border-radius: 6px; color: var(--ink); opacity: .85; white-space: nowrap; }
+:root:root .vc-hub .vr-menu button:hover { background: var(--accent-tint, color-mix(in srgb, currentColor 8%, transparent)); opacity: 1; }
+:root:root .vc-hub .vr-menu button.on { background: var(--accent-tint, color-mix(in srgb, currentColor 10%, transparent)); opacity: 1; font-weight: 600; }
+:root:root .vc-hub .vr-menu button.on::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 3px; background: var(--accent); }
+:root:root .vc-hub .vc-table :is(th, td) { padding-left: 7px; padding-right: 7px; }
+@media (max-width: 800px) { :root:root .vc-hub { grid-template-columns: minmax(0, 1fr); } }
