@@ -1171,7 +1171,7 @@
      "type": "text",
      "max": 255,
      "default": "9am-9pm",
-     "note": "Set from this workspace"
+     "note": "From Admin > Call Times"
     },
     {
      "key": "dial_timeout",

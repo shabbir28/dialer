@@ -440,7 +440,23 @@ function AddDid({ orgBase, trunks, campaign, edit, initial, onClose }: { orgBase
   )
 }
 
+/** Local Call Time as on VICIdial: a drop-down of the call times made on Admin > Call Times ("code - name"). */
+function CallTimeSelect({ field, value, onChange, disabled }: { field: ViciField; value: string; onChange: (value: string) => void; disabled?: boolean }) {
+  const { orgId } = useWorkspace()
+  const url = '/api/v1/organizations/' + orgId + '/call-times'
+  const times = useQuery({ queryKey: ['call-time-choices', url], enabled: !!orgId, staleTime: 60_000,
+    queryFn: ({ signal }) => readDirectory<{ code: string; name: string }>(url, signal) })
+  const list = times.data ?? []
+  return (
+    <select aria-label={field.label} value={value} disabled={disabled || times.isPending} onChange={(e) => onChange(e.target.value)}>
+      {value !== '' && !list.some((t) => t.code === value) && <option value={value}>{value}</option>}
+      {list.map((t) => <option key={t.code} value={t.code}>{t.code} - {t.name}</option>)}
+    </select>
+  )
+}
+
 function Control({ field, value, onChange, disabled, choices }: { field: ViciField; value: string; onChange: (value: string) => void; disabled?: boolean; choices?: string[] }) {
+  if (field.key === 'local_call_time' && !choices) return <CallTimeSelect field={field} value={value} onChange={onChange} disabled={disabled} />
   if (field.type === 'choice' || choices) {
     const options = choices ?? field.options ?? []
     return (
