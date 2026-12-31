@@ -54,6 +54,8 @@ html:not([data-mode='vicidial']):root:root :is(.panel, .station, .card, .stat-ca
 html:not([data-mode='vicidial']):root:root :is(.table-scroll, .vc-scroll, .sc-scroll, .lv-scroll, .data-table-wrap) {
   background: transparent; border: 0; border-radius: 0; box-shadow: none; padding: 0; margin: 0; overflow: auto hidden;
 }
+/* A listing with a height limit (Campaigns sub-screens, Lists) scrolls down inside its card; the rule above only hid its overflow. */
+html:not([data-mode='vicidial']):root:root .vc-scroll { overflow: auto; max-height: calc(100dvh - 260px); }
 html:not([data-mode='vicidial']):root:root .data-panel .table-scroll { padding: 0; margin: 0; }
 html:not([data-mode='vicidial']):root:root :is(.panel, .data-panel):has(> .table-scroll) { overflow: hidden; }
 html:not([data-mode='vicidial']):root:root .table-scroll table { margin: 0; }
