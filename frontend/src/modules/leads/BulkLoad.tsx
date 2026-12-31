@@ -93,6 +93,7 @@ export function BulkLoad({ kind, base, lists, initialList, onClose, onDone }: {
       <p className="list-note">Switch the list on in the Dialing column and agents will start receiving these numbers.</p>
       <div className="actions"><Button variant="primary" onClick={onClose}>Close</Button></div>
     </div> : <form className="bl-form" onSubmit={event => { event.preventDefault(); if (ready && !busy) void run() }}>
+      <div className="bl-pair">
       <Field label="Lead list">
         <select value={destination} disabled={busy} onChange={event => { setDestination(event.target.value); setOrder(event.target.value === 'new' || event.target.value === '' ? 'top' : 'keep') }}>
           <option value="" disabled>Choose a list…</option>
@@ -100,10 +101,18 @@ export function BulkLoad({ kind, base, lists, initialList, onClose, onDone }: {
           <option value="new">New list…</option>
         </select>
       </Field>
+      <Field label="Dial order">
+        <select value={order} disabled={busy} onChange={event => setOrder(event.target.value as 'keep' | 'top' | 'random')}>
+          {destination !== 'new' && destination !== '' && <option value="keep">Keep the list's order</option>}
+          <option value="top">Top to bottom</option>
+          <option value="random">Random</option>
+        </select>
+      </Field>
+      </div>
       {destination === 'new' && <Field label="New list name"><input value={name} maxLength={100} disabled={busy} onChange={event => setName(event.target.value)} /></Field>}
       {kind === 'paste' ? <div className="bl-paste">
         <label htmlFor="bl-numbers"><span>Phone numbers</span><small>One per line, or separated by commas or spaces</small></label>
-        <textarea id="bl-numbers" rows={8} disabled={busy} value={text} onChange={event => setText(event.target.value)} spellCheck={false}
+        <textarea id="bl-numbers" rows={5} disabled={busy} value={text} onChange={event => setText(event.target.value)} spellCheck={false}
           placeholder={'+18175550144\n8175550145\n(214) 555-0199'} />
         <div className="bl-counts" aria-live="polite">
           <span><b>{pasted.total.toLocaleString()}</b> pasted</span>
@@ -128,17 +137,10 @@ export function BulkLoad({ kind, base, lists, initialList, onClose, onDone }: {
           {!hasPhone && <ErrorState message="Match one column to Phone number." />}
         </>}
       </>}
-      <Field label="How should the numbers be dialed?">
-        <select value={order} disabled={busy} onChange={event => setOrder(event.target.value as 'keep' | 'top' | 'random')}>
-          {destination !== 'new' && destination !== '' && <option value="keep">Keep this list's current order</option>}
-          <option value="top">Top to bottom, in the order uploaded</option>
-          <option value="random">Random order</option>
-        </select>
-      </Field>
       <label className="bl-check"><input type="checkbox" checked={duplicates} disabled={busy} onChange={event => setDuplicates(event.target.checked)} />
-        <span><b>Keep duplicate leads</b><small>Load every number, repeats included. Off: repeats and numbers already in any list are skipped.</small></span></label>
+        <span><b>Keep duplicate leads</b><small>Off: repeats and numbers already in a list are skipped.</small></span></label>
       <label className="bl-check"><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => setConfirmed(event.target.checked)} />
-        <span><b>These numbers come from an authorised source</b><small>Required. Suppressed and Do Not Call numbers are always refused.</small></span></label>
+        <span><b>These numbers come from an authorised source</b><small>Required. DNC numbers are always refused.</small></span></label>
       {error && <ErrorState message={error} />}
       {progress && <p role="status">{progress}</p>}
       <div className="actions bl-actions">

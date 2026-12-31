@@ -24,3 +24,12 @@
 .bl-check small { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
 .bl-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
 :root:root .bl-actions .btn-primary:disabled { background: var(--accent); color: #fff; opacity: .45; border-color: transparent; }
+/* Compact: fits the screen without scrolling. */
+.bl-form { gap: 10px; }
+.bl-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+:root:root:root .bl-form .field :is(select, input:not([type='checkbox']):not([type='file'])) { height: 32px; min-height: 32px; }
+:root:root:root .bl-paste textarea { min-height: 104px; }
+.bl-check { padding: 6px 10px; gap: 8px; align-items: center; }
+.bl-check span { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 0; }
+.bl-check input { margin-top: 0; }
+@media (max-width: 560px) { .bl-pair { grid-template-columns: minmax(0, 1fr); } }
