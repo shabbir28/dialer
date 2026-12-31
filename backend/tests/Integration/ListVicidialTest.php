@@ -35,6 +35,13 @@ final class ListVicidialTest extends WorkspaceTestCase
             'number' => $phone, 'outcome' => 'completed', 'duration_seconds' => 10, 'disposition' => $status, 'started_at' => $at, 'created_at' => $at]);
     }
 
+    /** The lead's dial state, as the dialer and the agents' dispositions keep it: its status, how often it was called and when last. */
+    private function state(string $phone, string $status, int $calls, $at = null): void
+    {
+        DB::table('lead_records')->where('organization_id', $this->org)->whereRaw("attributes->>'phone_number' = ?", [$phone])
+            ->update(['dial_status' => $status, 'called_count' => $calls, 'last_called_at' => $at ?? now()->subMinutes(5)]);
+    }
+
     private function url(int $list, string $tail = ''): string
     {
         return '/api/v1/organizations/'.$this->org.'/lead-lists/'.$list.'/vicidial'.$tail;
@@ -46,9 +53,8 @@ final class ListVicidialTest extends WorkspaceTestCase
         $this->lead($list, '+15550101001', ['owner' => 'alice', 'rank' => '5']);
         $this->lead($list, '+15550101002', ['state' => 'CA']);
         $this->lead($list, '+15550101003', ['state' => 'TX']);
-        $this->dialed('+15550101001', 'NI');
-        $this->dialed('+15550101001', 'SALE');
-        $this->dialed('+15550101002', 'NI');
+        $this->state('+15550101001', 'SALE', 2);
+        $this->state('+15550101002', 'NI', 1);
 
         $stats = $this->getJson($this->url($list, '/stats'))->assertOk()->json('data');
         $this->assertSame(3, $stats['total']);
@@ -71,16 +77,20 @@ final class ListVicidialTest extends WorkspaceTestCase
     {
         $list = $this->boot();
         $this->lead($list, '+15550102001');
-        $this->dialed('+15550102001', 'NI', now()->subHour());
+        $this->state('+15550102001', 'NI', 1, now()->subHour());
 
         $this->assertSame(1, collect($this->getJson($this->url($list, '/stats'))->json('data.statuses'))->firstWhere('status', 'NI')['called']);
         $this->postJson($this->url($list, '/reset'))->assertOk()->assertJsonPath('data.version', 1);
+        // As on VICIdial the lead keeps its status, but it was not called since the reset.
         $stats = $this->getJson($this->url($list, '/stats'))->json('data');
-        $this->assertSame(['NEW'], array_column($stats['statuses'], 'status'));
+        $ni = collect($stats['statuses'])->firstWhere('status', 'NI');
+        $this->assertSame([0, 1], [$ni['called'], $ni['not_called']]);
+        $this->assertSame(0, $stats['called_counts']['max']);
         $this->assertNotNull($stats['reset_at']);
-        // Calls made after the reset count again.
-        $this->dialed('+15550102001', 'SALE', now()->addMinute());
-        $this->assertSame(['SALE'], array_column($this->getJson($this->url($list, '/stats'))->json('data.statuses'), 'status'));
+        // A call after the reset counts again.
+        $this->state('+15550102001', 'SALE', 2, now()->addMinute());
+        $sale = collect($this->getJson($this->url($list, '/stats'))->json('data.statuses'))->firstWhere('status', 'SALE');
+        $this->assertSame([1, 0], [$sale['called'], $sale['not_called']]);
     }
 
     public function test_the_modify_list_settings_are_saved_with_their_version(): void
