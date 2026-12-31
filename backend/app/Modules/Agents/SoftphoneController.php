@@ -146,6 +146,24 @@ final class SoftphoneController
                 'group' => $group === null ? null : array_intersect_key($group, array_flip(['agent_call_log_view', 'agent_status_view_time', 'agent_fullscreen', 'agent_xfer_consultative', 'agent_xfer_blind_transfer']))]);
     }
 
+    /**
+     * The Dead Call Trigger Audio of the member's campaign (an Audio Library clip), played on the agent's screen when the customer has
+     * hung up and the call has stayed in wrap-up for Dead Call Trigger Seconds. Only the clip the campaign chose is served; 404 otherwise.
+     */
+    public function deadCallAudio(SoftphoneRequest $request, int $organization): \Symfony\Component\HttpFoundation\Response
+    {
+        DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
+        $settings = app(\App\Modules\Campaigns\CampaignSettings::class)->effective($request->user(), $organization)['settings'] ?? [];
+        $clip = trim((string) ($settings['dead_trigger_filename'] ?? ''));
+        $wave = ctype_digit($clip) && str_contains((string) ($settings['dead_trigger_action'] ?? ''), 'AUDIO')
+            ? DB::table('local_audio_clips as c')->join('configuration_records as r', 'r.id', '=', 'c.record_id')->where('r.organization_id', $organization)
+                ->where('r.kind', 'audio-library')->whereNull('r.deleted_at')->where('c.record_id', (int) $clip)->value('c.pcm_wave') : null;
+        $bytes = $wave === null ? false : base64_decode((string) $wave, true);
+        abort_if($bytes === false || $bytes === '', 404, 'No dead call audio is set for your campaign.');
+
+        return response($bytes, 200, ['Content-Type' => 'audio/wav', 'Cache-Control' => 'private, max-age=300', 'Content-Disposition' => 'inline; filename="dead-call.wav"']);
+    }
+
     /** The agent's scheduled callbacks and the rules the campaign sets for them. */
     public function callbacks(SoftphoneRequest $request, int $organization, \App\Modules\Agents\AgentCallbacks $callbacks): JsonResponse
     {

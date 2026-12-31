@@ -58,6 +58,8 @@ Route::middleware(['web', 'auth:sanctum', \App\Modules\Identity\RequireCurrentSe
         ->whereNumber('organization')->name('softphone.caller-id');
     Route::get('organizations/{organization}/softphone/campaign-settings', [\App\Modules\Agents\SoftphoneController::class, 'campaignSettings'])
         ->whereNumber('organization')->name('softphone.campaign-settings');
+    Route::get('organizations/{organization}/softphone/dead-call-audio', [\App\Modules\Agents\SoftphoneController::class, 'deadCallAudio'])
+        ->whereNumber('organization')->name('softphone.dead-call-audio');
     Route::get('organizations/{organization}/softphone/callbacks', [\App\Modules\Agents\SoftphoneController::class, 'callbacks'])
         ->whereNumber('organization')->name('softphone.callbacks.index');
     Route::post('organizations/{organization}/softphone/callbacks', [\App\Modules\Agents\SoftphoneController::class, 'scheduleCallback'])

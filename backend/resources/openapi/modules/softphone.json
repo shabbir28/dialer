@@ -3263,7 +3263,15 @@
                             "comments_all_tabs",
                             "dial_prefix",
                             "manual_dial_prefix",
-                            "manual_dial_off"
+                            "manual_dial_off",
+                            "dead_max",
+                            "dead_max_dispo",
+                            "dead_to_dispo",
+                            "customer_gone_seconds",
+                            "dead_trigger_action",
+                            "dead_trigger_seconds",
+                            "dead_trigger_repeat",
+                            "dead_trigger_filename"
                           ],
                           "properties": {
                             "per_call_notes": {
@@ -3506,6 +3514,30 @@
                                 "user"
                               ],
                               "description": "Why manual dialing is off: campaign (the campaign's Manual Dial Override, also for the agents of its user groups) or user (the agent's own setting); empty while it is allowed."
+                            },
+                            "dead_max": {
+                              "type": "string"
+                            },
+                            "dead_max_dispo": {
+                              "type": "string"
+                            },
+                            "dead_to_dispo": {
+                              "type": "string"
+                            },
+                            "customer_gone_seconds": {
+                              "type": "string"
+                            },
+                            "dead_trigger_action": {
+                              "type": "string"
+                            },
+                            "dead_trigger_seconds": {
+                              "type": "string"
+                            },
+                            "dead_trigger_repeat": {
+                              "type": "string"
+                            },
+                            "dead_trigger_filename": {
+                              "type": "string"
                             }
                           },
                           "description": "Null unless the member's campaign was saved on the VICIdial campaign screens or the member has VICIdial user settings."
@@ -3526,6 +3558,62 @@
                     }
                   },
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkspaceError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkspaceError404"
+          },
+          "419": {
+            "$ref": "#/components/responses/WorkspaceError419"
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization}/softphone/dead-call-audio": {
+      "parameters": [
+        {
+          "name": "organization",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Play the dead call audio of the member's campaign",
+        "description": "The Audio Library clip chosen as Dead Call Trigger Audio on the member's campaign (when the Dead Call Trigger Action plays audio), as audio/wav. The agent's screen plays it when the customer has hung up and the call stays in wrap-up for Dead Call Trigger Seconds. 404 when the campaign chose none.",
+        "operationId": "readSoftphoneDeadCallAudio",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The clip",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "audio/wav": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }

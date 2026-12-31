@@ -55,6 +55,56 @@ final class CampaignAgentSettingsTest extends WorkspaceTestCase
         $this->postJson($base.'/softphone/calls', ['client_ref' => (string) Str::uuid(), 'transferred_to' => str_repeat('a', 61)] + $call)->assertUnprocessable();
     }
 
+    public function test_dead_call_settings_reach_the_softphone_with_their_status_and_only_the_campaigns_own_audio(): void
+    {
+        [$super, $org] = $this->member();
+        $this->asMember($super);
+        $base = '/api/v1/organizations/'.$org->id;
+        $wave = 'RIFF'.pack('V', 36 + 8).'WAVEfmt '.pack('VvvVVvv', 16, 1, 1, 8000, 16000, 2, 16).'data'.pack('V', 8).str_repeat("\x01\x00", 4);
+        $clip = DB::table('configuration_records')->insertGetId(['organization_id' => $org->id, 'kind' => 'audio-library', 'name' => 'Customer gone', 'version' => 1,
+            'fields' => '{}', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('local_audio_clips')->insert(['record_id' => $clip, 'pcm_wave' => base64_encode($wave)]);
+        [, $other] = $this->member();
+        $foreign = DB::table('configuration_records')->insertGetId(['organization_id' => $other->id, 'kind' => 'audio-library', 'name' => 'Theirs', 'version' => 1,
+            'fields' => '{}', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('local_audio_clips')->insert(['record_id' => $foreign, 'pcm_wave' => base64_encode($wave)]);
+        $vici = $this->postJson($base.'/campaigns', ['code' => 'DEAD', 'name' => 'Dead', 'kind' => 'outreach', 'options' => ['vicidial' => [
+            'dead_max' => '45', 'dead_max_dispo' => 'DCMX', 'customer_gone_seconds' => '20', 'dead_trigger_action' => 'AUDIO', 'dead_trigger_seconds' => '15',
+            'dead_trigger_repeat' => 'REPEAT_AUDIO', 'dead_trigger_filename' => (string) $clip]]])->assertCreated()->json('data.id');
+        $agent = User::find($this->postJson('/api/v1/identity/users', ['name' => 'Agent', 'email' => 'dead.'.Str::lower(Str::random(6)).'@goconnectivo.com',
+            'password' => 'Agent-12345678', 'role' => 'team_lead', 'organization_id' => $org->id])->assertCreated()->json('data.id'));
+        $this->putJson($base.'/campaign-assignments/'.$agent->id, ['campaign_ids' => [$vici]])->assertOk();
+
+        $this->asMember($agent);
+        $settings = $this->getJson($base.'/softphone/campaign-settings')->assertOk()->json('data.settings');
+        $this->assertSame(['45', 'DCMX', '20', 'AUDIO', '15', 'REPEAT_AUDIO', (string) $clip], [$settings['dead_max'], $settings['dead_max_dispo'], $settings['customer_gone_seconds'],
+            $settings['dead_trigger_action'], $settings['dead_trigger_seconds'], $settings['dead_trigger_repeat'], $settings['dead_trigger_filename']]);
+        $audio = $this->get($base.'/softphone/dead-call-audio')->assertOk();
+        $this->assertSame('audio/wav', $audio->headers->get('Content-Type'));
+        $this->assertSame($wave, $audio->getContent());
+        // A dead call saved by Dead Call Max Seconds carries the campaign's status.
+        $call = ['client_ref' => (string) Str::uuid(), 'direction' => 'outbound', 'number' => '15550001111', 'outcome' => 'completed', 'hangup_party' => 'customer',
+            'duration_seconds' => 12, 'started_at' => '2026-12-11T09:00:00Z', 'disposition' => null, 'notes' => null, 'transferred_to' => null];
+        $this->postJson($base.'/softphone/calls', $call + ['auto_status' => 'dcmx'])->assertCreated()->assertJsonPath('data.disposition', 'DCMX');
+
+        // Only the campaign's own clip, of its own workspace, and only while the trigger plays audio.
+        $this->asMember($super);
+        $row = collect($this->getJson($base.'/campaigns?per_page=100')->json('data'))->firstWhere('id', $vici);
+        $options = $row['configuration']['options'];
+        $options['vicidial']['dead_trigger_filename'] = (string) $foreign;
+        $this->patchJson($base.'/campaigns/'.$vici, ['options' => $options, 'expected_revision' => $row['configuration']['revision']])->assertOk();
+        $this->asMember($agent);
+        $this->get($base.'/softphone/dead-call-audio')->assertNotFound();
+        $this->asMember($super);
+        $row = collect($this->getJson($base.'/campaigns?per_page=100')->json('data'))->firstWhere('id', $vici);
+        $options = $row['configuration']['options'];
+        $options['vicidial']['dead_trigger_filename'] = (string) $clip;
+        $options['vicidial']['dead_trigger_action'] = 'DISABLED';
+        $this->patchJson($base.'/campaigns/'.$vici, ['options' => $options, 'expected_revision' => $row['configuration']['revision']])->assertOk();
+        $this->asMember($agent);
+        $this->get($base.'/softphone/dead-call-audio')->assertNotFound();
+    }
+
     public function test_manual_dial_filter_limits_manual_calls_to_the_campaigns_lead_lists(): void
     {
         [$super, $org] = $this->member();

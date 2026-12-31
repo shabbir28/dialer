@@ -91,7 +91,8 @@ final class SoftphoneCallController
                     if ($auto !== null) {
                         // Only the statuses the campaign itself sets are accepted here.
                         $effective = $this->settings->effective($actor, $organization);
-                        $allowed = array_filter([$effective['settings']['dispo_max_dispo'] ?? '', $effective['settings']['disable_dispo_status'] ?? '']);
+                        $allowed = array_filter([$effective['settings']['dispo_max_dispo'] ?? '', $effective['settings']['disable_dispo_status'] ?? '',
+                            $effective['settings']['dead_max_dispo'] ?? '']);
                         if (! in_array(strtoupper($auto), array_map('strtoupper', $allowed), true)) {
                             throw \Illuminate\Validation\ValidationException::withMessages(['auto_status' => ['This status is not set by your campaign.']]);
                         }

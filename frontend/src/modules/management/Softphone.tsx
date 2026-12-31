@@ -979,13 +979,34 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     const timer = window.setInterval(() => setInWrap(Math.floor((Date.now() - started) / 1000)), 1000)
     return () => window.clearInterval(timer)
   }, [phase, call?.ref, call?.outcome]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Dead call (VICIdial): the customer hung up and the agent is still on the call's wrap-up. Dead Call Max Seconds saves it with
+  // the campaign's Dead Call Max Status; Customer Gone Warning Seconds shows a warning; the Dead Call Trigger plays its audio.
+  const dead = phase === 'wrapup' && call?.outcome === 'completed' && call?.hangupParty === 'customer'
+  const deadMax = Number(rules?.dead_max ?? 0)
+  const goneAfter = Number(rules?.customer_gone_seconds ?? 0)
   useEffect(() => {
     if (phase !== 'wrapup' || !call?.outcome || saving || autoSaved.current === call.ref) return
     // The agent took the waiting call: this one is saved now so the next one connects at once.
     if (switching.current) { switching.current = false; autoSaved.current = call.ref; void save(rules?.dispo_max_dispo || rules?.disable_dispo_status || undefined, true); return }
     if (dispoMode === 'DISPO_DISABLED') { autoSaved.current = call.ref; void save() }
+    else if (dead && deadMax > 0 && inWrap >= deadMax) { autoSaved.current = call.ref; void save(rules?.dead_max_dispo || 'DCMX') }
     else if (dispoMax > 0 && inWrap >= dispoMax) { autoSaved.current = call.ref; void save(rules?.dispo_max_dispo || undefined) }
-  }, [phase, call?.ref, call?.outcome, dispoMode, dispoMax, inWrap, saving]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [phase, call?.ref, call?.outcome, dispoMode, dispoMax, dead, deadMax, inWrap, saving]) // eslint-disable-line react-hooks/exhaustive-deps
+  const deadPlayed = useRef(0)
+  useEffect(() => {
+    const action = rules?.dead_trigger_action ?? 'DISABLED'
+    const every = Number(rules?.dead_trigger_seconds ?? 0)
+    if (!dead || !action.includes('AUDIO') || every <= 0 || inWrap <= 0 || inWrap % every !== 0 || deadPlayed.current === inWrap) return
+    const repeat = rules?.dead_trigger_repeat === 'REPEAT_ALL' || rules?.dead_trigger_repeat === 'REPEAT_AUDIO'
+    if (inWrap !== every && !repeat) return
+    deadPlayed.current = inWrap
+    // The campaign's clip (Dead Call Trigger Audio); a short alert when it has none or it cannot play.
+    if (/^\d+$/.test(rules?.dead_trigger_filename ?? '')) {
+      const audio = new Audio(base + '/dead-call-audio')
+      audio.play().catch(() => play([660, 520], 180))
+    } else play([660, 520], 180)
+  }, [dead, inWrap]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!dead) deadPlayed.current = 0 }, [dead])
 
   useEffect(() => {
     if (!offerReady || !nextInbound || nextInbound.line !== lineId || pauseRequested.current) return
@@ -1157,6 +1178,9 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
             )}
             {idleLeft > 0 && idleLeft <= 30 && (
               <div className="phone-wrap phone-warn" role="alert">You will be signed out in {idleLeft}s ({idleKind === 'paused' ? 'paused too long' : 'idle too long'}).</div>
+            )}
+            {dead && goneAfter > 0 && inWrap >= goneAfter && (
+              <div className="phone-wrap phone-warn" role="alert">The customer hung up {inWrap}s ago. Choose a disposition to save the call{deadMax > inWrap ? ' (saved as ' + (rules?.dead_max_dispo || 'DCMX') + ' in ' + (deadMax - inWrap) + 's)' : ''}.</div>
             )}
             {wrapLeft > 0 && (
               <div className="phone-wrap" role="status">

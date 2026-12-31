@@ -473,7 +473,7 @@ function SafeHarborSelect({ field, value, onChange, disabled, builtIn = 'safe-ha
   const clips = useQuery({ queryKey: ['safe-harbor-clips', url], enabled: !!orgId, staleTime: 60_000, retry: false,
     queryFn: ({ signal }) => readDirectory<{ id: number; name: string }>(url, signal) })
   const list = clips.data ?? []
-  const known = value === builtIn || list.some((c) => String(c.id) === value)
+  const known = (value === builtIn && builtIn !== '') || list.some((c) => String(c.id) === value)
   return (
     <select aria-label={field.label} value={known ? value : builtIn} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
       <option value={builtIn}>{builtInLabel}</option>
@@ -500,6 +500,7 @@ function DropGroupSelect({ field, value, onChange, disabled }: { field: ViciFiel
 function Control({ field, value, onChange, disabled, choices }: { field: ViciField; value: string; onChange: (value: string) => void; disabled?: boolean; choices?: string[] }) {
   if (field.key === 'local_call_time' && !choices) return <CallTimeSelect field={field} value={value} onChange={onChange} disabled={disabled} />
   if (field.key === 'safe_harbor_audio' && !choices) return <SafeHarborSelect field={field} value={value} onChange={onChange} disabled={disabled} />
+  if (field.key === 'dead_trigger_filename' && !choices) return <SafeHarborSelect field={field} value={value} onChange={onChange} disabled={disabled} builtIn="" builtInLabel="None (alert tone)" />
   if (field.key === 'am_message_exten' && !choices) return <SafeHarborSelect field={field} value={value} onChange={onChange} disabled={disabled} builtIn="am-message" builtInLabel="Built-in message (courtesy call)" />
   if ((field.key === 'drop_inbound_group' || field.key === 'amd_inbound_group') && !choices) return <DropGroupSelect field={field} value={value} onChange={onChange} disabled={disabled} />
   if (field.type === 'choice' || choices) {
