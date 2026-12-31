@@ -254,16 +254,13 @@ export function Leads() {
   const campaignCards=[...cardMap.values()].sort((a,b)=>a.key==='none'?1:b.key==='none'?-1:a.name.localeCompare(b.name))
   const picked=campaignCards.some(card=>card.key===campaignPick)?campaignPick:''
   const shownRows=picked?rows.filter(row=>campaignOf(row).key===picked):rows
-  const percent=(part:number,whole:number)=>whole>0?Math.min(100,Math.round(part/whole*100)):0
   const kpiCard=(card:CampaignCard,all=false)=>{
     const on=all?picked==='':picked===card.key
     return <button key={card.key} type="button" className={'ll-kpi'+(on?' on':'')} aria-pressed={on}
       title={all?'Show the lists of every campaign':'Show only the lists of '+card.name}
       onClick={()=>setCampaignPick(all||on?'':card.key)}>
       <span className="ll-kpi-name">{card.name}</span>
-      <span className="ll-kpi-value"><b>{card.leads.toLocaleString()}</b> leads</span>
-      <span className="ll-kpi-bar" aria-hidden="true"><i style={{width:percent(card.dialed,card.leads)+'%'}}/></span>
-      <span className="ll-kpi-meta">{count(card.lists,'list','lists')} · {card.dialing} dialing · {percent(card.dialed,card.leads)}% dialed</span>
+      <span className="ll-kpi-count"><b>{card.lists.toLocaleString()}</b> {card.lists===1?'list':'lists'}</span>
     </button>
   }
   const prefs=preferences.data?.settings
