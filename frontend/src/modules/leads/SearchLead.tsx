@@ -1,5 +1,5 @@
 import { Pagination } from '../../Pagination'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Download, Search, Layers3, FilePlus2 } from 'lucide-react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
@@ -87,8 +87,14 @@ function CallsTable({ rows, org, recordingsOnly = false }: { rows: CallMatch[]; 
   </div>
 }
 
-/** VICIdial's Lead Search box order. */
-const formOrder = ['vendor_lead_code', 'phone_number', 'alt_phone_search', 'lead_id', 'status', 'list_id', 'user', 'owner', 'first_name', 'last_name', 'email', 'alt_phone', 'city', 'state', 'zip', 'address']
+/** VICIdial's Lead Search Options: each group has its own Submit and searches by its own boxes only. */
+const searchGroups: string[][] = [['vendor_lead_code'], ['phone_number', 'alt_phone_search'], ['lead_id'], ['status', 'list_id', 'user', 'owner'], ['first_name', 'last_name'], ['email']]
+/** VICIdial's Log Search Options: a lead's calls by its Lead ID, or the calls with a number. */
+const logGroups: string[][] = [['log_lead_id'], ['log_phone']]
+const boxLabel: Record<string, string> = {
+  vendor_lead_code: 'Vendor ID (vendor lead code)', phone_number: 'Phone', alt_phone_search: 'Alt. Phone search', lead_id: 'Lead ID', status: 'Status',
+  list_id: 'List ID', user: 'User', owner: 'Owner', first_name: 'First', last_name: 'Last', email: 'Email', log_lead_id: 'Lead ID', log_phone: 'Phone Dialed',
+}
 const withoutLog = ({ log_phone: _log, ...rest }: Criteria) => rest
 export function SearchLead() {
   const { orgId, session } = useWorkspace()
@@ -102,11 +108,12 @@ export function SearchLead() {
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState('')
   const [inputError, setInputError] = useState('')
+  // A Log Search by Lead ID opens that lead's calls once it is found.
+  const [openCalls, setOpenCalls] = useState(false)
   const list = params.get('list')
   const lead = params.get('lead')
   const hopper = params.get('view') === 'hopper'
   const canReadHopper = ['campaigns.read', 'monitoring.read'].every(permission => session?.permissions.includes(permission))
-  const searchable = Object.entries(inputs).some(([key, value]) => key !== 'alt_phone_search' && value.trim())
   const requestSearch = (fields: Criteria, target: number, size: number, signal?: AbortSignal) => apiRequest<Result[]>(base + '/lead-search', {
     method: 'POST', body: JSON.stringify({ ...withoutLog(fields), view: 'workspace', page: target, per_page: size }), signal,
   })
@@ -130,28 +137,41 @@ export function SearchLead() {
   const callRows = calls.data?.data.calls ?? []
   const total = matches.data?.meta.total ?? 0
 
-  function submit(event: FormEvent) {
+  useEffect(() => {
+    if (!openCalls || !matches.isSuccess) return
+    setOpenCalls(false)
+    const only = matches.data.data.length === 1 ? matches.data.data[0] : undefined
+    if (only) setParams({ list: String(only.workspace.list_id), lead: String(only.id), tab: 'calls' })
+  }, [openCalls, matches.isSuccess, matches.data, setParams])
+
+  /** One group's Submit: only that group's boxes are searched, as on VICIdial. */
+  function submit(event: FormEvent, keys: string[]) {
     event.preventDefault()
-    if (!searchable) return
     const fields: Criteria = {}
-    for (const [key, raw] of Object.entries(inputs)) {
-      const value = raw.trim()
+    const log = keys[0] === 'log_lead_id'
+    for (const key of keys) {
+      const value = (inputs[key] ?? '').trim()
       if (!value) continue
-      if (key === 'lead_id' || key === 'list_id') {
+      if (key === 'lead_id' || key === 'list_id' || key === 'log_lead_id') {
         const id = Number(value)
         if (!/^\d+$/.test(value) || !Number.isSafeInteger(id) || id < 1) {
-          setInputError(key === 'lead_id' ? 'Enter a valid positive Lead ID.' : 'Enter a valid List ID.')
+          setInputError(key === 'list_id' ? 'Enter a valid List ID.' : 'Enter a valid positive Lead ID.')
           return
         }
-        fields[key] = id
+        fields[key === 'log_lead_id' ? 'lead_id' : key] = id
       } else if (key === 'alt_phone_search') {
         if (value === 'Yes') fields.alt_phone_search = true
       } else {
         fields[key] = value
       }
     }
+    if (!Object.keys(fields).some(key => key !== 'alt_phone_search')) {
+      setInputError('Fill in a box of this group first.')
+      return
+    }
     setInputError('')
     setExportError('')
+    setOpenCalls(log)
     if (JSON.stringify(fields) === JSON.stringify(criteria) && page === 1) void matches.refetch()
     else {
       setPage(1)
@@ -184,9 +204,28 @@ export function SearchLead() {
     }
   }
 
+  const box = (key: string) => key === 'alt_phone_search'
+    ? <select aria-label={boxLabel[key]} value={inputs[key] ?? 'No'} onChange={event => setInputs(previous => ({ ...previous, [key]: event.target.value }))}>
+        <option>No</option><option>Yes</option></select>
+    : <input aria-label={boxLabel[key]} value={inputs[key] ?? ''} autoComplete="off" maxLength={100}
+        type={key === 'phone_number' || key === 'log_phone' ? 'tel' : key === 'email' ? 'email' : 'text'}
+        inputMode={['lead_id', 'list_id', 'log_lead_id'].includes(key) ? 'numeric' : undefined}
+        className={['status', 'lead_id', 'log_lead_id', 'vendor_lead_code'].includes(key) ? 'ls-short' : undefined}
+        onChange={event => { setInputs(previous => ({ ...previous, [key]: event.target.value })); setInputError('') }}/>
+  const labelOf = (key: string) => ['phone_number', 'first_name', 'last_name', 'email', 'lead_id'].includes(key)
+    ? relabel(display, labelSetting[key as keyof typeof leadFields], boxLabel[key]!) : boxLabel[key]!
+  // A plain function, not a component: the boxes keep their focus while typing.
+  const searchSection = (title: string, groups: string[][]) => <section className="ls-section" aria-label={title}>
+    <h2>{title}:</h2>
+    {groups.map(keys => <form key={keys.join()} role="search" className="ls-group" onSubmit={event => submit(event, keys)}>
+      <div className="ls-rows">{keys.map(key => <label key={key} className="ls-row"><span>{labelOf(key)}:</span>{box(key)}</label>)}</div>
+      <div className="ls-submit"><Button type="submit" disabled={matches.isFetching}>Submit</Button></div>
+    </form>)}
+  </section>
+
   if (hopper) return <LeadHopper organization={base} allowed={canReadHopper} back={() => setParams({})}/>
   if (list && lead && /^\d+$/.test(list) && /^\d+$/.test(lead)) {
-    return <LeadDetail key={list+'-'+lead} url={base+'/lead-lists/'+list+'/records/'+lead} back={() => setParams({})}/>
+    return <LeadDetail key={list+'-'+lead} url={base+'/lead-lists/'+list+'/records/'+lead} back={() => setParams({})} startOn={params.get('tab') === 'calls' ? 'Calls' : undefined}/>
   }
 
   return <section className="lead-search-workspace">
@@ -204,41 +243,11 @@ export function SearchLead() {
     ]}/>}
     {exportError && <ErrorState message={exportError}/>}
     {total > 1000 && <p className="lead-search-note">Refine your search to export up to 1,000 matches.</p>}
-    {!criteria && <form role="search" aria-labelledby="lead-criteria" className="panel lead-search-form" onSubmit={submit}>
-      <header><h2 id="lead-criteria">Search criteria</h2></header>
-      <div className="lead-search-fields">
-        {formOrder.map(key => key === 'alt_phone_search' ?
-          <Field key={key} label="Alt. phone search">
-            <select value={inputs[key] ?? 'No'} onChange={event => setInputs(previous => ({ ...previous, [key]: event.target.value }))}>
-              <option>No</option><option>Yes</option>
-            </select>
-          </Field> :
-          <Field key={key} label={key in leadFields ? relabel(display, labelSetting[key as keyof typeof leadFields], leadFields[key as keyof typeof leadFields]) : (vicidialFields[key] ?? key)}>
-            <input value={inputs[key] ?? ''} type={key.endsWith('phone') || key === 'phone_number' ? 'tel' : 'text'}
-              inputMode={key === 'lead_id' || key === 'list_id' ? 'numeric' : undefined} autoComplete="off" maxLength={100}
-              onChange={event => { setInputs(previous => ({ ...previous, [key]: event.target.value })); setInputError('') }}/>
-          </Field>)}
-        <fieldset className="lead-search-log">
-          <legend>Log search options</legend>
-          <Field label="Phone dialed"><input value={inputs.log_phone ?? ''} type="tel" autoComplete="off" maxLength={40}
-            onChange={event => { setInputs(previous => ({ ...previous, log_phone: event.target.value })); setInputError('') }}/></Field>
-        </fieldset>
-        <details className="lead-search-reference">
-          <summary>Search by subject reference or list name</summary>
-          <Field label="Subject reference or list name"><input value={inputs.q ?? ''} minLength={2} maxLength={100}
-            onChange={event => setInputs(previous => ({ ...previous, q: event.target.value }))}/></Field>
-        </details>
-      </div>
-      {inputError && <ErrorState message={inputError}/>}
-      <footer className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" disabled={!searchable || matches.isFetching}>
-          <Search size={15} aria-hidden/>{matches.isFetching ? 'Searching…' : 'Search'}
-        </Button>
-        {(searchable || criteria) && <Button onClick={() => {
-          setInputs({}); setCriteria(null); setPage(1); setInputError(''); setExportError('')
-        }}>Clear</Button>}
-      </footer>
-    </form>}
+    {!criteria && <div className="ls-page">
+      {searchSection('Lead Search Options', searchGroups)}
+      {searchSection('Log Search Options', logGroups)}
+      {inputError && <p className="ls-error" role="alert">{inputError}</p>}
+    </div>}
     {criteria && callRows.length > 0 && <section className="panel" aria-label="Calls with this number">
       <header className="panel-heading"><h2>Calls with this number</h2>{!!calls.data?.data.live && <Status tone="good">On a call now</Status>}</header>
       <CallsTable rows={callRows} org={orgId}/>
@@ -274,9 +283,9 @@ export function SearchLead() {
 type DetailTab = 'Overview' | 'Contact details' | 'Custom data' | 'Calls' | 'Recordings' | 'Notes' | 'Consent' | 'Edit history'
 const detailTabs: DetailTab[] = ['Overview', 'Contact details', 'Calls', 'Recordings', 'Custom data', 'Notes', 'Consent', 'Edit history']
 
-function LeadDetail({ url, back }: { url: string; back: () => void }) {
+function LeadDetail({ url, back, startOn }: { url: string; back: () => void; startOn?: DetailTab }) {
   const display = useDisplaySettings()
-  const [tab, setTab] = useState<DetailTab>('Overview')
+  const [tab, setTab] = useState<DetailTab>(startOn ?? 'Overview')
   const listRoot = useLocation().pathname.startsWith('/tools/') ? '/tools/leads' : '/admin/leads'
   const lead = useQuery({ queryKey: ['lead-details', url], queryFn: ({ signal }) => apiRequest<LeadDetails>(url, { signal }) })
   const row = lead.data?.data
