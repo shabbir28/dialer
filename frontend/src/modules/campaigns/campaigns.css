@@ -253,3 +253,22 @@
 :root:root .vc-hub .vr-menu button.on::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 3px; background: var(--accent); }
 :root:root .vc-hub .vc-table :is(th, td) { padding-left: 7px; padding-right: 7px; }
 @media (max-width: 800px) { :root:root .vc-hub { grid-template-columns: minmax(0, 1fr); } }
+
+/* Campaigns Main's links (Show Campaigns | Add A New Campaign | Copy Campaign | Real-Time Campaigns Summary), as on VICIdial. */
+.vc-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); justify-self: start; }
+.vc-links button { border: 0; background: none; padding: 5px 12px; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--muted); border-radius: 6px; cursor: pointer; }
+.vc-links button + button { box-shadow: -1px 0 0 var(--line); border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.vc-links button:hover { color: var(--ink); }
+.vc-links button.on { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: none; }
+.vc-links button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.vc-summary { min-width: 0; }
+/* The listing fits beside the menu without scrolling sideways: slimmer number, bot and status cells. */
+:root:root .vc-hub .vc-table td.vc-dids { min-width: 0; width: 1%; max-width: 210px; }
+:root:root .vc-hub .vc-didbtns { flex-wrap: nowrap; }
+:root:root .vc-hub .vc-mini { padding: 3px 7px; font-size: 11px; white-space: nowrap; }
+:root:root .vc-hub .vc-bot-select { min-width: 0; width: 112px; }
+:root:root .vc-hub .vc-table td.vc-statuses { white-space: normal; max-width: 130px; overflow-wrap: anywhere; }
+:root:root .vc-hub .vc-table td.vc-name { min-width: 0; max-width: 150px; }
+/* Narrower screens: the number buttons show their icons only (their names stay in the tooltip), slimmer bot and status cells. */
+@media (max-width: 1560px) { :root:root .vc-hub .vc-didbtns .vc-mini span { display: none; } :root:root .vc-hub .vc-mini { padding: 4px 6px; } :root:root .vc-hub .vc-bot-select { width: 96px; } :root:root .vc-hub .vc-table td.vc-statuses { max-width: 96px; } :root:root .vc-hub .vc-table :is(th, td) { padding-left: 5px; padding-right: 5px; } }
+@media (max-width: 1400px) { :root:root .vc-hub .vc-bot-select { width: 84px; } :root:root .vc-hub .vc-table td.vc-name { max-width: 120px; } :root:root .vc-hub { grid-template-columns: 160px minmax(0, 1fr); } }
