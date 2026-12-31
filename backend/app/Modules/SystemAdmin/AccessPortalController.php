@@ -68,7 +68,8 @@ final class AccessPortalController
         if (TwoFactor::enabled($user) && ($code === '' || ! TwoFactor::check($user, $code))) {
             LoginHistory::record($request, $user->id, $code === '' ? 'code_requested' : 'code_failed');
 
-            return $this->page($peer, $code === '' ? 'Enter your two-step code too.' : 'That code is not valid.', false);
+            // The form has no code field; it shows one only to a super admin who switched two-step sign-in on.
+            return $this->page($peer, $code === '' ? 'Enter your two-step code too.' : 'That code is not valid.', false, 200, true);
         }
 
         $zone = \App\Modules\CallTimes\CallTimeSchedule::organizationZone((int) (DB::table('organization_memberships')->where('user_id', $user->id)->min('organization_id') ?? 0));
@@ -93,7 +94,7 @@ final class AccessPortalController
         return $this->page($peer, null, true);
     }
 
-    private function page(string $ip, ?string $message, bool $granted, int $status = 200): Response
+    private function page(string $ip, ?string $message, bool $granted, int $status = 200, bool $askCode = false): Response
     {
         $e = fn (string $text): string => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $body = $granted
@@ -103,7 +104,7 @@ final class AccessPortalController
               .'<form method="post" autocomplete="off">'
               .'<label>Super admin email<input name="email" type="email" required maxlength="254" autocomplete="username" autofocus></label>'
               .'<label>Password<input name="password" type="password" required maxlength="255" autocomplete="current-password"></label>'
-              .'<label><span>Two-step code <small>(if you use it)</small></span><input name="code" inputmode="numeric" maxlength="32" autocomplete="one-time-code"></label>'
+              .($askCode ? '<label>Two-step code<input name="code" inputmode="numeric" maxlength="32" autocomplete="one-time-code" required></label>' : '')
               .'<button type="submit">Allow this network</button></form>';
         $refresh = $granted ? '<meta http-equiv="refresh" content="'.self::REDIRECT_SECONDS.';url=/sign-in">' : '';
         $html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
