@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
+import { Activity, List as ListIcon, Pencil, Plus, Search } from 'lucide-react'
 import { Button, EmptyState, ErrorState, Modal, PageHeader, Skeleton } from '../../ui'
 import { useWorkspace } from '../../workspace-context'
 import { ApiError, apiRequest } from '../../workspace-api'
@@ -55,43 +56,71 @@ export function Filters() {
   )
 }
 
-/** VICIdial's Filters screens: Show Filters, Add A New Filter and Modify, each filter being its Filter SQL. */
-export function FiltersPanel() {
+/**
+ * VICIdial's Filters screens: Show Filters, Add A New Filter and Modify, each filter being its Filter SQL. With a hopper, the
+ * live hopper is the third choice of the same row.
+ */
+export function FiltersPanel({ hopper }: { hopper?: ReactNode }) {
   const { orgId, session, organizations } = useWorkspace()
   const [params, setParams] = useSearchParams()
+  const [search, setSearch] = useState('')
   const base = '/api/v1/organizations/' + orgId + '/filters'
   const canEdit = !!session?.permissions.includes('leads.manage') && ['manager', 'owner'].includes(organizations.find((o) => o.id === orgId)?.role ?? '')
-  const view = params.get('view') ?? 'list'
+  const view = hopper && (params.get('view') === 'hopper' || params.get('tab') === 'hopper') ? 'hopper' : params.get('view') ?? 'list'
   const code = params.get('filter')
   const go = (next: Record<string, string>) => setParams(next)
   const list = useQuery({ queryKey: ['filters', orgId], enabled: !!orgId, queryFn: ({ signal }) => readDirectory<LeadFilter>(base, signal) })
   if (!orgId) return <EmptyState title="Select an organization" />
+  const needle = search.trim().toLowerCase()
+  const shown = (list.data ?? []).filter((f) => !needle || [f.code, f.name, f.sql ?? rulesToSql(f.rules)].some((v) => v.toLowerCase().includes(needle)))
   return (
     <div className="fl-page">
-      <nav className="vc-nav fl-nav" aria-label="Filter screens">
-        <button type="button" className={view === 'list' ? 'on' : ''} onClick={() => go({})}>Show Filters</button>
-        {canEdit && <button type="button" className={view === 'add' ? 'on' : ''} onClick={() => go({ view: 'add' })}>Add A New Filter</button>}
+      <nav className="fl-seg" aria-label="Filter screens">
+        <button type="button" className={view === 'list' || view === 'modify' ? 'on' : ''} aria-current={view === 'list' ? 'page' : undefined} onClick={() => go({})}>
+          <ListIcon size={15} aria-hidden="true" />Show Filters{list.data && <em>{list.data.length}</em>}
+        </button>
+        {canEdit && (
+          <button type="button" className={view === 'add' ? 'on' : ''} aria-current={view === 'add' ? 'page' : undefined} onClick={() => go({ view: 'add' })}>
+            <Plus size={15} aria-hidden="true" />Add A New Filter
+          </button>
+        )}
+        {hopper && (
+          <button type="button" className={view === 'hopper' ? 'on' : ''} aria-current={view === 'hopper' ? 'page' : undefined} onClick={() => go({ view: 'hopper' })}>
+            <Activity size={15} aria-hidden="true" />Hopper<span className="fl-live"><i aria-hidden="true" />live</span>
+          </button>
+        )}
       </nav>
-      {list.isPending ? <Skeleton /> : list.isError ? <ErrorState message={list.error.message} retry={() => void list.refetch()} />
+      {view === 'hopper' ? hopper
+        : list.isPending ? <Skeleton /> : list.isError ? <ErrorState message={list.error.message} retry={() => void list.refetch()} />
         : view === 'add' && canEdit ? <FilterForm key="new" base={base} orgId={orgId} onDone={(c) => go(c ? { view: 'modify', filter: c } : {})} />
         : view === 'modify' && code ? <Modify key={code} base={base} orgId={orgId} code={code} canEdit={canEdit} onDone={() => go({})} />
         : (
-          <div className="vc-card">
-            <div className="vc-card-head"><h2>Filter listings</h2><span className="vc-sub">{list.data.length} {list.data.length === 1 ? 'filter' : 'filters'}</span></div>
+          <div className="vc-card fl-listing">
+            <div className="fl-listing-head">
+              <h2>Filter listings</h2>
+              <label className="fl-search"><Search size={14} aria-hidden="true" />
+                <input aria-label="Find a filter" placeholder="Find by ID, name or SQL…" value={search} onChange={(e) => setSearch(e.target.value)} />
+              </label>
+            </div>
             <div className="vc-scroll">
-              <table className="vc-table">
-                <thead><tr><th>Filter ID</th><th>Filter Name</th><th>Admin Group</th><th>Filter SQL</th><th>Modify</th></tr></thead>
+              <table className="vc-table fl-table">
+                <thead><tr><th>Filter ID</th><th>Filter Name</th><th>Filter SQL</th><th aria-label="Modify" /></tr></thead>
                 <tbody>
-                  {list.data.length === 0 && <tr><td colSpan={5} className="vc-muted">No filters yet. {canEdit ? 'Add one with Add A New Filter.' : ''}</td></tr>}
-                  {list.data.map((f) => {
+                  {shown.length === 0 && (
+                    <tr><td colSpan={4} className="vc-muted">{needle ? 'No filter matches "' + search.trim() + '".' : 'No filters yet.' + (canEdit ? ' Add one with Add A New Filter.' : '')}</td></tr>
+                  )}
+                  {shown.map((f) => {
                     const sql = f.sql ?? rulesToSql(f.rules)
                     return (
-                      <tr key={f.code}>
-                        <td><button type="button" className="vc-link vc-code" onClick={() => go({ view: 'modify', filter: f.code })}>{f.code}</button></td>
-                        <td>{f.name}</td>
-                        <td>{f.user_group ?? '---ALL---'}</td>
-                        <td className="fl-sql-cell" title={sql}>{sql}</td>
-                        <td><button type="button" className="vc-link" onClick={() => go({ view: 'modify', filter: f.code })}>MODIFY</button></td>
+                      <tr key={f.code} onClick={() => go({ view: 'modify', filter: f.code })}>
+                        <td><button type="button" className="fl-code" onClick={(e) => { e.stopPropagation(); go({ view: 'modify', filter: f.code }) }}>{f.code}</button></td>
+                        <td className="fl-name">{f.name}</td>
+                        <td><code className="fl-sql" title={sql}>{sql}</code></td>
+                        <td className="fl-act">
+                          <button type="button" className="fl-edit" onClick={(e) => { e.stopPropagation(); go({ view: 'modify', filter: f.code }) }}>
+                            <Pencil size={13} aria-hidden="true" />{canEdit ? 'Modify' : 'View'}
+                          </button>
+                        </td>
                       </tr>
                     )
                   })}
@@ -127,14 +156,13 @@ function FilterForm({ base, orgId, filter, canEdit = true, onDone }: { base: str
   const [code, setCode] = useState(filter?.code ?? '')
   const [name, setName] = useState(filter?.name ?? '')
   const [comments, setComments] = useState(filter?.comments ?? '')
-  const [group, setGroup] = useState(filter?.user_group_id ? String(filter.user_group_id) : '')
   const [sql, setSql] = useState(filter?.sql ?? (converted ? rulesToSql(filter.rules) : ''))
   const [listId, setListId] = useState('')
   const [deleting, setDeleting] = useState(false)
-  const teams = useQuery({ queryKey: ['filter-groups', orgId], queryFn: ({ signal }) => readDirectory<{ id: number; name: string }>(base.replace(/\/filters$/, '/teams'), signal) })
   const lists = useQuery({ queryKey: ['filter-lists', orgId], queryFn: ({ signal }) => readDirectory<{ id: number; name: string }>(base.replace(/\/filters$/, '/lead-lists'), signal) })
-  const body = { name, comments: comments || null, user_group_id: group ? Number(group) : null, sql }
-  const dirty = !filter || converted || name !== filter.name || (comments || null) !== filter.comments || (group ? Number(group) : null) !== filter.user_group_id || sql !== (filter.sql ?? '')
+  // Every admin sees every filter (VICIdial's ---ALL---); a filter keeps the admin group it may already have.
+  const body = { name, comments: comments || null, user_group_id: filter?.user_group_id ?? null, sql }
+  const dirty = !filter || converted || name !== filter.name || (comments || null) !== filter.comments || sql !== (filter.sql ?? '')
   const save = useMutation({
     mutationFn: async () => (await apiRequest<LeadFilter>(filter ? base + '/' + filter.code : base, { method: filter ? 'PUT' : 'POST',
       body: JSON.stringify(filter ? { expected_revision: filter.revision, ...body } : { code, ...body }) })).data,
@@ -158,12 +186,6 @@ function FilterForm({ base, orgId, filter, canEdit = true, onDone }: { base: str
         </Row>
         <Row label="Filter Name"><input aria-label="Filter Name" value={name} onChange={(e) => setName(e.target.value)} maxLength={30} disabled={!canEdit} required /></Row>
         <Row label="Filter Comments"><input aria-label="Filter Comments" value={comments} onChange={(e) => setComments(e.target.value)} maxLength={255} disabled={!canEdit} /></Row>
-        <Row label="Admin User Group">
-          <select aria-label="Admin User Group" value={group} onChange={(e) => setGroup(e.target.value)} disabled={!canEdit}>
-            <option value="">All Admin User Groups</option>
-            {teams.data?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </select>
-        </Row>
         <div className="vd-row fl-sql-row">
           <span className="vd-label">Filter SQL:</span>
           <span className="vd-value fl-sql-value">

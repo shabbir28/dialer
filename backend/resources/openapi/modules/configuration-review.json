@@ -3697,7 +3697,7 @@
           "hopper_target": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 100000
+            "maximum": 3000
           },
           "lead_order": {
             "type": "string",
@@ -4165,9 +4165,7 @@
                   "700",
                   "1000",
                   "2000",
-                  "3000",
-                  "4000",
-                  "5000"
+                  "3000"
                 ]
               },
               "use_auto_hopper": {

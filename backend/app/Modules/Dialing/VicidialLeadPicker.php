@@ -39,6 +39,61 @@ final class VicidialLeadPicker
     public function candidates(int $organization, int $campaign, array $lists, Builder $query, int $limit, ?CarbonImmutable $now = null): Collection
     {
         $now ??= CarbonImmutable::now();
+        $prepared = $this->eligible($organization, $campaign, $lists, $query, $now);
+        if ($prepared === null) {
+            return collect();
+        }
+        [$s, $condition, $live] = $prepared;
+        $random = $this->order($query, (string) $s['lead_order'], (string) $s['lead_order_secondary']);
+        $take = max($limit * 4, 40);
+        $rows = collect();
+        if ($random) {
+            // Random order: the list is entered at a random place and worked from there (sorting lakhs of leads at random is slow),
+            // and from the top when nothing is left after that place.
+            $span = \Illuminate\Support\Facades\DB::table('lead_records')->where('organization_id', $organization)->whereIn('list_id', $live)->selectRaw('min(id) as low, max(id) as high')->first();
+            if ($span !== null && $span->low !== null) {
+                $rows = (clone $query)->where('r.id', '>=', random_int((int) $span->low, (int) $span->high))->orderBy('r.id')->limit($take)->get(['r.id', 'r.attributes']);
+            }
+            if ($rows->isEmpty()) {
+                $rows = $query->orderBy('r.id')->limit($take)->get(['r.id', 'r.attributes']);
+            }
+        } else {
+            $rows = $query->limit($take)->get(['r.id', 'r.attributes']);
+        }
+
+        return $this->open($organization, $s, $condition, $rows, $now, $limit);
+    }
+
+    /**
+     * Of the given leads (in the hopper), those that still qualify now, in the given order: a lead whose status, list, filter or
+     * calling hours changed since it was loaded is left out.
+     *
+     * @param list<int> $ids
+     * @return Collection<int, object{id: int, attributes: string}>
+     */
+    public function stillEligible(int $organization, int $campaign, array $lists, Builder $query, array $ids, ?CarbonImmutable $now = null): Collection
+    {
+        $now ??= CarbonImmutable::now();
+        $prepared = $ids === [] ? null : $this->eligible($organization, $campaign, $lists, $query->whereIn('r.id', $ids), $now);
+        if ($prepared === null) {
+            return collect();
+        }
+        [$s, $condition] = $prepared;
+        $rows = $query->get(['r.id', 'r.attributes'])->keyBy('id');
+        $ordered = collect($ids)->map(fn (int $id) => $rows->get($id))->filter()->values();
+
+        return $this->open($organization, $s, $condition, $ordered, $now, count($ids));
+    }
+
+    /**
+     * Narrows the campaign's leads to those VICIdial's hopper would load: Dial Statuses, Lead Recycle, call limits, list expiry and
+     * the Lead Filter's SQL. Null when none of the lists can be dialed.
+     *
+     * @param list<int> $lists
+     * @return array{0: array<string, string>, 1: array<string, mixed>|null, 2: list<int>}|null
+     */
+    private function eligible(int $organization, int $campaign, array $lists, Builder $query, CarbonImmutable $now): ?array
+    {
         $engine = $this->settings->campaignEngine($organization, $campaign);
         $s = $engine['settings'];
         $dial = self::statuses((string) $s['dial_statuses']);
@@ -60,7 +115,7 @@ final class VicidialLeadPicker
             }
         }
         if ($live === []) {
-            return collect();
+            return null;
         }
         // When the lead's list was last reset (never: the beginning of time).
         $cut = "'-infinity'::timestamptz";
@@ -111,23 +166,20 @@ final class VicidialLeadPicker
         if ($condition !== null && $condition['sql'] !== null) {
             $query->whereRaw($condition['sql']);
         }
-        $random = $this->order($query, (string) $s['lead_order'], (string) $s['lead_order_secondary']);
-        $take = max($limit * 4, 40);
-        $rows = collect();
-        if ($random) {
-            // Random order: the list is entered at a random place and worked from there (sorting lakhs of leads at random is slow),
-            // and from the top when nothing is left after that place.
-            $span = \Illuminate\Support\Facades\DB::table('lead_records')->where('organization_id', $organization)->whereIn('list_id', $live)->selectRaw('min(id) as low, max(id) as high')->first();
-            if ($span !== null && $span->low !== null) {
-                $rows = (clone $query)->where('r.id', '>=', random_int((int) $span->low, (int) $span->high))->orderBy('r.id')->limit($take)->get(['r.id', 'r.attributes']);
-            }
-            if ($rows->isEmpty()) {
-                $rows = $query->orderBy('r.id')->limit($take)->get(['r.id', 'r.attributes']);
-            }
-        } else {
-            $rows = $query->limit($take)->get(['r.id', 'r.attributes']);
-        }
 
+        return [$s, $condition, $live];
+    }
+
+    /**
+     * The leads among $rows that an older condition-list Lead Filter and the Local Call Time allow now, at most $limit.
+     *
+     * @param array<string, string> $s
+     * @param array<string, mixed>|null $condition
+     * @param Collection<int, object> $rows
+     * @return Collection<int, object{id: int, attributes: string}>
+     */
+    private function open(int $organization, array $s, ?array $condition, Collection $rows, CarbonImmutable $now, int $limit): Collection
+    {
         $filter = $condition === null || $condition['sql'] !== null ? null : $condition['rules'];
         $callTime = (string) $s['local_call_time'];
         $zone = CallTimeSchedule::organizationZone($organization);
@@ -147,6 +199,12 @@ final class VicidialLeadPicker
         }
 
         return $found;
+    }
+
+    /** @return list<string> the campaign's Dial Statuses */
+    public function dialStatuses(int $organization, int $campaign): array
+    {
+        return self::statuses((string) $this->settings->forCampaign($organization, $campaign)['dial_statuses']);
     }
 
     /** @return list<string> the codes before the closing "-" (NEW when none are set) */

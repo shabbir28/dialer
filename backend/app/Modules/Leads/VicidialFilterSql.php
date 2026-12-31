@@ -19,7 +19,7 @@ use InvalidArgumentException;
  */
 final class VicidialFilterSql
 {
-    public const MAX_LENGTH = 60000;
+    public const MAX_LENGTH = 200000;
     private const MAX_DEPTH = 60;
     private const KEYWORDS = ['AND', 'OR', 'NOT', 'IN', 'LIKE', 'IS', 'NULL', 'BETWEEN', 'INTERVAL', 'TRUE', 'FALSE', 'XOR'];
     private const UNITS = ['SECOND', 'MINUTE', 'HOUR', 'DAY', 'WEEK', 'MONTH', 'YEAR'];

@@ -66,9 +66,10 @@ export const managementMenu = [
       ['/organizations', 'Organizations'],
       ['/organization-structure', 'Org Structure'],
       ['/time-clock', 'Time Clock'],
-      ['/security', 'Security'],
     ],
   },
+  // Who may reach the site at all: its own place in the sidebar, apart from users and roles.
+  { name: 'Security', links: [['/security', 'Security']] },
   {
     name: 'Admin',
     links: [

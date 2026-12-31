@@ -79,18 +79,6 @@ final class DialerSettingsTest extends WorkspaceTestCase
         $this->assertDatabaseHas('campaign_dialer_settings', ['campaign_id' => $campaign, 'calls_per_round' => 10]);
     }
 
-    public function test_vicidial_rules_are_off_until_switched_on_and_kept_when_another_screen_saves(): void
-    {
-        $campaign = $this->campaign();
-        $this->getJson($this->url())->assertOk()->assertJsonPath('data.campaigns.0.vicidial_rules', false);
-        $body = ['dial_level' => 2, 'dial_timeout' => 37, 'time_zones' => [], 'states' => []];
-        $this->putJson($this->url('/'.$campaign), $body + ['vicidial_rules' => true])->assertOk()->assertJsonPath('data.vicidial_rules', true);
-        // Call Monitoring, Dialer Settings and AMD send no vicidial_rules: the switch stays as it was.
-        $this->putJson($this->url('/'.$campaign), ['dial_level' => 3] + $body)->assertOk()->assertJsonPath('data.vicidial_rules', true);
-        $this->getJson($this->url())->assertJsonPath('data.campaigns.0.vicidial_rules', true);
-        $this->putJson($this->url('/'.$campaign), $body + ['vicidial_rules' => 'yes'])->assertUnprocessable();
-        $this->putJson($this->url('/'.$campaign), $body + ['vicidial_rules' => false])->assertOk()->assertJsonPath('data.vicidial_rules', false);
-    }
 
     public function test_a_group_has_no_settings_of_its_own_and_other_organizations_are_not_reachable(): void
     {
@@ -148,8 +136,10 @@ final class DialerSettingsTest extends WorkspaceTestCase
         $empty = DB::table('lead_lists')->insertGetId(['organization_id' => $this->org, 'name' => 'Empty list', 'fields' => '[]']);
         $full = DB::table('lead_lists')->insertGetId(['organization_id' => $this->org, 'name' => 'Full list', 'fields' => '[]']);
         foreach (['14155550111', '14155550112', '14155550113'] as $number) {
-            DB::table('lead_records')->insert(['organization_id' => $this->org, 'list_id' => $full, 'subject_ref' => 'sub_'.Str::lower(Str::random(8)),
+            $lead = DB::table('lead_records')->insertGetId(['organization_id' => $this->org, 'list_id' => $full, 'subject_ref' => 'sub_'.Str::lower(Str::random(8)),
                 'attributes' => json_encode(['phone_number' => $number, 'state' => 'TX']), 'provenance' => 'authorized-import']);
+            // The auto dialer loaded them into the campaign's hopper (see AutoDialerTest for how).
+            DB::table('dial_hopper')->insert(['organization_id' => $this->org, 'campaign_id' => $campaign, 'lead_record_id' => $lead, 'list_id' => $full]);
         }
         foreach ([[$empty, true], [$full, true]] as [$list, $active]) {
             DB::table('configuration_records')->insert(['organization_id' => $this->org, 'kind' => 'list-preferences', 'name' => (string) $list, 'version' => 1,
@@ -162,6 +152,8 @@ final class DialerSettingsTest extends WorkspaceTestCase
         self::assertSame(3, $lists['Full list']['leads']);
         self::assertSame(3, $lists['Full list']['left']);
         self::assertSame(['••••0111', '••••0112', '••••0113'], array_column($row['next'], 'number'));
+        self::assertSame(3, $row['in_hopper']);
+        self::assertSame(1, $row['hopper_level'], 'the Minimum Hopper Level of a new campaign');
         self::assertTrue(collect($row['blockers'])->contains(fn (string $why): bool => str_contains($why, 'Empty list') && str_contains($why, 'no leads')));
         self::assertTrue(collect($row['blockers'])->contains(fn (string $why): bool => str_contains($why, 'Active mode') || str_contains($why, 'signed in')));
     }

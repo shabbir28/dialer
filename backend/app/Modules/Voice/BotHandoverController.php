@@ -15,7 +15,7 @@ use RuntimeException;
 
 /**
  * The bot tells the application it is done talking: "the customer of this number wants an agent". The customer's call is then moved
- * from the bot into the workspace queue, which rings the free Active agent. The bot is known by its token and by the IP it calls from.
+ * from the bot into its campaign's queue (or the workspace queue for a customer the dialer did not call), which rings the free Active agent. The bot is known by its token and by the IP it calls from.
  */
 final class BotHandoverController
 {
@@ -44,8 +44,9 @@ final class BotHandoverController
             return ApiResponse::error($request, 404, 'no_active_call', 'No answered call of this number is with the bot.');
         }
         [$channel, $callId] = $found;
+        $queue = $this->queueFor($organization, $number);
         try {
-            $this->provider->perform($organization, 'queue-transfer', ['channel' => $channel, 'queue' => 'org'.$organization.'support']);
+            $this->provider->perform($organization, 'queue-transfer', ['channel' => $channel, 'queue' => $queue]);
         } catch (RuntimeException) {
             return ApiResponse::error($request, 409, 'handover_failed', 'The call server did not accept the hand-over.');
         }
@@ -53,7 +54,21 @@ final class BotHandoverController
             'customer_tail' => substr($number, -10), 'created_at' => now()]);
         Log::info('bot.handover', ['organization' => $organization, 'bot' => (int) $bot->id]);
 
-        return ApiResponse::success($request, ['handed_over' => true, 'queue' => 'org'.$organization.'support']);
+        return ApiResponse::success($request, ['handed_over' => true, 'queue' => $queue]);
+    }
+
+    /**
+     * The queue a handed-over customer waits in: the auto-dialed customer's campaign queue (its own agents only, as VICIdial routes
+     * a campaign's calls), else the workspace queue.
+     */
+    private function queueFor(int $organization, string $number): string
+    {
+        $digits = preg_replace('/\D/', '', $number) ?? '';
+        $campaign = strlen($digits) < 7 ? null : DB::table('auto_dial_attempts')->where('organization_id', $organization)->whereIn('outcome', ['placed', 'answered', 'no_answer'])
+            ->whereRaw('right(number, 10) = ?', [substr($digits, -10)])->where('created_at', '>', now()->subHours(2))->orderByDesc('id')->value('campaign_id');
+
+        return $campaign === null ? 'org'.$organization.'support'
+            : \App\Modules\Dialing\CampaignDialerSettings::queueName($organization, \App\Modules\Dialing\CampaignDialerSettings::root($organization, (int) $campaign));
     }
 
     /** @return array{string, int}|null the carrier-side channel and the call of the newest answered call to this number that is still up */

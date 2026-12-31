@@ -1,6 +1,6 @@
 # Site IP access
 
-Super Admin manages one site-wide policy under **Access → Security**. The initial policy is off. Add the public addresses used by your office, VPN and API clients, click **Allow my IP**, select **Restrict access to listed IPs**, then **Save changes**. Changes apply to the next request, including existing sessions. Users still sign in with their normal permissions. People on a blocked network need an administrator on an allowed network to enroll them.
+Super Admin manages one site-wide policy under **Security** in the sidebar. The initial policy is off. Add the public addresses used by your office, VPN and API clients, click **Allow my IP**, select **Restrict access to listed IPs**, then **Save changes**. Changes apply to the next request, including existing sessions. Users still sign in with their normal permissions. People on a blocked network need an administrator on an allowed network to enroll them.
 
 Each entry is one IPv4 or IPv6 address. The form accepts up to 128. A shared office NAT appears as one address. IPv4 and IPv6 egress addresses can differ. The server normalizes equivalent addresses, prevents the editor from locking out their current IP and rejects concurrent edits based on a stale revision.
 
