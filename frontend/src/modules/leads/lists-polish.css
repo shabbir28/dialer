@@ -144,3 +144,9 @@
 :root:root .leads-hub .ll-table td[data-column=campaign] .ll-stack { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
 :root:root .leads-hub .ll-table td[data-column=campaign] .ll-subrow { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 :root:root .leads-hub .list-workspace .ll-table table td[data-column=campaign] select:not(.ll-subselect) { height: 26px !important; min-height: 26px !important; }
+:root:root .leads-hub .list-workspace .ll-table table td[data-column=active] { min-width: 172px; white-space: nowrap; }
+:root:root .leads-hub .ll-table td[data-column=active] .ll-stack.ll-inline { gap: 8px; }
+:root:root .leads-hub .list-workspace .ll-table table td[data-column=active] select.ll-subselect { min-width: 72px; }
+:root:root .leads-hub .list-workspace .ll-table table td[data-column=campaign] { padding-left: 12px; }
+@media (max-width: 1440px) { :root:root .leads-hub .list-workspace .ll-table table td[data-column=campaign] select:not(.ll-subselect) { width: 112px; max-width: 112px; } :root:root .leads-hub .list-workspace .ll-table table td[data-column=leads] .ll-progress { min-width: 90px; } }
+@media (max-width: 1440px) { :root:root .leads-hub .list-workspace .ll-table table td[data-column=id] { min-width: 130px; max-width: 200px; } :root:root .leads-hub .list-workspace .ll-table table :is(th, td) { padding-left: 5px; padding-right: 5px; } :root:root .leads-hub .ll-table td[data-column=campaign] .ll-subrow { gap: 4px; } }
