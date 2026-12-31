@@ -37,15 +37,16 @@ export function useAutoLead(base: string, extensionId: number | undefined, activ
   }, [active, base, extensionId])
 }
 
-export function AutoDialMode({ mode, disabled, activeDisabled, pauseDisabled, onChange }: {
-  mode: DialMode; disabled: boolean; activeDisabled: boolean; pauseDisabled: boolean; onChange: (mode: DialMode) => void
+export function AutoDialMode({ mode, disabled, activeDisabled, pauseDisabled, manualHidden = false, onChange }: {
+  mode: DialMode; disabled: boolean; activeDisabled: boolean; pauseDisabled: boolean; manualHidden?: boolean; onChange: (mode: DialMode) => void
 }) {
   return <div className="phone-line phone-mode">
     <label htmlFor="softphone-mode">Dial mode</label>
     <select id="softphone-mode" aria-describedby="softphone-mode-reason" value={mode} disabled={disabled}
       onChange={event => onChange(event.target.value as DialMode)}>
       <option value="active" disabled={activeDisabled}>Active</option>
-      <option value="manual">Manual</option>
+      {/* With manual dialing off (campaign or user setting) there is no Manual mode: Active or Pause, as on VICIdial. */}
+      {(!manualHidden || mode === 'manual') && <option value="manual" disabled={manualHidden}>Manual</option>}
       <option value="pause" disabled={pauseDisabled}>Pause</option>
     </select>
   </div>

@@ -119,3 +119,15 @@
 :root:root .ll-table > .panel-heading { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 :root:root .ll-table > .table-toolbar { grid-column: 1 / -1; justify-content: flex-start; padding: 8px 12px; }
 :root:root .ll-table > .table-toolbar .search-input { margin-right: auto; }
+
+/* Lists by campaign: a small card per campaign with its number of lists; a click shows only that campaign's lists. */
+:root:root .leads-hub .ll-kpis { display: flex; flex-wrap: wrap; gap: 6px; }
+:root:root .leads-hub .ll-kpi { display: inline-flex; align-items: center; gap: 10px; min-width: 120px; padding: 6px 12px; text-align: left; border: 1px solid var(--line);
+  border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; transition: border-color .12s, background .12s; }
+:root:root .leads-hub .ll-kpi:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+:root:root .leads-hub .ll-kpi:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:root:root .leads-hub .ll-kpi.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+:root:root .leads-hub .ll-kpi-name { flex: 1; font-size: 12.5px; font-weight: 650; white-space: nowrap; }
+:root:root .leads-hub .ll-kpi.on .ll-kpi-name { color: var(--accent); }
+:root:root .leads-hub .ll-kpi-count { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+:root:root .leads-hub .ll-kpi-count b { font-size: 14px; font-weight: 750; color: var(--ink); font-variant-numeric: tabular-nums; }

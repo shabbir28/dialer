@@ -132,6 +132,8 @@ export const sidebarHidden = new Set([
   '/soundboards', '/global-settings',
   // Campaign screens with nothing set up in production (owner decision, 30 December 2026); their rules still apply if ever used.
   '/dial-settings', '/state-call-times', '/dialing-aids',
+  // Dialing opens from the Campaigns page's own menu (More), so Campaigns is one link in the sidebar.
+  '/dialing',
   // The Filters page (formerly Dialer Settings) has the filters as its first tab.
   '/filters',
 ])

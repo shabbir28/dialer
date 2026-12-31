@@ -235,6 +235,8 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
   const campaignRules = useQuery({
     queryKey: ['softphone-campaign-settings', org, session?.id],
     enabled: assignment.isSuccess,
+    // A change on the campaign screen (Manual Dial Override, ...) reaches an open softphone within a minute.
+    refetchInterval: 60_000,
     queryFn: async ({ signal }) => (await apiRequest<{ settings: Record<string, string> | null; group: Record<string, string> | null; validator?: boolean; inbound_answer?: 'direct' | 'ring' }>(base + '/campaign-settings', { signal })).data,
   })
   const campaignRulesRef = useRef(campaignRules.data)
@@ -1019,6 +1021,16 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     controls.mutate({ paused: true, ...(code ? { pause_code: code } : {}) }, { onSettled: () => { pauseRequested.current = false } })
   }
 
+  // Manual dialing turned off while the agent sits in Manual mode (no customer calls either): they are paused instead, as on VICIdial.
+  const manualOff = rules?.manual_dial_allowed === 'N'
+  const pausedForManualOff = useRef(false)   // tried once each time manual dialing turns off, never in a loop
+  useEffect(() => {
+    if (!manualOff) { pausedForManualOff.current = false; return }
+    if (pausedForManualOff.current || mode !== 'manual' || paused || phase !== 'idle' || changingControls || !assignment.data?.data.can_pause) return
+    pausedForManualOff.current = true
+    pauseNow(null)
+  }, [manualOff, mode, paused, phase, changingControls, assignment.data?.data.can_pause]) // eslint-disable-line react-hooks/exhaustive-deps
+
   function rememberMode(next: 'active' | 'manual') {
     try { localStorage.setItem(modeKey, next) } catch { /* the choice then lasts for this visit only */ }
   }
@@ -1125,7 +1137,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                 {inventory.unconfigured.map(line => <option key={line.code} value={'asset-'+line.code} disabled>{line.name} · {line.code} — Unconfigured</option>)}
               </select>
             </div>
-            <AutoDialMode mode={paused ? 'pause' : mode} onChange={changeMode}
+            <AutoDialMode mode={paused ? 'pause' : mode} onChange={changeMode} manualHidden={rules?.manual_dial_allowed === 'N'}
               disabled={!assignment.isSuccess || changingControls || (phase !== 'idle' && !autoCall)}
               activeDisabled={!!autoUnavailable} pauseDisabled={!assignment.data?.data.can_pause && !paused} />
             
@@ -1229,7 +1241,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                 {presets.data?.data.length ? <div className="phone-pair" role="group" aria-label="Quick dial">{presets.data.data.map(preset => <Button key={preset.id} onClick={() => { setNumber(preset.number.replace(/\s/g, '')); setError('') }}>{preset.name}</Button>)}</div> : null}
                 {keypad}
                 <button type="submit" className="phone-call" disabled={!number || requestingAction || changingControls || wrapLeft > 0}><Phone size={18} />Call</button>
-              </> : <p className="text-muted">{paused ? 'Resume availability to start new calls.' : !ready ? 'Waiting for softphone availability.' : rules?.manual_dial_allowed === 'N' ? 'Manual dialing is turned off for your account.' : 'Manual dial is disabled for your group.'}</p>}
+              </> : <p className="text-muted">{paused ? 'Resume availability to start new calls.' : !ready ? 'Waiting for softphone availability.' : rules?.manual_dial_allowed === 'N' ? (rules.manual_dial_off === 'campaign' ? 'Manual dialing is turned off for your campaign.' : 'Manual dialing is turned off for your account.') : 'Manual dial is disabled for your group.'}</p>}
               {error && <p role="alert">{error}</p>}
               <div className="phone-toolbar">
                 <div className="phone-options">

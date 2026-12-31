@@ -1102,4 +1102,41 @@ final class AutoDialerTest extends WorkspaceTestCase
         self::assertSame(33.3, collect($this->getJson($url.'?period=7d')->assertOk()->json('data.bots'))->firstWhere('id', $bot)['results']['conversion']);
         $this->getJson($url.'?period=year')->assertStatus(422);
     }
+
+    public function test_a_lists_own_local_call_time_and_campaign_cid_override_are_used_for_its_leads(): void
+    {
+        \Illuminate\Support\Carbon::setTestNow('2026-12-14 12:00:00 UTC');
+        try {
+            config(['dialer.auto_dial.any_number' => true, 'dialer.auto_dial.caller_id' => '4425293660']);
+            $this->attest();
+            $this->online('active');
+            $this->campaignVicidial(['campaign_cid' => '2125550000']);
+            // A call time that is closed at noon.
+            DB::table('call_times')->insert(['organization_id' => $this->org, 'kind' => 'call', 'code' => 'NIGHT', 'name' => 'Night', 'default_start' => 2000, 'default_stop' => 2300,
+                'days' => '{}', 'state_rules' => '[]', 'holiday_rules' => '[]', 'revision' => 1, 'created_at' => now(), 'updated_at' => now()]);
+            $this->realLead('4155550701');
+            $vicidial = fn (array $fields) => DB::table('configuration_records')->updateOrInsert(['organization_id' => $this->org, 'kind' => 'list-vicidial', 'name' => (string) $this->list],
+                ['fields' => json_encode($fields), 'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+
+            // The list's Local Call Time wins over the campaign's (24 hours): closed now, nothing is dialed.
+            $vicidial(['local_call_time' => 'NIGHT']);
+            $this->dialer()->tick();
+            self::assertSame([], $this->dialed);
+
+            // "campaign" uses the campaign's call time again; the list's Campaign CID Override is the caller ID.
+            $vicidial(['local_call_time' => 'campaign', 'campaign_cid_override' => '(305) 555-0199']);
+            $this->dialer()->tick();
+            self::assertSame(['14155550701'], $this->dialedNumbers());
+            self::assertSame('3055550199', $this->dialed[0]['caller_id']);
+
+            // On the Modify list screen the Local Call Time is "campaign" or a call time of this workspace.
+            $this->asMember($this->super);
+            $url = '/api/v1/organizations/'.$this->org.'/lead-lists/'.$this->list.'/vicidial';
+            $version = $this->getJson($url)->assertOk()->json('data.version');
+            $this->putJson($url, ['expected_version' => $version, 'settings' => ['local_call_time' => 'NOT-A-TIME']])->assertUnprocessable();
+            $this->putJson($url, ['expected_version' => $version, 'settings' => ['local_call_time' => 'NIGHT']])->assertOk()->assertJsonPath('data.settings.local_call_time', 'NIGHT');
+        } finally {
+            \Illuminate\Support\Carbon::setTestNow();
+        }
+    }
 }

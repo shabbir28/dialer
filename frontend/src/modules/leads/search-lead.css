@@ -40,3 +40,25 @@
 .lead-recording { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
 .lead-recording audio { height: 30px; width: 220px; max-width: 100%; }
 .lead-recording .btn { white-space: nowrap; }
+
+/* Lead Search as on VICIdial: one compact column of groups; each group's Submit searches by its own boxes. */
+.ls-page { display: grid; gap: 10px; width: min(540px, 100%); justify-self: center; align-content: start;
+  /* The Lists screens size their boxes from these: smaller, squarer boxes here. */
+  --lh-h: 26px; --glass-r-sm: 6px; }
+.ls-section { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); overflow: hidden; box-shadow: 0 1px 2px rgb(0 0 0 / .04); }
+.ls-section h2 { margin: 0; padding: 5px 12px; text-align: center; font-size: 12.5px; font-weight: 700; letter-spacing: .01em; color: #fff; background: var(--accent); }
+.ls-group { display: grid; grid-template-columns: minmax(0, 1fr) 84px; border-top: 2px solid color-mix(in srgb, var(--accent) 30%, var(--line)); }
+.ls-section h2 + .ls-group { border-top: 0; }
+.ls-rows { display: grid; }
+.ls-row { display: grid; grid-template-columns: 44% minmax(0, 1fr); align-items: stretch; margin: 0; }
+.ls-row + .ls-row { border-top: 1px solid var(--line); }
+.ls-row > span { display: flex; align-items: center; justify-content: flex-end; padding: 0 10px; font-size: 12px; font-weight: 600; color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 6%, transparent); border-right: 1px solid var(--line); }
+.ls-row > :is(input, select) { margin: 4px 8px; }
+:root:root .ls-page .ls-row input, :root:root .ls-page .ls-row select { height: 26px; min-height: 26px; padding: 0 8px; width: calc(100% - 16px); max-width: 220px; font-size: 12.5px; border-radius: 6px; }
+:root:root .ls-page .ls-row input.ls-short { max-width: 150px; }
+:root:root:root .ls-page .ls-row select { width: 70px; height: 26px; min-height: 26px; padding: 0 22px 0 8px; line-height: 24px; }
+.ls-submit { display: flex; align-items: center; justify-content: center; border-left: 1px solid var(--line); }
+:root:root .ls-page .ls-submit .btn { min-height: 26px; height: 26px; padding: 0 12px; font-size: 12px; border-radius: 6px; }
+.ls-error { margin: 0; text-align: center; font-size: 12px; color: var(--bad, #b42318); }
+@media (max-width: 560px) { .ls-row { grid-template-columns: minmax(0, 1fr); } .ls-row > span { justify-content: flex-start; padding: 4px 8px; border-right: 0; } }

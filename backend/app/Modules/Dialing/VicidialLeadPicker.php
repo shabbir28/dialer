@@ -43,7 +43,7 @@ final class VicidialLeadPicker
         if ($prepared === null) {
             return collect();
         }
-        [$s, $condition, $live] = $prepared;
+        [$s, $condition, $live, $listTimes] = $prepared;
         $random = $this->order($query, (string) $s['lead_order'], (string) $s['lead_order_secondary']);
         $take = max($limit * 4, 40);
         $rows = collect();
@@ -52,16 +52,16 @@ final class VicidialLeadPicker
             // and from the top when nothing is left after that place.
             $span = \Illuminate\Support\Facades\DB::table('lead_records')->where('organization_id', $organization)->whereIn('list_id', $live)->selectRaw('min(id) as low, max(id) as high')->first();
             if ($span !== null && $span->low !== null) {
-                $rows = (clone $query)->where('r.id', '>=', random_int((int) $span->low, (int) $span->high))->orderBy('r.id')->limit($take)->get(['r.id', 'r.attributes']);
+                $rows = (clone $query)->where('r.id', '>=', random_int((int) $span->low, (int) $span->high))->orderBy('r.id')->limit($take)->get(['r.id', 'r.list_id', 'r.attributes']);
             }
             if ($rows->isEmpty()) {
-                $rows = $query->orderBy('r.id')->limit($take)->get(['r.id', 'r.attributes']);
+                $rows = $query->orderBy('r.id')->limit($take)->get(['r.id', 'r.list_id', 'r.attributes']);
             }
         } else {
-            $rows = $query->limit($take)->get(['r.id', 'r.attributes']);
+            $rows = $query->limit($take)->get(['r.id', 'r.list_id', 'r.attributes']);
         }
 
-        return $this->open($organization, $s, $condition, $rows, $now, $limit);
+        return $this->open($organization, $s, $condition, $rows, $now, $limit, $listTimes);
     }
 
     /**
@@ -78,11 +78,11 @@ final class VicidialLeadPicker
         if ($prepared === null) {
             return collect();
         }
-        [$s, $condition] = $prepared;
-        $rows = $query->get(['r.id', 'r.attributes'])->keyBy('id');
+        [$s, $condition, , $listTimes] = $prepared;
+        $rows = $query->get(['r.id', 'r.list_id', 'r.attributes'])->keyBy('id');
         $ordered = collect($ids)->map(fn (int $id) => $rows->get($id))->filter()->values();
 
-        return $this->open($organization, $s, $condition, $ordered, $now, count($ids));
+        return $this->open($organization, $s, $condition, $ordered, $now, count($ids), $listTimes);
     }
 
     /**
@@ -90,7 +90,7 @@ final class VicidialLeadPicker
      * the Lead Filter's SQL. Null when none of the lists can be dialed.
      *
      * @param list<int> $lists
-     * @return array{0: array<string, string>, 1: array<string, mixed>|null, 2: list<int>}|null
+     * @return array{0: array<string, string>, 1: array<string, mixed>|null, 2: list<int>, 3: array<int, string>}|null
      */
     private function eligible(int $organization, int $campaign, array $lists, Builder $query, CarbonImmutable $now): ?array
     {
@@ -101,6 +101,7 @@ final class VicidialLeadPicker
         // The lists' own VICIdial settings: when their called statuses were last reset, and whether they have expired.
         $cutoffs = [];
         $live = [];
+        $listTimes = [];
         $records = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'list-vicidial')->whereIn('name', array_map('strval', $lists))->get(['name', 'fields'])->keyBy('name');
         foreach ($lists as $list) {
             $fields = $records->get((string) $list)?->fields ?? [];
@@ -109,6 +110,11 @@ final class VicidialLeadPicker
                 continue;
             }
             $live[] = $list;
+            // The list's own Local Call Time overrides the campaign's for its leads ("campaign": use the campaign's).
+            $own = trim((string) ($fields['local_call_time'] ?? ''));
+            if ($own !== '' && strtolower($own) !== 'campaign') {
+                $listTimes[$list] = $own;
+            }
             $cutoff = ListVicidial::resetCutoff($fields, $now);
             if ($cutoff !== null) {
                 $cutoffs[$list] = $cutoff->utc()->toIso8601String();
@@ -167,18 +173,19 @@ final class VicidialLeadPicker
             $query->whereRaw($condition['sql']);
         }
 
-        return [$s, $condition, $live];
+        return [$s, $condition, $live, $listTimes];
     }
 
     /**
-     * The leads among $rows that an older condition-list Lead Filter and the Local Call Time allow now, at most $limit.
+     * The leads among $rows that an older condition-list Lead Filter and the Local Call Time (the list's own, else the campaign's) allow
+     * now, at most $limit.
      *
      * @param array<string, string> $s
      * @param array<string, mixed>|null $condition
      * @param Collection<int, object> $rows
      * @return Collection<int, object{id: int, attributes: string}>
      */
-    private function open(int $organization, array $s, ?array $condition, Collection $rows, CarbonImmutable $now, int $limit): Collection
+    private function open(int $organization, array $s, ?array $condition, Collection $rows, CarbonImmutable $now, int $limit, array $listTimes = []): Collection
     {
         $filter = $condition === null || $condition['sql'] !== null ? null : $condition['rules'];
         $callTime = (string) $s['local_call_time'];
@@ -189,7 +196,7 @@ final class VicidialLeadPicker
             if ($filter !== null && ! LeadFilterMatcher::matches($attributes, $filter)) {
                 continue;
             }
-            if (! $this->callTimes->open($organization, $callTime, $attributes['state'] ?? null, $now->utc(), $zone)) {
+            if (! $this->callTimes->open($organization, $listTimes[(int) ($lead->list_id ?? 0)] ?? $callTime, $attributes['state'] ?? null, $now->utc(), $zone)) {
                 continue;
             }
             $found->push($lead);

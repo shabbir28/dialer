@@ -241,3 +241,45 @@
   .vd-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .vd-label { text-align: left; }
 }
+
+/* The Campaigns menu on the left, the same look as the Lists menu. */
+:root:root .vc-hub { grid-template-columns: 172px minmax(0, 1fr); gap: 10px; }
+:root:root .vc-hub .vr-main { display: grid; gap: 10px; min-width: 0; align-content: start; }
+:root:root .vc-hub .vr-menu { padding: 6px; gap: 6px; border-radius: 8px; }
+:root:root .vc-hub .vr-menu h3 { margin: 2px 8px 2px; font-size: 10.5px; font-weight: 600; letter-spacing: .02em; text-transform: none; color: var(--quiet); opacity: 1; }
+:root:root .vc-hub .vr-menu button { position: relative; padding: 0 8px; min-height: 28px; display: flex; align-items: center; font-size: 12.5px; border-radius: 6px; color: var(--ink); opacity: .85; white-space: nowrap; }
+:root:root .vc-hub .vr-menu button:hover { background: var(--accent-tint, color-mix(in srgb, currentColor 8%, transparent)); opacity: 1; }
+:root:root .vc-hub .vr-menu button.on { background: var(--accent-tint, color-mix(in srgb, currentColor 10%, transparent)); opacity: 1; font-weight: 600; }
+:root:root .vc-hub .vr-menu button.on::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 3px; background: var(--accent); }
+:root:root .vc-hub .vc-table :is(th, td) { padding-left: 7px; padding-right: 7px; }
+@media (max-width: 800px) { :root:root .vc-hub { grid-template-columns: minmax(0, 1fr); } }
+
+/* Campaigns Main's links (Show Campaigns | Add A New Campaign | Copy Campaign | Real-Time Campaigns Summary), as on VICIdial. */
+.vc-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); justify-self: start; }
+.vc-links button { border: 0; background: none; padding: 5px 12px; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--muted); border-radius: 6px; cursor: pointer; }
+.vc-links button + button { box-shadow: -1px 0 0 var(--line); border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.vc-links button:hover { color: var(--ink); }
+.vc-links button.on { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: none; }
+.vc-links button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.vc-summary { min-width: 0; }
+/* The listing fits beside the menu without scrolling sideways: slimmer number, bot and status cells. */
+:root:root .vc-hub .vc-table td.vc-dids { min-width: 0; width: 1%; max-width: 210px; }
+:root:root .vc-hub .vc-didbtns { flex-wrap: nowrap; }
+:root:root .vc-hub .vc-mini { padding: 3px 7px; font-size: 11px; white-space: nowrap; }
+:root:root .vc-hub .vc-bot-select { min-width: 0; width: 112px; }
+:root:root .vc-hub .vc-table td.vc-statuses { white-space: normal; max-width: 130px; overflow-wrap: anywhere; }
+:root:root .vc-hub .vc-table td.vc-name { min-width: 0; max-width: 150px; }
+/* Narrower screens: the number buttons show their icons only (their names stay in the tooltip), slimmer bot and status cells. */
+@media (max-width: 1560px) { :root:root .vc-hub .vc-didbtns .vc-mini span { display: none; } :root:root .vc-hub .vc-mini { padding: 4px 6px; } :root:root .vc-hub .vc-bot-select { width: 96px; } :root:root .vc-hub .vc-table td.vc-statuses { max-width: 96px; } :root:root .vc-hub .vc-table :is(th, td) { padding-left: 5px; padding-right: 5px; } }
+@media (max-width: 1400px) { :root:root .vc-hub .vc-bot-select { width: 84px; } :root:root .vc-hub .vc-table td.vc-name { max-width: 120px; } :root:root .vc-hub { grid-template-columns: 160px minmax(0, 1fr); } }
+
+/* Add A New Campaign as on VICIdial: one column of Label: value lines, compact, the Submit under them. */
+.vc-addform { max-width: 660px; --glass-r-sm: 6px; --lh-h: 28px; }
+.vc-addform .vc-grid { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 2px 0; }
+.vc-addform .vc-row { grid-template-columns: 40% minmax(0, 1fr); gap: 2px 12px; padding: 4px 14px; }
+.vc-addform .vc-row + .vc-row { border-top: 1px solid var(--line); }
+.vc-addform .vc-label { text-align: right; color: var(--ink); font-weight: 600; }
+:root:root:root .vc-addform .vc-row :is(input, select) { height: 28px; min-height: 28px; max-width: 300px; padding-top: 0; padding-bottom: 0; }
+.vc-addform .vc-row small { grid-column: 2; margin: 0; }
+.vc-addform .vc-actions { justify-content: center; padding: 10px 14px 12px; border-top: 1px solid var(--line); }
+@media (max-width: 640px) { .vc-addform .vc-row { grid-template-columns: minmax(0, 1fr); } .vc-addform .vc-label { text-align: left; } .vc-addform .vc-row small { grid-column: 1; } }

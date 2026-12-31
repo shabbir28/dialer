@@ -137,6 +137,7 @@ final class IpAccessTest extends WorkspaceTestCase
         $this->get(substr($path, 0, -1).'x')->assertNotFound();
         $form = $this->get($path)->assertOk()->assertHeader('Referrer-Policy', 'no-referrer')->assertSee('Allow this network')->assertSee(self::HOME);
         self::assertStringContainsString('no-store', (string) $form->headers->get('Cache-Control'));
+        $form->assertDontSee('Two-step code');
 
         // A wrong password, or an account that is not a super admin, adds nothing.
         $this->post($path, ['email' => $admin->email, 'password' => 'wrong-password'])->assertOk()->assertSee('Not allowed.');

@@ -13,7 +13,7 @@ import { Button, EmptyState, ErrorState, Field, Modal, PageHeader, RegisterSumma
 import '../call-times/call-times.css'
 import { DataTable } from '../../DataTable'
 import { downloadInventory } from '../inventory-csv'
-import { ListReset, ListSettings, ListStatistics } from './ListVicidialPanels'
+import { ListModify } from './ListModify'
 import { BulkLoad } from './BulkLoad'
 import { AddLead } from './AddLead'
 import '../list-register.css'
@@ -155,6 +155,15 @@ export function Leads() {
   const byName=(a:{name:string},b:{name:string})=>a.name.localeCompare(b.name)
   const campaignParents=liveCampaigns.filter(item=>!item.parent_id).sort(byName)
   const campaignGroups=liveCampaigns.filter(item=>item.parent_id).sort(byName)
+  // A KPI card per campaign: its lists (a user group's list counts under its campaign); a click shows only that campaign's lists.
+  const [campaignPick,setCampaignPick]=useState('')
+  const campaignOf=(row:List):{key:string;name:string}=>{
+    const id=row.summary?.campaign_id
+    if(id===null||id===undefined)return{key:'none',name:'No campaign'}
+    const own=liveCampaigns.find(item=>item.id===id)
+    const top=own?.parent_id?liveCampaigns.find(item=>item.id===own.parent_id)??own:own
+    return top?{key:String(top.id),name:top.name}:{key:'name:'+(row.summary?.campaign??id),name:row.summary?.campaign??'Campaign '+id}
+  }
   const [vendoring,setVendoring]=useState<number|null>(null)
   const canPickVendor=!!canManage&&session?.permissions.includes('leads.read')===true
   const vendors=useQuery({queryKey:['preference-directory','/api/v1/organizations/'+orgId+'/configuration/lead-vendors'],enabled:canPickVendor,
@@ -234,17 +243,40 @@ export function Leads() {
   const activeTotal=activeRows.reduce((sum,row)=>sum+(row.summary?.leads??0),0)
   const dialingCount=activeRows.filter(row=>row.summary?.active!==false).length
   const count=(n:number,one:string,many:string)=>n.toLocaleString()+' '+(n===1?one:many)
+  type CampaignCard={key:string;name:string;lists:number;leads:number;dialed:number;dialing:number}
+  const cardMap=new Map<string,CampaignCard>()
+  for(const row of activeRows){
+    const {key,name}=campaignOf(row)
+    const card=cardMap.get(key)??{key,name,lists:0,leads:0,dialed:0,dialing:0}
+    card.lists++;card.leads+=row.summary?.leads??0;card.dialed+=row.summary?.dialed??0;if(row.summary?.active!==false)card.dialing++
+    cardMap.set(key,card)
+  }
+  const campaignCards=[...cardMap.values()].sort((a,b)=>a.key==='none'?1:b.key==='none'?-1:a.name.localeCompare(b.name))
+  const picked=campaignCards.some(card=>card.key===campaignPick)?campaignPick:''
+  const shownRows=picked?rows.filter(row=>campaignOf(row).key===picked):rows
+  const kpiCard=(card:CampaignCard,all=false)=>{
+    const on=all?picked==='':picked===card.key
+    return <button key={card.key} type="button" className={'ll-kpi'+(on?' on':'')} aria-pressed={on}
+      title={all?'Show the lists of every campaign':'Show only the lists of '+card.name}
+      onClick={()=>setCampaignPick(all||on?'':card.key)}>
+      <span className="ll-kpi-name">{card.name}</span>
+      <span className="ll-kpi-count"><b>{card.lists.toLocaleString()}</b> {card.lists===1?'list':'lists'}</span>
+    </button>
+  }
   const prefs=preferences.data?.settings
   return <div className="list-workspace">
     {list && <Button className="justify-self-start" variant="quiet" onClick={()=>setList(null)}>‹ Lead Lists</Button>}
     <PageHeader title={list?.name??'Lead Lists'} description={list?
       (list.summary?.leads??0)+' leads · '+(list.summary?.campaign??'No campaign'):
       count(activeRows.length,'list','lists')+' · '+count(activeTotal,'lead','leads')+' · '+dialingCount+' dialing'}>
-      {list&&editable&&<Button onClick={()=>setForm('settings')}>Edit</Button>}
       {editable&&<Button onClick={()=>setForm('paste')}>Paste numbers</Button>}
       {editable&&<Button onClick={()=>setForm('file')}>Import file</Button>}
       {list&&<Button disabled={exporting} onClick={()=>void exportLeads(list)}>Export</Button>}
     </PageHeader>
+    {!list&&campaignCards.length>0&&<div className="ll-kpis" role="group" aria-label="Lists by campaign">
+      {kpiCard({key:'',name:'All campaigns',lists:activeRows.length,leads:activeTotal,dialed:activeRows.reduce((sum,row)=>sum+(row.summary?.dialed??0),0),dialing:dialingCount},true)}
+      {campaignCards.map(card=>kpiCard(card))}
+    </div>}
     {!list ? <div className="ll-merged">
       <section className="panel list-source" aria-label="Dialer source">
         <div><strong>Agents work on</strong>
@@ -257,7 +289,7 @@ export function Leads() {
               disabled={!canManage||savingSource||source.isPending} onClick={()=>void chooseSource(value)}>{label}</Button>)}
         </div>
       </section>
-      <DataTable title="Lists" className="ll-table" rows={rows} rowId={row=>row.id} pageSize={25} empty="No lead lists"
+      <DataTable title="Lists" className="ll-table" rows={shownRows} rowId={row=>row.id} pageSize={25} empty="No lead lists"
         searchPlaceholder="Search list, description or campaign" searchValue={row=>[row.name,row.summary?.description,row.summary?.campaign].join(' ')}
         initialFilter="Active" filter={{label:'Status',segmented:true,options:['Active','Enabled','Disabled','Archived'].map(value=>({value,label:value})),match:(row,value)=>value==='Active'?listStatus(row)!=='Archived':listStatus(row)===value}}
         initialSort={{id:'id',direction:'asc'}} actionLabel={row=>row.name}
@@ -306,36 +338,18 @@ export function Leads() {
             </div>}},
           {id:'actions',label:'Actions',sortable:false,value:()=>'',render:row=><ListActions name={row.name} items={[
             {label:'Open list',icon:Eye,run:()=>setList(row)},
-            ...(canManage&&listStatus(row)!=='Archived'?[{label:'Edit settings',icon:Pencil,run:()=>{setList(row);setForm('settings')}}]:[]),
+            ...(canManage&&listStatus(row)!=='Archived'?[{label:'Modify list',icon:Pencil,run:()=>setList(row)}]:[]),
             {label:exporting?'Exporting…':'Export leads',icon:Download,disabled:exporting,run:()=>void exportLeads(row)},
             ...(canManage?[{label:'Delete list',icon:Trash2,danger:true,run:()=>{setDeleteError('');setDeleting(row)}}]:[]),
           ]}/>},
         ]}/>
     </div> : <>
-      {list.summary?.description&&<p className="list-note">{list.summary.description}</p>}
-      <Tabs label="Lead list details" value={tab} onChange={setTab}
-        tabs={[{id:'Overview',label:'Overview'},{id:'Leads',label:'Leads · '+(list.summary?.leads??0)},
-          {id:'Statistics',label:'Statuses & counts'},{id:'Settings',label:'Modify list'},{id:'Reset',label:'Reset'}]}/>
-      {tab==='Overview'&&<>
-        <RegisterSummary metrics={[{label:'Total leads',value:list.summary?.leads??0},{label:'Dialled',value:list.summary?.dialed??0},
-          {label:'Remaining',value:Math.max(0,(list.summary?.leads??0)-(list.summary?.dialed??0))},{label:'Sales',value:'—'}]}/>
-        {preferences.isError?<ErrorState message={preferences.error.message} retry={()=>void preferences.refetch()}/>:preferences.isPending?<Skeleton/>:
-        <div className="list-detail-panels">
-          {Object.entries({
-            'List information': {Status:listStatus(list),Campaign:list.summary?.campaign??'Not on a campaign','Lead vendor':list.summary?.vendor??'No vendor','Bought on':prefs?.bought_on??'—',
-              'Total cost':prefs?.total_cost_cents===undefined?'—':String(prefs.total_cost_cents)+' cents','Expires':prefs?.expires_on??'Never'},
-            'Calling rules': {'Timezone from':prefs?.timezone_from??prefs?.timezone??'—',
-              'Calling window':prefs?.opens?String(prefs.opens)+'–'+String(prefs.closes)+' '+String(prefs.timezone):'Use campaign window',
-              'Caller ID override':prefs?.caller_id??'Use campaign caller ID','Dial order':prefs?.dial_order??0},
-          }).map(([title,facts])=><section className="panel list-detail-panel" key={title}><h2>{title}</h2>
-            <dl>{Object.entries(facts).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{String(value)}</dd></div>)}</dl>
-          </section>)}
-        </div>}
-        {listStatus(list)!=='Archived'&&<Button className="justify-self-start" onClick={()=>void compare()}>Compare fixture</Button>}
-      </>}
-      {tab==='Statistics'&&<ListStatistics base={listUrl+'/vicidial'}/>}
-      {tab==='Settings'&&<ListSettings base={listUrl+'/vicidial'} writable={!!editable}/>}
-      {tab==='Reset'&&<ListReset base={listUrl+'/vicidial'} writable={!!editable}/>}
+      <div className="lm-switch" role="group" aria-label="List screens">
+        <Button aria-pressed={tab!=='Leads'} variant={tab!=='Leads'?'primary':'secondary'} onClick={()=>setTab('Overview')}>Modify list</Button>
+        <Button aria-pressed={tab==='Leads'} variant={tab==='Leads'?'primary':'secondary'} onClick={()=>setTab('Leads')}>Leads · {(list.summary?.leads??0).toLocaleString()}</Button>
+      </div>
+      {tab!=='Leads'&&<ListModify key={list.id} list={list} listUrl={listUrl} campaigns={liveCampaigns} campaignsKnown={campaigns.isSuccess}
+        writable={!!editable} onSaved={changed}/>}
       {tab==='Leads'&&<>
           {editable&&<Button className="justify-self-start" onClick={()=>setForm('lead')}>Add record</Button>}
           <Register<Lead>

@@ -446,8 +446,8 @@ function AdminLayout({
         (session && canOpenPage(p, session))),
   )
   const visibleGroups = session ? managementMenu.filter(group => sidebarLinks(group).some(([path]) => nav.some(p => p.path === path)))
-      // Dashboard first with Lists right under it, then every dropdown group, then the single links
-      .map((group, index) => ({ name: group.name, index, rank: group.name === 'Dashboard' || group.name === 'Lists' ? 0 : sidebarLinks(group).length > 1 && group.name !== 'Settings' && group.name !== 'Admin' ? 1 : 2 }))
+      // Dashboard first with Lists and Campaigns right under it, then every dropdown group, then the single links
+      .map((group, index) => ({ name: group.name, index, rank: ['Dashboard', 'Lists'].includes(group.name) ? 0 : group.name === 'Campaigns' ? 0.5 : sidebarLinks(group).length > 1 && group.name !== 'Settings' && group.name !== 'Admin' ? 1 : 2 }))
       .sort((x, y) => x.rank - y.rank || x.index - y.index).map(g => g.name)
     : Object.keys(sections).filter(group => nav.some(p => sections[group]?.includes(p.path)))
   const onSettingsHub = !!session && adminPath === '/settings'

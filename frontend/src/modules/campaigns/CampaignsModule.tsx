@@ -13,6 +13,9 @@ import tablesCatalog from '../../../../backend/resources/campaign-vicidial-table
 import { usePaging } from '../../usePaging'
 import { RowActions } from '../../DataTable'
 import { CampaignUsersButton } from './CampaignUsers'
+import { CampaignSummary } from '../monitoring/CampaignSummary'
+import { Dialing } from '../dialing/workspace'
+import '../reports/vicidial-reports.css'
 import './campaigns.css'
 
 /** The fields VICIdial asks for on "Add A New Campaign", in its order. */
@@ -79,28 +82,45 @@ function Campaigns({ orgId }: { orgId: number }) {
   const selected = rows.find((r) => String(r.id) === params.get('campaign'))
   const table = tables.find((t) => t.key === params.get('t'))
   const ordered = rows.filter((r) => !r.parent_id).flatMap((parent) => [parent, ...rows.filter((r) => r.parent_id === parent.id)])
+  const canSummary = !!context.session?.permissions.includes('monitoring.read')
+  const canDialing = !!context.session?.permissions.includes('dialing.read')
 
   return (
     <section className="vc-page" aria-label="Campaigns">
-      <header className="vc-head">
-        <h1>Campaigns</h1>
-        <nav className="vc-nav" aria-label="Campaign screens">
-          <button type="button" className={view === '' ? 'on' : ''} onClick={() => go({})}>Show Campaigns</button>
-          {canEdit && <button type="button" className={view === 'add' ? 'on' : ''} onClick={() => go({ view: 'add' })}>Add A New Campaign</button>}
-          {canEdit && <button type="button" className={view === 'copy' ? 'on' : ''} onClick={() => go({ view: 'copy' })}>Copy Campaign</button>}
+      {/* As VICIdial's Campaigns menu: the campaign screens on the left (like the Lists menu), the chosen one on the right. */}
+      <div className="vr vc-hub">
+        <nav className="vr-menu" aria-label="Campaign screens">
+          <div>
+            <h3>Campaigns</h3>
+            <button type="button" className={['', 'modify', 'add', 'copy', 'summary'].includes(view) ? 'on' : ''} onClick={() => go({})}>Campaigns Main</button>
+            {tables.map((t) => <button key={t.key} type="button" className={view === 'table' && table?.key === t.key ? 'on' : ''} onClick={() => go({ view: 'table', t: t.key })}>{t.label}</button>)}
+          </div>
+          {canDialing && <div>
+            <h3>More</h3>
+            <button type="button" className={view === 'dialing' ? 'on' : ''} onClick={() => go({ view: 'dialing' })}>Dialing</button>
+          </div>}
         </nav>
-        <nav className="vc-nav vc-subnav" aria-label="Campaign sub-screens">
-          {tables.map((t) => <button key={t.key} type="button" className={view === 'table' && table?.key === t.key ? 'on' : ''} onClick={() => go({ view: 'table', t: t.key })}>{t.label}</button>)}
-        </nav>
-      </header>
+        <div className="vr-main">
+      {view !== 'dialing' && <header className="vc-head"><h1>{view === 'table' && table ? table.label : view === 'add' ? 'Add A New Campaign' : view === 'copy' ? 'Copy Campaign' : view === 'summary' ? 'Real-Time Campaigns Summary' : 'Campaigns'}</h1></header>}
+      {/* Campaigns Main's own links, as on VICIdial's campaign screen. */}
+      {['', 'add', 'copy', 'summary'].includes(view) && <nav className="vc-links" aria-label="Campaigns Main">
+        <button type="button" className={view === '' ? 'on' : ''} onClick={() => go({})}>Show Campaigns</button>
+        {canEdit && <button type="button" className={view === 'add' ? 'on' : ''} onClick={() => go({ view: 'add' })}>Add A New Campaign</button>}
+        {canEdit && <button type="button" className={view === 'copy' ? 'on' : ''} onClick={() => go({ view: 'copy' })}>Copy Campaign</button>}
+        {canSummary && <button type="button" className={view === 'summary' ? 'on' : ''} onClick={() => go({ view: 'summary' })}>Real-Time Campaigns Summary</button>}
+      </nav>}
       {registry.isPending ? <Skeleton label="Loading campaigns" />
         : registry.isError ? <ErrorState message="Campaigns could not be loaded." retry={() => void registry.refetch()} />
-        : view === 'add' && canEdit ? <AddCampaign base={base} rows={rows} parentId={params.get('parent')} onDone={(id) => go({ view: 'modify', campaign: String(id) })} />
+        : view === 'add' && canEdit ? <AddCampaign base={base} onDone={(id) => go({ view: 'modify', campaign: String(id) })} />
+        : view === 'summary' && canSummary ? <div className="vc-summary"><CampaignSummary /></div>
+        : view === 'dialing' && canDialing ? <div className="vc-summary"><Dialing /></div>
         : view === 'copy' && canEdit ? <CopyCampaign base={base} rows={rows} onDone={(id) => go({ view: 'modify', campaign: String(id) })} />
         : view === 'table' && table && selected ? <TableEditor key={table.key + ':' + selected.id + ':' + selected.configuration.revision} base={base} table={table} row={selected} canEdit={canEdit} />
         : view === 'table' && table ? <TableListing table={table} rows={ordered} onModify={(id) => go({ view: 'table', t: table.key, campaign: String(id) })} />
         : view === 'modify' && selected ? <ModifyCampaign key={selected.id + ':' + selected.configuration.revision} base={base} row={selected} rows={rows} canEdit={canEdit} go={go} />
         : <CampaignList base={base} canEdit={canEdit} rows={rows} onModify={(id) => go({ view: 'modify', campaign: String(id) })} />}
+        </div>
+      </div>
     </section>
   )
 }
@@ -184,8 +204,8 @@ function CampaignList({ base, canEdit, rows, onModify, groups = false }: { base:
           {canEdit && ((dids.data ?? []).some((d) => d.scope === 'campaign' && d.campaign_id === r.id)
             ? <button type="button" className="vc-mini vc-plus" aria-label={'Add another number to ' + r.name} title="Add another number" onClick={() => setAdding({ campaign: r, scope: 'campaign' })}>+</button>
             : <span className="vc-didbtns">
-              <button type="button" className="vc-mini" title="Calls to this number reach only this campaign's agents" onClick={() => setAdding({ campaign: r, scope: 'campaign' })}><PhoneCall size={12} aria-hidden="true" />Campaign DID</button>
-              <button type="button" className="vc-mini" title="Calls to this number reach the agents of every campaign" onClick={() => setAdding({ campaign: r, scope: 'inbound' })}><PhoneIncoming size={12} aria-hidden="true" />Inbound DID</button>
+              <button type="button" className="vc-mini" aria-label={'Add a campaign DID to ' + r.name} title="Campaign DID: calls to this number reach only this campaign's agents" onClick={() => setAdding({ campaign: r, scope: 'campaign' })}><PhoneCall size={12} aria-hidden="true" /><span>Campaign</span></button>
+              <button type="button" className="vc-mini" aria-label={'Add an inbound DID to ' + r.name} title="Inbound DID: calls to this number reach the agents of every campaign" onClick={() => setAdding({ campaign: r, scope: 'inbound' })}><PhoneIncoming size={12} aria-hidden="true" /><span>Inbound</span></button>
             </span>)}
         </td>}
         {!groups && <td>{canEdit
@@ -229,7 +249,7 @@ function CampaignList({ base, canEdit, rows, onModify, groups = false }: { base:
           <table className="vc-table">
             <thead>{groups
               ? <tr><th>Campaign / user group</th><th className="vc-th-actions">Actions</th></tr>
-              : <tr><th>Campaign</th><th>Numbers</th><th>Active</th><th>Bot</th><th>Group</th><th>Dial method</th><th>Level</th><th>Lead order</th><th>Dial statuses</th><th>View users</th><th>Actions</th></tr>}</thead>
+              : <tr><th>Campaign</th><th>Numbers</th><th>Active</th><th>Bot</th><th>Group</th><th>Dial method</th><th>Level</th><th>Lead order</th><th>Dial statuses</th><th>Users</th><th>Actions</th></tr>}</thead>
             <tbody>
               {groups ? campaigns.flatMap((campaign) => {
                 const list = groupsOf(campaign)
@@ -420,7 +440,23 @@ function AddDid({ orgBase, trunks, campaign, edit, initial, onClose }: { orgBase
   )
 }
 
+/** Local Call Time as on VICIdial: a drop-down of the call times made on Admin > Call Times ("code - name"). */
+function CallTimeSelect({ field, value, onChange, disabled }: { field: ViciField; value: string; onChange: (value: string) => void; disabled?: boolean }) {
+  const { orgId } = useWorkspace()
+  const url = '/api/v1/organizations/' + orgId + '/call-times'
+  const times = useQuery({ queryKey: ['call-time-choices', url], enabled: !!orgId, staleTime: 60_000,
+    queryFn: ({ signal }) => readDirectory<{ code: string; name: string }>(url, signal) })
+  const list = times.data ?? []
+  return (
+    <select aria-label={field.label} value={value} disabled={disabled || times.isPending} onChange={(e) => onChange(e.target.value)}>
+      {value !== '' && !list.some((t) => t.code === value) && <option value={value}>{value}</option>}
+      {list.map((t) => <option key={t.code} value={t.code}>{t.code} - {t.name}</option>)}
+    </select>
+  )
+}
+
 function Control({ field, value, onChange, disabled, choices }: { field: ViciField; value: string; onChange: (value: string) => void; disabled?: boolean; choices?: string[] }) {
+  if (field.key === 'local_call_time' && !choices) return <CallTimeSelect field={field} value={value} onChange={onChange} disabled={disabled} />
   if (field.type === 'choice' || choices) {
     const options = choices ?? field.options ?? []
     return (
@@ -451,19 +487,19 @@ function useCreate(base: string, onDone: (id: number) => void) {
   })
 }
 
-function AddCampaign({ base, rows, parentId, onDone }: { base: string; rows: CampaignRow[]; parentId: string | null; onDone: (id: number) => void }) {
+/** A new (top-level) campaign. User groups inside a campaign are added on the User Groups page. */
+function AddCampaign({ base, onDone }: { base: string; onDone: (id: number) => void }) {
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
   const [kind, setKind] = useState('outreach')
-  const [parent, setParent] = useState(parentId ?? '')
   const [values, setValues] = useState(defaultSettings)
   const create = useCreate(base, onDone)
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    create.mutate({ code: code.trim().toUpperCase(), name: name.trim(), kind, options: writeSettings({}, values), ...(parent ? { parent_id: Number(parent) } : {}) })
+    create.mutate({ code: code.trim().toUpperCase(), name: name.trim(), kind, options: writeSettings({}, values) })
   }
   return (
-    <form className="vc-card vc-form" onSubmit={submit}>
+    <form className="vc-card vc-form vc-addform" onSubmit={submit}>
       <div className="vc-card-head"><h2>Add a new campaign</h2></div>
       <div className="vc-grid">
         <label className="vc-row"><span className="vc-label">Campaign ID</span>
@@ -472,11 +508,6 @@ function AddCampaign({ base, rows, parentId, onDone }: { base: string; rows: Cam
         <label className="vc-row"><span className="vc-label">Campaign Name</span><input aria-label="Campaign Name" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} /></label>
         <label className="vc-row"><span className="vc-label">Campaign Type</span>
           <select aria-label="Campaign Type" value={kind} onChange={(e) => setKind(e.target.value)}><option value="outreach">Outbound</option><option value="service">Inbound / service</option></select></label>
-        <label className="vc-row"><span className="vc-label">Group of campaign</span>
-          <select aria-label="Group of campaign" value={parent} onChange={(e) => setParent(e.target.value)}>
-            <option value="">None (top-level campaign)</option>
-            {rows.filter((r) => !r.parent_id).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-          </select></label>
         {ADD_FIELDS.map((key) => fieldByKey.get(key)).filter((f): f is ViciField => !!f).map((field) => (
           <Row key={field.key} field={field} value={values[field.key] ?? ''} onChange={(v) => setValues((s) => ({ ...s, [field.key]: v }))} />
         ))}
