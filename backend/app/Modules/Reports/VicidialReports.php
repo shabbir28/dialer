@@ -117,6 +117,10 @@ final class VicidialReports
     private function agents(\App\Modules\Identity\User $actor, int $organization, array $campaigns, array $selected, array $teams): array
     {
         $viewable = $actor->isSuperAdmin() ? [] : array_map('intval', \App\Modules\Organizations\GroupVicidial::forMember($organization, $actor->id)['lists']['admin_viewable_groups'] ?? []);
+        // A campaign includes the people assigned to any of its user groups (campaign records with a parent).
+        if ($campaigns !== []) {
+            $campaigns = array_values(array_unique([...$campaigns, ...DB::table('campaigns')->where('organization_id', $organization)->whereIn('parent_id', $campaigns)->pluck('id')->map(fn ($id): int => (int) $id)->all()]));
+        }
 
         return DB::table('organization_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')
             ->where('m.organization_id', $organization)->whereNull('u.deleted_at')

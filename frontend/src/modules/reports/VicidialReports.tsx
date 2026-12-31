@@ -5,6 +5,7 @@ import { apiRequest } from '../../workspace-api'
 import { useWorkspace } from '../../workspace-context'
 import { Button, EmptyState, ErrorState, Skeleton } from '../../ui'
 import { readDirectory } from '../organizations/directory'
+import { useCampaignAssignments } from '../management/CampaignAccess'
 import { downloadInventory } from '../inventory-csv'
 import { todayIn } from './ReportLayout'
 import { usePaging } from '../../usePaging'
@@ -77,12 +78,21 @@ export function VicidialReports() {
   const visible = menu.flatMap((g) => g.items)
   const item = visible.find((i) => i.key === report) ?? visible.find((i) => !i.live)
 
-  const campaignList = useQuery({ queryKey: ['vr-campaigns', orgId], queryFn: ({ signal }) => readDirectory<{ id: number; name: string }>(base + '/campaigns', signal) })
+  // User groups are made inside campaigns (a campaign record with a parent): Campaigns lists the campaigns, User Groups the groups of the chosen campaign.
+  const campaignList = useQuery({ queryKey: ['vr-campaigns', orgId], queryFn: ({ signal }) => readDirectory<{ id: number; name: string; parent_id?: number | null; archived_at?: string | null }>(base + '/campaigns', signal) })
+  const assignments = useCampaignAssignments()
   const agentList = useQuery({ queryKey: ['vr-members', orgId], queryFn: ({ signal }) => readDirectory<{ id: number; name: string }>(base + '/memberships', signal) })
-  const groupList = useQuery({ queryKey: ['vr-groups', orgId], queryFn: ({ signal }) => readDirectory<{ id: number; name: string }>(base + '/teams', signal) })
+  const liveCampaigns = (campaignList.data ?? []).filter((c) => !c.archived_at)
+  const topCampaigns = liveCampaigns.filter((c) => !c.parent_id)
+  const nameOf = (id: number | null | undefined) => topCampaigns.find((c) => c.id === id)?.name ?? ''
+  const groupsShown = liveCampaigns.filter((c) => c.parent_id && (!campaigns[0] || String(c.parent_id) === campaigns[0]))
+  // Users: those assigned to the chosen user group, or to the chosen campaign or any of its groups (everyone when nothing is chosen or assignments cannot be read).
+  const scope = groups[0] ? [Number(groups[0])] : campaigns[0] ? [Number(campaigns[0]), ...liveCampaigns.filter((c) => String(c.parent_id) === campaigns[0]).map((c) => c.id)] : null
+  const assigned = scope && assignments.data ? new Set(assignments.data.filter((a) => scope.includes(a.campaign_id)).map((a) => a.user_id)) : null
+  const usersShown = (agentList.data ?? []).filter((u) => !assigned || assigned.has(u.id))
   const run = useMutation({
     mutationFn: async () => (await apiRequest<Result>(base + '/reports/vicidial/' + item!.key, { method: 'POST', body: JSON.stringify({
-      from, to, timezone: tz, ...(campaigns.length ? { campaign_ids: campaigns.map(Number) } : {}), ...(agents.length ? { user_ids: agents.map(Number) } : {}), ...(groups.length ? { team_ids: groups.map(Number) } : {}) }) })).data,
+      from, to, timezone: tz, ...(groups.length ? { campaign_ids: groups.map(Number) } : campaigns.length ? { campaign_ids: campaigns.map(Number) } : {}), ...(agents.length ? { user_ids: agents.map(Number) } : {}) }) })).data,
   })
   const pick = (set: (v: string[]) => void) => (e: React.ChangeEvent<HTMLSelectElement>) => set(Array.from(e.target.selectedOptions, (o) => o.value).filter(Boolean))
   const csv = (s: Section) => downloadInventory((run.data?.title ?? 'report') + ' - ' + s.title, [s.columns.map((c) => c.label), ...s.rows.map((r) => s.columns.map((c) => r[c.key] ?? '')), ...(s.totals ? [s.columns.map((c) => s.totals?.[c.key] ?? '')] : [])])
@@ -108,19 +118,19 @@ export function VicidialReports() {
           <label>To date<input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} required /></label>
           {!['lists-overview', 'list-statuses', 'called-counts', 'campaign-statuses', 'lead-source'].includes(report) && <>
             <label>Campaigns
-              <select aria-label="Campaigns" value={campaigns[0] ?? ''} onChange={(e) => setCampaigns(e.target.value ? [e.target.value] : [])}>
+              <select aria-label="Campaigns" value={campaigns[0] ?? ''} onChange={(e) => { setCampaigns(e.target.value ? [e.target.value] : []); setGroups([]); setAgents([]) }}>
                 <option value="">All campaigns</option>
-                {campaignList.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                {topCampaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select></label>
             <label>User Groups
-              <select aria-label="User Groups" value={groups[0] ?? ''} onChange={(e) => setGroups(e.target.value ? [e.target.value] : [])}>
+              <select aria-label="User Groups" value={groups[0] ?? ''} onChange={(e) => { setGroups(e.target.value ? [e.target.value] : []); setAgents([]) }}>
                 <option value="">All user groups</option>
-                {groupList.data?.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                {groupsShown.map((g) => <option key={g.id} value={g.id}>{campaigns[0] ? g.name : nameOf(g.parent_id) + ' › ' + g.name}</option>)}
               </select></label>
             <label>Users
               <select aria-label="Users" value={agents[0] ?? ''} onChange={(e) => setAgents(e.target.value ? [e.target.value] : [])}>
                 <option value="">All users</option>
-                {agentList.data?.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+                {usersShown.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
               </select></label>
           </>}
           <div className="vr-submit"><Button type="submit" variant="primary" disabled={run.isPending}><Play size={14} aria-hidden="true" /> SUBMIT</Button></div>

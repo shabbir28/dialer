@@ -112,6 +112,33 @@ final class VicidialReportsTest extends WorkspaceTestCase
         $this->assertCount(2, $this->report($org, 'export-calls', ['user_ids' => [$second]])->json('data.sections.0.rows'));
     }
 
+    public function test_a_campaign_filter_includes_the_people_of_its_user_groups_and_a_group_filter_only_its_own(): void
+    {
+        [$admin, $organization] = $this->member();
+        $this->asMember($admin);
+        $org = $organization->id;
+        $make = fn (string $name): int => (int) $this->postJson('/api/v1/identity/users', ['name' => $name, 'email' => Str::lower($name).'.'.Str::lower(Str::random(6)).'@goconnectivo.com',
+            'password' => 'Agent-12345678', 'role' => 'agent', 'organization_id' => $org])->assertCreated()->json('data.id');
+        $inGroup = $make('Ingroup');
+        $otherGroup = $make('Othergroup');
+        $outside = $make('Outside');
+        $campaign = DB::table('campaigns')->insertGetId(['organization_id' => $org, 'code' => 'RC', 'name' => 'Report campaign', 'kind' => 'service', 'provider_key' => 'rc', 'current_version' => 0]);
+        $groupA = DB::table('campaigns')->insertGetId(['organization_id' => $org, 'parent_id' => $campaign, 'code' => 'RCA', 'name' => 'Group A', 'kind' => 'service', 'provider_key' => 'rca', 'current_version' => 0]);
+        $groupB = DB::table('campaigns')->insertGetId(['organization_id' => $org, 'parent_id' => $campaign, 'code' => 'RCB', 'name' => 'Group B', 'kind' => 'service', 'provider_key' => 'rcb', 'current_version' => 0]);
+        foreach ([[$inGroup, $groupA], [$otherGroup, $groupB]] as [$user, $assigned]) {
+            DB::table('campaign_assignments')->insert(['organization_id' => $org, 'user_id' => $user, 'campaign_id' => $assigned, 'created_at' => now()]);
+        }
+        $at = now()->subMinutes(10);
+        foreach ([$inGroup, $otherGroup, $outside] as $user) {
+            $this->seedCalls($org, $user, [['outbound', 'A', 10, $at]]);
+        }
+
+        $count = fn (array $filter): int => count($this->report($org, 'export-calls', $filter)->assertOk()->json('data.sections.0.rows'));
+        self::assertSame(2, $count(['campaign_ids' => [$campaign]]));
+        self::assertSame(1, $count(['campaign_ids' => [$groupA]]));
+        self::assertSame(1, $count(['campaign_ids' => [$groupB]]));
+    }
+
     public function test_the_window_and_the_report_name_are_validated(): void
     {
         [$admin, $organization] = $this->member();
