@@ -87,11 +87,14 @@ final class IpAccessTest extends WorkspaceTestCase
         $this->withServerVariables(['REMOTE_ADDR' => '::ffff:192.0.2.10'])->getJson(self::POLICY)->assertOk();
         $this->get('/api/v1/openapi.json')->assertOk();
         $this->withServerVariables(['REMOTE_ADDR' => self::HOME])->withHeaders(['X-Forwarded-For' => self::OFFICE, 'X-Real-IP' => self::OFFICE]);
+        // Another network sees what an address that does not exist gives (404), so it cannot tell that the site is here.
         foreach ([self::POLICY, '/api/v1/auth/me', '/api/v1/auth/csrf', '/api/v1/openapi.json',
-            '/api/v1/integration-data/organizations/1/summary', '/api/v1/call-control/dids', '/internal/network-access'] as $path) {
-            $this->getJson($path)->assertForbidden()->assertJsonPath('error.code', 'ip_not_allowed');
+            '/api/v1/integration-data/organizations/1/summary', '/api/v1/call-control/dids'] as $path) {
+            $this->getJson($path)->assertNotFound()->assertJsonPath('error.code', 'not_found')->assertJsonPath('error.message', 'Not Found');
         }
-        $this->postJson('/api/v1/auth/login', [])->assertForbidden()->assertJsonPath('error.code', 'ip_not_allowed');
+        $this->postJson('/api/v1/auth/login', [])->assertNotFound()->assertJsonPath('error.code', 'not_found');
+        // Nginx's own check (not reachable from outside) still refuses with 403, which is what auth_request needs.
+        $this->getJson('/internal/network-access')->assertForbidden()->assertJsonPath('error.code', 'ip_not_allowed');
         $this->getJson('/api/v1/health')->assertOk();
         $this->artisan('security:allow-ip', ['address' => self::HOME])->assertSuccessful();
         $this->getJson(self::POLICY)->assertOk()->assertJsonPath('data.enabled', true)->assertJsonPath('data.revision', $initial + 2);
