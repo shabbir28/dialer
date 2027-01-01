@@ -9,3 +9,24 @@
 .rl-summary { margin: 0; opacity: .75; font-size: .85rem; }
 .rl-range { margin: -.3rem 0 0; font-size: .8rem; opacity: .75; }
 .rl-check { display: flex !important; grid-template-columns: none !important; flex-direction: row; align-items: center; gap: .5rem; }
+
+/* Modify In-Group: VICIdial's one-column "Label: value" screen (the same rows as Modify Campaign), then the agents table. */
+.igm { display: grid; gap: 10px; max-width: 980px; }
+.igm .vc-card-head .vc-search { margin-left: auto; }
+.igm .vd-value select option { background-color: var(--surface); color: var(--ink); }
+.ig-agents { overflow-x: auto; }
+.ig-agents table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.ig-agents th { text-align: left; padding: 6px 12px; font-size: 11px; font-weight: 700; color: var(--muted); border-bottom: 1px solid var(--line); }
+.ig-agents td { padding: 3px 12px; border-bottom: 1px solid color-mix(in srgb, var(--accent) 10%, var(--line)); }
+.ig-agents tr.on td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.ig-agents td:first-child, .ig-agents th:first-child { width: 80px; text-align: center; }
+.ig-agents td:nth-child(3), .ig-agents td:nth-child(4), .ig-agents th:nth-child(3), .ig-agents th:nth-child(4) { width: 110px; }
+.ig-agents select { height: 26px; width: 70px; padding: 0 6px; font-size: 12.5px; border: 1px solid color-mix(in srgb, currentColor 38%, transparent); border-radius: 6px; background: var(--surface); color: var(--ink); }
+.ig-agents select:disabled { opacity: .45; }
+.ig-agents input[type=checkbox] { width: 15px; height: 15px; margin: 0; }
+/* The app-wide select (34 px, wide arrow padding) and table paddings are made compact here: every control on this screen is 28 px. */
+:root:root:root .igm .vd-value select { min-height: 28px; height: 28px; padding: 0 26px 0 8px; font-size: 12.5px; border-radius: 6px; }
+:root:root:root .igm .ig-agents select { min-height: 26px; height: 26px; width: 72px; padding: 0 22px 0 8px; font-size: 12.5px; border-radius: 6px; }
+:root:root:root:root .igm .ig-agents tbody td { padding: 3px 12px; height: 32px; }
+:root:root:root:root .igm .ig-agents thead th { padding: 6px 12px; }
+:root:root:root:root .igm .ig-agents :is(td, th):first-child { width: 80px; min-width: 80px; max-width: 80px; text-align: center; }

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { Button, EmptyState, ErrorState, Modal, PageHeader, Skeleton } from '../../ui'
@@ -6,7 +6,9 @@ import { useWorkspace } from '../../workspace-context'
 import { ApiError, apiRequest } from '../../workspace-api'
 import { readDirectory } from '../organizations/directory'
 import { CopyFrom } from './CopyFrom'
+import { Search } from 'lucide-react'
 import '../scripts/scripts.css'
+import '../campaigns/campaigns.css'
 import './inbound-groups.css'
 
 interface Field { key: string; label: string; type: 'text' | 'select'; options?: string[]; default: string; max?: number; ref?: 'script' | 'ingroup' }
@@ -17,6 +19,19 @@ interface InGroup {
   priority: string; call_time: string; color: string; agent_count: number; revision: number
   settings?: Record<string, string>; agents?: Agent[]
 }
+/** A field label as VICIdial shows it: some catalog labels are still the setting's key (agent_search_method). */
+const labelOf = (f: Field) => f.label.includes('_') ? f.label.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : f.label
+
+/** One "Label: value" line, as on VICIdial's Modify In-Group screen. */
+function Row({ label, htmlFor, children }: { label: string; htmlFor?: string; children: ReactNode }) {
+  return (
+    <div className="vd-row">
+      <label className="vd-label" htmlFor={htmlFor}>{label}:</label>
+      <span className="vd-value">{children}</span>
+    </div>
+  )
+}
+
 const errorText = (error: unknown) => error instanceof ApiError ? (Object.values(error.fields)[0] ?? error.message) : 'The change could not be saved.'
 
 export function InboundGroups() {
@@ -80,6 +95,7 @@ function GroupForm({ base, orgId, group, copyOf, others, canEdit = true, onDone 
   const [agents, setAgents] = useState<Record<number, { rank: number; grade: number }>>(
     Object.fromEntries((from?.agents ?? []).map((a) => [a.user_id, { rank: a.rank, grade: a.grade }])))
   const [deleting, setDeleting] = useState(false)
+  const [filter, setFilter] = useState('')
   const root = base.replace(/\/inbound-groups$/, '')
   const catalog = useQuery({ queryKey: ['in-group-catalog', orgId], queryFn: async ({ signal }) => (await apiRequest<{ sections: Section[] }>(base + '/catalog', { signal })).data.sections })
   const teams = useQuery({ queryKey: ['ig-teams', orgId], queryFn: ({ signal }) => readDirectory<{ id: number; name: string }>(root + '/teams', signal) })
@@ -110,48 +126,70 @@ function GroupForm({ base, orgId, group, copyOf, others, canEdit = true, onDone 
   }
   const setAgent = (id: number, patch: Partial<{ rank: number; grade: number }> | null) =>
     setAgents((now) => { const next = { ...now }; if (patch === null) delete next[id]; else next[id] = { rank: 0, grade: 1, ...now[id], ...patch }; return next })
+  const needle = filter.trim().toLowerCase()
+  const matches = (f: Field) => !needle || labelOf(f).toLowerCase().includes(needle) || f.key.includes(needle)
+  const picked = Object.keys(agents).length
   return (
-    <form className="sc-form ig-form" onSubmit={submit}>
-      <h2>{group ? 'Modify in-group: ' + group.code : 'Add a new in-group'}</h2>
-      <label><span>Group ID</span><input value={code} onChange={(e) => setCode(e.target.value)} maxLength={20} disabled={!!group} required pattern="[A-Za-z0-9_]{1,20}" /></label>
-      <label><span>Group Name</span><input value={name} onChange={(e) => setName(e.target.value)} maxLength={30} disabled={!canEdit} required /></label>
-      <label><span>Active</span><select value={active} onChange={(e) => setActive(e.target.value as 'Y' | 'N')} disabled={!canEdit}><option>Y</option><option>N</option></select></label>
-      <label><span>Admin User Group</span>
-        <select value={team} onChange={(e) => setTeam(e.target.value)} disabled={!canEdit}>
-          <option value="">All Admin User Groups</option>
-          {teams.data?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </select></label>
-      {catalog.isPending ? <Skeleton /> : catalog.data?.map((s, i) => (
-        <details key={s.name} className="ig-section" open={i === 0}>
-          <summary>{s.name}</summary>
-          <div className="ig-grid">{s.fields.map((f) => <label key={f.key} htmlFor={'ig-' + f.key}><span>{f.label}</span>{input(f)}</label>)}</div>
-        </details>
-      ))}
-      <details className="ig-section" open>
-        <summary>Agents who take this group's calls ({Object.keys(agents).length})</summary>
-        <div className="sc-scroll">
-          <table className="sc-table">
-            <thead><tr><th>Take calls</th><th>Agent</th><th>Rank</th><th>Grade</th></tr></thead>
-            <tbody>
-              {members.data?.map((m) => {
-                const a = agents[m.id]
-                return (
-                  <tr key={m.id}>
-                    <td><input type="checkbox" aria-label={'Take calls: ' + m.name} checked={!!a} disabled={!canEdit} onChange={(e) => setAgent(m.id, e.target.checked ? {} : null)} /></td>
-                    <td>{m.name}</td>
-                    <td><select aria-label={'Rank ' + m.name} value={a?.rank ?? 0} disabled={!canEdit || !a} onChange={(e) => setAgent(m.id, { rank: Number(e.target.value) })}>{Array.from({ length: 19 }, (_, n) => 9 - n).map((n) => <option key={n}>{n}</option>)}</select></td>
-                    <td><input aria-label={'Grade ' + m.name} type="number" min={1} max={100} value={a?.grade ?? 1} disabled={!canEdit || !a} onChange={(e) => setAgent(m.id, { grade: Math.min(100, Math.max(1, Number(e.target.value) || 1)) })} /></td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+    <form className="ig-form igm" onSubmit={submit}>
+      <div className="vc-card">
+        <div className="vc-card-head">
+          <h2>{group ? <>Modify In-Group: <b>{group.code}</b></> : copyOf ? <>Copy of <b>{copyOf.code}</b></> : 'Add A New In-Group'}</h2>
+          <label className="vc-search"><Search size={14} /><input aria-label="Find a setting" placeholder="Find a setting…" value={filter} onChange={(e) => setFilter(e.target.value)} /></label>
         </div>
-      </details>
-      <div className="sc-actions">
-        {canEdit && <Button type="submit" variant="primary" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'SUBMIT'}</Button>}
-        {canEdit && group && <Button variant="danger" onClick={() => setDeleting(true)}>Delete in-group</Button>}
+        <div className="vd-list">
+          {!needle && <>
+            <Row label="Group ID" htmlFor="ig-code">{group ? <b className="vd-static">{group.code}</b>
+              : <input id="ig-code" value={code} onChange={(e) => setCode(e.target.value)} maxLength={20} required pattern="[A-Za-z0-9_]{1,20}" title="Letters, digits and _ (up to 20)" />}</Row>
+            <Row label="Group Name" htmlFor="ig-name"><input id="ig-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={30} disabled={!canEdit} required /></Row>
+            <Row label="Active" htmlFor="ig-active"><select id="ig-active" value={active} onChange={(e) => setActive(e.target.value as 'Y' | 'N')} disabled={!canEdit}><option>Y</option><option>N</option></select></Row>
+            <Row label="Admin User Group" htmlFor="ig-team">
+              <select id="ig-team" value={team} onChange={(e) => setTeam(e.target.value)} disabled={!canEdit}>
+                <option value="">---ALL---</option>
+                {teams.data?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select></Row>
+          </>}
+          {catalog.isPending ? <Skeleton /> : catalog.data?.map((s) => {
+            const list = s.fields.filter(matches)
+            if (list.length === 0) return null
+            return [
+              <div key={'h-' + s.name} className="vd-heading">{s.name}</div>,
+              ...list.map((f) => <Row key={f.key} label={labelOf(f)} htmlFor={'ig-' + f.key}>{input(f)}</Row>),
+            ]
+          })}
+        </div>
       </div>
+      {!needle && (
+        <div className="vc-card">
+          <div className="vc-card-head"><h2>Agents who take this in-group's calls <b>{picked}</b></h2></div>
+          <div className="ig-agents">
+            <table>
+              <thead><tr><th>Selected</th><th>Agent</th><th>Rank</th><th>Grade</th></tr></thead>
+              <tbody>
+                {members.data?.length === 0 && <tr><td colSpan={4} className="vc-muted">No members in this workspace.</td></tr>}
+                {members.data?.map((m) => {
+                  const a = agents[m.id]
+                  return (
+                    <tr key={m.id} className={a ? 'on' : ''}>
+                      <td><input type="checkbox" aria-label={'Take calls: ' + m.name} checked={!!a} disabled={!canEdit} onChange={(e) => setAgent(m.id, e.target.checked ? {} : null)} /></td>
+                      <td>{m.name}</td>
+                      <td><select aria-label={'Rank ' + m.name} value={a?.rank ?? 0} disabled={!canEdit || !a} onChange={(e) => setAgent(m.id, { rank: Number(e.target.value) })}>{Array.from({ length: 19 }, (_, n) => 9 - n).map((n) => <option key={n}>{n}</option>)}</select></td>
+                      <td><select aria-label={'Grade ' + m.name} value={a?.grade ?? 1} disabled={!canEdit || !a} onChange={(e) => setAgent(m.id, { grade: Number(e.target.value) })}>
+                        {a && a.grade > 10 && <option value={a.grade}>{a.grade}</option>}
+                        {Array.from({ length: 10 }, (_, n) => 10 - n).map((n) => <option key={n}>{n}</option>)}</select></td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+      {canEdit && (
+        <div className="vc-savebar">
+          {group && <Button type="button" variant="danger" onClick={() => setDeleting(true)}>Delete this in-group</Button>}
+          <Button type="submit" variant="primary" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Submit'}</Button>
+        </div>
+      )}
       {save.isError && <p className="sc-error" role="alert">{save.error instanceof ApiError && save.error.status === 409 ? 'Someone else changed this in-group. Reload and try again.' : errorText(save.error)}</p>}
       {deleting && group && (
         <Modal title="Delete in-group?" onClose={() => { if (!remove.isPending) setDeleting(false) }}>
