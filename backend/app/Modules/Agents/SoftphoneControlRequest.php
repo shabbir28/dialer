@@ -17,7 +17,7 @@ final class SoftphoneControlRequest extends ApiRequest
     {
         return match ($this->route()->getName()) {
             'softphone.warm.start' => SoftphoneTransferRequest::target(),
-            'softphone.queue-transfer' => ['queue' => ['required', 'string', 'regex:/^org[0-9]{1,9}support$/D']],
+            'softphone.queue-transfer' => ['queue' => ['required', 'string', 'regex:/^org[0-9]{1,9}(?:support|i[1-9][0-9]{0,9})$/D']],
             'softphone.recording' => ['action' => ['required', 'string', 'in:pause,resume']],
             default => [],
         };

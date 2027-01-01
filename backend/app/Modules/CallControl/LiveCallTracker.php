@@ -205,7 +205,7 @@ final class LiveCallTracker
 
     /**
      * A caller who enters the workspace queue is a waiting call, even before an agent is rung. Only the workspace's own
-     * queues (org<N>support and the campaign queues org<N>c<id>) are followed, and the customer number is kept so the agents' Queue list can show it masked.
+     * queues (org<N>support, the campaign queues org<N>c<id> and the in-groups org<N>i<id>) are followed, and the customer number is kept so the agents' Queue list can show it masked.
      *
      * @param array<string, string> $event
      */
@@ -213,7 +213,7 @@ final class LiveCallTracker
     {
         $linked = (string) ($event['Linkedid'] ?? '');
         $channel = (string) ($event['Channel'] ?? '');
-        if (preg_match('/^org([1-9][0-9]*)(?:support|in|c[1-9][0-9]*|a[1-9][0-9]*)$/D', (string) ($event['Queue'] ?? ''), $match) !== 1 || $linked === '' || $this->channel($channel) === null) {
+        if (preg_match('/^org([1-9][0-9]*)(?:support|in|c[1-9][0-9]*|a[1-9][0-9]*|i[1-9][0-9]*)$/D', (string) ($event['Queue'] ?? ''), $match) !== 1 || $linked === '' || $this->channel($channel) === null) {
             return;
         }
         $organization = (int) $match[1];

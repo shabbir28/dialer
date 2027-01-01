@@ -497,9 +497,51 @@ function DropGroupSelect({ field, value, onChange, disabled }: { field: ViciFiel
   )
 }
 
+/** The workspace's in-groups (VICIdial In-Groups), for Allowed Transfer Groups and Default Transfer Group. */
+function useInGroups() {
+  const { orgId } = useWorkspace()
+  const url = '/api/v1/organizations/' + orgId + '/inbound-groups'
+  return useQuery({ queryKey: ['campaign-ingroups', url], enabled: !!orgId, staleTime: 60_000, retry: false,
+    queryFn: ({ signal }) => readDirectory<{ code: string; name: string; active: string }>(url, signal) })
+}
+
+/** Allowed Transfer Groups: the in-groups this campaign's agents may transfer to, saved as their IDs separated by spaces (as VICIdial keeps them). */
+function TransferGroupsPick({ field, value, onChange, disabled }: { field: ViciField; value: string; onChange: (value: string) => void; disabled?: boolean }) {
+  const groups = useInGroups()
+  const chosen = new Set(value.split(/[\s,]+/).filter(Boolean))
+  const toggle = (code: string) => {
+    const next = new Set(chosen)
+    if (next.has(code)) next.delete(code); else next.add(code)
+    onChange([...next].join(' '))
+  }
+  const list = groups.data ?? []
+  if (groups.isPending) return <span className="vc-muted">Loading in-groups…</span>
+  if (list.length === 0) return <span className="vc-muted">No in-groups yet. Add one under Inbound &gt; In-Groups.</span>
+  return (
+    <span className="vc-checks" role="group" aria-label={field.label}>
+      {list.map((g) => (
+        <label key={g.code}><input type="checkbox" checked={chosen.has(g.code)} disabled={disabled} onChange={() => toggle(g.code)} />{g.code} - {g.name}{g.active === 'N' ? ' (inactive)' : ''}</label>
+      ))}
+    </span>
+  )
+}
+
+function DefaultTransferGroupSelect({ field, value, onChange, disabled }: { field: ViciField; value: string; onChange: (value: string) => void; disabled?: boolean }) {
+  const list = useInGroups().data ?? []
+  return (
+    <select aria-label={field.label} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
+      <option value="---NONE---">---NONE---</option>
+      {value !== '---NONE---' && value !== '' && !list.some((g) => g.code === value) && <option value={value}>{value}</option>}
+      {list.map((g) => <option key={g.code} value={g.code}>{g.code} - {g.name}</option>)}
+    </select>
+  )
+}
+
 function Control({ field, value, onChange, disabled, choices }: { field: ViciField; value: string; onChange: (value: string) => void; disabled?: boolean; choices?: string[] }) {
   if (field.key === 'local_call_time' && !choices) return <CallTimeSelect field={field} value={value} onChange={onChange} disabled={disabled} />
   if (field.key === 'safe_harbor_audio' && !choices) return <SafeHarborSelect field={field} value={value} onChange={onChange} disabled={disabled} />
+  if (field.key === 'xfer_groups' && !choices) return <TransferGroupsPick field={field} value={value} onChange={onChange} disabled={disabled} />
+  if (field.key === 'default_xfer_group' && !choices) return <DefaultTransferGroupSelect field={field} value={value} onChange={onChange} disabled={disabled} />
   if (field.key === 'dead_trigger_filename' && !choices) return <SafeHarborSelect field={field} value={value} onChange={onChange} disabled={disabled} builtIn="" builtInLabel="None (alert tone)" />
   if (field.key === 'am_message_exten' && !choices) return <SafeHarborSelect field={field} value={value} onChange={onChange} disabled={disabled} builtIn="am-message" builtInLabel="Built-in message (courtesy call)" />
   if ((field.key === 'drop_inbound_group' || field.key === 'amd_inbound_group') && !choices) return <DropGroupSelect field={field} value={value} onChange={onChange} disabled={disabled} />

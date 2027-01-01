@@ -191,6 +191,33 @@ final class AsteriskCallProviderTest extends TestCase
         self::assertSame(2, substr_count($log, 'AMD_ON=1'));
     }
 
+    public function test_an_in_group_transfer_sets_the_in_groups_drop_settings_then_moves_the_customer_and_pauses_stay_in_one_queue(): void
+    {
+        $port = $this->server();
+        $provider = new AsteriskCallProvider(new AsteriskManager('127.0.0.1', $port, 'dialer', 'a-long-lab-secret'), new MockCallProvider(), 'dialer-out');
+        $provider->perform(7, 'queue-transfer', ['channel' => 'PJSIP/connectivo-0000000b', 'queue' => 'org7i3', 'drop_seconds' => 360, 'drop_action' => 'IN_GROUP', 'drop_queue' => 'org7i4']);
+        // Another workspace's drop queue falls back to hanging up.
+        $provider->perform(7, 'queue-transfer', ['channel' => 'PJSIP/connectivo-0000000c', 'queue' => 'org7i3', 'drop_seconds' => 60, 'drop_action' => 'IN_GROUP', 'drop_queue' => 'org8i4']);
+        try {
+            $provider->perform(7, 'queue-transfer', ['channel' => 'PJSIP/connectivo-0000000d', 'queue' => 'org7i3']);
+            self::fail('An in-group transfer without its drop seconds reached the call server.');
+        } catch (RuntimeException) {
+        }
+        $provider->pauseInQueue(7, 'org7i3', '1002', false);
+        $provider->pauseInQueue(7, 'org8i3', '1002', true);
+        usleep(300000);
+        $log = (string) file_get_contents($this->log);
+        self::assertStringContainsString('Action: Setvar|Channel: PJSIP/connectivo-0000000b|Variable: DROP_SECONDS|Value: 360', $log);
+        self::assertStringContainsString('Action: Setvar|Channel: PJSIP/connectivo-0000000b|Variable: DROP_ACTION|Value: IN_GROUP', $log);
+        self::assertStringContainsString('Action: Setvar|Channel: PJSIP/connectivo-0000000b|Variable: DROP_QUEUE|Value: org7i4', $log);
+        self::assertStringContainsString('Action: Redirect|Channel: PJSIP/connectivo-0000000b|Context: dialer-ingroup|Exten: org7i3|Priority: 1', $log);
+        self::assertStringContainsString('Action: Setvar|Channel: PJSIP/connectivo-0000000c|Variable: DROP_ACTION|Value: HANGUP', $log);
+        self::assertStringNotContainsString('org8i4', $log);
+        self::assertStringNotContainsString('connectivo-0000000d', $log);
+        self::assertStringContainsString('Action: QueuePause|Interface: PJSIP/1002|Queue: org7i3|Paused: false', $log);
+        self::assertStringNotContainsString('org8i3', $log);
+    }
+
     public function test_a_member_penalty_is_set_only_in_this_workspaces_campaign_queue(): void
     {
         $port = $this->server();

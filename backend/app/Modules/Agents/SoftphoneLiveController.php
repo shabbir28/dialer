@@ -62,7 +62,9 @@ final class SoftphoneLiveController
             'contacts' => array_map(fn (array $row): array => ['id' => $row['id'], 'name' => $row['name']] + ($row['hide'] ? [] : ['number' => $row['number']]), \App\Modules\Campaigns\CampaignTransferContactController::forMember($organization, (int) $request->user()->getKey())),
             'extensions' => $this->withPresence($organization, $extensions, array_values(array_filter($everyone, fn (array $row): bool => $row['number'] !== $mine))),
             // One queue per workspace: callers wait in it, with music, until an agent who is not on another call is free.
-            'queues' => $everyone === [] || $restricted ? [] : [['id' => SoftphoneControlController::queueName($organization), 'name' => 'Support queue']],
+            // and the in-groups the member's campaign allows (Allowed Transfer Groups, the Default Transfer Group first): a LOCAL CLOSER transfer.
+            'queues' => array_merge(array_map(fn (array $group): array => ['id' => $group['id'], 'name' => $group['name']], \App\Modules\Inbound\InGroupQueues::allowedFor($request->user(), $organization)),
+                $everyone === [] || $restricted ? [] : [['id' => SoftphoneControlController::queueName($organization), 'name' => 'Support queue']]),
             // The bot an agent may send an outbound call's customer to (the Bots screen: "outbound call transfer").
             'bot' => ($bot = \App\Modules\Voice\VoiceBots::transferBotFor($organization, (int) $request->user()->getKey())) === null ? null : ['name' => $bot['name']],
         ]);

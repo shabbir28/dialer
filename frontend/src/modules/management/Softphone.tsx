@@ -582,7 +582,12 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     else if (blindAllowed) setTransferMode('blind')
   }, [panel]) // eslint-disable-line react-hooks/exhaustive-deps
   const pickedTarget = extensionOptions.find((row) => row.number === transfer)
-  const pickedBusy = liveMode && transferMode !== 'queue' && transferMode !== 'bot' && pickedTarget?.status === 'on_call' && !!targets.data?.data.queues[0]
+  // The workspace queue (a busy extension's fallback) and the in-groups the campaign allows (Allowed Transfer Groups, LOCAL CLOSER).
+  const supportQueue = targets.data?.data.queues.find((q) => /^org\d+support$/.test(q.id))
+  const inGroups = (targets.data?.data.queues ?? []).filter((q) => /^org\d+i\d+$/.test(q.id))
+  const [inGroupPick, setInGroupPick] = useState('')
+  const chosenInGroup = inGroups.find((q) => q.id === inGroupPick) ?? inGroups[0]
+  const pickedBusy = liveMode && transferMode !== 'queue' && transferMode !== 'bot' && pickedTarget?.status === 'on_call' && !!supportQueue
   const pickedReady = !extensionOptions.length || pickedTarget?.available !== false
   // A number that is no extension here (dialed on the pad, typed, or a preset) goes out through the carrier trunk.
   const typedTarget = (transfer || (extensionOptions.length ? transferQuery : '')).replace(/[\s()-]/g, '')
@@ -762,14 +767,16 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
     }
   }
   async function submitQueue() {
-    const queue = targets.data?.data.queues[0]
+    const queue = transferMode === 'queue' ? chosenInGroup : supportQueue
     if (!queue) return
     setRequestingAction(true); setError('')
     try {
       const result = await apiRequest<{ dispatched: boolean }>(base + '/queue-transfer', { method: 'POST', body: JSON.stringify({ queue: queue.id }) })
       if (result.data.dispatched) {
         transferRef.current = queue.name; setPanel('none')
-        setLiveNote('The customer is moved to the ' + queue.name + '. They wait there until an agent who is not on another call is free.')
+        setLiveNote(transferMode === 'queue'
+          ? 'The customer is sent to the in-group ' + queue.name + '. They wait there with music until one of its agents takes the call.'
+          : 'The customer is moved to the ' + queue.name + '. They wait there until an agent who is not on another call is free.')
       } else setError('The call server did not move the call, so it stays with you.')
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'The call could not be moved to the queue.')
@@ -1353,6 +1360,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                         <div className="phone-pair" role="group" aria-label="Transfer type">
                           {blindAllowed && <Button className="xfer xfer-blind" aria-pressed={transferMode === 'blind'} onClick={() => setTransferMode('blind')}>Blind transfer</Button>}
                           {warmAllowed && allows('threeway') && <Button className="xfer xfer-warm" aria-pressed={transferMode === 'warm'} onClick={() => setTransferMode('warm')}>Warm transfer</Button>}
+                          {inGroups.length > 0 && <Button className="xfer xfer-queue" aria-pressed={transferMode === 'queue'} onClick={() => setTransferMode('queue')}>In-group</Button>}
                           {call?.direction === 'outbound' && targets.data?.data.bot && <Button className="xfer xfer-bot" aria-pressed={transferMode === 'bot'} onClick={() => setTransferMode('bot')}>To bot</Button>}
                         </div>
                       )}
@@ -1366,7 +1374,14 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                       {transferMode === 'bot' && liveMode
                         ? <p>{targets.data?.data.bot ? 'The customer talks to the bot ' + targets.data.data.bot.name + ' first. You leave the call; the bot hands the customer to an agent when they want one.' : 'No bot is set up for outbound call transfer.'}</p>
                         : transferMode === 'queue' && liveMode
-                        ? <p>{targets.data?.data.queues[0] ? 'The customer waits in the ' + targets.data.data.queues[0].name + ' with music until an agent who is not on another call is free.' : 'No queue is available.'}</p>
+                        ? (chosenInGroup
+                          ? <div className="xfer-ingroup">
+                              <select aria-label="In-group" value={chosenInGroup.id} onChange={(e) => setInGroupPick(e.target.value)}>
+                                {inGroups.map((q) => <option key={q.id} value={q.id}>{q.name}</option>)}
+                              </select>
+                              <p>The customer waits in this in-group with music until one of its agents takes the call. You leave the call.</p>
+                            </div>
+                          : <p>No in-group is set for your campaign.</p>)
                         : (
                           <div className={'xfer-split' + (extensionOptions.length || xferCampaign || xferContacts.length ? '' : ' is-pad-only')}>
                             {(xferCampaign || xferContacts.length > 0) && (
@@ -1462,7 +1477,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                             {transferMode === 'bot' && liveMode
                               ? <Button type="submit" form="xfer-form" className="phone-send" data-confirm-transfer="yes" variant="primary" disabled={!targets.data?.data.bot || requestingAction}>Send to bot</Button>
                               : transferMode === 'queue' && liveMode
-                              ? <Button type="submit" form="xfer-form" className="phone-send" data-confirm-transfer="yes" variant="primary" disabled={!targets.data?.data.queues[0] || requestingAction}>Transfer to queue</Button>
+                              ? <Button type="submit" form="xfer-form" className="phone-send" data-confirm-transfer="yes" variant="primary" disabled={!chosenInGroup || requestingAction}>Send to in-group</Button>
                               : pickedContact
                               ? <Button type="submit" form="xfer-form" className="phone-send" data-confirm-transfer="yes" variant="primary" disabled={requestingAction}>{transferMode === 'warm' && liveMode ? 'Call ' + pickedContact.name + ' first' : 'Transfer to ' + pickedContact.name}</Button>
                               : campaignPicked

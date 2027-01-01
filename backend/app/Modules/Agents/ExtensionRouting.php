@@ -86,7 +86,7 @@ final class ExtensionRouting
                 }
             }
             $this->write(array_diff_key($assigned, $voice) + $routes, $voice, $queueDids, $waiting);
-            $this->writeQueues($members, $campaignQueues, $this->autoDialQueues($extensionOf));
+            $this->writeQueues($members, $campaignQueues, $this->autoDialQueues($extensionOf), $this->inGroupQueues($extensionOf));
         } catch (Throwable) {
             Log::warning('extension_routing.sync_failed');
         }
@@ -143,6 +143,29 @@ final class ExtensionRouting
                 }
             }
             $queues[\App\Modules\Dialing\CampaignDialerSettings::queueName((int) $root->organization_id, (int) $root->id)] = $members;
+        }
+
+        return $queues;
+    }
+
+    /**
+     * Every active in-group's queue (org<N>i<id>, see InGroupQueues): its strategy from the in-group's Next Agent Call, its music on
+     * hold, and the softphones of the agents listed on the in-group, with a penalty from their in-group rank for the rank methods.
+     *
+     * @param array<int, string> $extensionOf user id => softphone extension number
+     * @return array<string, array{strategy: string, music: string, members: array<string, int>}>
+     */
+    private function inGroupQueues(array $extensionOf): array
+    {
+        $queues = [];
+        foreach (\App\Modules\Inbound\InGroupQueues::active() as $group) {
+            $settings = \App\Modules\Inbound\InboundGroupSettings::resolve(json_decode((string) $group->settings, true) ?: []);
+            $method = (string) $settings['next_agent_call'];
+            $music = preg_match('/^[A-Za-z0-9_-]{1,50}$/D', (string) $settings['moh_context']) === 1 ? (string) $settings['moh_context'] : 'default';
+            $queues[\App\Modules\Inbound\InGroupQueues::name((int) $group->organization_id, (int) $group->id)] = [
+                'strategy' => \App\Modules\Inbound\InGroupQueues::strategy($method), 'music' => $music,
+                'members' => \App\Modules\Inbound\InGroupQueues::penalties((int) $group->id, $method, $extensionOf),
+            ];
         }
 
         return $queues;
@@ -270,7 +293,7 @@ final class ExtensionRouting
 
     /** @param array<int, list<string>> $members organization id => extension numbers
      *  @param array<string, list<string>> $campaignQueues queue name => extension numbers of that campaign's agents */
-    private function writeQueues(array $members, array $campaignQueues = [], array $autoQueues = []): void
+    private function writeQueues(array $members, array $campaignQueues = [], array $autoQueues = [], array $inGroups = []): void
     {
         if ($this->queuesFile === '') {
             return;
@@ -304,6 +327,14 @@ final class ExtensionRouting
                 ."joinempty=yes\nleavewhenempty=no\nmusicclass=default\n";
             foreach (array_keys($numbers) as $number) {
                 $penalty = (int) ($penalties[$number] ?? 0);
+                $text .= 'member => PJSIP/'.$number.($penalty > 0 ? ','.$penalty : '')."\n";
+            }
+        }
+        // In-groups (VICIdial LOCAL CLOSER transfers): only the agents listed on the in-group ring; a call waits with the in-group's music.
+        foreach ($inGroups as $queue => $group) {
+            $text .= '['.$queue."]\nstrategy=".$group['strategy']."\nringinuse=no\ntimeout=37\nretry=2\nwrapuptime=2\n"
+                ."joinempty=yes\nleavewhenempty=no\nmusicclass=".$group['music']."\n";
+            foreach ($group['members'] as $number => $penalty) {
                 $text .= 'member => PJSIP/'.$number.($penalty > 0 ? ','.$penalty : '')."\n";
             }
         }

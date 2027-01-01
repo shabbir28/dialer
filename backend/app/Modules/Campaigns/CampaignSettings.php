@@ -20,7 +20,7 @@ final class CampaignSettings
         'callback_active_limit_override', 'scheduled_callbacks_timezones_container', 'local_call_time',
         'manual_dial_call_time_check', 'daily_limit_manual', 'daily_call_count_limit', 'campaign_recording', 'enable_xfer_presets', 'hide_xfer_number_to_dial',
         'xferconf_a_number', 'xferconf_b_number', 'xferconf_c_number', 'xferconf_d_number', 'xferconf_e_number', 'quick_transfer_button', 'campaign_description', 'use_campaign_dnc', 'use_other_campaign_dnc', 'cid_group_id', 'screen_labels', 'disable_alter_custphone', 'timer_action', 'timer_action_seconds', 'timer_action_message', 'agent_clipboard_copy', 'script_top_dispo', 'crm_popup_login', 'crm_login_address', 'pause_max_exceptions', 'pause_after_next_call', 'comments_dispo_screen', 'manual_dial_override', 'status_display_fields', 'comments_callback_screen', 'comments_all_tabs', 'dial_prefix', 'manual_dial_prefix',
-        'dead_max', 'dead_max_dispo', 'dead_to_dispo', 'customer_gone_seconds', 'dead_trigger_action', 'dead_trigger_seconds', 'dead_trigger_repeat', 'dead_trigger_filename'];
+        'dead_max', 'dead_max_dispo', 'dead_to_dispo', 'customer_gone_seconds', 'dead_trigger_action', 'dead_trigger_seconds', 'dead_trigger_repeat', 'dead_trigger_filename', 'xfer_groups', 'default_xfer_group'];
 
     /** What the softphone does when no campaign is set up on the VICIdial screens (today's behaviour). */
     private const NEUTRAL = ['per_call_notes' => 'ENABLED', 'wrapup_seconds' => '0', 'wrapup_message' => '', 'wrapup_bypass' => 'ENABLED',
@@ -37,7 +37,7 @@ final class CampaignSettings
         'enable_xfer_presets' => 'DISABLED', 'hide_xfer_number_to_dial' => 'DISABLED', 'xferconf_a_number' => '', 'xferconf_b_number' => '', 'xferconf_c_number' => '', 'xferconf_d_number' => '',
         'xferconf_e_number' => '', 'quick_transfer_button' => 'N', 'campaign_description' => '', 'use_campaign_dnc' => 'N', 'use_other_campaign_dnc' => '', 'cid_group_id' => '', 'screen_labels' => '', 'disable_alter_custphone' => 'N', 'timer_action' => 'NONE', 'timer_action_seconds' => '1', 'timer_action_message' => '', 'agent_clipboard_copy' => 'NONE', 'script_top_dispo' => 'N', 'crm_popup_login' => 'N', 'crm_login_address' => '', 'pause_max_exceptions' => '', 'pause_after_next_call' => 'DISABLED', 'comments_dispo_screen' => 'DISABLED', 'manual_dial_override' => 'NONE', 'status_display_fields' => 'CALLID', 'comments_callback_screen' => 'DISABLED', 'comments_all_tabs' => 'DISABLED', 'dial_prefix' => '', 'manual_dial_prefix' => '',
         'dead_max' => '0', 'dead_max_dispo' => 'DCMX', 'dead_to_dispo' => 'DISABLED', 'customer_gone_seconds' => '30', 'dead_trigger_action' => 'DISABLED',
-        'dead_trigger_seconds' => '0', 'dead_trigger_repeat' => 'NO', 'dead_trigger_filename' => ''];
+        'dead_trigger_seconds' => '0', 'dead_trigger_repeat' => 'NO', 'dead_trigger_filename' => '', 'xfer_groups' => '', 'default_xfer_group' => '---NONE---'];
 
     public function __construct(private readonly CampaignAccess $access) {}
 

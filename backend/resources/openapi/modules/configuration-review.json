@@ -6654,6 +6654,13 @@
                   "ALLOW_AGENTDIRECT_AND_MI_PAUSE"
                 ]
               },
+              "xfer_groups": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 2000
+              },
               "default_xfer_group": {
                 "type": [
                   "string",

@@ -120,7 +120,15 @@ final class SoftphoneControlController
         abort_unless(app(\App\Modules\Campaigns\CampaignSettings::class)->allows($request->user(), $organization, 'transfers'), 403, 'Transfers are turned off for your account.');
         [, , $customer] = $this->mine($request, $organization, 'transfer');
         $queue = (string) $request->validated('queue');
-        abort_unless($queue === self::queueName($organization), 422, 'Choose the workspace queue.');
+        // An in-group of the campaign's Allowed Transfer Groups (VICIdial's LOCAL CLOSER): the customer waits there for its agents.
+        $inGroup = collect(\App\Modules\Inbound\InGroupQueues::allowedFor($request->user(), $organization))->firstWhere('id', $queue);
+        if ($inGroup !== null) {
+            $settings = \App\Modules\Inbound\InboundGroupSettings::resolve(json_decode((string) DB::table('inbound_groups')->where('id', $inGroup['group'])->value('settings'), true) ?: []);
+            $outcome = $this->perform($organization, 'queue-transfer', $customer, ['queue' => $queue] + \App\Modules\Inbound\InGroupQueues::drop($organization, $inGroup['group'], $settings));
+
+            return $this->answer($request, $organization, 'queue-transfer', ['queue' => $queue, 'in_group' => $inGroup['code']], $outcome, ['queue' => $queue]);
+        }
+        abort_unless($queue === self::queueName($organization), 422, 'Choose the workspace queue or one of your campaign\'s transfer groups.');
         abort_if(\App\Modules\Campaigns\TransferRouting::allowedExtensions($organization, (int) $request->user()->getKey()) !== null, 422, 'Your campaign transfers to a set campaign or user group, not to the workspace queue.');
         $outcome = $this->perform($organization, 'queue-transfer', $customer, ['queue' => $queue]);
 

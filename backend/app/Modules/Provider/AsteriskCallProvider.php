@@ -192,6 +192,15 @@ final class AsteriskCallProvider implements CallProvider
         $this->manager->action('QueuePause', ['Interface' => 'PJSIP/'.$extension, 'Paused' => $paused ? 'true' : 'false', 'Reason' => 'dialer']);
     }
 
+    /** Pauses or resumes one extension in one in-group queue of this workspace only (org<N>i<id>). */
+    public function pauseInQueue(int $organizationId, string $queue, string $extension, bool $paused): void
+    {
+        if (! preg_match('/^[0-9]{2,8}$/D', $extension) || preg_match('/^org'.$organizationId.'i[1-9][0-9]{0,9}$/D', $queue) !== 1) {
+            return;
+        }
+        $this->manager->action('QueuePause', ['Interface' => 'PJSIP/'.$extension, 'Queue' => $queue, 'Paused' => $paused ? 'true' : 'false', 'Reason' => 'dialer']);
+    }
+
     /** Sets one extension's penalty in one campaign queue of this workspace (Next Agent Call: the lowest penalty rings first). */
     public function memberPenalty(int $organizationId, string $queue, string $extension, int $penalty): void
     {
@@ -260,10 +269,26 @@ final class AsteriskCallProvider implements CallProvider
                 $this->ok($this->manager->action('Hangup', ['Channel' => $channel, 'Cause' => '16']));
                 break;
             case 'queue-transfer':
-                if (! $valid($channel) || ! preg_match('/^org[0-9]{1,9}(?:support|a[1-9][0-9]{0,9})$/D', (string) ($parameters['queue'] ?? ''))) {
+                $queue = (string) ($parameters['queue'] ?? '');
+                if ($valid($channel) && preg_match('/^org([0-9]{1,9})i[1-9][0-9]{0,9}$/D', $queue, $in) === 1) {
+                    // An in-group (LOCAL CLOSER): the customer waits there for the in-group's Drop Call Seconds, then gets its Drop Action
+                    // (dialer-ingroup runs dialer-autowait). Its drop settings replace any the call carried from its campaign.
+                    $seconds = $parameters['drop_seconds'] ?? null;
+                    $drop = (string) ($parameters['drop_queue'] ?? '');
+                    $action = ($parameters['drop_action'] ?? '') === 'IN_GROUP' && $drop !== $queue && preg_match('/^org'.$in[1].'i[1-9][0-9]{0,9}$/D', $drop) === 1 ? 'IN_GROUP' : 'HANGUP';
+                    if (! is_int($seconds) || $seconds < 1 || $seconds > 3600) {
+                        throw new RuntimeException('An in-group transfer needs its drop seconds.');
+                    }
+                    foreach (['DROP_SECONDS' => (string) $seconds, 'DROP_ACTION' => $action, 'DROP_AUDIO' => '', 'DROP_QUEUE' => $action === 'IN_GROUP' ? $drop : ''] as $variable => $value) {
+                        $this->ok($this->manager->action('Setvar', ['Channel' => $channel, 'Variable' => $variable, 'Value' => $value]));
+                    }
+                    $this->ok($this->manager->action('Redirect', ['Channel' => $channel, 'Context' => 'dialer-ingroup', 'Exten' => $queue, 'Priority' => '1']));
+                    break;
+                }
+                if (! $valid($channel) || ! preg_match('/^org[0-9]{1,9}(?:support|a[1-9][0-9]{0,9})$/D', $queue)) {
                     throw new RuntimeException('A queue transfer needs a call channel and a queue.');
                 }
-                $this->ok($this->manager->action('Redirect', ['Channel' => $channel, 'Context' => 'dialer-queue', 'Exten' => (string) $parameters['queue'], 'Priority' => '1']));
+                $this->ok($this->manager->action('Redirect', ['Channel' => $channel, 'Context' => 'dialer-queue', 'Exten' => $queue, 'Priority' => '1']));
                 break;
             case 'bot-transfer':
                 // The customer of an outbound call leaves the agent and goes to the campaign's bot; the bot hands the customer back through the hand-over.

@@ -271,6 +271,10 @@
 .phone .btn.xfer-warm[aria-pressed='true'] { color: #fff; border-color: #d97706; background: linear-gradient(135deg, #f59e0b, #ea580c); box-shadow: 0 2px 10px color-mix(in srgb, #ea580c 40%, transparent); }
 :root[data-theme='dark'] .phone .btn.xfer-warm:not([aria-pressed='true']) { color: #fbbf24; }
 .phone .btn.xfer-blind[aria-pressed='true'], .phone .btn.xfer-queue[aria-pressed='true'] { background: var(--selected); border-color: var(--accent); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+/* In-group transfer: the in-group to send the customer to. */
+.xfer-ingroup { display: grid; gap: 6px; }
+.xfer-ingroup select { width: 100%; min-width: 0; height: 32px; padding: 0 8px; font-size: 13px; }
+.xfer-ingroup p { margin: 0; font-size: 12px; color: var(--quiet); }
 .xfer-pad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-width: 260px; width: 100%; margin: 0 auto; }
 .xfer-pad button { height: 36px; border: 1px solid var(--line); border-radius: 10px; background: var(--subtle); color: var(--ink); font-size: 16px; font-weight: 600; display: grid; place-items: center; cursor: pointer; }
 .xfer-pad button:hover { border-color: var(--accent); }

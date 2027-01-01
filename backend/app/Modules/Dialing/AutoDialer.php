@@ -44,6 +44,9 @@ final class AutoDialer
     private readonly DialHopper $hopper;
     private readonly SafeHarborAudio $audio;
 
+    /** @var array<int, list<object>> in-groups whose pauses are sent after the organization's auto dialer pauses (see syncInGroups) */
+    private array $pendingInGroups = [];
+
     /** @var array<int, array<string, true>> organization => extensions of agents who are ready for a direct call */
     private array $ready = [];
 
@@ -88,8 +91,13 @@ final class AutoDialer
                 }
             }
         }
+        $this->syncInGroups(array_keys($byOrganization));
         foreach ($byOrganization as $organization => $campaigns) {
             $this->syncQueue($organization);
+            if (isset($this->pendingInGroups[$organization])) {
+                $this->pauseInGroups($organization, $this->pendingInGroups[$organization], app(\App\Modules\Agents\SoftphoneExtension::class));
+                unset($this->pendingInGroups[$organization]);
+            }
             $roots = array_unique(array_map(fn (int $campaign): int => CampaignDialerSettings::root($organization, $campaign), array_keys($campaigns)));
             foreach ($roots as $root) {
                 try {
@@ -246,8 +254,70 @@ final class AutoDialer
                 try {
                     $this->provider->pauseMember($organization, $number, $paused);
                     Cache::put($key, $paused, 60);
+                    // That pause reached every queue, in-groups too: they are set again (see syncInGroups).
+                    Cache::put('autodial:pause-at:'.$organization.':'.$number, microtime(true), 3600);
                 } catch (Throwable) {
                     Log::warning('auto_dial.queue_pause_failed', ['organization' => $organization]);
+                }
+            }
+        }
+    }
+
+    /**
+     * In-groups (LOCAL CLOSER transfers): in each in-group's queue only its agents who are signed in and not paused can be rung (one on
+     * a call is skipped by the queue itself). The workspace-wide pause of the auto dialer (syncQueue) reaches these queues as well, so
+     * right after it each in-group state is sent again; otherwise a state is sent when it changes and once a minute.
+     *
+     * @param list<int> $dialing the organizations whose auto dialer pauses were just sent (syncQueue runs after this for them)
+     */
+    private function syncInGroups(array $dialing): void
+    {
+        if (! $this->provider instanceof AsteriskCallProvider) {
+            return;
+        }
+        $extensions = app(\App\Modules\Agents\SoftphoneExtension::class);
+        foreach (collect(\App\Modules\Inbound\InGroupQueues::active())->groupBy('organization_id') as $organization => $groups) {
+            $organization = (int) $organization;
+            // Only organizations whose auto dialer is not sending its own pauses this round keep the order: theirs go after syncQueue.
+            if (in_array($organization, $dialing, true)) {
+                $this->pendingInGroups[$organization] = $groups->all();
+                continue;
+            }
+            $this->pauseInGroups($organization, $groups->all(), $extensions);
+        }
+    }
+
+    /** @param list<object> $groups */
+    private function pauseInGroups(int $organization, array $groups, \App\Modules\Agents\SoftphoneExtension $extensions): void
+    {
+        try {
+            $this->pauseInGroupsOf($organization, $groups, $extensions);
+        } catch (Throwable $failure) {
+            Log::warning('auto_dial.ingroup_sync_failed', ['organization' => $organization, 'reason' => class_basename($failure)]);
+        }
+    }
+
+    /** @param list<object> $groups */
+    private function pauseInGroupsOf(int $organization, array $groups, \App\Modules\Agents\SoftphoneExtension $extensions): void
+    {
+        $numbers = ConfigurationRecord::where('organization_id', $organization)->where('kind', 'extension-profiles')->where('fields->status', 'Active')
+            ->where('fields->softphone', 'Yes')->get()->mapWithKeys(fn ($r): array => [(int) ($r->fields['assigned_user_id'] ?? 0) => (string) ($r->fields['number'] ?? '')])
+            ->filter(fn (string $n): bool => $n !== '')->all();
+        foreach ($groups as $group) {
+            $queue = \App\Modules\Inbound\InGroupQueues::name($organization, (int) $group->id);
+            $mine = array_values(array_unique(array_filter(array_map(fn (int $user): ?string => $numbers[$user] ?? null, \App\Modules\Inbound\InGroupQueues::agents((int) $group->id)))));
+            foreach ($mine === [] ? [] : $extensions->presence($organization, $mine) as $number => $status) {
+                $paused = ! in_array($status, ['available', 'on_call'], true);
+                $key = 'autodial:ingroup-pause:'.$queue.':'.$number;
+                $state = ($paused ? 'paused' : 'ready').'|'.(string) Cache::get('autodial:pause-at:'.$organization.':'.$number, '0');
+                if (Cache::get($key) === $state) {
+                    continue;
+                }
+                try {
+                    $this->provider->pauseInQueue($organization, $queue, (string) $number, $paused);
+                    Cache::put($key, $state, 60);
+                } catch (Throwable) {
+                    Log::warning('auto_dial.ingroup_pause_failed', ['organization' => $organization]);
                 }
             }
         }

@@ -715,10 +715,12 @@ final class AutoDialerTest extends WorkspaceTestCase
         self::assertSame(['strategy=random', 'member => PJSIP/1001', 'member => PJSIP/1002'], $section());
         $attempt = fn (string $extension, \DateTimeInterface $answered): array => ['organization_id' => $this->org, 'campaign_id' => $this->campaign, 'lead_record_id' => null, 'number' => '14155550000',
             'outcome' => 'answered', 'ring_seconds' => 37, 'created_at' => now(), 'agent_answered_at' => $answered, 'agent_extension' => $extension];
-        DB::table('auto_dial_attempts')->insert([$attempt('1001', now()->subMinutes(30)), $attempt('1001', now()->subMinutes(20)), $attempt('1002', now()->subMinutes(40)),
+        // Times from the start of today, so the test holds just after midnight too.
+        $today = now()->startOfDay();
+        DB::table('auto_dial_attempts')->insert([$attempt('1001', $today->copy()->addSeconds(2)), $attempt('1001', $today->copy()->addSeconds(3)), $attempt('1002', $today->copy()->addSecond()),
             $attempt('1002', now()->subDays(2))]);
         self::assertSame([1001 => 1, 1002 => 0], $next->penalties($this->org, $this->campaign, 'fewest_calls', $members), 'two calls today against one');
-        // Oldest call start: the agent whose last call started longest ago first (1002's started 40 minutes ago, 1001's 20).
+        // Oldest call start: the agent whose last call started longest ago first (1002's last call started before 1001's).
         self::assertSame([1001 => 1, 1002 => 0], $next->penalties($this->org, $this->campaign, 'oldest_call_start', $members));
 
         // Grade random: a weighted draw, so the grade 9 agent (1002) comes first far more often than the grade 1 agent.

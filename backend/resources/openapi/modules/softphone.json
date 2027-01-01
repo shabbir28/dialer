@@ -3271,7 +3271,9 @@
                             "dead_trigger_action",
                             "dead_trigger_seconds",
                             "dead_trigger_repeat",
-                            "dead_trigger_filename"
+                            "dead_trigger_filename",
+                            "xfer_groups",
+                            "default_xfer_group"
                           ],
                           "properties": {
                             "per_call_notes": {
@@ -3537,6 +3539,12 @@
                               "type": "string"
                             },
                             "dead_trigger_filename": {
+                              "type": "string"
+                            },
+                            "xfer_groups": {
+                              "type": "string"
+                            },
+                            "default_xfer_group": {
                               "type": "string"
                             }
                           },
@@ -4976,7 +4984,8 @@
         "properties": {
           "queue": {
             "type": "string",
-            "pattern": "^org[0-9]{1,9}support$"
+            "pattern": "^org[0-9]{1,9}(?:support|i[1-9][0-9]{0,9})$",
+            "description": "The workspace queue, or an in-group the campaign allows (Allowed Transfer Groups, org<N>i<id>): the customer waits there for the in-group's agents."
           }
         }
       },

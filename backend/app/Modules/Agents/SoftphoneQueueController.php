@@ -26,11 +26,10 @@ final class SoftphoneQueueController
         $receives = (bool) $request->user()->receives_queue_calls && ! $request->user()->isSuperAdmin();
         $calls = [];
         if ($receives) {
-            $waiting = DB::table('call_records as c')->where('c.organization_id', $organization)->where('c.direction', 'inbound')
+            $waiting = DB::table('call_records as c')->where('c.organization_id', $organization)->where(fn ($q) => $this->stillWaiting($q, $organization))
                 ->where('c.state', 'active')->whereNotNull('c.started_at')
                 // A call waiting in a queue, or one from outside that is still ringing an extension directly.
                 ->where(fn ($w) => $w->where(fn ($q) => $q->whereNotNull('c.queue_code')->where('c.started_at', '>=', now()->subHours(2)))->orWhere(fn ($q) => $q->whereNull('c.queue_code')->where('c.started_at', '>=', now()->subMinutes(3))->whereExists(fn ($legs) => $legs->selectRaw('1')->from('call_legs as o')->whereColumn('o.call_id', 'c.id')->whereNull('o.ended_at'))))
-                ->whereNotExists(fn ($legs) => $legs->selectRaw('1')->from('call_legs as l')->whereColumn('l.call_id', 'c.id')->whereNotNull('l.answered_at'))
                 ->where(fn ($queue) => $this->ownQueues($queue, $organization, (int) $request->user()->id, true));
             $total = (clone $waiting)->count();
             foreach ($waiting->orderBy('c.started_at')->orderBy('c.id')->limit(self::LIMIT)->get(['c.id', 'c.queue_code', 'c.customer_number', 'c.started_at']) as $row) {
@@ -40,6 +39,19 @@ final class SoftphoneQueueController
         }
 
         return ApiResponse::success($request, ['receives' => $receives, 'total' => $total ?? 0, 'calls' => $calls])->header('Cache-Control', 'no-store');
+    }
+
+    /**
+     * A call still waiting for an agent: an inbound call no agent answered, or a call an agent sent to an in-group (LOCAL CLOSER,
+     * whatever its direction) whose agent has left it and that no in-group agent has taken yet.
+     */
+    private function stillWaiting(\Illuminate\Database\Query\Builder $query, int $organization): void
+    {
+        $query->where(fn ($plain) => $plain->where('c.direction', 'inbound')
+            ->whereNotExists(fn ($legs) => $legs->selectRaw('1')->from('call_legs as l')->whereColumn('l.call_id', 'c.id')->whereNotNull('l.answered_at')))
+            ->orWhere(fn ($inGroup) => $inGroup->whereRaw('c.queue_code ~ ?', ['^org'.$organization.'i[0-9]+$'])
+                ->whereNotExists(fn ($legs) => $legs->selectRaw('1')->from('call_legs as l')->whereColumn('l.call_id', 'c.id')->whereNotNull('l.answered_at')->whereNull('l.ended_at')
+                    ->whereRaw("l.leg_ref !~ '^PJSIP/(connectivo|trk-)'")));
     }
 
     /**
@@ -58,12 +70,18 @@ final class SoftphoneQueueController
         if ($listing) {
             // The list shows every queue except the queues of campaigns this agent is not assigned to (their numbers' queues and
             // their auto dialer queues).
-            $queue->orWhere(fn ($other) => $other->where('c.queue_code', 'not like', 'org'.$organization.'c%')->where('c.queue_code', 'not like', 'org'.$organization.'a%'));
+            $queue->orWhere(fn ($other) => $other->where('c.queue_code', 'not like', 'org'.$organization.'c%')->where('c.queue_code', 'not like', 'org'.$organization.'a%')
+                ->whereRaw('c.queue_code !~ ?', ['^org'.$organization.'i[0-9]']));
         } else {
             $queue->orWhereIn('c.queue_code', ['org'.$organization.'support', 'org'.$organization.'in']);
         }
         if ($ids !== []) {
             $queue->orWhereIn('c.queue_code', array_map(fn ($id): string => 'org'.$organization.'c'.$id, $ids));
+        }
+        // The in-groups that list this agent.
+        $groups = \App\Modules\Inbound\InGroupQueues::memberOf($organization, $user);
+        if ($groups !== []) {
+            $queue->orWhereIn('c.queue_code', $groups);
         }
         // The auto dialer queues of this agent's own campaigns.
         $own = \App\Modules\Dialing\CampaignDialerSettings::queuesOf($organization, $user);
@@ -89,9 +107,8 @@ final class SoftphoneQueueController
             ->where('c.last_event_at', '>', now()->subMinutes(15))->where('l.leg_ref', 'like', 'PJSIP/'.$endpoint.'-%')
             ->whereNull('l.ended_at')->whereNotNull('l.answered_at')->exists();
         abort_if($busy, 409, 'Finish your current call first.');
-        $waiting = DB::table('call_records as c')->where('c.organization_id', $organization)->where('c.id', $call)->where('c.direction', 'inbound')->where('c.state', 'active')
-            ->where(fn ($queue) => $this->ownQueues($queue, $organization, (int) $request->user()->id))
-            ->whereNotExists(fn ($legs) => $legs->selectRaw('1')->from('call_legs as l')->whereColumn('l.call_id', 'c.id')->whereNotNull('l.answered_at'))->exists();
+        $waiting = DB::table('call_records as c')->where('c.organization_id', $organization)->where('c.id', $call)->where(fn ($q) => $this->stillWaiting($q, $organization))->where('c.state', 'active')
+            ->where(fn ($queue) => $this->ownQueues($queue, $organization, (int) $request->user()->id))->exists();
         abort_unless($waiting, 409, 'That call is no longer waiting.');
         $channel = DB::table('call_legs')->where('call_id', $call)->whereNull('ended_at')->pluck('leg_ref')
             ->first(fn (string $leg): bool => preg_match('/^PJSIP\/([A-Za-z0-9_-]+)-[0-9a-f]{8}$/D', $leg, $m) === 1 && ! ctype_digit($m[1]) && ! str_starts_with($m[1], 'sa-'));
@@ -121,9 +138,8 @@ final class SoftphoneQueueController
     {
         DirectoryAccess::scope($request->user(), $organization, 'useSoftphone');
         abort_unless($request->user()->receives_queue_calls && ! $request->user()->isSuperAdmin(), 403, 'Queue calls are switched off for you.');
-        $waiting = DB::table('call_records as c')->where('c.organization_id', $organization)->where('c.id', $call)->where('c.direction', 'inbound')->where('c.state', 'active')
-            ->where(fn ($queue) => $this->ownQueues($queue, $organization, (int) $request->user()->id))
-            ->whereNotExists(fn ($legs) => $legs->selectRaw('1')->from('call_legs as l')->whereColumn('l.call_id', 'c.id')->whereNotNull('l.answered_at'))->exists();
+        $waiting = DB::table('call_records as c')->where('c.organization_id', $organization)->where('c.id', $call)->where(fn ($q) => $this->stillWaiting($q, $organization))->where('c.state', 'active')
+            ->where(fn ($queue) => $this->ownQueues($queue, $organization, (int) $request->user()->id))->exists();
         abort_unless($waiting, 409, 'That call is no longer waiting.');
         $channel = DB::table('call_legs')->where('call_id', $call)->whereNull('ended_at')->pluck('leg_ref')
             ->first(fn (string $leg): bool => preg_match('/^PJSIP\/([A-Za-z0-9_-]+)-[0-9a-f]{8}$/D', $leg, $m) === 1 && ! ctype_digit($m[1]) && ! str_starts_with($m[1], 'sa-'));

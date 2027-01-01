@@ -3330,12 +3330,20 @@
      "default": "DEFAULT"
     },
     {
+     "key": "xfer_groups",
+     "label": "Allowed Transfer Groups",
+     "type": "text",
+     "max": 2000,
+     "default": "",
+     "note": "The in-groups this campaign's agents may transfer a call to (LOCAL CLOSER): the customer waits there for the in-group's agents"
+    },
+    {
      "key": "default_xfer_group",
      "label": "Default Transfer Group",
      "type": "text",
      "max": 255,
      "default": "---NONE---",
-     "note": "Set from this workspace"
+     "note": "The in-group shown first on the agent's transfer panel"
     },
     {
      "key": "agent_xfer_validation",

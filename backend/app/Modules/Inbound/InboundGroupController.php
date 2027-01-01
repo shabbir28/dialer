@@ -52,6 +52,8 @@ final class InboundGroupController
             return ['id' => $id];
         });
 
+        $this->routeCalls();
+
         return ApiResponse::success($request, $this->row($this->find($request, $organization, $request->validated('code')), true), 201);
     }
 
@@ -70,6 +72,8 @@ final class InboundGroupController
             return ['id' => $group->id];
         });
 
+        $this->routeCalls();
+
         return ApiResponse::success($request, $this->row($this->find($request, $organization, $code), true));
     }
 
@@ -82,7 +86,17 @@ final class InboundGroupController
             return ['id' => $group->id];
         });
 
+        $this->routeCalls();
+
         return ApiResponse::success($request, ['code' => $code]);
+    }
+
+    /** The in-group queues on the call server follow the saved in-groups and their agents (see InGroupQueues). */
+    private function routeCalls(): void
+    {
+        if (config('dialer.softphone.queues_file') !== '') {
+            app(\App\Modules\Agents\ExtensionRouting::class)->sync();
+        }
     }
 
     /** @return array<string, mixed> */
