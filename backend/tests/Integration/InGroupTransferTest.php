@@ -125,6 +125,68 @@ final class InGroupTransferTest extends WorkspaceTestCase
         $this->getJson($base.'/softphone/queue')->assertOk()->assertJsonPath('data.total', 1)->assertJsonPath('data.calls.0.queue', $queue);
     }
 
+    public function test_a_3_way_with_an_in_group_keeps_the_agent_with_the_customer_until_its_agent_answers(): void
+    {
+        $base = '/api/v1/organizations/'.$this->org;
+        $hungUp = new \ArrayObject();
+        $this->app->instance(\App\Modules\CallControl\ConferenceHangup::class, new class($hungUp) extends \App\Modules\CallControl\ConferenceHangup {
+            public function __construct(private \ArrayObject $hungUp) {}
+
+            public function channels(array $channels): void
+            {
+                foreach ($channels as $channel) {
+                    $this->hungUp->append($channel);
+                }
+            }
+        });
+        $this->postJson($base.'/inbound-groups', ['code' => 'SENIOR', 'name' => 'Senior closers', 'active' => 'Y', 'settings' => ['drop_call_seconds' => '90'],
+            'agents' => [['user_id' => $this->closer->id, 'rank' => 0, 'grade' => 1]]])->assertCreated();
+        $this->postJson($base.'/inbound-groups', ['code' => 'OTHER', 'name' => 'Not allowed', 'active' => 'Y'])->assertCreated();
+        $queue = 'org'.$this->org.'i'.DB::table('inbound_groups')->where('organization_id', $this->org)->where('code', 'SENIOR')->value('id');
+        $other = 'org'.$this->org.'i'.DB::table('inbound_groups')->where('organization_id', $this->org)->where('code', 'OTHER')->value('id');
+        $campaign = $this->postJson($base.'/campaigns', ['code' => 'JR'.Str::upper(Str::random(4)), 'name' => 'Juniors', 'kind' => 'outreach',
+            'options' => ['vicidial' => ['xfer_groups' => 'SENIOR']]])->assertCreated()->json('data.id');
+        $this->putJson($base.'/campaign-assignments/'.$this->agent->id, ['campaign_ids' => [$campaign]])->assertOk();
+        $this->asMember($this->agent);
+        $tracker = app(LiveCallTracker::class);
+        $tracker->handle(['Event' => 'DialBegin', 'Channel' => 'PJSIP/1001-0000000a', 'DestChannel' => 'PJSIP/connectivo-0000000b', 'Linkedid' => '1796754745.12', 'DestCallerIDNum' => '14155550101']);
+        $tracker->handle(['Event' => 'DialEnd', 'Channel' => 'PJSIP/1001-0000000a', 'DestChannel' => 'PJSIP/connectivo-0000000b', 'DialStatus' => 'ANSWER', 'Linkedid' => '1796754745.12']);
+
+        $this->postJson($base.'/softphone/warm-transfer', ['queue' => $other])->assertUnprocessable();
+        $this->postJson($base.'/softphone/warm-transfer', ['queue' => $queue, 'extension' => '1002'])->assertUnprocessable();
+        $this->postJson($base.'/softphone/warm-transfer', ['queue' => $queue])->assertOk()->assertJsonPath('data.state', 'consulting')
+            ->assertJsonPath('data.connect', 'QUEUE')->assertJsonPath('data.extension', 'SENIOR');
+        [$operation, $input] = $this->sent[0];
+        self::assertSame('warm-start', $operation);
+        self::assertSame([$queue, 90, 'PJSIP/1001-0000000a', 'PJSIP/connectivo-0000000b'], [$input['queue'], $input['wait_seconds'], $input['agent_channel'], $input['channel']]);
+        $room = $input['room'];
+        $this->postJson($base.'/softphone/warm-transfer', ['queue' => $queue])->assertStatus(409);
+
+        // Nobody of the in-group answered yet: the 3-way cannot be left, and cancelling ends only this consult's Local channel.
+        $this->getJson($base.'/softphone/warm-transfer')->assertOk()->assertJsonPath('data.consult_joined', false);
+        $this->postJson($base.'/softphone/warm-transfer/merge')->assertStatus(409);
+        $this->postJson($base.'/softphone/warm-transfer/cancel')->assertOk()->assertJsonPath('data.state', 'none');
+        self::assertSame(['warm-cancel', 'Local/'.$queue.'-'.$room.'@dialer-ingroup-consult-'], [$this->sent[1][0], $this->sent[1][1]['consult_prefix']]);
+
+        // Again; this time the in-group's agent answers: the Local channel joins the room, the agent leaves the 3-way.
+        $this->postJson($base.'/softphone/warm-transfer', ['queue' => $queue])->assertOk();
+        $room = $this->sent[2][1]['room'];
+        $local = 'Local/'.$queue.'-'.$room.'@dialer-ingroup-consult-0000001f;1';
+        foreach (['PJSIP/1001-0000000a', 'PJSIP/connectivo-0000000b', $local] as $channel) {
+            $tracker->handle(['Event' => 'ConfbridgeJoin', 'Conference' => $room, 'Channel' => $channel]);
+        }
+        $this->getJson($base.'/softphone/warm-transfer')->assertOk()->assertJsonPath('data.consult_joined', true);
+        $this->postJson($base.'/softphone/warm-transfer/merge')->assertOk()->assertJsonPath('data.state', 'conference');
+        $tracker->handle(['Event' => 'ConfbridgeLeave', 'Conference' => $room, 'Channel' => 'PJSIP/1001-0000000a']);
+        $tracker->handle(['Event' => 'Hangup', 'Channel' => 'PJSIP/1001-0000000a']);
+        self::assertCount(0, $hungUp, 'the customer and the in-group agent stay together');
+
+        // The in-group's agent hangs up: the customer, now alone in the room, is hung up too.
+        $tracker->handle(['Event' => 'ConfbridgeLeave', 'Conference' => $room, 'Channel' => $local]);
+        $tracker->handle(['Event' => 'Hangup', 'Channel' => $local]);
+        self::assertSame(['PJSIP/connectivo-0000000b'], $hungUp->getArrayCopy());
+    }
+
     public function test_an_agent_whose_campaign_allows_no_in_group_is_offered_none(): void
     {
         $base = '/api/v1/organizations/'.$this->org;

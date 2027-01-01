@@ -23,7 +23,7 @@ class ConferenceHangup
     public function channels(array $channels): void
     {
         foreach ($channels as $channel) {
-            if ($this->manager === null || preg_match(self::CHANNEL, $channel) !== 1) {
+            if ($this->manager === null || (preg_match(self::CHANNEL, $channel) !== 1 && preg_match(\App\Modules\Provider\AsteriskCallProvider::INGROUP_CONSULT, $channel) !== 1)) {
                 continue;
             }
             try {

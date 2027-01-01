@@ -34,6 +34,9 @@ final class SoftphoneControlController
     {
         abort_unless(app(\App\Modules\Campaigns\CampaignSettings::class)->allows($request->user(), $organization, 'transfers'), 403, 'Transfers are turned off for your account.');
         [$line, $call, $customer] = $this->mine($request, $organization, 'threeway');
+        if ($request->has('queue')) {
+            return $this->consultInGroup($request, $organization, $line, $call, $customer);
+        }
         $number = $request->validated('number');
         $contact = SoftphoneLiveController::contact($request, $organization);
         $number = $contact['number'] ?? $number;
@@ -73,6 +76,38 @@ final class SoftphoneControlController
         }
 
         return $this->answer($request, $organization, 'warm-start', $logged, $outcome, ['state' => $outcome['dispatched'] ? 'consulting' : 'none', 'connect' => $connect] + ($number === null && $contact === null ? ['extension' => $target] : []));
+    }
+
+    /**
+     * A consultative (3-way) transfer to an in-group, as VICIdial's LOCAL CLOSER with Consultative: the agent and the customer go into
+     * the consult room and keep talking while the in-group's queue rings its agents; the first one who answers joins the room. The agent
+     * then leaves (the customer stays with that agent) or cancels. The queue is reached through a Local channel named after the room, so
+     * only this consult is ever cancelled. It waits at most the in-group's Drop Call Seconds (up to 10 minutes).
+     */
+    private function consultInGroup(SoftphoneControlRequest $request, int $organization, object $line, ?object $call, ?string $customer): JsonResponse
+    {
+        $queue = (string) $request->validated('queue');
+        $group = collect(\App\Modules\Inbound\InGroupQueues::allowedFor($request->user(), $organization))->firstWhere('id', $queue);
+        abort_if($group === null, 422, 'Choose one of your campaign\'s transfer groups.');
+        abort_if($call !== null && Cache::has($this->key($organization, (int) $call->id)), 409, 'A warm transfer is already in progress.');
+        $settings = \App\Modules\Inbound\InboundGroupSettings::resolve(json_decode((string) DB::table('inbound_groups')->where('id', $group['group'])->value('settings'), true) ?: []);
+        $wait = min(600, \App\Modules\Inbound\InGroupQueues::drop($organization, $group['group'], $settings)['drop_seconds']);
+        $room = 'c-'.bin2hex(random_bytes(5));
+        $outcome = $this->perform($organization, 'warm-start', $customer, [
+            'queue' => $queue, 'room' => $room, 'wait_seconds' => $wait, 'agent_channel' => (string) ($call->agent_channel ?? ''), 'from' => (string) $line->fields['number'],
+        ] + (! empty($call->customer_number) ? ['customer_number' => (string) $call->customer_number] : []));
+        if ($outcome['dispatched'] && $call !== null) {
+            Cache::put($this->key($organization, (int) $call->id), ['room' => $room, 'extension' => $group['code'], 'consult' => self::inGroupLeg($queue, $room), 'merged' => false, 'hidden' => false], 7200);
+        }
+
+        return $this->answer($request, $organization, 'warm-start', ['in_group' => $group['code']], $outcome,
+            ['state' => $outcome['dispatched'] ? 'consulting' : 'none', 'connect' => 'QUEUE', 'extension' => $group['code']]);
+    }
+
+    /** The name the consult room sees for an in-group consult: the Local channel that carries the in-group's agent (see dialer-ingroup-consult). */
+    public static function inGroupLeg(string $queue, string $room): string
+    {
+        return 'Local/'.$queue.'-'.$room.'@dialer-ingroup-consult-';
     }
 
     /** A call goes only to an extension whose person is signed in, not paused and not on another call. */
@@ -181,6 +216,10 @@ final class SoftphoneControlController
         // Cancelling while the consulted extension is still ringing: its ringing leg is not tracked, so it is found by the extension's own channel name.
         // (An extension is on one call at a time, and it was free when the consult started. An outside number's trunk leg is never matched this way.)
         if ($operation === 'warm-cancel' && $consult === null && preg_match('/^PJSIP\/[0-9]{2,8}-$/D', self::consultLeg($warm)) === 1) {
+            $parameters['consult_prefix'] = self::consultLeg($warm);
+        }
+        // An in-group consult still waiting for one of its agents: its Local channel (named after this room only) is ended, so it leaves the queue.
+        if ($operation === 'warm-cancel' && $consult === null && str_starts_with(self::consultLeg($warm), 'Local/')) {
             $parameters['consult_prefix'] = self::consultLeg($warm);
         }
         $outcome = $this->perform($organization, $operation, $customer, $parameters);

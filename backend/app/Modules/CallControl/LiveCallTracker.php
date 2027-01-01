@@ -352,6 +352,12 @@ final class LiveCallTracker
     private function hangup(array $event): void
     {
         $channel = (string) ($event['Channel'] ?? '');
+        if ($this->inGroupConsult($channel)) {
+            // The in-group agent of a consult left (the Local channel that carried them into the room hung up).
+            $this->conferenceChannelHungUp($channel);
+
+            return;
+        }
         if ($this->channel($channel) === null) {
             return;
         }
@@ -547,7 +553,7 @@ final class LiveCallTracker
     {
         $room = (string) ($event['Conference'] ?? '');
         $channel = (string) ($event['Channel'] ?? '');
-        if (preg_match('/^[cw]-[0-9a-f]{6,16}$/D', $room) !== 1 || $this->channel($channel) === null) {
+        if (preg_match('/^[cw]-[0-9a-f]{6,16}$/D', $room) !== 1 || ($this->channel($channel) === null && ! $this->inGroupConsult($channel))) {
             return;
         }
         $members = array_values(array_diff((array) Cache::get('confbridge:'.$room, []), [$channel]));
@@ -555,7 +561,7 @@ final class LiveCallTracker
             $members[] = $channel;
         }
         Cache::put('confbridge:'.$room, $members, 7200);
-        if ($joined && $this->isTrunk((string) $this->channel($channel))) {
+        if ($joined && $this->isCustomer($channel)) {
             Cache::put('confroom:'.$channel, $room, 7200);
         }
         // Leaving a room is not a hang-up: the agent and the customer are also moved from one consult room to the next one
@@ -581,10 +587,10 @@ final class LiveCallTracker
             return;
         }
         $members = array_values(array_diff((array) Cache::get('confbridge:'.$room, []), [$channel]));
-        $trunk = $this->isTrunk((string) $this->channel($channel));
+        $trunk = $this->isCustomer($channel);
         if ($trunk && $members !== []) {
             $this->conference?->channels($members);
-        } elseif (! $trunk && count($members) === 1 && $this->isTrunk((string) $this->channel($members[0]))) {
+        } elseif (! $trunk && count($members) === 1 && $this->isCustomer($members[0])) {
             $this->conference?->channels($members);
         }
     }
@@ -592,6 +598,18 @@ final class LiveCallTracker
     private function channel(string $name): ?string
     {
         return preg_match(self::CHANNEL, $name, $match) === 1 ? $match[1] : null;
+    }
+
+    /** The Local channel of an in-group consult in a consult room (see dialer-ingroup-consult). */
+    private function inGroupConsult(string $channel): bool
+    {
+        return preg_match(\App\Modules\Provider\AsteriskCallProvider::INGROUP_CONSULT, $channel) === 1 && str_ends_with($channel, ';1');
+    }
+
+    /** A customer's channel (a carrier or trunk leg): never an agent's extension nor an in-group consult. */
+    private function isCustomer(string $channel): bool
+    {
+        return $this->channel($channel) !== null && $this->isTrunk((string) $this->channel($channel));
     }
 
     private function isTrunk(string $peer): bool

@@ -784,6 +784,24 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
       setRequestingAction(false)
     }
   }
+  // In-group consult (VICIdial LOCAL CLOSER, Consultative): the agent and the customer keep talking while the in-group rings its agents;
+  // the first one who answers joins the call, and the agent then leaves the 3-way (or cancels it).
+  async function submitInGroupConsult() {
+    const queue = chosenInGroup
+    if (!queue) return
+    setRequestingAction(true); setError('')
+    try {
+      const started = await apiRequest<{ dispatched: boolean; extension?: string }>(base + '/warm-transfer', { method: 'POST', body: JSON.stringify({ queue: queue.id }) })
+      if (started.data.dispatched) {
+        setWarm('consulting'); setWarmWith(started.data.extension ?? queue.name); setPanel('none')
+        setLiveNote('The in-group ' + queue.name + ' is ringing its agents. Keep talking with the customer; when one answers, all three of you can talk. Then leave the 3-way call.')
+      } else setError('The call server did not start the consult, so the call stays with you.')
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'The 3-way call could not be started.')
+    } finally {
+      setRequestingAction(false)
+    }
+  }
   // Outbound call transfer: the customer goes to the voice bot the Bots screen set for this campaign; the bot hands the customer back to the agents.
   async function submitBot() {
     const bot = targets.data?.data.bot
@@ -1379,7 +1397,7 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                               <select aria-label="In-group" value={chosenInGroup.id} onChange={(e) => setInGroupPick(e.target.value)}>
                                 {inGroups.map((q) => <option key={q.id} value={q.id}>{q.name}</option>)}
                               </select>
-                              <p>The customer waits in this in-group with music until one of its agents takes the call. You leave the call.</p>
+                              <p>Send: the customer waits in this in-group with music until one of its agents takes the call, and you leave. 3-way: you stay with the customer until one of its agents answers, then leave.</p>
                             </div>
                           : <p>No in-group is set for your campaign.</p>)
                         : (
@@ -1477,7 +1495,10 @@ function Phoneset({ org, agent, presencePending }: { org: number; agent?: AgentS
                             {transferMode === 'bot' && liveMode
                               ? <Button type="submit" form="xfer-form" className="phone-send" data-confirm-transfer="yes" variant="primary" disabled={!targets.data?.data.bot || requestingAction}>Send to bot</Button>
                               : transferMode === 'queue' && liveMode
-                              ? <Button type="submit" form="xfer-form" className="phone-send" data-confirm-transfer="yes" variant="primary" disabled={!chosenInGroup || requestingAction}>Send to in-group</Button>
+                              ? <>
+                                  {warmAllowed && allows('threeway') && <Button type="button" className="phone-send" disabled={!chosenInGroup || requestingAction} onClick={() => void submitInGroupConsult()}>3-way with in-group</Button>}
+                                  <Button type="submit" form="xfer-form" className="phone-send" data-confirm-transfer="yes" variant="primary" disabled={!chosenInGroup || requestingAction}>Send to in-group</Button>
+                                </>
                               : pickedContact
                               ? <Button type="submit" form="xfer-form" className="phone-send" data-confirm-transfer="yes" variant="primary" disabled={requestingAction}>{transferMode === 'warm' && liveMode ? 'Call ' + pickedContact.name + ' first' : 'Transfer to ' + pickedContact.name}</Button>
                               : campaignPicked

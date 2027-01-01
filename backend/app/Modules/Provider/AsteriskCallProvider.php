@@ -215,6 +215,8 @@ final class AsteriskCallProvider implements CallProvider
 
     private const CHANNEL = '/^PJSIP\/[A-Za-z0-9_-]+-[0-9a-f]{8}$/D';
     private const ROOM = '/^[cw]-[0-9a-f]{6,16}$/D';
+    /** The Local channel of an in-group consult (dialer-ingroup-consult), named after its queue and its consult room. */
+    public const INGROUP_CONSULT = '/^Local\/org[0-9]{1,9}i[1-9][0-9]{0,9}-c-[0-9a-f]{6,16}@dialer-ingroup-consult-[0-9a-f]{8};[12]$/D';
 
     /**
      * Call-control operations on channels that the dialer already tracks. Every channel, room, extension and queue
@@ -307,6 +309,28 @@ final class AsteriskCallProvider implements CallProvider
                 $destination = (string) ($parameters['destination'] ?? '');
                 $callerId = (string) ($parameters['caller_id'] ?? '');
                 $outside = $destination !== '';
+                $inGroup = (string) ($parameters['queue'] ?? '');
+                if ($inGroup !== '') {
+                    // An in-group consult: the agent and the customer go into the room and keep talking; the in-group's first free agent
+                    // is rung through its queue and joins the room on answering. No optimisation (/n): the room keeps this Local channel.
+                    $wait = $parameters['wait_seconds'] ?? null;
+                    if (! $valid($channel) || ! $valid($agent) || ! preg_match(self::ROOM, $room) || ! preg_match('/^org[0-9]{1,9}i[1-9][0-9]{0,9}$/D', $inGroup)
+                        || ! is_int($wait) || $wait < 10 || $wait > 600) {
+                        throw new RuntimeException('An in-group consult needs both call channels, a room, the in-group and how long it may wait.');
+                    }
+                    $this->ok($this->manager->action('Redirect', [
+                        'Channel' => $agent, 'Context' => 'dialer-conf', 'Exten' => 'c-'.substr($room, 2), 'Priority' => '1',
+                        'ExtraChannel' => $channel, 'ExtraContext' => 'dialer-conf', 'ExtraExten' => 'c-'.substr($room, 2), 'ExtraPriority' => '1',
+                    ]));
+                    $customer = preg_replace('/\D/', '', (string) ($parameters['customer_number'] ?? ''));
+                    $this->ok($this->manager->action('Originate', [
+                        'Channel' => 'Local/'.$inGroup.'-'.$room.'@dialer-ingroup-consult/n', 'Context' => 'dialer-conf', 'Exten' => 'c-'.substr($room, 2), 'Priority' => '1',
+                        // The in-group's agent sees the customer's number.
+                        'CallerID' => $customer !== '' && strlen($customer) >= 7 && strlen($customer) <= 15 ? 'Customer <'.$customer.'>' : 'Warm transfer <'.preg_replace('/\D/', '', (string) ($parameters['from'] ?? '')).'>',
+                        'Timeout' => (string) ($wait * 1000), 'Async' => 'true', 'ActionID' => 'dialer-'.Str::uuid(),
+                    ]));
+                    break;
+                }
                 if (! $valid($channel) || ! $valid($agent) || ! preg_match(self::ROOM, $room)
                     || ! ($outside ? preg_match('/^[0-9]{7,20}$/D', $destination) && preg_match('/^[0-9]{0,15}$/D', $callerId) : preg_match('/^[0-9]{2,8}$/D', $extension))) {
                     throw new RuntimeException('A warm transfer needs both call channels, a room and an extension or outside number.');
@@ -338,8 +362,11 @@ final class AsteriskCallProvider implements CallProvider
                 if (! $valid($channel) || ! preg_match(self::ROOM, $room)) {
                     throw new RuntimeException('A merge needs the customer channel and a room.');
                 }
-                if ($operation === 'warm-cancel' && $valid((string) ($parameters['consult_channel'] ?? ''))) {
+                if ($operation === 'warm-cancel' && ($valid((string) ($parameters['consult_channel'] ?? '')) || preg_match(self::INGROUP_CONSULT, (string) ($parameters['consult_channel'] ?? '')) === 1)) {
                     $this->manager->action('Hangup', ['Channel' => (string) $parameters['consult_channel']]);
+                } elseif ($operation === 'warm-cancel' && preg_match('/^Local\/(org[0-9]{1,9}i[1-9][0-9]{0,9}-c-[0-9a-f]{6,16})@dialer-ingroup-consult-$/D', (string) ($parameters['consult_prefix'] ?? ''), $local) === 1) {
+                    // An in-group consult still waiting in the queue: its Local channel (this room's only) is ended, so it leaves the queue.
+                    $this->manager->action('Hangup', ['Channel' => '/^Local\\/'.$local[1].'@dialer-ingroup-consult-[0-9a-f]{8};[12]$/', 'Cause' => '16']);
                 } elseif ($operation === 'warm-cancel' && preg_match('/^PJSIP\/([0-9]{2,8})-$/D', (string) ($parameters['consult_prefix'] ?? ''), $extension) === 1) {
                     // Still ringing: end the consulted extension's own channel so it stops ringing and cannot join the room later.
                     $this->manager->action('Hangup', ['Channel' => '/^PJSIP\\/'.$extension[1].'-[0-9a-f]{8}$/', 'Cause' => '16']);

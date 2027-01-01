@@ -218,6 +218,32 @@ final class AsteriskCallProviderTest extends TestCase
         self::assertStringNotContainsString('org8i3', $log);
     }
 
+    public function test_an_in_group_consult_rings_the_in_groups_queue_into_the_room_and_a_cancel_ends_only_that_consult(): void
+    {
+        $port = $this->server();
+        $provider = new AsteriskCallProvider(new AsteriskManager('127.0.0.1', $port, 'dialer', 'a-long-lab-secret'), new MockCallProvider(), 'dialer-out');
+        $provider->perform(7, 'warm-start', ['channel' => 'PJSIP/connectivo-0000000b', 'agent_channel' => 'PJSIP/1001-0000000a', 'room' => 'c-0a1b2c3d4e',
+            'queue' => 'org7i3', 'wait_seconds' => 120, 'customer_number' => '14155550101', 'from' => '1001']);
+        foreach ([['wait_seconds' => 5], ['wait_seconds' => 601], ['queue' => 'org7i3;X'], ['wait_seconds' => '120']] as $bad) {
+            try {
+                $provider->perform(7, 'warm-start', $bad + ['channel' => 'PJSIP/connectivo-0000000b', 'agent_channel' => 'PJSIP/1001-0000000a', 'room' => 'c-0a1b2c3d4e', 'queue' => 'org7i3', 'wait_seconds' => 120]);
+                self::fail('An invalid in-group consult reached the call server.');
+            } catch (RuntimeException) {
+            }
+        }
+        $provider->perform(7, 'warm-cancel', ['channel' => 'PJSIP/connectivo-0000000b', 'room' => 'c-0a1b2c3d4e', 'consult_channel' => '', 'consult_prefix' => 'Local/org7i3-c-0a1b2c3d4e@dialer-ingroup-consult-']);
+        $provider->perform(7, 'warm-cancel', ['channel' => 'PJSIP/connectivo-0000000b', 'room' => 'c-0a1b2c3d4e', 'consult_channel' => 'Local/org7i3-c-0a1b2c3d4e@dialer-ingroup-consult-0000001f;1']);
+        $provider->perform(7, 'warm-cancel', ['channel' => 'PJSIP/connectivo-0000000b', 'room' => 'c-0a1b2c3d4e', 'consult_channel' => '', 'consult_prefix' => 'Local/org7i3@dialer-ingroup-consult-']);
+        usleep(300000);
+        $log = (string) file_get_contents($this->log);
+        self::assertStringContainsString('Action: Redirect|Channel: PJSIP/1001-0000000a|Context: dialer-conf|Exten: c-0a1b2c3d4e|Priority: 1|ExtraChannel: PJSIP/connectivo-0000000b', $log);
+        self::assertStringContainsString('Action: Originate|Channel: Local/org7i3-c-0a1b2c3d4e@dialer-ingroup-consult/n|Context: dialer-conf|Exten: c-0a1b2c3d4e|Priority: 1|CallerID: Customer <14155550101>|Timeout: 120000|Async: true', $log);
+        self::assertStringContainsString('Action: Hangup|Channel: /^Local\\/org7i3-c-0a1b2c3d4e@dialer-ingroup-consult-[0-9a-f]{8};[12]$/|Cause: 16', $log);
+        self::assertStringContainsString('Action: Hangup|Channel: Local/org7i3-c-0a1b2c3d4e@dialer-ingroup-consult-0000001f;1', $log);
+        self::assertSame(1, substr_count($log, 'Action: Originate'));
+        self::assertSame(2, substr_count($log, 'Action: Hangup'), 'a prefix without the room ends nothing');
+    }
+
     public function test_a_member_penalty_is_set_only_in_this_workspaces_campaign_queue(): void
     {
         $port = $this->server();

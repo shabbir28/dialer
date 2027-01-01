@@ -60464,9 +60464,10 @@
                           "type": "string",
                           "enum": [
                             "RINGING",
-                            "DIRECT"
+                            "DIRECT",
+                            "QUEUE"
                           ],
-                          "description": "Whether the consulted extension rings or connects by itself; an outside number always rings."
+                          "description": "Whether the consulted extension rings or connects by itself; an outside number always rings; QUEUE: an in-group's queue rings its agents."
                         },
                         "extension": {
                           "type": "string",
@@ -90526,7 +90527,7 @@
       "SoftphoneWarmTransferInput": {
         "type": "object",
         "additionalProperties": false,
-        "description": "An extension of the workspace, an outside number (a mobile or landline), campaign true for the transfer campaign the Transfer page set, or contact (the id of one of the member's named transfer numbers): exactly one. An outside number is rung through the carrier trunk with the caller id of the agent's manual calls; it needs manual dialing and is refused when suppressed (Do Not Call).",
+        "description": "An extension of the workspace, an outside number (a mobile or landline), campaign true for the transfer campaign the Transfer page set, contact (the id of one of the member's named transfer numbers) or queue (an in-group the campaign allows): exactly one. An outside number is rung through the carrier trunk with the caller id of the agent's manual calls; it needs manual dialing and is refused when suppressed (Do Not Call).",
         "properties": {
           "extension": {
             "type": "string",
@@ -90545,6 +90546,11 @@
             "type": "integer",
             "minimum": 1,
             "description": "The id of one of the member's named transfer numbers (transfer-targets contacts). The server dials its number; the agent never sees it."
+          },
+          "queue": {
+            "type": "string",
+            "pattern": "^org[0-9]{1,9}i[1-9][0-9]{0,9}$",
+            "description": "An in-group of the campaign's Allowed Transfer Groups (org<N>i<id>): the agent and the customer keep talking in the consult room while the in-group's queue rings its agents; the first one who answers joins."
           }
         },
         "oneOf": [
@@ -90566,6 +90572,11 @@
           {
             "required": [
               "contact"
+            ]
+          },
+          {
+            "required": [
+              "queue"
             ]
           }
         ]
